@@ -186,7 +186,7 @@ async function localizeQuoteCadenceGroups(
 export type SalesOrderDocumentKind = 'sales-order' | 'packing-slip' | 'pick-list';
 
 interface PDFGenerationOptions {
-  /** Check for outstanding refusal cleanup before reusing or rendering delivery bytes. */
+  /** Compare freshly rendered delivery bytes under the filing lock. */
   forEmailDelivery?: boolean;
   invoiceId?: string;
   quoteId?: string;
@@ -661,12 +661,9 @@ export class PDFGenerationService {
         sourceType = target.sourceType;
         sourceId = target.entityId;
 
-        if (target.mode === 'refresh' && !options.regenerate) {
+        if (target.mode === 'refresh' && !options.regenerate && !options.forEmailDelivery) {
           const issued = await this.findStoredPdf(knex, target, true);
-          if (issued && this.matchesRequest(issued, options.templateId) &&
-              (!options.forEmailDelivery || !await tenantDb(knex, this.tenant).table('documents')
-                .where({ document_id: issued.document_id })
-                .whereRaw('cardinality(invoice_delivery_attempts) > 0').first('document_id'))) {
+          if (issued && this.matchesRequest(issued, options.templateId)) {
             return issued;
           }
         }

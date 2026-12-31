@@ -894,16 +894,9 @@ export const sendInvoiceEmailAction = withAuth(async (
       });
 
       const operationId = localDeliveryRecord ? `algapay:${localDeliveryRecord.send_reference}` : undefined;
-      const filedPdf = await pdfService.generateAndStore({
-        forEmailDelivery: true,
-        invoiceId,
-        invoiceNumber: invoice.invoice_number,
-        version: 1,
-        userId: user.user_id,
-      }).catch(async (error: unknown) => {
-        if (!(error instanceof PendingPdfDeliveryError) || !operationId) throw error;
-        const replay = await readPreparedPdfDeliveryOutcome(tenant, operationId);
-        if (!replay || isDefinitivelyUnsent(replay.metadata)) throw error;
+      const recordReplay = async (id: string) => {
+        const replay = await readPreparedPdfDeliveryOutcome(tenant, id);
+        if (!replay || isDefinitivelyUnsent(replay.metadata)) return false;
         results.push({
           success: replay.success,
           invoiceNumber: invoice.invoice_number,
@@ -912,7 +905,17 @@ export const sendInvoiceEmailAction = withAuth(async (
           finalizationPending: replay.finalizationPending,
           manualReconciliationReference: replay.manualReconciliationReference,
         });
-        return undefined;
+        return true;
+      };
+      if (operationId && await recordReplay(operationId)) continue;
+      const filedPdf = await pdfService.generateAndStore({
+        forEmailDelivery: true,
+        invoiceId,
+        invoiceNumber: invoice.invoice_number,
+        version: 1,
+        userId: user.user_id,
+      }).catch(async (error: unknown) => {
+        if (!(error instanceof PendingPdfDeliveryError) || !operationId || !await recordReplay(operationId)) throw error;
       });
       if (!filedPdf) continue;
 

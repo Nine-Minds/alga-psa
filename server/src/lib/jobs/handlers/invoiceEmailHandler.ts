@@ -625,10 +625,9 @@ export class InvoiceEmailHandler {
             const operationId = localDeliveryRecord
               ? `algapay:${localDeliveryRecord.send_reference}`
               : jobOperationId;
-            const filedPdf = await fileInvoicePdf().catch(async (error: unknown) => {
-              if (!(error instanceof PendingPdfDeliveryError)) throw error;
+            const recordReplay = async () => {
               const replay = await readPreparedPdfDeliveryOutcome(tenantId, operationId);
-              if (!replay) throw error;
+              if (!replay || isDefinitivelyUnsent(replay.metadata)) return false;
               const outcome: InvoiceEmailDeliverySummary['results'][number] = {
                 invoiceId, invoiceNumber,
                 status: replay.success ? 'sent' : replay.queued ? 'pending' : 'uncertain',
@@ -637,7 +636,11 @@ export class InvoiceEmailHandler {
                 manualReconciliationReference: replay.manualReconciliationReference,
               };
               results.push(outcome);
-              return undefined;
+              return true;
+            };
+            if (await recordReplay()) continue;
+            const filedPdf = await fileInvoicePdf().catch(async (error: unknown) => {
+              if (!(error instanceof PendingPdfDeliveryError) || !await recordReplay()) throw error;
             });
             if (!filedPdf) continue;
             await startEmailStep();

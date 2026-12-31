@@ -1062,12 +1062,13 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       if (path === 'background') {
         await expect(deliver(path, executionId)).resolves.toMatchObject({ pendingCount: 1, failureCount: 0 });
       }
+      const blockedExecutionId = randomUUID();
       if (path === 'immediate') {
         await expect(deliver(path)).resolves.toMatchObject({
           results: [{ messageKey: 'msp/invoicing:sendEmail.outcomes.previousDeliveryPending' }],
         });
       } else {
-        await expect(deliver(path)).rejects.toThrow('Resolve the previous delivery');
+        await expect(deliver(path, blockedExecutionId)).rejects.toThrow('Resolve the previous delivery');
       }
       expect(sendEmail).toHaveBeenCalledTimes(1);
       expect(await doc()).toMatchObject(original);
@@ -1075,13 +1076,28 @@ describe.skipIf(!url)('generated document DB provenance', () => {
 
       sendEmail.mockImplementationOnce(async (_params, beforeDispatch) => {
         expect(await beforeDispatch()).toBe(true);
-        return { success: false, metadata: { definitelyNotSent: true } };
+        return { success: true };
       });
       expect(await queue.processReady()).toBe(1);
-      expect((await doc()).invoice_delivery_attempts).toEqual([]);
+      const issued = await doc();
+      expect(issued).toMatchObject({
+        document_id: original.document_id, is_client_visible: true, invoice_delivery_attempts: [],
+      });
+      if (path === 'background') {
+        const upload = vi.spyOn(storage, 'upload');
+        try {
+          await expect(deliver(path, executionId)).resolves.toMatchObject({ successCount: 1 });
+          expect(sendEmail).toHaveBeenCalledTimes(2);
+          expect(upload).not.toHaveBeenCalled();
+          expect(await doc()).toMatchObject(issued);
+        } finally {
+          upload.mockRestore();
+        }
+      }
       sendEmail.mockResolvedValueOnce({ success: true });
-      await expect(deliver(path)).resolves.toMatchObject({ successCount: 1 });
+      await expect(deliver(path, blockedExecutionId)).resolves.toMatchObject({ successCount: 1 });
       expect(await pdfText(sendEmail.mock.calls.at(-1)?.[0].attachments[0].content)).toContain('Total 20000');
+      expect(await storage.download(original.storage_path)).toEqual(bytes);
     }, 45_000,
   );
 
@@ -1187,6 +1203,46 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await expect(downloadClientInvoicePdf(options.invoiceId)).resolves.toMatchObject({
         pdfData: Array.from(updatedBytes),
       });
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)(
+    'sends the edited %s invoice when the original settles before the initial issued lookup',
+    async (path) => {
+      const { options, doc, deliver } = await invoiceDeliveryFixture(`ISSUED-BEFORE-RENDER-${path}`);
+      const invoice = () => db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId });
+      mockInvoiceDeliveryRender(async () => `Total ${(await invoice().first()).total_amount}`);
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        await queue.enqueue(TENANT, params);
+        return { success: true, queued: true };
+      });
+      await expect(deliver(path)).resolves.toMatchObject({ pendingCount: 1 });
+      const original = await doc();
+      const originalBytes = await storage.download(original.storage_path);
+      await invoice().update({ total_amount: 20000 });
+      sendEmail.mockImplementationOnce(async (_params, beforeDispatch) => {
+        expect(await beforeDispatch()).toBe(true);
+        return { success: true };
+      }).mockResolvedValueOnce({ success: true });
+
+      const check = queue.hasPendingPdfRefusal.bind(queue);
+      const settleBeforeLookup = vi.spyOn(queue, 'hasPendingPdfRefusal').mockImplementationOnce(async (key) => {
+        expect((await doc()).invoice_delivery_attempts).toHaveLength(1);
+        expect(await queue.processReady()).toBe(1);
+        expect(await doc()).toMatchObject({
+          document_id: original.document_id, is_client_visible: true, invoice_delivery_attempts: [],
+        });
+        expect(await getStoredInvoicePdf({ ...options, tenant: TENANT })).toEqual(originalBytes);
+        return check(key);
+      });
+      onTestFinished(() => { settleBeforeLookup.mockRestore(); });
+
+      await expect(deliver(path)).resolves.toMatchObject({ successCount: 1 });
+      expect(settleBeforeLookup).toHaveBeenCalledOnce();
+      expect(sendEmail).toHaveBeenCalledTimes(3);
+      expect(sendEmail.mock.calls[1][0].attachments[0].content).toEqual(originalBytes);
+      expect(await pdfText(sendEmail.mock.calls[2][0].attachments[0].content)).toContain('Total 20000');
+      expect(await storage.download(original.storage_path)).toEqual(originalBytes);
     }, 45_000,
   );
 
@@ -1830,10 +1886,10 @@ describe.skipIf(!url)('generated document DB provenance', () => {
   it.runIf(Boolean(redisUrl))('blocks a changed sales-order confirmation while the prior send is in flight', async () => {
     const fixture = await salesConfirmationFixture('EDITED');
     const started = Promise.withResolvers<Buffer>();
-    const refused = Promise.withResolvers<{ success: false; metadata: { definitelyNotSent: true } }>();
+    const acknowledgement = Promise.withResolvers<{ success: boolean }>();
     sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
       started.resolve(params.attachments![0].content);
-      return refused.promise;
+      return acknowledgement.promise;
     });
     const originalSend = fixture.send();
     const bytes = await started.promise;
@@ -1847,8 +1903,8 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       expect(await fixture.document()).toMatchObject(original);
       expect(await storage.download(original.storage_path)).toEqual(bytes);
     } finally {
-      refused.resolve({ success: false, metadata: { definitelyNotSent: true } });
-      await originalSend;
+      acknowledgement.resolve({ success: true });
+      await expect(originalSend).resolves.toMatchObject({ success: true });
     }
     sendEmail.mockResolvedValueOnce({ success: true });
     await expect(fixture.send()).resolves.toMatchObject({ success: true });
@@ -1898,6 +1954,48 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await expect(downloadSalesOrderPDF(fixture.soId)).resolves.toMatchObject({
         pdfData: Array.from(updatedBytes),
       });
+    } finally {
+      acknowledgement.resolve({ success: true });
+      await originalSend;
+    }
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl))('sends the edited sales confirmation when the original settles before the initial issued lookup', async () => {
+    const fixture = await salesConfirmationFixture('ISSUED-BEFORE-RENDER');
+    const started = Promise.withResolvers<Buffer>();
+    const acknowledgement = Promise.withResolvers<{ success: boolean }>();
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      started.resolve(params.attachments![0].content);
+      return acknowledgement.promise;
+    }).mockResolvedValueOnce({ success: true });
+
+    const originalSend = fixture.send();
+    try {
+      const originalBytes = await Promise.race([started.promise, originalSend.then(() => {
+        throw new Error('The first sales confirmation did not reach the provider');
+      })]);
+      const original = await fixture.document();
+      await fixture.setAmount(20000);
+      const check = queue.hasPendingPdfRefusal.bind(queue);
+      const settleBeforeLookup = vi.spyOn(queue, 'hasPendingPdfRefusal').mockImplementationOnce(async (key) => {
+        expect((await fixture.document()).invoice_delivery_attempts).toHaveLength(1);
+        acknowledgement.resolve({ success: true });
+        await expect(originalSend).resolves.toMatchObject({ success: true });
+        expect(await fixture.document()).toMatchObject({
+          document_id: original.document_id, is_client_visible: true, invoice_delivery_attempts: [],
+        });
+        await expect(downloadSalesOrderPDF(fixture.soId)).resolves.toMatchObject({
+          pdfData: Array.from(originalBytes),
+        });
+        return check(key);
+      });
+      onTestFinished(() => { settleBeforeLookup.mockRestore(); });
+
+      await expect(fixture.send()).resolves.toMatchObject({ success: true });
+      expect(settleBeforeLookup).toHaveBeenCalledOnce();
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      expect(await pdfText(sendEmail.mock.calls[1][0].attachments[0].content)).toContain('Total 20000');
+      expect(await storage.download(original.storage_path)).toEqual(originalBytes);
     } finally {
       acknowledgement.resolve({ success: true });
       await originalSend;
