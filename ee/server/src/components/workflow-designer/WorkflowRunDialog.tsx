@@ -1968,9 +1968,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     <summary id="run-dialog-start-failure-details" className="cursor-pointer select-none">
                       {t('runDialog.startFailure.technicalDetails', { defaultValue: 'Technical details' })}
                     </summary>
-                    <Code className="mt-fact block whitespace-pre-wrap break-all">
+                    <p className="mt-fact whitespace-pre-wrap break-words">
                       {runStartFailure.technicalDetail}
-                    </Code>
+                    </p>
                   </details>
                 )}
               </AlertDescription>

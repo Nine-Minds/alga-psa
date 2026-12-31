@@ -1493,19 +1493,19 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                 <TabsTrigger value="raw">{t('runDetails.envelope.tabs.raw', { defaultValue: 'Raw' })}</TabsTrigger>
               </TabsList>
               <TabsContent value="payload">
-                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopePayload)}</CodeBlock> : <p className="text-sm text-gray-500">{noSnapshotLabel}</p>}
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopePayload)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="vars">
-                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeVars)}</CodeBlock> : <p className="text-sm text-gray-500">{noSnapshotLabel}</p>}
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeVars)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="meta">
-                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeMeta)}</CodeBlock> : <p className="text-sm text-gray-500">{noSnapshotLabel}</p>}
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeMeta)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="error">
-                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeError)}</CodeBlock> : <p className="text-sm text-gray-500">{noSnapshotLabel}</p>}
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(envelopeError)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
               <TabsContent value="raw">
-                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(redactedSnapshot)}</CodeBlock> : <p className="text-sm text-gray-500">{noSnapshotLabel}</p>}
+                {redactedSnapshot ? <CodeBlock className="max-h-64">{renderJson(redactedSnapshot)}</CodeBlock> : <p className="text-xs text-gray-500">{noSnapshotLabel}</p>}
               </TabsContent>
             </Tabs>
           </div>
@@ -1583,13 +1583,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.inputLabel', { defaultValue: 'Input' })}
                       </div>
-                      {invocation.input_json ? <CodeBlock className="mt-1 max-h-48">{inputPreview.preview}</CodeBlock> : <p className="mt-1 text-sm text-gray-500">{emptyValueLabel}</p>}
+                      {invocation.input_json ? <CodeBlock className="mt-1 max-h-48">{inputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                     <div>
                       <div className="text-xs font-semibold text-gray-500">
                         {t('runDetails.invocations.outputLabel', { defaultValue: 'Output' })}
                       </div>
-                      {invocation.output_json ? <CodeBlock className="mt-1 max-h-48">{outputPreview.preview}</CodeBlock> : <p className="mt-1 text-sm text-gray-500">{emptyValueLabel}</p>}
+                      {invocation.output_json ? <CodeBlock className="mt-1 max-h-48">{outputPreview.preview}</CodeBlock> : <p className="mt-1 text-xs text-gray-500">{emptyValueLabel}</p>}
                     </div>
                   </div>
                 </Card>

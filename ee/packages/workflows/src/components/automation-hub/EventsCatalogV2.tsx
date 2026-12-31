@@ -1513,7 +1513,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                 </Button>
               </div>
               <CodeBlock
-                className="text-[11px]"
+                className="text-[11px] leading-relaxed"
                 dangerouslySetInnerHTML={{ __html: syntaxHighlightJson(JSON.stringify(fullSchema, null, 2)) }}
               />
             </div>

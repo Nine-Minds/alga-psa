@@ -5529,7 +5529,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   )}
                   {payloadSchemaStatus === 'loaded' && payloadSchema && (
                     <CodeBlock
-                      className="text-[11px]"
+                      className="text-[11px] leading-relaxed"
                       dangerouslySetInnerHTML={{
                         __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
                       }}
@@ -5558,7 +5558,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   )}
                   {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
                     <CodeBlock
-                      className="text-[11px]"
+                      className="text-[11px] leading-relaxed"
                       dangerouslySetInnerHTML={{
                         __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
                       }}
@@ -5591,7 +5591,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
                       </div>
                       <CodeBlock
-                        className="text-[11px]"
+                        className="text-[11px] leading-relaxed"
                         dangerouslySetInnerHTML={{
                           __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
                         }}
