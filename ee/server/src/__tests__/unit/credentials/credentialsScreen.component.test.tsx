@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -601,7 +601,9 @@ describe('CredentialsScreen — create dialog destination picker', () => {
     const checks = document.querySelectorAll('#credential-form-generator input[type="checkbox"]');
     checks.forEach((check) => fireEvent.click(check));
     expect((document.getElementById('credential-form-generator-apply') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('credentials.form.genNoSetSelected')).toBeTruthy();
     checks.forEach((check) => fireEvent.click(check));
+    expect(screen.queryByText('credentials.form.genNoSetSelected')).toBeNull();
     fireEvent.click(document.getElementById('credential-form-generator-apply')!);
     const password = (document.getElementById('credential-form-password') as HTMLInputElement).value;
     expect(password).toMatch(/[A-Z]/); expect(password).toMatch(/[a-z]/); expect(password).toMatch(/[0-9]/); expect(password).toMatch(/[!@#$%^&*()_+\-=[\]{};:,.<>?]/);

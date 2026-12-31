@@ -20,7 +20,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { FormContext } from '@alga-psa/ui/components/FormContext';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -289,6 +290,7 @@ export function CredentialFormDialog({
   }, [isOpen, otpSecret]);
 
   const handleSubmit = async () => {
+    if (isSaving) return;
     if (!name.trim()) {
       setError(t('credentials.form.nameRequired'));
       return;
@@ -377,8 +379,7 @@ export function CredentialFormDialog({
             />
           </FormField>
 
-          <div className="space-y-1">
-            <FormField label={t('credentials.form.password')}>
+          <FormField label={t('credentials.form.password')}>
             <div className="flex items-center gap-toolbar">
               <Input
                 id="credential-form-password"
@@ -404,52 +405,64 @@ export function CredentialFormDialog({
                 {t('credentials.form.passwordGenerate')}
               </Button>
             </div>
-            </FormField>
-            {generatorOpen && (
-              <div id="credential-form-generator" className="mt-head space-y-field rounded border p-tile">
-                <FormField label={t('credentials.form.passwordGeneratorLength')}>
-                  <NumericInput
-                    id="credential-form-generator-length"
-                    className="w-20"
-                    maxDecimals={0}
-                    min={8}
-                    max={64}
-                    value={genLength}
-                    onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
-                  />
-                </FormField>
-                {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (
-                  <SwitchWithLabel key={key} label={t(`credentials.form.gen${key[0].toUpperCase()}${key.slice(1)}`)} checked={genSets[key]} onCheckedChange={(checked) => setGenSets((sets) => ({ ...sets, [key]: checked }))} />
-                ))}
-                {!Object.values(genSets).some(Boolean) && <p id="credential-form-generator-empty" className="text-xs text-red-600 dark:text-red-400">{t('credentials.form.genNoSetSelected')}</p>}
-                <Button
-                  id="credential-form-generator-apply"
-                  type="button"
-                  size="sm"
-                  disabled={!Object.values(genSets).some(Boolean) || genLength < Object.values(genSets).filter(Boolean).length}
-                  onClick={() => { const selected = (Object.keys(genSets) as Array<keyof typeof PASSWORD_SETS>).filter((key) => genSets[key]); setPassword(generatePassword(genLength, selected)); setPasswordVisible(true); }}
+          </FormField>
+          {generatorOpen && (
+            <div id="credential-form-generator" className="space-y-field rounded border p-tile">
+              <FormField label={t('credentials.form.passwordGeneratorLength')}>
+                <NumericInput
+                  id="credential-form-generator-length"
+                  className="w-20"
+                  maxDecimals={0}
+                  min={8}
+                  max={64}
+                  value={genLength}
+                  onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
+                />
+              </FormField>
+              {/* The generator validates its choices independently of credential saves. */}
+              <FormContext.Provider value={null}>
+                <FormField
+                  label={t('credentials.form.passwordGeneratorTitle')}
+                  required
+                  error={!Object.values(genSets).some(Boolean) ? t('credentials.form.genNoSetSelected') : null}
                 >
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                  {t('credentials.form.passwordGeneratorGenerate')}
-                </Button>
-              </div>
-            )}
-          </div>
+                  <FormFieldBoundary>
+                    {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (
+                      <SwitchWithLabel
+                        key={key}
+                        label={t(`credentials.form.gen${key[0].toUpperCase()}${key.slice(1)}`)}
+                        checked={genSets[key]}
+                        onCheckedChange={(checked) => setGenSets((sets) => ({ ...sets, [key]: checked }))}
+                      />
+                    ))}
+                  </FormFieldBoundary>
+                </FormField>
+              </FormContext.Provider>
+              <Button
+                id="credential-form-generator-apply"
+                type="button"
+                size="sm"
+                disabled={!Object.values(genSets).some(Boolean) || genLength < Object.values(genSets).filter(Boolean).length}
+                onClick={() => { const selected = (Object.keys(genSets) as Array<keyof typeof PASSWORD_SETS>).filter((key) => genSets[key]); setPassword(generatePassword(genLength, selected)); setPasswordVisible(true); }}
+              >
+                <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                {t('credentials.form.passwordGeneratorGenerate')}
+              </Button>
+            </div>
+          )}
 
-          <div className="space-y-label">
-            <FormField label={t('credentials.form.otpSecret')} help={t('credentials.form.otpSecretHelp')} error={otpError ? t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`) : null}>
-              <Input
+          <FormField label={t('credentials.form.otpSecret')} help={t('credentials.form.otpSecretHelp')} error={otpError ? t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`) : null}>
+            <Input
               id="credential-form-otp"
               placeholder={t('credentials.form.otpSecretPlaceholder')}
               value={otpSecret}
               onChange={(event) => { setOtpSecret(event.target.value); setOtpCleared(false); }}
             />
-            </FormField>
 
-            {otpPreview && <div className="pt-2"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
-            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
+            {otpPreview && <div><p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
+            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
-          </div>
+          </FormField>
 
           <FormField label={t('credentials.form.url')}>
             <Input
@@ -470,8 +483,10 @@ export function CredentialFormDialog({
           </FormField>
 
           {!editing && (
-            <div className="space-y-label">
-              <Label>{t('credentials.form.destination')}</Label>
+            <FormField
+              label={t('credentials.form.destination')}
+              help={canUseHudu ? t('credentials.form.destinationHelp') : undefined}
+            >
               {canUseHudu && (
                 <>
                   <div className="flex gap-toolbar">
@@ -494,7 +509,6 @@ export function CredentialFormDialog({
                       {t('credentials.form.destinationHudu')}
                     </Button>
                   </div>
-                  <p className="text-xs text-gray-500">{t('credentials.form.destinationHelp')}</p>
                 </>
               )}
               {!canUseHudu && (
@@ -502,28 +516,25 @@ export function CredentialFormDialog({
                   <AlertDescription>{t('credentials.form.destinationAlga')}</AlertDescription>
                 </Alert>
               )}
-            </div>
+            </FormField>
           )}
 
           {editing ? (
-            <div className="space-y-label">
-              <Label>{t('credentials.form.associations')}</Label>
+            <FormField label={t('credentials.form.associations')} help={t('credentials.form.associationsHelp')}>
               <p id="credential-form-associations-summary" className="text-xs text-gray-600">
                 {attachments.length > 0
                   ? associationSummaryLabel(attachments, t)
                   : t('credentials.form.associationsNone')}
               </p>
-              <p className="text-xs text-gray-500">{t('credentials.form.associationsHelp')}</p>
-            </div>
+            </FormField>
           ) : (
             entityType &&
             entityId && (
-              <div className="space-y-label">
-                <Label>{t('credentials.form.preAttached')}</Label>
+              <FormField label={t('credentials.form.preAttached')}>
                 <p id="credential-form-pre-attach" className="text-xs text-gray-600">
                   {t('credentials.form.preAttachedHelp', { entity: t(`credentials.form.entity.${entityType}`) })}
                 </p>
-              </div>
+              </FormField>
             )
           )}
 
