@@ -43,8 +43,9 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 
 afterEach(cleanup);
 
-const popup = (isInDrawer: boolean) => (
+const popup = (isInDrawer: boolean, viewOnly = false) => (
   <EntryPopup
+    event={null}
     slot={{ start: new Date('2026-12-31T09:00:00Z'), end: new Date('2026-12-31T10:00:00Z') }}
     onClose={() => {}}
     onSave={() => {}}
@@ -53,6 +54,7 @@ const popup = (isInDrawer: boolean) => (
     currentUserId="user-1"
     error={null}
     isInDrawer={isInDrawer}
+    viewOnly={viewOnly}
     canModifySchedule
     focusedTechnicianId={null}
     canAssignOthers={false}
@@ -60,6 +62,13 @@ const popup = (isInDrawer: boolean) => (
 );
 
 describe('EntryPopup button row', () => {
+  it('does not expose a submit target when the schedule is read-only', () => {
+    render(popup(false, true));
+    expect(document.getElementById('schedule-entry-form')).toBeTruthy();
+    expect(document.getElementById('schedule-entry-form')?.tagName).not.toBe('FORM');
+    expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
+  });
+
   it('pins the dialog footer outside the scrolling form', () => {
     render(popup(false));
     const save = screen.getByRole('button', { name: /save/i }) as HTMLButtonElement;

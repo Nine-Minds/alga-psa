@@ -231,6 +231,21 @@ describe('EntryPopup start/end synchronisation', () => {
     vi.clearAllMocks();
   });
 
+  it('ignores a repeated submission while the schedule update is pending', () => {
+    const onSave = vi.fn(() => new Promise<void>(() => {}));
+    const { container } = render(<EntryPopup
+      event={{ entry_id: 'pending', title: 'Scheduled work', scheduled_start: new Date('2026-10-25T10:00:00Z'),
+        scheduled_end: new Date('2026-10-25T11:00:00Z'), assigned_user_ids: ['tech-1'], work_item_type: 'ad_hoc',
+        status: 'scheduled', tenant: 'test' } as any}
+      onClose={vi.fn()} onSave={onSave} canAssignMultipleAgents={false}
+      users={[] as any} currentUserId="tech-1" canModifySchedule focusedTechnicianId={null} canAssignOthers
+    />);
+    const form = container.querySelector('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it('shows imported all-day boundaries at local midnight and preserves their UTC dates on save', () => {
     const onSave = vi.fn();
     const { container } = render(<EntryPopup

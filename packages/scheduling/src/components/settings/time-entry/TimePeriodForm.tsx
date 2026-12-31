@@ -179,6 +179,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
     // Additional state that doesn't need to be part of the reducer
     const [override, setOverride] = useState<boolean>(false);
     const [noEndDate, setNoEndDate] = useState<boolean>(false);
+    const [savingPeriod, setSavingPeriod] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     // Use useEffect to initialize the form state based on props
@@ -326,6 +327,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
     const mainFooter = settings && (canSave ? (
         <FormActions
             id="time-period"
+            isSaving={savingPeriod}
             form="time-period-form"
             cancelId="close-button"
             saveId="submit-button"
@@ -383,7 +385,15 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
             title={mode === 'create' ? t('timeEntry.periods.form.createTitle') : t('timeEntry.periods.form.editTitle')}
             footer={mainFooter}
         >
-            <Form id="time-period-form" onSubmit={() => { if (canSave && settings) void handleSubmit(); }}>
+            <Form id="time-period-form" onSubmit={async () => {
+              if (savingPeriod || !canSave || !settings) return;
+              setSavingPeriod(true);
+              try {
+                await handleSubmit();
+              } finally {
+                setSavingPeriod(false);
+              }
+            }}>
                 {error && (
                     <div className="text-red-600 mb-head">
                         {error}

@@ -80,7 +80,7 @@ interface EntryPopupProps {
   onClose: () => void;
   onSave: (entryData: Omit<IScheduleEntry, 'tenant'> & {
     updateType?: string;
-  }) => void;
+  }) => void | Promise<void>;
   onDelete?: (entryId: string, deleteType?: IEditScope) => Promise<DeletionValidationResult & { success: boolean; deleted?: boolean; error?: string; isPrivateError?: boolean }>;
   /**
    * Fired after a Teams meeting is attached to this entry. The server rewrote
@@ -232,6 +232,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   const [assignedTechnicianId, setAssignedTechnicianId] = useState<string>('');
   const [generateTeamsMeeting, setGenerateTeamsMeeting] = useState(true);
   const [teamsMeetingCapability, setTeamsMeetingCapability] = useState<{ available: boolean; reason?: string } | null>(null);
+  const [savingEntry, setSavingEntry] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   // Teams meeting attached directly to this schedule entry (not via an appointment request)
@@ -915,8 +916,21 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         ? t('entryPopup.validation.recurrenceEndAfterStart', { defaultValue: 'Recurrence end date must be after start date' })
         : null;
 
+  const showSave = !viewOnly && (!isAppointmentRequest || appointmentRequestData?.status === 'approved');
+  const saveEntry = async (data: Parameters<EntryPopupProps['onSave']>[0]) => {
+    if (savingEntry || !showSave || (isEditing && !canEditFields)) return;
+    const pending = onSave(data);
+    if (!pending) return;
+    setSavingEntry(true);
+    try {
+      await pending;
+    } finally {
+      setSavingEntry(false);
+    }
+  };
+
   const handleSave = () => {
-    if (!canEditFields && isEditing) return;
+    if (savingEntry || !showSave || showRecurrenceDialog || (!canEditFields && isEditing)) return;
     
     setHasAttemptedSubmit(true);
     const errors: string[] = [];
@@ -990,7 +1004,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       setPendingUpdateData(savedEntryData);
       setShowRecurrenceDialog(true);
     } else {
-      onSave(savedEntryData);
+      void saveEntry(savedEntryData);
     }
   };
 
@@ -1066,7 +1080,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     setIsDeleteDialogOpen(true);
   };
 
-  const footer = viewOnly || (isAppointmentRequest && appointmentRequestData && appointmentRequestData.status !== 'approved') ? null : (
+  const footer = !showSave ? null : (
     <FormActions
       id="schedule-entry"
       form="schedule-entry-form"
@@ -1074,6 +1088,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       cancelId="cancel-entry-btn"
       onCancel={isInDrawer ? undefined : onClose}
       mode={isEditing ? 'edit' : 'create'}
+      isSaving={savingEntry}
       saveDisabled={isEditing && !canEditFields}
       extra={showDeleteButton && (
           <Button
@@ -1093,7 +1108,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
   const content = (
     <>
       {isInDrawer && <DrawerHeader title={popupTitle} />}
-      <Form id="schedule-entry-form" onSubmit={handleSave} error={hasAttemptedSubmit && validationErrors.join(' ')}>
+      <Form id="schedule-entry-form" nested={!showSave} onSubmit={handleSave} error={hasAttemptedSubmit && validationErrors.join(' ')}>
         {/* Display message for private events */}
         {privateEventMessage && (
           <Alert variant="warning" className="mb-block">
@@ -1885,7 +1900,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         onClose={() => setShowRecurrenceDialog(false)}
         onConfirm={async (updateType) => {
           if (pendingUpdateData) {
-            onSave({...pendingUpdateData, updateType: updateType as IEditScope});
+            await saveEntry({...pendingUpdateData, updateType: updateType as IEditScope});
             setShowRecurrenceDialog(false);
           }
         }}
