@@ -4,7 +4,7 @@ import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
-import { useState, useEffect } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
@@ -57,6 +57,7 @@ export function TenantProjectTaskStatusSettings() {
     color: '#6B7280', // Default gray
     icon: 'Clipboard' // Default icon
   });
+  const saving = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [renameImpact, setRenameImpact] = useState<ProjectStatusRenameImpact | null>(null);
@@ -148,6 +149,8 @@ export function TenantProjectTaskStatusSettings() {
   }
 
   async function handleSubmit() {
+    if (saving.current) return;
+    saving.current = true;
     setSubmitting(true);
     try {
       if (editingStatus) {
@@ -170,6 +173,7 @@ export function TenantProjectTaskStatusSettings() {
     } catch (error) {
       handleError(error, t('settings.statuses.save_failed', 'Failed to save status. Please try again.'));
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   }

@@ -65,6 +65,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
   }, [isOpen, teamMembers]);
 
   const handleConfirm = async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
       await onConfirm(mode, mode === 'selective' ? selectedIds : undefined);
@@ -88,14 +89,14 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
           mode="create"
           cancelId={`${id}-cancel`}
           saveId={`${id}-confirm`}
-          saveLabel={t('actions.confirm', { defaultValue: 'Confirm' })}
+          saveLabel={t('common:actions.confirm', { defaultValue: 'Confirm' })}
           onCancel={onClose}
           isSaving={submitting}
         />
       }
     >
       <DialogContent className="space-y-field">
-        <Form id="remove-team-dialog-form" onSubmit={() => void (handleConfirm)()}>
+        <Form id="remove-team-dialog-form" onSubmit={handleConfirm}>
         <RadioGroup
           name={`${id}-mode`}
           id={`${id}-mode`}
@@ -108,7 +109,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
           }))}
         />
         {mode === 'selective' && (
-          <div className="space-y-2 border border-gray-100 rounded p-tile">
+          <div className="space-y-head border border-gray-100 rounded p-tile">
             <div className="text-xs text-gray-500">
               {tr(
                 'removeTeamMode.selectiveHint',
