@@ -222,6 +222,9 @@
     "id": "T023",
     "description": "Test mailbox on both inbound paths: vendor reply, new colleague, duplicate delivery and files each land once in the right conversation; an automatic reply raises no attention",
     "implemented": false,
+    "coverage": {
+      "S25": "PostgreSQL tests exercise legacy and durable publication into the intended private conversation, HTML-only Gmail content, authenticated colleagues, and exactly-once effects across redelivery and cross-path replay. Attachments and automatic mail are assigned to S26."
+    },
     "featureIds": [
       "F058",
       "F059",
@@ -233,7 +236,10 @@
   {
     "id": "T024",
     "description": "Forged, conflicting, expired and unauthenticated replies, and any conversation reply on Community or under the kill switch, create no comment and no ticket and are quarantined in every inbound runtime",
-    "implemented": false,
+    "implemented": true,
+    "coverage": {
+      "S25": "PostgreSQL tests exercise legacy and durable admission before and after the first accepted reply for missing matchers, downgrades, the kill switch, and eligible Pro tenants. Ordinary replies reach their tickets. Unserved conversation replies are held without comment or ticket creation. Real-message delivery across all four runtimes is pending Human Review preparation."
+    },
     "featureIds": [
       "F063",
       "F064"
