@@ -139,6 +139,7 @@ export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, disp
 
 const ENQUEUE_RESERVED_EMAIL = `
   if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+  if KEYS[3] and redis.call('SCARD', KEYS[3]) > 0 then return -1 end
   redis.call('SET', KEYS[2], ARGV[3])
   if ARGV[2] ~= '' then redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1]) end
   return 1
@@ -160,8 +161,15 @@ const UPDATE_RESERVED_EMAIL = `
     redis.call('SET', KEYS[2], ARGV[5])
     redis.call('ZADD', KEYS[1], ARGV[4], ARGV[1])
   end
+  if KEYS[3] and ARGV[6] == 'refused' then redis.call('SADD', KEYS[3], ARGV[1]) end
+  if KEYS[3] and ARGV[6] == 'released' then redis.call('SREM', KEYS[3], ARGV[1]) end
   return 1
 `;
+
+// Next.js can compile instrumentation and server actions into separate module
+// graphs in the same Node process. Both graphs must use the initialized queue.
+const queueInstanceKey = Symbol.for('@alga-psa/email/DelayedEmailQueue');
+const queueRuntime = globalThis as typeof globalThis & { [queueInstanceKey]?: DelayedEmailQueue };
 
 /**
  * DelayedEmailQueue - Redis-based delayed email queue for rate-limited emails
@@ -178,7 +186,6 @@ const UPDATE_RESERVED_EMAIL = `
  * - String: `{prefix}data:{id}` - JSON serialized DelayedEmailEntry
  */
 export class DelayedEmailQueue {
-  private static instance: DelayedEmailQueue | null = null;
   private redis: DelayedEmailRedisClient | null = null;
   private redisGetter: RedisClientGetter | null = null;
   private config: DelayedEmailQueueConfig;
@@ -200,10 +207,7 @@ export class DelayedEmailQueue {
    * Get singleton instance of the delayed email queue
    */
   static getInstance(config?: Partial<DelayedEmailQueueConfig>): DelayedEmailQueue {
-    if (!DelayedEmailQueue.instance) {
-      DelayedEmailQueue.instance = new DelayedEmailQueue(config);
-    }
-    return DelayedEmailQueue.instance;
+    return queueRuntime[queueInstanceKey] ??= new DelayedEmailQueue(config);
   }
 
   /**
@@ -519,10 +523,29 @@ export class DelayedEmailQueue {
     return `${tenant}:pdf-delivery:${operationId}`;
   }
 
-  private evalReservedEmail(script: string, id: string, args: string[]) {
+  private refusalKey(generationKey: string) {
+    return `${this.prefix}refused:${generationKey}`;
+  }
+
+  async hasPendingPdfRefusal(generationKey: string): Promise<boolean> {
+    if (!this.redis?.eval) throw new Error('Redis scripting is unavailable for reserved emails');
+    const count = await withTimeout(this.redis.eval("return redis.call('SCARD', KEYS[1])", {
+      keys: [this.refusalKey(generationKey)], arguments: [],
+    }), this.config.redisTimeoutMs, 'read PDF refusal status');
+    return Number(count) > 0;
+  }
+
+  async hasUnsettledPdfOperation(tenant: string, operationId: string): Promise<boolean> {
+    if (!this.redis) throw new Error('PDF delivery queue is unavailable');
+    const value = await withTimeout(this.redis.get(this.getDataKey(this.immediateOperationKey(tenant, operationId))),
+      this.config.redisTimeoutMs, 'read PDF delivery operation');
+    return value !== null && value !== 'accepted';
+  }
+
+  private evalReservedEmail(script: string, id: string, args: string[], generationKey?: string) {
     if (!this.redis?.eval) throw new Error('Redis scripting is unavailable for reserved emails');
     return withTimeout(this.redis.eval(script, {
-      keys: [this.getQueueKey(), this.getDataKey(id)],
+      keys: [this.getQueueKey(), this.getDataKey(id), ...(generationKey ? [this.refusalKey(generationKey)] : [])],
       arguments: [id, ...args],
     }), this.config.redisTimeoutMs, 'reserved email transition');
   }
@@ -532,7 +555,7 @@ export class DelayedEmailQueue {
    * leaves a non-dispatchable claim. After a definitive outcome, the same queue
    * replays settlement, with no message body or attachment bytes in the journal.
    */
-  async beginImmediatePdfDelivery(identity: PdfDeliveryIdentity, operationId?: string) {
+  async beginImmediatePdfDelivery(identity: PdfDeliveryIdentity, operationId?: string, cleanupOnly = false) {
     const id = operationId
       ? this.immediateOperationKey(identity.tenant, operationId)
       : `${identity.tenant}:pdf-attempt:${identity.attemptId}`;
@@ -543,7 +566,10 @@ export class DelayedEmailQueue {
       params: { mailClass: 'billing', to: [] },
     };
     let value = JSON.stringify({ ...entry, leaseId: identity.attemptId });
-    const created = await this.evalReservedEmail(ENQUEUE_RESERVED_EMAIL, id, ['', value]);
+    const created = await this.evalReservedEmail(
+      ENQUEUE_RESERVED_EMAIL, id, ['', value], cleanupOnly ? undefined : identity.generationKey,
+    );
+    if (created === -1) return { existing: 'refusal-cleanup' } as const;
     if (created !== 1) {
       const previous = await withTimeout(this.redis!.get(this.getDataKey(id)), this.config.redisTimeoutMs, 'read PDF dispatch claim');
       const pending = previous?.startsWith('{') ? JSON.parse(previous) as DelayedEmailEntry : undefined;
@@ -558,8 +584,8 @@ export class DelayedEmailQueue {
         ? { ...entry, failureSettlementPending: true }
         : { ...entry, accepted: result });
       if (await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, id, [
-        value, '', String(Date.now() + 2 * this.config.sendTimeoutMs), pending,
-      ]) !== 1) throw new Error('PDF delivery settlement claim lost');
+        value, '', String(Date.now() + 2 * this.config.sendTimeoutMs), pending, result === 'failed' ? 'refused' : '',
+      ], identity.generationKey) !== 1) throw new Error('PDF delivery settlement claim lost');
       value = pending;
     };
     const finish = async (result: 'accepted' | 'queued' | 'failed') => {
@@ -567,7 +593,8 @@ export class DelayedEmailQueue {
         value, '', '', operationId && result !== 'failed'
           ? result === 'queued' ? `queued:${identity.attemptId}` : 'accepted'
           : '',
-      ]);
+        result === 'failed' ? 'released' : '',
+      ], identity.generationKey);
     };
     const retry = async () => {
       await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, id, [
@@ -593,8 +620,10 @@ export class DelayedEmailQueue {
     let failureSettlementPending = entry.failureSettlementPending === true;
     let dispatchStarted = false;
     let accepted = entry.accepted;
-    const finish = (value: string) =>
-      this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [currentValue, '', '', value]);
+    const finish = (value: string, releasedGenerationKey?: string) =>
+      this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
+        currentValue, '', '', value, releasedGenerationKey ? 'released' : '',
+      ], releasedGenerationKey);
     try {
       const retain = async (state: Pick<DelayedEmailEntry, 'accepted' | 'failureSettlementPending'>) => {
         const entry = {
@@ -605,7 +634,8 @@ export class DelayedEmailQueue {
         const pending = JSON.stringify(entry);
         const retained = await this.evalReservedEmail(UPDATE_RESERVED_EMAIL, entry.id, [
           currentValue, '', String(Date.now() + 2 * this.config.sendTimeoutMs), pending,
-        ]);
+          state.failureSettlementPending ? 'refused' : '',
+        ], entry.settlement?.generationKey);
         if (retained !== 1) return false;
         currentValue = pending;
         recoveryEntry = entry;
@@ -649,7 +679,8 @@ export class DelayedEmailQueue {
           `queued:${reservation.attemptId}`, '', '', accepted ? 'accepted' : '',
         ]);
       }
-      return await finish(entry.deduplicate && accepted ? 'accepted' : '') === 1;
+      return await finish(entry.deduplicate && accepted ? 'accepted' : '',
+        failureSettlementPending ? reservation?.generationKey : undefined) === 1;
     } catch (error) {
       if (dispatchStarted && !failureSettlementPending && !accepted) throw error;
 
@@ -870,7 +901,7 @@ export class DelayedEmailQueue {
     this.isInitialized = false;
     this.redis = null;
     this.redisGetter = null;
-    DelayedEmailQueue.instance = null;
+    if (queueRuntime[queueInstanceKey] === this) delete queueRuntime[queueInstanceKey];
 
     logger.info('[DelayedEmailQueue] Shutdown complete');
   }
@@ -879,11 +910,8 @@ export class DelayedEmailQueue {
    * Reset the singleton instance (for testing purposes)
    */
   static resetInstance(): void {
-    if (DelayedEmailQueue.instance) {
-      if (DelayedEmailQueue.instance.processingInterval) {
-        clearInterval(DelayedEmailQueue.instance.processingInterval);
-      }
-      DelayedEmailQueue.instance = null;
-    }
+    const queue = queueRuntime[queueInstanceKey];
+    if (queue?.processingInterval) clearInterval(queue.processingInterval);
+    delete queueRuntime[queueInstanceKey];
   }
 }

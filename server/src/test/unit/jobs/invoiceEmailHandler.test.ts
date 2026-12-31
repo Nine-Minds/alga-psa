@@ -364,6 +364,7 @@ describe('InvoiceEmailHandler', () => {
       expect(mocks.createPDFGenerationService).toHaveBeenCalledWith(TENANT);
       expect(mocks.generateAndStore).toHaveBeenCalledTimes(1);
       expect(mocks.generateAndStore).toHaveBeenCalledWith({
+        forEmailDelivery: true,
         invoiceId: 'invoice-1',
         invoiceNumber: 'INV-100',
         version: 1,

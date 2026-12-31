@@ -831,7 +831,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           });
           localDeliveryRecord = prepared.record;
 
-          if (isQueuedLocalInvoiceDelivery(prepared.record)) {
+          if (prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record)) {
             results.push({
               success: false,
               pending: true,
@@ -888,6 +888,7 @@ export const sendInvoiceEmailAction = withAuth(async (
       });
 
       const filedPdf = await pdfService.generateAndStore({
+        forEmailDelivery: true,
         invoiceId,
         invoiceNumber: invoice.invoice_number,
         version: 1,

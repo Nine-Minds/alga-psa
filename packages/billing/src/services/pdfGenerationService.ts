@@ -1,3 +1,4 @@
+import { DelayedEmailQueue } from '@alga-psa/email';
 import { createHash, randomUUID } from 'node:crypto';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
@@ -185,6 +186,8 @@ async function localizeQuoteCadenceGroups(
 export type SalesOrderDocumentKind = 'sales-order' | 'packing-slip' | 'pick-list';
 
 interface PDFGenerationOptions {
+  /** Check for outstanding refusal cleanup before reusing or rendering delivery bytes. */
+  forEmailDelivery?: boolean;
   invoiceId?: string;
   quoteId?: string;
   salesOrderId?: string;
@@ -624,6 +627,10 @@ export class PDFGenerationService {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
       const target = await this.resolveFilingTarget(knex, options);
+      if (options.forEmailDelivery && target &&
+          await DelayedEmailQueue.getInstance().hasPendingPdfRefusal(target.generationKey)) {
+        throw new Error('The previous email was refused. Try again after reservation cleanup finishes.');
+      }
 
       let fileName: string;
       let sourceType: string;

@@ -758,3 +758,15 @@ The repaired provenance suite passed 76 tests on PostgreSQL and 76 on distribute
 The migrated database journeys passed 40 cases across invoice payment links, AlgaPay delivery and sync, and invoice render-to-delivery. The AlgaPay recovery fixtures file a PDF and compare its stored bytes and digest with the accepted attachment after replay. The additional rendering suites passed 90 tests, including the isolated page factory, PNG fallback, quote PDF and invoice preview paths. The managed server had a listener when checked. It was stopped, and a local reconciliation hold kept it stopped for the offline verification.
 
 Both offline Turbopack builds passed for executable revision `a1c7c3897492021afcb7a9a3853c64ecb65dc31c` with 78 static pages each. The Community edition guard found the workflow stub. The Enterprise edition guard found no Community workflow stub. The build emitted 19 Community and 20 Enterprise warnings. The server typecheck with the 16 GiB heap, billing including tooling, documents, email and jobs typechecks passed. The edition and typecheck logs are under `/tmp/5143-final-repair/exact`.
+
+## Compiled runtime, refusal timing and resend review
+
+The production billing action and instrumentation can load different copies of the queue class. Both now resolve the same process-wide queue. The offline guard loads the emitted factories and checks that a billing claim reaches the Redis client initialized by instrumentation. It reproduces the split singleton against both prior edition builds.
+
+Redis records an outstanding refusal for the generation identity in the same transition that schedules cleanup. Delivery checks the refusal before PDF generation and when acquiring an immediate dispatch claim. An early retry stops while cleanup is pending, even if PostgreSQL is already available. Only the worker that finishes the affected cleanup removes that attempt’s marker.
+
+An intentional local AlgaPay resend checks the original journal under the connection transaction lock before replacing its reference. After claiming a send, the dispatcher rechecks that reference under the same lock. Accepted or queued work keeps its original reference until settlement completes, and a superseded sender cannot dispatch.
+
+The new compiled guard failed on both `86f12bd6ad` edition bundles and passed on both repaired bundles. The build and edition-output guards passed for CE and EE. PostgreSQL and distributed Citus each passed 76 cases, including all three early retry cases using the production backoff. All seven AlgaPay delivery cases passed, including intervening resends before immediate, background and delayed settlement. The broader migrated journeys passed 40 cases. The 94 focused server tests, 90 rendering tests and 656 email tests passed. The application remained stopped. Logs are under `/tmp/delivery-round2`.
+
+Server, email and billing typechecks passed, including billing tooling. Localization validation passed for all eleven locales. No database migration was added in this follow-up.

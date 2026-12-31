@@ -951,6 +951,13 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await db.raw('ALTER TABLE algapay_delivery_records DROP CONSTRAINT IF EXISTS fixture_ack_outage');
       }
       const params = testRuntime.sentEmails[0];
+      await expect(sendInvoiceEmailAction([invoiceId], undefined, undefined, { isResend: true }))
+        .resolves.toMatchObject({ pendingCount: 1 });
+      await expect(InvoiceEmailHandler.handle('intervening-resend', { ...job, isResend: true }))
+        .resolves.toMatchObject({ pendingCount: 1 });
+      expect(testRuntime.sentEmails).toHaveLength(1);
+      expect(await record()).toMatchObject({ send_reference: sendReference, resend_count: 0 });
+      expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });
       await freshDeliveryWorker();
       expect(await worker.processReady()).toBe(1);
       expect(await record()).toMatchObject({

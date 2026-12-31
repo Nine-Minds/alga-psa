@@ -397,9 +397,9 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await redis.connect();
     }
   });
-  async function freshDeliveryWorker(maxRetries?: number) {
+  async function freshDeliveryWorker(maxRetries?: number, productionDelay = false) {
     await queue?.shutdown();
-    queue = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 60_000, maxRetries: maxRetries ?? 5 });
+    queue = DelayedEmailQueue.getInstance({ ...(productionDelay ? {} : { baseDelayMs: 0 }), checkIntervalMs: 60_000, maxRetries: maxRetries ?? 5 });
     await queue.initialize(async () => redis, sendDelayedEmail);
     return queue;
   }
@@ -951,6 +951,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
   it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)(
     'recovers a refused %s invoice after database access returns',
     async (path) => {
+      await freshDeliveryWorker(undefined, true);
       const fixture = await invoiceDeliveryFixture(`REFUSED-DB-${path}`);
       const { options, doc, deliver } = fixture;
       const service = createPDFGenerationService(TENANT);
@@ -969,12 +970,22 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       } finally {
         connection.mockRestore();
       }
-      const recovery = await freshDeliveryWorker();
-      expect(await recovery.processReady()).toBe(1);
+      await invoice().update({ total_amount: 20000 });
+      await expectFailedInvoiceDelivery(fixture, path, 'reservation cleanup finishes');
+      expect(sendEmail).toHaveBeenCalledOnce();
+      expect((await doc()).invoice_delivery_attempts).toHaveLength(2);
+
+      const recovery = await freshDeliveryWorker(undefined, true);
+      expect(await recovery.processReady()).toBe(0);
+      const due = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 70_000);
+      try {
+        expect(await recovery.processReady()).toBe(1);
+      } finally {
+        due.mockRestore();
+      }
       expect(sendEmail).toHaveBeenCalledOnce();
       expect(await doc()).toMatchObject({ invoice_delivery_attempts: [active.attemptId], is_client_visible: false });
       await active.release();
-      await invoice().update({ total_amount: 20000 });
       sendEmail.mockResolvedValueOnce({ success: true });
       await deliver(path);
       const bytes = sendEmail.mock.calls[1][0].attachments[0].content as Buffer;
@@ -1620,6 +1631,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
   }, 45_000);
 
   it.runIf(Boolean(redisUrl))('recovers a refused sales confirmation without releasing an overlapping attempt', async () => {
+    await freshDeliveryWorker(undefined, true);
     const fixture = await salesConfirmationFixture('REFUSAL-DB');
     const service = createPDFGenerationService(TENANT);
     const stored = await service.generateAndStore({ salesOrderId: fixture.soId, userId: USER });
@@ -1636,13 +1648,23 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     } finally {
       connection.mockRestore();
     }
-    const recovery = await freshDeliveryWorker();
-    expect(await recovery.processReady()).toBe(1);
+    fixture.setMarker('Confirmation PDF B');
+    await fixture.setAmount(20000);
+    await expect(fixture.send()).resolves.toMatchObject({ success: false });
+    expect(sendEmail).toHaveBeenCalledOnce();
+    expect((await fixture.document()).invoice_delivery_attempts).toHaveLength(2);
+
+    const recovery = await freshDeliveryWorker(undefined, true);
+    expect(await recovery.processReady()).toBe(0);
+    const due = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 70_000);
+    try {
+      expect(await recovery.processReady()).toBe(1);
+    } finally {
+      due.mockRestore();
+    }
     expect(sendEmail).toHaveBeenCalledOnce();
     expect(await fixture.document()).toMatchObject({ invoice_delivery_attempts: [active.attemptId], is_client_visible: false });
     await active.release();
-    fixture.setMarker('Confirmation PDF B');
-    await fixture.setAmount(20000);
     sendEmail.mockResolvedValueOnce({ success: true });
     await expect(fixture.send()).resolves.toMatchObject({ success: true });
     const bytes = sendEmail.mock.calls[1][0].attachments[0].content as Buffer;

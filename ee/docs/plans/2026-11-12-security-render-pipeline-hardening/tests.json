@@ -325,5 +325,29 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T037",
+    "description": "Load the instrumentation and billing-action queue factories from each offline Turbopack output. Initialize the instrumentation factory and claim a PDF delivery through the billing factory without starting the app.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T038",
+    "description": "With the production refusal cleanup delay, edit an invoice or sales order after the provider refuses and database access returns. Verify an early retry never reaches the provider. Let the cleanup become due, verify an overlapping reservation survives, and verify a subsequent send uses the edited PDF bytes and digest.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T039",
+    "description": "Interrupt local AlgaPay acknowledgement in the immediate, background and delayed paths. Attempt an intentional resend through the action and background job before recovery. Both report the original attempt pending. Verify the original reference, attachment, receipt and reservation survive, and complete recovery with one provider call.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]

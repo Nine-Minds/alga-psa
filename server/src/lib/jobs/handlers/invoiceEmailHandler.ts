@@ -287,6 +287,7 @@ export class InvoiceEmailHandler {
 
           // Generate PDF with invoice number
           const filedPdf = await pdfService.generateAndStore({
+            forEmailDelivery: true,
             invoiceId,
             invoiceNumber: invoice.invoice_number,
             version: 1,
@@ -484,7 +485,7 @@ export class InvoiceEmailHandler {
             });
             localDeliveryRecord = prepared.record;
 
-            if (isQueuedLocalInvoiceDelivery(prepared.record)) {
+            if (prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record)) {
               await recordAwaitingDelivery(emailDetailId, 'pending', prepared.record);
               continue;
             }

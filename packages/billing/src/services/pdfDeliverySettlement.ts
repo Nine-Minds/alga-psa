@@ -6,6 +6,7 @@ import {
 import {
   GeneratedPdfIntegrityError, isDefinitivelyUnsent, publishPdfAttachment, releasePdfAttempt,
 } from './pdfGenerationService';
+import { createKnexAlgaPaySyncStore } from './algapay/syncStore';
 import { finalizeLocalInvoiceDeliveryOutcome, settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
 
 export async function settlePdfDelivery(
@@ -75,6 +76,7 @@ export async function sendPreparedPdfAttachment(
   reservation: PdfDeliveryIdentity,
   send: (onProviderResult: PdfProviderResult) => Promise<EmailSendResult>,
   operationId?: string,
+  cleanupOnly = false,
 ): Promise<PreparedPdfSendResult> {
   const queue = DelayedEmailQueue.getInstance();
   const releaseUnsent = async () => {
@@ -84,7 +86,7 @@ export async function sendPreparedPdfAttachment(
   };
   let claim: Awaited<ReturnType<typeof queue.beginImmediatePdfDelivery>>;
   try {
-    claim = await queue.beginImmediatePdfDelivery(reservation, operationId);
+    claim = await queue.beginImmediatePdfDelivery(reservation, operationId, cleanupOnly);
   } catch (error) {
     await releaseUnsent();
     logger.error('PDF delivery journal unavailable before dispatch', { attemptId: reservation.attemptId, error });
@@ -93,12 +95,14 @@ export async function sendPreparedPdfAttachment(
   if (claim.existing) {
     // This execution never dispatched. Journal cleanup for its own reservation,
     // without touching the other execution's claim or pinned bytes.
-    if (operationId) {
-      await sendPreparedPdfAttachment(reservation, async () => ({ success: false, metadata: { definitelyNotSent: true } }));
+    if (!cleanupOnly && (operationId || claim.existing === 'refusal-cleanup')) {
+      await sendPreparedPdfAttachment(
+        reservation, async () => ({ success: false, metadata: { definitelyNotSent: true } }), undefined, true,
+      );
     }
     if (claim.existing === 'accepted') return { success: true };
     if (claim.existing === 'finalizing') return { success: true, finalizationPending: true };
-    if (claim.existing === 'failed') return {
+    if (claim.existing === 'failed' || claim.existing === 'refusal-cleanup') return {
       success: false, metadata: { definitelyNotSent: true }, error: 'The previous attempt was refused and cleanup is pending.',
     };
     return { success: false, queued: claim.existing === 'queued' };
@@ -125,9 +129,32 @@ export async function sendPreparedPdfAttachment(
     }
   };
 
+  const sendReference = 'invoiceId' in reservation ? reservation.localDelivery?.sendReference : undefined;
+  const validateReference = async () => {
+    if (cleanupOnly || !sendReference) return;
+    // An intentional resend can win the connection lock before the previous
+    // sender acquires its journal claim. Revalidate after acquiring that claim.
+    await runWithTenant(reservation.tenant, async () => {
+      const { knex } = await createTenantKnex();
+      const record = await algapayTables(knex, reservation.tenant).deliveryRecords()
+        .where({ send_reference: sendReference, owner: 'psa' }).first();
+      if (!record) throw new GeneratedPdfIntegrityError();
+      const store = createKnexAlgaPaySyncStore(knex);
+      await store.connectionTransaction(reservation.tenant, record.connection_id, async (tx) => {
+        if (!await tx.findDeliveryRecordBySendReference(reservation.tenant, record.connection_id, sendReference)) {
+          throw new GeneratedPdfIntegrityError();
+        }
+      });
+    });
+  };
+
   let result: EmailSendResult;
   try {
-    result = await send(observe);
+    // Validation errors occur before the transport is invoked.
+    result = await validateReference().then(
+      () => send(observe),
+      () => ({ success: false, metadata: { definitelyNotSent: true }, error: 'The local invoice delivery could not be verified.' }),
+    );
   } catch (error) {
     result = {
       success: false, metadata: (error as { metadata?: Record<string, unknown> } | null)?.metadata,

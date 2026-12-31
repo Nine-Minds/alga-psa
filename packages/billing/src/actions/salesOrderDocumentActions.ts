@@ -189,6 +189,7 @@ export const emailSalesOrderConfirmation = withAuth(
     let attachment: Awaited<ReturnType<typeof prepareSalesOrderConfirmationAttachment>>;
     try {
       const stored = await createPDFGenerationService(tenant).generateAndStore({
+        forEmailDelivery: true,
         salesOrderId: soId, salesOrderDocumentType: 'sales-order', userId: user.user_id,
       });
       attachment = await prepareSalesOrderConfirmationAttachment(tenant, soId, stored);

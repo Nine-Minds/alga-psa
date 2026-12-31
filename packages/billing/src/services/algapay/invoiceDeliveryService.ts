@@ -1,3 +1,4 @@
+import { DelayedEmailQueue } from '@alga-psa/email';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import {
@@ -478,7 +479,7 @@ export interface PrepareDeliveryRecordInput {
 export async function prepareAlgaPayDeliveryRecordInTx(
   tx: AlgaPaySyncTx,
   input: PrepareDeliveryRecordInput,
-): Promise<{ record: AlgapayDeliveryRecordRow; created: boolean; resent: boolean }> {
+): Promise<{ record: AlgapayDeliveryRecordRow; created: boolean; resent: boolean; resendDeferred?: true }> {
   const existing = await tx.findDeliveryRecordByCommunication(
     input.tenant,
     input.connectionId,
@@ -492,6 +493,12 @@ export async function prepareAlgaPayDeliveryRecordInTx(
     }
 
     if (input.isResend && input.sendReference?.trim() !== existing.send_reference) {
+      // This read runs under the same connection lock as any reference change
+      // and after an immediate dispatcher has acquired its journal claim.
+      if (existing.owner === 'psa' && await DelayedEmailQueue.getInstance()
+        .hasUnsettledPdfOperation(input.tenant, `algapay:${existing.send_reference}`)) {
+        return { record: existing, created: false, resent: false, resendDeferred: true };
+      }
       const nextResendCount = existing.resend_count + 1;
       const freshRef =
         input.sendReference?.trim() ||
@@ -574,7 +581,7 @@ export function isAlreadyAcknowledgedDeliveryRetry(prepared: {
 export async function prepareAlgaPayDeliveryRecord(
   store: AlgaPaySyncStore,
   input: PrepareDeliveryRecordInput,
-): Promise<{ record: AlgapayDeliveryRecordRow; created: boolean; resent: boolean }> {
+): Promise<{ record: AlgapayDeliveryRecordRow; created: boolean; resent: boolean; resendDeferred?: true }> {
   return store.connectionTransaction(input.tenant, input.connectionId, (tx) =>
     prepareAlgaPayDeliveryRecordInTx(tx, input),
   );
@@ -607,7 +614,8 @@ export async function finalizeLocalInvoiceDeliveryOutcome(input: {
 
   return store.connectionTransaction(input.tenant, input.record.connection_id, async (tx) => {
     const current = await tx.findDeliveryRecordBySendReference(input.tenant, input.record.connection_id, input.record.send_reference);
-    if (current?.acknowledged_at) return { record: current, command: null };
+    if (!current) throw new Error('The local invoice delivery reference changed.');
+    if (current.acknowledged_at) return { record: current, command: null };
     const safeReason =
       input.reason && input.reason.trim() ? sanitizeSyncDetail(input.reason, 240) : null;
 
