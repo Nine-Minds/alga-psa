@@ -405,5 +405,37 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T047",
+    "description": "Explicitly resend an AlgaPay invoice with an uncertain or refusing journal attempt in a mixed batch. Verify Unconfirmed, the original reconciliation reference, and one provider call only for the other invoice. Keep accepted manual reconciliation in the sent total.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T048",
+    "description": "Interrupt the PostgreSQL journal update after durable enqueue on the immediate and scheduled paths. Verify Pending with the original PDF reservation and queue payload, then restart the worker and verify one dispatch and one publication. Reopen the scheduled job before and after settlement.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T049",
+    "description": "Fail observer registration during scheduled replay of an uncertain attempt. Verify the persisted job keeps the outcome, attempt and reconciliation reference, records the progress error, and makes no additional provider call.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T050",
+    "description": "Render the invoice dialog and the reopened job in both pseudo-locales. Verify each Unconfirmed result interpolates the original reference in the instruction to reconcile with the email provider before retrying.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]

@@ -554,6 +554,50 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
+  it.each(['uncertain', 'refusing'] as const)(
+    'keeps an explicit local resend of an attempt in %s state unconfirmed in a mixed batch',
+    async (state) => {
+      const tenant = await createTenant(db, `Resend ${state} ${randomUUID().slice(0, 6)}`);
+      testRuntime.tenant = tenant;
+      testRuntime.userId = await seedTenantUser(tenant);
+      await seedLocalSmtpSender(tenant);
+      const { connectionId } = await connectTenant(tenant, {
+        ach_debit: true, card: true, delegated_delivery: true, pdf_transfer: true,
+      });
+      const original = await seedDraftInvoice(tenant, {
+        billingEmail: 'original@example.test', totalAmount: 10000,
+        algapayPreferences: { share_contact: true, share_pdf: true },
+      });
+      const other = await seedDraftInvoice(tenant, {
+        billingEmail: 'other@example.test', totalAmount: 20000,
+        algapayPreferences: { share_contact: true, share_pdf: true },
+      });
+      const delegation = await finalizeAndPublish(tenant, connectionId, original.invoiceId);
+      await finalizeAndPublish(tenant, connectionId, other.invoiceId);
+      testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+        success: false, queued: false, metadata: { requiresReconciliation: true },
+      });
+      await expect(sendInvoiceEmailAction([original.invoiceId])).resolves.toMatchObject({ uncertainCount: 1 });
+      const { send_reference: sendReference } = await db('algapay_delivery_records')
+        .where({ tenant, delegation_id: delegation.delegation_id }).first();
+      const attempt = () => db('pdf_delivery_attempts').where({ tenant, operation_id: `algapay:${sendReference}` });
+      const { attempt_id: attemptId } = await attempt().first();
+      await attempt().update({ state, ...(state === 'refusing' ? { failure_reason: 'refused' } : {}) });
+
+      const result = await sendInvoiceEmailAction([original.invoiceId, other.invoiceId], undefined, undefined, { isResend: true });
+      expect(result).toMatchObject({
+        successCount: 1, uncertainCount: 1, pendingCount: 0, failureCount: 0,
+        results: [
+          { success: false, uncertain: true, manualReconciliationReference: attemptId, sendReference },
+          { success: true },
+        ],
+      });
+      expect('results' in result && result.results[0]).not.toHaveProperty('error');
+      expect(testRuntime.sentEmails.map(({ entityId }) => entityId)).toEqual([original.invoiceId, other.invoiceId]);
+      expect(await attempt().first()).toMatchObject({ state, attempt_id: attemptId });
+    },
+  );
+
   it('T003 local sender preferred + localized single/batch sends + local feedback reporting (delivered/bounced/delayed) + queued delay gating', async () => {
     const tenant = await createTenant(db, `T003 Local ${randomUUID().slice(0, 6)}`);
     const userId = await seedTenantUser(tenant);

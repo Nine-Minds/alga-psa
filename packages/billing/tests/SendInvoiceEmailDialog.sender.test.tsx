@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createInstance } from 'i18next';
+import { pseudoString } from '../../../tools/i18n/lib/pseudo-locale.mjs';
+import en from '../../../server/public/locales/en/msp/invoicing.json';
+import xx from '../../../server/public/locales/xx/msp/invoicing.json';
+import yy from '../../../server/public/locales/yy/msp/invoicing.json';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -36,9 +41,11 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>{options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>,
 }));
+let outcomeTranslation: ReturnType<ReturnType<typeof createInstance>['getFixedT']> | undefined;
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { reference?: string }) => opts?.reference ? `${key} ${opts.reference}` : key,
+    t: (key: string, opts?: { reference?: string }) => outcomeTranslation ? outcomeTranslation(key, opts ?? {}) : opts?.reference ? `${key} ${opts.reference}` : key,
   }),
 }));
 vi.mock('react-hot-toast', () => ({ default: { loading: mocks.toastLoading, success: vi.fn(), error: mocks.toastError, dismiss: vi.fn() } }));
@@ -51,6 +58,7 @@ import { SendInvoiceEmailDialog } from '../src/components/billing-dashboard/invo
 
 describe('SendInvoiceEmailDialog sender selection', () => {
   beforeEach(() => {
+    outcomeTranslation = undefined;
     mocks.recipients.mockResolvedValue({ recipients: [{ invoiceId: 'invoice-1', invoiceNumber: 'INV-1', clientName: 'Example', recipientEmail: 'billing@example.test', recipientName: 'Billing', recipientSource: 'billing_contact', copies: [], copiesSource: 'client', totalAmount: '10.00', currencyCode: 'USD', dueDate: null, invoiceDate: null, companyName: 'Example', fromEmail: 'default@example.test' }], errors: [] });
     mocks.senders.mockResolvedValue({ senders: [{ sender_id: 'billing', email_address: 'billing@example.test', display_name: 'Billing' }, { sender_id: 'accounts', email_address: 'accounts@example.test', display_name: 'Accounts' }], effectiveSenderId: 'billing', effectiveSenderAddress: 'billing@example.test' });
     mocks.send.mockResolvedValue({ successCount: 1, failureCount: 0, results: [] });
@@ -192,5 +200,38 @@ describe('SendInvoiceEmailDialog sender selection', () => {
     expect(screen.queryByText(/internal-/)).toBeNull();
     expect(screen.getAllByText('sendEmail.outcomes.retry')).toHaveLength(1);
   });
+
+  it.each([
+    ['xx', 'dialog', xx], ['xx', 'job view', xx], ['yy', 'dialog', yy], ['yy', 'job view', yy],
+  ] as const)('renders the %s provider reconciliation instruction in the %s', async (locale, surface, messages) => {
+    const i18n = createInstance();
+    await i18n.init({
+      lng: locale, resources: { [locale]: { invoicing: messages } },
+      interpolation: { escapeValue: false },
+    });
+    outcomeTranslation = i18n.getFixedT(locale, 'invoicing');
+    const counts = { successCount: 0, failureCount: 0, uncertainCount: 1, pendingCount: 0, suppressedCount: 0 };
+    const invoice = { invoiceNumber: 'INV-RECONCILE', manualReconciliationReference: 'attempt-42' };
+    if (surface === 'dialog') {
+      mocks.send.mockResolvedValueOnce({ ...counts, results: [{ ...invoice, success: false, uncertain: true }] });
+      render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+      await screen.findByLabelText(messages.sendEmail.fields.from);
+      fireEvent.click(document.getElementById('send-invoice-email-send')!);
+    } else {
+      mocks.job.mockReturnValue({
+        job: { header: { status: 'completed', type: 'Invoice Email' },
+          deliverySummary: { ...counts, results: [{ ...invoice, status: 'uncertain' }] } },
+      });
+      render(<JobProgress jobId="job-1" />);
+    }
+
+    const row = (await screen.findByText(invoice.invoiceNumber)).closest('li')!;
+    expect(row.textContent).toContain(messages.sendEmail.outcomes.unconfirmed);
+    expect(row.textContent).toContain(pseudoString(en.sendEmail.outcomes.reconciliationPending, locale)
+      .replace('{{reference}}', invoice.manualReconciliationReference));
+    expect(row.textContent).not.toContain(messages.sendEmail.outcomes.retry);
+    expect(row.textContent).not.toContain(messages.sendEmail.outcomes.finishing);
+  });
+
 
 });

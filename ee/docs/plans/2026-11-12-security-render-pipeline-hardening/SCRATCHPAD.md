@@ -918,3 +918,13 @@ Verified executable revision `2482f23ef281c7693be103e362b272be2ad70521`. The tes
 The initial Citus run rejected the compound constraint change. Splitting the two ALTER statements within the migration transaction resolved it. The final PostgreSQL and Citus runs both include the rollback and restart cases. Logs, exit receipts and verified edition archives are under `/tmp/delivery-round11`. Earlier rendering, dialog and translation evidence still applies.
 
 The managed server and both source-reconciliation units stayed stopped under the reconciliation hold. Wait-and-retry remains active on filing failure. Decision #6 remains open for Human Review Approval.
+
+## Invoice delivery outcomes
+
+`mapInvoiceDeliveryOutcome` classifies immediate sends, scheduled sends, and replays from transport and journal evidence. Provider acceptance counts as Sent, including acceptance that requires manual reconciliation. Explicit resends waiting for the original send to finish filing remain pending. An uncertain delivery or a refusal with cleanup outstanding shows Unconfirmed and retains the original reference. A refusal with cleanup complete counts as Failed.
+
+The queue retains the original envelope and PDF reservation before acknowledging enqueue. A PostgreSQL failure in the follow-up write leaves the invoice Pending. A restarted worker dispatches and files the same PDF under the original attempt. Scheduled observer registration and job detail writes can fail independently of the delivery verdict. The summary keeps that verdict and records the progress error.
+
+The regressions in T047 through T050 reproduced the problems at `b09aa35b78a786a8b91c5ac88356966400afddcc`: two false Sent resends, two false failures after durable enqueue, an observer exception replacing Unconfirmed, and four numeric placeholders in the staff views. The AlgaPay cases mix the original attempt with a successful send to verify the totals. The pseudo-locales use the English provider-reconciliation instruction and retain `{{reference}}`.
+
+Review the explicit uncertain and refusing AlgaPay resends first. Then review recovery after durable enqueue and scheduled replay after observer registration fails. Wait-and-retry remains active for filing failure. Decision #6 remains open for Human Review Approval.

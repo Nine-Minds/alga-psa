@@ -29,11 +29,12 @@ export function mergeInvoiceDeliverySummary(
     const latest = recorded.get(row.invoiceId);
     recorded.delete(row.invoiceId);
     if (!latest?.deliveryAttemptId || (row.deliveryAttemptId && latest.deliveryAttemptId !== row.deliveryAttemptId)) return row;
-    if (latest.settledByWorker && isTerminalDelivery(latest)) return latest;
+    const recordedOutcome = row.progressRecordingFailed ? { ...latest, progressRecordingFailed: true as const } : latest;
+    if (latest.settledByWorker && isTerminalDelivery(latest)) return recordedOutcome;
     // The original handler may have recorded known acceptance even if the
     // queue couldn't store the receipt and only remembers the dispatch claim.
-    if (latest.status === 'sent' && row.status !== 'sent') return latest;
-    if (latest.settledByWorker && latest.status === 'uncertain' && row.status === 'pending') return latest;
+    if (latest.status === 'sent' && row.status !== 'sent') return recordedOutcome;
+    if (latest.settledByWorker && latest.status === 'uncertain' && row.status === 'pending') return recordedOutcome;
     return row;
   });
   return summarizeInvoiceDelivery([...merged, ...recorded.values()]);
@@ -59,7 +60,11 @@ export async function recordInvoiceDeliverySettlement(
     if (existing?.deliveryAttemptId && existing.deliveryAttemptId !== result.deliveryAttemptId) return;
     if (existing && ((existing.settledByWorker && isTerminalDelivery(existing) && !isTerminalDelivery(result)) ||
       (existing.status === 'sent' && result.status !== 'sent'))) return;
-    const next = { ...result, ...(result.status !== 'pending' ? { settledByWorker: true as const } : {}) };
+    const next = {
+      ...result,
+      ...(existing?.progressRecordingFailed ? { progressRecordingFailed: true as const } : {}),
+      ...(result.status !== 'pending' ? { settledByWorker: true as const } : {}),
+    };
     const updated = [...results];
     if (index < 0) updated.push(next);
     else updated[index] = next;

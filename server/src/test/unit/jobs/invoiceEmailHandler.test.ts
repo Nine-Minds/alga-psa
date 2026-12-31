@@ -59,8 +59,7 @@ vi.mock('@alga-psa/billing/services', async () => ({
     attemptId: 'fixture-invoice-attempt',
     release: async () => {},
   }),
-  isDefinitivelyUnsent: (metadata?: Record<string, unknown>) =>
-    metadata?.definitelyNotSent === true && metadata.requiresReconciliation !== true,
+  mapInvoiceDeliveryOutcome: (await import('../../../../../packages/billing/src/services/invoiceDeliveryOutcome')).mapInvoiceDeliveryOutcome,
   sendPreparedPdfAttachment: async (reservation: { attemptId: string }, send: (observe: () => Promise<void>) => Promise<{ success: boolean; queued?: boolean }>) => {
     try {
       const result = await send(async () => {});
@@ -283,7 +282,7 @@ describe('InvoiceEmailHandler', () => {
       results: [{ invoiceId: 'invoice-1', status, deliveryAttemptId: 'attempt-1' }],
     });
     expect(mocks.observePreparedPdfDelivery).toHaveBeenCalledWith(TENANT, 'attempt-1', 'job:pg-replay:invoice-1',
-      expect.objectContaining({ id: job.jobServiceId }));
+      expect.objectContaining({ id: job.jobServiceId }), false);
     expect(mocks.createJobDetail).not.toHaveBeenCalled();
     expect(mocks.updateJobDetailRecord).not.toHaveBeenCalled();
     expect(mocks.generateAndStore).not.toHaveBeenCalled();

@@ -1,11 +1,12 @@
 'use server';
 
+import { mapInvoiceDeliveryOutcome } from '../services/invoiceDeliveryOutcome';
 import { readPreparedPdfDeliveryOutcome, sendPreparedPdfAttachment } from '../services/pdfDeliverySettlement';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { getInvoiceForRendering } from './invoiceQueries';
-import { createPDFGenerationService, isDefinitivelyUnsent, PendingPdfDeliveryError, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
+import { createPDFGenerationService, PendingPdfDeliveryError, prepareInvoicePdfAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachmentForRetry } from '../services/pdfGenerationService';
 import { StaticTemplateProcessor, TenantEmailService } from '@alga-psa/email';
 import { formatCurrency, formatLocalizedCalendarDate, isValidEmail, enqueueImmediateJob } from '@alga-psa/core';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -443,6 +444,17 @@ export type SendInvoiceEmailRefusalReason =
   | 'algapay-payment-pending'
   | AlgaPayDeliveryIncompatibilityCode;
 
+function immediateDeliveryOutcome({ status, finalizationPending, manualReconciliationReference }: ReturnType<typeof mapInvoiceDeliveryOutcome>) {
+  return {
+    success: status === 'sent',
+    ...(status === 'pending' ? { pending: true as const } : {}),
+    ...(status === 'uncertain' ? { uncertain: true as const } : {}),
+    ...(status === 'suppressed' ? { suppressed: true as const } : {}),
+    ...(finalizationPending ? { finalizationPending } : {}),
+    ...(manualReconciliationReference ? { manualReconciliationReference } : {}),
+  };
+}
+
 export interface SendInvoiceEmailResult {
   success: boolean;
   /** Accepted by the delayed queue. This invoice must not be retried manually while pending. */
@@ -656,10 +668,9 @@ export const sendInvoiceEmailAction = withAuth(async (
       // actively processing settlement.
       if (await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
         results.push({
-          success: false,
+          ...immediateDeliveryOutcome(mapInvoiceDeliveryOutcome({ success: false, suppressed: true })),
           ok: false,
           reason: 'algapay-payment-pending',
-          suppressed: true,
           invoiceNumber: invoice.invoice_number,
           recipientEmail: '',
           error: 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.',
@@ -791,7 +802,10 @@ export const sendInvoiceEmailAction = withAuth(async (
         }
 
         results.push({
-          success: true,
+          ...immediateDeliveryOutcome(mapInvoiceDeliveryOutcome({
+            success: delegated.acknowledged,
+            manualReconciliationReference: delegated.acknowledged ? undefined : delegated.record.send_reference,
+          })),
           invoiceNumber: invoice.invoice_number,
           recipientEmail,
           deliveryOwner: 'algapay',
@@ -836,11 +850,7 @@ export const sendInvoiceEmailAction = withAuth(async (
           if (prepared.resendDeferred || isQueuedLocalInvoiceDelivery(prepared.record)) {
             const replay = await readPreparedPdfDeliveryOutcome(tenant, `algapay:${prepared.record.send_reference}`);
             results.push({
-              ...(replay?.manualReconciliationReference
-                ? { success: true, manualReconciliationReference: replay.manualReconciliationReference }
-                : replay && !replay.success && !replay.queued
-                  ? { success: false, uncertain: true }
-                  : { success: false, pending: true }),
+              ...immediateDeliveryOutcome(mapInvoiceDeliveryOutcome(replay ?? { success: false, queued: true }, true)),
               invoiceNumber: invoice.invoice_number,
               recipientEmail,
               deliveryOwner: 'psa',
@@ -861,7 +871,7 @@ export const sendInvoiceEmailAction = withAuth(async (
               return 'invoice-pdf-publication-failed' as const;
             });
             results.push({
-              success: true,
+              ...immediateDeliveryOutcome(mapInvoiceDeliveryOutcome({ success: true })),
               invoiceNumber: invoice.invoice_number,
               recipientEmail,
               ...(publicationError ? { publicationError } : {}),
@@ -896,14 +906,13 @@ export const sendInvoiceEmailAction = withAuth(async (
       const operationId = localDeliveryRecord ? `algapay:${localDeliveryRecord.send_reference}` : undefined;
       const recordReplay = async (id: string) => {
         const replay = await readPreparedPdfDeliveryOutcome(tenant, id);
-        if (!replay || isDefinitivelyUnsent(replay.metadata)) return false;
+        if (!replay) return false;
+        const outcome = mapInvoiceDeliveryOutcome(replay);
+        if (outcome.status === 'failed') return false;
         results.push({
-          success: replay.success,
+          ...immediateDeliveryOutcome(outcome),
           invoiceNumber: invoice.invoice_number,
           recipientEmail,
-          ...(replay.queued ? { pending: true } : !replay.success ? { uncertain: true } : {}),
-          finalizationPending: replay.finalizationPending,
-          manualReconciliationReference: replay.manualReconciliationReference,
         });
         return true;
       };
@@ -1035,16 +1044,16 @@ export const sendInvoiceEmailAction = withAuth(async (
         to: recipientEmail,
       });
 
-      if (!result.success && !result.queued && !isDefinitivelyUnsent(result.metadata)) {
+      const outcome = mapInvoiceDeliveryOutcome(result);
+      if (outcome.status === 'uncertain') {
         logger.warn('[sendInvoiceEmailAction] Invoice email delivery is uncertain', { invoiceId, attemptId: attachment.attemptId });
         results.push({
-          success: false, uncertain: true, invoiceNumber: invoice.invoice_number, recipientEmail,
-          manualReconciliationReference: result.manualReconciliationReference,
+          ...immediateDeliveryOutcome(outcome), invoiceNumber: invoice.invoice_number, recipientEmail,
         });
         continue;
       }
 
-      if (!result.success || result.queued) {
+      if (outcome.status !== 'sent') {
         const ownsReservation = !result.deliveryAttemptId || result.deliveryAttemptId === reservation.attemptId;
         if (ownsReservation && localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
           await finalizeLocalInvoiceDeliveryOutcome({
@@ -1054,11 +1063,11 @@ export const sendInvoiceEmailAction = withAuth(async (
             record: localDeliveryRecord,
             delegation: activeDeliveryPlan.delegation,
             reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
-            outcome: result.queued ? 'delayed' : 'failed',
-            invoiceAttachment: result.queued ? identity : undefined,
+            outcome: outcome.status === 'pending' ? 'delayed' : 'failed',
+            invoiceAttachment: outcome.status === 'pending' ? identity : undefined,
             providerMessageId: result.providerMessageId ?? result.messageId ?? null,
             locale: recipientLocale,
-            reason: result.queued ? 'local_rate_limited_queued' : result.error,
+            reason: outcome.status === 'pending' ? 'local_rate_limited_queued' : result.error,
           }).catch((recordErr) => {
             logger.warn('[sendInvoiceEmailAction] Failed to update AlgaPay local delivery record', {
               invoiceId,
@@ -1066,10 +1075,9 @@ export const sendInvoiceEmailAction = withAuth(async (
             });
           });
         }
-        if (result.queued) {
+        if (outcome.status === 'pending') {
           results.push({
-            success: false,
-            pending: true,
+            ...immediateDeliveryOutcome(outcome),
             invoiceNumber: invoice.invoice_number,
             recipientEmail,
             ...(localDeliveryRecord ? {
@@ -1084,11 +1092,9 @@ export const sendInvoiceEmailAction = withAuth(async (
       }
 
       results.push({
-        success: true,
+        ...immediateDeliveryOutcome(outcome),
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
-        ...(result.finalizationPending ? { finalizationPending: true as const } : {}),
-        ...(result.manualReconciliationReference ? { manualReconciliationReference: result.manualReconciliationReference } : {}),
         ...(cc.length ? { ccEmails: cc.map((copy) => copy.email) } : {}),
         ...(localDeliveryRecord
           ? {

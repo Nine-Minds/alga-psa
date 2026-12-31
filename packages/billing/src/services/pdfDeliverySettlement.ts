@@ -6,6 +6,7 @@ import {
 import {
   GeneratedPdfIntegrityError, isDefinitivelyUnsent, isInvoicePdfAttemptPending, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
 } from './pdfGenerationService';
+import { mapInvoiceDeliveryOutcome } from './invoiceDeliveryOutcome';
 import { recordInvoiceDeliverySettlement } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { createKnexAlgaPaySyncStore } from './algapay/syncStore';
 import { finalizeLocalInvoiceDeliveryOutcome, settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
@@ -82,14 +83,14 @@ export type PreparedPdfSendResult = EmailSendResult & {
   deliveryAttemptId?: string;
 };
 
-type ScheduledOutcome = 'accepted' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual';
+type ScheduledOutcome = 'accepted' | 'finalizing' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual';
 
 function scheduledOutcome(attempt: PdfDeliveryAttempt): ScheduledOutcome | 'queued' {
   switch (attempt.state) {
     case 'accepted': return 'accepted';
     case 'refused': return attempt.failure_reason === 'preflight' ? 'exhausted' : 'refused';
     case 'queued': return 'queued';
-    case 'accepting': return 'queued';
+    case 'accepting': return 'finalizing';
     default: return 'unconfirmed';
   }
 }
@@ -99,21 +100,23 @@ async function recordAttemptJobs(
   outcome: ScheduledOutcome | 'queued',
   transaction: import('knex').Knex.Transaction,
   jobs = Object.values(attempt.jobs),
+  resendDeferred = false,
 ) {
   const identity = attempt.reservation;
   if (!('invoiceId' in identity)) return;
+  const evidence = outcome === 'refused' || outcome === 'exhausted'
+    ? { success: false, metadata: { definitelyNotSent: true }, deliveryAttemptId: identity.attemptId }
+    : replayPdfOutcome(outcome, identity.attemptId);
   for (const job of jobs.toSorted((first, second) => first.id.localeCompare(second.id))) {
     await recordInvoiceDeliverySettlement(identity.tenant, job.id, {
       invoiceId: identity.invoiceId,
       invoiceNumber: job.invoiceNumber,
+      ...mapInvoiceDeliveryOutcome(evidence, resendDeferred),
       deliveryAttemptId: identity.attemptId,
-      status: outcome === 'queued' ? 'pending' : outcome === 'unconfirmed' ? 'uncertain'
-        : outcome === 'refused' || outcome === 'exhausted' ? 'failed' : 'sent',
       ...(outcome === 'accepted' ? { guidance: 'deliveryRecorded' } :
         outcome === 'refused' ? { guidance: 'providerRefused' } :
         outcome === 'exhausted' ? { guidance: 'preflightExhausted' } :
-        outcome === 'unconfirmed' ? { guidance: 'reconcileDelivery', manualReconciliationReference: identity.attemptId } :
-        outcome === 'manual' ? { manualReconciliationReference: identity.attemptId } : {}),
+        outcome === 'unconfirmed' ? { guidance: 'reconcileDelivery' } : {}),
     }, job, transaction);
   }
 }
@@ -186,6 +189,7 @@ export async function observePreparedPdfDelivery(
   attemptId: string,
   operationId: string,
   job: PdfDeliveryJob,
+  resendDeferred = false,
 ): Promise<PreparedPdfSendResult | undefined> {
   return withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
     const attempt = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
@@ -198,7 +202,7 @@ export async function observePreparedPdfDelivery(
     const binding = await bindings.where({ operation_id: operationId }).first('attempt_id');
     if (binding?.attempt_id !== attemptId) return undefined;
     await attempt.update({ jobs: { ...row.jobs, [job.id]: job } });
-    await recordAttemptJobs(row, scheduledOutcome(row), trx, [job]);
+    await recordAttemptJobs(row, scheduledOutcome(row), trx, [job], resendDeferred);
     return replayAttempt(row);
   }));
 }
@@ -278,19 +282,26 @@ function replayPdfOutcome(
     case 'accepted': return { success: true, ...identity };
     case 'finalizing': return { success: true, finalizationPending: true, ...identity };
     case 'manual': return { success: true, manualReconciliationReference: attemptId, ...identity };
-    case 'failed': return {
-      success: false, metadata: { definitelyNotSent: true },
-      error: 'The previous attempt was refused and cleanup is pending.', ...identity,
-    };
+    case 'failed': return { success: false, manualReconciliationReference: attemptId, ...identity };
     default: return { success: false, queued: status === 'queued', ...identity };
   }
 }
 
 export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId: string) {
   const attempt = await getPdfOperation(tenant, operationId);
-  if (attempt) return replayAttempt(attempt);
-  const operation = await DelayedEmailQueue.getInstance().readPdfOperation(tenant, operationId);
-  return operation && replayPdfOutcome(operation.status, operation.attemptId);
+  if (attempt && attempt.state !== 'dispatching' && attempt.state !== 'uncertain') return replayAttempt(attempt);
+  const operation = await DelayedEmailQueue.getInstance().readPdfOperation(tenant, operationId).catch((error: unknown) => {
+    if (!attempt) throw error;
+    // The database still proves dispatch is fenced if Redis is unavailable.
+    return undefined;
+  });
+  if (!attempt) return operation && replayPdfOutcome(operation.status, operation.attemptId);
+  // The callback can retain a verdict in Redis while PostgreSQL is unavailable.
+  if (operation?.attemptId === attempt.attempt_id &&
+      (operation.status === 'accepted' || operation.status === 'finalizing' || operation.status === 'manual')) {
+    return replayPdfOutcome(operation.status, operation.attemptId);
+  }
+  return replayAttempt(attempt);
 }
 
 /** Journal a terminal outcome before doing any work that depends on PostgreSQL. */
@@ -406,7 +417,11 @@ export async function sendPreparedPdfAttachment(
   await observe(result);
   if (!terminal) {
     if (result.queued) {
-      await queuePdfAttempt(reservation);
+      // Enqueue already retained the original envelope before returning. A
+      // failed follow-up journal write cannot undo the durable handoff.
+      await queuePdfAttempt(reservation).catch((error: unknown) => {
+        logger.warn('Could not update the PDF journal after enqueue', { attemptId: reservation.attemptId, error });
+      });
       await claim.finish('queued').catch((error: unknown) => {
         logger.error('Could not mark PDF dispatch as queued', { attemptId: reservation.attemptId, error });
       });
@@ -433,7 +448,8 @@ export async function sendPreparedPdfAttachment(
         ...(retained || retainedInDb ? { finalizationPending: true } : { manualReconciliationReference: reservation.attemptId }),
       };
     }
-    return retained ? observed! : {
+    if (retained && !('invoiceId' in reservation)) return observed!;
+    return {
       success: false, deliveryAttemptId: reservation.attemptId,
       manualReconciliationReference: reservation.attemptId,
       error: 'The provider refused the message. Reservation reconciliation is pending.',
