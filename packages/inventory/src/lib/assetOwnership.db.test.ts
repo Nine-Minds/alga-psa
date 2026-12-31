@@ -52,7 +52,7 @@ vi.mock('./inventoryEvents', async () => ({
 
 import { fulfillSalesOrderLine } from '../actions/fulfillmentActions';
 import { recordStockMovement } from './movements';
-import { addMaterial } from './materials';
+import { addMaterial, listMaterials } from './materials';
 import { createInventoryTestTenant, getInventoryTestDatabaseConnection } from '../test-utils/inventoryTestDatabase';
 
 const databaseConnection = getInventoryTestDatabaseConnection();
@@ -61,6 +61,7 @@ let knex: Knex;
 let TENANT: string;
 let LOCATION: string;
 let CLIENT: string;
+let MSP_CLIENT: string;
 let TICKET: string;
 let TYPE_ID: string;
 const trx = (): Knex.Transaction => testState.trx;
@@ -71,6 +72,19 @@ beforeAll(async () => {
   testState.tenant = TENANT;
   LOCATION = (await knex('stock_locations').where({ tenant: TENANT, is_default: true }).first()).location_id;
   CLIENT = (await knex('clients').where({ tenant: TENANT }).first()).client_id;
+  MSP_CLIENT = randomUUID();
+  await knex('clients').insert({
+    tenant: TENANT,
+    client_id: MSP_CLIENT,
+    client_name: 'Inventory MSP Own Company',
+    billing_cycle: 'monthly',
+    billing_email: `msp-${TENANT}@example.invalid`,
+  });
+  await knex('tenant_companies').insert({
+    tenant: TENANT,
+    client_id: MSP_CLIENT,
+    is_default: true,
+  });
   TICKET = (await knex('tickets').where({ tenant: TENANT, client_id: CLIENT }).first()).ticket_id;
   TYPE_ID = (await knex('service_types').where({ tenant: TENANT }).first()).id;
   testState.user.user_id = (await knex('users').where({ tenant: TENANT }).first()).user_id;
@@ -126,7 +140,7 @@ async function linkedAsset(unitId: string) {
 }
 
 function expectDeliveredAsset({ unit, asset, workstation }: Awaited<ReturnType<typeof linkedAsset>>, unitId: string) {
-  expect(asset.client_id).toBe(CLIENT);
+  expect(asset.client_id).toBe(asset.ownership === 'msp' ? MSP_CLIENT : CLIENT);
   // No asset_tag was supplied: the shared tenant sequence assigned one.
   expect(typeof asset.asset_tag).toBe('string');
   expect(String(asset.asset_tag).length).toBeGreaterThan(0);
@@ -226,5 +240,80 @@ describe('T005: sales-order fulfilment resolves asset ownership and keeps unit C
     expect(delivered.asset.ownership).toBe('client');
     expectDeliveredAsset(delivered, unitId);
     await expectUnitCogsPreserved(unitId, soId);
+  });
+});
+
+// S6 (plan pl-ceb990d9): the ticket-materials REST read goes through listMaterials('ticket'), which
+// projects the delivered asset's ownership (material -> consume movement -> unit -> asset) and the
+// covering contract's name.
+describe('S6: listMaterials(ticket) projects asset_ownership and contract_name', () => {
+  async function deliverSerialized(ownership: 'client' | 'msp') {
+    const { serviceId, unitId } = await makeSerializedProduct(null);
+    const material = await addMaterial(
+      trx() as unknown as Knex,
+      TENANT,
+      {
+        parent_type: 'ticket', parent_id: TICKET, client_id: CLIENT, service_id: serviceId,
+        quantity: 1, rate: 150000, currency_code: 'USD', unit_id: unitId, asset_ownership: ownership,
+      },
+      testState.user.user_id,
+    ) as { ticket_material_id: string };
+    // The asset is created after the outer commit; the case never commits, so run those hooks now.
+    for (const hook of testState.afterCommitHooks.splice(0)) await hook(trx());
+    return material.ticket_material_id;
+  }
+
+  const rowFor = async (materialId: string) =>
+    (await listMaterials(trx() as unknown as Knex, TENANT, 'ticket', TICKET))
+      .find((row) => 'ticket_material_id' in row && row.ticket_material_id === materialId) as any;
+
+  it.each(['msp', 'client'] as const)("a delivered serialized unit with a linked asset reads asset_ownership '%s'", async (ownership) => {
+    const row = await rowFor(await deliverSerialized(ownership));
+    expect(row.asset_ownership).toBe(ownership);
+    expect(row).toMatchObject({ is_serialized: true, quantity_locked: true, billing_mode: 'billable', contract_name: null });
+  });
+
+  it('reads asset_ownership null before the asset is created (the POST-response case)', async () => {
+    const { serviceId, unitId } = await makeSerializedProduct(null);
+    const material = await addMaterial(
+      trx() as unknown as Knex, TENANT,
+      { parent_type: 'ticket', parent_id: TICKET, client_id: CLIENT, service_id: serviceId, quantity: 1, rate: 150000, currency_code: 'USD', unit_id: unitId, asset_ownership: 'msp' },
+      testState.user.user_id,
+    ) as { ticket_material_id: string };
+    expect((await rowFor(material.ticket_material_id)).asset_ownership).toBeNull();
+    for (const hook of testState.afterCommitHooks.splice(0)) await hook(trx());
+    expect((await rowFor(material.ticket_material_id)).asset_ownership).toBe('msp');
+  });
+
+  it('reads asset_ownership null for a non-serialized material', async () => {
+    const [svc] = await trx()('service_catalog')
+      .insert({ tenant: TENANT, service_name: `ZZ S6 plain ${randomUUID().slice(0, 8)}`, item_kind: 'product', billing_method: 'per_unit', default_rate: 5000, is_active: true, custom_service_type_id: TYPE_ID })
+      .returning('service_id');
+    const material = await addMaterial(
+      trx() as unknown as Knex, TENANT,
+      { parent_type: 'ticket', parent_id: TICKET, client_id: CLIENT, service_id: svc.service_id, quantity: 2, rate: 5000, currency_code: 'USD' },
+      testState.user.user_id,
+    ) as { ticket_material_id: string };
+    const row = await rowFor(material.ticket_material_id);
+    expect(row.asset_ownership).toBeNull();
+    expect(row.is_serialized).toBe(false);
+  });
+
+  it('populates contract_name for a contract_covered row', async () => {
+    const contractId = randomUUID();
+    await trx()('contracts').insert({ tenant: TENANT, contract_id: contractId, contract_name: 'S6 Gold Support', billing_frequency: 'monthly', status: 'active', is_template: false, currency_code: 'USD' });
+    await trx()('client_contracts').insert({ tenant: TENANT, client_contract_id: randomUUID(), client_id: CLIENT, contract_id: contractId, start_date: '2026-01-01', is_active: true });
+    const [svc] = await trx()('service_catalog')
+      .insert({ tenant: TENANT, service_name: `ZZ S6 covered ${randomUUID().slice(0, 8)}`, item_kind: 'product', billing_method: 'per_unit', default_rate: 5000, is_active: true, custom_service_type_id: TYPE_ID })
+      .returning('service_id');
+    const material = await addMaterial(
+      trx() as unknown as Knex, TENANT,
+      { parent_type: 'ticket', parent_id: TICKET, client_id: CLIENT, service_id: svc.service_id, quantity: 1, rate: 0, currency_code: 'USD', billing_mode: 'contract_covered', contract_id: contractId },
+      testState.user.user_id,
+    ) as { ticket_material_id: string };
+    const row = await rowFor(material.ticket_material_id);
+    expect(row).toMatchObject({ billing_mode: 'contract_covered', contract_id: contractId, contract_name: 'S6 Gold Support', asset_ownership: null });
+    // The standalone test knex returns bigint as a string (the app's knexfile parses int8 to a number).
+    expect(Number(row.rate)).toBe(0);
   });
 });

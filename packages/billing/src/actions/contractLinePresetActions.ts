@@ -18,6 +18,14 @@ import {
     DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
     resolveRecurringAuthoringPolicy,
 } from '@shared/billingClients/recurringAuthoringPolicy';
+import {
+    isSupportedContractCadenceFrequency,
+    ClientCadenceFrequencyNotAllowedError,
+} from '@shared/billingClients/clientCadenceFrequencyRule';
+import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
+import { getContractLineBillingCycle } from '@shared/billingClients/clientCadenceLineFrequency';
+import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
@@ -533,6 +541,8 @@ export const createCustomContractLine = withAuth(async (
             }
 
             // 1. Validate the input
+            await lockTenantBilling(trx, tenantId);
+            await assertContractClientScope(trx, tenantId, user, contractId);
             if (!input.contract_line_name?.trim()) {
                 throw new ContractLinePresetDomainError('Contract line name is required');
             }
@@ -585,6 +595,11 @@ export const createCustomContractLine = withAuth(async (
             const roundUpToNearest = input.contract_line_type === 'Hourly'
                 ? (input.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES)
                 : undefined;
+            // The dialog's Billing Frequency is only authored when the line bills
+            // on the contract's own schedule; under the client's schedule the
+            // engine bills one client period at a time, so the policy stores the
+            // client's cycle and refuses an explicitly divergent frequency.
+            const clientBillingCycle = await getContractLineBillingCycle(trx, tenantId, contractId);
             const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
                 lineType: input.contract_line_type ?? null,
                 cadenceOwner: input.cadence_owner,
@@ -592,12 +607,28 @@ export const createCustomContractLine = withAuth(async (
                 billingTiming: input.billing_timing,
                 enableProration: input.enable_proration,
                 billingCycleAlignment: input.billing_cycle_alignment,
+                billingFrequency: input.billing_frequency,
+                clientBillingCycle,
             });
+            if (recurringAuthoringPolicy.cadenceOwner === 'contract' &&
+                !isSupportedContractCadenceFrequency(recurringAuthoringPolicy.billingFrequency)) {
+                if (clientBillingCycle) {
+                    throw new ClientCadenceFrequencyNotAllowedError({
+                        authoredFrequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
+                        clientBillingCycle,
+                    });
+                }
+                throw new ContractLinePresetDomainError(getUnsupportedRecurringAuthoringCombinationMessage({
+                    lineType: input.contract_line_type,
+                    cadenceOwner: 'contract',
+                    billingFrequency: recurringAuthoringPolicy.billingFrequency,
+                })!);
+            }
 
             const contractLineData: Omit<IContractLine, 'contract_line_id' | 'tenant' | 'created_at' | 'updated_at'> = {
                 contract_line_name: input.contract_line_name,
                 contract_line_type: input.contract_line_type,
-                billing_frequency: input.billing_frequency,
+                billing_frequency: recurringAuthoringPolicy.billingFrequency ?? input.billing_frequency,
                 billing_timing: recurringAuthoringPolicy.billingTiming,
                 cadence_owner: recurringAuthoringPolicy.cadenceOwner,
                 service_category: undefined,
@@ -640,7 +671,21 @@ export const createCustomContractLine = withAuth(async (
                     updated_at: trx.fn.now()
                 });
 
-            // 4. Create service configurations
+            // 4. Create type-specific config for Fixed type. Before the services: the
+            // line rate decides whether a bundled service's custom rate is allowed.
+            if (input.contract_line_type === 'Fixed') {
+                const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
+                    contract_line_id: contractLineId,
+                    base_rate: input.base_rate ?? null,
+                    enable_proration: recurringAuthoringPolicy.enableProration,
+                    billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
+                    tenant: tenantId
+                };
+                const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
+                await fixedConfigModel.upsert(fixedConfigData);
+            }
+
+            // 5. Create service configurations
             const configService = new ContractLineServiceConfigurationService(trx, tenantId);
 
             for (const serviceConfig of input.services) {
@@ -729,19 +774,6 @@ export const createCustomContractLine = withAuth(async (
             // Prepaid Block overlay: same transaction as the line and its services.
             if (input.prepaid_block) {
                 await upsertContractLinePrepaidBlockInTransaction(trx, tenantId, contractLineId, input.prepaid_block);
-            }
-
-            // 5. Create type-specific config for Fixed type
-            if (input.contract_line_type === 'Fixed') {
-                const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
-                    contract_line_id: contractLineId,
-                    base_rate: input.base_rate ?? null,
-                    enable_proration: recurringAuthoringPolicy.enableProration,
-                    billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
-                    tenant: tenantId
-                };
-                const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
-                await fixedConfigModel.upsert(fixedConfigData);
             }
 
             // Track analytics

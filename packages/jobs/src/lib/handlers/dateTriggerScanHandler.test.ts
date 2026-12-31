@@ -46,7 +46,7 @@ describe('date-trigger-scan handler', () => {
 
     await handler({ tenantId: 'tenant-1' });
 
-    expect(mocks.findOccurrences).toHaveBeenCalledWith(knex, 'tenant-1', '2026-09-25', '2026-10-25');
+    expect(mocks.findOccurrences).toHaveBeenCalledWith(knex, 'tenant-1', '2026-09-25', '2026-10-25', expect.objectContaining({ today: '2026-09-25' }));
     expect(mocks.emitDateDomainEventOnce).toHaveBeenCalledWith(knex, 'tenant-1', expect.objectContaining({
       eventType: 'CLIENT_ANNIVERSARY_UPCOMING', entityId: 'client-1', cycleKey: '2026-09-24', occursOn: '2026-09-24',
     }));
@@ -60,12 +60,12 @@ describe('date-trigger-scan handler', () => {
   it('uses the tenant calendar across a DST transition and a UTC-12 boundary', async () => {
     const handler = createDateTriggerScanHandler(undefined, () => new Date('2026-03-08T07:30:00.000Z'), async () => 'America/New_York');
     await handler({ tenantId: 'tenant-1' });
-    expect(mocks.findOccurrences).toHaveBeenLastCalledWith(knex, 'tenant-1', '2026-03-08', '2026-04-07');
+    expect(mocks.findOccurrences).toHaveBeenLastCalledWith(knex, 'tenant-1', '2026-03-08', '2026-04-07', expect.objectContaining({ today: '2026-03-08' }));
 
     mocks.findOccurrences.mockClear();
     const utcMinusTwelve = createDateTriggerScanHandler(undefined, () => new Date('2026-09-24T10:30:00.000Z'), async () => 'Etc/GMT+12');
     await utcMinusTwelve({ tenantId: 'tenant-1' });
-    expect(mocks.findOccurrences).toHaveBeenLastCalledWith(knex, 'tenant-1', '2026-09-23', '2026-10-23');
+    expect(mocks.findOccurrences).toHaveBeenLastCalledWith(knex, 'tenant-1', '2026-09-23', '2026-10-23', expect.objectContaining({ today: '2026-09-23', timezone: 'Etc/GMT+12' }));
   });
 
   it('continues to later event occurrences and launches workflows after one event publish fails', async () => {

@@ -1,16 +1,20 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Label } from '@alga-psa/ui/components/Label';
-import Spinner from '@alga-psa/ui/components/Spinner';
+import { SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -176,8 +180,8 @@ export default function CostRatesSettings(): React.JSX.Element {
       ));
   }, [data]);
 
-  const openCreateDialog = () => {
-    setForm(blankForm());
+  const openCreateDialog = (userId: string) => {
+    setForm(blankForm(userId));
     setIsRateDialogOpen(true);
   };
 
@@ -305,30 +309,40 @@ export default function CostRatesSettings(): React.JSX.Element {
 
   const baseColumns: ColumnDefinition<CostRateRow>[] = [
     {
-      title: t('costRates.fields.rate.label', { defaultValue: 'Hourly Cost' }),
+      title: t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' }),
       dataIndex: 'cost_rate',
+      kind: 'number',
+      keep: 1,
       render: (value: number) => formatRate(value),
     },
     {
       title: t('costRates.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (value: RateStatus) => statusBadge(value),
     },
     {
-      title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' }),
+      title: t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' }),
       dataIndex: 'effective_from',
+      kind: 'date',
+      keep: 3,
     },
     {
-      title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' }),
+      title: t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' }),
       dataIndex: 'effective_to',
+      kind: 'date',
+      keep: 4,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('costRates.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'rate_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: string, row: CostRateRow) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`edit-cost-rate-${row.rate_id}`} size="sm" variant="ghost" onClick={() => openEditDialog(row)}>
             <Pencil className="h-4 w-4" />
             <span className="sr-only">{t('costRates.actions.edit', { defaultValue: 'Edit' })}</span>
@@ -342,104 +356,115 @@ export default function CostRatesSettings(): React.JSX.Element {
     },
   ];
 
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-        <Spinner size="sm" />
-        {t('costRates.loading', { defaultValue: 'Loading cost rates...' })}
-      </div>
-    );
-  }
+  // The user comes from the group whose button was pressed; empty means not chosen yet.
+  const addRateButton = (id: string, userId: string) => (
+    <CreateButton id={id} variant="outline" onClick={() => openCreateDialog(userId)} label={t('costRates.actions.addRate', { defaultValue: 'New cost rate' })} />
+  );
+
+  // A reload after a save keeps the tables on screen.
+  const firstLoad = loading && !data;
+  const loadingLine = (
+    <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('costRates.loading', { defaultValue: 'Loading cost rates...' })} />
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {defaultRate
-            ? t('costRates.default.current', {
-              defaultValue: 'Current default: {{rate}} from {{date}}',
-              rate: formatRate(defaultRate.cost_rate),
-              date: defaultRate.effective_from,
-            })
-            : t('costRates.default.missing', {
-              defaultValue: 'No tenant default is configured. Users without overrides will be uncosted.',
-            })}
-        </p>
-        <Button id="add-cost-rate" size="sm" onClick={openCreateDialog}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t('costRates.actions.addRate', { defaultValue: 'Add Rate' })}
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">
-          {t('costRates.default.title', { defaultValue: 'Tenant default cost rate' })}
-        </h3>
-        {defaultRows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
-            {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
-          </p>
-        ) : (
-          <DataTable
-            id="cost-rates-default-table"
-            data={defaultRows}
-            columns={baseColumns}
-            pagination
-            currentPage={defaultPage}
-            onPageChange={setDefaultPage}
-            pageSize={defaultPageSize}
-            onItemsPerPageChange={(size: number) => {
-              setDefaultPageSize(size);
-              setDefaultPage(1);
-            }}
-          />
+    <SettingsSections>
+      <SettingsSection
+        title={t('costRates.default.title', { defaultValue: 'Tenant default cost rate' })}
+        description={t('costRates.description', {
+          defaultValue: 'Manage fully burdened internal labor cost rates used by profitability reporting.',
+        })}
+      >
+        {firstLoad ? loadingLine : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {defaultRate
+                ? t('costRates.default.current', {
+                  defaultValue: 'Current default: {{rate}} from {{date}}',
+                  rate: formatRate(defaultRate.cost_rate),
+                  date: defaultRate.effective_from,
+                })
+                : t('costRates.default.missing', {
+                  defaultValue: 'No tenant default is configured. Users without overrides will be uncosted.',
+                })}
+            </p>
+            {defaultRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('costRates.default.empty', { defaultValue: 'No default rates yet.' })}
+              </p>
+            ) : (
+              <DataTable
+                id="cost-rates-default-table"
+                data={defaultRows}
+                columns={baseColumns}
+                pagination
+                currentPage={defaultPage}
+                onPageChange={setDefaultPage}
+                pageSize={defaultPageSize}
+                onItemsPerPageChange={(size: number) => {
+                  setDefaultPageSize(size);
+                  setDefaultPage(1);
+                }}
+              />
+            )}
+            {addRateButton('add-cost-rate', DEFAULT_USER_ID)}
+          </>
         )}
-      </div>
+      </SettingsSection>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold">
-          {t('costRates.sections.userRates', { defaultValue: 'User rates' })}
-        </h3>
-        {userRows.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border-300 p-4 text-sm text-muted-foreground">
-            {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
-          </p>
-        ) : (
-          <DataTable
-            id="cost-rates-users-table"
-            data={userRows}
-            columns={[
-              { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label' },
-              ...baseColumns,
-            ]}
-            pagination
-            currentPage={usersPage}
-            onPageChange={setUsersPage}
-            pageSize={usersPageSize}
-            onItemsPerPageChange={(size: number) => {
-              setUsersPageSize(size);
-              setUsersPage(1);
-            }}
-          />
+      <SettingsSection
+        title={t('costRates.sections.userRates', { defaultValue: 'User rates' })}
+        description={t('costRates.sections.userRatesDescription', {
+          defaultValue: "A user's own rate is used instead of the tenant default.",
+        })}
+      >
+        {firstLoad ? loadingLine : (
+          <>
+            {userRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('costRates.history.empty', { defaultValue: 'No user-specific rates.' })}
+              </p>
+            ) : (
+              <DataTable
+                id="cost-rates-users-table"
+                data={userRows}
+                columns={[
+                  { title: t('costRates.table.user', { defaultValue: 'User' }), dataIndex: 'scope_label', kind: 'name', keep: 'always' },
+                  ...baseColumns,
+                ]}
+                pagination
+                currentPage={usersPage}
+                onPageChange={setUsersPage}
+                pageSize={usersPageSize}
+                onItemsPerPageChange={(size: number) => {
+                  setUsersPageSize(size);
+                  setUsersPage(1);
+                }}
+              />
+            )}
+            {addRateButton('add-user-cost-rate', '')}
+          </>
         )}
-      </div>
+      </SettingsSection>
 
       <Dialog
         id="cost-rate-editor"
         isOpen={isRateDialogOpen}
         onClose={() => setIsRateDialogOpen(false)}
-        title={t('costRates.dialog.title', { defaultValue: 'Cost Rate' })}
+        title={t('costRates.dialog.title', { defaultValue: 'Cost rate' })}
         draggable={false}
         footer={(
           <DialogFooter className="mt-0">
-            <Button id="cancel-cost-rate" variant="outline" onClick={() => setIsRateDialogOpen(false)}>
-              {t('costRates.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="save-cost-rate" onClick={submitRate} disabled={saving || !form.costRate || !form.effectiveFrom}>
-              {saving
-                ? t('costRates.actions.saving', { defaultValue: 'Saving...' })
-                : t('costRates.actions.save', { defaultValue: 'Save' })}
-            </Button>
+            <FormActions
+              id="cost-rate"
+              cancelId="cancel-cost-rate"
+              saveId="save-cost-rate"
+              mode={form.rateId ? 'edit' : 'create'}
+              isSaving={saving}
+              saveDisabled={!form.userId || !form.costRate || !form.effectiveFrom}
+              onCancel={() => setIsRateDialogOpen(false)}
+              onSave={submitRate}
+            />
           </DialogFooter>
         )}
       >
@@ -464,31 +489,30 @@ export default function CostRatesSettings(): React.JSX.Element {
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly Cost' })}</Label>
-              <Input
+              <Label htmlFor="cost-rate-amount">{t('costRates.fields.rate.label', { defaultValue: 'Hourly cost' })}</Label>
+              <CurrencyInput
                 id="cost-rate-amount"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.costRate}
-                onChange={(event) => updateForm('costRate', event.target.value)}
+                currencyCode={currencyCode}
+                min={0}
+                value={textToNumber(form.costRate)}
+                onChange={(rate) => updateForm('costRate', numberToText(rate))}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' })}</Label>
+              <Label htmlFor="cost-rate-effective-from">{t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}</Label>
               <DatePicker
                 id="cost-rate-effective-from"
-                label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective From' })}
+                label={t('costRates.fields.effectiveFrom.label', { defaultValue: 'Effective from' })}
                 value={dateFromString(form.effectiveFrom)}
                 onChange={(date) => updateForm('effectiveFrom', dateToString(date))}
                 className="w-full"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' })}</Label>
+              <Label htmlFor="cost-rate-effective-to">{t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}</Label>
               <DatePicker
                 id="cost-rate-effective-to"
-                label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective To' })}
+                label={t('costRates.fields.effectiveTo.label', { defaultValue: 'Effective to' })}
                 clearable
                 value={dateFromString(form.effectiveTo)}
                 onChange={(date) => updateForm('effectiveTo', dateToString(date))}
@@ -528,6 +552,6 @@ export default function CostRatesSettings(): React.JSX.Element {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsSections>
   );
 }

@@ -7,10 +7,21 @@ function createDocumentsBuilder(rows: unknown[]) {
     join: vi.fn(() => builder),
     leftJoin: vi.fn(() => builder),
     where: vi.fn(() => builder),
+    whereNotExists: vi.fn(() => builder),
     select: vi.fn(() => builder),
     orderBy: vi.fn().mockResolvedValue(rows),
   };
 
+  return builder;
+}
+
+// No client has been merged into another.
+function createMergedClientsBuilder() {
+  const builder = {
+    where: vi.fn(() => builder),
+    whereNotNull: vi.fn(() => builder),
+    select: vi.fn().mockResolvedValue([]),
+  };
   return builder;
 }
 
@@ -71,6 +82,8 @@ describe('TicketService.getTicketDocuments', () => {
         return createDocumentLookup(() => ({ document_visible: true }));
       }
 
+      if (table === 'clients') return createMergedClientsBuilder();
+
       throw new Error(`Unexpected table ${table}`);
     }), {
       raw: vi.fn((value: string) => value),
@@ -87,6 +100,8 @@ describe('TicketService.getTicketDocuments', () => {
       if (table === 'documents as d') {
         return createDocumentsBuilder([]);
       }
+
+      if (table === 'clients') return createMergedClientsBuilder();
 
       throw new Error(`Unexpected table ${table}`);
     }), {

@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -28,14 +28,18 @@ import { coManagedSeatMessage } from './coManagedSeatMessage';
  * A pending invitation can be resent or withdrawn. An accepted technician's seat can be revoked: the
  * seat goes back to the arrangement and the technician's account is deactivated and signed out.
  */
-export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChanged }: {
+export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0, idPrefix, onChanged }: {
   panel: CoManagedSeatArrangementPanel;
   canManage: boolean;
+  /** Free seats in the sponsor's pool. A full paid arrangement takes one from here when it invites. */
+  poolAvailable?: number;
   idPrefix: string;
   onChanged: () => Promise<void> | void;
 }) {
   const { t } = useTranslation('msp/licensing');
-  const [seats, setSeats] = useState(panel.seats);
+  const [seats, setSeats] = useState<number | undefined>(panel.seats);
+  // An invitation can grow the allocation from the pool; keep the editor on the size the server holds.
+  useEffect(() => { setSeats(panel.seats); }, [panel.seats]);
   const [contactId, setContactId] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -53,24 +57,29 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
     finally { setBusy(false); }
   };
 
+  const arrangementFull = panel.usedSeats >= panel.seats;
+  const drawsFromPool = arrangementFull && panel.fundingSource === 'paid' && poolAvailable > 0;
+  const canInvite = !arrangementFull || drawsFromPool;
+
   const delivery = (delivered: boolean) => delivered
     ? t('coManaged.seat.technicians.sent', { defaultValue: 'Invitation sent.' })
     : t('coManaged.seat.technicians.notSent', { defaultValue: 'The seat is held, but the email did not send. Resend it.' });
 
   const columns: ColumnDefinition<CoManagedSeatTechnicianRow>[] = [
-    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => row.contactId
         ? <Link id={`${idPrefix}-contact-${row.assignmentId}`} href={`/msp/contacts/${row.contactId}`} className="text-primary hover:underline">{row.name}</Link>
         : row.name },
-    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', sortable: false },
-    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', sortable: false,
+    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', kind: 'text', keep: 2, sortable: false },
+    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => row.state === 'active'
         ? t('coManaged.seat.technicians.active', { defaultValue: 'Active' })
         : row.expired ? t('coManaged.seat.technicians.expired', { defaultValue: 'Invitation expired' })
           : t('coManaged.seat.technicians.invited', { defaultValue: 'Invited' }) },
-    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', id: 'actions', sortable: false,
+    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', kind: 'actions', id: 'actions', sortable: false,
       // Two buttons side by side: without a floor the table squeezed them to "esen" and "ithdra".
-      minWidth: '200px',
+      // Wide enough for them in every language.
+      minWidth: '290px',
       render: (_value: unknown, row: CoManagedSeatTechnicianRow) => row.state === 'invited' ? (
         <div className="flex gap-2 whitespace-nowrap">
           <Button id={`${idPrefix}-resend-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
@@ -101,6 +110,7 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
           {canManage && (
             <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
               event.preventDefault();
+              if (seats === undefined) return;
               void run(async () => {
                 const result = await changeCoManagedSeatAllocationAction({ arrangementId: panel.arrangementId, seats, expectedSeats: panel.seats });
                 return 'rejected' in result ? result : { ok: t('coManaged.seat.saved', { defaultValue: 'Saved.' }) };
@@ -108,10 +118,10 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
             }}>
               <div className="space-y-2">
                 <Label htmlFor={`${idPrefix}-seat-allocation`}>{t('coManaged.seat.panel.allocation', { defaultValue: 'Seats allocated' })}</Label>
-                <Input id={`${idPrefix}-seat-allocation`} type="number" min={1} step={1} value={seats} disabled={busy}
-                  onChange={(event) => setSeats(Number(event.target.value))} />
+                <NumericInput id={`${idPrefix}-seat-allocation`} maxDecimals={0} min={1} value={seats} disabled={busy}
+                  onChange={setSeats} />
               </div>
-              <Button id={`${idPrefix}-seat-resize`} type="submit" disabled={busy || !Number.isInteger(seats) || seats < 1 || seats === panel.seats}>
+              <Button id={`${idPrefix}-seat-resize`} type="submit" disabled={busy || seats === undefined || seats < 1 || seats === panel.seats}>
                 {t('coManaged.seat.panel.changeSeats', { defaultValue: 'Change seats' })}
               </Button>
             </form>
@@ -137,9 +147,20 @@ export default function CoManagedSeatPanel({ panel, canManage, idPrefix, onChang
             }}>
               <CoManagedSeatContactField clientId={panel.clientId} idPrefix={idPrefix} value={contactId} onChange={setContactId}
                 disabled={busy} version={panel.technicians.length} />
-              <Button id={`${idPrefix}-invite-submit`} type="submit" disabled={busy || contactId === '' || panel.usedSeats >= panel.seats}>
+              <Button id={`${idPrefix}-invite-submit`} type="submit" disabled={busy || contactId === '' || !canInvite}>
                 {t('coManaged.seat.technicians.invite', { defaultValue: 'Invite technician' })}
               </Button>
+              {arrangementFull && (
+                <p id={`${idPrefix}-invite-capacity`} className="text-sm text-[rgb(var(--color-text-500))] sm:col-span-2">
+                  {drawsFromPool
+                    ? t('coManaged.seat.technicians.drawsFromPool', {
+                      defaultValue: 'All {{count}} of this client\'s seats are in use. Inviting adds one of the {{available}} free seats in your pool to this client.',
+                      count: panel.seats, available: poolAvailable })
+                    : panel.fundingSource === 'seat_trial'
+                      ? t('coManaged.seat.technicians.trialFull', { defaultValue: 'The seat trial covers one technician. Convert to a paid seat to invite more.' })
+                      : t('coManaged.seat.technicians.poolFull', { defaultValue: 'Every seat is in use and your pool has none free. Buy more co-managed seats to invite another technician.' })}
+                </p>
+              )}
             </form>
           )}
         </CardContent>

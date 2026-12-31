@@ -84,6 +84,8 @@
   },
   "periodFieldInventory": {
     "servicePeriodFieldRefs": [
+      "server/src/test/integration/contractLineService.recurringPeriods.db.test.ts",
+      "packages/billing/tests/seatRevisions.clientCadenceBoundary.test.ts",
       "packages/billing/src/actions/accountingExportActions.ts",
       "packages/billing/src/actions/contractReportActions.ts",
       "packages/billing/src/actions/creditActions.ts",

@@ -17,6 +17,12 @@ const preferences = vi.hoisted(() => ({
   setUserPreference: vi.fn(),
 }));
 
+// S41: the builder and the mapping editor read `asset-checkout`; these specs run with it off (the default).
+const mockAssetCheckoutFlag = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: mockAssetCheckoutFlag.enabled, loading: false, error: null, resolved: true }),
+}));
+
 vi.mock('../actions', () => ({
   getServiceRequestDefinitionEditorDataAction: editorData.load,
   replaceServiceRequestFormSchemaAction: vi.fn().mockResolvedValue({}),

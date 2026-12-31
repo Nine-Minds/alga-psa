@@ -1,4 +1,5 @@
 import {
+  AMP_ADDITIVE_COLUMNS,
   AMP_ALLOWLISTED_TABLES,
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
@@ -12,8 +13,11 @@ import { createAmpTemporaryDirectory } from './temporary';
 import { extractZipEntry, readZipDirectory, ZipFormatError, type ZipEntry } from './zip';
 
 export class AmpPackageStructureError extends Error {
-  constructor(message: string, readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
+  readonly code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH';
+
+  constructor(message: string, code: 'AMP_INVALID_PACKAGE_STRUCTURE' | 'AMP_LIMIT_EXCEEDED' | 'AMP_HASH_MISMATCH' = 'AMP_INVALID_PACKAGE_STRUCTURE') {
     super(message);
+    this.code = code;
     this.name = 'AmpPackageStructureError';
   }
 }
@@ -159,7 +163,14 @@ export class AmpSqliteReader {
   /** One batch of rows, ordered by package_record_id for determinism. */
   readBatch(table: AmpTable, limit: number, offset: number): Record<string, unknown>[] {
     this.assertAllowlisted(table);
-    const columns = AMP_TABLE_COLUMNS[table].map(column => `"${column}"`).join(', ');
+    // A package written before an additive column existed does not have it, so
+    // select the intersection of the spec columns and the file's own columns.
+    const additive = AMP_ADDITIVE_COLUMNS[table];
+    const present = additive && additive.length > 0 ? new Set(this.columnNames(table)) : undefined;
+    const columns = AMP_TABLE_COLUMNS[table]
+      .filter(column => !present || !additive!.includes(column) || present.has(column))
+      .map(column => `"${column}"`)
+      .join(', ');
     return this.db
       .prepare(`SELECT ${columns} FROM ${table} ORDER BY package_record_id LIMIT ? OFFSET ?`)
       .all(limit, offset) as Record<string, unknown>[];
@@ -167,19 +178,17 @@ export class AmpSqliteReader {
 
   /** Iterate a table in bounded batches. */
   *readRows(table: AmpTable, batchSize = 1000): Generator<Record<string, unknown>> {
-    let offset = 0;
-    for (;;) {
-      const batch = this.readBatch(table, batchSize, offset);
-      if (batch.length === 0) {
-        return;
-      }
-      yield* batch;
-      if (batch.length < batchSize) {
-        return;
-      }
-      offset += batch.length;
-    }
+    this.assertAllowlisted(table);
+    yield* this.db.prepare(`SELECT * FROM ${table} ORDER BY package_record_id`).iterate();
   }
+
+  *readCanonicalRows(table: AmpTable): Generator<Record<string, unknown>> {
+    this.assertAllowlisted(table);
+    yield* this.db.prepare(`SELECT * FROM ${table} ORDER BY amp_sort_key(package_record_id)`).iterate();
+  }
+
+  /** Internal validation queries use spec-owned identifiers, never package SQL. */
+  get validationDatabase(): SqliteDatabase { return this.db; }
 
   /** All rows of a table. Prefer readRows for large tables. */
   allRows(table: AmpTable): Record<string, unknown>[] {

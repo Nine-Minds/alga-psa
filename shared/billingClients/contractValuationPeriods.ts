@@ -4,6 +4,7 @@ import { tenantDb } from '@alga-psa/db';
 import type { BillingCycleType } from '@alga-psa/types';
 import { dbDateObjectToDateOnly } from './dbDateOnly';
 import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
+import { loadLineCycleOverridesByClient } from './billingProfileCadence';
 import {
   generateMonthlyContractCadenceServicePeriods,
   generateQuarterlyContractCadenceServicePeriods,
@@ -35,7 +36,7 @@ export const valuationDay = (asOf: string) => ({
 export async function loadContractValuationPeriods(
   conn: Knex | Knex.Transaction,
   tenant: string,
-  lines: Array<{ contract_line_id: string; contract_id: string; cadence_owner?: string; billing_frequency: string | null; start_date?: string | Date | null; end_date?: string | Date | null }>,
+  lines: Array<{ contract_line_id: string; contract_id: string; cadence_owner?: string | null; billing_frequency: string | null; start_date?: string | Date | null; end_date?: string | Date | null }>,
   assignments: ValuationAssignment[],
   asOf: string,
 ): Promise<{
@@ -65,27 +66,32 @@ export async function loadContractValuationPeriods(
   const cycles = clientIds.length ? await db.table('client_billing_cycles').whereIn('client_id', clientIds)
     .where('is_active', true).where('period_start_date', '<=', asOf).where('period_end_date', '>', asOf)
     .select('client_id', 'period_start_date', 'period_end_date') : [];
+  const cycleOverrides = clientIds.length
+    ? await loadLineCycleOverridesByClient(conn, tenant, { clientIds })
+    : new Map<string, Map<string, BillingCycleType>>();
+  const scheduledPeriod = (clientId: string, cycleOverride?: BillingCycleType) => {
+    const setting = settings.find((row) => row.client_id === clientId);
+    const frequency = cycleOverride
+      ?? (clients.find((row) => row.client_id === clientId)?.billing_cycle ?? 'monthly') as BillingCycleType;
+    const anchor = normalizeAnchorSettingsForCycle(frequency, {
+      dayOfMonth: setting?.billing_cycle_anchor_day_of_month,
+      monthOfYear: setting?.billing_cycle_anchor_month_of_year,
+      dayOfWeek: setting?.billing_cycle_anchor_day_of_week,
+      referenceDate: setting?.billing_cycle_anchor_reference_date
+        ? valuationUtcMidnight(setting.billing_cycle_anchor_reference_date) : null,
+    });
+    const generated = getBillingPeriodForDate(valuationUtcMidnight(asOf), frequency, anchor);
+    return { start: generated.periodStartDate.slice(0, 10), end: generated.periodEndDate.slice(0, 10) };
+  };
   for (const clientId of clientIds) {
-    const cycle = cycles.find((row) => row.client_id === clientId);
+    // With several cycles a stored window does not say whose it is.
+    const cycle = cycleOverrides.has(clientId) ? undefined : cycles.find((row) => row.client_id === clientId);
     if (cycle) {
       result.invoicePeriods.set(clientId, {
         start: valuationDateOnly(cycle.period_start_date), end: valuationDateOnly(cycle.period_end_date),
       });
     } else {
-      const client = clients.find((row) => row.client_id === clientId);
-      const setting = settings.find((row) => row.client_id === clientId);
-      const frequency = (client?.billing_cycle ?? 'monthly') as BillingCycleType;
-      const anchor = normalizeAnchorSettingsForCycle(frequency, {
-        dayOfMonth: setting?.billing_cycle_anchor_day_of_month,
-        monthOfYear: setting?.billing_cycle_anchor_month_of_year,
-        dayOfWeek: setting?.billing_cycle_anchor_day_of_week,
-        referenceDate: setting?.billing_cycle_anchor_reference_date
-          ? valuationUtcMidnight(setting.billing_cycle_anchor_reference_date) : null,
-      });
-      const generated = getBillingPeriodForDate(valuationUtcMidnight(asOf), frequency, anchor);
-      result.invoicePeriods.set(clientId, {
-        start: generated.periodStartDate.slice(0, 10), end: generated.periodEndDate.slice(0, 10),
-      });
+      result.invoicePeriods.set(clientId, scheduledPeriod(clientId));
     }
   }
   const generators = {
@@ -111,7 +117,10 @@ export async function loadContractValuationPeriods(
         if (generated) period = { start: generated.start.slice(0, 10), end: generated.end.slice(0, 10) };
       }
       if (!period && line.cadence_owner !== 'contract' && assignment.clientId) {
-        period = result.invoicePeriods.get(assignment.clientId);
+        const cycleOverride = cycleOverrides.get(assignment.clientId)?.get(line.contract_line_id);
+        period = cycleOverride
+          ? scheduledPeriod(assignment.clientId, cycleOverride)
+          : result.invoicePeriods.get(assignment.clientId);
       }
       // Unassigned drafts have no invoice period: use the approved as-of day.
       period ??= valuationDay(asOf);

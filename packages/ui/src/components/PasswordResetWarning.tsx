@@ -15,7 +15,7 @@ export function PasswordResetWarning({ className = '' }: PasswordResetWarningPro
     <Alert variant="warning" className={className}>
       <AlertDescription>
         <h3 className="text-sm font-semibold">
-          {t('auth.passwordReset.title', 'Password Change Required')}
+          {t('auth.passwordReset.title', 'Password change required')}
         </h3>
         <p className="mt-1 text-sm">
           {t(

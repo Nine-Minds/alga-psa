@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
+import { exportedSourceAliases } from '../../../scripts/lib/vitest-exported-source-aliases.mjs';
 
 export default defineConfig({
   test: {
@@ -20,6 +21,7 @@ export default defineConfig({
         find: /^@alga-psa\/core$/,
         replacement: path.resolve(__dirname, '../../../packages/core/src/index.ts'),
       },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../../../packages/core')),
       {
         find: /^@alga-psa\/core\/server$/,
         replacement: path.resolve(__dirname, '../../../packages/core/src/server.ts'),

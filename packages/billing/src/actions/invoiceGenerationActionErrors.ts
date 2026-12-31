@@ -56,7 +56,7 @@ export const EXPLAINED_PREVIEW_FAILURES: ReadonlyArray<{
     code: 'RECURRING_PERIODS_NOT_MATERIALIZED',
     messageKey: RECURRING_PERIODS_NOT_MATERIALIZED_MESSAGE_KEY,
     message:
-      "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic Invoices page, or check Billing > Service Periods, then preview again.",
+      "Service periods haven't been generated for this billing window yet. Use Fix all on the Automatic invoices page, or check Billing > Service periods, then preview again.",
   },
   {
     matches: (message) =>
@@ -168,7 +168,6 @@ export function invoiceGenerationActionErrorFrom(error: unknown): InvoiceGenerat
     }
     if (
       error.message === 'No recurring execution windows selected' ||
-      error.message === 'No billing settings found' ||
       error.message === 'Project billing configuration not found' ||
       error.message === 'Project is configured for recurring invoice generation' ||
       error.message === 'Recurring selector input execution window kind is not supported.' ||

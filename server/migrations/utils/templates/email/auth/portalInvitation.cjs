@@ -380,6 +380,31 @@ COPY.pt = {
   footerCopyright: '© {{currentYear}} {{tenantName}}. Todos os direitos reservados.',
 };
 
+COPY.af = {
+  subject: 'Uitnodiging na die kliënteportaal - {{tenantName}}',
+  title: 'Uitnodiging om toegang tot die portaal te kry',
+  headerTitle: 'Welkom by u kliënteportaal',
+  headerSubtitle: 'U word uitgenooi om toegang tot u rekening te kry',
+  greeting: 'Hallo {{contactName}},',
+  intro: 'Goeie nuus! U is uitgenooi om die kliënteportaal van <strong>{{clientName}}</strong> te gebruik. Met hierdie veilige portaal kan u dadelik die volgende doen:',
+  infoBoxTitle: '🎯 Wat u in die portaal kan doen',
+  feature1: '✓ Bekyk en volg u ondersteuningskaartjies.',
+  feature2: '✓ Gaan projekopdaterings en dokumentasie na.',
+  feature3: '✓ Kommunikeer direk met u ondersteuningspan.',
+  tagline: 'Bestuur u dienste met gemak in ons gebruikersvriendelike portaal. Hier kry u alles wat u nodig het om op hoogte en in kontak te bly, op een veilige plek.',
+  buttonLabel: 'Stel portaaltoegang op',
+  copyLinkHint: 'Of kopieer hierdie skakel en plak dit in u blaaier:',
+  warningTitle: '⏰ Uitnodiging vir ’n beperkte tyd',
+  warningText: 'Hierdie uitnodigingskakel verval oor <strong>{{expirationTime}}</strong>. Voltooi die opstelling van u rekening voor dan om ononderbroke toegang te verseker.',
+  contactTitle: 'Het u hulp nodig?',
+  emailLabel: 'E-pos',
+  phoneLabel: 'Telefoon',
+  contactHelp: 'Ons ondersteuningspan help u graag om aan die gang te kom.',
+  footerSent: 'Hierdie e-posboodskap is aan {{contactName}} gestuur as deel van die opstelling van u portaaltoegang.',
+  footerUnexpected: 'As u nie hierdie uitnodiging verwag het nie, kontak ons by {{supportEmail}}.',
+  footerCopyright: '© {{currentYear}} {{tenantName}}. Alle regte voorbehou.',
+};
+
 COPY.sv = {
   subject: 'Inbjudan till kundportalen – {{tenantName}}',
   title: 'Inbjudan till portalåtkomst',

@@ -12,6 +12,7 @@ import {
   type ITenantExternalSystem,
 } from '@alga-psa/types';
 import {
+  externalLinkSite,
   renderExternalLinkUrl,
   resolveExternalSystem,
   safeExternalUrl,
@@ -49,6 +50,7 @@ export type ExternalLinkErrorCode =
   | 'invalid_entity_type'
   | 'origin_exists'
   | 'duplicate_external_link'
+  | 'ambiguous_external_link'
   | 'system_in_use'
   | 'invalid_system_key'
   | 'system_label_required'
@@ -162,14 +164,14 @@ function normalizeEntityType(value: unknown): ExternalEntityLinkEntityType {
 }
 
 /**
- * A link is only useful if it resolves to a clickable http(s) destination.
- * Reject a create/update that would persist a row with nowhere to go — e.g. a
- * template system with no realm, or a generic system with no explicit URL.
+ * Require a safe destination unless the registry explicitly supports retained
+ * text identities. An explicit unsafe URL is never accepted.
  */
 export function assertLinkDestination(
   definition: ExternalSystemDefinition | null,
   link: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>,
 ): void {
+  if (definition?.allowTextIdentity && !link.url) return;
   if (!renderExternalLinkUrl(definition, link)) {
     throw new ExternalLinkValidationError(
       'url_required',
@@ -195,7 +197,8 @@ export interface ValidatedLinkTarget {
 
 /**
  * The pure rules every link target obeys, with no ticket/comment lookups: external id present, system
- * resolves, `url` is a safe http(s) URL, and the link has somewhere clickable to go. Used by
+ * resolves, `url` is a safe http(s) URL, and the link has somewhere clickable to go. A blank realm is
+ * read from the URL when the system's template recognises it; a supplied one is kept. Used by
  * `prepareExternalLink` (ticket links) and by ticket-template save validation.
  */
 export function validateLinkTarget(
@@ -223,7 +226,8 @@ export function validateLinkTarget(
     }
   }
 
-  const realm = input.realm?.trim() || null;
+  // The site is part of the record's identity, so a URL that names it fills a blank realm.
+  const realm = externalLinkSite(definition, { external_id: externalId, realm: input.realm, url });
   assertLinkDestination(definition, { external_id: externalId, realm, url });
   return { definition, system: definition.key, external_id: externalId, realm, url };
 }
@@ -318,6 +322,8 @@ export interface LinkConflictCandidate {
   system: string;
   external_id: string;
   external_parent_id: string | null;
+  realm: string | null;
+  url: string | null;
   relationship: ExternalLinkRelationship;
 }
 
@@ -329,6 +335,8 @@ export interface LinkConflictCandidate {
  *    one origin per entity.
  *  - `reference` is a citation: many entities may cite one record, but an entity cites it once
  *    (`external_entity_links_reference_unique`).
+ * A record is its system, site, parent and external id. The site is compared exactly as typed; for a
+ * link stored without one it is the site its URL names, which the indexes cannot see.
  * `excludeLinkId` lets an update re-run the check for the row being changed.
  */
 export async function assertNoLinkConflict(
@@ -337,24 +345,26 @@ export async function assertNoLinkConflict(
   candidate: LinkConflictCandidate,
   excludeLinkId?: string,
 ): Promise<void> {
-  const sameRecord = () => {
+  const isLinked = async (scope: (query: Knex.QueryBuilder) => Knex.QueryBuilder): Promise<boolean> => {
     const q = tenantTable(conn, tenant, 'external_entity_links')
       .where({
         entity_type: candidate.entity_type,
         system: candidate.system,
         external_id: candidate.external_id,
       })
-      .whereRaw("COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? ''])
-      .select('link_id');
+      .whereRaw("COALESCE(external_parent_id, '') = ?", [candidate.external_parent_id ?? '']);
     if (excludeLinkId) q.whereNot({ link_id: excludeLinkId });
-    return q;
+    const rows: Pick<IExternalEntityLink, 'external_id' | 'realm' | 'url'>[] =
+      await scope(q).select('external_id', 'realm', 'url');
+    if (rows.length === 0) return false;
+    if (rows.some((row) => (row.realm ?? '') === (candidate.realm ?? ''))) return true;
+    const definition = resolveExternalSystem(await loadTenantExternalSystems(conn, tenant), candidate.system);
+    const site = externalLinkSite(definition, candidate);
+    return rows.some((row) => externalLinkSite(definition, row) === site);
   };
 
   if (!(EXTERNAL_LINK_IDENTITY_RELATIONSHIPS as readonly string[]).includes(candidate.relationship)) {
-    const duplicate = await sameRecord()
-      .where({ entity_id: candidate.entity_id, relationship: 'reference' })
-      .first();
-    if (duplicate) {
+    if (await isLinked((q) => q.where({ entity_id: candidate.entity_id, relationship: 'reference' }))) {
       throw new ExternalLinkValidationError(
         'duplicate_external_link',
         'That external record is already linked',
@@ -363,8 +373,7 @@ export async function assertNoLinkConflict(
     return;
   }
 
-  const duplicate = await sameRecord().whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS]).first();
-  if (duplicate) {
+  if (await isLinked((q) => q.whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS]))) {
     throw new ExternalLinkValidationError(
       'duplicate_external_link',
       'That external record is already linked',
@@ -448,6 +457,7 @@ export async function publishExternalLinkEvent(
         system: row.system,
         externalId: row.external_id,
         externalParentId: row.external_parent_id ?? null,
+        realm: row.realm ?? null,
         relationship: row.relationship,
       },
     });
@@ -493,7 +503,9 @@ export async function persistExternalLinksForCreate(
       details: {
         system: row.system,
         system_label: resolveExternalSystem(tenantSystems, row.system)?.label ?? row.system,
+        system_label_key: resolveExternalSystem(tenantSystems, row.system)?.labelKey,
         external_id: row.external_id,
+        realm: row.realm ?? null,
         relationship: row.relationship,
         entity_type: row.entity_type,
         portal_visible: row.portal_visible === true,

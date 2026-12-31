@@ -173,7 +173,7 @@ describe('CoManagedArchive (A2)', () => {
     } });
     render(<CoManagedArchive />);
     fireEvent.click(await screen.findByRole('button', { name: packs[locale].archive.open }));
-    await screen.findByRole('link', { name: packs[locale].archive.backToList });
+    await screen.findByRole('button', { name: translations.t('backTo.archives', { ns: 'common' }) });
     expect(missingKeys).toEqual([]);
     const archive = packs[locale].archive;
     expect(screen.getByRole('heading', { name: archive.notRetainedHeading })).toBeInTheDocument();

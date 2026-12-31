@@ -39,6 +39,7 @@ import {
   countBoardChecklistApplyRules,
   countCoManagedBoardScopes,
   countLiveCoManagedEscalationsForBoard,
+  describeBoardDependencies,
 } from '@alga-psa/core/config/deletion';
 import {
   BoardTicketStatusInput,
@@ -272,6 +273,7 @@ export async function createBoardCore(
       inbound_reply_ai_ack_suppression_enabled: boardData.inbound_reply_ai_ack_suppression_enabled,
       enable_live_ticket_timer: resolveBoardStopwatchEnabled(boardData.enable_live_ticket_timer),
       client_portal_visible: boardData.client_portal_visible ?? undefined,
+      use_client_default_contact_group: boardData.use_client_default_contact_group,
       is_pinned: boardData.is_pinned,
     },
     {
@@ -500,6 +502,8 @@ export interface DeleteBoardResult {
   message?: string;
   dependencies?: string[];
   counts?: Record<string, number>;
+  /** Names of the blocking records, keyed like `counts`. */
+  descriptions?: Record<string, string>;
 }
 
 /**
@@ -564,7 +568,8 @@ export async function deleteBoardCore(
       code: 'BOARD_USED_IN_EMAIL_ROUTING',
       message: 'Cannot delete board: it is configured as the default board for inbound email tickets. Please update your email routing settings first.',
       dependencies: ['inbound_ticket_defaults'],
-      counts: { inbound_ticket_defaults: inboundDefaultsCount }
+      counts: { inbound_ticket_defaults: inboundDefaultsCount },
+      descriptions: await describeBoardDependencies(trx, { tenant, entityId: boardId }, ['inbound_ticket_defaults'])
     };
   }
 
@@ -636,14 +641,14 @@ export async function deleteBoardCore(
       code: 'BOARD_REFERENCED_BY_AUTOMATIONS',
       message: 'Cannot delete board: other settings still target it. Point them at another board (or remove them) first.',
       dependencies: Object.keys(automationCounts),
-      counts: automationCounts
+      counts: automationCounts,
+      descriptions: await describeBoardDependencies(trx, { tenant, entityId: boardId }, Object.keys(automationCounts))
     };
   }
 
   // 3d. Co-management depends on this board while its relationship is live: the
   // MSP's escalation queue for a customer workspace, or a customer board the MSP
-  // oversees. Deleting it (even with force) would orphan that access. The counters
-  // issue no co-managed query for a tenant that does not participate.
+  // oversees. Deleting it (even with force) would orphan that access.
   const coManagedEscalations = await countLiveCoManagedEscalationsForBoard(trx, { tenant, entityId: boardId });
   if (coManagedEscalations > 0) {
     return {

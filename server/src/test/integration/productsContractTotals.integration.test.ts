@@ -118,7 +118,7 @@ beforeAll(async () => {
   serviceTypeId = uuidv4();
   await t('service_types').insert({
     id: serviceTypeId, tenant: tenantId, name: `Products totals ${serviceTypeId.slice(0, 8)}`,
-    order_number: Math.floor(Math.random() * 1_000_000), created_at: db.fn.now(), updated_at: db.fn.now(),
+    order_number: Math.floor(Math.random() * 2_000_000_000), created_at: db.fn.now(), updated_at: db.fn.now(),
   });
 }, 180_000);
 

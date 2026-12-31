@@ -202,7 +202,7 @@ jobs:
   enterprise-unit-complete:
     name: Enterprise unit execution complete
     needs: enterprise-unit
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -231,7 +231,7 @@ jobs:
   workspace-execution-complete:
     name: Workspace execution gate
     needs: [workspace-tests, enterprise-integration, ai-gateway, enterprise-unit, enterprise-unit-complete]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { PortalTicketExternalLinks } from './PortalTicketExternalLinks';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }),
+  useTranslation: () => ({ t: (key: string, fallback: string) => key === 'externalLinks.previousPsa' ? 'Früheres PSA' : fallback }),
 }));
 
 describe('portal external links', () => {
@@ -24,4 +24,16 @@ describe('portal external links', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
+});
+
+it('renders a retained number as text without inventing a destination', () => {
+  const { container } = render(<PortalTicketExternalLinks links={[{ label: 'Previous PSA · 10421', url: null }]} />);
+  expect(container.textContent).toContain('Previous PSA · 10421');
+  expect(container.querySelector('a')).toBeNull();
+});
+
+it('localizes the retained system label without changing the source number', () => {
+  const { container } = render(<PortalTicketExternalLinks links={[{ label: 'Previous PSA · 10421', url: null, labelKey: 'externalLinks.previousPsa', externalId: '10421' }]} />);
+  expect(container.textContent).toContain('Früheres PSA · 10421');
+  expect(container.textContent).not.toContain('Previous PSA');
 });

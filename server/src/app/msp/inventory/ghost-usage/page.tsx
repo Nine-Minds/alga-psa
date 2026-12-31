@@ -8,16 +8,17 @@ import {
   runGhostUsageClassification,
 } from '@/lib/actions/ghostUsageAiActions';
 import { getSession } from '@alga-psa/auth';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
+import { canOpenReportOutsideHub } from '@/lib/reportsHubAccess';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.inventory.ghostUsage.title', { defaultValue: 'Ghost Usage' }),
+    title: t('msp.inventory.ghostUsage.title', { defaultValue: 'Ghost usage' }),
   };
 }
 
@@ -30,6 +31,13 @@ export default async function GhostUsagePage() {
   const session = await getSession();
   if (!session?.user) {
     redirect('/auth/msp/signin');
+  }
+
+  // The hub hides this report from anyone without inventory access; the page itself has to agree, or
+  // "hidden" would just mean "not linked". Same 404 for no-access as for no-such-page, and the same rules
+  // the report's data action asserts — the inventory entries carry no plan floor, so there is none here.
+  if (!(await canOpenReportOutsideHub('inventory-ghost-usage'))) {
+    notFound();
   }
 
   return (

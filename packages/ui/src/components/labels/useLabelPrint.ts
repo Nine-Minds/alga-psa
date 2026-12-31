@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import type { LabelClass, LabelPrintFailure } from '@alga-psa/types';
+import { isLabelPrintErrorCode, type LabelClass, type LabelPrintErrorCode, type LabelPrintFailure } from '@alga-psa/types';
 
 export interface LabelTemplateChoice {
   id: string;
   name: string;
   source: 'standard' | 'custom';
+  /** True for a full-page customer worksheet (a portrait ticket work tag at least A4-wide). */
+  isWorksheet?: boolean;
+  /** The page the template declares in millimetres, when it declares one. */
+  paperSizeMm?: { width: number; height: number } | null;
 }
 
 export interface LabelTemplateList {
@@ -28,6 +32,8 @@ export interface LabelSubject {
   labelClass?: LabelClass;
   recordId: string;
   linkedAssetId?: string;
+  /** `product-identity` only: the stock location these pieces sit at. */
+  locationId?: string;
 }
 
 export interface LabelPrintRequest {
@@ -37,24 +43,53 @@ export interface LabelPrintRequest {
   templateId?: string;
   layout?: unknown;
   overrides?: { title?: string; detail?: string };
+  /** `product-identity` only: where the print comes from, for the optional "For" line. */
+  productContext?: { salesOrderId?: string; transferId?: string };
 }
 
 /** Machine-readable refusal reasons the dialogs act on (never the message text). */
 export const LABEL_TEMPLATE_SIZE_MISMATCH = 'template-size-mismatch';
 
 export type LabelPrintOutcome =
-  | { status: 'printed'; printed: number; skipped: number; blobUrl: string; popupBlocked: boolean }
-  | { status: 'failed'; httpStatus: number; message: string; failures: LabelPrintFailure[]; code?: string };
+  | {
+      status: 'printed';
+      printed: number;
+      skipped: number;
+      missingImages: number;
+      /** Description images that could not be read from storage (counted apart from missing files). */
+      unavailableImages: number;
+      blobUrl: string;
+      popupBlocked: boolean;
+    }
+  | {
+      status: 'failed';
+      httpStatus: number;
+      message: string;
+      failures: LabelPrintFailure[];
+      /** Why the layout itself was refused (4431's `template-size-mismatch` flow). */
+      code?: string;
+      /** Why a worksheet could not print (per-record worksheet codes). */
+      errorCode?: LabelPrintErrorCode;
+    };
 
-async function readError(
-  response: Response
-): Promise<{ message: string; failures: LabelPrintFailure[]; code?: string }> {
+async function readError(response: Response): Promise<{
+  message: string;
+  failures: LabelPrintFailure[];
+  code?: string;
+  errorCode?: LabelPrintErrorCode;
+}> {
   try {
-    const body = (await response.json()) as { error?: string; failures?: LabelPrintFailure[]; code?: string };
+    const body = (await response.json()) as {
+      error?: string;
+      failures?: LabelPrintFailure[];
+      code?: unknown;
+      errorCode?: unknown;
+    };
     return {
       message: body.error ?? '',
       failures: Array.isArray(body.failures) ? body.failures : [],
       ...(typeof body.code === 'string' ? { code: body.code } : {}),
+      ...(isLabelPrintErrorCode(body.errorCode) ? { errorCode: body.errorCode } : {}),
     };
   } catch {
     return { message: '', failures: [] };
@@ -85,7 +120,16 @@ export function useLabelPrint() {
     return body.assets ?? [];
   }, []);
 
-  const send = useCallback(async (body: LabelPrintRequest): Promise<LabelPrintOutcome> => {
+  /**
+   * `openPdf: false` renders the PDF without reaching for a tab. A browser only honours `window.open`
+   * while a user gesture is still active, so the second and later PDFs of a batched job would be
+   * swallowed silently; those batches are offered as links the user clicks instead. Nothing was
+   * attempted, so `popupBlocked` is false.
+   */
+  const send = useCallback(async (
+    body: LabelPrintRequest,
+    options: { openPdf?: boolean } = {}
+  ): Promise<LabelPrintOutcome> => {
     setIsPrinting(true);
     try {
       const response = await fetch('/api/labels/pdf', {
@@ -95,17 +139,21 @@ export function useLabelPrint() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        const { message, failures, code } = await readError(response);
-        return { status: 'failed', httpStatus: response.status, message, failures, ...(code ? { code } : {}) };
+        const error = await readError(response);
+        return { status: 'failed', httpStatus: response.status, ...error };
       }
       const skipped = Number(response.headers.get('X-Label-Skipped') ?? '0') || 0;
+      const missingImages = Number(response.headers.get('X-Label-Missing-Images') ?? '0') || 0;
+      const unavailableImages = Number(response.headers.get('X-Label-Unavailable-Images') ?? '0') || 0;
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
-      const opened = window.open(blobUrl, '_blank');
+      const opened = options.openPdf === false ? true : Boolean(window.open(blobUrl, '_blank'));
       return {
         status: 'printed',
         printed: body.labels.length - skipped,
         skipped,
+        missingImages,
+        unavailableImages,
         blobUrl,
         popupBlocked: !opened,
       };

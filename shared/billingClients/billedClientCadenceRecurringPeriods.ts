@@ -3,6 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 
 export type BilledClientCadenceRecurringPeriodRow = {
   contract_id: string;
+  contract_line_id: string;
   service_period_start: unknown;
   service_period_end: unknown;
   invoice_window_start: unknown;
@@ -34,6 +35,7 @@ export async function loadBilledClientCadenceRecurringPeriods(
     })
     .select({
       contract_id: 'cl.contract_id',
+      contract_line_id: 'cl.contract_line_id',
       service_period_start: 'rsp.service_period_start',
       service_period_end: 'rsp.service_period_end',
       invoice_window_start: 'rsp.invoice_window_start',

@@ -3,9 +3,9 @@
 import React, { useMemo } from 'react';
 import CustomSelect, { type SelectOption } from './CustomSelect';
 import { Input } from './Input';
+import { NumericInput } from './NumericInput';
 import { Checkbox } from './Checkbox';
 import { useTranslation } from '../lib/i18n/client';
-import { parseNumberInput } from '@alga-psa/core/numberInput';
 import {
   ASSET_SPEC_OPTIONS, BUILTIN_ASSET_SPEC_FIELDS,
   type AssetSpecOptionGroup, type AssetSpecValue, type AssetSpecValues,
@@ -23,7 +23,7 @@ export function useBuiltinAssetTypeOptions(): SelectOption[] {
     ...Object.keys(BUILTIN_ASSET_SPEC_FIELDS).map((slug) => ({
       value: slug,
       label: t(`quickAddAsset.assetTypes.${slug}`, {
-        defaultValue: slug.split('_').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' '),
+        defaultValue: slug.charAt(0).toUpperCase() + slug.slice(1).replace(/_/g, ' '),
       }),
     })),
   ], [t]);
@@ -67,14 +67,14 @@ export function BuiltinAssetSpecFields({ assetType, values, onChange, onBlur, id
           {field.options ? <AssetSpecSelect
             id={id} optionGroup={field.options} value={typeof value === 'string' ? value : ''}
             onValueChange={(selected) => onChange(field.key, selected, true)} className="mt-1"
+          /> : field.type === 'number' ? <NumericInput
+            id={id} min={0} maxDecimals={field.key === 'power_draw_watts' ? 20 : 0}
+            value={typeof value === 'number' ? value : undefined}
+            onChange={(number) => onChange(field.key, number ?? null)}
+            onBlur={onBlur} className="mt-1"
           /> : <Input
-            id={id} type={field.type === 'number' ? 'number' : 'text'}
-            min={field.type === 'number' ? 0 : undefined}
-            step={field.type === 'number' ? (field.key === 'power_draw_watts' ? 'any' : 1) : undefined}
-            value={typeof value === 'string' || typeof value === 'number' ? value : ''}
-            onChange={(event) => onChange(field.key, field.type === 'number'
-              ? parseNumberInput(event.target.value, { integer: field.key !== 'power_draw_watts' })
-              : event.target.value)}
+            id={id} value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+            onChange={(event) => onChange(field.key, event.target.value)}
             onBlur={onBlur} className="mt-1"
           />}
         </>}

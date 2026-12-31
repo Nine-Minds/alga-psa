@@ -57,6 +57,7 @@ function createWriteKnex(existingMapping: Record<string, unknown> | null, writte
     fn: {
       now: vi.fn(() => 'now()'),
     },
+    raw: vi.fn((sql: string) => ({ sql })),
   });
 
   return { knex, lookupQuery, insertQuery };
@@ -104,7 +105,7 @@ describe('external entity mapping helpers', () => {
     });
   });
 
-  it('T004a: writeEntityMapping upserts on tenant integration entity and Alga id, with duplicate same mapping idempotent', async () => {
+  it('T004a: writeEntityMapping upserts on tenant integration entity and Alga id per realm, with duplicate same mapping idempotent', async () => {
     const existingMapping = {
       tenant: 'tenant-1',
       integration_type: 'connectwise-alerts',
@@ -136,6 +137,7 @@ describe('external entity mapping helpers', () => {
     expect(lookupQuery.where).toHaveBeenCalledWith('tenant_external_entity_mappings.tenant', 'tenant-1');
     expect(lookupQuery.where).toHaveBeenCalledWith({
       integration_type: 'connectwise-alerts',
+      alga_entity_type: 'ticket',
       external_entity_id: 'alert-123',
     });
     expect(lookupQuery.whereNull).toHaveBeenCalledWith('external_realm_id');
@@ -151,12 +153,9 @@ describe('external entity mapping helpers', () => {
         metadata: { source: 'unit-test' },
       }),
     );
-    expect(insertQuery.onConflict).toHaveBeenCalledWith([
-      'tenant',
-      'integration_type',
-      'alga_entity_type',
-      'alga_entity_id',
-    ]);
+    expect(insertQuery.onConflict).toHaveBeenCalledWith({
+      sql: "(tenant, integration_type, alga_entity_type, alga_entity_id, COALESCE(external_realm_id, ''))",
+    });
     expect(insertQuery.merge).toHaveBeenCalledWith(
       expect.objectContaining({
         external_entity_id: 'alert-123',

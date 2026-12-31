@@ -187,10 +187,10 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       // T002: no API Keys tab, and a saved ?tab=api-keys link lands on Profile without mounting key management.
       await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('tab', { name: /Profile/i }).first()).toBeVisible();
-      await expect(page.getByRole('tab', { name: /API Keys/i })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /API keys/i })).toHaveCount(0);
       await page.goto(`${baseUrl}/msp/profile?tab=api-keys`, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#firstName')).toBeVisible();
-      await expect(page.getByRole('tab', { name: /API Keys/i })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /API keys/i })).toHaveCount(0);
 
       // No API key can be issued: the issuance boundary refuses, whatever the caller, with the profile tab hidden too.
       // (The boundary is exercised directly.)
@@ -211,7 +211,7 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
       // T002 control: an ordinary MSP user (the tenant admin) gets API Keys, and the same link selects it.
       await signInAs(page, db, tenantData, tenantData.adminUser);
       await page.goto(`${baseUrl}/msp/profile?tab=api-keys`, { waitUntil: 'domcontentloaded' });
-      const apiKeysTab = page.getByRole('tab', { name: /API Keys/i });
+      const apiKeysTab = page.getByRole('tab', { name: /API keys/i });
       await expect(apiKeysTab).toBeVisible();
       await expect(apiKeysTab).toHaveAttribute('aria-selected', 'true');
       await page.goto(`${baseUrl}/msp/profile`, { waitUntil: 'domcontentloaded' });

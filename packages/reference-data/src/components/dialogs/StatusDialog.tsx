@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -31,7 +32,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   existingStatuses
 }) => {
   const [statusName, setStatusName] = useState('');
-  const [statusOrder, setStatusOrder] = useState(0);
+  const [statusOrder, setStatusOrder] = useState<number | undefined>();
   const [isClosed, setIsClosed] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const { t } = useTranslation('common');
@@ -46,7 +47,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   useEffect(() => {
     if (editingStatus) {
       setStatusName(editingStatus.name);
-      setStatusOrder(editingStatus.order_number || 0);
+      setStatusOrder(editingStatus.order_number || undefined);
       setIsClosed(editingStatus.is_closed || false);
       setIsDefault(editingStatus.is_default || false);
     } else {
@@ -120,7 +121,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       onSuccess();
       onOpenChange(false);
       setStatusName('');
-      setStatusOrder(0);
+      setStatusOrder(undefined);
       setIsClosed(false);
       setIsDefault(false);
     } catch (error) {
@@ -146,7 +147,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         onClick={() => {
           onOpenChange(false);
           setStatusName('');
-          setStatusOrder(0);
+          setStatusOrder(undefined);
           setIsClosed(false);
           setIsDefault(false);
         }}
@@ -160,8 +161,8 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
         onClick={() => (document.getElementById('status-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
       >
         {editingStatus
-          ? t('statusDialog.submitUpdate', 'Update Status')
-          : t('statusDialog.submitAdd', 'Add Status')}
+          ? t('statusDialog.submitUpdate', 'Update status')
+          : t('statusDialog.submitAdd', 'Add status')}
       </Button>
     </div>
   );
@@ -170,7 +171,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
     <Dialog
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={editingStatus ? t('statusDialog.editTitle', 'Edit Status') : t('statusDialog.addTitle', 'Add New Status')}
+      title={editingStatus ? t('statusDialog.editTitle', 'Edit status') : t('statusDialog.addTitle', 'Add new status')}
       className="max-w-lg"
       id="status-dialog"
       footer={footer}
@@ -180,29 +181,29 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('statusDialog.nameLabel', 'Status Name')}
+                {t('statusDialog.nameLabel', 'Status name')}
               </label>
               <Input
                 id="status-name"
                 value={statusName}
                 onChange={(e) => setStatusName(e.target.value)}
-                placeholder={t('statusDialog.namePlaceholder', 'e.g., In Progress')}
+                placeholder={t('statusDialog.namePlaceholder', 'e.g., In progress')}
                 required
               />
             </div>
             
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                {t('statusDialog.orderLabel', 'Order Number (1-100, lower numbers appear first)')}
+                {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
               </label>
-              <Input
+              <NumericInput
                 id="status-order"
-                type="number"
-                min="1"
-                max="100"
-                value={statusOrder}
-                onChange={(e) => setStatusOrder(parseInt(e.target.value) || 0)}
                 required
+                maxDecimals={0}
+                min={1}
+                max={100}
+                value={statusOrder}
+                onChange={setStatusOrder}
               />
               <p className="text-xs text-gray-500 mt-1">
                 {t(

@@ -9,20 +9,18 @@
 
 import logger from '@alga-psa/core/logger';
 import type { WebhookProcessingResult } from '@alga-psa/types';
-
-function isEnterpriseBuild(): boolean {
-  return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
-}
+import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
 
 async function loadEnterprisePayments(): Promise<{
   PaymentService: any;
   createStripePaymentProvider: any;
 } | null> {
   try {
-    const mod = await import('@enterprise/lib/payments');
+    const mod = await loadEnterprisePaymentsModule();
+    if (!mod) return null;
     return {
-      PaymentService: (mod as any).PaymentService,
-      createStripePaymentProvider: (mod as any).createStripePaymentProvider,
+      PaymentService: mod.PaymentService,
+      createStripePaymentProvider: mod.createStripePaymentProvider,
     };
   } catch (error) {
     logger.debug('[billing/paymentWebhookHelpers] enterprise payments module not available', { error });

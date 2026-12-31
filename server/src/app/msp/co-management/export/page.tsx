@@ -9,7 +9,7 @@ import CoManagedAmpExport from '@/components/co-managed/CoManagedAmpExport';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManagement.export.title', { defaultValue: 'Export Workspace' }) };
+  return { title: t('msp.coManagement.export.title', { defaultValue: 'Export workspace' }) };
 }
 
 export const dynamic = 'force-dynamic';

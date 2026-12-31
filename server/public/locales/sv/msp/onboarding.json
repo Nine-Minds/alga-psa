@@ -9,8 +9,6 @@
       "invite": "Bjud in",
       "next": "Nästa",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "skip": "Hoppa över",
       "submit": "Skicka in"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Slutför konfigurationen",
-      "saving": "Sparar…",
       "completing": "Slutför konfigurationen…"
     },
     "shell": {
@@ -140,7 +137,7 @@
       "actions": {
         "manage": "Hantera tjänstetyper",
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny",
+        "add": "Lägg till tjänstetyp",
         "confirmAdd": "Lägg till tjänstetyp"
       },
       "noteLabel": "Obs:",
@@ -396,6 +393,17 @@
     },
     "footer": {
       "note": "Alla fält på den här sidan måste fyllas i för att fortsätta."
+    },
+    "validation": {
+      "email": {
+        "required": "E-postadress krävs",
+        "spacesOnly": "E-postadressen får inte enbart innehålla blanksteg",
+        "noEmoji": "E-postadressen får inte innehålla emojier",
+        "invalid": "Ange en giltig e-postadress",
+        "permanentBusiness": "Använd en permanent e-postadress för företaget",
+        "business": "Ange en giltig e-postadress för företaget",
+        "domain": "Ange en giltig e-postdomän"
+      }
     }
   },
   "teamMembersStep": {
@@ -442,8 +450,6 @@
       "createdBadge": "Skapad",
       "invitedBadge": "Inbjuden",
       "actions": {
-        "saving": "Sparar…",
-        "save": "Spara",
         "sending": "Skickar…",
         "sendInvite": "Skicka inbjudan"
       }
@@ -485,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Spara den aktuella teammedlemmen först",
-      "addAnother": "Lägg till ytterligare en teammedlem"
+      "addAnother": "Lägg till teammedlem"
     },
     "unsaved": {
       "title": "Osparad teammedlem",
@@ -525,7 +531,7 @@
       "tip": "Klicka på stjärnan i kolumnen Standard för att ändra vilken tavla som är standard.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny tavla",
+        "add": "Lägg till tavla",
         "confirmAdd": "Lägg till tavla"
       },
       "addForm": {
@@ -607,7 +613,7 @@
       "description": "Kategorier hjälper dig att organisera ärenden efter typ av problem eller förfrågan. Du kan skapa överordnade kategorier med underkategorier för bättre struktur. Exempel är teknisk support (med underkategorier som maskinvara, programvara och nätverk) eller tjänsteförfrågningar.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny kategori",
+        "add": "Lägg till kategori",
         "confirmAdd": "Lägg till kategori"
       },
       "addForm": {
@@ -675,7 +681,7 @@
       "noBoardWarning": "Skapa eller importera en tavla innan du konfigurerar statusar. Varje tavla behöver en egen öppen standardstatus.",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny status",
+        "add": "Lägg till status",
         "confirmAdd": "Lägg till status"
       },
       "addForm": {
@@ -750,7 +756,7 @@
       "description": "Prioriteter hjälper till att avgöra hur brådskande ärenden är och vilka servicenivåavtal (SLA) som gäller. Varje prioritet har en färg för snabb visuell identifiering. Vanliga prioriteter är kritisk (röd), hög (orange), medel (blå) och låg (grön).",
       "actions": {
         "import": "Importera standardalternativ",
-        "add": "Lägg till ny prioritet",
+        "add": "Lägg till prioritet",
         "confirmAdd": "Lägg till prioritet"
       },
       "addForm": {
@@ -921,7 +927,7 @@
     "supportEmail": {
       "label": "Supportens e-postadress",
       "placeholder": "support@youritcompany.com",
-      "help": "Sparas som din kontaktadress för support – visas för kunder i portalen och används i e-postmeddelanden om bokningar. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
+      "help": "Sparas som din kontaktadress för support – används i e-postmeddelanden om bokningar och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer den under Inställningar > Kundportal > Varumärkesprofil. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
     },
     "finalRequirement": {
       "label": "Obligatoriskt:",

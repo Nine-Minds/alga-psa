@@ -3,6 +3,8 @@ import { allocateByLargestRemainder, evaluateContractInvoiceAdjustments, type Au
 import { loadContractValuationPeriods, valuationDateOnly, valuationDay, type ValuationAssignment } from './contractValuationPeriods';
 import { buildInvoiceProfileScope, resolveRecurringLineLandingProfile } from './invoiceProfileScope';
 import { tenantDb } from '@alga-psa/db';
+import { effectiveBillingCadence } from './clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { toCalendarDateString } from '@alga-psa/core';
 import { fixedMemberContributionCents, fixedRateBasisOf } from './fixedMemberRate';
 import {
@@ -163,8 +165,10 @@ export interface ContractFixedMonthlyValue {
   hasCadencePrepaidBlock: boolean;
   /**
    * Recurring amount of one billing period of each non-Usage line, in the
-   * line's own cadence (what a line header printed next to its frequency
-   * should show), gross of discounts. Discounts settle as separate items.
+   * cadence the engine bills it on — the client's billing cycle for a
+   * client-cadence line, the line's own frequency otherwise (what a line header
+   * printed next to that cadence should show), gross of discounts. Discounts
+   * settle as separate items. Same numbers the monthly value is built from.
    */
   linePeriodCentsByLine: Map<string, number>;
 }
@@ -188,6 +192,7 @@ interface DiscountValuationAssignment extends ValuationAssignment {
  * reporting.
  *
  * Semantics (plan: contract-quantity-and-usage-semantics R7):
+ *  - Active lines only: the engine bills none of the inactive ones.
  *  - A Fixed line's bundle fee is what the engine would bill for the period
  *    containing `asOfDate`: the active `contract_pricing_schedules` rate
  *    (selected by the shared resolver, never a second copy of the chain), else
@@ -201,19 +206,26 @@ interface DiscountValuationAssignment extends ValuationAssignment {
  *    valuation (minor units) — fixed bundles stay bundle-priced.
  *  - Usage lines are record-driven variable revenue: excluded from the fixed
  *    amount and surfaced through hasVariableUsage, never encoded as zero.
- *  - Each line is normalized to a monthly cadence via its billing_frequency.
+ *  - Each line is normalized to a monthly cadence via the frequency it is
+ *    actually billed on: the owning client's billing_cycle for a
+ *    cadence_owner='client' line (the engine never reads the line's own
+ *    frequency there), else its billing_frequency.
  *  - Active recurring contract discounts are netted, each against the base its
  *    `discounts.scope` gives it on the invoice; a scope that reduces no
  *    recurring charge reduces nothing here either
  *    (see {@link loadRecurringDiscountRows}).
+ *  - `asOfByLine` prices the listed lines (revisions, catalog prices, pricing
+ *    schedules) at their own date, e.g. a line's first billing date. Whether an
+ *    assignment is active and which discounts apply stay on `asOfDate`.
  */
 export async function getContractMonthlyFixedValuesByContract(
   conn: Knex | Knex.Transaction,
   tenant: string,
   contractIds: string[],
   asOfDate?: string,
+  asOfByLine?: ReadonlyMap<string, string>,
 ): Promise<Map<string, ContractFixedMonthlyValue>> {
-  return (await computeContractValuations(conn, tenant, contractIds, asOfDate)).byContract;
+  return (await computeContractValuations(conn, tenant, contractIds, asOfDate, asOfByLine)).byContract;
 }
 
 async function computeContractValuations(
@@ -221,12 +233,14 @@ async function computeContractValuations(
   tenant: string,
   contractIds: string[],
   asOfDate?: string,
+  asOfByLine?: ReadonlyMap<string, string>,
 ): Promise<ContractValuation> {
   if (contractIds.length === 0) {
     return { byContract: new Map(), monthlyValueCentsByAssignment: new Map() };
   }
 
   const asOf = asOfDate ?? new Date().toISOString().slice(0, 10);
+  const priceDateOf = (lineId: string): string => asOfByLine?.get(lineId) ?? asOf;
   const db = tenantDb(conn, tenant);
   const requestedContractIds = contractIds;
   const discountRows = await loadRecurringDiscountRows(db, contractIds);
@@ -235,15 +249,25 @@ async function computeContractValuations(
   // requested contracts. Otherwise the report and overview would disagree.
   contractIds = [...new Set([...contractIds, ...discountRows.assignments.map((row) => row.contractId)])];
 
-  const lines = (await db.table('contract_lines as cln')
+  // `cadence_owner` and the owning client's cycle decide the cadence a line is
+  // actually billed on: a client-cadence line bills its rate once per CLIENT
+  // billing period whatever its stored `billing_frequency` says, so that is the
+  // frequency this valuation normalizes by. Without it a legacy "quarterly"
+  // line on a monthly client reported a third of what it invoices.
+  const lineQuery = db.table('contract_lines as cln');
+  db.tenantJoin(lineQuery, 'contracts as ctr', 'ctr.contract_id', 'cln.contract_id', { type: 'left' });
+  db.tenantJoin(lineQuery, 'clients as cl_owner', 'cl_owner.client_id', 'ctr.owner_client_id', { type: 'left' });
+  const lines = (await lineQuery
     .whereIn('cln.contract_id', contractIds)
+    .where('cln.is_active', true)
     .select(
       'cln.contract_line_id',
       'cln.contract_id',
       'cln.contract_line_type',
       'cln.billing_frequency',
-      'cln.custom_rate',
       'cln.cadence_owner',
+      'cln.custom_rate',
+      { owner_client_billing_cycle: 'cl_owner.billing_cycle' },
       'cln.start_date',
       'cln.end_date',
       'cln.billing_profile_id',
@@ -252,12 +276,16 @@ async function computeContractValuations(
       contract_id: string;
       contract_line_type: string | null;
       billing_frequency: string | null;
+      cadence_owner: string | null;
       custom_rate: number | string | null;
-      cadence_owner?: string;
+      owner_client_billing_cycle: string | null;
       start_date?: string | Date | null;
       end_date?: string | Date | null;
       billing_profile_id?: string | null;
     }>;
+  const cycleOverrides = await loadLineCycleOverrides(conn, tenant, {
+    contractLineIds: lines.map((line) => line.contract_line_id),
+  });
 
   const fixedLineIds = lines
     .filter((line) => line.contract_line_type === 'Fixed')
@@ -298,6 +326,16 @@ async function computeContractValuations(
     lines.filter((line) => (line.contract_line_type === 'Fixed' && schedulesByContract.has(line.contract_id))
       || (line.contract_line_type !== 'Usage' && discountedContracts.has(line.contract_id))),
     discountRows.assignments, asOf);
+  // Schedule selection reads coverage at the line's price date; discount
+  // coverage above stays on the contract date.
+  const schedulePeriods = new Map(periods);
+  const repriced = lines.filter((line) => line.contract_line_type === 'Fixed'
+    && schedulesByContract.has(line.contract_id) && priceDateOf(line.contract_line_id) !== asOf);
+  for (const date of new Set(repriced.map((line) => priceDateOf(line.contract_line_id)))) {
+    const { servicePeriods } = await loadContractValuationPeriods(conn, tenant,
+      repriced.filter((line) => priceDateOf(line.contract_line_id) === date), discountRows.assignments, date);
+    for (const [key, period] of servicePeriods) schedulePeriods.set(key, period);
+  }
   let currentAssignmentId = '';
   // Invoice persistence keeps product and prepaid service IDs but groups fixed
   // services into a serviceless parent. Preserve that distinction for scope.
@@ -396,7 +434,7 @@ async function computeContractValuations(
         .select('price_id', 'service_id', 'currency_code', 'rate', 'effective_date', 'created_at')) as ServicePriceRateRow[])
     : [];
 
-  // Unit-pricing revisions effective at/before asOf, keyed for the shared
+  // Unit-pricing revisions effective at/before the line's price date, keyed for the shared
   // resolver and for quantity selection. Future revisions are scheduled values,
   // not current commitments. Products use this same store.
   const revisionsByLine = new Map<string, UnitPricingRevisionRateRow[]>();
@@ -404,7 +442,7 @@ async function computeContractValuations(
   if (fixedLineIds.length > 0) {
     const revisionRows = (await db.table('contract_line_unit_pricing_revisions as rev')
       .whereIn('rev.contract_line_id', fixedLineIds)
-      .where('rev.effective_period_start', '<=', asOf)
+      .where('rev.effective_period_start', '<=', fixedLineIds.map(priceDateOf).reduce((latest, date) => (date > latest ? date : latest), asOf))
       .orderBy('rev.effective_period_start', 'asc')
       .select(
         'rev.revision_id',
@@ -430,6 +468,8 @@ async function computeContractValuations(
         effective_period_start: string | Date;
       }>;
     for (const row of revisionRows) {
+      // The query reaches the latest price date; each line stops at its own.
+      if (toCalendarDateString(row.effective_period_start)! > priceDateOf(row.contract_line_id)) continue;
       const resolverRow: UnitPricingRevisionRateRow = {
         revision_id: row.revision_id,
         service_id: row.service_id,
@@ -505,13 +545,14 @@ async function computeContractValuations(
     if (line.contract_line_type === 'Usage') return 0;
     if (line.contract_line_type === 'Fixed') {
       const members = membersByLine.get(line.contract_line_id) ?? [];
+      const priceDate = priceDateOf(line.contract_line_id);
       const currency = contractCurrencies.get(line.contract_id) ?? 'USD';
       const revisions = revisionsByLine.get(line.contract_line_id) ?? [];
       // `resolveMemberRate` is the same pure chain the invoice engine and the
       // deferred-revenue loader use, including currency/period-specific
       // `service_prices` and catalog-policy revisions.
       const revisionInput = {
-        period: { start: asOf, end: asOf },
+        period: { start: priceDate, end: priceDate },
         currency,
         revisions,
         catalogPrices,
@@ -528,7 +569,7 @@ async function computeContractValuations(
         quantity: member.quantity,
         configuration_custom_rate: member.custom_rate,
         service_line_custom_rate: member.service_line_custom_rate,
-        price_rate: selectEffectiveServicePrice(catalogPrices, member.service_id, currency, asOf)?.rateCents ?? null,
+        price_rate: selectEffectiveServicePrice(catalogPrices, member.service_id, currency, priceDate)?.rateCents ?? null,
         default_rate: member.default_rate,
       });
       // A member is unit-valued when it is explicitly unit-priced, when it
@@ -558,7 +599,7 @@ async function computeContractValuations(
       for (const member of unitMembers) {
         const latest = selectLatestApplicableRevision(
           candidatesByKey.get(revisionKey(member)) ?? [],
-          asOf,
+          priceDate,
         );
         const quantity = latest ? latest.quantity : Number(member.quantity ?? 0);
         const resolved = resolveMemberRate(revisionInput, {
@@ -601,7 +642,7 @@ async function computeContractValuations(
       const activeSchedule = selectActivePricingSchedule(
         schedulesByContract.get(line.contract_id) ?? [],
         line.contract_line_id,
-        periods.get(`${currentAssignmentId}:${line.contract_line_id}`) ?? valuationDay(asOf),
+        schedulePeriods.get(`${currentAssignmentId}:${line.contract_line_id}`) ?? valuationDay(priceDate),
       );
       const scheduledRateCents = activeSchedule ? toCents(activeSchedule.custom_rate) : null;
 
@@ -681,6 +722,14 @@ async function computeContractValuations(
     // valuation (minor units).
     return toCents(line.custom_rate) ?? 0;
   };
+  // The cadence the engine bills the line on. Client cadence derives service
+  // periods from the client's billing cycle, or the cycle of the billing profile
+  // the line is invoiced on, and never reads the line's own
+  // frequency, so the stored frequency is not what gets charged. Shared with
+  // every other reader that shows or simulates a frequency.
+  const effectiveFrequency = (line: (typeof lines)[number]): string | null =>
+    effectiveBillingCadence(line, cycleOverrides.get(line.contract_line_id) ?? line.owner_client_billing_cycle);
+
   const valueByContract = new Map<string, ContractFixedMonthlyValue>();
   const monthlyValueCentsByAssignment = new Map<string, number>();
   const projections: Array<{
@@ -707,7 +756,7 @@ async function computeContractValuations(
         const components: Array<[string | null, number]> = [[null, periodGross - serviceTotal], ...services.entries()];
         // Keep normalization at the line boundary; splitting service scope
         // must not introduce extra monthly rounding.
-        const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, line.billing_frequency),
+        const monthly = allocateByLargestRemainder(normalizeToMonthlyCents(periodGross, effectiveFrequency(line)),
           components.map(([, amount], index) => ({ key: String(index), weight: amount })));
         const period = periods.get(`${assignment.clientContractId}:${line.contract_line_id}`);
         // Outside an assignment's dates there is no billed coverage. Keep its
@@ -744,11 +793,11 @@ async function computeContractValuations(
           // against the remaining eligible monthly charge capacity.
           const gross = grossPeriods.get(attachedLine.contract_line_id) ?? 0;
           const reduction = row.discountType === 'fixed' ? value : Math.round(gross * value);
-          value = normalizeToMonthlyCents(gross, attachedLine.billing_frequency)
-            - normalizeToMonthlyCents(Math.max(0, gross - reduction), attachedLine.billing_frequency);
+          value = normalizeToMonthlyCents(gross, effectiveFrequency(attachedLine))
+            - normalizeToMonthlyCents(Math.max(0, gross - reduction), effectiveFrequency(attachedLine));
           discountType = 'fixed';
         } else if (attachedLine && row.discountType === 'fixed') {
-          value = normalizeToMonthlyCents(value, attachedLine.billing_frequency);
+          value = normalizeToMonthlyCents(value, effectiveFrequency(attachedLine));
         }
         // Assignment fixed discounts are monthly approximations: $30 per
         // quarterly invoice is valued as $30/month, rather than $10/month.

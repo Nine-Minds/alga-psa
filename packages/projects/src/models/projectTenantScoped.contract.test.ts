@@ -12,12 +12,7 @@ describe('project model tenant-scoped query contract', () => {
     expect(source).toContain("tenantScopedTable(knexOrTrx, 'statuses', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_phases', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'project_tasks', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'time_entries', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_dependencies', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_comments', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'project_task_comment_reactions', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'task_resources', tenant)");
-    expect(source).toContain("tenantScopedTable(trx, 'task_checklist_items', tenant)");
+    expect(source.match(/deleteProjectTasks\(trx, tenant, /g)).toHaveLength(2);
     expect(source).toContain("tenantScopedTable(trx, 'project_ticket_links', tenant)");
     expect(source).toContain("tenantScopedTable(trx, 'projects', tenant)");
     expect(source).toContain("tenantScopedTable<IStandardStatus>(knexOrTrx, 'standard_statuses', tenant)");

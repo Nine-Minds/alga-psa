@@ -22,6 +22,12 @@ export type WorkflowRecordSource = {
    * (assignedToUserId, newAssigneeId) take the record's field of that kind.
    */
   kindFields?: WorkflowRecordKindFields;
+  /**
+   * Record values read only by the date trigger's `fromRecord`, never copied into sibling payload fields:
+   * not promised in `fields`, and dropped by `fillableRecord` (e.g. expected_checkin_at would otherwise fill
+   * the date-time `expectedCheckinAt` payload field with a bare date).
+   */
+  recordOnlyFields?: readonly string[];
   resolve: WorkflowRecordResolver;
 };
 export type WorkflowRecordSources = Partial<Record<string, WorkflowRecordSource>>;
@@ -64,6 +70,16 @@ export type RecordFillField = {
   pickerKind?: string;
   /** True for date-only (YYYY-MM-DD) fields. */
   isDateOnly?: boolean;
+};
+
+/** The record without its `recordOnlyFields`, for buildRecordFill. */
+export const fillableRecord = (
+  record: WorkflowRecordFields,
+  source: Pick<WorkflowRecordSource, 'recordOnlyFields'>
+): WorkflowRecordFields => {
+  if (!source.recordOnlyFields?.length) return record;
+  const omit = new Set(source.recordOnlyFields);
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !omit.has(key)));
 };
 
 /**

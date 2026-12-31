@@ -1,8 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import { Plus } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import TimeEntryEditForm from './time-sheet/TimeEntryEditForm';
 import TimeEntryReadOnly from './time-sheet/TimeEntryReadOnly';
 import { ITimeEntryWithNew, TimeInputs, Service } from './time-sheet/types';
@@ -91,16 +90,14 @@ const TimeEntryList = memo(function TimeEntryList({
       ))}
       
       {isEditable && entries.length > 0 && (
-        <Button 
+        <CreateButton
           id={`${id}-add-new-entry-btn`}
           onClick={onAddEntry}
           variant="outline"
-          className="w-full flex items-center justify-center gap-2"
+          className="w-full"
           disabled={editingIndex !== null && entries[editingIndex]?.isNew}
-        >
-          <Plus className="h-4 w-4" />
-          {t('timeEntryList.actions.addEntry')}
-        </Button>
+          label={t('timeEntryList.actions.addEntry')}
+        />
       )}
     </div>
   );

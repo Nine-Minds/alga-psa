@@ -1,5 +1,6 @@
 'use server';
 
+import { mainStreamCommentSql } from '@alga-psa/shared/lib/commentAudience';
 import type { Knex } from 'knex';
 import { dropTicketTeamOnUnassignment } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
 import { registerAfterCommit, tenantDb } from '@alga-psa/db';
@@ -157,6 +158,7 @@ export async function getBundleMasterClosedContext(
         'c.author_type'
       )
       .where({ 'c.ticket_id': masterTicketId, 'c.is_internal': false })
+      .whereRaw('?', [mainStreamCommentSql(trx, 'c')])
       .andWhere(function resolutionMarkers() {
         this.where('c.is_resolution', true).orWhereRaw("c.metadata->>'closes_ticket' = 'true'");
       })
@@ -540,13 +542,15 @@ export async function applyClosedMasterChoice(
         },
       });
 
-      if (master.resolutionComment) {
-        await mirrorCommentToChild(trx, tenant, {
+      // The child's copy of the master's resolution, written with this close: the child's close
+      // email is the only message that carries it, so the event names it.
+      const mirroredResolutionCommentId = master.resolutionComment
+        ? await mirrorCommentToChild(trx, tenant, {
           sourceComment: master.resolutionComment,
           childTicketId,
           isResolution: true,
-        });
-      }
+        })
+        : null;
 
       publications.push({
         eventType: 'TICKET_CLOSED',
@@ -554,6 +558,7 @@ export async function applyClosedMasterChoice(
           ticketId: childTicketId,
           ...(actor.userId ? { userId: actor.userId, closedByUserId: actor.userId } : {}),
           closedAt: occurredAt,
+          ...(mirroredResolutionCommentId ? { closingCommentIds: [mirroredResolutionCommentId] } : {}),
           changes: {
             status_id: { old: previousStatusId, new: master.statusId },
             closed_at: { old: null, new: occurredAt },

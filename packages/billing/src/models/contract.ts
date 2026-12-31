@@ -1,3 +1,5 @@
+import { canonicalCadenceName } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 /**
  * @alga-psa/billing - Contract Model
  *
@@ -155,6 +157,9 @@ const Contract = {
     }
 
     try {
+      // Lock before the invoice check and before any row is locked or deleted.
+      await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
+
       // Check if contract has any invoices - cannot delete if invoices exist
       const hasInvoices = await Contract.hasInvoices(knexOrTrx, tenant, contractId);
       if (hasInvoices) {
@@ -176,7 +181,6 @@ const Contract = {
         .pluck('contract_line_id');
 
       if (contractLineIds.length > 0) {
-        await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
         await contractTable(knexOrTrx, tenant, 'recurring_service_periods')
           .whereIn('obligation_id', contractLineIds)
           .delete();
@@ -349,11 +353,73 @@ const Contract = {
           'c.client_id',
           'c.client_name',
           'owner.client_name as owner_client_name',
+          'owner.billing_cycle as owner_client_billing_cycle',
           'cc.start_date',
           'cc.end_date',
           'template.template_name as template_contract_name'
         )
         .orderBy('cc.created_at', 'desc');
+
+      // What each listed contract actually bills on: client-cadence lines
+      // follow the owning client's billing cycle, contract-cadence lines their
+      // own frequency, and the contract-level billing_frequency is a value the
+      // engine never reads — the list has to show the same cadence the
+      // contract's header does. Grouped on its own rather than as a SELECT-list
+      // EXISTS, which Citus refuses on a distributed table.
+      //
+      // Only lines that can bill: the engine's eligibility (see
+      // whereLiveRecurringContractLine) excludes an inactive line, so counting
+      // its frequency here would print "Mixed" for a contract whose invoices
+      // carry one cadence.
+      const listedContractIds = [...new Set((rows as Array<{ contract_id: string }>).map((row) => row.contract_id))];
+      const lineCadenceRows = listedContractIds.length === 0
+        ? []
+        : (await db.table('contract_lines')
+          .whereIn('contract_id', listedContractIds)
+          .where('is_active', true)
+          .groupBy('contract_id', 'cadence_owner', 'billing_frequency')
+          .select('contract_id', 'cadence_owner', 'billing_frequency')
+          .count({ total: 'contract_line_id' })) as Array<{
+            contract_id: string;
+            cadence_owner: string | null;
+            billing_frequency: string | null;
+            total: number | string;
+          }>;
+      const contractCadenceLineCounts = new Map<string, number>();
+      const clientCadenceLineCounts = new Map<string, number>();
+      const contractCadenceFrequencies = new Map<string, string[]>();
+      for (const row of lineCadenceRows) {
+        const total = Number(row.total ?? 0);
+        if ((row.cadence_owner ?? 'client') === 'contract') {
+          contractCadenceLineCounts.set(row.contract_id, (contractCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+          const frequency = canonicalCadenceName(row.billing_frequency);
+          if (frequency) {
+            const frequencies = contractCadenceFrequencies.get(row.contract_id) ?? [];
+            if (!frequencies.includes(frequency)) frequencies.push(frequency);
+            contractCadenceFrequencies.set(row.contract_id, frequencies);
+          }
+        } else {
+          clientCadenceLineCounts.set(row.contract_id, (clientCadenceLineCounts.get(row.contract_id) ?? 0) + total);
+        }
+      }
+
+      // A line whose billing profile sets its own cycle bills on that one, not on
+      // the client's: it counts as a line with its own frequency.
+      const cycleOverrides = await loadLineCycleOverrides(knexOrTrx, tenant);
+      if (cycleOverrides.size > 0) {
+        const overriddenLines = await db.table('contract_lines')
+          .whereIn('contract_line_id', [...cycleOverrides.keys()])
+          .whereIn('contract_id', listedContractIds)
+          .where('is_active', true)
+          .select('contract_id', 'contract_line_id') as Array<{ contract_id: string; contract_line_id: string }>;
+        for (const { contract_id, contract_line_id } of overriddenLines) {
+          clientCadenceLineCounts.set(contract_id, (clientCadenceLineCounts.get(contract_id) ?? 1) - 1);
+          contractCadenceFrequencies.set(contract_id, [...new Set([
+            ...(contractCadenceFrequencies.get(contract_id) ?? []),
+            cycleOverrides.get(contract_line_id)!,
+          ])]);
+        }
+      }
 
       const tenantToday = await getTenantLocalToday(knexOrTrx, tenant);
       return rows.map((row: any) => {
@@ -370,6 +436,9 @@ const Contract = {
           status: assignmentStatus,
           assignment_status: assignmentStatus,
           contract_header_status: row.contract_header_status ?? row.status,
+          contract_cadence_line_count: contractCadenceLineCounts.get(row.contract_id) ?? 0,
+          client_cadence_line_count: clientCadenceLineCounts.get(row.contract_id) ?? 0,
+          contract_cadence_billing_frequencies: contractCadenceFrequencies.get(row.contract_id) ?? [],
         };
       });
     } catch (error) {

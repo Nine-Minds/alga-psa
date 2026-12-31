@@ -20,12 +20,11 @@ DefaultLayout (server/src/components/layout/DefaultLayout.tsx)
 
 ### Header Components
 
-- **TenantBadge**: Shows current tenant name
 - **QuickCreateMenu**: Global quick-create dropdown (tickets, clients, contacts, projects, assets, services, products)
 - **ThemeToggle**: Light/dark/system theme switcher
 - **NotificationBell**: Notification center
 - **JobActivityIndicator**: Background job metrics
-- **User Dropdown**: Profile, account, sign out
+- **User Dropdown**: Tenant ID with copy button, profile, account, sign out
 
 ### Sidebar Modes
 
@@ -132,7 +131,7 @@ TicketingDashboard (Main Container)
 │   │   ├── Assigned User Select [id: ticketing-dashboard-assigned-user-select]
 │   │   └── Date Range Picker [id: ticketing-dashboard-date-range]
 │   ├── Action Buttons
-│   │   ├── Add Ticket [id: add-ticket-button]
+│   │   ├── New ticket [id: add-ticket-button]
 │   │   ├── View Intervals [id: view-intervals-button]
 │   │   └── Export Data [id: export-data-button]
 │   └── Advanced Filters Toggle
@@ -167,7 +166,7 @@ TicketingDashboard (Main Container)
 ```
 TicketDetail
 ├── Header
-│   ├── BackNav [href: /msp/tickets]
+│   ├── BackNav [href: /msp/tickets, backTo: tickets]
 │   ├── Ticket Number and Status
 │   └── Action Buttons
 │       ├── Edit Ticket [id: edit-ticket-btn]
@@ -181,7 +180,7 @@ TicketDetail
 │   │   │   ├── Assigned User, Contact, Tags
 │   │   │   ├── Entered Date, Due Date
 │   │   │   └── Billable flag
-│   │   └── Save Changes [id: save-ticket-changes-btn]
+│   │   └── Save changes [id: save-ticket-changes-btn]
 │   ├── Comments Tab
 │   │   └── CommentsSection
 │   │       ├── Comments feed (chronological)
@@ -246,7 +245,7 @@ TicketDetail
 4. View ticket list in DataTable with sortable columns
 5. Click ticket rows to view individual ticket details
 6. In details: Use tabs for different ticket aspects (Details, Comments, Time, Documents, History, Related)
-7. Create new tickets with "Add Ticket" button or quick add form
+7. Create new tickets with "New ticket" button or quick add form
 8. Perform bulk operations using row selection
 9. Use row actions menu for individual ticket operations
 10. Export data or view time intervals using header action buttons
@@ -279,7 +278,7 @@ Companies (Main Container)
 │   │   ├── Filter controls (Active/Inactive/All)
 │   │   └── Client Type filter (Company/Individual/All)
 │   ├── Action Buttons
-│   │   ├── Create Client [id: create-client-btn]
+│   │   ├── New client [id: create-client-btn]
 │   │   └── Actions Menu [id: actions-menu-btn]
 │   │       ├── Upload CSV
 │   │       └── Download CSV
@@ -317,7 +316,7 @@ Companies (Main Container)
 ```
 CompanyDetails
 ├── Header
-│   ├── BackNav [href: /msp/clients]
+│   ├── BackNav [href: /msp/clients, backTo: clients]
 │   ├── EntityImageUpload (Logo management)
 │   └── Company Name heading
 └── CustomTabs (Tab-based navigation)
@@ -329,8 +328,8 @@ CompanyDetails
     │   │   ├── Locations Management [id: locations-button]
     │   │   └── Status Switch (Active/Inactive)
     │   └── Action Buttons
-    │       ├── Save Changes [id: save-company-changes-btn]
-    │       └── Add Ticket [id: add-ticket-btn]
+    │       ├── Save changes [id: save-company-changes-btn]
+    │       └── Add ticket [id: add-ticket-btn]
     ├── Tickets Tab
     │   └── CompanyTickets (server/src/components/companies/CompanyTickets.tsx)
     │       ├── Filter controls [id: company-tickets-status-select]
@@ -403,7 +402,7 @@ CompanyDetails
 3. Toggle between Grid and Table views using ViewSwitcher
 4. Click company cards or table rows to view details
 5. In details: Use tabs for different company aspects
-6. Create new companies with "Create Client" button
+6. Create new companies with "New client" button
 7. Bulk operations with selection checkboxes
 8. Import/Export via Actions menu
 

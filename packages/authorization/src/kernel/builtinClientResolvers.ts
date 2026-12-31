@@ -14,7 +14,11 @@ import { clientPath, type ClientPath, type DiscriminatorClientResolver } from '.
 // no client: the row facet gives null and the SQL facet matches nothing.
 //   work_item      : not listed - ad_hoc, non_billable_category (no parent record),
 //                    co_managed (a contributed type whose work item is not a local table).
-//   tagged_entity  : not listed - workflow_form, knowledge_base_article, document.
+//   tagged_entity  : not listed - workflow_form, document, and knowledge_base_article. An article CAN be
+//                    limited to clients, but through the `kb_article_clients` join table rather than a column,
+//                    and a ClientPath is one column: the restriction is enforced by the
+//                    `client_scope_in_scope` record guard instead (knowledgeBaseReadAuthorization.ts), which
+//                    is stricter here than a resolver would be — a narrowed subject reads no article tag at all.
 //   document_entity: not listed - user, team, tenant, document. The table's CHECK constraint
 //                    (document_associations_entity_type_check) lists the legal values; every one
 //                    of them is either mapped here or named in this comment as client-less.

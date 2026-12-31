@@ -32,7 +32,7 @@ const CHILD: ITicketCategory = {
 
 describe('formatCategoryLabel', () => {
   it('reports no category when the ticket carries neither id', () => {
-    expect(formatCategoryLabel(record(), [PARENT, CHILD])).toBe('No Category');
+    expect(formatCategoryLabel(record(), [PARENT, CHILD])).toBe('No category');
   });
 
   it('resolves a direct match by category_id with no aliases', () => {
@@ -60,6 +60,6 @@ describe('formatCategoryLabel', () => {
   });
 
   it('still reports unknown when neither the id nor its alias resolves', () => {
-    expect(formatCategoryLabel(record({ category_id: 'nowhere' }), [PARENT, CHILD], {})).toBe('Unknown Category');
+    expect(formatCategoryLabel(record({ category_id: 'nowhere' }), [PARENT, CHILD], {})).toBe('Unknown category');
   });
 });

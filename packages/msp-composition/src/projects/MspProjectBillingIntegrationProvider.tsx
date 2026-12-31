@@ -2,6 +2,12 @@
 
 import React, { useMemo } from 'react';
 import {
+  LazyProjectBillingView as ProjectBillingView,
+  LazyProjectPaymentWarningBanner as ProjectPaymentWarningBanner,
+  LazyProjectBilledBar as ProjectBilledBar,
+  LazyProjectMaterialsDrawer as ProjectMaterialsDrawer,
+} from '../lazy';
+import {
   ProjectBillingIntegrationProvider,
   type ProjectBillingIntegrationContextType,
 } from '@alga-psa/projects/context/ProjectBillingIntegrationContext';
@@ -10,11 +16,7 @@ import {
   createSeparateProjectProductInvoices,
   getSeparateProjectProductInvoiceReview,
 } from '@alga-psa/billing/actions/invoiceGeneration';
-import ProjectBillingView from '@alga-psa/billing/components/project-billing/ProjectBillingView';
-import ProjectPaymentWarningBanner from '@alga-psa/billing/components/project-billing/ProjectPaymentWarningBanner';
-import ProjectBilledBar from '@alga-psa/billing/components/project-billing/ProjectBilledBar';
 import { listProjectMaterials } from '@alga-psa/projects/actions/materialCatalogActions';
-import ProjectMaterialsDrawer from '@alga-psa/projects/components/ProjectMaterialsDrawer';
 import { useDrawer } from '@alga-psa/ui';
 import type { ProjectBillingViewProps } from '@alga-psa/projects/context/ProjectBillingIntegrationContext';
 

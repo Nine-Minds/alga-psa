@@ -84,6 +84,10 @@ const KNOWN_HARDCODED_CURRENCY: Record<string, { count: number; why: string }> =
       count: 2,
       why: "deliberate: Nine Minds subscription pricing is USD (Stripe)",
     },
+    "packages/emulators/algapay/src/core.ts": {
+      count: 1,
+      why: 'deliberate: "R01" is the NACHA ACH return code (Insufficient Funds) in the sandbox simulator, not South African Rand currency',
+    },
     "packages/notifications/src/lib/templateVariables/seed.ts": {
       count: 10,
       why: "deliberate: sample preview values documenting template-variable output",

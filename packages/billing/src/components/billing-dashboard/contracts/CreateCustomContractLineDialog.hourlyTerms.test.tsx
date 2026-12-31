@@ -23,7 +23,7 @@ const stableTranslation = {
   t: (key: string, options?: Record<string, unknown>) =>
     String(options?.defaultValue ?? key).replace(/{{(\w+)}}/g, (_m, k) => String(options?.[k] ?? '')),
 };
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => stableTranslation }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => stableTranslation }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   getErrorMessage: () => '',
   isActionMessageError: () => false,
@@ -47,7 +47,7 @@ vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useBillingFrequencyOptions: () => [],
 }));
 vi.mock('../../../hooks/useClientBillingSchedule', () => ({
-  useClientBillingSchedule: () => ({ schedule: null }),
+  useClientBillingSchedule: () => ({ isLoading: false, schedule: { billingCycle: 'monthly', anchor: {} }, newLineSchedule: { billingCycle: 'monthly', anchor: {} } }),
 }));
 vi.mock('./BucketOverlayFields', () => ({ BucketOverlayFields: () => null }));
 vi.mock('../service-configurations/UsageServiceConfigPanel', () => ({ UsageServiceConfigPanel: () => null }));
@@ -109,13 +109,14 @@ describe('CreateCustomContractLineDialog hourly terms', () => {
     expect(field(container, 'round-up-to-nearest').value).toBe(String(DEFAULT_HOURLY_MINUTES));
   });
 
-  it('keeps a cleared field as an explicit 0', async () => {
+  it('leaves an emptied field empty, with a grey 0', async () => {
     const { container } = await openHourly();
 
     fireEvent.change(field(container, 'round-up-to-nearest'), { target: { value: '' } });
 
     await waitFor(() => {
-      expect(field(container, 'round-up-to-nearest').value).toBe('0');
+      expect(field(container, 'round-up-to-nearest').value).toBe('');
+      expect(field(container, 'round-up-to-nearest').placeholder).toBe('0');
     });
   });
 

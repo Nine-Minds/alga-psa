@@ -14,12 +14,14 @@ import MigrationResultsPanel from '../../../components/settings/migrations/Migra
 import type { MigrationJobDetails } from '../../../lib/migrations/types';
 
 // Real subscriptions, resources and shared controls, with English fallback disabled.
-vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation }));
-const actions = vi.hoisted(() => ({ summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), options: vi.fn(), save: vi.fn() }));
+vi.mock('@alga-psa/ui/lib/i18n/client', async () => ({ useTranslation: (await import('react-i18next')).useTranslation, useFormatters: () => ({ formatDate: String }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+const actions = vi.hoisted(() => ({ summary: vi.fn(), records: vi.fn(), provenance: vi.fn(), retained: vi.fn(), csv: vi.fn(), options: vi.fn(), save: vi.fn() }));
 vi.mock('@/lib/migrations/migrationActions', () => ({
   getMigrationConfigurationOptions: actions.options, saveMigrationConfiguration: actions.save,
   getMigrationOutcomeSummary: actions.summary, getMigrationOutcomeRecords: actions.records,
-  getMigrationSkipProvenance: actions.provenance,
+  getMigrationSkipProvenance: actions.provenance, getMigrationRetainedHistory: actions.retained,
+  getMigrationReportCsv: actions.csv,
 }));
 const locales = ['de', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'];
 const resources = Object.fromEntries(locales.map(language => [language, Object.fromEntries(
@@ -42,6 +44,8 @@ beforeEach(() => {
   actions.summary.mockResolvedValue([{ entityType: 'contacts', created: 1, skipped: 0, failed: 0 }]);
   actions.records.mockResolvedValue([]);
   actions.provenance.mockResolvedValue(null);
+  // Same "no claim" default the provenance report takes until it resolves.
+  actions.retained.mockResolvedValue(null);
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe.each(locales)('AMP shared controls in %s', language => {
@@ -57,7 +61,7 @@ describe.each(locales)('AMP shared controls in %s', language => {
     await openSelect('amp-clear');
     fireEvent.click(screen.getByRole('option', { name: resources[language].common.form.clearSelection }));
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('');
-    expect(screen.queryByText('Clear Selection')).toBeNull();
+    expect(screen.queryByText('Clear selection')).toBeNull();
   });
 
   it('localizes delegated client search, empty state, filters and loaded descriptions', async () => {
@@ -118,7 +122,10 @@ describe.each(locales)('AMP shared controls in %s', language => {
 
   it('localizes all configuration clear actions and both actual client pickers', async () => {
     actions.options.mockResolvedValue({
-      stagedEntityTypes: ['tickets', 'assets'], boards: [], statuses: [], priorities: [],
+      // Tickets cannot be saved without a board, so the panel needs one to reach save.
+      stagedEntityTypes: ['tickets', 'assets'], boards: [{ id: 'board-1', name: 'Customer board' }],
+      ticketChoicesByBoard: { 'board-1': { statuses: [], priorities: [], categories: [] } },
+      packageCategoryNames: [],
       users: [{ id: 'user-1', name: 'Customer user' }], packageStatusNames: [], packagePriorityNames: [],
       assetTypes: [{ slug: 'custom', name: 'Customer type', isBuiltin: false, fields: [{ key: 'field', label: 'Customer field', kind: 'text' }] }],
       packageAssetTypeNames: ['Source type'],
@@ -127,7 +134,7 @@ describe.each(locales)('AMP shared controls in %s', language => {
     const searchClients = vi.fn().mockResolvedValue({ clients: [], total: 0 });
     mount(<ClientPickerSearchProvider value={{ searchClients }}><MigrationConfigurePanel details={{
       migrationJobId: 'job-123', configuration: {
-        tickets: { defaultAssigneeId: 'user-1' },
+        tickets: { boardId: 'board-1', defaultAssigneeId: 'user-1' },
         assets: { assetTypeMapping: { 'Source type': 'custom' }, customFieldMapping: { custom: { 'Source field': 'field' } } },
       },
     } as MigrationJobDetails} onSaved={vi.fn()} /></ClientPickerSearchProvider>);
@@ -150,19 +157,19 @@ describe.each(locales)('AMP shared controls in %s', language => {
     })));
   });
 
-  it('uses localized clear options in both actual AMP result filters', async () => {
+  it('uses localized "all" options in both actual AMP result filters', async () => {
     mount(<MigrationResultsPanel details={{ migrationJobId: 'job-123', state: 'completed', entityCounts: {} } as MigrationJobDetails} />);
     const pack = resources[language]['msp/settings'].importExport.migration;
     await screen.findByText(pack.entities.contacts);
-    for (const [id, label, key, value] of [
-      ['amp-outcome-entity-filter', pack.entities.contacts, 'entityType', 'contacts'],
-      ['amp-outcome-action-filter', pack.results.actions.created, 'action', 'created'],
+    for (const [id, all, label, key, value] of [
+      ['migration-results-filter-entity', pack.results.filters.allEntities, pack.entities.contacts, 'entityType', 'contacts'],
+      ['migration-results-filter-action', pack.results.filters.allActions, pack.results.actions.created, 'action', 'created'],
     ]) {
       await openSelect(id);
       fireEvent.click(screen.getByRole('option', { name: label }));
       await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', expect.objectContaining({ [key]: value })));
       await openSelect(id);
-      fireEvent.click(screen.getByRole('option', { name: resources[language].common.form.clearSelection }));
+      fireEvent.click(screen.getByRole('option', { name: all }));
       await waitFor(() => expect(actions.records).toHaveBeenLastCalledWith('job-123', expect.objectContaining({ [key]: undefined })));
     }
   });

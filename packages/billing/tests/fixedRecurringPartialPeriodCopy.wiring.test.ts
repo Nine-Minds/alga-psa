@@ -22,12 +22,12 @@ describe('fixed recurring partial-period copy wiring', () => {
     expect(combined).toContain(
       'the recurring fee scales to the covered portion of a service period'
     );
-    expect(combined).toContain('Partial-Period Adjustment:');
+    expect(combined).toContain('Partial-period adjustment:');
     expect(combined).toContain(
       'Controls how partial-period coverage is calculated when the recurring fee needs to scale to less than a full service period.'
     );
-    expect(combined).toContain('Adjust for Partial Periods');
-    expect(combined).toContain('Partial-Period Adjustment:');
+    expect(combined).toContain('Adjust for partial periods');
+    expect(combined).toContain('Partial-period adjustment:');
     expect(combined).not.toContain(
       'Toggle this on if you want the base rate to be prorated when the contract starts mid-cycle.'
     );

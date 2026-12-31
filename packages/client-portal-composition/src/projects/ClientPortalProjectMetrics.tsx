@@ -47,17 +47,17 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
   return (
     <div className={gridClass}>
       <div className="bg-gray-50 p-4 rounded-lg">
-        <h3 className="text-lg font-semibold mb-4">{t('taskCompletion', 'Task Completion')}</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('taskCompletion', 'Task completion')}</h3>
         <div className="flex items-center">
           <div className="mr-4">
             <DonutChart
               percentage={metrics?.taskCompletionPercentage || 0}
-              tooltipContent="Shows the percentage of completed tasks across the entire project"
+              tooltipContent={t('taskCompletionHelp', 'Shows the percentage of completed tasks across the entire project')}
             />
           </div>
           <div>
             <p className="font-medium">
-              {t('percentComplete', '{{percent}}% Complete', { percent: Math.round(metrics?.taskCompletionPercentage || 0) })}
+              {t('percentComplete', '{{percent}}% complete', { percent: Math.round(metrics?.taskCompletionPercentage || 0) })}
             </p>
             <p className="text-sm text-gray-600">
               {t('tasksCompleted', '{{completed}} of {{total}} tasks completed', {
@@ -71,11 +71,11 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
 
       {showBudgetHours && (
         <div className="bg-gray-50 p-4 rounded-lg">
-          <h3 className="text-lg font-semibold mb-4">{t('budgetHours', 'Budget Hours')}</h3>
+          <h3 className="text-lg font-semibold mb-4">{t('budgetHours', 'Budget hours')}</h3>
           <div className="flex flex-col">
             <div className="flex flex-col mb-1">
               <p className="font-medium">
-                {t('budgetUsed', '{{percent}}% of Budget Used', { percent: Math.round(metrics?.hoursCompletionPercentage || 0) })}
+                {t('budgetUsed', '{{percent}}% of budget used', { percent: Math.round(metrics?.hoursCompletionPercentage || 0) })}
               </p>
               <p className="text-sm text-gray-600">
                 {t('hoursUsed', '{{spent}} of {{budgeted}} hours', {
@@ -91,7 +91,7 @@ export function ClientPortalProjectMetrics({ projectId, showBudgetHours = false 
               showTooltip={true}
               tooltipContent={
                 <div className="p-2">
-                  <p className="font-medium">{t('hoursUsage', 'Hours Usage')}</p>
+                  <p className="font-medium">{t('hoursUsage', 'Hours usage')}</p>
                   <p className="text-sm">
                     {t('hoursUsedDetail', '{{spent}} of {{budgeted}} hours used', {
                       spent: (metrics?.spentHours || 0).toFixed(1),

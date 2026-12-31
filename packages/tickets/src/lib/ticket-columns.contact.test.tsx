@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTicketColumns } from './ticket-columns';
-import { TICKET_COLUMNS } from './ticketColumnCatalog';
+import { TICKET_COLUMNS, TOGGLEABLE_TICKET_COLUMNS } from './ticketColumnCatalog';
 
 function contactElement(
   record: Record<string, unknown>,
@@ -94,8 +94,39 @@ describe('Contact column', () => {
     expect(markup).toContain('+1');
   });
 
+  it('shows the contact group under the contact', () => {
+    const markup = renderContact({
+      contact_name: 'Grace Hopper',
+      contact_name_id: 'contact-1',
+      contact_group_name: 'Approvers',
+    });
+    expect(markup.indexOf('Grace Hopper')).toBeGreaterThan(-1);
+    expect(markup.indexOf('Approvers')).toBeGreaterThan(markup.lastIndexOf('Grace Hopper'));
+    expect(markup).toContain('title="Contact group: Approvers"');
+  });
+
+  it('shows the group alone on a ticket without a contact', () => {
+    const markup = renderContact({ contact_name: null, contact_name_id: null, contact_group_name: 'Approvers' });
+    expect(markup).toContain('Approvers');
+    expect(markup).not.toContain('—');
+  });
+
+  it('never gives the group its own column, even when a saved view asked for one', () => {
+    const columns = createTicketColumns({
+      categories: [],
+      boards: [],
+      displaySettings: { list: { columnVisibility: { contact_group: true } } },
+      onTicketClick: () => {},
+      t: (_key: string, fallback: string) => fallback,
+    } as any);
+    expect(columns.map((column) => column.dataIndex)).not.toContain('contact_group_name');
+    expect(TOGGLEABLE_TICKET_COLUMNS.map((column) => column.id)).not.toContain('contact_group');
+    // Print and export still list it.
+    expect(TICKET_COLUMNS.map((column) => column.id)).toContain('contact_group');
+  });
+
   it('is visible by default in the column catalog', () => {
-    expect(TICKET_COLUMNS.find((column) => column.key === 'contact')?.defaultVisible).toBe(true);
+    expect(TICKET_COLUMNS.find((column) => column.id === 'contact')?.hiddenByDefault).toBe(false);
   });
 });
 

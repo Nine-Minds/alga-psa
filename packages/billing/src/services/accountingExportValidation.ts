@@ -1,3 +1,4 @@
+import { findAdjustmentCreditNotes } from './accountingSync/adjustmentDocumentExportGuard';
 import { expandAccountingExportCharges } from './accountingExportChargeExpansion';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { AccountingExportRepository } from '../repositories/accountingExportRepository';
@@ -65,7 +66,6 @@ type ClientProjection = {
   tenant: string;
   client_id: string;
   client_name?: string | null;
-  payment_terms?: string | null;
 };
 
 type ServiceProjection = {
@@ -260,12 +260,29 @@ export class AccountingExportValidation {
       }
     }
 
-    const invoices =
+    const invoiceRows =
       invoiceIds.size > 0
         ? await db.table<InvoiceProjection>('invoices')
             .select('invoice_id', 'client_id', 'tax_source', 'invoice_type')
             .whereIn('invoice_id', Array.from(invoiceIds))
         : [];
+    const adjustmentCreditNotes = await findAdjustmentCreditNotes(
+      knex, tenant, invoiceRows.filter(invoice => invoice.invoice_type === 'credit_note').map(invoice => invoice.invoice_id)
+    );
+    for (const invoiceId of adjustmentCreditNotes) {
+      const lineId = firstLineByInvoice.get(invoiceId);
+      if (lineId) {
+        await repo.addError({
+          batch_id: batchId,
+          line_id: lineId,
+          code: 'adjustment_credit_note_not_exportable',
+          message: 'AlgaPay adjustment credit notes are excluded from document export.',
+        });
+      }
+    }
+    // Keep blocked documents out of adapter tax checks as well as delivery.
+    lines = lines.filter(line => !line.document_id || !adjustmentCreditNotes.has(line.document_id));
+    const invoices = invoiceRows.filter(invoice => !adjustmentCreditNotes.has(invoice.invoice_id));
     const invoiceTaxSourceById = new Map(invoices.map((row) => [row.invoice_id, row.tax_source]));
     const clientIds = new Set<string>();
     if (isQuickBooks || isQuickBooksDesktop) {
@@ -299,7 +316,7 @@ export class AccountingExportValidation {
     const clients =
       clientIds.size > 0
         ? await db.table<ClientProjection>('clients')
-            .select('client_id', 'client_name', 'payment_terms')
+            .select('client_id', 'client_name')
             .whereIn('client_id', Array.from(clientIds))
         : [];
     const clientsById = new Map(clients.map((row) => [row.client_id, row]));
@@ -400,8 +417,6 @@ export class AccountingExportValidation {
     const missingTaxRegions = new Set<string>();
     const invalidTaxRegions = new Set<string>();
     const taxMappingByRegion = new Map<string, MappingResolution | null>();
-    const checkedPaymentTerms = new Set<string>();
-    const missingPaymentTerms = new Set<string>();
     const missingClientRefs = new Set<string>();
     const checkedServiceMappings = new Set<string>();
     const missingServiceMappings = new Set<string>();
@@ -657,7 +672,7 @@ export class AccountingExportValidation {
             batch_id: batchId,
             line_id: line.line_id,
             code: 'invalid_tax_mapping',
-            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax Codes.`,
+            message: `Tax region ${charge.tax_region} is mapped to QuickBooks tax code "${mappedName}", which QuickBooks rejects on Automated Sales Tax companies. Map it to TAX or NON under Settings → Integrations → Accounting → QuickBooks → Tax codes.`,
             metadata: mergeErrorMetadata(line, {
               tax_region: charge.tax_region,
               external_entity_id: resolvedTaxMapping.external_entity_id,
@@ -697,38 +712,6 @@ export class AccountingExportValidation {
               })
             });
             missingClientRefs.add(invoice.invoice_id);
-          }
-          continue;
-        }
-
-        const client = clientsById.get(clientRef);
-        if (client?.payment_terms) {
-          const paymentKey = `${client.payment_terms}:${batch.target_realm ?? 'default'}`;
-          if (!checkedPaymentTerms.has(paymentKey)) {
-            const termMapping = await resolver.resolvePaymentTermMapping({
-              tenantId: tenant,
-              adapterType,
-              paymentTermId: client.payment_terms,
-              targetRealm: batch.target_realm
-            });
-            if (!termMapping && !missingPaymentTerms.has(paymentKey)) {
-              const lineId = firstLineByInvoice.get(invoice.invoice_id);
-              const line = lineId ? lineById.get(lineId) : null;
-              if (lineId) {
-                await repo.addError({
-                  batch_id: batchId,
-                  line_id: lineId,
-                  code: 'missing_payment_term_mapping',
-                  message: `No payment term mapping for ${client.payment_terms}`,
-                  metadata: mergeErrorMetadata(line, {
-                    client_id: clientRef,
-                    payment_terms: client.payment_terms
-                  })
-                });
-              }
-              missingPaymentTerms.add(paymentKey);
-            }
-            checkedPaymentTerms.add(paymentKey);
           }
         }
       }

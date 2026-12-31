@@ -9,6 +9,7 @@ import {
 } from '@alga-psa/surveys/actions/surveyActions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -24,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { MoreVertical, PlusIcon, RefreshCw } from 'lucide-react';
+import { MoreVertical, RefreshCw } from 'lucide-react';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import type { DeletionValidationResult } from '@alga-psa/types';
 import {
@@ -294,14 +295,11 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tCommon('actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
-          <Button
+          <CreateButton
             id="survey-template-add-button"
             onClick={handleOpenCreate}
-            className="gap-2"
-          >
-            <PlusIcon className="h-4 w-4" />
-            {t('settings.templateList.createButton', { defaultValue: 'New template' })}
-          </Button>
+            label={t('settings.templateList.createButton', { defaultValue: 'New template' })}
+          />
         </div>
       </CardHeader>
       <CardContent>
@@ -324,10 +322,12 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                 defaultValue: 'Create your first template to define the survey wording and rating scale.',
               })}
             </p>
-            <Button id="survey-template-empty-create" onClick={handleOpenCreate} className="mt-2 gap-2">
-              <PlusIcon className="h-4 w-4" />
-              {t('settings.templateList.createButton', { defaultValue: 'New template' })}
-            </Button>
+            <CreateButton
+              id="survey-template-empty-create"
+              onClick={handleOpenCreate}
+              className="mt-2"
+              label={t('settings.templateList.createButton', { defaultValue: 'New template' })}
+            />
           </div>
         ) : (
           <Table>

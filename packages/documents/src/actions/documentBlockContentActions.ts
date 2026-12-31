@@ -19,6 +19,7 @@ import {
   documentActionErrorFrom,
   type DocumentActionError,
 } from './documentActionErrors';
+import { assertEntityAssociationAllowed, type AssociationEntityType } from '../lib/entityAssociationPolicy';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
 import { seatHomeClientForUnattachedDocument } from '../lib/seatDocumentHome';
 
@@ -37,10 +38,11 @@ interface DocumentBlockContent {
 
 interface CreateBlockDocumentInput extends BlockContentInput {
   document_name: string;
-  user_id: string;
+  /** @deprecated Compatibility only; must match the authenticated principal. */
+  user_id?: string;
   type_id?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: AssociationEntityType;
   folder_path?: string | null;
 }
 
@@ -92,6 +94,22 @@ export const createBlockDocument = withAuth(async (
 
   const { knex } = await createTenantKnex();
 
+  if (input.user_id !== undefined && input.user_id !== user.user_id) {
+    return permissionError('Permission denied: Cannot create documents for another user', 'documents:errors.permissions.create');
+  }
+  if (Boolean(input.entityId) !== Boolean(input.entityType)) {
+    return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
+  }
+  try {
+    if (input.entityId && input.entityType) {
+      await assertEntityAssociationAllowed(knex, tenant, user, input.entityType, input.entityId);
+    }
+  } catch (error) {
+    const expectedError = documentActionErrorFrom(error);
+    if (expectedError) return expectedError;
+    throw error;
+  }
+
   try {
     let createdAssociation:
       | { documentId: string; entityId: string; entityType: string; associationId: string }
@@ -131,8 +149,8 @@ export const createBlockDocument = withAuth(async (
       const documentData: IDocument = {
         document_id: documentId,
         document_name: input.document_name,
-        user_id: input.user_id || user.user_id,
-        created_by: input.user_id || user.user_id,
+        user_id: user.user_id,
+        created_by: user.user_id,
         tenant,
         type_id: input.type_id || null,
         folder_path: input.folder_path === null ? undefined : input.folder_path,
@@ -209,7 +227,7 @@ export const createBlockDocument = withAuth(async (
     // After transaction commits successfully, publish event for mention notifications
     const dbUser = await tenantScopedTable(knex, 'users', tenant)
       .select('first_name', 'last_name')
-      .where({ user_id: input.user_id || user.user_id })
+      .where({ user_id: user.user_id })
       .first();
 
     const authorName = dbUser ? `${dbUser.first_name} ${dbUser.last_name}` : 'Unknown User';
@@ -222,7 +240,7 @@ export const createBlockDocument = withAuth(async (
           tenantId: tenant,
           documentId: result.document_id,
           documentName: result.document_name,
-          userId: input.user_id || user.user_id,
+          userId: user.user_id,
           content: typeof result.block_data === 'string' ? result.block_data : JSON.stringify(result.block_data)
         }
       });
@@ -235,7 +253,7 @@ export const createBlockDocument = withAuth(async (
     await publishDocumentUpdatedSearchEvent(
       tenant,
       result.document_id,
-      input.user_id || user.user_id,
+      user.user_id,
       ['document_name', 'content'],
       'createBlockDocument',
     );

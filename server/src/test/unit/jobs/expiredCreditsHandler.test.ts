@@ -47,6 +47,7 @@ function buildFakeKnex(state: FakeDbState) {
 
   const makeBuilder = (table: string) => {
     const objectFilters: Record<string, unknown> = {};
+    const nullFilters: string[] = [];
 
     const builder: any = {
       where(arg1: unknown, arg2?: unknown, arg3?: unknown) {
@@ -57,6 +58,10 @@ function buildFakeKnex(state: FakeDbState) {
         }
         // Operator-based filters (e.g. '<', '>') are accepted but not evaluated;
         // fixtures are pre-filtered for the scenarios under test.
+        return builder;
+      },
+      whereNull(column: string) {
+        nullFilters.push(column);
         return builder;
       },
       whereNotNull: () => builder,
@@ -90,7 +95,8 @@ function buildFakeKnex(state: FakeDbState) {
           return Promise.reject(new Error(`Unexpected awaited query on table ${table}`)).then(resolve, reject);
         }
         return Promise.resolve(
-          state.creditTracking.filter((row) => matches(row as Record<string, unknown>, { tenant: objectFilters.tenant, is_expired: objectFilters.is_expired, ...(objectFilters.client_id !== undefined ? { client_id: objectFilters.client_id } : {}) })),
+          state.creditTracking.filter((row) =>
+            matches(row, objectFilters) && nullFilters.every(column => row[column] == null)),
         ).then(resolve, reject);
       },
     };

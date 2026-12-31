@@ -62,7 +62,6 @@
     "retentionFailed": "Allegato non conservato: {{reason}}",
     "title": "Archivio IT in co-gestione",
     "description": "Un registro di sola lettura delle relazioni di co-gestione terminate: ciò che è stato condiviso con ogni cliente, conservato dopo la chiusura dell'accesso.",
-    "backToOverview": "IT in co-gestione",
     "backToList": "Tutti gli archivi",
     "opening": "Apertura…",
     "loadingMore": "Caricamento…",

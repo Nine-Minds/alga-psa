@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Permesso negato: non puoi usare queste immagini nella descrizione dell’attività.",
       "createProject": "Autorizzazione negata: impossibile creare il progetto",
       "readProject": "Autorizzazione negata: impossibile leggere il progetto",
       "updateProject": "Autorizzazione negata: impossibile aggiornare il progetto",

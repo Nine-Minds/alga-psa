@@ -133,10 +133,6 @@ vi.mock('@alga-psa/core', async (importOriginal) => ({
   getCurrencySymbol: () => '$',
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant: _variant, size: _size, ...props }: any) => <button {...props}>{children}</button>,
@@ -369,7 +365,7 @@ describe('hourly terms shown on a template-cloned contract line', () => {
     renderContractLines();
     fireEvent.click(await screen.findByLabelText('Expand contract line'));
 
-    expect(await screen.findByText('Minimum Billable Time (minutes)')).not.toBeNull();
+    expect(await screen.findByText('Minimum billable time (minutes)')).not.toBeNull();
     expect(screen.queryByText('No minimum')).toBeNull();
     expect(screen.queryByText('No rounding')).toBeNull();
     expect(screen.queryByText('15 minutes')).toBeNull();

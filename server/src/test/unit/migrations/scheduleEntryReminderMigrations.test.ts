@@ -66,11 +66,11 @@ describe('schedule entry reminder migrations (T011)', () => {
     }
   });
 
-  it('templates: both variants carry all 9 locales with distinct (non-English) copy', () => {
+  it('templates: both variants carry all supported locales with distinct (non-English) copy', () => {
     const { ALL_SCHEDULE_REMINDER_TEMPLATES } = require(path.join(migrationsDir, 'utils/templates/internal/scheduleEntryReminder.cjs'));
     for (const def of ALL_SCHEDULE_REMINDER_TEMPLATES) {
       expect(def.subtypeName).toBe('schedule-entry-reminder');
-      expect(Object.keys(def.translations).sort()).toEqual(['de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
+      expect(Object.keys(def.translations).sort()).toEqual(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv']);
       for (const [lang, t] of Object.entries<any>(def.translations)) {
         expect(t.title).toContain('{{entryTitle}}');
         expect(t.message).toContain('{{startTime}}');

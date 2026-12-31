@@ -53,6 +53,7 @@ vi.mock('@alga-psa/core/config/deletion', () => ({
   countLiveCoManagedEscalationsForBoard: async () => 0,
   countCoManagedBoardScopes: async () => 0,
   countBoardChecklistApplyRules: async () => 0,
+  describeBoardDependencies: async () => ({}),
 }));
 vi.mock('../../models/board', () => ({ default: class Board {} }));
 vi.mock('../../services/itilStandardsService', () => ({

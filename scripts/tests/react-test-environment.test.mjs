@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import {
   declaredEnvironment, importsReact, isGatedReactTestLane, reconcileReactTestEnvironments,
 } from '../lib/react-test-environment.mjs';
-import { JSDOM_EXTRA_FILES, NODE_PINNED_FILES, matchesJsdomGlob } from '../lib/jsdom-test-globs.mjs';
+import {
+  JSDOM_EXTRA_FILES, NODE_PINNED_FILES, environmentProjects, environmentProjectsByInclude, matchesJsdomGlob,
+} from '../lib/jsdom-test-globs.mjs';
 
 const fixtures = fileURLToPath(new URL('./fixtures/react-env/', import.meta.url));
 const fixture = (name) => readFileSync(path.join(fixtures, `${name}.fixture`), 'utf8');
@@ -132,6 +134,32 @@ test('the shared rule claims the glob members, the named extras and nothing pinn
 
   for (const file of JSDOM_EXTRA_FILES) assert.equal(matchesJsdomGlob(file), true, file);
   for (const file of NODE_PINNED_FILES) assert.equal(matchesJsdomGlob(file), false, file);
+});
+
+// A lane whose root include is a few globs can only narrow a project by
+// exclude; a lane whose root include is an explicit shard-sized file list has
+// to narrow by include instead, because vitest globs include against ignore
+// and that product is what put the server unit shards' main process on the
+// 8192MB heap limit (shard 1 of 4: 1305 literal includes against 959 and 346
+// ignored paths peaked at 8.27GB RSS; the include form peaks at 0.29GB).
+test('each lane shape narrows its two environment projects the affordable way', () => {
+  const partition = { jsdom: ['src/components/Toggle.test.tsx'], node: ['src/lib/usage.test.ts'] };
+
+  assert.deepEqual(environmentProjects(partition), [
+    { extends: true, test: { name: 'jsdom', environment: 'jsdom', exclude: partition.node } },
+    { extends: true, test: { name: 'node', environment: 'node', exclude: partition.jsdom } },
+  ]);
+
+  const byInclude = environmentProjectsByInclude(partition);
+  assert.deepEqual(byInclude, [
+    { extends: true, test: { name: 'jsdom', environment: 'jsdom', include: partition.jsdom } },
+    { extends: true, test: { name: 'node', environment: 'node', include: partition.node } },
+  ]);
+  for (const project of byInclude) assert.equal('exclude' in project.test, false);
+
+  const shardConfig = readFileSync(fileURLToPath(new URL('../../server/vitest.server-unit-shard.config.ts', import.meta.url)), 'utf8');
+  assert.match(shardConfig, /projects: environmentProjectsByInclude\(/);
+  assert.match(shardConfig, /include: \[\],/);
 });
 
 // The two CI jobs that run this gate (production-regression's inventory job and
