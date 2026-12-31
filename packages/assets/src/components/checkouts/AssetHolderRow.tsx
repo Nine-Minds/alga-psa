@@ -84,7 +84,7 @@ export function AssetHolderRow({
 
   if (sharedWorkspace) {
     return (
-      <div id="asset-shared-workspace-row" className="flex justify-between gap-3 min-w-0">
+      <div id="asset-shared-workspace-row" className="flex justify-between gap-block min-w-0">
         <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">
           {t('assetBento.sharedWorkspace', { defaultValue: 'Shared workspace' })}
         </span>
@@ -151,12 +151,12 @@ export function AssetHolderRow({
 
   return (
     <>
-      <div id="asset-holder-row" className="space-y-1.5 min-w-0">
-        <div className="flex items-start justify-between gap-2 min-w-0">
+      <div id="asset-holder-row" className="space-y-fact min-w-0">
+        <div className="flex items-start justify-between gap-toolbar min-w-0">
           <span className="text-[rgb(var(--color-text-500))] flex-shrink-0 pt-0.5">
             {t('assetCheckouts.holderRow.heldBy', { defaultValue: 'Held by' })}
           </span>
-          <div className="flex flex-col items-end gap-1 min-w-0">
+          <div className="flex flex-col items-end gap-fact min-w-0">
             <div className="flex items-center gap-1.5 min-w-0 max-w-full">
               {shownCheckout ? (
                 <CheckoutHolderChip

@@ -100,7 +100,7 @@ export default function AssetNumberingSettings() {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
       dataIndex: 'asset_prefix',
       kind: 'identifier',
-      render: (prefix: string) => <span className="font-mono">{prefix}</span>,
+      render: (prefix: string) => <span className="font-identifier">{prefix}</span>,
     },
     ...(canManage ? [{
       title: '',
@@ -185,10 +185,10 @@ export default function AssetNumberingSettings() {
       />}
     >
       <DialogContent>
-        {editor && <div className="space-y-4">
+        {editor && <div className="space-y-field">
           {editorError && <Alert variant="destructive"><AlertDescription>{editorError}</AlertDescription></Alert>}
           <div>
-            <label className="mb-1 block text-sm font-medium">{t('assets.numbering.columns.client', { defaultValue: 'Client' })}</label>
+            <label className="mb-label block text-sm font-medium">{t('assets.numbering.columns.client', { defaultValue: 'Client' })}</label>
             <ClientPicker
               id="asset-prefix-client"
               selectedClientId={editor.clientId}

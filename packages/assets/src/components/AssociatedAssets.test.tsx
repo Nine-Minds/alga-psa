@@ -72,6 +72,13 @@ describe('AssociatedAssets shared cache', () => {
       </SWRConfig>
     );
 
+  it('marks asset tags as identifiers and leaves the missing-tag label in the product font', async () => {
+    vi.mocked(listEntityAssets).mockResolvedValue([held, { ...held, asset_id: 'a3', asset_tag: '' }]);
+    renderPanel();
+    expect((await screen.findByText('AST-2')).className).toContain('font-identifier');
+    expect(screen.getByText('N/A').className).not.toContain('font-identifier');
+  });
+
   it('revalidates when the receive dialog invalidates the ticket and asset keys, without a remount', async () => {
     vi.mocked(listEntityAssets).mockResolvedValue([] as any);
     renderPanel();

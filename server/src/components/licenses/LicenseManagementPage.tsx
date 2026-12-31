@@ -38,6 +38,7 @@ import ApplianceAiSection from "@/components/licenses/ApplianceAiSection";
 import { ServicePrincipalUsageRow } from "@enterprise/components/service-principals/ServicePrincipalUsageRow";
 import { TIER_FEATURES, tierHasFeature, type TenantTier } from "@alga-psa/types";
 import { useFormatters, useTranslation } from "@alga-psa/ui/lib/i18n/client";
+import { Code } from "@alga-psa/ui/components/Code";
 
 type Tone = "neutral" | "success" | "warning" | "danger" | "premium";
 
@@ -602,7 +603,7 @@ export default function LicenseManagementPage() {
               id="license-start-enterprise-trial"
               onClick={handleStartTrial}
               disabled={isPending}
-              className="gap-2"
+              className="gap-toolbar"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               {isPending
@@ -649,7 +650,7 @@ export default function LicenseManagementPage() {
               id="license-subscription-lapse-alert"
               variant={status.subscription.phase === "lapsed" || paymentFailed || status.subscription.cause === "payment_failed" ? "destructive" : "warning"}
             >
-              <AlertDescription className="space-y-3">
+              <AlertDescription className="space-y-block">
                 <p className="font-medium text-[rgb(var(--color-text-900))]">
                   {paymentFailed
                     ? paymentRetryDate
@@ -744,7 +745,7 @@ export default function LicenseManagementPage() {
                       variant="outline"
                       onClick={handleRefreshLicense}
                       disabled={isPending}
-                      className="gap-2"
+                      className="gap-toolbar"
                     >
                       <RefreshCw className="h-4 w-4" aria-hidden="true" />
                       {isPending
@@ -830,7 +831,7 @@ export default function LicenseManagementPage() {
                 variant="outline"
                 onClick={handleRefreshLicense}
                 disabled={isPending}
-                className="gap-2"
+                className="gap-toolbar"
               >
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 {isPending
@@ -957,7 +958,7 @@ export default function LicenseManagementPage() {
               onChange={(e) => setClaimCode(e.target.value.toUpperCase().replace(/[\s-]/g, ""))}
               placeholder="XXXXXXXX"
               maxLength={8}
-              className="font-mono uppercase"
+              className="font-code uppercase"
             />
             <Button
               id="license-activate-claim-code"
@@ -991,7 +992,7 @@ export default function LicenseManagementPage() {
             onChange={(e) => setLicenseKey(e.target.value)}
             rows={4}
             placeholder="eyJhbGci…"
-            className="font-mono"
+            className="font-code"
             wrapperClassName="mb-0 px-0"
           />
           <SettingsRow>
@@ -1022,9 +1023,9 @@ export default function LicenseManagementPage() {
                 "Support may ask for this ID when issuing a manual license key.",
             })}
           >
-            <code className="block break-all rounded bg-[rgb(var(--color-border-50))] px-label py-fact font-mono text-xs text-[rgb(var(--color-text-700))] dark:bg-[rgb(var(--color-border-100))]/40">
+            <Code boxed className="block break-all px-label py-fact text-xs">
               {status.tenantId}
-            </code>
+            </Code>
           </SettingsPart>
         ) : null}
       </SettingsSection>

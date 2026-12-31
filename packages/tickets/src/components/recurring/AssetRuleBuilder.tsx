@@ -58,7 +58,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
   };
 
   const row = (key: string, label: string, enabled: boolean, onToggle: (enabled: boolean) => void, body: React.ReactNode) => (
-    <div key={key} className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+    <div key={key} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <Checkbox
         id={`${idPrefix}-${key}`}
         checked={enabled}
@@ -71,7 +71,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
   );
 
   return (
-    <div id={idPrefix} className="space-y-3">
+    <div id={idPrefix} className="space-y-block">
       <p className="text-sm text-[rgb(var(--color-text-500))]">
         {t('recurring.assetRule.allMustHold', 'Every condition you turn on must hold for a device to be linked. A device that reports nothing for a condition never matches it.')}
       </p>
@@ -132,7 +132,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
         t('recurring.assetRule.conditions.antivirusStatus', 'Antivirus status is'),
         rule.antivirus_status !== undefined,
         (enabled) => (enabled ? patch({ antivirus_status: 'at_risk' }) : clear('antivirus_status')),
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <Input
             id={`${idPrefix}-antivirus-status-value`}
             className="max-w-[16rem]"

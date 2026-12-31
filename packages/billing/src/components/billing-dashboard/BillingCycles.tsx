@@ -296,7 +296,7 @@ const BillingCycles: React.FC = () => {
         }
 
         return (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {assignments.map((assignment) => {
               const contractName = contracts[assignment.contractId]?.contract_name ?? t('billingCycles.values.unknown', {
                 defaultValue: 'Unknown',
@@ -354,7 +354,7 @@ const BillingCycles: React.FC = () => {
       minWidth: '310px',
       sortable: false,
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button id="billing-cycles-view-client" asChild variant="outline" size="sm">
             <Link href={`/msp/clients/${value}?tab=Billing`}>
               {t('billingCycles.actions.viewClientBilling', {

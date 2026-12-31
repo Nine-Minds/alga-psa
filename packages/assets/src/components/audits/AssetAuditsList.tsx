@@ -176,7 +176,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
           <button
             id={`${id}-audit-link-${row.audit_id}`}
             type="button"
-            className="text-left font-mono text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="text-left font-identifier text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             onClick={(event) => {
               event.stopPropagation();
               openRecord(`/msp/assets/audits/${row.audit_id}`);
@@ -315,7 +315,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
             <div
               id={`${id}-error`}
               role="alert"
-              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
+              className="flex items-center justify-between gap-block rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-tile text-sm text-[rgb(var(--color-accent-900))]"
             >
               <span>{auditErrorText(t, error)}</span>
               <Button id={`${id}-retry-button`} variant="outline" size="sm" onClick={() => void mutate()}>

@@ -102,11 +102,10 @@ export function Checkbox({
         }}
         {...field.aria}
         {...props}
-        {...withDataAutomationId({ id })}
-        {...(field.inField ? { id: controlId } : {})}
+        {...(id ? withDataAutomationId({ id }) : { id: controlId })}
       />
       {label && !field.inField && (
-        <label htmlFor={id} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
+        <label htmlFor={controlId} className="text-sm text-[rgb(var(--color-text-900))] select-none cursor-pointer">
           {label}
         </label>
       )}

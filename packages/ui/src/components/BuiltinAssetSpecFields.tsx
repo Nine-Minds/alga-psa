@@ -52,7 +52,7 @@ export function BuiltinAssetSpecFields({ assetType, values, onChange, onBlur, id
   idPrefix: string;
 }) {
   const { t } = useTranslation('msp/assets');
-  return <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
+  return <div className="grid grid-cols-1 md:grid-cols-2 gap-x-field gap-y-field">
     {(BUILTIN_ASSET_SPEC_FIELDS[assetType] ?? []).map((field) => {
       if (field.when && !values[field.when]) return null;
       const id = `${idPrefix}-${field.key.replaceAll('_', '-')}`;

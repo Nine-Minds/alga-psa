@@ -31,6 +31,7 @@ import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendar
 import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
 import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
+import { useMcpConnectionsAvailable } from '../mcp/useMcpConnectionsAvailable';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
 import SettingsTabSkeleton from '@alga-psa/ui/components/skeletons/SettingsTabSkeleton';
@@ -94,7 +95,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const { t: tValidation } = useTranslation('common');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
-  const { edition, isPsa, isAlgaDesk, surfaceKind } = useProduct();
+  const { isAlgaDesk, surfaceKind } = useProduct();
   const isCalendarTabAvailable = isCalendarEnterpriseEdition() && !isAlgaDesk;
   const isEquipmentTabAvailable = !isAlgaDesk;
   const tabEligibility = {
@@ -102,7 +103,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
     isCalendarTabAvailable,
     isEquipmentTabAvailable,
   };
-  const showMcpConnections = isPsa && edition === 'enterprise';
+  const showMcpConnections = useMcpConnectionsAvailable();
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -515,7 +516,9 @@ export default function UserProfile({ userId }: UserProfileProps) {
     },
     {
       id: 'api-keys',
-      label: t('profile.tabs.apiKeys', { defaultValue: 'API & MCP' }),
+      label: showMcpConnections
+        ? t('profile.tabs.apiAndMcp', { defaultValue: 'API & MCP' })
+        : t('profile.tabs.apiKeys', { defaultValue: 'API keys' }),
       content: (
         <SettingsSections>
           {showMcpConnections && <ConnectedClientsCard />}

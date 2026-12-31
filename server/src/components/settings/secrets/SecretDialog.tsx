@@ -175,7 +175,7 @@ export default function SecretDialog({
             onChange={handleNameChange}
             placeholder={t('secrets.dialog.fields.name.placeholder')}
             disabled={isEditing || saving}
-            className="font-mono"
+            className="font-identifier"
           />
         </FormField>
 

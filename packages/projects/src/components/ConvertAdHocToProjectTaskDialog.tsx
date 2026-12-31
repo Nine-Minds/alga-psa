@@ -181,7 +181,7 @@ export default function ConvertAdHocToProjectTaskDialog({
       title={t('dialogs.convertAdHocToTask.title', 'Convert to project task')}
       className="max-w-lg"
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button id="convert-adhoc-task-cancel" variant="ghost" onClick={onClose}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>
@@ -195,9 +195,9 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-field">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.projectLabel', 'Project')}
           </label>
           <SearchableSelect
@@ -215,7 +215,7 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')}
           </label>
           <SearchableSelect
@@ -230,7 +230,7 @@ export default function ConvertAdHocToProjectTaskDialog({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {t('dialogs.createTaskFromTicket.statusLabel', 'Status')}
           </label>
           <SearchableSelect

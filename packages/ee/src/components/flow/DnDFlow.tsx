@@ -8,8 +8,8 @@ const DnDFlow: React.FC = () => {
 
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="text-center p-8 max-w-2xl">
-        <h2 className="text-2xl font-bold text-gray-900 mb-4">
+      <div className="text-center p-empty max-w-2xl">
+        <h2 className="text-2xl font-bold text-gray-900 mb-title">
           {t('flow.proFeature.title')}
         </h2>
         <p className="text-gray-600">

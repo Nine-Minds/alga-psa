@@ -66,11 +66,10 @@ describe('TicketActivityTimeline column fit', () => {
   });
 
   it('asks for that room without letting the drawer leave the viewport', () => {
-    // Source pin: Drawer puts `width` straight onto a `fixed right-0` panel as an
-    // inline width/maxWidth pair and clamps nothing, so a bare 72rem hangs its left
-    // edge off screen — unreachable, since a fixed element gets no scrollbar — on
-    // every window narrower than 1152px. The vw term keeps it on screen and the
-    // 48rem floor keeps the fit above at its narrowest pinned case.
+    // Source pin: Drawer never lets the panel grow past the window, so a bare 72rem
+    // would cover the page behind it on every window narrower than 1152px. The vw
+    // term keeps a strip of that page in view and the 48rem floor keeps the fit
+    // above at its narrowest pinned case.
     const source = fs.readFileSync(path.resolve(__dirname, 'TicketDetails.tsx'), 'utf8');
     const activityDrawer = source.slice(source.indexOf('id="ticket-activity-log-drawer"'));
     const width = /width="([^"]+)"/.exec(activityDrawer)?.[1];

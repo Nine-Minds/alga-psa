@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Conectado",
       "connecting": "Conectando",
+      "reconnecting": "Reconectando",
       "disconnected": "Desconectado",
       "restoreFailed": "Não foi possível restaurar a edição colaborativa. Verifique sua conexão e o acesso ao documento e recarregue o editor."
     },
@@ -378,6 +379,11 @@
       "notAnImage": "Apenas ficheiros de imagem podem ser inseridos no editor",
       "noSession": "Inicie sessão novamente para carregar imagens"
     }
+  },
+  "viewer": {
+    "empty": "Este documento está vazio.",
+    "degraded": "Algumas partes deste documento não podem ser exibidas. O texto que pôde ser lido é mostrado.",
+    "unreadable": "Este documento não pode ser exibido. O texto que pôde ser lido é mostrado abaixo."
   },
   "form": {
     "errorsHeading": "Corrija os seguintes erros:",

@@ -26,7 +26,7 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import GenericDialog from '@alga-psa/ui/components/GenericDialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -448,7 +448,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
       )}
 
       {/* Add/Edit Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDialogOpen}
         onClose={handleCloseDialog}
         title={
@@ -456,10 +456,22 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             ? t('tax.components.dialog.editTitle', { defaultValue: 'Edit tax component' })
             : t('tax.components.dialog.addTitle', { defaultValue: 'Add tax component' })
         }
-        id="tax-component-dialog"
+        id="tax-component"
+        className="max-w-md"
+        footer={
+          <FormActions
+            id="tax-component-dialog"
+            cancelId="tax-component-dialog-cancel-button"
+            saveId="tax-component-dialog-save-button"
+            mode={editingComponent ? 'edit' : 'create'}
+            isSaving={isSubmitting}
+            onCancel={handleCloseDialog}
+            form="tax-component-form"
+          />
+        }
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4" id="tax-component-form">
-          <div className="space-y-1">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-field" id="tax-component-form">
+          <div className="space-y-label">
             <Label htmlFor="tax-component-name-field">
               {t('tax.components.fields.name.label', { defaultValue: 'Name *' })}
             </Label>
@@ -479,8 +491,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="tax-component-rate-field">
                 {t('tax.components.fields.rate.label', { defaultValue: 'Rate (%) *' })}
               </Label>
@@ -507,7 +519,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
               )}
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="tax-component-sequence-field">
                 {t('tax.components.fields.sequence.label', { defaultValue: 'Sequence *' })}
               </Label>
@@ -538,8 +550,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             name="is_compound"
             control={form.control}
             render={({ field: { onChange, value, ref } }) => (
-              <div className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                <div className="space-y-0.5">
+              <div className="flex flex-row items-center justify-between rounded-lg border p-tile shadow-sm">
+                <div className="space-y-label">
                   <Label htmlFor="tax-component-compound-field">
                     {t('tax.components.fields.compound.label', { defaultValue: 'Compound tax' })}
                   </Label>
@@ -560,8 +572,8 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
             )}
           />
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-field">
+            <div className="space-y-label">
               <Label htmlFor="tax-component-start-date-field">
                 {t('tax.components.fields.startDate.label', { defaultValue: 'Start date (optional)' })}
               </Label>
@@ -583,7 +595,7 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="tax-component-end-date-field">
                 {t('tax.components.fields.endDate.label', { defaultValue: 'End date (optional)' })}
               </Label>
@@ -605,34 +617,18 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
               />
             </div>
           </div>
-
-          <FormActions
-            id="tax-component-dialog"
-            cancelId="tax-component-dialog-cancel-button"
-            saveId="tax-component-dialog-save-button"
-            mode={editingComponent ? 'edit' : 'create'}
-            isSaving={isSubmitting}
-            onCancel={handleCloseDialog}
-            className="pt-4"
-          />
         </form>
-      </GenericDialog>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <GenericDialog
+      <Dialog
         isOpen={isDeleteDialogOpen}
         onClose={handleCloseDeleteDialog}
         title={t('tax.components.dialog.deleteTitle', { defaultValue: 'Delete tax component' })}
-        id="tax-component-delete-dialog"
-      >
-        <div className="py-4">
-          <p className="text-sm text-muted-foreground">
-            {t('tax.components.delete.message', {
-              name: componentToDelete?.name ?? '',
-              defaultValue: 'Are you sure you want to delete the component "{{name}}"? This action cannot be undone.'
-            })}
-          </p>
-          <div className="flex justify-end space-x-2 pt-4">
+        id="tax-component-delete"
+        className="max-w-md"
+        footer={
+          <>
             <Button type="button" variant="outline" onClick={handleCloseDeleteDialog} id="cancel-delete-tax-component-button">
               {t('tax.components.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -647,9 +643,16 @@ export function TaxComponentEditor({ taxRateId, isReadOnly = false }: TaxCompone
                 ? t('tax.components.actions.deleting', { defaultValue: 'Deleting...' })
                 : t('tax.components.actions.delete', { defaultValue: 'Delete' })}
             </Button>
-          </div>
-        </div>
-      </GenericDialog>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {t('tax.components.delete.message', {
+            name: componentToDelete?.name ?? '',
+            defaultValue: 'Are you sure you want to delete the component "{{name}}"? This action cannot be undone.'
+          })}
+        </p>
+      </Dialog>
     </div>
   );
 }

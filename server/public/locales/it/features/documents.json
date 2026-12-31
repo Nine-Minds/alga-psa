@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Connesso",
       "connecting": "Connessione in corso",
+      "reconnecting": "Riconnessione",
       "disconnected": "Disconnesso",
       "restoreFailed": "Impossibile ripristinare la modifica collaborativa. Controlla la connessione e l'accesso al documento, quindi ricarica l'editor."
     },
@@ -378,6 +379,11 @@
       "notAnImage": "Nell'editor si possono inserire solo file immagine",
       "noSession": "Accedi di nuovo per caricare le immagini"
     }
+  },
+  "viewer": {
+    "empty": "Questo documento è vuoto.",
+    "degraded": "Alcune parti di questo documento non possono essere visualizzate. Viene mostrato il testo leggibile.",
+    "unreadable": "Questo documento non può essere visualizzato. Il testo leggibile è riportato di seguito."
   },
   "form": {
     "errorsHeading": "Correggi i seguenti errori:",

@@ -388,10 +388,10 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
       footer={<Button id="salesbuildr-relink-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.help')}</p>
           {error && <Alert variant="destructive" id="salesbuildr-relink-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <form className="flex gap-toolbar" onSubmit={(event) => { event.preventDefault(); void search(); }}>
             <Input
               id="salesbuildr-relink-query"
               containerClassName="flex-1"
@@ -404,9 +404,9 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
             </Button>
           </form>
           {results?.length === 0 && <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.noResults')}</p>}
-          <ul className="space-y-2">
+          <ul className="space-y-toolbar">
             {results?.map((result) => (
-              <li key={result.id} className="flex items-center justify-between gap-3">
+              <li key={result.id} className="flex items-center justify-between gap-toolbar">
                 <span>
                   {result.name}
                   {result.detail && <span className="ml-2 text-xs text-muted-foreground">{result.detail}</span>}
