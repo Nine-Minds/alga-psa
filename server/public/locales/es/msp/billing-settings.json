@@ -1509,6 +1509,8 @@
       "reset": "Empezar de nuevo",
       "default": "predeterminada",
       "done": "Importación finalizada",
+      "doneWithFailures": "Importación finalizada con errores. Correctos: {{succeeded}}. Fallidos: {{failed}}.",
+      "noneImported": "Error en la importación. No se importó ningún cliente. Fallidos: {{failed}}.",
       "methodAttest": "El cliente ha autorizado pagos recurrentes con este método de pago",
       "alreadyEnrolled": "Ya inscrito",
       "scaRisk": "Riesgo de SCA: no hay prueba de que se guardó para uso fuera de sesión",

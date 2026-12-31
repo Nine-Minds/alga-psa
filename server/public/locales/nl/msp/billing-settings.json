@@ -1509,6 +1509,8 @@
       "reset": "Opnieuw beginnen",
       "default": "standaard",
       "done": "Import voltooid",
+      "doneWithFailures": "Import voltooid met fouten. Geslaagd: {{succeeded}}. Mislukt: {{failed}}.",
+      "noneImported": "Import mislukt. Er zijn geen klanten geïmporteerd. Mislukt: {{failed}}.",
       "methodAttest": "De klant heeft terugkerende betalingen met deze betaalmethode gemachtigd",
       "alreadyEnrolled": "Al ingeschreven",
       "scaRisk": "SCA-risico: geen bewijs dat de kaart is opgeslagen voor gebruik zonder sessie",
