@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Kalender konnte nicht geladen werden.",
+      "loadMembers": "Die Kalendermitglieder konnten nicht geladen werden.",
+      "notFound": "Kalender nicht gefunden.",
+      "permission": "Sie haben keine Berechtigung, diesen Kalender zu verwalten.",
       "nameRequired": "Kalendername ist erforderlich.",
       "save": "Kalender konnte nicht gespeichert werden."
     },

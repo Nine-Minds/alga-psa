@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Die kalender kon nie gelaai word nie.",
+      "loadMembers": "Kon nie die kalenderlede laai nie.",
+      "notFound": "Kalender nie gevind nie.",
+      "permission": "U het nie toestemming om hierdie kalender te bestuur nie.",
       "nameRequired": "’n Kalendernaam word vereis.",
       "save": "Die kalender kon nie gestoor word nie."
     },

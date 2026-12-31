@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Agenda kon niet worden geladen.",
+      "loadMembers": "De leden van de agenda konden niet worden geladen.",
+      "notFound": "Agenda niet gevonden.",
+      "permission": "U hebt geen toestemming om deze agenda te beheren.",
       "nameRequired": "Agendanaam is verplicht.",
       "save": "Agenda kon niet worden opgeslagen."
     },

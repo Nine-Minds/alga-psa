@@ -50,6 +50,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   // a fresh `t` per render would re-run the fetch in an infinite loop.
   const translation = {
     t: (_key: string, options?: Record<string, unknown> & { defaultValue?: string }) => {
+      if (_key.startsWith('groupCalendars.errors.')) return 'translated ' + _key;
       const template = (options?.defaultValue as string) ?? _key;
       return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
         options && name in options ? String(options[name]) : match);
@@ -97,6 +98,21 @@ describe('Calendar share picker', () => {
     submit();
     submit();
     expect(updateGroupCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Permission denied to manage this calendar.', 'permission'],
+    ['Permission denied to view schedules.', 'permission'],
+    ['Calendar not found.', 'notFound'],
+    ['Failed to load calendar members.', 'loadMembers'],
+  ])('translates the membership failure "%s" and keeps the calendar unchanged', async (error, key) => {
+    getGroupCalendarShares.mockResolvedValueOnce({ success: false, error });
+    const submit = manage();
+    expect(await screen.findByText('translated groupCalendars.errors.' + key)).toBeInTheDocument();
+    expect(screen.queryByText(error)).toBeNull();
+    submit();
+    expect(updateGroupCalendar).not.toHaveBeenCalled();
+    expect(setGroupCalendarShares).not.toHaveBeenCalled();
   });
 
   it.each(['failed', 'read'])('prevents calendar writes when the lookup or access is %s', async (scenario) => {

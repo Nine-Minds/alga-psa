@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Det gick inte att läsa in kalendern.",
+      "loadMembers": "Det gick inte att läsa in kalenderns medlemmar.",
+      "notFound": "Kalendern hittades inte.",
+      "permission": "Du har inte behörighet att hantera den här kalendern.",
       "nameRequired": "Kalendern måste ha ett namn.",
       "save": "Det gick inte att spara kalendern."
     },

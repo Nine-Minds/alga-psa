@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Não foi possível carregar a agenda.",
+      "loadMembers": "Não foi possível carregar os membros do calendário.",
+      "notFound": "Calendário não encontrado.",
+      "permission": "Não tem permissão para gerir este calendário.",
       "nameRequired": "O nome da agenda é obrigatório.",
       "save": "Não foi possível salvar a agenda."
     },

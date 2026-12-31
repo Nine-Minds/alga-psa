@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Failed to load calendar.",
+      "loadMembers": "Failed to load calendar members.",
+      "notFound": "Calendar not found.",
+      "permission": "You do not have permission to manage this calendar.",
       "nameRequired": "Calendar name is required.",
       "save": "Failed to save calendar."
     },

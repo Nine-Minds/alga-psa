@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "Nie udało się wczytać kalendarza.",
+      "loadMembers": "Nie udało się wczytać członków kalendarza.",
+      "notFound": "Nie znaleziono kalendarza.",
+      "permission": "Nie masz uprawnień do zarządzania tym kalendarzem.",
       "nameRequired": "Nazwa kalendarza jest wymagana.",
       "save": "Nie udało się zapisać kalendarza."
     },

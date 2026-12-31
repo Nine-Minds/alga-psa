@@ -76,11 +76,18 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       ]);
       if (!active) return;
       if (teamsResult.success) setTeams(teamsResult.data);
-      if (usersResult.success === false) setError(usersResult.error);
+      if (usersResult.success === false) setError(t('groupCalendars.errors.load', { defaultValue: 'Failed to load calendar.' }));
       else setUsers(usersResult.data);
       if (membersResult) {
         if (membersResult.success === false) {
-          setError(membersResult.error);
+          // The sharing action returns English messages without an error code.
+          if (membersResult.error.startsWith('Permission denied')) {
+            setError(t('groupCalendars.errors.permission', { defaultValue: 'You do not have permission to manage this calendar.' }));
+          } else if (membersResult.error === 'Calendar not found.') {
+            setError(t('groupCalendars.errors.notFound', { defaultValue: 'Calendar not found.' }));
+          } else {
+            setError(t('groupCalendars.errors.loadMembers', { defaultValue: 'Failed to load calendar members.' }));
+          }
           return;
         }
         setMembers(membersResult.data);

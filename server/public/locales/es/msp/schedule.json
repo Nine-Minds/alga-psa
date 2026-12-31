@@ -849,6 +849,9 @@
   "groupCalendars": {
     "errors": {
       "load": "No se pudo cargar el calendario.",
+      "loadMembers": "No se pudieron cargar los miembros del calendario.",
+      "notFound": "No se encontró el calendario.",
+      "permission": "No tiene permiso para administrar este calendario.",
       "nameRequired": "El nombre del calendario es obligatorio.",
       "save": "No se pudo guardar el calendario."
     },
