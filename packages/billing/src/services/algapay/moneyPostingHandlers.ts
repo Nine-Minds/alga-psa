@@ -398,7 +398,7 @@ async function refundDetectionSequence(
 async function refundEvidenceCoversDetection(
   ctx: MoneyExecutionContext, discrepancy: AlgapayReconciliationDiscrepancyRow,
   detection: ReturnType<typeof activeRefundIdentityDetections>[number],
-  archivedBeforeReplayProof = false,
+  replayCoverage?: 'journaled' | 'distinct_reversal_in_cut',
 ) {
   const { entry } = detection;
   const sequence = await refundDetectionSequence(ctx, discrepancy, detection);
@@ -413,9 +413,13 @@ async function refundEvidenceCoversDetection(
       (typeof generatedAt !== 'string' || ctx.occurredAt.getTime() > Date.parse(generatedAt));
   }
   const cut = Date.parse(snapshot.generatedAt);
-  return snapshot.highWaterSequence >= sequence && (archivedBeforeReplayProof || cut > Date.parse(entry.at)) &&
+  const observationCut = typeof generatedAt === 'string' ? Date.parse(generatedAt) : undefined;
+  const sameCutCandidate = replayCoverage === 'distinct_reversal_in_cut' &&
+    cut === observationCut && snapshot.highWaterSequence === sequence;
+  return snapshot.highWaterSequence >= sequence &&
+    (replayCoverage === 'journaled' || sameCutCandidate || cut > Date.parse(entry.at)) &&
     (typeof occurredAt !== 'string' || cut > Date.parse(occurredAt)) &&
-    (typeof generatedAt !== 'string' || cut > Date.parse(generatedAt)) &&
+    (observationCut === undefined || cut > observationCut || sameCutCandidate) &&
     // Preserve the provider-side floor when a later conflict is ingested
     // with the provider clock ahead of the local observation clock.
     !normalizeHistory(discrepancy.history).some(({ action, metadata }) => action === REFUND_IDENTITY_VERIFIED && (
@@ -461,8 +465,8 @@ async function resolveVerifiedRefundIdentity(
     return;
   }
   if (snapshot?.conflictingRefunds.has(refundKey)) return;
-  const replay = (evidence.status === 'succeeded' || ctx.verifiedDeferredPair) &&
-    ctx.replayRefundCommandId === commandId && ctx.replayedRefundObservations;
+  const commandReplay = ctx.replayRefundCommandId === commandId && ctx.replayedRefundObservations;
+  const replay = (evidence.status === 'succeeded' || ctx.verifiedDeferredPair) && commandReplay;
   const proofId = replay ? refundObservationIdentity(ctx, evidence).observationId : undefined;
   const replayed = replay ? replay.observations.map(observation => {
     const context = refundObservationContext(ctx, observation);
@@ -555,15 +559,20 @@ async function resolveVerifiedRefundIdentity(
         Array.isArray(metadata.refund_scope_commands) && metadata.refund_scope_commands.includes(commandId)
         ? await replayCoverage(metadata) : undefined;
       const replayCovered = replayProof === 'covered';
-      // Replay can journal the incompatible snapshot and verify its newer
-      // replacement in one transaction, even when they used different
-      // transaction IDs. Only the local journal timestamp is out of order.
-      const journaledDuringReplay = collectLinks && replay && matchesSnapshotReversal(metadata) &&
-        typeof metadata.refund_observation_id === 'string' &&
-        replay.snapshotConflicts.has(metadata.refund_observation_id);
       const coverage = (replayCovered || evidence.status !== 'failed' || failureSnapshot) && covers(metadata, replayCovered);
-      if (!coverage || (!replayCovered &&
-        !await refundEvidenceCoversDetection(ctx, discrepancy, detection, replayProof === 'archived' || journaledDuringReplay))) continue;
+      if (!coverage) continue;
+      const journaledSnapshot = collectLinks && commandReplay && verifiedSnapshotReversal !== undefined &&
+        typeof metadata.refund_snapshot_reversal_identity === 'string' &&
+        typeof metadata.refund_observation_id === 'string' &&
+        commandReplay.snapshotConflicts.has(metadata.refund_observation_id);
+      // Journal time can follow the provider cut during local replay. An
+      // exact replacement still needs a newer cut. A distinct reversal in
+      // the same cut only proves this command's outcome within the scope.
+      const coveringReplay = replayProof === 'archived' || (journaledSnapshot && matchesSnapshotReversal(metadata))
+        ? 'journaled'
+        : journaledSnapshot && typeof coverage === 'object' && !coverage.accountsObservation
+          ? 'distinct_reversal_in_cut' : undefined;
+      if (!replayCovered && !await refundEvidenceCoversDetection(ctx, discrepancy, detection, coveringReplay)) continue;
       if (typeof coverage === 'object') {
         // Persist each command's proof against this detection. Evidence for
         // one refund can identify the observation without resolving the
