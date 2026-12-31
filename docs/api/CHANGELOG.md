@@ -2,6 +2,25 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — External links on projects and project tasks
+
+**Affected endpoints:** new `/api/v1/projects/{id}/external-links`, `/api/v1/projects/tasks/{taskId}/external-links` (each with `/{linkId}`), `GET /api/v1/projects/by-external-link` and `GET /api/v1/projects/tasks/by-external-link`; `GET /api/v1/projects`, `GET /api/v1/projects/{id}/tasks`, `GET`, `POST /api/v1/projects/{id}/phases/{phaseId}/tasks`; `/api/v1/tickets/{id}/external-links`, `GET /api/v1/tickets/by-external-link`; `POST`, `PUT /api/v1/webhooks`; `POST /api/inbound/{tenantSlug}/{webhookSlug}`; `GET /api/v1/search`
+
+A project, a project task or a task comment can now be linked to a record in another system, as tickets already can.
+
+**Changes:**
+
+- **Link endpoints.** `GET`, `POST`, `PATCH` and `DELETE` work as on tickets, with the same fields and the same `409` codes: `duplicate_external_link`, `origin_exists` and, on the lookups, `ambiguous_external_link`. Reading needs `project:read`, changing `project:update`. To link a task comment, send `entity_type: project_task_comment` with `comment_id` to the task's endpoint.
+- **Creating a task.** `POST /projects/{id}/phases/{phaseId}/tasks` accepts `external_links`. If a link is refused, the task is not created.
+- **List filters.** Project and task lists accept `external_system`, `external_id` and `external_realm`. All that are sent must match the same link.
+- **Service principals.** API keys of service principals can use the link endpoints of tickets, projects and tasks within the permissions of their role. The ticket endpoints used to refuse them.
+- **Outbound webhooks.** New events `ticket.external_link.*`, `project.external_link.*` and `project.task.external_link.*`, each with `added`, `updated` and `removed`. Their `external_link` block carries the system, `realm`, `url` and `external_status`; see [External Link Events](api-rate-limiting-and-webhooks.md#external-link-events).
+- **Inbound webhooks.** The action that creates a project task accepts `external_system`, `external_realm`, `external_url` and `external_status`. When `external_system` is mapped next to `external_id`, the task gets a visible `origin` link. The action that updates a task's status accepts `external_status` and keeps it current on that link.
+- **Search.** Global search finds a project or a task by the id of its origin or mirror link, for example `OPS-42`. Client portal users cannot find or see these ids.
+- **Built-in systems.** `trello`, `asana`, `linear` and `azure_devops` are new system keys. Send a `url` with an Azure DevOps work item: no address is generated for it.
+
+**Migration note:** Inbound webhooks that do not map `external_system` behave as before, and tasks they created earlier do not get links. A webhook endpoint with a saved `payload_fields` list receives `external_link` only after it is added to the list.
+
 ## 2026-12-29 — External links are identified by site as well; the lookup can answer `ambiguous_external_link`
 
 **Affected endpoints:** `GET /api/v1/tickets/by-external-link`, `GET /api/v1/tickets`, `POST /api/v1/tickets/{id}/external-links`, `PATCH /api/v1/tickets/{id}/external-links/{linkId}`

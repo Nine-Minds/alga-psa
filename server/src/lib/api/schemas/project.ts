@@ -43,9 +43,10 @@ export const updateProjectSchema = createUpdateSchema(createProjectSchema);
 
 /** Narrows a list to records with an external link; all that are given must match the same link. */
 const externalLinkFilterFields = {
-  external_system: z.string().optional(),
-  external_id: z.string().optional(),
-  external_realm: z.string().optional()
+  external_system: z.string().optional()
+    .describe('Only records linked to this external system (registry key). With external_id or external_realm, one link has to match them all.'),
+  external_id: z.string().optional().describe('Only records linked to this external id.'),
+  external_realm: z.string().optional().describe('Only records with a link stored with this site. An empty value is ignored.')
 };
 
 // Project filter schema

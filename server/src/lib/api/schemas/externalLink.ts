@@ -11,6 +11,8 @@ const httpUrlSchema = z
   .url()
   .refine((value) => /^https?:\/\//i.test(value), 'URL must use http or https');
 
+export const EXTERNAL_LINK_REALM_DESCRIPTION = 'Site the record lives on, e.g. the Jira host or owner/repo; part of the record identity. When blank, it is read from url if url is a recognised address of this external_id. A supplied value is kept as sent.';
+
 export const externalLinkRelationshipSchema = z.enum(['origin', 'mirror', 'reference']);
 
 export const externalLinkActorSchema = z.object({
@@ -21,10 +23,10 @@ export const externalLinkActorSchema = z.object({
 });
 
 export const externalLinkFieldsSchema = z.object({
-  system: z.string().trim().min(1, 'System is required'),
+  system: z.string().trim().min(1, 'System is required').describe('Built-in system key or custom:<slug>.'),
   external_id: z.string().trim().min(1, 'External ID is required'),
   external_parent_id: z.string().nullable().optional(),
-  realm: z.string().nullable().optional(),
+  realm: z.string().nullable().optional().describe(EXTERNAL_LINK_REALM_DESCRIPTION),
   url: httpUrlSchema.nullable().optional(),
   title: z.string().trim().max(500).nullable().optional(),
   relationship: externalLinkRelationshipSchema.optional(),
@@ -48,7 +50,7 @@ export const updateExternalLinkFieldsSchema = z.object({
 export const externalLinkLookupQuerySchema = z.object({
   system: z.string().trim().min(1, 'system is required'),
   external_id: z.string().trim().min(1, 'external_id is required'),
-  external_parent_id: z.string().optional(),
-  // Empty selects links without a site; omitted means any site.
-  realm: z.string().trim().optional(),
+  external_parent_id: z.string().optional().describe('External id of the parent record, for links on comments.'),
+  realm: z.string().trim().optional()
+    .describe('Site the record lives on, compared exactly. Omit to search every site; send it empty to match links without a site. A link stored without a realm is on the site its url names.'),
 });
