@@ -46,6 +46,9 @@ vi.mock('@alga-psa/core/logger', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => ({ t: (key: string) => key }),
 }));
+// Password-reset paths of useRegister are not under test here; the real
+// service reaches next-auth via getCurrentUser, which does not load in vitest.
+vi.mock('../services/PasswordResetService', () => ({ PasswordResetService: {} }));
 
 const EMAIL_KEYS = ['EMAIL_ENABLE', 'EMAIL_PROVIDER_TYPE', 'EMAIL_HOST', 'RESEND_API_KEY'] as const;
 const saved: Record<string, string | undefined> = {};
