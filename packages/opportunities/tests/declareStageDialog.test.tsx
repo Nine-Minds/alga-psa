@@ -26,15 +26,12 @@ vi.mock('@alga-psa/ui/components/SearchableSelect', () => ({
     </select>
   ),
 }));
-vi.mock('@alga-psa/ui/components/TextArea', () => ({
-  TextArea: ({ id, value, onChange, label }: any) => <textarea id={id} aria-label={label} value={value} onChange={onChange} />,
-}));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ isOpen, children, title }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null),
+  Dialog: ({ isOpen, children, title, footer }: any) => (isOpen ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, onClick, disabled, id, 'aria-label': ariaLabel }: any) => <button id={id} aria-label={ariaLabel} onClick={onClick} disabled={disabled}>{children}</button>,
+  Button: ({ children, onClick, disabled, id, form, type = 'button', 'aria-label': ariaLabel }: any) => <button id={id} form={form} type={type} aria-label={ariaLabel} onClick={onClick} disabled={disabled}>{children}</button>,
 }));
 vi.mock('@alga-psa/ui/components/Badge', () => ({
   Badge: ({ children }: any) => <span>{children}</span>,
@@ -105,7 +102,7 @@ describe('DeclareStageDialog', () => {
     );
     expect(screen.getByRole('dialog', { name: 'Evidence for Verbal' })).toBeInTheDocument();
     expect(screen.getByLabelText('Note')).toHaveValue('Verbal yes on the call');
-    expect(screen.getByText('common:actions.saveChanges')).toBeInTheDocument();
+    expect(screen.getByText('Save changes')).toBeInTheDocument();
     const list = screen.getByRole('list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     await waitFor(() => expect(optionLabels()).toHaveLength(1));
@@ -133,7 +130,7 @@ describe('DeclareStageDialog', () => {
     fireEvent.click(screen.getAllByLabelText('Remove source')[0]);
     await waitFor(() => expect(optionLabels()).toHaveLength(2));
     fireEvent.change(screen.getByTestId('opportunity-declare-source'), { target: { value: 'document:doc-2' } });
-    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       note: 'Keep me',
       citations: [{ type: 'document', id: 'doc-1' }, { type: 'document', id: 'doc-2' }],
@@ -156,7 +153,7 @@ describe('DeclareStageDialog', () => {
     );
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: '' } });
     fireEvent.click(screen.getByLabelText('Remove source'));
-    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ note: null, citations: [] }));
   });
 
@@ -178,16 +175,16 @@ describe('DeclareStageDialog', () => {
     expect(document.body.textContent).not.toContain('doc-gone');
     fireEvent.click(screen.getByLabelText('Remove source'));
     expect(screen.queryByText('Source removed')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ note: null, citations: [] }));
   });
 
   it('never gates the note or the submit when the source lookup fails', async () => {
     const onSubmit = vi.fn();
     render(<DeclareStageDialog isOpen mode="edit" stageLabel="Verbal" initialNote="Existing" loadSources={async () => { throw new Error('boom'); }} onClose={() => {}} onSubmit={onSubmit} />);
-    await waitFor(() => expect(screen.getByText('common:actions.saveChanges')).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByText('Save changes')).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Edited anyway' } });
-    fireEvent.click(screen.getByText('common:actions.saveChanges'));
+    fireEvent.click(screen.getByText('Save changes'));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ note: 'Edited anyway', citations: [] }));
   });
 

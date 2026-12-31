@@ -140,8 +140,7 @@
     "cancel": 16,
     "back": 4,
     "createNew": 1,
-    "createA": 13,
-    "requiredStar": 1
+    "createA": 13
   },
   "msp/invoicing": {
     "cancel": 11,

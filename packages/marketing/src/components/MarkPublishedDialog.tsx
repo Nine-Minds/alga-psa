@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ISocialPostQueueItem } from '@alga-psa/types';
@@ -52,41 +54,33 @@ export function MarkPublishedDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('marketing.posts.markPublished.title', 'Mark published')}
+      footer={
+        <FormActions
+          id="mark-published-dialog"
+          form="mark-published-dialog-form"
+          mode="create"
+          cancelId="marketing-mark-published-cancel"
+          saveId="marketing-mark-published-confirm"
+          saveLabel={t('marketing.posts.markPublished.confirm', 'Mark published')}
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
+      <Form id="mark-published-dialog-form" onSubmit={() => void submit()}>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {target?.content_title}
           {target?.channel_name ? ` · ${target.channel_name}` : ''}
         </p>
-        <Input
+        <FormField label={t('marketing.posts.markPublished.permalink', 'Permalink (optional)')}>
+          <Input
           id="marketing-mark-published-permalink"
-          label={t('marketing.posts.markPublished.permalink', 'Permalink (optional)')}
           placeholder="https://…"
           value={permalink}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPermalink(e.target.value)}
         />
-        <DialogFooter>
-          <Button
-            id="marketing-mark-published-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-mark-published-confirm"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={saving}
-          >
-            {t('marketing.posts.markPublished.confirm', 'Mark published')}
-          </Button>
-        </DialogFooter>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

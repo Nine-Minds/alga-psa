@@ -1,8 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -92,32 +95,44 @@ export function ContentEditorDialog({
           ? t('marketing.content.dialog.editTitle', 'Edit content')
           : t('marketing.content.dialog.createTitle', 'New content')
       }
-      className="max-w-2xl"
+      footer={
+        <FormActions
+          id="content-editor-dialog"
+          form="content-editor-dialog-form"
+          mode={item ? 'edit' : 'create'}
+          cancelId="marketing-content-cancel"
+          saveId="marketing-content-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="content-editor-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.content.dialog.title', 'Title')} required error={String((title) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="marketing-content-title"
-          label={t('marketing.content.dialog.title', 'Title')}
           value={title}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
-          required
         />
-        <TextArea
+        </FormField>
+        <FormField label={t('marketing.content.dialog.body', 'Body (markdown)')}>
+          <TextArea
           id="marketing-content-body"
-          label={t('marketing.content.dialog.body', 'Body (markdown)')}
           value={body}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
           rows={8}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.content.dialog.campaign', 'Campaign (optional)')}>
+          <CustomSelect
           id="marketing-content-campaign"
-          label={t('marketing.content.dialog.campaign', 'Campaign (optional)')}
           options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
           value={campaignId}
           onValueChange={setCampaignId}
           placeholder={t('marketing.content.dialog.noCampaign', 'No campaign')}
           allowClear
         />
+        </FormField>
 
         <div>
           <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -132,15 +147,16 @@ export function ContentEditorDialog({
           <div className="space-y-field">
             {Object.entries(variants).map(([platform, text]) => (
               <div key={platform} className="relative">
-                <TextArea
+                <FormField label={platform}>
+                  <TextArea
                   id={`marketing-content-variant-${platform}`}
-                  label={platform}
                   value={text}
                   onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                     setVariants((current) => ({ ...current, [platform]: e.target.value }))
                   }
                   rows={3}
                 />
+                </FormField>
                 <Button
                   id={`marketing-content-variant-remove-${platform}`}
                   type="button"
@@ -187,28 +203,7 @@ export function ContentEditorDialog({
           )}
         </div>
 
-        <DialogFooter>
-          <Button
-            id="marketing-content-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-content-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

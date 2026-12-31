@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -318,23 +319,25 @@ export function ClientEquipmentPage() {
               </div>
             </div>
             {deciding.decision === 'accepted' ? (
-              <Input
+              <FormField label={t('equipment.dialog.signerLabel', 'Type your full name to sign')}>
+                <Input
                 id="client-portal-equipment-signer"
-                label={t('equipment.dialog.signerLabel', 'Type your full name to sign')}
                 placeholder={t('equipment.dialog.signerPlaceholder', 'Your full name')}
                 value={signerName}
                 onChange={(e) => setSignerName(e.target.value)}
                 maxLength={200}
               />
+              </FormField>
             ) : (
-              <TextArea
+              <FormField label={t('equipment.dialog.commentLabel', 'Comment')}>
+                <TextArea
                 id="client-portal-equipment-comment"
-                label={t('equipment.dialog.commentLabel', 'Comment')}
                 placeholder={t('equipment.dialog.commentPlaceholder', 'Tell your provider why you are declining (optional)')}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 maxLength={2000}
               />
+              </FormField>
             )}
             {dialogError && <Alert variant="destructive">{dialogError}</Alert>}
             <DialogFooter>

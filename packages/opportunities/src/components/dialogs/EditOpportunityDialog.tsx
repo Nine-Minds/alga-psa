@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -80,15 +83,26 @@ export function EditOpportunityDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('opportunities.editDialog.title', 'Edit opportunity')}
+      footer={
+          <FormActions
+            id="opportunity-edit"
+            saveId="opportunity-edit-submit"
+            mode="edit"
+            isSaving={saving}
+            onCancel={onClose}
+            form="edit-opportunity-form"
+            size="sm"
+          />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="edit-opportunity-form" onSubmit={submit}>
+        <FormField label={t('opportunities.createDialog.dealTitle', 'Title')} required error={String((title) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="opportunity-edit-title"
-          label={t('opportunities.createDialog.dealTitle', 'Title')}
           value={title}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value)}
-          required
         />
+        </FormField>
         <CustomSelect
           id="opportunity-edit-type"
           options={TYPES.map((value) => ({
@@ -98,42 +112,32 @@ export function EditOpportunityDialog({
           value={type}
           onValueChange={(value: string) => setType(value as OpportunityType)}
         />
-        <Input
+        <FormField label={t('opportunities.detail.nextAction', 'Next action')} required error={String((nextAction) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="opportunity-edit-next-action"
-          label={t('opportunities.detail.nextAction', 'Next action')}
           value={nextAction}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setNextAction(event.target.value)}
-          required
         />
-        <div className="grid grid-cols-2 gap-field">
-          <DatePicker
+        </FormField>
+        <FormRow>
+          <FormField label={t('opportunities.createDialog.due', 'Due')} required error={String((due) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+            <DatePicker
             id="opportunity-edit-next-due"
-            label={t('opportunities.createDialog.due', 'Due')}
             value={due}
             onChange={setDue}
-            required
           />
-          <DatePicker
+          </FormField>
+          <FormField label={t('opportunities.createDialog.expectedClose', 'Expected close')}>
+            <DatePicker
             id="opportunity-edit-expected-close"
-            label={t('opportunities.createDialog.expectedClose', 'Expected close')}
             value={expectedClose}
             onChange={setExpectedClose}
             clearable
           />
-        </div>
-        <DialogFooter>
-          <FormActions
-            id="opportunity-edit"
-            saveId="opportunity-edit-submit"
-            mode="edit"
-            isSaving={saving}
-            saveDisabled={!valid}
-            onCancel={onClose}
-            onSave={submit}
-            size="sm"
-          />
-        </DialogFooter>
-      </div>
+          </FormField>
+        </FormRow>
+
+      </Form>
     </Dialog>
   );
 }

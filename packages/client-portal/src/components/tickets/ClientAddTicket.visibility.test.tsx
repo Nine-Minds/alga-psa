@@ -7,14 +7,15 @@ vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
 }));
 
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createClientTicket } from '@alga-psa/client-portal/actions';
 import { ClientAddTicket } from './ClientAddTicket';
 
 const getClientTicketFormDataMock = vi.fn();
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string) => typeof fallback === 'string' ? fallback : _key,
   }),
 }));
 
@@ -60,6 +61,7 @@ vi.mock('@alga-psa/ui/components/Spinner', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AlertTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   AlertDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
@@ -110,7 +112,7 @@ describe('ClientAddTicket visibility restrictions', () => {
     });
   });
 
-  it('T037: shows a localized empty state and disables ticket creation when no boards are available', async () => {
+  it('T037: shows a localized empty state and prevents ticket creation when no boards are available', async () => {
     getClientTicketFormDataMock.mockResolvedValue({
       boards: [],
       priorities: [],
@@ -124,6 +126,10 @@ describe('ClientAddTicket visibility restrictions', () => {
       ).toBeInTheDocument();
     });
 
-    expect(screen.getByRole('button', { name: 'create.submit' })).toBeDisabled();
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(await screen.findByText('create.errors.titleRequired')).toBeInTheDocument();
+    expect(createClientTicket).not.toHaveBeenCalled();
   });
 });

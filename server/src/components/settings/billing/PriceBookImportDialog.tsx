@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -590,19 +591,16 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
 
         {step === 'upload' && (
           <div className="space-y-field">
-            <div>
-              <Label htmlFor="price-book-import-file">{t('priceBooks.import.upload.file', { defaultValue: 'CSV or XLSX file' })}</Label>
+            <FormField label={t('priceBooks.import.upload.file', { defaultValue: 'CSV or XLSX file' })}>
               <Input id="price-book-import-file" type="file" accept=".csv,.xlsx" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-            </div>
-            <div>
-              <Label htmlFor="price-book-import-name">{t('priceBooks.import.upload.name', { defaultValue: 'Price book name' })}</Label>
+            </FormField>
+            <FormField label={t('priceBooks.import.upload.name', { defaultValue: 'Price book name' })}>
               <Input id="price-book-import-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t('priceBooks.import.upload.namePlaceholder', { defaultValue: 'e.g. 2025' })} />
-            </div>
+            </FormField>
             <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="price-book-effective-date">{t('priceBooks.import.upload.effectiveDate', { defaultValue: 'Effective date' })}</Label>
+              <FormField label={t('priceBooks.import.upload.effectiveDate', { defaultValue: 'Effective date' })}>
                 <DatePicker id="price-book-effective-date" value={effectiveDate} onChange={setEffectiveDate} />
-              </div>
+              </FormField>
               <div>
                 <Label htmlFor="price-book-import-currency">{t('priceBooks.import.upload.currency', { defaultValue: 'Currency for blank currency cells' })}</Label>
                 <CurrencyPicker id="price-book-import-currency" value={currency || tenantCurrency} onValueChange={setCurrency} />
@@ -662,21 +660,19 @@ export default function PriceBookImportDialog({ isOpen, onClose, onApplied, save
             )}
             {needsServiceConfig && (
               <div className="grid grid-cols-3 items-end gap-field">
-                <div>
-                  <Label htmlFor="price-book-service-type">{t('priceBooks.import.config.serviceType', { defaultValue: 'Service type for new items' })}</Label>
+                <FormField label={t('priceBooks.import.config.serviceType', { defaultValue: 'Service type for new items' })}>
                   <CustomSelect
                     id="price-book-service-type" value={serviceTypeId} onValueChange={setServiceTypeId}
                     placeholder={t('priceBooks.import.config.serviceTypePlaceholder', { defaultValue: 'Select a service type' })}
                     options={serviceTypes.map((type) => ({ value: type.id, label: type.name }))}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="price-book-billing-method">{t('priceBooks.import.config.billingMethod', { defaultValue: 'Billing method for new services' })}</Label>
+                </FormField>
+                <FormField label={t('priceBooks.import.config.billingMethod', { defaultValue: 'Billing method for new services' })}>
                   <CustomSelect
                     id="price-book-billing-method" value={billingMethod} onValueChange={(value) => setBillingMethod(value as 'fixed' | 'hourly' | 'usage')}
                     options={(['fixed', 'hourly', 'usage'] as const).map((method) => ({ value: method, label: t(`priceBooks.import.config.method.${method}`, { defaultValue: method }) }))}
                   />
-                </div>
+                </FormField>
                 <Button id="price-book-save-config" variant="outline" onClick={saveConfigAndRefresh} disabled={busy || !serviceTypeId}>{t('priceBooks.import.config.save', { defaultValue: 'Update preview' })}</Button>
               </div>
             )}

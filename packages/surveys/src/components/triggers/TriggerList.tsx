@@ -449,7 +449,6 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                 defaultValue: 'Create survey trigger',
               })
         }
-        className="max-w-3xl"
       >
         <TriggerForm
           templates={templates}

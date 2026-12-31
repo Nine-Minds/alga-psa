@@ -80,7 +80,6 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
         isOpen={open}
         onClose={() => setOpen(false)}
         title={t('templates.links.huduPickerTitle', 'Pick a Hudu article')}
-        className="max-w-2xl"
       >
         <DialogContent>
           <div className="space-y-field">

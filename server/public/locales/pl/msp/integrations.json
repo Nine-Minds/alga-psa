@@ -3198,7 +3198,7 @@
           "active": "Aktywne",
           "commaSeparated": "Rozdzielone przecinkami",
           "description": "Opis",
-          "nameRequired": "Nazwa *",
+          "nameRequired": "Nazwa",
           "optionalDescription": "Opis opcjonalny",
           "ruleName": "Nazwa reguły",
           "windowName": "Nazwa okna"

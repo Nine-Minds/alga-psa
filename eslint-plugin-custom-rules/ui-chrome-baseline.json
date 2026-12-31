@@ -35,7 +35,6 @@
     "ui-page-spacing": 6
   },
   "ee/packages/workflows/src/components/automation-hub/CreateWorkflowDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 2,
     "ui-raw-button": 1,
@@ -43,8 +42,7 @@
   },
   "ee/packages/workflows/src/components/automation-hub/EventsCatalogV2.tsx": {
     "ui-create-button": 2,
-    "ui-dialog-footer": 5,
-    "ui-overlay-spacing": 21,
+    "ui-overlay-spacing": 19,
     "ui-page-spacing": 23,
     "ui-raw-label": 1,
     "ui-required-mark": 1
@@ -62,16 +60,14 @@
     "ui-raw-button": 5
   },
   "ee/packages/workflows/src/components/automation-hub/WorkflowScheduleDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 7,
+    "ui-error-text": 5,
     "ui-overlay-spacing": 8,
     "ui-page-spacing": 4,
     "ui-raw-button": 1,
-    "ui-raw-label": 7,
+    "ui-raw-label": 5,
     "ui-required-mark": 5
   },
   "ee/packages/workflows/src/components/workflow/ActionButton.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 1
   },
   "ee/packages/workflows/src/components/workflow/ConditionalFormExample.tsx": {
@@ -119,7 +115,6 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/billing/MarketplaceBillingIssueQueueTab.tsx": {
-    "ui-dialog-footer": 2,
     "ui-list-spacing": 6
   },
   "ee/server/src/components/billing/simulator/AssumptionsPanel.tsx": {
@@ -285,7 +280,6 @@
     "ui-raw-button": 5
   },
   "ee/server/src/components/licensing/LicensePurchaseForm.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 1,
     "ui-overlay-spacing": 6,
     "ui-page-spacing": 3,
@@ -306,16 +300,14 @@
     "ui-page-spacing": 4
   },
   "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-native-date": 1,
     "ui-page-spacing": 1,
     "ui-settings-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/marketplace/ProductMarketplacePanel.tsx": {
     "ui-create-button": 1,
-    "ui-dialog-footer": 2,
-    "ui-native-date": 2,
+    "ui-dialog-footer": 1,
+    "ui-native-date": 1,
     "ui-overlay-spacing": 1,
     "ui-page-spacing": 6
   },
@@ -336,7 +328,7 @@
     "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
-    "ui-dialog-footer": 5,
+    "ui-dialog-footer": 4,
     "ui-overlay-spacing": 13,
     "ui-page-spacing": 22,
     "ui-settings-group": 14,
@@ -389,7 +381,6 @@
     "ui-settings-spacing": 3
   },
   "ee/server/src/components/settings/extensions/Extensions.tsx": {
-    "ui-dialog-heading": 1,
     "ui-page-spacing": 4,
     "ui-table-column-fixed-width": 1
   },
@@ -417,7 +408,6 @@
   },
   "ee/server/src/components/settings/integrations/EntraCippConnectDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
     "ui-overlay-spacing": 2
   },
   "ee/server/src/components/settings/integrations/EntraReconciliationQueue.tsx": {
@@ -443,7 +433,6 @@
     "ui-settings-spacing": 10
   },
   "ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx": {
-    "ui-dialog-footer": 2,
     "ui-overlay-spacing": 3,
     "ui-settings-spacing": 128
   },
@@ -465,10 +454,8 @@
     "ui-settings-spacing": 3
   },
   "ee/server/src/components/settings/integrations/UniFiCredentialsPanel.tsx": {
-    "ui-dialog-footer": 2,
     "ui-overlay-spacing": 1,
-    "ui-page-spacing": 4,
-    "ui-raw-label": 3
+    "ui-page-spacing": 4
   },
   "ee/server/src/components/settings/integrations/XcitiumDeviceBrowser.tsx": {
     "ui-dialog-footer": 1
@@ -502,10 +489,6 @@
     "ui-error-text": 1,
     "ui-overlay-spacing": 18,
     "ui-page-spacing": 2
-  },
-  "ee/server/src/components/settings/integrations/entra/EntraDirectConsentDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1
   },
   "ee/server/src/components/settings/integrations/entra/EntraHistoryTab.tsx": {
     "ui-page-spacing": 1
@@ -607,7 +590,6 @@
     "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrOpportunityConflictDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrOrdersTable.tsx": {
@@ -623,10 +605,9 @@
     "ui-settings-spacing": 7
   },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 7,
     "ui-raw-button": 2,
-    "ui-raw-label": 10,
+    "ui-raw-label": 8,
     "ui-settings-group": 4,
     "ui-settings-spacing": 55
   },
@@ -696,7 +677,6 @@
     "ui-page-spacing": 8
   },
   "ee/server/src/components/workflow-designer/WorkflowDesigner.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 14,
     "ui-native-date": 1,
     "ui-raw-button": 10,
@@ -727,10 +707,10 @@
   "ee/server/src/components/workflow-designer/WorkflowRunDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 2,
-    "ui-overlay-spacing": 12,
+    "ui-overlay-spacing": 10,
     "ui-page-spacing": 16,
     "ui-raw-button": 4,
-    "ui-raw-label": 3,
+    "ui-raw-label": 2,
     "ui-required-mark": 1
   },
   "ee/server/src/components/workflow-designer/WorkflowRunList.tsx": {
@@ -746,7 +726,6 @@
     "ui-raw-button": 1
   },
   "ee/server/src/components/workflow-designer/expression-editor/ExpressionEditorField.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 2,
     "ui-page-spacing": 4
   },
@@ -766,7 +745,6 @@
   "ee/server/src/components/workflow-designer/mapping/InputMappingEditor.tsx": {
     "ui-back-nav": 1,
     "ui-create-button": 2,
-    "ui-dialog-footer": 1,
     "ui-error-text": 2,
     "ui-page-spacing": 62,
     "ui-raw-button": 5
@@ -786,7 +764,7 @@
   "ee/server/src/components/workflow-designer/mapping/UpdatePatchSection.tsx": {
     "ui-create-button": 1,
     "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 11,
+    "ui-overlay-spacing": 9,
     "ui-page-spacing": 1,
     "ui-raw-button": 1
   },
@@ -796,7 +774,6 @@
     "ui-raw-button": 3
   },
   "ee/server/src/components/workflow-designer/mapping/WorkflowTextTemplateEditor.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 8
   },
   "ee/server/src/components/workflow-designer/pipeline/PipelineComponents.tsx": {
@@ -822,9 +799,6 @@
   },
   "ee/server/src/lib/extensions/ui/ExtensionErrorBoundary.tsx": {
     "ui-error-text": 2
-  },
-  "ee/server/src/workflows/createFromTicket/CreateWorkflowFromTicketDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/assets/src/components/AssetAssigneeRow.tsx": {
     "ui-dialog-footer": 1,
@@ -1065,7 +1039,6 @@
     "ui-page-spacing": 1
   },
   "packages/auth/src/components/Alert.tsx": {
-    "ui-dialog-heading": 1,
     "ui-overlay-spacing": 2,
     "ui-page-spacing": 4,
     "ui-raw-button": 2
@@ -1088,8 +1061,7 @@
     "ui-page-spacing": 2
   },
   "packages/auth/src/components/PolicyTwoFactorFlow.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1
+    "ui-dialog-footer": 1
   },
   "packages/auth/src/components/PortalSessionHandoff.tsx": {
     "ui-page-heading": 1
@@ -1107,7 +1079,6 @@
     "ui-dialog-footer": 1
   },
   "packages/auth/src/components/TwoFA.tsx": {
-    "ui-dialog-heading": 1,
     "ui-overlay-spacing": 2
   },
   "packages/auth/src/components/settings/policy/ManagedRoleNotice.tsx": {
@@ -1864,7 +1835,7 @@
   },
   "packages/client-portal/src/components/account/ServicesSection.tsx": {
     "ui-dialog-footer": 1,
-    "ui-dialog-heading": 4,
+    "ui-dialog-heading": 3,
     "ui-error-text": 2,
     "ui-overlay-spacing": 1,
     "ui-settings-group": 5
@@ -1928,7 +1899,6 @@
     "ui-page-spacing": 1
   },
   "packages/client-portal/src/components/billing/ContractLineDetailsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 2
   },
   "packages/client-portal/src/components/billing/CreditsSummaryCard.tsx": {
@@ -1978,9 +1948,6 @@
   "packages/client-portal/src/components/billing/QuoteDocumentView.tsx": {
     "ui-page-heading": 1,
     "ui-record-spacing": 12
-  },
-  "packages/client-portal/src/components/billing/QuoteLinkDecisionPanel.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/client-portal/src/components/billing/QuotesTab.tsx": {
     "ui-error-text": 1
@@ -2107,7 +2074,6 @@
   },
   "packages/client-portal/src/components/settings/UserManagementSettings.tsx": {
     "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1,
     "ui-page-spacing": 7,
     "ui-raw-button": 1,
     "ui-raw-label": 2,
@@ -2122,7 +2088,6 @@
     "ui-settings-spacing": 4
   },
   "packages/client-portal/src/components/tickets/ClientAddTicket.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "packages/client-portal/src/components/tickets/TicketDetails.tsx": {
@@ -2390,7 +2355,6 @@
     "ui-page-spacing": 2
   },
   "packages/documents/src/components/DocumentSelector.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 9
   },
@@ -2420,14 +2384,9 @@
     "ui-page-spacing": 1,
     "ui-raw-button": 2
   },
-  "packages/documents/src/components/FolderManager.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
-    "ui-raw-label": 1
-  },
   "packages/documents/src/components/FolderSelectorModal.tsx": {
-    "ui-dialog-footer": 3,
-    "ui-dialog-heading": 2,
+    "ui-dialog-footer": 2,
+    "ui-dialog-heading": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 8,
     "ui-page-spacing": 2,
@@ -2439,7 +2398,6 @@
     "ui-raw-button": 2
   },
   "packages/documents/src/components/ShareLinkDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 2
   },
   "packages/documents/src/components/VisibilityToggle.tsx": {
@@ -2465,8 +2423,7 @@
     "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 4,
-    "ui-raw-button": 1,
-    "ui-raw-label": 2
+    "ui-raw-button": 1
   },
   "packages/documents/src/components/kb/KBPublishingControls.tsx": {
     "ui-page-spacing": 11
@@ -2565,15 +2522,11 @@
     "ui-page-spacing": 1
   },
   "packages/integrations/src/components/accounting-mappings/AccountingMappingDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 4
   },
   "packages/integrations/src/components/accounting-mappings/AccountingMappingModuleView.tsx": {
     "ui-error-text": 2
-  },
-  "packages/integrations/src/components/csv/CSVExportLockResetPanel.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/integrations/src/components/csv/CSVExportPanel.tsx": {
     "ui-page-spacing": 5,
@@ -2615,7 +2568,6 @@
     "ui-dialog-footer": 1
   },
   "packages/integrations/src/components/email/admin/EmailSenderRoutingCards.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 3,
     "ui-raw-label": 1
   },
@@ -2676,9 +2628,6 @@
     "ui-page-spacing": 25,
     "ui-settings-spacing": 2
   },
-  "packages/integrations/src/components/settings/integrations/MicrosoftProfileFormDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/integrations/src/components/settings/integrations/MspSsoLoginDomainsSettings.tsx": {
     "ui-create-button": 1,
     "ui-page-spacing": 8
@@ -2695,11 +2644,9 @@
     "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx": {
-    "ui-dialog-footer": 2,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 7,
-    "ui-page-spacing": 7,
-    "ui-raw-label": 2,
+    "ui-overlay-spacing": 4,
+    "ui-page-spacing": 1,
     "ui-settings-spacing": 17
   },
   "packages/integrations/src/components/settings/integrations/RmmAlertPredicateEditor.tsx": {
@@ -2757,7 +2704,6 @@
     "ui-settings-spacing": 4
   },
   "packages/integrations/src/components/settings/integrations/telephony/ThreecxIntegrationSettings.tsx": {
-    "ui-dialog-footer": 1,
     "ui-settings-spacing": 28
   },
   "packages/integrations/src/components/settings/integrations/telephony/YeastarIntegrationSettings.tsx": {
@@ -2916,21 +2862,12 @@
   "packages/list-views/src/components/ListViewSaveDialog.tsx": {
     "ui-overlay-spacing": 1
   },
-  "packages/marketing/src/components/CampaignDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/marketing/src/components/CampaignsList.tsx": {
     "ui-list-spacing": 2,
     "ui-table-column-fixed-width": 1
   },
-  "packages/marketing/src/components/CaptureFormDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/marketing/src/components/CaptureFormsList.tsx": {
     "ui-list-spacing": 4
-  },
-  "packages/marketing/src/components/ChannelDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/marketing/src/components/ChannelsList.tsx": {
     "ui-list-spacing": 2
@@ -2939,7 +2876,6 @@
     "ui-page-spacing": 3
   },
   "packages/marketing/src/components/ContentEditorDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "packages/marketing/src/components/ContentLibrary.tsx": {
@@ -2947,14 +2883,7 @@
     "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/CreatePostDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
-  },
-  "packages/marketing/src/components/EnrollContactDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/marketing/src/components/MarkPublishedDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/marketing/src/components/MarketingCalendar.tsx": {
     "ui-page-spacing": 19
@@ -2963,11 +2892,7 @@
     "ui-list-spacing": 1,
     "ui-table-column-fixed-width": 1
   },
-  "packages/marketing/src/components/ReschedulePostDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/marketing/src/components/SequenceDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "packages/marketing/src/components/SequencesView.tsx": {
@@ -2980,7 +2905,7 @@
   "packages/msp-composition/src/clients/MspClientAssets.tsx": {
     "ui-dialog-footer": 1,
     "ui-page-spacing": 3,
-    "ui-raw-label": 2
+    "ui-raw-label": 1
   },
   "packages/msp-composition/src/lazy.tsx": {
     "ui-page-spacing": 1
@@ -3089,7 +3014,7 @@
   "packages/notifications/src/components/settings/EmailTemplates.tsx": {
     "ui-dialog-footer": 1,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 14,
+    "ui-overlay-spacing": 13,
     "ui-page-spacing": 15,
     "ui-raw-button": 1,
     "ui-table-column-fixed-width": 1
@@ -3158,7 +3083,6 @@
     "ui-raw-button": 1
   },
   "packages/onboarding/src/components/steps/TicketingConfigStep.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 7,
     "ui-overlay-spacing": 36,
     "ui-page-spacing": 65,
@@ -3184,15 +3108,10 @@
     "ui-page-spacing": 22,
     "ui-raw-button": 1
   },
-  "packages/opportunities/src/components/dialogs/CompleteActionDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/opportunities/src/components/dialogs/CreateOpportunityDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 3
   },
   "packages/opportunities/src/components/dialogs/DeclareStageDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 3
   },
   "packages/opportunities/src/components/dialogs/DraftEditorDialog.tsx": {
@@ -3459,23 +3378,17 @@
     "ui-page-spacing": 1
   },
   "packages/reference-data/src/components/dialogs/ConflictResolutionDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 1,
     "ui-overlay-spacing": 4,
     "ui-raw-label": 3
-  },
-  "packages/reference-data/src/components/dialogs/StatusDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 2
   },
   "packages/reference-data/src/components/settings/NumberingSettings.tsx": {
     "ui-page-spacing": 5
   },
   "packages/reference-data/src/components/settings/PrioritySettings.tsx": {
-    "ui-dialog-footer": 2,
     "ui-overlay-spacing": 3,
     "ui-page-spacing": 5,
-    "ui-raw-label": 4,
+    "ui-raw-label": 3,
     "ui-settings-spacing": 1
   },
   "packages/reporting/src/components/deferred-revenue/DeferredRevenueReport.tsx": {
@@ -4030,9 +3943,6 @@
     "ui-page-spacing": 11,
     "ui-raw-button": 2
   },
-  "packages/user-activities/src/components/MoveToGroupSubmenu.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/user-activities/src/components/NotificationCard.tsx": {
     "ui-page-spacing": 1
   },
@@ -4133,7 +4043,6 @@
     "ui-error-text": 1
   },
   "server/src/app/msp/email-logs/EmailLogsClient.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1
   },
   "server/src/app/msp/extensions/[id]/debug/page.tsx": {
@@ -4265,7 +4174,6 @@
     "ui-page-spacing": 2
   },
   "server/src/components/co-managed/CoManagedClientRecovery.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 1
   },
   "server/src/components/co-managed/CoManagedCommentAttachments.tsx": {
@@ -4278,15 +4186,11 @@
   "server/src/components/co-managed/CoManagedCustomerShell.tsx": {
     "ui-raw-button": 1
   },
-  "server/src/components/co-managed/CoManagedDelegatedAdministration.tsx": {
-    "ui-dialog-footer": 1
-  },
   "server/src/components/co-managed/CoManagedDraftRestore.tsx": {
     "ui-error-text": 1,
     "ui-page-spacing": 1
   },
   "server/src/components/co-managed/CoManagedHandoffDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 2
   },
   "server/src/components/co-managed/CoManagedHandoffHistoryDrawer.tsx": {
@@ -4520,7 +4424,6 @@
     "ui-raw-label": 1
   },
   "server/src/components/settings/general/ChecklistTemplatesSettings.tsx": {
-    "ui-dialog-footer": 2,
     "ui-page-spacing": 2
   },
   "server/src/components/settings/general/ClientPortalDomainSettings.tsx": {
@@ -4562,21 +4465,17 @@
     "ui-page-spacing": 5
   },
   "server/src/components/settings/general/InteractionTypeSettings.tsx": {
-    "ui-dialog-footer": 2,
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 3,
+    "ui-overlay-spacing": 2,
     "ui-page-spacing": 3,
-    "ui-raw-label": 4
+    "ui-raw-label": 1
   },
   "server/src/components/settings/general/LicenseLimitMessage.tsx": {
     "ui-page-spacing": 2
   },
   "server/src/components/settings/general/QuickAddInteractionType.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 1
   },
   "server/src/components/settings/general/SeatTechnicianUsers.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 2
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
@@ -4630,7 +4529,6 @@
     "ui-page-spacing": 4
   },
   "server/src/components/settings/mcp/AllowedDownloadHostsCard.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 1,
     "ui-settings-spacing": 2
   },
@@ -4698,8 +4596,7 @@
   "server/src/components/settings/secrets/SecretsManagement.tsx": {
     "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1,
-    "ui-page-spacing": 4,
-    "ui-raw-label": 1
+    "ui-page-spacing": 4
   },
   "server/src/components/settings/security/AdminApiKeysSetup.tsx": {
     "ui-page-spacing": 5,
@@ -4710,8 +4607,7 @@
     "ui-settings-spacing": 18
   },
   "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
-    "ui-dialog-footer": 5,
-    "ui-dialog-heading": 13,
+    "ui-dialog-heading": 9,
     "ui-error-text": 1,
     "ui-overlay-spacing": 10,
     "ui-page-spacing": 41,

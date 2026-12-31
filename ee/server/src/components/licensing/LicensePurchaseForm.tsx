@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -351,30 +353,23 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
     const monthlyDifference = newMonthlyCost - currentMonthlyCost;
 
     const footer = (
-      <div className="flex justify-end space-x-toolbar">
-        <Button
-          id="cancel-confirmation-button"
-          variant="outline"
-          onClick={() => {
-            setShowConfirmModal(false);
-            setLoading(false);
-          }}
-          disabled={confirmLoading}
-        >
-          {t('subscriptionForm.confirmation.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button
-          id="confirm-license-update-button"
-          onClick={processLicenseUpdate}
-          disabled={confirmLoading}
-        >
-          {confirmLoading
+      <FormActions
+        id="license-purchase-form"
+        form="license-purchase-form-form"
+        mode="edit"
+        cancelId="cancel-confirmation-button"
+        saveId="confirm-license-update-button"
+        saveLabel={confirmLoading
             ? tCommon('status.processing', { defaultValue: 'Processing...' })
             : isTrialing
               ? t('subscriptionForm.confirmation.confirm', { defaultValue: 'Confirm' })
               : t('subscriptionForm.confirmation.confirmPayNow', { defaultValue: 'Confirm & pay now' })}
-        </Button>
-      </div>
+        onCancel={() => {
+            setShowConfirmModal(false);
+            setLoading(false);
+          }}
+        isSaving={confirmLoading}
+      />
     );
 
     return (
@@ -384,6 +379,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         title={t('subscriptionForm.confirmation.title', { defaultValue: 'Confirm license update' })}
         footer={footer}
       >
+        <Form id="license-purchase-form-form" onSubmit={() => void (processLicenseUpdate)()}>
           <p className="text-sm text-gray-600 mb-block">
             {t('subscriptionForm.confirmation.increaseDescription', {
               defaultValue: 'Review the details of your license increase before confirming.',
@@ -517,6 +513,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </div>
           </div>
 
+        </Form>
       </Dialog>
     );
   };

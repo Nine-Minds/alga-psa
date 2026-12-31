@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
@@ -2044,40 +2045,45 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             </div>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <Input
+            <FormField label={t('runDialog.fields.workflowLabel', { defaultValue: 'Workflow' })}>
+              <Input
               id="run-dialog-workflow"
-              label={t('runDialog.fields.workflowLabel', { defaultValue: 'Workflow' })}
               value={workflowName ?? ''}
               disabled
             />
-            <CustomSelect
+            </FormField>
+            <FormField label={t('runDialog.fields.publishedVersionLabel', { defaultValue: 'Published version' })}>
+              <CustomSelect
               id="run-dialog-version"
-              label={t('runDialog.fields.publishedVersionLabel', { defaultValue: 'Published version' })}
               options={versionOptions.length ? versionOptions : (publishedVersion ? [{ value: String(publishedVersion), label: `v${publishedVersion}` }] : [])}
               value={selectedVersion || (publishedVersion ? String(publishedVersion) : '')}
               onValueChange={(value) => setSelectedVersion(value)}
               disabled={!publishedVersion}
             />
-            <Input
+            </FormField>
+            <FormField label={t('runDialog.fields.runSourceLabel', { defaultValue: 'Run source' })}>
+              <Input
               id="run-dialog-run-source"
-              label={t('runDialog.fields.runSourceLabel', { defaultValue: 'Run source' })}
               value={t('runDialog.fields.runSourceManualTest', { defaultValue: 'Manual test' })}
               disabled
             />
-            <Input
+            </FormField>
+            <FormField label={t('runDialog.fields.workflowTriggerLabel', { defaultValue: 'Workflow trigger' })}>
+              <Input
               id="run-dialog-trigger"
-              label={t('runDialog.fields.workflowTriggerLabel', { defaultValue: 'Workflow trigger' })}
               value={triggerLabel ?? t('runDialog.fields.noTrigger', { defaultValue: 'None (runs only when started by hand)' })}
               disabled
             />
-            <Input
+            </FormField>
+            <FormField label={t('runDialog.fields.workflowStatusLabel', { defaultValue: 'Workflow status' })}>
+              <Input
               id="run-dialog-status"
-              label={t('runDialog.fields.workflowStatusLabel', { defaultValue: 'Workflow status' })}
               value={isPaused
                 ? t('runDialog.fields.statusPaused', { defaultValue: 'paused' })
                 : t('runDialog.fields.statusActive', { defaultValue: 'active' })}
               disabled
             />
+            </FormField>
           </div>
 
           <CollapsibleSection title={t('runDialog.sections.schemaAndEvents', { defaultValue: 'Schema & events' })}>
@@ -2118,9 +2124,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   className="w-full text-sm"
                 />
               </div>
-              <CustomSelect
+              <FormField label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}>
+                <CustomSelect
                 id="run-dialog-event-type"
-                label={t('runDialog.eventCatalog.eventTypeLabel', { defaultValue: 'Event type' })}
                 options={eventOptions}
                 value={selectedEventType}
                 onValueChange={(value) => setSelectedEventType(value)}
@@ -2130,6 +2136,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 allowClear
                 customStyles={{ item: 'whitespace-normal items-start py-2' }}
               />
+              </FormField>
             </div>
 
             {selectedEventEntry && (
@@ -2184,9 +2191,9 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
             {schemaSource === 'schemaRef' && (
               <div className="mt-head">
-                <SearchableSelect
+                <FormField label={t('runDialog.schema.schemaRefLabel', { defaultValue: 'Schema ref' })}>
+                  <SearchableSelect
                   id="run-dialog-schema-ref"
-                  label={t('runDialog.schema.schemaRefLabel', { defaultValue: 'Schema ref' })}
                   dropdownMode="overlay"
                   placeholder={t('runDialog.schema.selectSchema', { defaultValue: 'Select schema…' })}
                   value={customSchemaRef}
@@ -2194,6 +2201,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   options={schemaRefs.map((ref) => ({ value: ref, label: ref }))}
                   emptyMessage={t('runDialog.schema.noSchemasFound', { defaultValue: 'No schemas found' })}
                 />
+                </FormField>
                 {customSchemaRef && !customSchema && (
                   <div className="mt-help text-xs text-destructive">
                     {t('runDialog.schema.unknownSchemaRef', { defaultValue: 'Unknown schema ref.' })}
@@ -2436,15 +2444,16 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <Input
+            <FormField label={t('runDialog.presets.presetNameLabel', { defaultValue: 'Preset name' })}>
+              <Input
               id="run-dialog-preset-name"
-              label={t('runDialog.presets.presetNameLabel', { defaultValue: 'Preset name' })}
               value={presetName}
               onChange={(event) => setPresetName(event.target.value)}
               placeholder={t('runDialog.presets.presetNamePlaceholder', {
                 defaultValue: 'e.g. Regression payload',
               })}
             />
+            </FormField>
             <Button id="run-dialog-save-preset" variant="outline" onClick={handleSavePreset} className="self-end">
               {t('runDialog.actions.savePreset', { defaultValue: 'Save preset' })}
             </Button>
@@ -2510,7 +2519,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   ? t('runDialog.draft.restored', { defaultValue: 'Your last test payload for this workflow is back. It stays here until you start over.' })
                   : t('runDialog.draft.kept', { defaultValue: 'This payload is kept if you close the dialog.' })}
               </span>
-              <Button id="run-dialog-start-over" type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handleStartOver}>
+              <Button id="run-dialog-start-over" type="button" variant="ghost" size="sm" onClick={handleStartOver}>
                 {t('runDialog.draft.startOver', { defaultValue: 'Start over' })}
               </Button>
             </div>
@@ -2518,16 +2527,15 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
           {mode === 'json' ? (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('runDialog.payload.payloadJsonLabel', { defaultValue: 'Payload (JSON)' })}
-              </label>
-              <TextArea
+              <FormField label={t('runDialog.payload.payloadJsonLabel', { defaultValue: 'Payload (JSON)' })}>
+                <TextArea
                 id="run-dialog-payload"
                 value={runPayloadText}
                 onChange={(event) => handleRunPayloadChange(event.target.value)}
                 rows={12}
                 className={runPayloadError ? 'border-destructive' : ''}
               />
+              </FormField>
               {runPayloadError && <div className="text-xs text-destructive mt-help">{runPayloadError}</div>}
             </div>
           ) : (

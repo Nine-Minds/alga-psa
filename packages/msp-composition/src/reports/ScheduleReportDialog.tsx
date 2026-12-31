@@ -10,6 +10,7 @@
  * someone in front of you that the save would then refuse.
  */
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -321,22 +322,19 @@ export default function ScheduleReportDialog({
           })}
         </p>
 
-        <div>
-          <Label htmlFor="reports-schedule-name">
-            {t('scheduledReports.fields.name', { defaultValue: 'Schedule name' })}
-          </Label>
+        <FormField label={t('scheduledReports.fields.name', { defaultValue: 'Schedule name' })}>
           <Input
             id="reports-schedule-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={200}
           />
-        </div>
+        </FormField>
 
         <div className="grid gap-field md:grid-cols-3">
-          <CustomSelect
+          <FormField label={t('scheduledReports.fields.cadence', { defaultValue: 'Cadence' })}>
+            <CustomSelect
             id="reports-schedule-frequency"
-            label={t('scheduledReports.fields.cadence', { defaultValue: 'Cadence' })}
             value={frequency}
             onValueChange={(value) => setFrequency(value as 'weekly' | 'monthly')}
             options={[
@@ -344,10 +342,11 @@ export default function ScheduleReportDialog({
               { value: 'monthly', label: t('scheduledReports.cadence.monthly', { defaultValue: 'Monthly' }) },
             ]}
           />
+          </FormField>
           {frequency === 'weekly' ? (
-            <CustomSelect
+            <FormField label={t('scheduledReports.fields.weekday', { defaultValue: 'Day of the week' })}>
+              <CustomSelect
               id="reports-schedule-weekday"
-              label={t('scheduledReports.fields.weekday', { defaultValue: 'Day of the week' })}
               value={weekday}
               onValueChange={setWeekday}
               options={WEEKDAY_KEYS.map((day) => ({
@@ -355,27 +354,26 @@ export default function ScheduleReportDialog({
                 label: t(day.key, { defaultValue: day.defaultValue }),
               }))}
             />
+            </FormField>
           ) : (
-            <CustomSelect
+            <FormField label={t('scheduledReports.fields.monthDay', { defaultValue: 'Day of the month' })}>
+              <CustomSelect
               id="reports-schedule-monthday"
-              label={t('scheduledReports.fields.monthDay', { defaultValue: 'Day of the month' })}
               value={monthDay}
               onValueChange={setMonthDay}
               options={monthDayOptions}
             />
+            </FormField>
           )}
-          <div>
-            <Label htmlFor="reports-schedule-time">
-              {t('scheduledReports.fields.sendTime', { defaultValue: 'Send time' })}
-            </Label>
+          <FormField label={t('scheduledReports.fields.sendTime', { defaultValue: 'Send time' })}>
             <TimePicker id="reports-schedule-time" value={sendTime} onChange={setSendTime} />
-          </div>
+          </FormField>
         </div>
 
         {report.rangeTokens.length > 0 ? (
-          <CustomSelect
+          <FormField label={t('scheduledReports.fields.range', { defaultValue: 'Period covered' })}>
+            <CustomSelect
             id="reports-schedule-range"
-            label={t('scheduledReports.fields.range', { defaultValue: 'Period covered' })}
             value={rangeToken}
             onValueChange={(value) => setRangeToken(value as RelativeRangeToken)}
             options={report.rangeTokens.map((token) => ({
@@ -385,6 +383,7 @@ export default function ScheduleReportDialog({
               }),
             }))}
           />
+          </FormField>
         ) : (
           <p className="text-sm text-[rgb(var(--color-text-500))]">
             {t('scheduledReports.fields.noRange', {
@@ -395,8 +394,8 @@ export default function ScheduleReportDialog({
 
         {report.filterFields.map((field) => field.type === 'client' ? (
           <div key={field.id}>
-            <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
-            <ClientPicker id={`reports-schedule-filter-${field.id}`}
+            <FormField label={t(field.labelKey, { defaultValue: field.labelDefault })}>
+              <ClientPicker id={`reports-schedule-filter-${field.id}`}
               selectedClientId={typeof filters[field.id] === 'string' ? String(filters[field.id]) : null}
               onSelect={(value) => setFilters((values) => {
                 const next = { ...values };
@@ -404,19 +403,21 @@ export default function ScheduleReportDialog({
                 else delete next[field.id];
                 return next;
               })} />
+            </FormField>
           </div>
         ) : field.type === 'boolean' ? (
-          <Checkbox key={field.id} id={`reports-schedule-filter-${field.id}`}
-            label={t(field.labelKey, { defaultValue: field.labelDefault })}
+          <FormField key={field.id} layout="inline" label={t(field.labelKey, { defaultValue: field.labelDefault })}>
+            <Checkbox id={`reports-schedule-filter-${field.id}`}
             checked={Boolean(filters[field.id])}
             onChange={() => setFilters((values) => ({ ...values, [field.id]: !values[field.id] }))} />
+          </FormField>
         ) : (
           <div key={field.id}>
             <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
             <div className="max-h-40 space-y-fact overflow-y-auto">
               {optionsWithSelection(field.id).map((option) => (
-                <Checkbox key={option.value} id={`reports-schedule-filter-${field.id}-${option.value}`}
-                  label={option.label}
+                <FormField key={option.value} layout="inline" label={option.label}>
+                  <Checkbox id={`reports-schedule-filter-${field.id}-${option.value}`}
                   checked={field.type === 'uuidList' ? (filters[field.id] as string[] ?? []).includes(option.value) : filters[field.id] === option.value}
                   onChange={() => setFilters((values) => {
                     const next = { ...values };
@@ -425,14 +426,14 @@ export default function ScheduleReportDialog({
                     else next[field.id] = option.value;
                     return next;
                   })} />
+                </FormField>
               ))}
             </div>
           </div>
         ))}
 
         {report.perClient ? (
-          <div>
-            <Label>{t('scheduledReports.fields.client', { defaultValue: 'Client' })}</Label>
+          <FormField label={t('scheduledReports.fields.client', { defaultValue: 'Client' })}>
             <ClientPicker
               id="reports-schedule-client"
               selectedClientId={clientId}
@@ -445,7 +446,7 @@ export default function ScheduleReportDialog({
                 setContactEmails({});
               }}
             />
-          </div>
+          </FormField>
         ) : null}
 
         <div>
@@ -467,13 +468,13 @@ export default function ScheduleReportDialog({
               </p>
             ) : (
               userOptions.map((option) => (
-                <Checkbox
-                  key={option.id}
+                <FormField key={option.id} layout="inline" label={option.email ? `${option.name} (${option.email})` : option.name}>
+                  <Checkbox
                   id={`reports-schedule-user-${option.id}`}
-                  label={option.email ? `${option.name} (${option.email})` : option.name}
                   checked={userIds.includes(option.id)}
                   onChange={() => setUserIds((values) => toggle(values, option.id))}
                 />
+                </FormField>
               ))
             )}
           </div>
@@ -494,16 +495,16 @@ export default function ScheduleReportDialog({
                 </p>
               ) : (
                 contactOptions.map((option) => (
-                  <Checkbox
-                    key={option.id}
+                  <FormField key={option.id} layout="inline" label={option.email ? `${option.name} (${option.email})` : option.name}>
+                    <Checkbox
                     id={`reports-schedule-contact-${option.id}`}
-                    label={option.email ? `${option.name} (${option.email})` : option.name}
                     checked={contactIds.includes(option.id)}
                     onChange={() => {
                       setContactIds((values) => toggle(values, option.id));
                       setContactEmails((values) => ({ ...values, [option.id]: option.email ?? '' }));
                     }}
                   />
+                  </FormField>
                 ))
               )}
             </div>
@@ -520,33 +521,34 @@ export default function ScheduleReportDialog({
           ...userIds.filter((id) => !userOptions.some((option) => option.id === id)).map((id) => ({ id, kind: 'user' as const })),
           ...contactIds.filter((id) => !contactsAllowed || !contactOptions.some((option) => option.id === id)).map((id) => ({ id, kind: 'contact' as const })),
         ].map(({ id, kind }) => (
-          <Checkbox
-            key={`${kind}-${id}`}
-            id={`reports-schedule-unavailable-${kind}-${id}`}
-            label={t('scheduledReports.fields.unavailableRecipient', {
+          <FormField key={`${kind}-${id}`} layout="inline" label={t('scheduledReports.fields.unavailableRecipient', {
               defaultValue: 'Unavailable recipient ({{id}}) — uncheck to remove', id,
-            })}
+            })}>
+            <Checkbox
+            id={`reports-schedule-unavailable-${kind}-${id}`}
             checked
             onChange={() => kind === 'user'
               ? setUserIds((values) => values.filter((value) => value !== id))
               : setContactIds((values) => values.filter((value) => value !== id))}
           />
+          </FormField>
         ))}
 
         <div className="space-y-label">
-          <Label>{t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })}</Label>
-          <Checkbox
+          <FormField layout="inline" label={t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })}>
+            <Checkbox
             id="reports-schedule-format-pdf"
-            label={t('scheduledReports.formats.pdf', { defaultValue: 'PDF' })}
             checked={pdf}
             onChange={() => setPdf((value) => !value)}
           />
-          <Checkbox
+          </FormField>
+          <FormField layout="inline" label={t('scheduledReports.formats.csv', { defaultValue: 'CSV' })}>
+            <Checkbox
             id="reports-schedule-format-csv"
-            label={t('scheduledReports.formats.csv', { defaultValue: 'CSV' })}
             checked={csv}
             onChange={() => setCsv((value) => !value)}
           />
+          </FormField>
           <SwitchWithLabel
             id="reports-schedule-include-link"
             label={t('scheduledReports.fields.includeLink', {

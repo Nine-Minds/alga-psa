@@ -255,13 +255,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
           title={label || t('expressionEditor.field.expandedTitle', { defaultValue: 'Edit expression' })}
           className="max-w-4xl"
           allowOverflow
-          footer={(
-            <div className="flex justify-end">
-              <Button id={`${idPrefix}-expanded-done`} type="button" onClick={() => setIsExpanded(false)}>
-                {t('expressionEditor.field.done', { defaultValue: 'Done' })}
-              </Button>
-            </div>
-          )}
+
         >
           <DialogContent>
             <div className="space-y-field">

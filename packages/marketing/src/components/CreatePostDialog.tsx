@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -77,21 +79,29 @@ export function CreatePostDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('marketing.posts.createDialog.title', 'New post')}
+      footer={
+        <FormActions
+          id="create-post-dialog"
+          form="create-post-dialog-form"
+          mode="create"
+          cancelId="marketing-create-post-cancel"
+          saveId="marketing-create-post-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <CustomSelect
+      <Form id="create-post-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.posts.createDialog.content', 'Content')} required error={String((contentId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <CustomSelect
           id="marketing-create-post-content"
-          label={t('marketing.posts.createDialog.content', 'Content')}
           options={content.map((item) => ({ value: item.content_id, label: item.title }))}
           value={contentId}
           onValueChange={setContentId}
           placeholder={t('marketing.posts.createDialog.contentPlaceholder', 'Select content…')}
-          required
         />
-        <div>
-          <div className="mb-fact text-sm font-medium text-[rgb(var(--color-text-700))]">
-            {t('marketing.posts.createDialog.channels', 'Channels')}
-          </div>
+        </FormField>
+        <FormField label={t('marketing.posts.createDialog.channels', 'Channels')} required error={channelIds.length ? null : t('common:form.missing.selectItem')}>
           {channels.length === 0 ? (
             <p className="text-xs text-[rgb(var(--color-text-400))]">
               {t('marketing.posts.createDialog.noChannels', 'No active channels — add one on the Channels page first.')}
@@ -99,57 +109,38 @@ export function CreatePostDialog({
           ) : (
             <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-2">
               {channels.map((channel) => (
-                <Checkbox
-                  key={channel.channel_id}
+                <FormField key={channel.channel_id} layout="inline" label={`${channel.name} (${channel.platform})`}>
+                  <Checkbox
                   id={`marketing-create-post-channel-${channel.channel_id}`}
-                  label={`${channel.name} (${channel.platform})`}
                   checked={channelIds.includes(channel.channel_id)}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                     toggleChannel(channel.channel_id, e.target.checked)
                   }
                 />
+                </FormField>
               ))}
             </div>
           )}
-        </div>
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.posts.createDialog.campaign', 'Campaign (optional)')}>
+          <CustomSelect
           id="marketing-create-post-campaign"
-          label={t('marketing.posts.createDialog.campaign', 'Campaign (optional)')}
           options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
           value={campaignId}
           onValueChange={setCampaignId}
           placeholder={t('marketing.posts.createDialog.noCampaign', 'No campaign')}
           allowClear
         />
-        <DateTimePicker
+        </FormField>
+        <FormField label={t('marketing.posts.createDialog.scheduledAt', 'Schedule for (optional)')}>
+          <DateTimePicker
           id="marketing-create-post-scheduled-at"
-          label={t('marketing.posts.createDialog.scheduledAt', 'Schedule for (optional)')}
           value={scheduledAt}
           onChange={(date: Date | undefined) => setScheduledAt(date)}
           clearable
         />
-        <DialogFooter>
-          <Button
-            id="marketing-create-post-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-create-post-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {t('marketing.posts.createDialog.submit', 'Create post')}
-          </Button>
-        </DialogFooter>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

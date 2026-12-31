@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
@@ -1095,22 +1098,15 @@ export default function WorkflowScheduleDialog({
   const dialogBusy = isLoadingWorkflows || isLoadingSchedule;
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id="schedule-dialog-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
-        {t('schedules.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="schedule-dialog-save"
-        onClick={() => void handleSave()}
-        disabled={!canSave || isSaving || dialogBusy}
-      >
-        {isSaving
-          ? t('common:actions.saving')
-          : mode === 'edit'
-            ? t('common:actions.saveChanges')
-            : t('schedules.actions.create', { defaultValue: 'Create schedule' })}
-      </Button>
-    </div>
+    <FormActions
+      id="workflow-schedule-dialog"
+      form="workflow-schedule-dialog-form"
+      mode={mode === 'edit' ? 'edit' : 'create'}
+      cancelId="schedule-dialog-cancel"
+      saveId="schedule-dialog-save"
+      onCancel={onClose}
+      isSaving={isSaving || dialogBusy}
+    />
   );
 
   return (
@@ -1120,10 +1116,11 @@ export default function WorkflowScheduleDialog({
       title={mode === 'edit'
         ? t('schedules.dialog.title.edit', { defaultValue: 'Edit schedule' })
         : t('schedules.dialog.title.create', { defaultValue: 'Create schedule' })}
-      className="max-w-5xl"
+      width="sections"
       footer={footer}
     >
       <DialogContent>
+        <Form id="workflow-schedule-dialog-form" onSubmit={() => void handleSave()}>
         <DialogHeader>
           <DialogDescription>
             {t('schedules.dialog.description', {
@@ -1139,9 +1136,9 @@ export default function WorkflowScheduleDialog({
         ) : (
           <div className="space-y-field">
             <div className="grid grid-cols-1 gap-field md:grid-cols-2">
-              <CustomSelect
+              <FormField label={t('schedules.dialog.fields.workflow', { defaultValue: 'Workflow' })} required error={!selectedWorkflowId ? t('common:form.missing.selectOption') : workflowEligibilityMessage}>
+                <CustomSelect
                 id="schedule-dialog-workflow"
-                label={t('schedules.dialog.fields.workflow', { defaultValue: 'Workflow' })}
                 options={workflowPickerOptions}
                 value={selectedWorkflowId}
                 onValueChange={(value) => {
@@ -1150,16 +1147,18 @@ export default function WorkflowScheduleDialog({
                 }}
                 placeholder={t('schedules.dialog.fields.workflowPlaceholder', { defaultValue: 'Choose a workflow' })}
               />
-              <Input
+              </FormField>
+              <FormField label={t('schedules.dialog.fields.name', { defaultValue: 'Schedule name' })} required error={scheduleName.trim() ? null : t('common:form.missing.enterName')}>
+                <Input
                 id="schedule-dialog-name"
-                label={t('schedules.dialog.fields.name', { defaultValue: 'Schedule name' })}
                 value={scheduleName}
                 onChange={(event) => setScheduleName(event.target.value)}
                 placeholder={t('schedules.dialog.fields.namePlaceholder', { defaultValue: 'Month-end AP sync' })}
               />
-              <CustomSelect
+              </FormField>
+              <FormField label={t('schedules.dialog.fields.triggerType', { defaultValue: 'Trigger type' })}>
+                <CustomSelect
                 id="schedule-dialog-trigger-type"
-                label={t('schedules.dialog.fields.triggerType', { defaultValue: 'Trigger type' })}
                 value={triggerType}
                 onValueChange={(value) => {
                   const nextTriggerType = value as 'schedule' | 'recurring';
@@ -1184,6 +1183,7 @@ export default function WorkflowScheduleDialog({
                   }
                 ]}
               />
+              </FormField>
               <div className="space-y-label">
                 <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                   {t('schedules.dialog.fields.enabled', { defaultValue: 'Enabled' })}
@@ -1204,17 +1204,13 @@ export default function WorkflowScheduleDialog({
             </div>
 
             {triggerType === 'schedule' ? (
-              <div>
-                <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                  {t('schedules.dialog.fields.runAt', { defaultValue: 'Run at' })}
-                </label>
+              <FormField label={t('schedules.dialog.fields.runAt', { defaultValue: 'Run at' })} required error={runAt ? null : t('common:form.missing.selectDate')}>
                 <DateTimePicker
                   id="schedule-dialog-run-at"
-                  label={t('schedules.dialog.fields.runAt', { defaultValue: 'Run at' })}
                   value={runAt}
                   onChange={setRunAt}
                 />
-              </div>
+              </FormField>
             ) : (
               <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-tile">
                 <div className="flex flex-wrap items-center justify-between gap-toolbar">
@@ -1260,9 +1256,9 @@ export default function WorkflowScheduleDialog({
                 </div>
 
                 <div className="grid grid-cols-1 gap-field md:grid-cols-2">
-                  <CustomSelect
+                  <FormField label={t('schedules.dialog.fields.runOn', { defaultValue: 'Run on' })} required error={(dayTypeFilter === 'any' || (calendarSource === 'tenant_default' ? hasTenantDefaultBusinessHours : businessHoursScheduleId)) ? null : t('common:form.missing.selectOption')}>
+                    <CustomSelect
                     id="schedule-dialog-day-type-filter"
-                    label={t('schedules.dialog.fields.runOn', { defaultValue: 'Run on' })}
                     value={dayTypeFilter}
                     onValueChange={(value) => {
                       const nextFilter = value as DayTypeFilter;
@@ -1291,11 +1287,12 @@ export default function WorkflowScheduleDialog({
                       }
                     ]}
                   />
+                  </FormField>
                   {dayTypeFilter !== 'any' ? (
                     <div className="space-y-help">
-                      <CustomSelect
+                      <FormField label={t('schedules.dialog.fields.calendarSource', { defaultValue: 'Calendar source' })}>
+                        <CustomSelect
                         id="schedule-dialog-calendar-source"
-                        label={t('schedules.dialog.fields.calendarSource', { defaultValue: 'Calendar source' })}
                         value={calendarSource}
                         disabled={!hasTenantDefaultBusinessHours && !hasAnyBusinessHoursSchedules}
                         onValueChange={(value) => {
@@ -1307,6 +1304,7 @@ export default function WorkflowScheduleDialog({
                         }}
                         options={calendarSourceOptions}
                       />
+                      </FormField>
                       {!hasTenantDefaultBusinessHours && calendarSource === 'tenant_default' ? (
                         <div className="text-xs text-[rgb(var(--color-text-600))]">
                           {t('schedules.dialog.calendarSource.tenantDefaultMissingDescription', {
@@ -1330,11 +1328,11 @@ export default function WorkflowScheduleDialog({
                     </div>
                     {calendarSource === 'specific' ? (
                       hasAnyBusinessHoursSchedules ? (
-                        <CustomSelect
-                          id="schedule-dialog-business-hours-schedule"
-                          label={t('schedules.dialog.fields.businessHoursSchedule', {
+                        <FormField label={t('schedules.dialog.fields.businessHoursSchedule', {
                             defaultValue: 'Business-hours schedule',
-                          })}
+                          })}>
+                          <CustomSelect
+                          id="schedule-dialog-business-hours-schedule"
                           value={businessHoursScheduleId}
                           onValueChange={setBusinessHoursScheduleId}
                           options={businessHoursOptions.map((schedule) => ({
@@ -1349,6 +1347,7 @@ export default function WorkflowScheduleDialog({
                             defaultValue: 'Choose a business-hours schedule',
                           })}
                         />
+                        </FormField>
                       ) : (
                         <div className="text-xs text-[rgb(var(--color-text-500))]">
                           {t('schedules.dialog.businessHours.noneConfigured', {
@@ -1373,9 +1372,9 @@ export default function WorkflowScheduleDialog({
                 {recurringMode === 'builder' ? (
                   <div className="space-y-field">
                     <div className="grid grid-cols-1 gap-field md:grid-cols-3">
-                      <CustomSelect
+                      <FormField label={t('schedules.dialog.fields.frequency', { defaultValue: 'Frequency' })} required error={buildCronFromRecurringBuilder(recurringBuilder) ? null : recurringValidationMessage || t('common:form.missing.enterValue')}>
+                        <CustomSelect
                         id="schedule-dialog-recurring-frequency"
-                        label={t('schedules.dialog.fields.frequency', { defaultValue: 'Frequency' })}
                         value={recurringBuilder.frequency}
                         onValueChange={(value) => {
                           setRecurringBuilder((current) => ({
@@ -1398,13 +1397,10 @@ export default function WorkflowScheduleDialog({
                           },
                         ]}
                       />
-                      <div>
-                        <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
-                          {t('schedules.dialog.fields.time', { defaultValue: 'Time' })}
-                        </label>
+                      </FormField>
+                      <FormField label={t('schedules.dialog.fields.time', { defaultValue: 'Time' })}>
                         <TimePicker
                           id="schedule-dialog-recurring-time"
-                          label={t('schedules.dialog.fields.time', { defaultValue: 'Time' })}
                           value={recurringBuilder.time}
                           onChange={(nextTime) => {
                             setRecurringBuilder((current) => ({
@@ -1413,17 +1409,18 @@ export default function WorkflowScheduleDialog({
                             }));
                           }}
                         />
-                      </div>
+                      </FormField>
                       {recurringBuilder.frequency === 'monthly' ? (
-                        <NumericInput
+                        <FormField label={t('schedules.dialog.fields.dayOfMonth', { defaultValue: 'Day of month' })}>
+                          <NumericInput
                           id="schedule-dialog-recurring-day-of-month"
-                          label={t('schedules.dialog.fields.dayOfMonth', { defaultValue: 'Day of month' })}
                           maxDecimals={0}
                           min={1}
                           max={31}
                           value={textToNumber(recurringBuilder.dayOfMonth)}
                           onChange={(value) => setRecurringBuilder((current) => ({ ...current, dayOfMonth: numberToText(value) }))}
                         />
+                        </FormField>
                       ) : (
                         <div className="flex items-end text-xs text-[rgb(var(--color-text-500))]">
                           {recurringBuilder.frequency === 'daily'
@@ -1471,9 +1468,7 @@ export default function WorkflowScheduleDialog({
                       </div>
                     )}
 
-                    {recurringValidationMessage ? (
-                      <div className="text-xs text-destructive">{recurringValidationMessage}</div>
-                    ) : recurringSummary ? (
+                    {!recurringValidationMessage && recurringSummary ? (
                       <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-white px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
                         <div>{recurringSummary}</div>
                         <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
@@ -1496,43 +1491,37 @@ export default function WorkflowScheduleDialog({
                         </AlertDescription>
                       </Alert>
                     )}
-                    <Input
+                    <FormField label={t('schedules.dialog.fields.cron', { defaultValue: 'Cron' })} required error={cron.trim() ? null : t('common:form.missing.enterValue')}>
+                      <Input
                       id="schedule-dialog-cron"
-                      label={t('schedules.dialog.fields.cron', { defaultValue: 'Cron' })}
                       value={cron}
                       onChange={(event) => setCron(event.target.value)}
                       placeholder="0 9 * * 1-5"
                     />
+                    </FormField>
                   </div>
                 )}
 
+                <FormField label={t('schedules.dialog.fields.timezone', { defaultValue: 'Timezone' })} required error={timezone.trim() ? null : t('common:form.missing.enterValue')}>
                 <WorkflowScheduleTimezonePicker
                   id="schedule-dialog-timezone"
-                  label={t('schedules.dialog.fields.timezone', { defaultValue: 'Timezone' })}
+                  label=""
                   value={timezone}
                   onValueChange={setTimezone}
                 />
+                </FormField>
               </div>
             )}
 
-            {workflowEligibilityMessage && selectedWorkflowId && (
-              <Alert variant="warning">
-                <AlertDescription>{workflowEligibilityMessage}</AlertDescription>
-              </Alert>
-            )}
 
-            <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background-50))] p-tile">
-              <div className="mb-head flex flex-wrap items-center justify-between gap-toolbar">
-                <div>
-                  <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
-                    {t('schedules.dialog.payload.title', { defaultValue: 'Payload' })}
-                  </div>
-                  <div className="text-xs text-[rgb(var(--color-text-500))]">
-                    {t('schedules.dialog.payload.description', {
-                      defaultValue: 'Author static input that will be passed into each scheduled run.',
-                    })}
-                  </div>
-                </div>
+            <FormField
+              label={t('schedules.dialog.payload.title', { defaultValue: 'Payload' })}
+              help={t('schedules.dialog.payload.description', {
+                defaultValue: 'Author static input that will be passed into each scheduled run.',
+              })}
+              error={jsonError || schemaErrors.map(({ path, message }) => path ? `${path}: ${message}` : message)}
+            >
+              <div className="mb-head flex justify-end">
                 <ViewSwitcher<'form' | 'json'>
                   currentView={payloadMode}
                   onChange={handlePayloadModeChange}
@@ -1564,9 +1553,7 @@ export default function WorkflowScheduleDialog({
                     rows={14}
                     className={jsonError ? 'border-destructive' : ''}
                   />
-                  {jsonError && (
-                    <div className="mt-help text-xs text-destructive">{jsonError}</div>
-                  )}
+
                 </div>
               ) : (
                 <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
@@ -1590,31 +1577,7 @@ export default function WorkflowScheduleDialog({
                 </div>
               )}
 
-              {schemaErrors.length > 0 && (
-                <Alert variant="destructive" className="mt-block">
-                  <AlertTitle>
-                    {t('schedules.dialog.validation.title', { defaultValue: 'Payload validation errors' })}
-                  </AlertTitle>
-                  <AlertDescription>
-                    <div className="space-y-fact text-xs">
-                      {schemaErrors.slice(0, 6).map((error, index) => (
-                        <div key={`${error.path}-${index}`}>
-                          {error.path || t('schedules.dialog.payload.rootKey', { defaultValue: 'payload' })}: {error.message}
-                        </div>
-                      ))}
-                      {schemaErrors.length > 6 && (
-                        <div>
-                          {t('schedules.dialog.validation.more', {
-                            defaultValue: '+{{count}} more…',
-                            count: schemaErrors.length - 6,
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              )}
-            </div>
+            </FormField>
 
             {submitError && (
               <Alert variant="destructive">
@@ -1637,6 +1600,7 @@ export default function WorkflowScheduleDialog({
           </div>
         )}
 
+        </Form>
       </DialogContent>
     </Dialog>
   );

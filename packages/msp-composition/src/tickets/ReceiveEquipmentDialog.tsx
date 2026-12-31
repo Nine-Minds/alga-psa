@@ -349,7 +349,6 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         isOpen={isOpen && Boolean(result)}
         onClose={() => setIsOpen(false)}
         title={t('custody.receiveEquipment.doneTitle', { defaultValue: 'Equipment received' })}
-        className="max-w-md"
       >
         <DialogContent>
           <div className="space-y-block">

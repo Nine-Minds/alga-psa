@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { ChevronRight, ChevronDown, Plus, Trash2, AlertTriangle, Wand2, Sparkles, RotateCcw, Expand } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -1174,28 +1176,20 @@ const FixedValueEditorShell: React.FC<{
         })}
         className="max-w-4xl"
         footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id={`${idPrefix}-dialog-cancel`}
-              type="button"
-              variant="outline"
-              onClick={closeDialog}
-              disabled={disabled}
-            >
-              {t('inputMappingEditor.fixedValueDialog.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${idPrefix}-dialog-save`}
-              type="button"
-              onClick={applyDialogValue}
-              disabled={disabled}
-            >
-              {t('inputMappingEditor.fixedValueDialog.apply', { defaultValue: 'Apply' })}
-            </Button>
-          </div>
+          <FormActions
+            id="input-mapping-editor"
+            form="input-mapping-editor-form"
+            mode="edit"
+            cancelId={`${idPrefix}-dialog-cancel`}
+            saveId={`${idPrefix}-dialog-save`}
+            saveLabel={t('inputMappingEditor.fixedValueDialog.apply', { defaultValue: 'Apply' })}
+            onCancel={closeDialog}
+            saveDisabled={disabled}
+          />
         )}
       >
         <DialogContent>
+          <Form id="input-mapping-editor-form" onSubmit={() => void (applyDialogValue)()}>
           <DialogHeader>
             <DialogDescription>
               {t('inputMappingEditor.fixedValueDialog.description', {
@@ -1212,6 +1206,7 @@ const FixedValueEditorShell: React.FC<{
               disabled={disabled}
             />
           </div>
+          </Form>
         </DialogContent>
       </Dialog>
     </>

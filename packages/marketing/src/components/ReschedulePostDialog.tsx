@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ISocialPostQueueItem } from '@alga-psa/types';
@@ -55,38 +57,29 @@ export function ReschedulePostDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('marketing.posts.rescheduleDialog.title', 'Reschedule post')}
+      footer={
+        <FormActions
+          id="reschedule-post-dialog"
+          form="reschedule-post-dialog-form"
+          mode="create"
+          saveLabel={t('marketing.posts.rescheduleDialog.submit', 'Reschedule')}
+          cancelId="marketing-reschedule-post-cancel"
+          saveId="marketing-reschedule-post-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
+      <Form id="reschedule-post-dialog-form" onSubmit={() => void submit()}>
         <p className="text-sm text-[rgb(var(--color-text-600))]">{item?.content_title}</p>
-        <DateTimePicker
+        <FormField label={t('marketing.posts.rescheduleDialog.scheduledAt', 'New time')} required error={String((scheduledAt) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <DateTimePicker
           id="marketing-reschedule-post-scheduled-at"
-          label={t('marketing.posts.rescheduleDialog.scheduledAt', 'New time')}
           value={scheduledAt}
           onChange={(date: Date) => setScheduledAt(date)}
-          required
         />
-        <DialogFooter>
-          <Button
-            id="marketing-reschedule-post-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-reschedule-post-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!scheduledAt || saving}
-          >
-            {t('marketing.posts.rescheduleDialog.submit', 'Reschedule')}
-          </Button>
-        </DialogFooter>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

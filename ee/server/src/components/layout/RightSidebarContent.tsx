@@ -1,6 +1,8 @@
 'use client';
 
 // ee/server/src/components/layout/RightSidebarContent.tsx
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Chat } from '../chat/Chat';
 import { ChatCreditsIndicator } from '../chat/ChatCreditsIndicator';
@@ -682,7 +684,7 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
         cancelLabel={t('sidebar.deleteConfirm.cancelLabel')}
         isConfirming={isDeletingChat}
       />
-      <Dialog
+      <Dialog width="small"
         id="rename-chat-dialog"
         isOpen={renameTargetChat !== null}
         onClose={() => {
@@ -693,32 +695,33 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
           setRenameValue('');
         }}
         title={t('sidebar.rename.dialogTitle')}
-        className="max-w-md"
         draggable={false}
         footer={(
           <FormActions
             id="rename-chat"
             mode="edit"
             isSaving={isRenamingChat}
-            saveDisabled={renameValue.trim().length === 0}
             onCancel={() => {
               setRenameTargetChat(null);
               setRenameValue('');
             }}
-            onSave={() => void handleRenameSubmit()}
+            form="rename-chat-form"
           />
         )}
       >
         <DialogContent>
-          <Input
+          <Form id="rename-chat-form" onSubmit={handleRenameSubmit}>
+          <FormField label={t('sidebar.rename.inputLabel')} required error={renameValue.trim() ? null : t('common:form.missing.enterName')}>
+            <Input
             id="rename-chat-input"
-            label={t('sidebar.rename.inputLabel')}
             value={renameValue}
             onChange={(event) => setRenameValue(event.target.value)}
             placeholder={t('sidebar.rename.inputPlaceholder')}
             autoFocus
             disabled={isRenamingChat}
           />
+          </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
     </Collapsible.Root>

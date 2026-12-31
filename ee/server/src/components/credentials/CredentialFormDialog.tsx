@@ -12,6 +12,8 @@
  * secret or an `otpauth://` URI and is normalized server-side.
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -339,25 +341,23 @@ export function CredentialFormDialog({
       mode={editing ? 'edit' : 'create'}
       isSaving={isSaving}
       onCancel={requestClose}
-      onSave={handleSubmit}
+      form="credential-form-fields"
     />
   );
 
   const body = (
-        <div className="space-y-field">
-          <div className="space-y-label">
-            <Label htmlFor="credential-form-name">{t('credentials.form.name')}</Label>
+        <Form id="credential-form-fields" onSubmit={handleSubmit} error={error}>
+          <FormField label={t('credentials.form.name')} required error={!name.trim() ? t('credentials.form.nameRequired') : null}>
             <Input
               id="credential-form-name"
               placeholder={t('credentials.form.namePlaceholder')}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </div>
+          </FormField>
 
           {!defaultClientId && (
-            <div className="space-y-label">
-              <Label htmlFor="credential-form-client">{t('credentials.form.client')}</Label>
+            <FormField label={t('credentials.form.client')} required error={!clientId ? t('credentials.form.clientRequired') : null}>
               <ClientPicker
                 id="credential-form-client"
                 searchClients={searchClientsForPicker}
@@ -365,21 +365,20 @@ export function CredentialFormDialog({
                 onSelect={(id) => setClientId(id ?? '')}
                 placeholder={t('credentials.form.selectClient')}
               />
-            </div>
+            </FormField>
           )}
 
-          <div className="space-y-label">
-            <Label htmlFor="credential-form-username">{t('credentials.form.username')}</Label>
+          <FormField label={t('credentials.form.username')}>
             <Input
               id="credential-form-username"
               placeholder={t('credentials.form.usernamePlaceholder')}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
-          </div>
+          </FormField>
 
           <div className="space-y-1">
-            <Label htmlFor="credential-form-password">{t('credentials.form.password')}</Label>
+            <FormField label={t('credentials.form.password')}>
             <div className="flex items-center gap-toolbar">
               <Input
                 id="credential-form-password"
@@ -405,12 +404,10 @@ export function CredentialFormDialog({
                 {t('credentials.form.passwordGenerate')}
               </Button>
             </div>
+            </FormField>
             {generatorOpen && (
               <div id="credential-form-generator" className="mt-head space-y-field rounded border p-tile">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="credential-form-generator-length">
-                    {t('credentials.form.passwordGeneratorLength')}
-                  </Label>
+                <FormField label={t('credentials.form.passwordGeneratorLength')}>
                   <NumericInput
                     id="credential-form-generator-length"
                     className="w-20"
@@ -420,7 +417,7 @@ export function CredentialFormDialog({
                     value={genLength}
                     onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
                   />
-                </div>
+                </FormField>
                 {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (
                   <SwitchWithLabel key={key} label={t(`credentials.form.gen${key[0].toUpperCase()}${key.slice(1)}`)} checked={genSets[key]} onCheckedChange={(checked) => setGenSets((sets) => ({ ...sets, [key]: checked }))} />
                 ))}
@@ -440,40 +437,37 @@ export function CredentialFormDialog({
           </div>
 
           <div className="space-y-label">
-            <Label htmlFor="credential-form-otp">{t('credentials.form.otpSecret')}</Label>
-            <Input
+            <FormField label={t('credentials.form.otpSecret')} help={t('credentials.form.otpSecretHelp')} error={otpError ? t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`) : null}>
+              <Input
               id="credential-form-otp"
               placeholder={t('credentials.form.otpSecretPlaceholder')}
               value={otpSecret}
               onChange={(event) => { setOtpSecret(event.target.value); setOtpCleared(false); }}
             />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpLeadIn')}</p>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSecretHelp')}</p>
-            {otpError && <p id="credential-form-otp-error" className="text-xs text-[rgb(var(--badge-error-text))]">{t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`)}</p>}
+            </FormField>
+
             {otpPreview && <div className="pt-2"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
             {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
           </div>
 
-          <div className="space-y-label">
-            <Label htmlFor="credential-form-url">{t('credentials.form.url')}</Label>
+          <FormField label={t('credentials.form.url')}>
             <Input
               id="credential-form-url"
               placeholder={t('credentials.form.urlPlaceholder')}
               value={url}
               onChange={(event) => setUrl(event.target.value)}
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor="credential-form-description">{t('credentials.form.description')}</Label>
+          <FormField label={t('credentials.form.description')}>
             <TextArea
               id="credential-form-description"
               placeholder={t('credentials.form.descriptionPlaceholder')}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
-          </div>
+          </FormField>
 
           {!editing && (
             <div className="space-y-label">
@@ -533,13 +527,8 @@ export function CredentialFormDialog({
             )
           )}
 
-          {error && (
-            <Alert id="credential-form-error" variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
           {copied && <span id="credential-form-password-copied" className="sr-only">{t('credentials.form.passwordCopied')}</span>}
-        </div>
+        </Form>
   );
 
   // Swap-in-place variant: the hosting view provides the heading/back
@@ -562,7 +551,6 @@ export function CredentialFormDialog({
       isOpen={isOpen}
       onClose={requestClose}
       title={editing ? t('credentials.form.editTitle') : t('credentials.form.title')}
-      className="max-w-lg"
       footer={actions}
     >
       {body}

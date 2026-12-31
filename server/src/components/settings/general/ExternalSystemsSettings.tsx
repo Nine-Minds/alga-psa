@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -7,7 +9,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -269,26 +270,20 @@ const ExternalSystemsSettings: React.FC = () => {
             ? t('ticketing.externalSystems.dialog.editTitle')
             : t('ticketing.externalSystems.dialog.addTitle')
         }
-        className="max-w-md"
         footer={dialogFooter}
       >
         <DialogContent>
-          <form
-            id="external-system-form"
-            className="space-y-field"
-            onSubmit={(event) => {
+          <Form id="external-system-form" onSubmit={(event) => {
               event.preventDefault();
               void handleSave();
-            }}
-          >
+            }}>
             {dialogError ? (
               <Alert variant="destructive">
                 <AlertDescription>{dialogError}</AlertDescription>
               </Alert>
             ) : null}
 
-            <div className="space-y-label">
-              <Label htmlFor="external-system-key">{t('ticketing.externalSystems.fields.key')}</Label>
+            <FormField label={t('ticketing.externalSystems.fields.key')} help={t('ticketing.externalSystems.fields.keyHint')}>
               <Input
                 id="external-system-key"
                 value={form.key}
@@ -296,35 +291,25 @@ const ExternalSystemsSettings: React.FC = () => {
                 disabled={editingKey !== null}
                 placeholder="custom:vendor"
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))]">
-                {t('ticketing.externalSystems.fields.keyHint')}
-              </p>
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="external-system-label">{t('ticketing.externalSystems.fields.label')}</Label>
+            <FormField label={t('ticketing.externalSystems.fields.label')}>
               <Input
                 id="external-system-label"
                 value={form.label}
                 onChange={(event) => setForm((prev) => ({ ...prev, label: event.target.value }))}
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="external-system-url-template">
-                {t('ticketing.externalSystems.fields.urlTemplate')}
-              </Label>
+            <FormField label={t('ticketing.externalSystems.fields.urlTemplate')} help={t('ticketing.externalSystems.fields.urlTemplateHint')}>
               <Input
                 id="external-system-url-template"
                 value={form.urlTemplate}
                 onChange={(event) => setForm((prev) => ({ ...prev, urlTemplate: event.target.value }))}
                 placeholder="https://vendor.example/cases/{external_id}"
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))]">
-                {t('ticketing.externalSystems.fields.urlTemplateHint')}
-              </p>
-            </div>
-          </form>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 

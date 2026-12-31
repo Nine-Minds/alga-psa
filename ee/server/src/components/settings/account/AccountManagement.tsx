@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useEffect, useRef } from 'react';
 import { Card, CardTitle } from '@alga-psa/ui/components/Card';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
@@ -1696,8 +1698,23 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setIapAutoRenewExpiresAt(null);
         }}
         title={t('iapAutoRenewDialog.title')}
+        footer={
+          <FormActions
+            id="account-management-2"
+            form="account-management-2-form"
+            mode="create"
+            cancelId="iap-autorenew-cancel-btn"
+            saveId="iap-autorenew-continue-btn"
+            saveLabel={startingIapUpgrade ? t('iapAutoRenewDialog.checking') : t('iapAutoRenewDialog.continueButton')}
+            onCancel={() => {
+                setShowIapAutoRenewModal(false);
+                setIapAutoRenewExpiresAt(null);
+              }}
+            saveDisabled={startingIapUpgrade}
+          />
+        }
       >
-        <div className="space-y-block">
+        <Form id="account-management-2-form" onSubmit={() => void (handleRetryIapUpgradeAfterAutoRenewOff)()}>
           <p className="text-sm">
             {t('iapAutoRenewDialog.body', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
@@ -1714,26 +1731,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           <p className="text-sm text-muted-foreground">
             {t('iapAutoRenewDialog.reassurance', { tier: TIER_LABELS[iapUpgradeTargetTier] })}
           </p>
-          <DialogFooter>
-            <Button
-              id="iap-autorenew-cancel-btn"
-              variant="outline"
-              onClick={() => {
-                setShowIapAutoRenewModal(false);
-                setIapAutoRenewExpiresAt(null);
-              }}
-            >
-              {t('iapAutoRenewDialog.notNow')}
-            </Button>
-            <Button
-              id="iap-autorenew-continue-btn"
-              onClick={handleRetryIapUpgradeAfterAutoRenewOff}
-              disabled={startingIapUpgrade}
-            >
-              {startingIapUpgrade ? t('iapAutoRenewDialog.checking') : t('iapAutoRenewDialog.continueButton')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
 
       {/* Apple IAP: embedded Stripe checkout for the transition sub */}

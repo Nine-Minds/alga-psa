@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -310,7 +311,6 @@ export function MicrosoftEmailSetupDialog({
       isOpen={isOpen}
       onClose={close}
       title={t('integrations.microsoft.emailSetup.title', { defaultValue: 'Set up Microsoft' })}
-      className="max-w-2xl"
       footer={footer}
     >
       <DialogContent>
@@ -396,35 +396,29 @@ export function MicrosoftEmailSetupDialog({
             </div>
           ) : step === 'platform' || step === 'automated' ? (
             <div className="space-y-field">
-              <div className="space-y-label">
-                <Label htmlFor="microsoft-email-setup-display-name-input">{t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}</Label>
+              <FormField label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}>
                 <Input id="microsoft-email-setup-display-name-input" aria-label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-              </div>
+              </FormField>
               {step === 'platform' && (
-                <div className="space-y-label">
-                  <Label htmlFor="microsoft-email-setup-tenant-input">{t('integrations.microsoft.emailSetup.fields.microsoftTenant', { defaultValue: 'Microsoft tenant ID or verified domain' })}</Label>
+                <FormField label={t('integrations.microsoft.emailSetup.fields.microsoftTenant', { defaultValue: 'Microsoft tenant ID or verified domain' })}>
                   <Input id="microsoft-email-setup-tenant-input" aria-label={t('integrations.microsoft.emailSetup.fields.microsoftTenant', { defaultValue: 'Microsoft tenant ID or verified domain' })} value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-                </div>
+                </FormField>
               )}
             </div>
           ) : step === 'manual' ? (
             <div className="grid gap-field md:grid-cols-2">
-              <div className="space-y-label md:col-span-2">
-                <Label htmlFor="microsoft-email-manual-display-name-input">{t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}</Label>
+              <FormField label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })}>
                 <Input id="microsoft-email-manual-display-name-input" aria-label={t('integrations.microsoft.emailSetup.fields.displayName', { defaultValue: 'Profile display name' })} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-              </div>
-              <div className="space-y-label">
-                <Label htmlFor="microsoft-email-manual-client-id-input">{t('integrations.microsoft.emailSetup.fields.clientId', { defaultValue: 'Client ID' })}</Label>
+              </FormField>
+              <FormField label={t('integrations.microsoft.emailSetup.fields.clientId', { defaultValue: 'Client ID' })}>
                 <Input id="microsoft-email-manual-client-id-input" aria-label={t('integrations.microsoft.emailSetup.fields.clientId', { defaultValue: 'Client ID' })} value={clientId} onChange={(event) => setClientId(event.target.value)} />
-              </div>
-              <div className="space-y-label">
-                <Label htmlFor="microsoft-email-manual-tenant-id-input">{t('integrations.microsoft.emailSetup.fields.tenantId', { defaultValue: 'Microsoft tenant ID' })}</Label>
+              </FormField>
+              <FormField label={t('integrations.microsoft.emailSetup.fields.tenantId', { defaultValue: 'Microsoft tenant ID' })}>
                 <Input id="microsoft-email-manual-tenant-id-input" aria-label={t('integrations.microsoft.emailSetup.fields.tenantId', { defaultValue: 'Microsoft tenant ID' })} value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
-              </div>
-              <div className="space-y-label md:col-span-2">
-                <Label htmlFor="microsoft-email-manual-client-secret-input">{t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })}</Label>
+              </FormField>
+              <FormField label={t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })}>
                 <Input id="microsoft-email-manual-client-secret-input" aria-label={t('integrations.microsoft.emailSetup.fields.clientSecret', { defaultValue: 'Client secret' })} type="password" value={clientSecret} onChange={(event) => setClientSecret(event.target.value)} />
-              </div>
+              </FormField>
               <div className="space-y-field md:col-span-2">
                 <p className="text-xs text-muted-foreground">
                   {t('integrations.microsoft.emailSetup.fields.redirectUrisHelp', {

@@ -44,7 +44,7 @@ function Conversation(props: RequesterTaskConversationProps) {
   const identity = `${client.sessionId}:${client.tenant}:${client.userId}:${props.projectId}:${props.taskId}`;
   return <>
     <Button id={`requester-task-${props.taskId}-conversation`} size="sm" variant="ghost" onClick={() => setOpen(true)}>{t('coManaged.conversation.title', { defaultValue: 'Conversation' })}</Button>
-    <Dialog id={`requester-task-${props.taskId}-dialog`} isOpen={open} onClose={() => setOpen(false)} title={t('coManaged.conversation.title', { defaultValue: 'Conversation' })} className="max-w-2xl">
+    <Dialog id={`requester-task-${props.taskId}-dialog`} isOpen={open} onClose={() => setOpen(false)} title={t('coManaged.conversation.title', { defaultValue: 'Conversation' })}>
       {open && <Messages key={identity} {...props} tenant={client.tenant} userId={client.userId} />}
     </Dialog>
   </>;

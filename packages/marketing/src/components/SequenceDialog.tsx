@@ -1,8 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
@@ -123,26 +126,37 @@ export function SequenceDialog({
           ? t('marketing.sequences.dialog.editTitle', 'Edit sequence')
           : t('marketing.sequences.dialog.createTitle', 'New sequence')
       }
-      className="max-w-2xl"
+      footer={
+        <FormActions
+          id="sequence-dialog"
+          form="sequence-dialog-form"
+          mode={sequence ? 'edit' : 'create'}
+          cancelId="marketing-sequence-cancel"
+          saveId="marketing-sequence-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="sequence-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.sequences.dialog.name', 'Name')} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <Input
           id="marketing-sequence-name"
-          label={t('marketing.sequences.dialog.name', 'Name')}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          required
         />
-        <TextArea
+        </FormField>
+        <FormField label={t('marketing.sequences.dialog.description', 'Description (optional)')}>
+          <TextArea
           id="marketing-sequence-description"
-          label={t('marketing.sequences.dialog.description', 'Description (optional)')}
           value={description}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
           rows={2}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.sequences.dialog.status', 'Status')}>
+          <CustomSelect
           id="marketing-sequence-status"
-          label={t('marketing.sequences.dialog.status', 'Status')}
           options={STATUSES.map((value) => ({
             value,
             label: t(`marketing.sequences.status.${value}`, value),
@@ -150,15 +164,17 @@ export function SequenceDialog({
           value={status}
           onValueChange={(value: string) => setStatus(value as MarketingSequenceStatus)}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.sequences.dialog.campaign', 'Campaign (optional)')}>
+          <CustomSelect
           id="marketing-sequence-campaign"
-          label={t('marketing.sequences.dialog.campaign', 'Campaign (optional)')}
           options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
           value={campaignId}
           onValueChange={setCampaignId}
           placeholder={t('marketing.sequences.dialog.noCampaign', 'None')}
           allowClear
         />
+        </FormField>
 
         <div>
           <div className="mb-head text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -174,15 +190,17 @@ export function SequenceDialog({
                   <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-500))] text-[10px] font-semibold text-white">
                     {index + 1}
                   </span>
-                  <Input
-                    id={`marketing-sequence-step-${index}-subject`}
-                    placeholder={t('marketing.sequences.dialog.subjectPlaceholder', 'Subject')}
-                    value={step.subject}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      updateStep(index, { subject: e.target.value })
-                    }
-                    containerClassName="flex-1"
-                  />
+                  <FormField label={t('marketing.sequences.dialog.subjectPlaceholder', 'Subject')} required error={!step.subject.trim() ? t('common:form.missing.enterValue') : null}>
+                    <Input
+                      id={`marketing-sequence-step-${index}-subject`}
+                      placeholder={t('marketing.sequences.dialog.subjectPlaceholder', 'Subject')}
+                      value={step.subject}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        updateStep(index, { subject: e.target.value })
+                      }
+                      containerClassName="flex-1"
+                    />
+                  </FormField>
                   <Button
                     id={`marketing-sequence-step-${index}-remove`}
                     type="button"
@@ -247,28 +265,7 @@ export function SequenceDialog({
           />
         </div>
 
-        <DialogFooter>
-          <Button
-            id="marketing-sequence-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-sequence-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {sequence ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

@@ -1,11 +1,11 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -205,12 +205,11 @@ export function EntraMappingUnmapDialog({
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id="entra-mapping-unmap-dialog"
       isOpen={isOpen}
       onClose={onClose}
       title={t('integrations.entra.sharedDirectory.unmap.title', { client: clientDisplay })}
-      className="max-w-xl"
       footer={footer}
     >
       <DialogContent>
@@ -294,12 +293,10 @@ export function EntraMappingUnmapDialog({
                   ) : null}
                 </ul>
 
-                <div className="space-y-label">
-                  <Label>{t('integrations.entra.sharedDirectory.unmap.chooseStrategy')}</Label>
+                <FormField label={t('integrations.entra.sharedDirectory.unmap.chooseStrategy')}>
                   <RadioGroup
                     id="entra-unmap-strategy"
                     name="entra-unmap-strategy"
-                    label={t('integrations.entra.sharedDirectory.unmap.chooseStrategy')}
                     value={strategy ?? undefined}
                     onChange={(next) => setStrategy(next as EntraUnmapLinkReconciliation)}
                     disabled={hasPendingLinks || submitting}
@@ -322,7 +319,7 @@ export function EntraMappingUnmapDialog({
                       },
                     ]}
                   />
-                </div>
+                </FormField>
               </div>
             )
           ) : null}

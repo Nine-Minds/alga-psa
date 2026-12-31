@@ -1,3 +1,5 @@
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Action } from '@alga-psa/workflows/forms/actionHandlerRegistry';
@@ -95,33 +97,27 @@ export function ActionButton({
           onClose={handleDialogClose}
           id={`confirm-${action.id}`}
           title={t('actionButton.confirmTitle', { defaultValue: 'Confirm action' })}
+          footer={
+            <FormActions
+              id="action-button"
+              form="action-button-form"
+              mode="create"
+              cancelId={`cancel-confirm-${action.id}`}
+              saveId={`confirm-action-${action.id}`}
+              saveLabel={isProcessing
+                  ? t('actionButton.processing', { defaultValue: 'Processing...' })
+                  : t('actionButton.confirm', { defaultValue: 'Confirm' })}
+              onCancel={handleDialogClose}
+              isSaving={isProcessing}
+            />
+          }
         >
           <DialogContent>
+            <Form id="action-button-form" onSubmit={() => void (executeAction)()}>
             <div>
               {action.confirmationMessage}
             </div>
-            <DialogFooter>
-              <Button
-                id={`cancel-confirm-${action.id}`}
-                type="button"
-                variant="secondary"
-                onClick={handleDialogClose}
-                disabled={isProcessing}
-              >
-                {t('actionButton.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              <Button
-                id={`confirm-action-${action.id}`}
-                type="button"
-                variant="default"
-                onClick={executeAction}
-                disabled={isProcessing}
-              >
-                {isProcessing
-                  ? t('actionButton.processing', { defaultValue: 'Processing...' })
-                  : t('actionButton.confirm', { defaultValue: 'Confirm' })}
-              </Button>
-            </DialogFooter>
+            </Form>
           </DialogContent>
         </Dialog>
       )}

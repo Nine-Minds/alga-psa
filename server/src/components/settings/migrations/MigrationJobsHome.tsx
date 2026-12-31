@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -790,11 +791,12 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         )}
         {/* Hidden, not removed: a file input that is made again no longer names the chosen file. */}
         <div className={isMapping ? 'hidden' : 'space-y-field'}>
-          <Label htmlFor="amp-import-source">{t('importExport.migration.mspManager.source')}</Label>
-          <CustomSelect id="amp-import-source" value={source} disabled={formDisabled} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
+          <FormField label={t('importExport.migration.mspManager.source')}>
+            <CustomSelect id="amp-import-source" value={source} disabled={formDisabled} onValueChange={(value) => { resetUploadState(); setSource(value as MigrationSourceType); }} options={MIGRATION_SOURCE_PICKER.map((entry) => ({
             value: entry.sourceType,
             label: migrationSourceTypeLabel(entry.sourceType, t),
           }))} />
+          </FormField>
           {source === 'snipeit' ? (
             <div className="space-y-field">
               <p className="text-sm">
@@ -802,10 +804,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                   defaultValue: 'Connect to Snipe-IT via read-only API to pull companies, locations, users, categories, manufacturers, models, status labels, suppliers, hardware with custom fields, open checkouts, checkout activity history, licenses with seats, accessories, consumables, and components — or upload JSON files saved with alga-migrate snipeit pull.',
                 })}
               </p>
-              <div className="space-y-label">
-                <Label htmlFor="amp-snipeit-mode">
-                  {t('importExport.migration.snipeIt.modeLabel', { defaultValue: 'Import method' })}
-                </Label>
+              <FormField label={t('importExport.migration.snipeIt.modeLabel', { defaultValue: 'Import method' })}>
                 <CustomSelect
                   id="amp-snipeit-mode"
                   value={snipeItMode}
@@ -819,13 +818,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                     { value: 'files', label: t('importExport.migration.snipeIt.modeFiles', { defaultValue: 'Upload pulled Snipe-IT JSON files' }) },
                   ]}
                 />
-              </div>
+              </FormField>
               {snipeItMode === 'api' && (
                 <>
-                  <div className="space-y-label">
-                    <Label htmlFor="amp-snipeit-base-url">
-                      {t('importExport.migration.snipeIt.baseUrlLabel', { defaultValue: 'Snipe-IT base URL' })}
-                    </Label>
+                  <FormField label={t('importExport.migration.snipeIt.baseUrlLabel', { defaultValue: 'Snipe-IT base URL' })}>
                     <Input
                       id="amp-snipeit-base-url"
                       type="url"
@@ -837,11 +833,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                         setUploadError(null);
                       }}
                     />
-                  </div>
-                  <div className="space-y-label">
-                    <Label htmlFor="amp-snipeit-api-token">
-                      {t('importExport.migration.snipeIt.apiTokenLabel', { defaultValue: 'API token' })}
-                    </Label>
+                  </FormField>
+                  <FormField label={t('importExport.migration.snipeIt.apiTokenLabel', { defaultValue: 'API token' })} help={t('importExport.migration.snipeIt.tokenSecurityHint', {
+                        defaultValue: 'Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.',
+                      })}>
                     <Input
                       id="amp-snipeit-api-token"
                       type="password"
@@ -853,24 +848,15 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                         setUploadError(null);
                       }}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      {t('importExport.migration.snipeIt.tokenSecurityHint', {
-                        defaultValue: 'Used once for read-only GET requests during this pull. Never stored, logged, or included in the migration package.',
-                      })}
-                    </p>
-                  </div>
+                  </FormField>
                 </>
               )}
-              <div className="space-y-label">
-                <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
+              <FormField label={t('importExport.migration.mspManager.accountLabel')} help={t('importExport.migration.snipeIt.accountHelp', {
+                    defaultValue: 'Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.',
+                  })}>
                 <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading}
                   onChange={(event) => setSourceAccount(event.target.value)} />
-                <p className="text-xs text-muted-foreground">
-                  {t('importExport.migration.snipeIt.accountHelp', {
-                    defaultValue: 'Keep the same key on re-imports from this Snipe-IT instance so matched assets keep their source identity.',
-                  })}
-                </p>
-              </div>
+              </FormField>
               <p className="text-xs text-muted-foreground">
                 {t('importExport.migration.snipeIt.omissions', {
                   defaultValue: 'Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.',
@@ -879,10 +865,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             </div>
           ) : sourceUpload && (
             <>
-              <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
-              <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}
+              <FormField label={t('importExport.migration.mspManager.accountLabel')} help={t(sourceUpload.accountHelp)}>
+                <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}
                 onChange={(event) => setSourceAccount(event.target.value)} />
-              <p className="text-xs text-muted-foreground">{t(sourceUpload.accountHelp)}</p>
+              </FormField>
             </>
           )}
 
@@ -906,10 +892,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                   })}
                 </p>
                 {savedForSource.length > 0 && (
-                  <div className="space-y-label">
-                    <Label htmlFor="amp-pull-saved-connection">
-                      {t('importExport.migration.pull.connect.savedLabel', { defaultValue: 'Use a saved connection' })}
-                    </Label>
+                  <FormField label={t('importExport.migration.pull.connect.savedLabel', { defaultValue: 'Use a saved connection' })}>
                     <CustomSelect
                       id="amp-pull-saved-connection"
                       value={connectionId}
@@ -923,14 +906,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                         })),
                       ]}
                     />
-                  </div>
+                  </FormField>
                 )}
                 {connectionId === '' && (
                   <>
-                    <div className="space-y-label">
-                      <Label htmlFor="amp-pull-connection-name">
-                        {t('importExport.migration.pull.connect.nameLabel', { defaultValue: 'Name for this connection' })}
-                      </Label>
+                    <FormField label={t('importExport.migration.pull.connect.nameLabel', { defaultValue: 'Name for this connection' })} help={t('importExport.migration.pull.connect.nameHelp', { defaultValue: 'Shown in your list of saved connections.' })}>
                       <Input
                         id="amp-pull-connection-name"
                         value={connectionName}
@@ -938,10 +918,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                         disabled={isConnecting}
                         onChange={(event) => setConnectionName(event.target.value)}
                       />
-                      <p className="text-xs text-muted-foreground">
-                        {t('importExport.migration.pull.connect.nameHelp', { defaultValue: 'Shown in your list of saved connections.' })}
-                      </p>
-                    </div>
+                    </FormField>
                     <MigrationConnectForm
                       source={pullSource}
                       capabilities={capabilities ?? { sources: [], outboundAddresses: [], allowPrivateAddresses: false }}

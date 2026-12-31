@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   Dialog,
@@ -281,27 +283,19 @@ export function MicrosoftProfileFormDialog({
       onClose={() => onOpenChange(false)}
       title={dialogTitle}
       footer={
-        <div className="flex items-center justify-end gap-toolbar">
-          <Button
-            id="microsoft-profile-cancel"
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
-            {t('integrations.microsoft.settings.dialog.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="microsoft-profile-save" type="button" onClick={() => void handleSave()} disabled={saving}>
-            {saving
-              ? t('common:actions.saving')
-              : mode === 'create'
-                ? t('integrations.microsoft.settings.dialog.createProfile', { defaultValue: 'Create app registration' })
-                : t('common:actions.saveChanges')}
-          </Button>
-        </div>
+        <FormActions
+          id="microsoft-profile-form-dialog"
+          form="microsoft-profile-form-dialog-form"
+          mode={mode !== 'create' ? 'edit' : 'create'}
+          cancelId="microsoft-profile-cancel"
+          saveId="microsoft-profile-save"
+          onCancel={() => onOpenChange(false)}
+          isSaving={saving}
+        />
       }
     >
       <DialogContent className="sm:max-w-2xl">
+        <Form id="microsoft-profile-form-dialog-form" onSubmit={() => void handleSave()}>
         <DialogHeader>
           <DialogDescription>
             {mode === 'create'
@@ -322,18 +316,16 @@ export function MicrosoftProfileFormDialog({
         )}
 
         <div className="grid gap-field md:grid-cols-2">
-          <div className="space-y-label md:col-span-2">
-            <Label htmlFor="microsoft-profile-display-name">{t('integrations.microsoft.settings.dialog.displayName', { defaultValue: 'Display name' })}</Label>
+          <FormField label={t('integrations.microsoft.settings.dialog.displayName', { defaultValue: 'Display name' })}>
             <Input
               id="microsoft-profile-display-name"
               value={formState.displayName}
               onChange={(event) => setFormValue('displayName', event.target.value)}
               placeholder={t('integrations.microsoft.settings.dialog.displayNamePlaceholder', { defaultValue: 'Acme production app' })}
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor="microsoft-profile-client-id">{t('integrations.microsoft.settings.dialog.clientId', { defaultValue: 'Client ID' })}</Label>
+          <FormField label={t('integrations.microsoft.settings.dialog.clientId', { defaultValue: 'Client ID' })}>
             <Input
               id="microsoft-profile-client-id"
               name="microsoft-app-client-id"
@@ -344,10 +336,9 @@ export function MicrosoftProfileFormDialog({
               onChange={(event) => setFormValue('clientId', event.target.value)}
               placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
             />
-          </div>
+          </FormField>
 
-          <div className="space-y-label">
-            <Label htmlFor="microsoft-profile-tenant-id">{t('integrations.microsoft.settings.dialog.tenantId', { defaultValue: 'Microsoft tenant ID' })}</Label>
+          <FormField label={t('integrations.microsoft.settings.dialog.tenantId', { defaultValue: 'Microsoft tenant ID' })}>
             <Input
               id="microsoft-profile-tenant-id"
               name="microsoft-app-tenant-id"
@@ -358,11 +349,11 @@ export function MicrosoftProfileFormDialog({
               onChange={(event) => setFormValue('tenantId', event.target.value)}
               placeholder="common"
             />
-          </div>
+          </FormField>
 
           <div className="space-y-label md:col-span-2">
-            <Label htmlFor="microsoft-profile-client-secret">{t('integrations.microsoft.settings.dialog.clientSecret', { defaultValue: 'Client secret' })}</Label>
-            <Input
+            <FormField label={t('integrations.microsoft.settings.dialog.clientSecret', { defaultValue: 'Client secret' })}>
+              <Input
               id="microsoft-profile-client-secret"
               name="microsoft-app-client-secret"
               autoComplete="new-password"
@@ -377,6 +368,7 @@ export function MicrosoftProfileFormDialog({
                   : t('integrations.microsoft.settings.dialog.clientSecretPlaceholder', { defaultValue: 'Enter client secret' })
               }
             />
+            </FormField>
             {mode === 'edit' && currentSecretMasked && (
               <p className="text-xs text-muted-foreground">
                 {t('integrations.microsoft.settings.dialog.storedSecretHint', { defaultValue: 'Stored secret: {{secret}}. Leave this field empty to keep it unchanged.', secret: currentSecretMasked })}
@@ -386,12 +378,13 @@ export function MicrosoftProfileFormDialog({
 
           {mode === 'create' && (
             <div className="rounded-lg border bg-muted/10 p-tile md:col-span-2">
-              <Switch
+              <FormField layout="inline" label={t('integrations.microsoft.settings.dialog.setDefault', { defaultValue: 'Set this as the default Microsoft app' })}>
+                <Switch
                 id="microsoft-profile-set-default"
                 checked={formState.setAsDefault}
                 onCheckedChange={(checked) => setFormValue('setAsDefault', checked)}
-                label={t('integrations.microsoft.settings.dialog.setDefault', { defaultValue: 'Set this as the default Microsoft app' })}
               />
+              </FormField>
               <p className="mt-help text-xs text-muted-foreground">
                 {t('integrations.microsoft.settings.dialog.setDefaultHelp', { defaultValue: 'Some setup flows still need a default app. Service choices above decide which app each service uses.' })}
               </p>
@@ -408,12 +401,13 @@ export function MicrosoftProfileFormDialog({
             <div className="grid gap-field sm:grid-cols-2">
               {capabilityDescriptors.map((capability) => (
                 <div key={capability.consumerType} className="rounded-lg border bg-muted/10 p-tile">
-                  <Checkbox
+                  <FormField layout="inline" label={capability.consumerLabel}>
+                    <Checkbox
                     id={`microsoft-profile-capability-${capability.consumerType}`}
                     checked={formState.capabilities.includes(capability.consumerType)}
                     onChange={(event) => toggleCapability(capability.consumerType, event.currentTarget.checked)}
-                    label={capability.consumerLabel}
                   />
+                  </FormField>
                   <p className="mt-help text-xs text-muted-foreground">{capability.description}</p>
                 </div>
               ))}
@@ -427,6 +421,7 @@ export function MicrosoftProfileFormDialog({
           </Alert>
         )}
 
+        </Form>
       </DialogContent>
     </Dialog>
   );

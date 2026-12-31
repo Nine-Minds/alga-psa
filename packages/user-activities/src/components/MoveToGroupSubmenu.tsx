@@ -1,5 +1,8 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Activity } from '@alga-psa/types';
@@ -12,8 +15,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useOptionalMyActivityGroups } from './MyActivityGroupsProvider';
@@ -133,44 +135,37 @@ export function MoveToNewGroupDialog({ activity, isOpen, onClose, onActionComple
   };
 
   return (
-    <Dialog
+    <Dialog width="small"
       id={`move-to-new-group-dialog-${activity.type}-${activity.id}`}
       isOpen={isOpen}
       onClose={close}
       title={t('actionMenu.newGroupTitle', { defaultValue: 'New group' })}
-    >
-      <DialogContent>
-        <Input
-          id={`move-to-new-group-name-${activity.type}-${activity.id}`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); void submit(); }
-          }}
-          placeholder={t('myGroup.newGroupPlaceholder', { defaultValue: 'Group name' })}
-          autoFocus
-          disabled={busy}
+      footer={
+        <FormActions
+          id="move-to-group-submenu"
+          form="move-to-group-submenu-form"
+          mode="create"
+          cancelId={`move-to-new-group-cancel-${activity.type}-${activity.id}`}
+          saveId={`move-to-new-group-create-${activity.type}-${activity.id}`}
+          onCancel={close}
+          isSaving={busy}
         />
+      }
+    >
+      <Form id="move-to-group-submenu-form" onSubmit={() => void submit()}>
+      <DialogContent>
+        <FormField label={t('myGroup.newGroupPlaceholder', { defaultValue: 'Group name' })} required error={name.trim() ? null : t('common:form.missing.enterName')}>
+          <Input
+            id={`move-to-new-group-name-${activity.type}-${activity.id}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('myGroup.newGroupPlaceholder', { defaultValue: 'Group name' })}
+            autoFocus
+            disabled={busy}
+          />
+        </FormField>
       </DialogContent>
-      <DialogFooter>
-        <Button
-          id={`move-to-new-group-cancel-${activity.type}-${activity.id}`}
-          type="button"
-          variant="ghost"
-          onClick={close}
-          disabled={busy}
-        >
-          {t('myGroup.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button
-          id={`move-to-new-group-create-${activity.type}-${activity.id}`}
-          type="button"
-          onClick={() => void submit()}
-          disabled={busy || name.trim().length === 0}
-        >
-          {t('myGroup.create', { defaultValue: 'Create' })}
-        </Button>
-      </DialogFooter>
+      </Form>
     </Dialog>
   );
 }

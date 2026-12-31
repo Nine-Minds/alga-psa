@@ -1,5 +1,8 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles, Users } from 'lucide-react';
@@ -1969,40 +1972,29 @@ export default function PolicyManagement() {
         isOpen={isCreateDialogOpen}
         onClose={() => setIsCreateDialogOpen(false)}
         title={t('policyManagement.createDialog.title')}
-        className="max-w-lg"
         footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="authorization-bundle-create-cancel"
-              variant="outline"
-              onClick={() => setIsCreateDialogOpen(false)}
-              disabled={creatingBundle}
-            >
-              {t('policyManagement.createDialog.cancel')}
-            </Button>
-            <Button
-              id="authorization-bundle-create-confirm"
-              onClick={() => void handleCreateBundle()}
-              disabled={creatingBundle}
-            >
-              {creatingBundle ? t('policyManagement.createDialog.creating') : t('policyManagement.createDialog.create')}
-            </Button>
-          </div>
+          <FormActions
+            id="policy-management"
+            form="policy-management-form"
+            mode="create"
+            cancelId="authorization-bundle-create-cancel"
+            saveId="authorization-bundle-create-confirm"
+            onCancel={() => setIsCreateDialogOpen(false)}
+            isSaving={creatingBundle}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
-            <label className="block text-sm">
-              <div className="mb-label text-muted-foreground">{t('policyManagement.createDialog.nameLabel')}</div>
+          <Form id="policy-management-form" onSubmit={() => void handleCreateBundle()}>
+            <FormField label={t('policyManagement.createDialog.nameLabel')} required error={!newBundleName.trim() ? t('policyManagement.errors.bundleNameRequired') : null}>
               <Input
                 id="authorization-bundle-create-name"
                 value={newBundleName}
                 onChange={(event) => setNewBundleName(event.target.value)}
                 placeholder={t('policyManagement.createDialog.namePlaceholder')}
               />
-            </label>
-            <label className="block text-sm">
-              <div className="mb-label text-muted-foreground">{t('policyManagement.createDialog.descriptionLabel')}</div>
+            </FormField>
+            <FormField label={t('policyManagement.createDialog.descriptionLabel')}>
               <TextArea
                 id="authorization-bundle-create-description"
                 value={newBundleDescription}
@@ -2010,8 +2002,8 @@ export default function PolicyManagement() {
                 placeholder={t('policyManagement.createDialog.descriptionPlaceholder')}
                 rows={4}
               />
-            </label>
-          </div>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
     </SettingsSections>

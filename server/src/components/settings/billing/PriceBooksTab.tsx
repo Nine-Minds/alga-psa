@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import toast from 'react-hot-toast';
 import { MoreVertical } from 'lucide-react';
@@ -10,7 +11,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -229,14 +229,12 @@ export default function PriceBooksTab({
         {reactivate && (
           <div className="space-y-field">
             <p className="text-sm text-muted-foreground">{t('priceBooks.reactivate.help', { defaultValue: 'This creates a new price book with the rates of "{{name}}". The original is not changed.', name: reactivate.book.name })}</p>
-            <div>
-              <Label htmlFor="price-book-reactivate-name">{t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}</Label>
+            <FormField label={t('priceBooks.reactivate.name', { defaultValue: 'New price book name' })}>
               <Input id="price-book-reactivate-name" value={reactivate.name} onChange={(event) => setReactivate({ ...reactivate, name: event.target.value })} />
-            </div>
-            <div>
-              <Label htmlFor="price-book-reactivate-date">{t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}</Label>
+            </FormField>
+            <FormField label={t('priceBooks.reactivate.date', { defaultValue: 'Effective date' })}>
               <DatePicker id="price-book-reactivate-date" value={reactivate.date} onChange={(date) => void refreshReactivatePreview(date)} minDate={new Date()} />
-            </div>
+            </FormField>
             {reactivatePending && <p id="price-book-reactivate-preview-pending" className="text-sm text-muted-foreground">{t('priceBooks.reactivate.previewPending', { defaultValue: 'Updating impact preview…' })}</p>}
             {!reactivatePending && !reactivate.preview && <p id="price-book-reactivate-preview-failed" className="text-sm text-destructive">{t('priceBooks.reactivate.previewFailed', { defaultValue: 'Impact preview is unavailable. Change the date to try again.' })}</p>}
             {reactivate.preview && reactivatePreviewKey === `${reactivate.book.price_book_id}|${iso(reactivate.date)}` && (

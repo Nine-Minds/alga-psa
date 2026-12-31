@@ -1,11 +1,13 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Label } from '@alga-psa/ui/components/Label';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -101,9 +103,8 @@ export function StepEditorDialog({
       id="opportunity-step-editor"
       mode={step ? 'edit' : 'create'}
       isSaving={saving}
-      saveDisabled={!valid}
       onCancel={onClose}
-      onSave={submit}
+      form="opportunity-step-form"
       size="sm"
     />
   );
@@ -118,41 +119,36 @@ export function StepEditorDialog({
         : t('opportunities.steps.addTitle', 'Add a step')}
       footer={footer}
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="opportunity-step-form" onSubmit={submit}>
+        <FormField label={t('opportunities.steps.title', 'Step')} required error={String((title) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="opportunity-step-title"
-          label={t('opportunities.steps.title', 'Step')}
           placeholder={t('opportunities.steps.titlePlaceholder', 'e.g. Walk the assessment findings with Dana')}
           value={title}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
           autoFocus={focus === 'title'}
-          required
         />
-        <div className="flex items-center justify-between gap-toolbar">
-          <Label htmlFor="opportunity-step-has-time">
-            {t('opportunities.steps.hasTime', 'Give it a time (shows on the calendar)')}
-          </Label>
+        </FormField>
+        <FormField layout="inline" label={t('opportunities.steps.hasTime', 'Give it a time (shows on the calendar)')}>
           <Switch
             id="opportunity-step-has-time"
             checked={hasTime}
             onCheckedChange={(checked: boolean) => setHasTime(checked)}
           />
-        </div>
+        </FormField>
         {hasTime ? (
-          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
-            <div className="space-y-label">
-              <Label htmlFor="opportunity-step-due-at">{t('opportunities.steps.when', 'When')}</Label>
+          <FormRow>
+            <FormField label={t('opportunities.steps.when', 'When')}>
               <DateTimePicker
                 id="opportunity-step-due-at"
-                label={t('opportunities.steps.when', 'When')}
                 value={due}
                 onChange={(date?: Date) => setDue(date)}
                 clearable
               />
-            </div>
-            <CustomSelect
+            </FormField>
+            <FormField label={t('opportunities.steps.duration', 'Length')}>
+              <CustomSelect
               id="opportunity-step-duration"
-              label={t('opportunities.steps.duration', 'Length')}
               options={DURATIONS.map((minutes) => ({
                 value: String(minutes),
                 label: t('opportunities.steps.minutes', '{{count}} min', { count: minutes }),
@@ -160,23 +156,19 @@ export function StepEditorDialog({
               value={String(duration)}
               onValueChange={(value: string) => setDuration(Number(value))}
             />
-          </div>
+            </FormField>
+          </FormRow>
         ) : (
-          <div className="space-y-label">
-            <Label htmlFor="opportunity-step-due">{t('opportunities.steps.due', 'Due')}</Label>
+          <FormField label={t('opportunities.steps.due', 'Due')}>
             <DatePicker
               id="opportunity-step-due"
-              label={t('opportunities.steps.due', 'Due')}
               value={due}
               onChange={(date?: Date) => setDue(date)}
               clearable
             />
-          </div>
+          </FormField>
         )}
-        <div className="space-y-label">
-          <Label htmlFor="opportunity-step-assignee">
-            {t('opportunities.steps.assignee', 'Assigned to')}
-          </Label>
+        <FormField label={t('opportunities.steps.assignee', 'Assigned to')}>
           <UserPicker
             data-automation-id="opportunity-step-assignee"
             value={assignedTo}
@@ -188,10 +180,10 @@ export function StepEditorDialog({
             placeholder={t('opportunities.steps.unassigned', 'The deal owner')}
             unassignedLabel={t('opportunities.steps.unassigned', 'The deal owner')}
           />
-        </div>
-        <CustomSelect
+        </FormField>
+        <FormField label={t('opportunities.steps.ticket', 'Linked ticket')}>
+          <CustomSelect
           id="opportunity-step-ticket"
-          label={t('opportunities.steps.ticket', 'Linked ticket')}
           options={[
             { value: '', label: t('opportunities.steps.noLink', 'Not linked') },
             ...tickets.map((ticket) => ({ value: ticket.id, label: ticket.label })),
@@ -199,9 +191,10 @@ export function StepEditorDialog({
           value={ticketId}
           onValueChange={setTicketId}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('opportunities.steps.projectTask', 'Linked project task')}>
+          <CustomSelect
           id="opportunity-step-task"
-          label={t('opportunities.steps.projectTask', 'Linked project task')}
           options={[
             { value: '', label: t('opportunities.steps.noLink', 'Not linked') },
             ...projectTasks.map((task) => ({ value: task.id, label: task.label })),
@@ -209,7 +202,8 @@ export function StepEditorDialog({
           value={taskId}
           onValueChange={setTaskId}
         />
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

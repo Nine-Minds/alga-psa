@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConversationDraft } from '@alga-psa/conversations';
 import { ConversationMessageBody } from '@alga-psa/tickets/components/ticket/conversation/ConversationMessageBody';
@@ -219,7 +220,7 @@ function SynthesisDialog({
   }
 
   return (
-    <Dialog id={id} isOpen onClose={close} title={t('synthesis.action')} className="max-w-lg"
+    <Dialog id={id} isOpen onClose={close} title={t('synthesis.action')}
       footer={<FormActions id={id} mode="create" saveId={`${id}-generate`}
         saveLabel={t(confirmation?.draft.payload ? 'synthesis.replaceAndGenerate' : 'synthesis.generate')}
         saveDisabled={!chosen || Boolean(phase) || status === 'unavailable'}
@@ -234,13 +235,14 @@ function SynthesisDialog({
       <DialogContent>
         <div className="space-y-3">
           <DialogDescription className="break-words">{t('synthesis.description', { source: sourceName })}</DialogDescription>
-          <CustomSelect id={`${id}-destination`} value={destination} disabled={Boolean(phase) || status === 'unavailable'}
-            label={t('sharing.destination')} placeholder={t('sharing.chooseDestination')}
+          <FormField label={t('sharing.destination')}>
+            <CustomSelect id={`${id}-destination`} value={destination} disabled={Boolean(phase) || status === 'unavailable'} placeholder={t('sharing.chooseDestination')}
             options={destinations} onValueChange={(value) => {
               setDestination(value);
               setConfirmation(null);
               setStatus(null);
             }} />
+          </FormField>
           {phase && <p role="status">{t(`synthesis.${phase}`)}</p>}
           {status && <Alert variant={status === 'draftSaved' ? 'default' : 'destructive'}>
             <AlertDescription>{t(`synthesis.${status}`)}</AlertDescription>

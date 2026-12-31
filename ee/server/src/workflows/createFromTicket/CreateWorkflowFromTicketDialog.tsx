@@ -1,9 +1,11 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -173,33 +175,20 @@ export default function CreateWorkflowFromTicketDialog({
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={t('createFromTicket.title', { defaultValue: 'Create workflow from ticket' })}
-      className="max-w-lg"
       allowOverflow
       footer={(
-        <div className="flex justify-end gap-toolbar">
-          <Button
-            id="create-workflow-from-ticket-cancel"
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={submitting}
-          >
-            {t('createFromTicket.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id="create-workflow-from-ticket-submit"
-            type="submit"
-            form="create-workflow-from-ticket-form"
-            disabled={submitting}
-          >
-            {submitting
-              ? t('createFromTicket.creating', { defaultValue: 'Creating…' })
-              : t('createFromTicket.submit', { defaultValue: 'Create draft & open designer' })}
-          </Button>
-        </div>
+        <FormActions
+          id="create-workflow-from-ticket-dialog"
+          form="create-workflow-from-ticket-form"
+          mode="create"
+          cancelId="create-workflow-from-ticket-cancel"
+          saveId="create-workflow-from-ticket-submit"
+          onCancel={() => onOpenChange(false)}
+          isSaving={submitting}
+        />
       )}
     >
-      <form id="create-workflow-from-ticket-form" onSubmit={handleSubmit} className="space-y-field">
+      <Form id="create-workflow-from-ticket-form" onSubmit={handleSubmit}>
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('createFromTicket.description', {
             defaultValue:
@@ -214,21 +203,22 @@ export default function CreateWorkflowFromTicketDialog({
           </Alert>
         )}
 
-        <Input
+        <FormField label={t('createFromTicket.nameLabel', { defaultValue: 'Workflow name' })} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <Input
           id="create-workflow-from-ticket-name"
-          label={t('createFromTicket.nameLabel', { defaultValue: 'Workflow name' })}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          required
         />
+        </FormField>
 
-        <CustomSelect
+        <FormField label={t('createFromTicket.triggerLabel', { defaultValue: 'Trigger' })}>
+          <CustomSelect
           id="create-workflow-from-ticket-trigger"
-          label={t('createFromTicket.triggerLabel', { defaultValue: 'Trigger' })}
           options={triggerOptions}
           value={triggerValue}
           onValueChange={setTriggerValue}
         />
+        </FormField>
 
         {triggerValue === TICKET_CREATED_EVENT && (
           <Alert id="create-workflow-from-ticket-recursion-warning" variant="warning">
@@ -250,34 +240,35 @@ export default function CreateWorkflowFromTicketDialog({
               defaultValue: 'Title, description, client, contact, board, category and priority are always included.',
             })}
           </p>
-          <Checkbox
+          <FormField layout="inline" label={t('createFromTicket.includeAssignment', { defaultValue: 'Assignment' })}>
+            <Checkbox
             id="create-workflow-from-ticket-include-assignment"
-            label={t('createFromTicket.includeAssignment', { defaultValue: 'Assignment' })}
             checked={include.assignment}
             onChange={toggle('assignment')}
           />
-          <Checkbox
+          </FormField>
+          <FormField layout="inline" label={t('createFromTicket.includeTags', { defaultValue: 'Tags' })}>
+            <Checkbox
             id="create-workflow-from-ticket-include-tags"
-            label={t('createFromTicket.includeTags', { defaultValue: 'Tags' })}
             checked={include.tags}
             onChange={toggle('tags')}
           />
-          <Checkbox
-            id="create-workflow-from-ticket-include-custom-fields"
-            label={
+          </FormField>
+          <FormField layout="inline" label={
               summary
                 ? t('createFromTicket.includeCustomFieldsCount', {
                     defaultValue: 'Custom fields ({{n}})',
                     n: summary.customFieldCount,
                   })
                 : t('createFromTicket.includeCustomFields', { defaultValue: 'Custom fields' })
-            }
+            }>
+            <Checkbox
+            id="create-workflow-from-ticket-include-custom-fields"
             checked={include.customFields}
             onChange={toggle('customFields')}
           />
-          <Checkbox
-            id="create-workflow-from-ticket-include-checklist"
-            label={
+          </FormField>
+          <FormField layout="inline" label={
               summary
                 ? t('createFromTicket.includeChecklistCount', {
                     defaultValue: 'Checklist ({{total}} items: {{templates}} from templates / {{adHoc}} ad-hoc)',
@@ -286,10 +277,13 @@ export default function CreateWorkflowFromTicketDialog({
                     adHoc: summary.adHocItemCount,
                   })
                 : t('createFromTicket.includeChecklist', { defaultValue: 'Checklist' })
-            }
+            }>
+            <Checkbox
+            id="create-workflow-from-ticket-include-checklist"
             checked={include.checklist}
             onChange={toggle('checklist')}
           />
+          </FormField>
           {summary && summary.templateItemCount > 0 && (
             <p id="create-workflow-from-ticket-checklist-template-note" className="text-sm text-[rgb(var(--color-text-600))]">
               {t('createFromTicket.checklistTemplateNote', {
@@ -299,7 +293,7 @@ export default function CreateWorkflowFromTicketDialog({
             </p>
           )}
         </fieldset>
-      </form>
+      </Form>
     </Dialog>
   );
 }

@@ -1,8 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -145,17 +148,30 @@ export function DeclareStageDialog({
     : t('opportunities.declare.title', 'Move to {{stage}}', { stage: stageLabel });
 
   return (
-    <Dialog id="opportunity-declare-stage-dialog" isOpen={isOpen} onClose={onClose} title={title}>
-      <div className="space-y-field">
-        <TextArea
+    <Dialog id="opportunity-declare-stage-dialog" isOpen={isOpen} onClose={onClose} title={title}  footer={
+        <FormActions
+          id="declare-stage-dialog"
+          form="declare-stage-dialog-form"
+          mode="edit"
+          saveLabel={mode === 'declare' ? t('opportunities.declare.submit', 'Declare') : undefined}
+          cancelId="opportunity-declare-cancel"
+          saveId="opportunity-declare-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
+    >
+      <Form id="declare-stage-dialog-form" onSubmit={() => void (submit)()}>
+        <FormField label={t('opportunities.declare.noteLabel', 'Note')}>
+          <TextArea
           id="opportunity-declare-note"
-          label={t('opportunities.declare.noteLabel', 'Note')}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           placeholder={t('opportunities.declare.notePlaceholder', 'What shows the deal is at this stage?')}
           rows={3}
           disabled={saving}
         />
+        </FormField>
 
         <div className="space-y-2">
           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -181,7 +197,7 @@ export function DeclareStageDialog({
                     id={`opportunity-declare-remove-${keyOf(source)}`}
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 flex-none"
+                    className="w-6 flex-none"
                     label={t('opportunities.declare.removeSource', 'Remove source')}
                     aria-label={t('opportunities.declare.removeSource', 'Remove source')}
                     onClick={() => removeSource(source)}
@@ -210,17 +226,7 @@ export function DeclareStageDialog({
           </p>
         </div>
 
-        <DialogFooter>
-          <Button id="opportunity-declare-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-declare-submit" size="sm" onClick={submit} disabled={saving}>
-            {mode === 'edit'
-              ? t('common:actions.saveChanges')
-              : t('opportunities.declare.submit', 'Declare')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }

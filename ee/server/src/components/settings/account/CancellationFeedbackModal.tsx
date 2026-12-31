@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -105,11 +106,10 @@ export default function CancellationFeedbackModal({
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={handleClose}
       title={t('cancellationModal.title')}
-      className="max-w-xl"
       id="cancellation-feedback-modal"
       footer={footer}
       draggable={false}
@@ -130,9 +130,9 @@ export default function CancellationFeedbackModal({
 
         {/* Reason Category (Optional) */}
         <div>
-          <CustomSelect
+          <FormField label={t('cancellationModal.reasonLabel')}>
+            <CustomSelect
             id="reason-category"
-            label={t('cancellationModal.reasonLabel')}
             options={cancellationReasons}
             value={reasonCategory}
             onValueChange={setReasonCategory}
@@ -140,12 +140,13 @@ export default function CancellationFeedbackModal({
             disabled={loading}
             allowClear
           />
+          </FormField>
         </div>
 
         {/* Feedback Text (Optional) */}
-        <TextArea
+        <FormField label={t('cancellationModal.feedbackLabel')}>
+          <TextArea
           id="feedback-text"
-          label={t('cancellationModal.feedbackLabel')}
           value={reasonText}
           onChange={(e) => setReasonText(e.target.value)}
           placeholder={t('cancellationModal.feedbackPlaceholder')}
@@ -153,6 +154,7 @@ export default function CancellationFeedbackModal({
           rows={4}
           wrapperClassName="mb-0"
         />
+        </FormField>
       </div>
     </Dialog>
   );

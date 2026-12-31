@@ -1,10 +1,12 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useCallback, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { AlertCircle, RotateCcw } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -141,8 +143,22 @@ export function CSVExportLockResetPanel() {
           isOpen={confirmOpen}
           onClose={() => setConfirmOpen(false)}
           title={t('integrations.csv.export.lockReset.dialog.title', { defaultValue: 'Reset export lock?' })}
+          footer={
+            <FormActions
+              id="csvexport-lock-reset-panel"
+              form="csvexport-lock-reset-panel-form"
+              mode="create"
+              cancelId="qbcsv-reset-export-lock-cancel"
+              saveId="qbcsv-reset-export-lock-confirm"
+              saveLabel={isLoading
+                  ? t('integrations.csv.export.lockReset.dialog.resetting', { defaultValue: 'Resetting…' })
+                  : t('integrations.csv.export.lockReset.dialog.confirm', { defaultValue: 'Reset lock' })}
+              onCancel={() => setConfirmOpen(false)}
+              saveDisabled={!canSubmit}
+            />
+          }
         >
-          <div className="space-y-block">
+          <Form id="csvexport-lock-reset-panel-form" onSubmit={() => void (resetLock)()}>
             <p className="text-sm text-foreground">
               {mode === 'batch'
                 ? t('integrations.csv.export.lockReset.dialog.confirmBatch', { defaultValue: 'This will allow AlgaPSA to export invoices from batch {{batchId}} again. If any of these invoices still exist in QuickBooks, importing the CSV may create duplicates.', batchId: batchId.trim() })
@@ -153,26 +169,7 @@ export function CSVExportLockResetPanel() {
                 {t('integrations.csv.export.lockReset.dialog.warning', { defaultValue: 'Only proceed if you are sure the invoice was not imported, or you deleted/voided it in QuickBooks.' })}
               </AlertDescription>
             </Alert>
-            <DialogFooter>
-              <Button
-                id="qbcsv-reset-export-lock-cancel"
-                variant="outline"
-                onClick={() => setConfirmOpen(false)}
-                disabled={isLoading}
-              >
-                {t('integrations.csv.export.lockReset.dialog.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              <Button
-                id="qbcsv-reset-export-lock-confirm"
-                onClick={resetLock}
-                disabled={!canSubmit}
-              >
-                {isLoading
-                  ? t('integrations.csv.export.lockReset.dialog.resetting', { defaultValue: 'Resetting…' })
-                  : t('integrations.csv.export.lockReset.dialog.confirm', { defaultValue: 'Reset lock' })}
-              </Button>
-            </DialogFooter>
-          </div>
+          </Form>
         </Dialog>
       </CardContent>
     </Card>

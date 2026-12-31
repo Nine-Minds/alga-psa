@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -243,11 +244,10 @@ export default function ReduceLicensesModal({
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={handleClose}
       title={t('removalModal.title', { defaultValue: 'Remove licenses' })}
-      className="max-w-[500px]"
       footer={footer}
     >
       <div className="space-y-field">
@@ -275,10 +275,10 @@ export default function ReduceLicensesModal({
           </div>
 
           {/* New License Count Input */}
-          <div className="space-y-label">
-            <Label htmlFor="new-quantity">
-              {t('removalModal.fields.newLicenseCount', { defaultValue: 'New license count' })}
-            </Label>
+          <FormField label={t('removalModal.fields.newLicenseCount', { defaultValue: 'New license count' })} help={t('removalModal.fields.minimum', {
+                defaultValue: 'Minimum: {{count}} (to accommodate all active users)',
+                count: activeUserCount,
+              })}>
             <NumericInput
               id="new-quantity"
               className={validationError ? 'border-destructive' : ''}
@@ -288,13 +288,7 @@ export default function ReduceLicensesModal({
               value={typedQuantity}
               onChange={setTypedQuantity}
             />
-            <p className="text-xs text-muted-foreground">
-              {t('removalModal.fields.minimum', {
-                defaultValue: 'Minimum: {{count}} (to accommodate all active users)',
-                count: activeUserCount,
-              })}
-            </p>
-          </div>
+          </FormField>
 
           {/* Validation Errors */}
           {validationError && (
@@ -308,7 +302,6 @@ export default function ReduceLicensesModal({
                     variant="outline"
                     size="sm"
                     onClick={handleGoToUserManagement}
-                    className="mt-head"
                   >
                     {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User management' })}
                   </Button>

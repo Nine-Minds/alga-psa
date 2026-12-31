@@ -1,5 +1,7 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -297,7 +299,6 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
       isOpen={isOpen}
       onClose={handleClose}
       title={t('importDialog.title', { defaultValue: 'Import articles' })}
-      className="max-w-lg"
       id="kb-import-dialog"
       footer={footer}
     >
@@ -393,28 +394,22 @@ export default function KBImportDialog({ isOpen, onClose, onImportComplete }: KB
           )}
 
           {/* Options */}
-          <div className="grid grid-cols-2 gap-field">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-label block">
-                {t('importDialog.fields.audience', { defaultValue: 'Audience' })}
-              </label>
+          <FormRow>
+            <FormField label={t('importDialog.fields.audience', { defaultValue: 'Audience' })}>
               <CustomSelect
                 options={audienceOptions}
                 value={audience}
                 onValueChange={(val) => setAudience(val as ArticleAudience)}
               />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-label block">
-                {t('importDialog.fields.articleType', { defaultValue: 'Article type' })}
-              </label>
+            </FormField>
+            <FormField label={t('importDialog.fields.articleType', { defaultValue: 'Article type' })}>
               <CustomSelect
                 options={articleTypeOptions}
                 value={articleType}
                 onValueChange={(val) => setArticleType(val as ArticleType)}
               />
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
 
         </div>
       )}

@@ -1,5 +1,9 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
@@ -9,6 +13,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -451,30 +457,16 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-toolbar">
-      <Button
-        id="marketplace-policy-dialog-cancel"
-        type="button"
-        variant="outline"
-        onClick={() => setDialogMode(null)}
-      >
-        {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="marketplace-policy-dialog-save"
-        type="button"
-        disabled={saving}
-        onClick={() =>
-          (document.getElementById('marketplace-policy-form') as HTMLFormElement | null)?.requestSubmit()
-        }
-      >
-        {saving
-          ? t('common:actions.saving')
-          : dialogMode === 'version'
-            ? t('marketplace.policies.actions.saveVersion', { defaultValue: 'Append version' })
-            : t('marketplace.policies.actions.createPolicy', { defaultValue: 'Create policy' })}
-      </Button>
-    </div>
+    <FormActions
+      id="marketplace-pricing-policies-panel"
+      form="marketplace-policy-form"
+      mode="create"
+      cancelId="marketplace-policy-dialog-cancel"
+      saveId="marketplace-policy-dialog-save"
+      saveLabel={dialogMode === 'version' ? t('marketplace.policies.actions.saveVersion', { defaultValue: 'Append version' }) : undefined}
+      onCancel={() => setDialogMode(null)}
+      isSaving={saving}
+    />
   );
 
   return (
@@ -543,11 +535,10 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               })
             : t('marketplace.policies.dialog.createTitle', { defaultValue: 'Create pricing policy' })
         }
-        className="max-w-lg"
         footer={dialogFooter}
       >
         <DialogContent>
-          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
+          <Form id="marketplace-policy-form" onSubmit={validateAndSubmit}>
             {validationError && (
               <Alert id="marketplace-policy-form-error" variant="destructive">
                 <AlertDescription>{validationError}</AlertDescription>
@@ -556,10 +547,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
 
             {dialogMode === 'create' && (
               <>
-                <div>
-                  <Label htmlFor="marketplace-policy-name">
-                    {t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })}
-                  </Label>
+                <FormField label={t('marketplace.policies.fields.name', { defaultValue: 'Policy name' })} required error={String((draft.displayName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
                   <Input
                     id="marketplace-policy-name"
                     value={draft.displayName}
@@ -567,27 +555,20 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     placeholder={t('marketplace.policies.fields.namePlaceholder', {
                       defaultValue: 'e.g. Standard 20% target margin',
                     })}
-                    required
                   />
-                </div>
-                <div>
-                  <Label htmlFor="marketplace-policy-description">
-                    {t('marketplace.policies.fields.description', { defaultValue: 'Description' })}
-                  </Label>
+                </FormField>
+                <FormField label={t('marketplace.policies.fields.description', { defaultValue: 'Description' })}>
                   <Input
                     id="marketplace-policy-description"
                     value={draft.description}
                     onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                   />
-                </div>
+                </FormField>
               </>
             )}
 
             <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="marketplace-policy-mode">
-                  {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
-                </Label>
+              <FormField label={t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}>
                 <CustomSelect
                   id="marketplace-policy-mode"
                   value={draft.pricingMode}
@@ -607,7 +588,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     },
                   ]}
                 />
-              </div>
+              </FormField>
 
               <div>
                 <Label htmlFor="marketplace-policy-currency">
@@ -622,48 +603,37 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
             </div>
 
             {(draft.pricingMode === 'markup' || draft.pricingMode === 'target_margin') && (
-              <div>
-                <Label htmlFor="marketplace-policy-rate-percent">
-                  {draft.pricingMode === 'target_margin'
+              <FormField label={draft.pricingMode === 'target_margin'
                     ? t('marketplace.policies.fields.targetMarginPercent', {
                         defaultValue: 'Target gross margin (%) — strictly below 100%',
                       })
                     : t('marketplace.policies.fields.markupPercent', {
                         defaultValue: 'Markup percentage (%) — non-negative',
-                      })}
-                </Label>
+                      })} required>
                 <NumericInput
                   id="marketplace-policy-rate-percent"
-                  required
                   maxDecimals={4}
                   min={0}
                   max={draft.pricingMode === 'target_margin' ? 99.9999 : undefined}
                   value={textToNumber(draft.ratePercent)}
                   onChange={(value) => setDraft({ ...draft, ratePercent: numberToText(value) })}
                 />
-              </div>
+              </FormField>
             )}
 
             {draft.pricingMode === 'fixed_rate' && (
-              <div>
-                <Label htmlFor="marketplace-policy-fixed-price">
-                  {t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })}
-                </Label>
+              <FormField label={t('marketplace.policies.fields.fixedPrice', { defaultValue: 'Fixed unit sell price' })} required error={String((draft.fixedAmount) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <CurrencyInput
                   id="marketplace-policy-fixed-price"
                   value={draft.fixedAmount}
                   onChange={(value) => setDraft({ ...draft, fixedAmount: value })}
                   currencyCode={draft.currencyCode || format.currencyCode}
-                  required
                 />
-              </div>
+              </FormField>
             )}
 
-            <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="marketplace-policy-timing">
-                  {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
-                </Label>
+            <FormRow>
+              <FormField label={t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}>
                 <CustomSelect
                   id="marketplace-policy-timing"
                   value={draft.repricingTiming}
@@ -683,12 +653,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     },
                   ]}
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <Label htmlFor="marketplace-policy-cost-authority">
-                  {t('marketplace.policies.fields.costAuthority', { defaultValue: 'Cost authority policy' })}
-                </Label>
+              <FormField label={t('marketplace.policies.fields.costAuthority', { defaultValue: 'Cost authority policy' })}>
                 <CustomSelect
                   id="marketplace-policy-cost-authority"
                   value={draft.costAuthorityPolicy}
@@ -704,34 +671,26 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                     { value: 'manual', label: costAuthorityLabel(t, 'manual') },
                   ]}
                 />
-              </div>
-            </div>
+              </FormField>
+            </FormRow>
 
-            <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="marketplace-policy-unit">
-                  {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}
-                </Label>
+            <FormRow>
+              <FormField label={t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}>
                 <Input
                   id="marketplace-policy-unit"
                   value={draft.unitOfMeasure}
                   onChange={(e) => setDraft({ ...draft, unitOfMeasure: e.target.value })}
                   placeholder={t('marketplace.policies.fields.unitPlaceholder', { defaultValue: 'e.g. seat' })}
                 />
-              </div>
-              <div>
-                <Label htmlFor="marketplace-policy-effective-start">
-                  {t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })}
-                </Label>
-                <Input
+              </FormField>
+              <FormField label={t('marketplace.policies.fields.effectiveStart', { defaultValue: 'Effective from' })} required error={String((draft.effectiveStart) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <DatePicker
                   id="marketplace-policy-effective-start"
-                  type="date"
-                  value={draft.effectiveStart}
-                  onChange={(e) => setDraft({ ...draft, effectiveStart: e.target.value })}
-                  required
+                  value={dateFromString(draft.effectiveStart)}
+                  onChange={(date) => setDraft({ ...draft, effectiveStart: dateToString(date) })}
                 />
-              </div>
-            </div>
+              </FormField>
+            </FormRow>
 
             <SwitchWithLabel
               id="marketplace-policy-auto-apply"
@@ -741,7 +700,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
                 defaultValue: 'Allow authorized automatic repricing on eligible boundaries',
               })}
             />
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
 

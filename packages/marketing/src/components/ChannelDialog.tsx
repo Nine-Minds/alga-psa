@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -83,60 +85,52 @@ export function ChannelDialog({
           ? t('marketing.channels.dialog.editTitle', 'Edit channel')
           : t('marketing.channels.dialog.createTitle', 'New channel')
       }
+      footer={
+        <FormActions
+          id="channel-dialog"
+          form="channel-dialog-form"
+          mode={item ? 'edit' : 'create'}
+          cancelId="marketing-channel-cancel"
+          saveId="marketing-channel-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="channel-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.channels.dialog.name', 'Name')} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <Input
           id="marketing-channel-name"
-          label={t('marketing.channels.dialog.name', 'Name')}
           placeholder={t('marketing.channels.dialog.namePlaceholder', 'e.g. Robert’s LinkedIn')}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          required
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.channels.dialog.platform', 'Platform')} required error={String((platform) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <CustomSelect
           id="marketing-channel-platform"
-          label={t('marketing.channels.dialog.platform', 'Platform')}
           options={platformOptions.map((value) => ({ value, label: value }))}
           value={platform}
           onValueChange={setPlatform}
           placeholder={t('marketing.channels.dialog.platformPlaceholder', 'Select a platform…')}
-          required
         />
-        <Input
+        </FormField>
+        <FormField label={t('marketing.channels.dialog.handle', 'Handle or URL (optional)')}>
+          <Input
           id="marketing-channel-handle"
-          label={t('marketing.channels.dialog.handle', 'Handle or URL (optional)')}
           placeholder="@handle or https://…"
           value={handleOrUrl}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setHandleOrUrl(e.target.value)}
         />
-        <Checkbox
+        </FormField>
+        <FormField layout="inline" label={t('marketing.channels.dialog.isActive', 'Active')}>
+          <Checkbox
           id="marketing-channel-is-active"
-          label={t('marketing.channels.dialog.isActive', 'Active')}
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <DialogFooter>
-          <Button
-            id="marketing-channel-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-channel-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
-          </Button>
-        </DialogFooter>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

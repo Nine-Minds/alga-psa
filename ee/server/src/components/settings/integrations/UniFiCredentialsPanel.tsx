@@ -8,6 +8,9 @@
  * No id is rendered; every row is identified by its label.
  */
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useTransition } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -23,7 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SettingsField, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -426,8 +429,21 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
           defaultValue: 'Replace key: {{label}}',
           label: replacing?.label ?? '',
         })}
+        footer={
+          <FormActions
+            id="uni-fi-credentials-panel"
+            form="uni-fi-credentials-panel-form"
+            mode="create"
+            cancelId="unifi-replace-key-cancel"
+            saveId="unifi-replace-key-submit"
+            saveLabel={t('integrations.rmm.unifi.credentials.replaceKey', { defaultValue: 'Replace key' })}
+            onCancel={() => setReplacing(null)}
+            isSaving={isWorking}
+          />
+        }
       >
         <DialogContent>
+          <Form id="uni-fi-credentials-panel-form" onSubmit={() => void (handleReplace)()}>
           <div className="space-y-field">
             <p className="text-sm text-muted-foreground">
               {t('integrations.rmm.unifi.credentials.replaceHelp', {
@@ -435,17 +451,11 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
               })}
             </p>
             {replacing?.mode === 'local' ? (
-              <div className="space-y-label">
-                <label className="text-sm font-medium" htmlFor="unifi-replace-url">
-                  {t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}
-                </label>
+              <FormField label={t('integrations.rmm.unifi.credentials.replaceUrlField', { defaultValue: 'Controller URL (leave empty to keep the saved one)' })}>
                 <Input id="unifi-replace-url" value={replaceUrl} onChange={(e) => setReplaceUrl(e.target.value)} />
-              </div>
+              </FormField>
             ) : null}
-            <div className="space-y-label">
-              <label className="text-sm font-medium" htmlFor="unifi-replace-key">
-                {t('integrations.rmm.unifi.credentials.newKeyField', { defaultValue: 'New API key' })}
-              </label>
+            <FormField label={t('integrations.rmm.unifi.credentials.newKeyField', { defaultValue: 'New API key' })} required error={!replaceKey.trim() ? t('common:form.missing.enterValue') : null}>
               <Input
                 id="unifi-replace-key"
                 type="password"
@@ -453,16 +463,9 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
                 value={replaceKey}
                 onChange={(e) => setReplaceKey(e.target.value)}
               />
-            </div>
+            </FormField>
           </div>
-          <DialogFooter>
-            <Button id="unifi-replace-key-cancel" variant="outline" onClick={() => setReplacing(null)} disabled={isWorking}>
-              {t('integrations.rmm.unifi.credentials.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="unifi-replace-key-submit" onClick={handleReplace} disabled={isWorking || !replaceKey.trim()}>
-              {t('integrations.rmm.unifi.credentials.replaceKey', { defaultValue: 'Replace key' })}
-            </Button>
-          </DialogFooter>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -471,22 +474,25 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
         isOpen={renaming !== null}
         onClose={() => setRenaming(null)}
         title={t('integrations.rmm.unifi.credentials.renameTitle', { defaultValue: 'Rename key' })}
+        footer={
+          <FormActions
+            id="uni-fi-credentials-panel-2"
+            form="uni-fi-credentials-panel-2-form"
+            mode="edit"
+            cancelId="unifi-rename-key-cancel"
+            saveId="unifi-rename-key-submit"
+            saveLabel={t('integrations.rmm.unifi.credentials.rename', { defaultValue: 'Rename' })}
+            onCancel={() => setRenaming(null)}
+            isSaving={isWorking}
+          />
+        }
       >
         <DialogContent>
-          <div className="space-y-label">
-            <label className="text-sm font-medium" htmlFor="unifi-rename-label">
-              {t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })}
-            </label>
+          <Form id="uni-fi-credentials-panel-2-form" onSubmit={() => void (handleRename)()}>
+          <FormField label={t('integrations.rmm.unifi.credentials.labelField', { defaultValue: 'Label' })} required error={!renameValue.trim() ? t('common:form.missing.enterValue') : null}>
             <Input id="unifi-rename-label" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} />
-          </div>
-          <DialogFooter>
-            <Button id="unifi-rename-key-cancel" variant="outline" onClick={() => setRenaming(null)} disabled={isWorking}>
-              {t('integrations.rmm.unifi.credentials.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="unifi-rename-key-submit" onClick={handleRename} disabled={isWorking || !renameValue.trim()}>
-              {t('integrations.rmm.unifi.credentials.rename', { defaultValue: 'Rename' })}
-            </Button>
-          </DialogFooter>
+          </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 

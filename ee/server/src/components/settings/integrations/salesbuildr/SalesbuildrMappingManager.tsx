@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ColumnDefinition } from '@alga-psa/types';
 import type { RecordDecision, RecordFilter, SalesbuildrRecordRow } from '@alga-psa/ee-salesbuildr/lib/admin';
@@ -391,7 +392,7 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
         <div className="space-y-block">
           <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.help')}</p>
           {error && <Alert variant="destructive" id="salesbuildr-relink-error"><AlertDescription>{error}</AlertDescription></Alert>}
-          <form className="flex gap-toolbar" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <Form onSubmit={(event) => { event.preventDefault(); void search(); }}>
             <Input
               id="salesbuildr-relink-query"
               containerClassName="flex-1"
@@ -402,7 +403,7 @@ function RelinkDialog({ entity, row, busy, describeError, onClose, onSelect }: {
             <Button id="salesbuildr-relink-search" type="submit" disabled={searching || query.trim().length < 2}>
               {t('integrations.salesbuildr.records.dialog.search')}
             </Button>
-          </form>
+          </Form>
           {results?.length === 0 && <p className="text-sm text-muted-foreground">{t('integrations.salesbuildr.records.dialog.noResults')}</p>}
           <ul className="space-y-toolbar">
             {results?.map((result) => (

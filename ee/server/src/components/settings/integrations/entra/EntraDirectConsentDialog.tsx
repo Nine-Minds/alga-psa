@@ -1,8 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ENTRA_SCOPE_DISCLOSURES } from './entraSetupModel';
 
@@ -32,34 +33,31 @@ export function EntraDirectConsentDialog({
   const { t } = useTranslation('msp/integrations');
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="entra-direct-consent-cancel"
-        type="button"
-        variant="outline"
-        onClick={() => onOpenChange(false)}
-        disabled={busy}
-      >
-        {t('integrations.entra.setup.directConsent.cancel')}
-      </Button>
-      <Button id="entra-direct-consent-continue" type="button" onClick={onConfirm} disabled={busy}>
-        {busy
+    <FormActions
+      id="entra-direct-consent-dialog"
+      form="entra-direct-consent-dialog-form"
+      mode="create"
+      cancelId="entra-direct-consent-cancel"
+      saveId="entra-direct-consent-continue"
+      saveLabel={busy
           ? t('integrations.entra.setup.directConsent.redirecting')
           : t('integrations.entra.setup.directConsent.continue')}
-      </Button>
-    </div>
+      onCancel={() => onOpenChange(false)}
+      isSaving={busy}
+    />
   );
 
   return (
-    <Dialog
+    <Dialog title={t('integrations.entra.setup.directConsent.title')}
       isOpen={open}
       onClose={() => onOpenChange(false)}
       id="entra-direct-consent-dialog"
       footer={footer}
     >
       <DialogContent>
+        <Form id="entra-direct-consent-dialog-form" onSubmit={() => void (onConfirm)()}>
         <DialogHeader>
-          <DialogTitle>{t('integrations.entra.setup.directConsent.title')}</DialogTitle>
+
           <DialogDescription>
             {t('integrations.entra.setup.directConsent.intro')}
             {appRegistrationName
@@ -85,6 +83,7 @@ export function EntraDirectConsentDialog({
             {t('integrations.entra.setup.directConsent.servicePrincipalNote')}
           </p>
         </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

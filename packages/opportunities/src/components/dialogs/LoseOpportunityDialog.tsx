@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -71,30 +72,32 @@ export function LoseOpportunityDialog({
       title={t('opportunities.loseDialog.title', 'Mark lost')}
     >
       <div className="space-y-field">
-        <CustomSelect
+        <FormField label={t('opportunities.loseDialog.reason', 'Reason')} required error={String((reason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <CustomSelect
           id="opportunity-lose-reason"
-          label={t('opportunities.loseDialog.reason', 'Reason')}
-          required
           options={REASONS.map((r) => ({ value: r, label: t(`opportunities.lossReason.${r}`, REASON_DEFAULTS[r]) }))}
           value={reason}
           onValueChange={(v: string) => setReason(v as OpportunityLossReason)}
           placeholder={t('opportunities.loseDialog.reasonPlaceholder', "Why didn't it move forward?")}
         />
+        </FormField>
         {reason === 'chose_competitor' ? (
-          <Input
+          <FormField label={t('opportunities.loseDialog.lostTo', 'Lost to')}>
+            <Input
             id="opportunity-lose-lost-to"
-            label={t('opportunities.loseDialog.lostTo', 'Lost to')}
             value={lostTo}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLostTo(e.target.value)}
           />
+          </FormField>
         ) : null}
-        <TextArea
+        <FormField label={t('opportunities.loseDialog.notes', 'Notes')}>
+          <TextArea
           id="opportunity-lose-notes"
-          label={t('opportunities.loseDialog.notes', 'Notes')}
           value={notes}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
           placeholder={t('opportunities.loseDialog.notesPlaceholder', 'What should the team know if this comes back?')}
         />
+        </FormField>
         <DialogFooter>
           {reason ? null : (
             <p id="opportunity-lose-missing" className="mr-auto text-xs text-[rgb(var(--color-text-600))]" role="status">

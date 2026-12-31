@@ -1052,7 +1052,6 @@ function DocumentStorageCardComponent({
                                         console.error('Download failed:', error);
                                     }
                                 }}
-                                className="mt-block"
                             >
                                 <Download className="w-4 h-4 mr-toolbar" />
                                 {t('documents.downloadFile', 'Download file')}

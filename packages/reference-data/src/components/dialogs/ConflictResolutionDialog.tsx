@@ -1,9 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import type { ImportConflict } from '@alga-psa/reference-data/actions';
@@ -80,22 +81,15 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-conflict-button"
-        variant="outline"
-        onClick={onCancel}
-      >
-        {t('actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="apply-resolutions-button"
-        onClick={onResolve}
-        className="bg-primary-500 text-white hover:bg-primary-600"
-      >
-        {t('importConflicts.apply', 'Apply resolutions')}
-      </Button>
-    </div>
+    <FormActions
+      id="conflict-resolution-dialog"
+      form="conflict-resolution-dialog-form"
+      mode="create"
+      cancelId="cancel-conflict-button"
+      saveId="apply-resolutions-button"
+      saveLabel={t('importConflicts.apply', 'Apply resolutions')}
+      onCancel={onCancel}
+    />
   );
 
   return (
@@ -103,11 +97,11 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={t('importConflicts.title', 'Resolve import conflicts')}
-      className="max-w-3xl"
       id="conflict-resolution-dialog"
       footer={footer}
     >
       <DialogContent>
+        <Form id="conflict-resolution-dialog-form" onSubmit={() => void (onResolve)()}>
         <div className="flex flex-col h-full">
           <div className="pb-field border-b">
             <div className="flex items-center gap-toolbar">
@@ -212,6 +206,7 @@ export const ConflictResolutionDialog: React.FC<ConflictResolutionDialogProps> =
             </div>
           </div>
         </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

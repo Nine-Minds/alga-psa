@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { Badge } from "@alga-psa/ui/components/Badge";
@@ -409,13 +410,13 @@ export function ApplyEmailBrandingDialog({
               <Label>{t('notifications.emailBranding.apply.languages', 'Languages')}</Label>
               <div className="mt-label flex flex-wrap gap-toolbar">
                 {status.availableLanguages.map((code) => (
-                  <Checkbox
-                    key={code}
+                  <FormField key={code} layout="inline" label={t(`notifications.emailTemplatesUi.languages.${code}`, code.toUpperCase())}>
+                    <Checkbox
                     id={`apply-branding-language-${code}`}
-                    label={t(`notifications.emailTemplatesUi.languages.${code}`, code.toUpperCase())}
                     checked={languages.includes(code)}
                     onChange={() => toggleLanguage(code)}
                   />
+                  </FormField>
                 ))}
               </div>
             </div>
@@ -482,13 +483,14 @@ export function ApplyEmailBrandingDialog({
 
                         return (
                         <li key={entry.name} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
-                          <Checkbox
+                          <FormField layout="inline" label={entry.name}>
+                            <Checkbox
                             id={`apply-branding-template-${entry.name}`}
-                            label={entry.name}
                             checked={overwrite.has(entry.name) || (!disabled && selected.has(entry.name))}
                             disabled={disabled && !overwrite.has(entry.name)}
                             onChange={() => toggleTemplate(entry.name)}
                           />
+                          </FormField>
                           <div className="flex shrink-0 items-center gap-toolbar">
                             {/* A pill, not bare text: beside a checkbox, a bare
                                 phrase reads like a second thing to tick. */}
@@ -504,9 +506,9 @@ export function ApplyEmailBrandingDialog({
                             {/* The only way to repaint colors the tenant chose
                                 themselves: rebuild the row and lose their edits. */}
                             {overwritable && (
-                              <Checkbox
+                              <FormField layout="inline" label={t('notifications.emailBranding.apply.overwrite', 'Overwrite')}>
+                                <Checkbox
                                 id={`overwrite-branding-template-${entry.name}`}
-                                label={t('notifications.emailBranding.apply.overwrite', 'Overwrite')}
                                 title={t(
                                   'notifications.emailBranding.apply.overwriteHint',
                                   'Overwrite rebuilds a template from the standard one in your palette and discards your edits.',
@@ -515,6 +517,7 @@ export function ApplyEmailBrandingDialog({
                                 onChange={() => toggleOverwrite(entry.name)}
                                 size="sm"
                               />
+                              </FormField>
                             )}
                             {/* Previewable even when the checkbox is not: seeing why a
                                 template will be left alone is the point. */}
@@ -547,7 +550,6 @@ export function ApplyEmailBrandingDialog({
         id="preview-branding-template"
         isOpen={!!previewName}
         onClose={closePreview}
-        className="max-w-3xl"
         // The title lives in the prop, not a DialogTitle: a nested dialog renders
         // inside the parent's Radix root, which already owns the accessible title.
         title={t('notifications.emailBranding.apply.preview.title', {

@@ -843,7 +843,6 @@ export function RequestAppointmentModal({
       isOpen={open}
       onClose={() => !isSubmitting && onOpenChange(false)}
       title={isEditMode ? t('modal.editTitle') : t('modal.title')}
-      className="max-w-3xl"
       footer={footer}
     >
       <DialogContent>

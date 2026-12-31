@@ -8,12 +8,12 @@
 
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog, DialogContent, DialogDescription, DialogHeader } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -329,16 +329,13 @@ export function OutboundEmailDiagnosticsDialog({
             </div>
 
             <div className="border-t pt-field space-y-field">
-              <div className="flex items-center gap-toolbar">
+              <FormField layout="inline" label={t('outboundDiagnostics.liveSend.enableTest', { defaultValue: 'Send a test email' })}>
                 <Checkbox
                   id="outbound-diagnostics-live-send"
                   checked={liveSendEnabled}
                   onChange={(event) => setLiveSendEnabled(event.target.checked)}
                 />
-                <Label htmlFor="outbound-diagnostics-live-send">
-                  {t('outboundDiagnostics.liveSend.enableTest', { defaultValue: 'Send a test email' })}
-                </Label>
-              </div>
+              </FormField>
               {report.summary.providerType === 'microsoft' && !report.summary.liveSendPerformed && (
                 <p className="text-sm text-muted-foreground">
                   {t('outboundDiagnostics.liveSend.permissionHelp', {
@@ -359,10 +356,8 @@ export function OutboundEmailDiagnosticsDialog({
               {liveSendEnabled && (
                 <div className="flex flex-wrap items-end gap-toolbar">
                   <div className="flex-1">
-                    <Label htmlFor="outbound-diagnostics-recipient">
-                      {t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}
-                    </Label>
-                    <Input
+                    <FormField label={t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}>
+                      <Input
                       id="outbound-diagnostics-recipient"
                       type="email"
                       value={recipient}
@@ -371,6 +366,7 @@ export function OutboundEmailDiagnosticsDialog({
                       placeholder="you@example.com"
                       onChange={(event) => setRecipient(event.target.value)}
                     />
+                    </FormField>
                     {recipientError && <p id="outbound-diagnostics-recipient-error" role="alert" className="text-xs text-destructive mt-help">{recipientError}</p>}
                   </div>
                   <Button

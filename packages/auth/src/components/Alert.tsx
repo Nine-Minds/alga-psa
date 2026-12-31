@@ -30,13 +30,12 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
       const { bgColor, textColor, fgColor, hoverColor, icon } = getAlertStyles();
 
       return (
-        <Dialog
+        <Dialog title={title} width="small"
           isOpen={isOpen ?? false}
           onClose={onClose ?? (() => {})}
           hideCloseButton={true}
           draggable={false}
           contentClassName="!p-0"
-          className="max-w-80"
           id="alert-dialog"
         >
           <div className="rounded-lg overflow-hidden min-w-52 w-full relative">
@@ -53,7 +52,7 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
               </div>
             </div>
             <div className="p-tile text-center">
-                <h3 className="text-3xl font-semibold">{title}</h3>
+
                 <p className="mt-title text-sm text-[rgb(var(--color-text-500))] break-words">{message}</p>
               <button
                 onClick={onClose}

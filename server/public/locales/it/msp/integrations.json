@@ -3186,7 +3186,7 @@
           "active": "Attiva",
           "commaSeparated": "Separati da virgole",
           "description": "Descrizione",
-          "nameRequired": "Nome *",
+          "nameRequired": "Nome",
           "optionalDescription": "Descrizione facoltativa",
           "ruleName": "Nome regola",
           "windowName": "Nome finestra"

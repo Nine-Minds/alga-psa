@@ -1,5 +1,8 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -391,35 +394,24 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         isOpen={showPriorityDialog}
         onClose={() => setShowPriorityDialog(false)}
         title={editingPriority ? t('ticketing.priorities.dialog.editTitle') : t('ticketing.priorities.dialog.addTitle')}
-        className="max-w-lg max-w-[90vw]"
         id="priority-dialog"
         footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-priority-dialog"
-              type="button"
-              variant="outline"
-              onClick={() => {
+          <FormActions
+            id="priority-settings"
+            form="priority-dialog-form"
+            mode={editingPriority ? 'edit' : 'create'}
+            cancelId="cancel-priority-dialog"
+            saveId="submit-priority-dialog"
+            onCancel={() => {
                 setShowPriorityDialog(false);
                 setEditingPriority(null);
                 setPriorityColor('#6B7280');
               }}
-            >
-              {t('ticketing.priorities.actions.cancel')}
-            </Button>
-            <Button
-              id="submit-priority-dialog"
-              type="button"
-              variant="default"
-              onClick={() => (document.getElementById('priority-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-            >
-              {editingPriority ? t('ticketing.priorities.dialog.submitUpdate') : t('ticketing.priorities.dialog.submitAdd')}
-            </Button>
-          </div>
+          />
         }
       >
         <DialogContent>
-          <form id="priority-dialog-form" onSubmit={async (e) => {
+          <Form id="priority-dialog-form" onSubmit={async (e) => {
             e.preventDefault();
             const formData = new FormData(e.currentTarget);
             const name = formData.get('name') as string;
@@ -475,17 +467,13 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
             }
           }}>
             <div className="space-y-field">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('ticketing.priorities.fields.priorityName.label')}
-                </label>
+              <FormField label={t('ticketing.priorities.fields.priorityName.label')} required>
                 <Input
                   name="name"
                   defaultValue={editingPriority?.priority_name || ''}
-                  required
                   placeholder={t('ticketing.priorities.fields.priorityName.placeholder')}
                 />
-              </div>
+              </FormField>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-label">
@@ -558,7 +546,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 </div>
               </div>
             </div>
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -567,32 +555,25 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         isOpen={showImportDialog}
         onClose={() => setShowImportDialog(false)}
         title={t('ticketing.priorities.import.title')}
-        className="max-w-lg"
         id="import-priorities-dialog"
         footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-import-dialog"
-              variant="outline"
-              onClick={() => {
+          <FormActions
+            id="priority-settings-2"
+            form="priority-settings-2-form"
+            mode="create"
+            cancelId="cancel-import-dialog"
+            saveId="import-selected-priorities"
+            saveLabel={t('ticketing.priorities.import.submit', { count: selectedImportPriorities.length })}
+            onCancel={() => {
                 setShowImportDialog(false);
                 setSelectedImportPriorities([]);
               }}
-            >
-              {t('ticketing.priorities.actions.cancel')}
-            </Button>
-            <Button
-              id="import-selected-priorities"
-              variant="default"
-              disabled={selectedImportPriorities.length === 0}
-              onClick={handleImportSelected}
-            >
-              {t('ticketing.priorities.import.submit', { count: selectedImportPriorities.length })}
-            </Button>
-          </div>
+            saveDisabled={selectedImportPriorities.length === 0}
+          />
         }
       >
         <DialogContent>
+          <Form id="priority-settings-2-form" onSubmit={() => void (handleImportSelected)()}>
           {availableReferencePriorities.length === 0 ? (
             <div className="text-center py-empty">
               <p className="text-gray-500">{selectedPriorityType === 'ticket' ? t('ticketing.priorities.import.allImportedTicket') : t('ticketing.priorities.import.allImportedProjectTask')}</p>
@@ -660,6 +641,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
 
             </div>
           )}
+          </Form>
         </DialogContent>
       </Dialog>
 

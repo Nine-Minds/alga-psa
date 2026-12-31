@@ -3693,15 +3693,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
         title={t('ticketingConfigStep.itil.title', {
           defaultValue: 'ITIL standards reference'
         })}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="close-itil-info" onClick={() => setShowItilInfoModal(false)}>
-              {t('common.actions.close', {
-                defaultValue: 'Close'
-              })}
-            </Button>
-          </div>
-        )}
+
       >
         <DialogContent className="max-w-4xl">
           <div className="space-y-block">

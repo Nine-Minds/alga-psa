@@ -1,5 +1,7 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { Eye, Loader2, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -844,11 +846,8 @@ export function EntraSharedDirectoryEditorDialog({
                   className="border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]"
                 >
                   <div className="space-y-field">
-                    <div className="grid gap-field md:grid-cols-2">
-                      <div className="space-y-label">
-                        <Label htmlFor={`entra-shared-row-client-${row.rowKey}`}>
-                          {t('integrations.entra.tenantMapping.columns.selectClient')}
-                        </Label>
+                    <FormRow>
+                      <FormField label={t('integrations.entra.tenantMapping.columns.selectClient')}>
                         <ClientPicker
                           id={`entra-shared-row-client-${row.rowKey}`}
                           searchClients={searchClientsForPicker}
@@ -878,12 +877,9 @@ export function EntraSharedDirectoryEditorDialog({
                           modal={true}
                           fitContent={false}
                         />
-                      </div>
+                      </FormField>
 
-                      <div className="space-y-label">
-                        <Label htmlFor={`entra-shared-row-deactivate-excluded-${row.rowKey}`}>
-                          {t('integrations.entra.sharedDirectory.exclusionPolicy.label')}
-                        </Label>
+                      <FormField label={t('integrations.entra.sharedDirectory.exclusionPolicy.label')}>
                         <CustomSelect
                           id={`entra-shared-row-deactivate-excluded-${row.rowKey}`}
                           options={deactivateOptions}
@@ -901,8 +897,8 @@ export function EntraSharedDirectoryEditorDialog({
                           }
                           showPlaceholderInDropdown={false}
                         />
-                      </div>
-                    </div>
+                      </FormField>
+                    </FormRow>
 
                     {/* Positive selectors */}
                     <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile">
@@ -911,10 +907,8 @@ export function EntraSharedDirectoryEditorDialog({
                       </p>
 
                       <div className="space-y-label">
-                        <Label htmlFor={`entra-shared-row-add-group-${row.rowKey}`}>
-                          {t('integrations.entra.sharedDirectory.fields.groupsLabel')}
-                        </Label>
-                        <CustomSelect
+                        <FormField label={t('integrations.entra.sharedDirectory.fields.groupsLabel')}>
+                          <CustomSelect
                           id={`entra-shared-row-add-group-${row.rowKey}`}
                           options={availablePartitionGroupOptions}
                           value=""
@@ -935,6 +929,7 @@ export function EntraSharedDirectoryEditorDialog({
                           }
                           disabled={loadingMetadata || availablePartitionGroupOptions.length === 0}
                         />
+                        </FormField>
                         {row.groupIds.length > 0 ? (
                           <div className="flex flex-wrap gap-1.5 pt-1">
                             {row.groupIds.map((groupId, groupIdx) => {
@@ -974,7 +969,7 @@ export function EntraSharedDirectoryEditorDialog({
                                         groupIds: current.groupIds.filter((id) => id !== groupId),
                                       }))
                                     }
-                                    className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
+                                    className="ml-0.5 w-4 opacity-75 hover:opacity-100"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
                                   </Button>
@@ -1121,12 +1116,9 @@ export function EntraSharedDirectoryEditorDialog({
                       </p>
 
                       <div className="grid gap-field md:grid-cols-2">
-                        <div className="space-y-label">
-                          <Label htmlFor={`entra-shared-row-portal-mode-${row.rowKey}`}>
-                            {t(
+                        <FormField label={t(
                               'integrations.entra.tenantMapping.columns.provisioningModeOverride'
-                            )}
-                          </Label>
+                            )}>
                           <CustomSelect
                             id={`entra-shared-row-portal-mode-${row.rowKey}`}
                             options={provisioningModeOptions}
@@ -1140,13 +1132,11 @@ export function EntraSharedDirectoryEditorDialog({
                             }
                             showPlaceholderInDropdown={false}
                           />
-                        </div>
+                        </FormField>
 
                         <div className="space-y-label">
-                          <Label htmlFor={`entra-shared-row-portal-group-${row.rowKey}`}>
-                            {t('integrations.entra.tenantMapping.columns.portalAccessGroup')}
-                          </Label>
-                          <CustomSelect
+                          <FormField label={t('integrations.entra.tenantMapping.columns.portalAccessGroup')}>
+                            <CustomSelect
                             id={`entra-shared-row-portal-group-${row.rowKey}`}
                             options={entitlementGroupOptions}
                             value={row.clientPortalEntitlementGroupId || NO_GROUP_VALUE}
@@ -1160,6 +1150,7 @@ export function EntraSharedDirectoryEditorDialog({
                             showPlaceholderInDropdown={false}
                             disabled={loadingMetadata}
                           />
+                          </FormField>
                           {isBroadEntitlementGroup(selectedEntitlementGroupLabel) ? (
                             <p className="text-xs text-[rgb(var(--badge-warning-text))]">
                               {t('integrations.entra.tenantMapping.portal.broadGroupWarning')}
@@ -1167,10 +1158,7 @@ export function EntraSharedDirectoryEditorDialog({
                           ) : null}
                         </div>
 
-                        <div className="space-y-label">
-                          <Label htmlFor={`entra-shared-row-portal-membership-${row.rowKey}`}>
-                            {t('integrations.entra.sharedDirectory.portal.membershipModeLabel')}
-                          </Label>
+                        <FormField label={t('integrations.entra.sharedDirectory.portal.membershipModeLabel')}>
                           <CustomSelect
                             id={`entra-shared-row-portal-membership-${row.rowKey}`}
                             options={membershipModeOptions}
@@ -1184,7 +1172,7 @@ export function EntraSharedDirectoryEditorDialog({
                             }
                             showPlaceholderInDropdown={false}
                           />
-                        </div>
+                        </FormField>
 
                         <div className="space-y-label">
                           <Label htmlFor={`entra-shared-row-portal-role-${row.rowKey}`}>
@@ -1224,10 +1212,7 @@ export function EntraSharedDirectoryEditorDialog({
                       </div>
 
                       {row.clientPortalEntraProvisioningMode === 'workflow_managed' ? (
-                        <div className="space-y-label">
-                          <Label htmlFor={`entra-shared-row-portal-workflow-${row.rowKey}`}>
-                            {t('integrations.entra.sharedDirectory.portal.workflowTargetLabel')}
-                          </Label>
+                        <FormField label={t('integrations.entra.sharedDirectory.portal.workflowTargetLabel')}>
                           <Input
                             id={`entra-shared-row-portal-workflow-${row.rowKey}`}
                             value={row.clientPortalWorkflowTarget || ''}
@@ -1242,7 +1227,7 @@ export function EntraSharedDirectoryEditorDialog({
                             )}
                             size="sm"
                           />
-                        </div>
+                        </FormField>
                       ) : null}
                     </div>
                   </div>

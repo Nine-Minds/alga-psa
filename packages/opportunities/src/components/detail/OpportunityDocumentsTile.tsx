@@ -179,7 +179,6 @@ export function OpportunityDocumentsTile({
         isOpen={isManagerOpen}
         onClose={() => setIsManagerOpen(false)}
         title={t('opportunities.detail.documents', 'Documents')}
-        className="max-w-3xl"
       >
         {/* Reset the bento variant: inside the dialog the documents manager has
             room and should render in its standard shape. */}

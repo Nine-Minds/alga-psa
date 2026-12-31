@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DragDropContext, Draggable, Droppable, DropResult, type DraggableProvided } from '@hello-pangea/dnd';
 import { v4 as uuidv4 } from 'uuid';
@@ -6055,31 +6057,26 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         isOpen={isSessionExpiredDialogOpen}
         onClose={() => setIsSessionExpiredDialogOpen(false)}
         title={t('designer.sessionExpired.title', { defaultValue: 'Your session ended' })}
-        className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="workflow-designer-session-expired-close"
-              variant="ghost"
-              onClick={() => setIsSessionExpiredDialogOpen(false)}
-            >
-              {t('designer.sessionExpired.backToEditing', { defaultValue: 'Back to editing' })}
-            </Button>
-            <Button
-              id="workflow-designer-session-expired-signin"
-              onClick={() => window.open('/auth/msp/signin', '_blank', 'noopener')}
-            >
-              {t('designer.sessionExpired.signIn', { defaultValue: 'Sign in in a new tab' })}
-            </Button>
-          </div>
+          <FormActions
+            id="workflow-designer-4"
+            form="workflow-designer-4-form"
+            mode="create"
+            cancelId="workflow-designer-session-expired-close"
+            saveId="workflow-designer-session-expired-signin"
+            saveLabel={t('designer.sessionExpired.signIn', { defaultValue: 'Sign in in a new tab' })}
+            onCancel={() => setIsSessionExpiredDialogOpen(false)}
+          />
         )}
       >
         <DialogContent>
+          <Form id="workflow-designer-4-form" onSubmit={() => window.open('/auth/msp/signin', '_blank', 'noopener')}>
           <p className="text-sm text-[rgb(var(--color-text-700))]">
             {t('designer.sessionExpired.message', {
               defaultValue: 'Your session ended. Sign in again in a new tab, then come back and save — your changes are kept.',
             })}
           </p>
+          </Form>
         </DialogContent>
       </Dialog>
 

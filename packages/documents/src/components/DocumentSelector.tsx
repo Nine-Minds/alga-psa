@@ -2,9 +2,11 @@
 // TODO: Response type issues with PaginatedDocumentsResponse
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { X, Check, FileText, FileImage, Video, File } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import Spinner from '@alga-psa/ui/components/Spinner';
@@ -262,25 +264,18 @@ export default function DocumentSelector({
                     />
                 </div>
             )}
-            <div className="flex justify-end space-x-toolbar">
-                <Button
-                    id="cancel-document-selection-button"
-                    variant="outline"
-                    onClick={onClose}
-                    disabled={isSaving}
-                >
-                    {t('common.cancel', 'Cancel')}
-                </Button>
-                <Button
-                    id="save-document-selection-button"
-                    onClick={handleSave}
-                    disabled={selectedDocuments.size === 0 || isSaving}
-                >
-                    {singleSelect
-                        ? t('documents.selector.selectDocument', 'Select document')
-                        : t('documents.selector.associateSelected', 'Associate selected')}
-                </Button>
-            </div>
+            <FormActions
+              id="document-selector-2"
+              form="document-selector-2-form"
+              mode="create"
+              cancelId="cancel-document-selection-button"
+              saveId="save-document-selection-button"
+              onCancel={onClose}
+              isSaving={isSaving}
+              saveLabel={singleSelect
+                ? t('documents.selector.selectDocument', 'Select document')
+                : t('documents.selector.associateSelected', 'Associate selected')}
+            />
         </>
     );
 
@@ -292,6 +287,8 @@ export default function DocumentSelector({
           footer={footer}
         >
             <DialogContent>
+              <Form id="document-selector-2-form" onSubmit={() => void (handleSave)()}>
+                <FormField label={t('documents.selector.reflectionLabel', 'Document selector')} required error={selectedDocuments.size ? null : t('common:form.missing.selectItem')}>
                 <ReflectionContainer
                     id={id}
                     label={t('documents.selector.reflectionLabel', 'Document selector')}
@@ -458,6 +455,8 @@ export default function DocumentSelector({
 
                     </div>
                 </ReflectionContainer>
+                </FormField>
+              </Form>
             </DialogContent>
         </Dialog>
     );

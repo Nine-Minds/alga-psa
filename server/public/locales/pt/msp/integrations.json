@@ -3209,7 +3209,7 @@
           "active": "Ativa",
           "commaSeparated": "Separados por vírgulas",
           "description": "Descrição",
-          "nameRequired": "Nome *",
+          "nameRequired": "Nome",
           "optionalDescription": "Descrição opcional",
           "ruleName": "Nome da regra",
           "windowName": "Nome da janela"

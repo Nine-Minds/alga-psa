@@ -556,14 +556,13 @@ export default function AlgaPayPaymentMethodsPanel({
         );
       })}
 
-      <Dialog
+      <Dialog width="small"
         id="portal-algapay-revoke-dialog"
         isOpen={Boolean(revokeTarget)}
         onClose={() => setRevokeTarget(null)}
         title={t('account.billing.algapay.revokeDialog.title', {
           defaultValue: 'Revoke auto-pay consent',
         })}
-        className="max-w-md"
       >
         <DialogContent>
           <p className="text-sm text-muted-foreground">
@@ -603,7 +602,6 @@ export default function AlgaPayPaymentMethodsPanel({
         title={t('account.billing.algapay.hostedDialog.title', {
           defaultValue: 'AlgaPay hosted setup link',
         })}
-        className="max-w-lg"
       >
         <DialogContent className="space-y-field">
           <p className="text-sm text-muted-foreground">

@@ -200,11 +200,8 @@ export default function Extensions({ embedded = false }: {
       id="remove-extension-confirm"
     />
     {viewing && (
-      <Dialog isOpen={true} onClose={() => setViewing(null)}>
+      <Dialog title={viewing.name} isOpen={true} onClose={() => setViewing(null)}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{viewing.name}</DialogTitle>
-          </DialogHeader>
           <div className="space-y-head">
             <p>
               <strong>{t('list.dialogVersion')}</strong> {viewing.manifest.version}

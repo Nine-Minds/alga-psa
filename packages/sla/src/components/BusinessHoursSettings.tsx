@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { MoreVertical, Clock, Calendar, Star } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -719,7 +720,6 @@ export function BusinessHoursSettings() {
         onClose={handleCloseScheduleDialog}
         title={editingScheduleId ? t('sla.businessHours.dialog.editTitle', { defaultValue: 'Edit schedule' }) : t('sla.businessHours.dialog.createTitle', { defaultValue: 'Create schedule' })}
         id="schedule"
-        className="max-w-2xl"
         footer={
           <>
             <Button
@@ -750,8 +750,7 @@ export function BusinessHoursSettings() {
           )}
 
           {/* Schedule Name */}
-          <div className="space-y-label">
-            <Label htmlFor="schedule-name-field">{t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name *' })}</Label>
+          <FormField label={t('sla.businessHours.fields.scheduleName', { defaultValue: 'Schedule name' })} required error={String((scheduleFormData.schedule_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
             <Input
               id="schedule-name-field"
               value={scheduleFormData.schedule_name}
@@ -759,7 +758,7 @@ export function BusinessHoursSettings() {
               placeholder={t('sla.businessHours.fields.scheduleNamePlaceholder', { defaultValue: 'e.g., Standard business hours' })}
               disabled={isSavingSchedule}
             />
-          </div>
+          </FormField>
 
           {/* Timezone */}
           <div className="space-y-label">
@@ -771,26 +770,24 @@ export function BusinessHoursSettings() {
           </div>
 
           {/* Is 24/7 */}
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t('sla.businessHours.fields.is24x7', { defaultValue: '24/7 schedule (always available)' })}>
             <Switch
               id="schedule-is-24x7-field"
               checked={scheduleFormData.is_24x7}
               onCheckedChange={(checked) => setScheduleFormData(prev => ({ ...prev, is_24x7: checked }))}
               disabled={isSavingSchedule}
             />
-            <Label htmlFor="schedule-is-24x7-field">{t('sla.businessHours.fields.is24x7', { defaultValue: '24/7 schedule (always available)' })}</Label>
-          </div>
+          </FormField>
 
           {/* Is Default */}
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t('sla.businessHours.fields.isDefault', { defaultValue: 'Set as default schedule' })}>
             <Switch
               id="schedule-is-default-field"
               checked={scheduleFormData.is_default}
               onCheckedChange={(checked) => setScheduleFormData(prev => ({ ...prev, is_default: checked }))}
               disabled={isSavingSchedule}
             />
-            <Label htmlFor="schedule-is-default-field">{t('sla.businessHours.fields.isDefault', { defaultValue: 'Set as default schedule' })}</Label>
-          </div>
+          </FormField>
 
           {/* Daily hours grid */}
           {!scheduleFormData.is_24x7 && (
@@ -848,7 +845,6 @@ export function BusinessHoursSettings() {
         onClose={handleCloseHolidayDialog}
         title={t('sla.businessHours.actions.addHoliday', { defaultValue: 'Add holiday' })}
         id="holiday"
-        className="max-w-md"
         footer={
           <>
             <Button
@@ -871,8 +867,7 @@ export function BusinessHoursSettings() {
       >
         <div className="space-y-field">
           {/* Holiday Name */}
-          <div className="space-y-label">
-            <Label htmlFor="holiday-name-field">{t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name *' })}</Label>
+          <FormField label={t('sla.businessHours.fields.holidayName', { defaultValue: 'Holiday name' })} required error={String((holidayFormData.holiday_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
             <Input
               id="holiday-name-field"
               value={holidayFormData.holiday_name}
@@ -880,11 +875,10 @@ export function BusinessHoursSettings() {
               placeholder={t('sla.businessHours.fields.holidayNamePlaceholder', { defaultValue: 'e.g., Christmas Day' })}
               disabled={isSavingHoliday}
             />
-          </div>
+          </FormField>
 
           {/* Holiday Date */}
-          <div className="space-y-label">
-            <Label htmlFor="holiday-date-field">{t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date *' })}</Label>
+          <FormField label={t('sla.businessHours.fields.holidayDate', { defaultValue: 'Date' })} required>
             <DatePicker
               id="holiday-date-field"
               value={toCalendarDisplayDate(holidayFormData.holiday_date) ?? undefined}
@@ -895,10 +889,10 @@ export function BusinessHoursSettings() {
               placeholder={t('sla.businessHours.fields.holidayDatePlaceholder', { defaultValue: 'Select date' })}
               disabled={isSavingHoliday}
             />
-          </div>
+          </FormField>
 
           {/* Is Recurring */}
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t('sla.businessHours.fields.isRecurring', { defaultValue: 'Repeats annually' })}>
             <Checkbox
               id="holiday-is-recurring-field"
               checked={holidayFormData.is_recurring}
@@ -908,8 +902,7 @@ export function BusinessHoursSettings() {
               }))}
               disabled={isSavingHoliday}
             />
-            <Label htmlFor="holiday-is-recurring-field">{t('sla.businessHours.fields.isRecurring', { defaultValue: 'Repeats annually' })}</Label>
-          </div>
+          </FormField>
         </div>
       </Dialog>
 

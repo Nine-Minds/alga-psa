@@ -206,7 +206,10 @@ export default function ServicesSection() {
       </section>
 
       {/* Service Management Dialog */}
-      <Dialog isOpen={isManaging} onClose={() => {
+      <Dialog title={tAccountServices('manageTitle', {
+                defaultValue: 'Manage {{service}}',
+                service: selectedService?.name || tAccountServices('genericServiceLabel', 'Service')
+              })} isOpen={isManaging} onClose={() => {
         setIsManaging(false);
         setSelectedService(null);
         setAvailableContractLines([]);
@@ -214,12 +217,7 @@ export default function ServicesSection() {
       }}>
         <DialogContent>
           <div className="space-y-block">
-            <h3 className="text-lg font-medium">
-              {tAccountServices('manageTitle', {
-                defaultValue: 'Manage {{service}}',
-                service: selectedService?.name || tAccountServices('genericServiceLabel', 'Service')
-              })}
-            </h3>
+
 
             <div>
               <h4 className="text-sm font-medium mb-title">{tAccountServices('currentContractLine', 'Current contract line')}</h4>

@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -252,7 +253,7 @@ export default function ShareLinkDialog({
                             id={`share-copy-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-control w-control p-0"
+                            className="w-control"
                             onClick={() => handleCopy(link.token, link.share_id)}
                           >
                             {copiedId === link.share_id ? (
@@ -265,7 +266,7 @@ export default function ShareLinkDialog({
                             id={`share-open-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-control w-control p-0"
+                            className="w-control"
                             onClick={() => window.open(getShareUrl(link.token), '_blank')}
                           >
                             <ExternalLink className="w-4 h-4" />
@@ -274,7 +275,7 @@ export default function ShareLinkDialog({
                             id={`share-revoke-${link.share_id}`}
                             variant="ghost"
                             size="sm"
-                            className="h-control w-control p-0 text-destructive hover:text-destructive"
+                            className="w-control text-destructive hover:text-destructive"
                             onClick={() => handleRevoke(link.share_id)}
                           >
                             <Trash2 className="w-4 h-4" />
@@ -289,36 +290,35 @@ export default function ShareLinkDialog({
               {/* Create New Link Form */}
               {showCreateForm ? (
                 <div className="space-y-field border rounded-lg p-tile">
-                  <CustomSelect
-                    label={t('shareLinks.typeLabel', { defaultValue: 'Share type' })}
+                  <FormField label={t('shareLinks.typeLabel', { defaultValue: 'Share type' })}>
+                    <CustomSelect
                     options={shareTypeOptions}
                     value={shareType}
                     onValueChange={(v) => setShareType(v as ShareType)}
                     placeholder={t('shareLinks.typePlaceholder', { defaultValue: 'Select share type' })}
                   />
+                  </FormField>
 
                   {shareType === 'password' && (
-                    <div className="space-y-label">
-                      <Label>{t('shareLinks.types.password', { defaultValue: 'Password' })}</Label>
+                    <FormField label={t('shareLinks.types.password', { defaultValue: 'Password' })}>
                       <Input
                         type="password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={t('shareLinks.passwordPlaceholder', { defaultValue: 'Enter a password' })}
                       />
-                    </div>
+                    </FormField>
                   )}
 
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="hasExpiry">{t('shareLinks.setExpiration', {
+                  <FormField layout="inline" label={t('shareLinks.setExpiration', {
                       defaultValue: 'Set expiration date',
-                    })}</Label>
+                    })}>
                     <Switch
                       id="hasExpiry"
                       checked={hasExpiry}
                       onCheckedChange={setHasExpiry}
                     />
-                  </div>
+                  </FormField>
 
                   {hasExpiry && (
                     <DateTimePicker
@@ -331,16 +331,15 @@ export default function ShareLinkDialog({
                     />
                   )}
 
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="hasMaxDownloads">{t('shareLinks.limitDownloads', {
+                  <FormField layout="inline" label={t('shareLinks.limitDownloads', {
                       defaultValue: 'Limit downloads',
-                    })}</Label>
+                    })}>
                     <Switch
                       id="hasMaxDownloads"
                       checked={hasMaxDownloads}
                       onCheckedChange={setHasMaxDownloads}
                     />
-                  </div>
+                  </FormField>
 
                   {hasMaxDownloads && (
                     <NumericInput
@@ -387,11 +386,7 @@ export default function ShareLinkDialog({
           )}
         </div>
 
-        <DialogFooter>
-          <Button id="share-close" variant="outline" onClick={onClose}>
-            {tCommon('actions.close', { defaultValue: 'Close' })}
-          </Button>
-        </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

@@ -1,10 +1,12 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { IStatus, ItemType } from '@alga-psa/types';
 import { createStatus, isStatusActionError, statusActionErrorMessage, updateStatus } from '@alga-psa/reference-data/actions';
@@ -139,32 +141,20 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-status-button"
-        type="button"
-        variant="outline"
-        onClick={() => {
+    <FormActions
+      id="status-dialog"
+      form="status-dialog-form"
+      mode={editingStatus ? 'edit' : 'create'}
+      cancelId="cancel-status-button"
+      saveId="save-status-button"
+      onCancel={() => {
           onOpenChange(false);
           setStatusName('');
           setStatusOrder(undefined);
           setIsClosed(false);
           setIsDefault(false);
         }}
-      >
-        {t('actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-status-button"
-        type="button"
-        className="bg-primary-500 text-white hover:bg-primary-600"
-        onClick={() => (document.getElementById('status-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {editingStatus
-          ? t('statusDialog.submitUpdate', 'Update status')
-          : t('statusDialog.submitAdd', 'Add status')}
-      </Button>
-    </div>
+    />
   );
 
   return (
@@ -172,47 +162,22 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={editingStatus ? t('statusDialog.editTitle', 'Edit status') : t('statusDialog.addTitle', 'Add new status')}
-      className="max-w-lg"
       id="status-dialog"
       footer={footer}
     >
       <DialogContent>
-        <form id="status-dialog-form" onSubmit={handleSubmit}>
+        <Form id="status-dialog-form" onSubmit={handleSubmit}>
           <div className="space-y-field">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('statusDialog.nameLabel', 'Status name')}
-              </label>
+            <FormField label={t('statusDialog.nameLabel', 'Status name')} required error={String((statusName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="status-name"
                 value={statusName}
                 onChange={(e) => setStatusName(e.target.value)}
                 placeholder={t('statusDialog.namePlaceholder', 'e.g., In progress')}
-                required
               />
-            </div>
+            </FormField>
             
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')}
-              </label>
-              <NumericInput
-                id="status-order"
-                required
-                maxDecimals={0}
-                min={1}
-                max={100}
-                value={statusOrder}
-                onChange={setStatusOrder}
-              />
-              <p className="text-xs text-gray-500 mt-help">
-                {t(
-                  'statusDialog.orderHelp',
-                  'Controls the order in which statuses appear in dropdown menus throughout the platform.',
-                )}
-              </p>
-              <p className="text-xs text-gray-500 mt-fact">
-                {(() => {
+            <FormField label={t('statusDialog.orderLabel', 'Order number (1-100, lower numbers appear first)')} required help={(() => {
                   const statusesOfType = existingStatuses.filter(s => s.status_type === selectedStatusType);
                   const usedOrders = statusesOfType
                     .filter(s => s.status_id !== editingStatus?.status_id)
@@ -225,14 +190,21 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                     });
                   }
                   return t('statusDialog.noUsedOrders', 'No order numbers used yet');
-                })()}
-              </p>
-            </div>
+                })()} error={String((statusOrder) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <NumericInput
+                id="status-order"
+                maxDecimals={0}
+                min={1}
+                max={100}
+                value={statusOrder}
+                onChange={setStatusOrder}
+              />
+            </FormField>
             
             <div className="space-y-field">
-              <Checkbox
+              <FormField layout="inline" label={t('statusDialog.markClosed', 'Mark as closed status')}>
+                <Checkbox
                 id="status-is-closed"
-                label={t('statusDialog.markClosed', 'Mark as closed status')}
                 checked={isClosed}
                 onChange={(e) => {
                   const checked = (e.target as HTMLInputElement).checked;
@@ -242,16 +214,18 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
                   }
                 }}
               />
+              </FormField>
               
               {supportsDefault && (
                 <div>
-                  <Checkbox
+                  <FormField layout="inline" label={t('statusDialog.setDefault', 'Set as default status for new items')}>
+                    <Checkbox
                     id="status-is-default"
-                    label={t('statusDialog.setDefault', 'Set as default status for new items')}
                     checked={isDefault}
                     disabled={isClosed}
                     onChange={(e) => setIsDefault((e.target as HTMLInputElement).checked)}
                   />
+                  </FormField>
                   {isClosed && (
                     <p className="text-xs text-gray-500 mt-help">
                       {t('statusDialog.defaultClosedHelp', 'A closed status cannot be the default for new items.')}
@@ -261,7 +235,7 @@ export const StatusDialog: React.FC<StatusDialogProps> = ({
               )}
             </div>
           </div>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

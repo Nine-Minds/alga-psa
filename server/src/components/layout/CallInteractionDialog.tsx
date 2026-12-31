@@ -76,7 +76,6 @@ export function CallInteractionDialog({
       isOpen
       onClose={onClose}
       title={title}
-      className="max-w-lg"
     >
       <DialogContent>
         {error ? (

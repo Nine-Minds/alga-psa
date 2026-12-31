@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { OpportunityConflictView } from '@alga-psa/ee-salesbuildr/lib/admin';
@@ -7,7 +10,6 @@ import type { SalesbuildrConflictChoice, SalesbuildrOpportunityItem, Salesbuildr
 import { fromMinorUnits } from '@alga-psa/core/formatters';
 import type { OpportunityLossReason } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -120,14 +122,21 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
       onClose={onClose}
       title={t('integrations.salesbuildr.conflict.title', { name })}
       footer={(
-        <div className="flex justify-end gap-toolbar">
-          <Button id="salesbuildr-conflict-cancel" variant="outline" onClick={onClose}>{t('common:actions.cancel', { defaultValue: 'Cancel' })}</Button>
-          <Button id="salesbuildr-conflict-apply" disabled={busy || !complete} onClick={() => void apply()}>{t('integrations.salesbuildr.conflict.apply')}</Button>
-        </div>
+        <FormActions
+          id="salesbuildr-opportunity-conflict-dialog"
+          form="salesbuildr-opportunity-conflict-dialog-form"
+          mode="create"
+          cancelId="salesbuildr-conflict-cancel"
+          saveId="salesbuildr-conflict-apply"
+          saveLabel={t('integrations.salesbuildr.conflict.apply')}
+          onCancel={onClose}
+          isSaving={busy}
+          saveDisabled={!complete}
+        />
       )}
     >
       <DialogContent>
-        <div className="space-y-block">
+        <Form id="salesbuildr-opportunity-conflict-dialog-form" onSubmit={() => void apply()}>
           {error && <Alert variant="destructive" id="salesbuildr-conflict-error"><AlertDescription>{error}</AlertDescription></Alert>}
           {!view && !error && <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.conflict.loading')}</p>}
           {view && (
@@ -173,21 +182,22 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
                     ) : <p className="text-xs">{t('integrations.salesbuildr.conflict.nothingToDecide')}</p>}
                     {item === 'progress' && losing && (
                       <div className="space-y-field">
-                        <CustomSelect
+                        <FormField label={tOpportunity('opportunities.loseDialog.reason')} required error={String((lossReason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                          <CustomSelect
                           id="salesbuildr-conflict-loss-reason"
-                          label={tOpportunity('opportunities.loseDialog.reason')}
-                          required
                           value={lossReason}
                           onValueChange={setLossReason}
                           options={LOSS_REASONS.map((reason) => ({ value: reason, label: tOpportunity(`opportunities.lossReason.${reason}`) }))}
                           placeholder={t('integrations.salesbuildr.conflict.lossReasonPlaceholder')}
                         />
-                        <TextArea
+                        </FormField>
+                        <FormField label={tOpportunity('opportunities.loseDialog.notes')}>
+                          <TextArea
                           id="salesbuildr-conflict-loss-notes"
-                          label={tOpportunity('opportunities.loseDialog.notes')}
                           value={lossNotes}
                           onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => setLossNotes(event.target.value)}
                         />
+                        </FormField>
                       </div>
                     )}
                   </SettingsSection>
@@ -196,7 +206,7 @@ export function SalesbuildrOpportunityConflictDialog({ linkId, name, describeErr
               <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.conflict.applyHelp')}</p>
             </>
           )}
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

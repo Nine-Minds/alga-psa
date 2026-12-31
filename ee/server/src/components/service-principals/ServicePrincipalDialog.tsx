@@ -1,5 +1,7 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -142,40 +144,42 @@ export function ServicePrincipalDialog({
               {error}
             </p>
           )}
-          <Input
+          <FormField label={t('servicePrincipals.dialog.name', { defaultValue: 'Name' })} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+            <Input
             id="service-principal-name"
-            label={t('servicePrincipals.dialog.name', { defaultValue: 'Name' })}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            required
           />
-          <TextArea
+          </FormField>
+          <FormField label={t('servicePrincipals.dialog.description', { defaultValue: 'Description' })}>
+            <TextArea
             id="service-principal-description"
-            label={t('servicePrincipals.dialog.description', { defaultValue: 'Description' })}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
+          </FormField>
           <div className="space-y-2">
             <Label>{t('servicePrincipals.dialog.roles', { defaultValue: 'Roles' })}</Label>
             <div className="grid gap-1 sm:grid-cols-2">
               {roles.map((role) => (
-                <Checkbox
-                  key={role.role_id}
+                <FormField key={role.role_id} layout="inline" label={role.role_name}>
+                  <Checkbox
                   id={`service-principal-role-${role.role_id}`}
-                  label={role.role_name}
                   checked={roleIds.includes(role.role_id)}
                   onChange={(e) => toggleRole(role.role_id, e.target.checked)}
                 />
+                </FormField>
               ))}
             </div>
           </div>
           <div className="space-y-fact">
-            <Switch
+            <FormField layout="inline" label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}>
+              <Switch
               id="service-principal-allow-act-as"
-              label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}
               checked={allowActAs}
               onCheckedChange={setAllowActAs}
             />
+            </FormField>
             <p className="pl-14 text-xs text-gray-500">
               {t('servicePrincipals.dialog.allowActAsHelp', {
                 defaultValue: 'When enabled, requests can act as an active internal user. Each action must be allowed for both the principal and that user.',
@@ -184,32 +188,34 @@ export function ServicePrincipalDialog({
           </div>
           <div className="space-y-2">
             <Label>{t('servicePrincipals.dialog.rateLimit', { defaultValue: 'Rate limit override (optional)' })}</Label>
-            <div className="grid gap-field sm:grid-cols-2">
-              <NumericInput
-                id="service-principal-rate-max"
-                label={t('servicePrincipals.dialog.rateLimitBurst', {
+            <FormRow>
+              <FormField label={t('servicePrincipals.dialog.rateLimitBurst', {
                   defaultValue: 'Burst size (max {{max}})',
                   max: rateLimitCeiling.maxTokens,
-                })}
+                })}>
+                <NumericInput
+                id="service-principal-rate-max"
                 maxDecimals={0}
                 min={1}
                 max={rateLimitCeiling.maxTokens}
                 value={textToNumber(maxTokens)}
                 onChange={(value) => setMaxTokens(numberToText(value))}
               />
-              <NumericInput
-                id="service-principal-rate-refill"
-                label={t('servicePrincipals.dialog.rateLimitRefill', {
+              </FormField>
+              <FormField label={t('servicePrincipals.dialog.rateLimitRefill', {
                   defaultValue: 'Requests per minute (max {{max}})',
                   max: rateLimitCeiling.refillPerMin,
-                })}
+                })}>
+                <NumericInput
+                id="service-principal-rate-refill"
                 maxDecimals={0}
                 min={1}
                 max={rateLimitCeiling.refillPerMin}
                 value={textToNumber(refill)}
                 onChange={(value) => setRefill(numberToText(value))}
               />
-            </div>
+              </FormField>
+            </FormRow>
           </div>
         </div>
       </DialogContent>

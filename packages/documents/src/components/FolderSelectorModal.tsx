@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -232,28 +234,23 @@ export default function FolderSelectorModal({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="folder-selector-cancel-btn"
-        variant="outline"
-        onClick={onClose}
-      >
-        {tCommon('actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="folder-selector-confirm-btn"
-        onClick={handleConfirm}
-      >
-        {tCommon('actions.confirm', 'Confirm')}
-      </Button>
-    </div>
+    <FormActions
+      id="folder-selector-modal"
+      form="folder-selector-modal-form"
+      mode="create"
+      cancelId="folder-selector-cancel-btn"
+      saveId="folder-selector-confirm-btn"
+      saveLabel={tCommon('actions.confirm', 'Confirm')}
+      onCancel={onClose}
+    />
   );
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} footer={footer}>
+    <Dialog title={title} isOpen={isOpen} onClose={onClose} footer={footer}>
       <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+        <Form id="folder-selector-modal-form" onSubmit={() => void (handleConfirm)()}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+
           <p className="text-sm text-gray-500">{description}</p>
         </DialogHeader>
 
@@ -403,6 +400,7 @@ export default function FolderSelectorModal({
           )}
         </div>
 
+        </Form>
       </DialogContent>
     </Dialog>
   );

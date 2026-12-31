@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { retryCoManagedProvisioningAction, resendCoManagedAdministratorInvitationAction, cancelCoManagedProvisioningAction } from '@enterprise/lib/actions/coManagedProvisioningActions';
 
@@ -75,18 +77,22 @@ export default function CoManagedClientRecovery({ operationId, state, canRetry, 
       </div>
       {/* Cancelling deletes the unactivated workspace, including an administrator who already signed up. */}
       <Dialog id={`${idPrefix}-cancel-confirm`} isOpen={confirmingCancel} onClose={() => { if (!busy) setConfirmingCancel(false); }}
-        title={t('coManaged.provisioning.cancelTitle', { defaultValue: 'Cancel workspace setup?' })}>
-        <div className="space-y-block">
+        title={t('coManaged.provisioning.cancelTitle', { defaultValue: 'Cancel workspace setup?' })}  footer={
+          <FormActions
+            id="co-managed-client-recovery"
+            form="co-managed-client-recovery-form"
+            mode="create"
+            cancelId={`${idPrefix}-cancel-keep`}
+            saveId={`${idPrefix}-cancel-confirm-button`}
+            saveLabel={t('coManaged.provisioning.confirmCancel')}
+            onCancel={() => setConfirmingCancel(false)}
+            isSaving={busy}
+          />
+        }
+      >
+        <Form id="co-managed-client-recovery-form" onSubmit={() => void cancel()}>
           <p>{t('coManaged.provisioning.cancelDescription')}</p>
-          <DialogFooter>
-            <Button id={`${idPrefix}-cancel-keep`} variant="outline" disabled={busy} onClick={() => setConfirmingCancel(false)}>
-              {t('coManaged.provisioning.keepSetup')}
-            </Button>
-            <Button id={`${idPrefix}-cancel-confirm-button`} disabled={busy} onClick={() => void cancel()}>
-              {t('coManaged.provisioning.confirmCancel')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
     </div>
   );

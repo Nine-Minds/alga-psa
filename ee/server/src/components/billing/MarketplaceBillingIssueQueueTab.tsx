@@ -1,5 +1,8 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import {
@@ -14,7 +17,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
@@ -1466,7 +1468,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
       )}
 
       {/* Acknowledge / Resolve Reason Dialog (sticky footer pattern) */}
-      <Dialog
+      <Dialog width="small"
         isOpen={Boolean(reasonDialog)}
         onClose={() => setReasonDialog(null)}
         title={
@@ -1478,28 +1480,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
               defaultValue: 'Resolve billing issue',
             })
         }
-        className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="marketplace-reason-cancel-button"
-              type="button"
-              variant="ghost"
-              onClick={() => setReasonDialog(null)}
-            >
-              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="marketplace-reason-submit-button"
-              type="button"
-              disabled={submittingReason || !reasonText.trim()}
-              onClick={() =>
-                (
-                  document.getElementById('marketplace-reason-form') as HTMLFormElement | null
-                )?.requestSubmit()
-              }
-            >
-              {submittingReason
+          <FormActions
+            id="marketplace-billing-issue-queue-tab"
+            form="marketplace-reason-form"
+            mode="create"
+            cancelId="marketplace-reason-cancel-button"
+            saveId="marketplace-reason-submit-button"
+            saveLabel={submittingReason
                 ? t('common:actions.saving')
                 : reasonDialog?.mode === 'acknowledge'
                   ? t('marketplaceIssues.reasonDialog.confirmAcknowledge', {
@@ -1508,12 +1496,13 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   : t('marketplaceIssues.reasonDialog.confirmResolve', {
                     defaultValue: 'Confirm resolution',
                   })}
-            </Button>
-          </div>
+            onCancel={() => setReasonDialog(null)}
+            isSaving={submittingReason}
+          />
         }
       >
         <DialogContent>
-          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="space-y-field">
+          <Form id="marketplace-reason-form" onSubmit={handleSubmitReason}>
             {reasonDialog?.mode === 'acknowledge' && (
               <Alert id="marketplace-acknowledge-hold-warning">
                 <AlertDescription>
@@ -1523,10 +1512,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-reason-textarea">
-                {t('marketplaceIssues.reasonDialog.reasonLabel', { defaultValue: 'Reason (required)' })}
-              </Label>
+            <FormField label={t('marketplaceIssues.reasonDialog.reasonLabel', { defaultValue: 'Reason (required)' })} required error={String((reasonText) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <TextArea
                 id="marketplace-reason-textarea"
                 value={reasonText}
@@ -1541,15 +1527,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       defaultValue: 'Explain how this exception was resolved...',
                     })
                 }
-                required
               />
-            </div>
-          </form>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 
       {/* Map Unmapped / Ambiguous Subject Dialog (sticky footer pattern) */}
-      <Dialog
+      <Dialog width="small"
         isOpen={Boolean(mapDialog)}
         onClose={() => setMapDialog(null)}
         title={
@@ -1570,47 +1555,31 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                 })
               : t('marketplaceIssues.mapDialog.title', { defaultValue: 'Map subject' })
         }
-        className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="marketplace-map-cancel-button"
-              type="button"
-              variant="ghost"
-              onClick={() => setMapDialog(null)}
-            >
-              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="marketplace-map-submit-button"
-              type="button"
-              disabled={submittingMap || (mapTargetKind !== 'shared_pool' && !mapTargetId)}
-              onClick={() =>
-                (
-                  document.getElementById('marketplace-map-form') as HTMLFormElement | null
-                )?.requestSubmit()
-              }
-            >
-              {submittingMap
+          <FormActions
+            id="marketplace-billing-issue-queue-tab-2"
+            form="marketplace-map-form"
+            mode="create"
+            cancelId="marketplace-map-cancel-button"
+            saveId="marketplace-map-submit-button"
+            saveLabel={submittingMap
                 ? t('marketplaceIssues.mapDialog.applying', { defaultValue: 'Applying...' })
                 : t('marketplaceIssues.mapDialog.submit', {
                   defaultValue: 'Save mapping & re-evaluate',
                 })}
-            </Button>
-          </div>
+            onCancel={() => setMapDialog(null)}
+            isSaving={submittingMap}
+          />
         }
       >
         <DialogContent>
-          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="space-y-field">
+          <Form id="marketplace-map-form" onSubmit={handleSubmitMap}>
             {(mapDialog?.review ||
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (
-              <div className="space-y-label">
-                <Label htmlFor="marketplace-map-target-kind">
-                  {t('marketplaceIssues.mapDialog.targetTypeLabel', {
+              <FormField label={t('marketplaceIssues.mapDialog.targetTypeLabel', {
                     defaultValue: 'Mapping target type',
-                  })}
-                </Label>
+                  })}>
                 <select
                   id="marketplace-map-target-kind"
                   value={mapTargetKind}
@@ -1654,13 +1623,11 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                     })}</option>
                   )}
                 </select>
-              </div>
+              </FormField>
             )}
 
             {mapTargetKind !== 'shared_pool' && (
-              <div className="space-y-label">
-                <Label htmlFor="marketplace-map-target-select">
-                  {mapTargetKind === 'client'
+              <FormField label={mapTargetKind === 'client'
                     ? t('marketplaceIssues.mapDialog.targetClient', { defaultValue: 'Target client' })
                     : mapTargetKind === 'supplier_offer'
                       ? t('marketplaceIssues.mapDialog.targetSupplierOffer', {
@@ -1668,14 +1635,12 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       })
                       : t('marketplaceIssues.mapDialog.targetProduct', {
                         defaultValue: 'Target product',
-                      })}
-                </Label>
+                      })} required error={String((mapTargetId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <select
                   id="marketplace-map-target-select"
                   value={mapTargetId}
                   onChange={(e) => setMapTargetId(e.target.value)}
                   className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-                  required
                 >
                   <option value="">
                     {t('marketplaceIssues.mapDialog.selectTarget', { defaultValue: 'Select target...' })}
@@ -1700,15 +1665,12 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           </option>
                         ))}
                 </select>
-              </div>
+              </FormField>
             )}
 
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-map-note-textarea">
-                {t('marketplaceIssues.mapDialog.noteLabel', {
+            <FormField label={t('marketplaceIssues.mapDialog.noteLabel', {
                   defaultValue: 'Resolution note (optional)',
-                })}
-              </Label>
+                })}>
               <TextArea
                 id="marketplace-map-note-textarea"
                 value={mapNote}
@@ -1718,14 +1680,14 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   defaultValue: 'Note why this mapping was selected...',
                 })}
               />
-            </div>
+            </FormField>
 
             <p className="text-xs text-muted-foreground">
               {t('marketplaceIssues.mapDialog.help', {
                 defaultValue: 'Saving repairs this mapping, replays retained observations, and re-evaluates only the affected bindings and drafts.',
               })}
             </p>
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </ListPage>

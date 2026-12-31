@@ -1,5 +1,8 @@
 'use client'
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -745,31 +748,34 @@ const ChecklistTemplatesSettings: React.FC = () => {
         onClose={() => setDuplicateDialog({ template: null, clientId: null })}
         title={t('ticketing.checklistTemplates.dialog.duplicateTitle')}
         footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="cancel-duplicate-checklist-template" variant="outline" onClick={() => setDuplicateDialog({ template: null, clientId: null })}>
-              {t('ticketing.checklistTemplates.actions.cancel')}
-            </Button>
-            <Button id="confirm-duplicate-checklist-template" onClick={handleDuplicateToClient} disabled={!duplicateDialog.clientId}>
-              {t('ticketing.checklistTemplates.actions.duplicate')}
-            </Button>
-          </div>
+          <FormActions
+            id="checklist-templates-settings"
+            form="checklist-templates-settings-form"
+            mode="create"
+            cancelId="cancel-duplicate-checklist-template"
+            saveId="confirm-duplicate-checklist-template"
+            saveLabel={t('ticketing.checklistTemplates.actions.duplicate')}
+            onCancel={() => setDuplicateDialog({ template: null, clientId: null })}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
+          <Form id="checklist-templates-settings-form" onSubmit={() => void (handleDuplicateToClient)()}>
             <p className="text-sm text-gray-600">
               {t('ticketing.checklistTemplates.dialog.duplicateHelp', { name: duplicateDialog.template?.name ?? '' })}
             </p>
-            <ClientPicker
-              id="duplicate-checklist-template-client"
-              searchClients={searchClientsForPicker}
-              selectedClientId={duplicateDialog.clientId}
-              onSelect={(clientId) => setDuplicateDialog((prev) => ({ ...prev, clientId }))}
-              placeholder={t('ticketing.checklistTemplates.dialog.duplicateClientPlaceholder')}
-              fitContent={true}
-              modal={true}
-            />
-          </div>
+            <FormField label={t('ticketing.checklistTemplates.dialog.duplicateClientPlaceholder')} required error={duplicateDialog.clientId ? null : t('common:form.missing.selectClient')}>
+              <ClientPicker
+                id="duplicate-checklist-template-client"
+                searchClients={searchClientsForPicker}
+                selectedClientId={duplicateDialog.clientId}
+                onSelect={(clientId) => setDuplicateDialog((prev) => ({ ...prev, clientId }))}
+                placeholder={t('ticketing.checklistTemplates.dialog.duplicateClientPlaceholder')}
+                fitContent={true}
+                modal={true}
+              />
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -785,53 +791,42 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 <AlertDescription>{dialogError}</AlertDescription>
               </Alert>
             )}
-            <div className="flex justify-end space-x-toolbar">
-              <Button
-                id="cancel-checklist-template-dialog"
-                variant="outline"
-                onClick={closeDialog}
-              >
-                {editingTemplate ? t('ticketing.checklistTemplates.actions.close') : t('ticketing.checklistTemplates.actions.cancel')}
-              </Button>
-              <Button
-                id="save-checklist-template-button"
-                onClick={handleSaveTemplate}
-                disabled={!formData.name.trim()}
-              >
-                {editingTemplate ? t('ticketing.checklistTemplates.actions.update') : t('ticketing.checklistTemplates.actions.create')}
-              </Button>
-            </div>
+            <FormActions
+              id="checklist-templates-settings-2"
+              form="checklist-templates-settings-2-form"
+              mode={editingTemplate ? 'edit' : 'create'}
+              cancelId="cancel-checklist-template-dialog"
+              saveId="save-checklist-template-button"
+              onCancel={closeDialog}
+            />
           </div>
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
-            <div>
-              <Label htmlFor="checklist-template-name" required>{t('ticketing.checklistTemplates.fields.name.label')}</Label>
+          <Form id="checklist-templates-settings-2-form" onSubmit={() => void (handleSaveTemplate)()}>
+            <FormField label={t('ticketing.checklistTemplates.fields.name.label')} required error={String((formData.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="checklist-template-name"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder={t('ticketing.checklistTemplates.fields.name.placeholder')}
               />
-            </div>
-            <div>
-              <Label htmlFor="checklist-template-description">{t('ticketing.checklistTemplates.fields.description.label')}</Label>
+            </FormField>
+            <FormField label={t('ticketing.checklistTemplates.fields.description.label')}>
               <Input
                 id="checklist-template-description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 placeholder={t('ticketing.checklistTemplates.fields.description.placeholder')}
               />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="checklist-template-active">{t('ticketing.checklistTemplates.fields.active')}</Label>
+            </FormField>
+            <FormField layout="inline" label={t('ticketing.checklistTemplates.fields.active')}>
               <Switch
                 id="checklist-template-active"
                 checked={formData.is_active}
                 onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
               />
-            </div>
+            </FormField>
 
             <div>
               <Label htmlFor="checklist-template-client">{t('ticketing.checklistTemplates.fields.availableTo.label')}</Label>
@@ -878,8 +873,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
                 {items.map((item, index) => (
                   <div key={item.template_item_id} className="grid gap-field rounded-md border border-gray-200 p-tile md:grid-cols-[minmax(0,1fr)_auto_auto] md:items-center">
-                    <div>
-                      <Label htmlFor={`checklist-template-item-name-${index}`}>{t('ticketing.checklistTemplates.fields.items.itemName')}</Label>
+                    <FormField label={t('ticketing.checklistTemplates.fields.items.itemName')}>
                       <Input
                         id={`checklist-template-item-name-${index}`}
                         value={item.item_name}
@@ -887,15 +881,14 @@ const ChecklistTemplatesSettings: React.FC = () => {
                         onBlur={() => persistItemName(items[index])}
                         placeholder={t('ticketing.checklistTemplates.fields.items.itemName')}
                       />
-                    </div>
-                    <div className="flex items-center gap-toolbar">
-                      <Label htmlFor={`checklist-template-item-required-${index}`}>{t('ticketing.checklistTemplates.fields.items.required')}</Label>
+                    </FormField>
+                    <FormField layout="inline" label={t('ticketing.checklistTemplates.fields.items.required')}>
                       <Switch
                         id={`checklist-template-item-required-${index}`}
                         checked={item.is_required}
                         onCheckedChange={(checked) => handleToggleItemRequired(item, checked)}
                       />
-                    </div>
+                    </FormField>
                     <div className="flex gap-toolbar">
                       <Button
                         id={`move-checklist-template-item-up-${index}`}
@@ -929,13 +922,14 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
                 <div className="flex items-end gap-toolbar">
                   <div className="flex-1">
-                    <Label htmlFor="new-checklist-template-item-name">{t('ticketing.checklistTemplates.fields.items.newItemLabel')}</Label>
-                    <Input
+                    <FormField label={t('ticketing.checklistTemplates.fields.items.newItemLabel')}>
+                      <Input
                       id="new-checklist-template-item-name"
                       value={newItemName}
                       onChange={(e) => setNewItemName(e.target.value)}
                       placeholder={t('ticketing.checklistTemplates.fields.items.newItemPlaceholder')}
                     />
+                    </FormField>
                   </div>
                   <CreateButton
                     id="add-checklist-template-item-button"
@@ -973,9 +967,10 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 {applyRules.map((rule, index) => (
                   <div key={rule.apply_rule_id} className="space-y-field rounded-md border border-gray-200 p-tile">
                   <div className="flex items-center justify-between gap-toolbar">
-                    <Switch id={`checklist-rule-enabled-${index}`} checked={rule.is_enabled}
-                      label={t('ticketing.checklistTemplates.predicate.enabled')}
+                    <FormField layout="inline" label={t('ticketing.checklistTemplates.predicate.enabled')}>
+                      <Switch id={`checklist-rule-enabled-${index}`} checked={rule.is_enabled}
                       onCheckedChange={(is_enabled) => void persistRule(rule, { ...rule, is_enabled })} />
+                    </FormField>
                     <Button id={`remove-checklist-template-rule-${index}`} type="button" variant="ghost" onClick={() => handleDeleteRule(rule.apply_rule_id)}>
                       {t('ticketing.checklistTemplates.actions.remove')}
                     </Button>
@@ -1007,7 +1002,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                 </div>
               </div>
             )}
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
     </>

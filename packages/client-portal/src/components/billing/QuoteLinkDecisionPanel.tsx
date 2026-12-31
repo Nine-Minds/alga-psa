@@ -9,6 +9,9 @@
  * exactly as in the client portal); this panel commits that selection on Accept.
  * The server re-validates everything - nothing rendered here is trusted.
  */
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useCallback, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -270,30 +273,35 @@ const QuoteLinkDecisionPanel: React.FC<QuoteLinkDecisionPanelProps> = ({
         onClose={() => setRejectOpen(false)}
         title={t('quotes.publicDecision.rejectTitle', { defaultValue: 'Reject quote' })}
         footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="quote-link-reject-cancel" variant="outline" onClick={() => setRejectOpen(false)} disabled={submitting}>
-              {t('quotes.publicDecision.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="quote-link-reject-submit" onClick={() => void submit('reject')} disabled={submitting || !comment.trim()}>
-              {submitting
+          <FormActions
+            id="quote-link-decision-panel"
+            form="quote-link-decision-panel-form"
+            mode="create"
+            cancelId="quote-link-reject-cancel"
+            saveId="quote-link-reject-submit"
+            saveLabel={submitting
                 ? t('quotes.publicDecision.submitting', { defaultValue: 'Submitting...' })
                 : t('quotes.publicDecision.rejectConfirm', { defaultValue: 'Reject' })}
-            </Button>
-          </div>
+            onCancel={() => setRejectOpen(false)}
+            isSaving={submitting}
+          />
         }
       >
         <DialogContent>
+          <Form id="quote-link-decision-panel-form" onSubmit={() => void submit('reject')}>
           <DialogDescription>
             {t('quotes.publicDecision.rejectHint', { defaultValue: 'Tell us what needs to change. We may revise and resend the quote.' })}
           </DialogDescription>
-          <TextArea
-            id="quote-link-reject-comment"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            maxLength={4000}
-            disabled={submitting}
-            className="min-h-24"
-          />
+          <FormField label={t('common:form.label.reason')} required error={comment.trim() ? null : t('quotes.publicDecision.errors.commentRequired', { defaultValue: 'Please add a short comment before rejecting this quote.' })}>
+            <TextArea
+              id="quote-link-reject-comment"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              maxLength={4000}
+              disabled={submitting}
+            />
+          </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>

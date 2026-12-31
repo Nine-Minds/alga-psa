@@ -1,6 +1,8 @@
 'use client';
 
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
@@ -993,7 +995,7 @@ function EditTemplateDialog({
       title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit custom template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
       footer={footer}
     >
-      <form id="edit-template-form" onSubmit={handleSubmit}>
+      <Form id="edit-template-form" onSubmit={handleSubmit}>
         <DialogContent className="grid gap-field lg:grid-cols-2">
           {/* Each pane scrolls inside itself, so the source never pushes the
               preview off the bottom of the dialog. */}
@@ -1009,8 +1011,8 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <Label htmlFor="subject">{t('notifications.emailTemplatesUi.fields.subject', 'Subject')}</Label>
-            <Input
+            <FormField label={t('notifications.emailTemplatesUi.fields.subject', 'Subject')} required error={String((formData.subject) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <Input
               id="subject"
               ref={subjectRef}
               value={formData.subject}
@@ -1021,8 +1023,8 @@ function EditTemplateDialog({
               }}
               onScroll={(event) => repositionAutocomplete('subject', event.currentTarget)}
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'subject')}
-              required
             />
+            </FormField>
             {autocompleteMenu('subject')}
           </div>
 
@@ -1057,7 +1059,7 @@ function EditTemplateDialog({
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
               required
               rows={18}
-              className="mt-2 font-mono text-xs"
+              className="font-mono"
             />
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (
@@ -1073,8 +1075,8 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
-            <TextArea
+            <FormField label={t('notifications.emailTemplatesUi.fields.textContent', 'Text content')} required error={String((formData.text_content) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <TextArea
               id="text-content"
               ref={textRef}
               value={formData.text_content}
@@ -1085,9 +1087,9 @@ function EditTemplateDialog({
               }}
               onScroll={() => setAutocomplete(null)}
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'text_content')}
-              required
               rows={8}
             />
+            </FormField>
             {autocompleteMenu('text_content')}
           </div>
 
@@ -1135,7 +1137,7 @@ function EditTemplateDialog({
             </Tabs>
           </div>
         </DialogContent>
-      </form>
+      </Form>
     </Dialog>
   );
 }

@@ -25,12 +25,11 @@ export default function ReduceLicensesModal({
   const { t: tCommon } = useTranslation('common');
 
   return (
-    <Dialog
+    <Dialog width="small"
       id="reduce-licenses"
       isOpen={isOpen}
       onClose={onClose}
       title={t('reduceModal.title', { defaultValue: 'Reduce licenses' })}
-      className="max-w-md"
       footer={
         <Button id="reduce-licenses-close-btn" onClick={onClose}>
           {tCommon('actions.close', { defaultValue: 'Close' })}

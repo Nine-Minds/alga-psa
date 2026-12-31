@@ -3209,7 +3209,7 @@
           "active": "Aktiv",
           "commaSeparated": "Kommaseparerade",
           "description": "Beskrivning",
-          "nameRequired": "Namn *",
+          "nameRequired": "Namn",
           "optionalDescription": "Valfri beskrivning",
           "ruleName": "Regelnamn",
           "windowName": "Tidsfönstrets namn"

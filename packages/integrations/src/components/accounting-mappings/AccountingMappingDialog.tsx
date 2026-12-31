@@ -1,7 +1,9 @@
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
@@ -279,27 +281,24 @@ export function AccountingMappingDialog({
   const formId = `${dialogId}-form`;
 
   const footer = (
-    <div className="flex items-center justify-end gap-toolbar">
-      <Button id={cancelButtonId} type="button" variant="outline" onClick={onClose}>
-        {module.labels.deleteConfirmation.cancelLabel ?? t('integrations.accounting.dialog.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id={saveButtonId}
-        type="button"
-        disabled={isSaving}
-        onClick={() => (document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSaving
+    <FormActions
+      id="accounting-mapping-dialog"
+      form={formId}
+      mode="create"
+      cancelId={cancelButtonId}
+      saveId={saveButtonId}
+      saveLabel={isSaving
           ? t('common:actions.saving')
           : t('integrations.accounting.dialog.saveMapping', { defaultValue: 'Save mapping' })}
-      </Button>
-    </div>
+      onCancel={onClose}
+      isSaving={isSaving}
+    />
   );
 
   return (
     <Dialog id={dialogId} isOpen={isOpen} onClose={onClose} title={dialogTitle} footer={footer}>
       <DialogContent className="sm:max-w-[520px]">
-        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
+        <Form id={formId} onSubmit={handleSubmit}>
           <div className="space-y-label">
             <Label htmlFor={`${module.id}-alga-select`} className="text-sm font-medium text-foreground">
               {module.labels.dialog.algaField}
@@ -327,10 +326,7 @@ export function AccountingMappingDialog({
           </div>
 
           {targetConfig ? (
-            <div className="space-y-label">
-              <Label htmlFor={`${module.id}-target-kind-select`} className="text-sm font-medium text-foreground">
-                {targetConfig.label}
-              </Label>
+            <FormField label={targetConfig.label} required error={String((selectedKindId) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <CustomSelect
                 id={`${module.id}-target-kind-select`}
                 options={kindOptions}
@@ -342,10 +338,9 @@ export function AccountingMappingDialog({
                   setSelectedExternalId('');
                 }}
                 placeholder={t('integrations.accounting.dialog.selectPlaceholder', { defaultValue: 'Select {{field}}...', field: targetConfig.label })}
-                required
                 className="w-full"
               />
-            </div>
+            </FormField>
           ) : null}
 
           <div className="space-y-label">
@@ -399,17 +394,15 @@ export function AccountingMappingDialog({
 
           {metadataFields.map((field) => (
             <div key={field.key} className="space-y-label">
-              <Label htmlFor={`${module.id}-field-${field.key}`} className="text-sm font-medium text-foreground">
-                {field.label}
-              </Label>
-              <Input
+              <FormField label={field.label} required={field.required}>
+                <Input
                 id={`${module.id}-field-${field.key}`}
                 value={fieldValues[field.key] ?? ''}
                 onChange={(event) => setFieldValues((previous) => ({ ...previous, [field.key]: event.target.value }))}
                 placeholder={field.placeholder}
                 className="w-full"
-                required={field.required}
               />
+              </FormField>
               {field.helpText ? (
                 <p className="text-xs text-muted-foreground">{field.helpText}</p>
               ) : null}
@@ -417,37 +410,31 @@ export function AccountingMappingDialog({
           ))}
 
           {context.realmId || context.realmDisplayValue ? (
-            <div className="space-y-label">
-              <Label htmlFor={`${module.id}-realm-id`} className="text-sm font-medium text-foreground">
-                {resolvedRealmLabel}
-              </Label>
+            <FormField label={resolvedRealmLabel}>
               <Input
                 id={`${module.id}-realm-id`}
                 value={context.realmDisplayValue ?? context.realmId ?? ''}
                 readOnly
                 disabled
-                className="w-full bg-muted text-sm"
+                className="w-full bg-muted"
               />
-            </div>
+            </FormField>
           ) : null}
 
           {module.metadata?.enableJsonEditor ? (
-            <div className="space-y-label">
-              <Label htmlFor={`${module.id}-metadata`} className="text-sm font-medium text-foreground">
-                {t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })}
-              </Label>
+            <FormField label={t('integrations.accounting.dialog.metadataLabel', { defaultValue: 'Metadata (JSON)' })}>
               <TextArea
                 id={`${module.id}-metadata`}
                 value={metadataInput}
                 onChange={(event) => setMetadataInput(event.target.value)}
                 placeholder={t('integrations.accounting.dialog.metadataPlaceholder', { defaultValue: 'Optional metadata as JSON' })}
-                className="max-w-none font-mono text-xs leading-5"
+                className="max-w-none font-mono leading-5"
               />
-            </div>
+            </FormField>
           ) : null}
 
           {error ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p> : null}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

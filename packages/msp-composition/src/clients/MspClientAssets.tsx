@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry, ColumnDefinition } from '@alga-psa/types';
@@ -549,7 +550,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         isOpen={Boolean(openGroupId)}
         onClose={() => { setOpenGroupId(null); refreshAfterGroupChange(); }}
         title={t('clientTabs.assets.groups.drawerTitle', { defaultValue: 'Asset group' })}
-        className="max-w-2xl"
       >
         <DialogContent>
           {openGroupId ? (
@@ -567,7 +567,6 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         isOpen={isNewGroupOpen}
         onClose={() => setIsNewGroupOpen(false)}
         title={t('clientTabs.assets.groups.newGroup', { defaultValue: 'New group' })}
-        className="max-w-md"
         footer={(
           <div className="flex justify-end gap-toolbar">
             <Button id="client-assets-new-group-cancel" variant="secondary" onClick={() => setIsNewGroupOpen(false)}>
@@ -601,10 +600,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
                 onChange={(event) => setNewGroupName(event.target.value)}
               />
             </label>
-            <div>
-              <label className="block text-sm font-medium" htmlFor="client-assets-new-group-kind">
-                {t('clientTabs.assets.groups.kind', { defaultValue: 'Kind' })}
-              </label>
+            <FormField label={t('clientTabs.assets.groups.kind', { defaultValue: 'Kind' })}>
               <CustomSelect
                 id="client-assets-new-group-kind"
                 value={newGroupKind}
@@ -613,9 +609,8 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
                   { value: 'bundle', label: t('clientTabs.assets.groups.kinds.bundle', { defaultValue: 'Bundle' }) },
                   { value: 'shared_workspace', label: t('clientTabs.assets.groups.kinds.shared_workspace', { defaultValue: 'Shared workspace' }) },
                 ]}
-                className="mt-label"
               />
-            </div>
+            </FormField>
           </div>
         </DialogContent>
       </Dialog>

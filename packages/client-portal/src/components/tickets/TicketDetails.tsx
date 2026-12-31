@@ -1091,9 +1091,14 @@ export function TicketDetails({
   // Default: render in dialog
   return (
     <>
-      <Dialog isOpen={isOpen} onClose={onClose}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          {heading && <PageHeader {...heading} crumb={false} className="mb-block" />}
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        className="max-w-4xl"
+        title={ticket && heading ? `#${ticket.ticket_number} — ${heading.title}` : t('messages.noTitle', 'No title')}
+      >
+        <DialogContent>
+          {heading && <div className="mb-block text-sm text-gray-500">{heading.subtitle}</div>}
           {ticketContent}
         </DialogContent>
       </Dialog>

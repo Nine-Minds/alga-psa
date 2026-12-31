@@ -1,6 +1,10 @@
 'use client'
 
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -339,29 +343,23 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.import.title')}
         footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-import-interaction-types"
-              variant="outline"
-              onClick={() => {
+          <FormActions
+            id="interaction-type-settings"
+            form="interaction-type-settings-form"
+            mode="create"
+            cancelId="cancel-import-interaction-types"
+            saveId="confirm-import-interaction-types"
+            saveLabel={t('interactions.types.actions.importSelected')}
+            onCancel={() => {
                 setShowImportDialog(false);
                 setSelectedImportTypes([]);
               }}
-            >
-              {t('interactions.types.actions.cancel')}
-            </Button>
-            <Button
-              id="confirm-import-interaction-types"
-              onClick={handleCheckConflicts}
-              disabled={selectedImportTypes.length === 0}
-            >
-              {t('interactions.types.actions.importSelected')}
-            </Button>
-          </div>
+            saveDisabled={selectedImportTypes.length === 0}
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-block">
+          <Form id="interaction-type-settings-form" onSubmit={() => void (handleCheckConflicts)()}>
             {!availableReferenceTypes || availableReferenceTypes.length === 0 ? (
               <p className="text-muted-foreground">{t('interactions.types.dialog.import.empty')}</p>
             ) : (
@@ -411,7 +409,7 @@ const InteractionTypesSettings: React.FC = () => {
                 </div>
               </>
             )}
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -424,28 +422,22 @@ const InteractionTypesSettings: React.FC = () => {
         }}
         title={t('interactions.types.dialog.conflicts.title')}
         footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-resolve-conflicts"
-              variant="outline"
-              onClick={() => {
+          <FormActions
+            id="interaction-type-settings-2"
+            form="interaction-type-settings-2-form"
+            mode="create"
+            cancelId="cancel-resolve-conflicts"
+            saveId="confirm-import-with-resolutions"
+            saveLabel={t('interactions.types.dialog.conflicts.resolve')}
+            onCancel={() => {
                 setImportConflicts([]);
                 setConflictResolutions({});
               }}
-            >
-              {t('interactions.types.actions.cancel')}
-            </Button>
-            <Button
-              id="confirm-import-with-resolutions"
-              onClick={handleImport}
-            >
-              {t('interactions.types.dialog.conflicts.resolve')}
-            </Button>
-          </div>
+          />
         )}
       >
         <DialogContent>
-          <div className="space-y-block">
+          <Form id="interaction-type-settings-2-form" onSubmit={() => void (handleImport)()}>
             <p className="text-sm text-muted-foreground">
               {t('interactions.types.dialog.conflicts.description')}
             </p>
@@ -457,7 +449,7 @@ const InteractionTypesSettings: React.FC = () => {
                 return (
                   <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div>
-                      <h4 className="font-medium">{conflict.referenceItem.type_name}</h4>
+                      <p className="font-medium">{conflict.referenceItem.type_name}</p>
                       <p className="text-sm text-muted-foreground">
                         {t('interactions.types.dialog.conflicts.summary', {
                           defaultValue: 'Conflict: {{reason}}',
@@ -468,64 +460,42 @@ const InteractionTypesSettings: React.FC = () => {
                       </p>
                     </div>
                     
-                    <div className="space-y-field">
-                      <label className="flex items-center space-x-toolbar">
-                        <input
-                          type="radio"
-                          name={`conflict-${itemId}`}
-                          checked={resolution.action === 'skip'}
-                          onChange={() => setConflictResolutions({
+                    <RadioGroup
+                      name={`conflict-${itemId}`}
+                      value={resolution.action}
+                      onChange={(action) => setConflictResolutions({
+                        ...conflictResolutions,
+                        [itemId]: action === 'rename'
+                          ? { action: 'rename', newName: conflict.referenceItem.type_name + ' (2)' }
+                          : action === 'reorder'
+                            ? { action: 'reorder', newOrder: conflict.suggestedOrder }
+                            : { action: 'skip' },
+                      })}
+                      options={[
+                        { value: 'skip', label: t('interactions.types.dialog.conflicts.skipItem') },
+                        { value: 'rename', label: t('interactions.types.dialog.conflicts.importDifferentName') },
+                        ...(conflict.conflictType === 'order' ? [{
+                          value: 'reorder',
+                          label: t('interactions.types.dialog.conflicts.importDifferentOrder', { order: conflict.suggestedOrder }),
+                        }] : []),
+                      ]}
+                    />
+                    {resolution.action === 'rename' && (
+                      <FormField label={t('interactions.types.dialog.conflicts.importDifferentName')}>
+                        <Input
+                          value={resolution.newName || ''}
+                          onChange={(e) => setConflictResolutions({
                             ...conflictResolutions,
-                            [itemId]: { action: 'skip' }
+                            [itemId]: { ...resolution, newName: e.target.value },
                           })}
                         />
-                        <span>{t('interactions.types.dialog.conflicts.skipItem')}</span>
-                      </label>
-
-                      <label className="flex items-center space-x-toolbar">
-                        <input
-                          type="radio"
-                          name={`conflict-${itemId}`}
-                          checked={resolution.action === 'rename'}
-                          onChange={() => setConflictResolutions({
-                            ...conflictResolutions,
-                            [itemId]: { action: 'rename', newName: conflict.referenceItem.type_name + ' (2)' }
-                          })}
-                        />
-                        <span>{t('interactions.types.dialog.conflicts.importDifferentName')}</span>
-                        {resolution.action === 'rename' && (
-                          <Input
-                            value={resolution.newName || ''}
-                            onChange={(e) => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { ...resolution, newName: e.target.value }
-                            })}
-                            className="ml-2 flex-1"
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        )}
-                      </label>
-                      
-                      {conflict.conflictType === 'order' && (
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution.action === 'reorder'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
-                            })}
-                          />
-                          <span>{t('interactions.types.dialog.conflicts.importDifferentOrder', { order: conflict.suggestedOrder })}</span>
-                        </label>
-                      )}
-                    </div>
+                      </FormField>
+                    )}
                   </div>
                 );
               })}
             </div>
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
     </>

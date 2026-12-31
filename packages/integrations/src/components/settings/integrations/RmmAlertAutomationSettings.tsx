@@ -1,5 +1,10 @@
 "use client";
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from "react";
 import type { PredicateGroup } from '@alga-psa/predicates';
 import { normalizeRmmAlertConditions } from '@alga-psa/shared/rmm/alerts/contracts';
@@ -411,6 +416,7 @@ function formToWindowInput(
 // ---------------------------------------------------------------------------
 
 interface RuleEditorDialogProps {
+  editing: boolean;
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -429,6 +435,7 @@ interface RuleEditorDialogProps {
 }
 
 function RuleEditorDialog({
+  editing,
   isOpen,
   onClose,
   title,
@@ -451,38 +458,16 @@ function RuleEditorDialog({
 
   const isCatchAll = f.conditions.clauses.length === 0 && f.conditions.legacyMessagePattern === undefined;
 
-  const canSave = f.name.trim().length > 0 && !saving;
-
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button
-        id="rule-editor-cancel"
-        type="button"
-        variant="outline"
-        onClick={onClose}
-        disabled={saving}
-      >
-        {t("integrations.rmm.alertAutomation.actions.cancel")}
-      </Button>
-      <Button
-        id="rule-editor-save"
-        type="button"
-        onClick={onSave}
-        disabled={!canSave}
-      >
-        {saving ? (
-          <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("common:actions.saving")}
-          </>
-        ) : (
-          <>
-            <Save className="mr-2 h-4 w-4" />
-            {t("integrations.rmm.alertAutomation.actions.saveRule")}
-          </>
-        )}
-      </Button>
-    </div>
+    <FormActions
+      id="rule-editor"
+      form="rule-editor-form"
+      mode={editing ? 'edit' : 'create'}
+      cancelId="rule-editor-cancel"
+      saveId="rule-editor-save"
+      onCancel={onClose}
+      isSaving={saving}
+    />
   );
 
   return (
@@ -490,16 +475,12 @@ function RuleEditorDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={title}
-      className="max-w-2xl"
       footer={footer}
     >
-      <div className="space-y-field">
+      <Form id="rule-editor-form" onSubmit={() => void (onSave)()}>
         {/* Basic fields */}
         <div className="space-y-field">
-          <div className="space-y-label">
-            <Label htmlFor="rule-name">
-              {t("integrations.rmm.alertAutomation.fields.nameRequired")}
-            </Label>
+          <FormField label={t("integrations.rmm.alertAutomation.fields.nameRequired")} required error={f.name.trim() ? null : t("common:form.missing.enterName")}>
             <Input
               id="rule-name"
               value={f.name}
@@ -509,11 +490,8 @@ function RuleEditorDialog({
               )}
               disabled={saving}
             />
-          </div>
-          <div className="space-y-label">
-            <Label htmlFor="rule-description">
-              {t("integrations.rmm.alertAutomation.fields.description")}
-            </Label>
+          </FormField>
+          <FormField label={t("integrations.rmm.alertAutomation.fields.description")}>
             <Input
               id="rule-description"
               value={f.description}
@@ -525,18 +503,15 @@ function RuleEditorDialog({
               )}
               disabled={saving}
             />
-          </div>
-          <div className="flex items-center gap-toolbar">
+          </FormField>
+          <FormField layout="inline" label={t("integrations.rmm.alertAutomation.fields.active")}>
             <Switch
               id="rule-active"
               checked={f.isActive}
               onCheckedChange={(v) => setF((p) => ({ ...p, isActive: v }))}
               disabled={saving}
             />
-            <Label htmlFor="rule-active">
-              {t("integrations.rmm.alertAutomation.fields.active")}
-            </Label>
-          </div>
+          </FormField>
         </div>
 
         {/* Match section */}
@@ -564,24 +539,18 @@ function RuleEditorDialog({
             {t("integrations.rmm.alertAutomation.rules.actions")}
           </div>
 
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t("integrations.rmm.alertAutomation.rules.createTicket")}>
             <Switch
               id="rule-create-ticket"
               checked={f.createTicket}
               onCheckedChange={(v) => setF((p) => ({ ...p, createTicket: v }))}
               disabled={saving}
             />
-            <Label htmlFor="rule-create-ticket">
-              {t("integrations.rmm.alertAutomation.rules.createTicket")}
-            </Label>
-          </div>
+          </FormField>
 
           {f.createTicket && (
             <div className="space-y-field pl-2 border-l-2 border-border/40">
-              <div className="space-y-label">
-                <Label htmlFor="rule-board">
-                  {t("integrations.rmm.alertAutomation.rules.board")}
-                </Label>
+              <FormField label={t("integrations.rmm.alertAutomation.rules.board")}>
                 <CustomSelect
                   id="rule-board"
                   value={f.boardId}
@@ -601,12 +570,9 @@ function RuleEditorDialog({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
 
-              <div className="space-y-label">
-                <Label htmlFor="rule-priority">
-                  {t("integrations.rmm.alertAutomation.rules.priorityOverride")}
-                </Label>
+              <FormField label={t("integrations.rmm.alertAutomation.rules.priorityOverride")}>
                 <CustomSelect
                   id="rule-priority"
                   value={f.priorityOverride}
@@ -626,12 +592,9 @@ function RuleEditorDialog({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
 
-              <div className="space-y-label">
-                <Label htmlFor="rule-assign-user">
-                  {t("integrations.rmm.alertAutomation.rules.assignToUser")}
-                </Label>
+              <FormField label={t("integrations.rmm.alertAutomation.rules.assignToUser")}>
                 <CustomSelect
                   id="rule-assign-user"
                   value={f.assignToUserId}
@@ -653,13 +616,11 @@ function RuleEditorDialog({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
 
               <div className="space-y-label">
-                <Label htmlFor="rule-title-template">
-                  {t("integrations.rmm.alertAutomation.rules.titleTemplate")}
-                </Label>
-                <Input
+                <FormField label={t("integrations.rmm.alertAutomation.rules.titleTemplate")}>
+                  <Input
                   id="rule-title-template"
                   value={f.titleTemplate}
                   onChange={(e) =>
@@ -670,6 +631,7 @@ function RuleEditorDialog({
                   )}
                   disabled={saving}
                 />
+                </FormField>
                 <div className="text-xs text-muted-foreground">
                   {t("integrations.rmm.alertAutomation.rules.placeholders")}:{" "}
                   {"{{device}}"}, {"{{message}}"}, {"{{severity}}"},{" "}
@@ -678,12 +640,10 @@ function RuleEditorDialog({
               </div>
 
               <div className="space-y-label">
-                <Label htmlFor="rule-desc-template">
-                  {t(
+                <FormField label={t(
                     "integrations.rmm.alertAutomation.rules.descriptionTemplate",
-                  )}
-                </Label>
-                <Input
+                  )}>
+                  <Input
                   id="rule-desc-template"
                   value={f.descriptionTemplate}
                   onChange={(e) =>
@@ -694,6 +654,7 @@ function RuleEditorDialog({
                   )}
                   disabled={saving}
                 />
+                </FormField>
                 <div className="text-xs text-muted-foreground">
                   {t("integrations.rmm.alertAutomation.rules.placeholders")}:{" "}
                   {"{{device}}"}, {"{{message}}"}, {"{{severity}}"},{" "}
@@ -708,18 +669,18 @@ function RuleEditorDialog({
                   </Label>
                   <div className="max-h-28 overflow-y-auto space-y-fact rounded border p-2">
                     {formOptions.users.map((u) => (
-                      <Checkbox
-                        key={u.user_id}
-                        id={`rule-notify-user-${u.user_id}`}
-                        label={
+                      <FormField key={u.user_id} layout="inline" label={
                           `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() ||
                           u.email
-                        }
+                        }>
+                        <Checkbox
+                        id={`rule-notify-user-${u.user_id}`}
                         checked={f.notifyUserIds.includes(u.user_id)}
                         onChange={() => toggleNotifyUser(u.user_id)}
                         disabled={saving}
                         containerClassName=""
                       />
+                      </FormField>
                     ))}
                   </div>
                 </div>
@@ -727,7 +688,7 @@ function RuleEditorDialog({
             </div>
           )}
 
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t("integrations.rmm.alertAutomation.rules.autoResolve")}>
             <Switch
               id="rule-auto-resolve"
               checked={f.autoResolveTicket}
@@ -736,16 +697,10 @@ function RuleEditorDialog({
               }
               disabled={saving}
             />
-            <Label htmlFor="rule-auto-resolve">
-              {t("integrations.rmm.alertAutomation.rules.autoResolve")}
-            </Label>
-          </div>
+          </FormField>
 
           {f.autoResolveTicket && (
-            <div className="space-y-label pl-2 border-l-2 border-border/40">
-              <Label htmlFor="rule-resolve-status">
-                {t("integrations.rmm.alertAutomation.rules.resolveStatus")}
-              </Label>
+            <FormField label={t("integrations.rmm.alertAutomation.rules.resolveStatus")}>
               <CustomSelect
                 id="rule-resolve-status"
                 value={f.autoResolveStatusId}
@@ -766,11 +721,11 @@ function RuleEditorDialog({
                     .map((s) => ({ value: s.status_id, label: s.name })),
                 ]}
               />
-            </div>
+            </FormField>
           )}
 
           {!hideResetOnClose && (
-            <div className="flex items-center gap-toolbar">
+            <FormField layout="inline" label={t("integrations.rmm.alertAutomation.rules.resetOnClose")}>
               <Switch
                 id="rule-reset-on-close"
                 checked={f.resetAlertOnTicketClose}
@@ -779,13 +734,10 @@ function RuleEditorDialog({
                 }
                 disabled={saving}
               />
-              <Label htmlFor="rule-reset-on-close">
-                {t("integrations.rmm.alertAutomation.rules.resetOnClose")}
-              </Label>
-            </div>
+            </FormField>
           )}
         </div>
-      </div>
+      </Form>
     </Dialog>
   );
 }
@@ -795,6 +747,7 @@ function RuleEditorDialog({
 // ---------------------------------------------------------------------------
 
 interface WindowEditorDialogProps {
+  editing: boolean;
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -813,6 +766,7 @@ interface WindowEditorDialogProps {
 }
 
 function WindowEditorDialog({
+  editing,
   isOpen,
   onClose,
   title,
@@ -841,52 +795,22 @@ function WindowEditorDialog({
     f.endTime &&
     f.endTime <= f.startTime;
 
-  const canSave =
-    f.name.trim().length > 0 &&
-    !saving &&
-    (f.scheduleType === "onetime"
-      ? Boolean(f.startsAt && f.endsAt)
-      : f.days.length > 0 && Boolean(f.startTime && f.endTime));
-
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button
-        id="window-editor-cancel"
-        type="button"
-        variant="outline"
-        onClick={onClose}
-        disabled={saving}
-      >
-        {t("integrations.rmm.alertAutomation.actions.cancel")}
-      </Button>
-      <Button
-        id="window-editor-save"
-        type="button"
-        onClick={onSave}
-        disabled={!canSave}
-      >
-        {saving ? (
-          <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-            {t("common:actions.saving")}
-          </>
-        ) : (
-          <>
-            <Save className="mr-2 h-4 w-4" />
-            {t("integrations.rmm.alertAutomation.actions.saveWindow")}
-          </>
-        )}
-      </Button>
-    </div>
+    <FormActions
+      id="window-editor"
+      form="window-editor-form"
+      mode={editing ? 'edit' : 'create'}
+      cancelId="window-editor-cancel"
+      saveId="window-editor-save"
+      onCancel={onClose}
+      isSaving={saving}
+    />
   );
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={title} className="max-w-xl" footer={footer} allowOverflow>
-      <div className="space-y-field">
-        <div className="space-y-label">
-          <Label htmlFor="win-name">
-            {t("integrations.rmm.alertAutomation.fields.nameRequired")}
-          </Label>
+    <Dialog isOpen={isOpen} onClose={onClose} title={title} footer={footer} allowOverflow>
+      <Form id="window-editor-form" onSubmit={() => void (onSave)()}>
+        <FormField label={t("integrations.rmm.alertAutomation.fields.nameRequired")} required error={f.name.trim() ? null : t("common:form.missing.enterName")}>
           <Input
             id="win-name"
             value={f.name}
@@ -896,26 +820,23 @@ function WindowEditorDialog({
             )}
             disabled={saving}
           />
-        </div>
+        </FormField>
 
-        <div className="flex items-center gap-toolbar">
+        <FormField layout="inline" label={t("integrations.rmm.alertAutomation.fields.active")}>
           <Switch
             id="win-active"
             checked={f.isActive}
             onCheckedChange={(v) => setF((p) => ({ ...p, isActive: v }))}
             disabled={saving}
           />
-          <Label htmlFor="win-active">
-            {t("integrations.rmm.alertAutomation.fields.active")}
-          </Label>
-        </div>
+        </FormField>
 
         {/* Scope */}
         <div className="rounded-md border p-tile space-y-field">
           <div className="text-sm font-semibold">
             {t("integrations.rmm.alertAutomation.scope.title")}
           </div>
-          <div className="flex items-center gap-toolbar">
+          <FormField layout="inline" label={t("integrations.rmm.alertAutomation.scope.onlyThisIntegration")}>
             <Switch
               id="win-scope-integration"
               checked={f.scopeThisIntegration}
@@ -924,20 +845,14 @@ function WindowEditorDialog({
               }
               disabled={saving}
             />
-            <Label htmlFor="win-scope-integration">
-              {t("integrations.rmm.alertAutomation.scope.onlyThisIntegration")}
-            </Label>
-          </div>
+          </FormField>
           <div className="text-xs text-muted-foreground">
             {f.scopeThisIntegration
               ? t("integrations.rmm.alertAutomation.scope.thisIntegrationHelp")
               : t("integrations.rmm.alertAutomation.scope.allRmmHelp")}
           </div>
 
-          <div className="space-y-label">
-            <Label>
-              {t("integrations.rmm.alertAutomation.scope.clientOptional")}
-            </Label>
+          <FormField label={t("integrations.rmm.alertAutomation.scope.clientOptional")}>
             <ClientPicker
               id="win-client-picker"
               selectedClientId={f.clientId}
@@ -951,45 +866,28 @@ function WindowEditorDialog({
               triggerVariant="outline"
               triggerSize="sm"
             />
-          </div>
+          </FormField>
         </div>
 
-        {/* Schedule type */}
-        <div className="space-y-label">
-          <Label>{t("integrations.rmm.alertAutomation.schedule.type")}</Label>
-          <div className="flex gap-toolbar">
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "onetime"}
-                onChange={() =>
-                  setF((p) => ({ ...p, scheduleType: "onetime" }))
-                }
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.oneOff")}
-            </label>
-            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="radio"
-                checked={f.scheduleType === "weekly"}
-                onChange={() => setF((p) => ({ ...p, scheduleType: "weekly" }))}
-                disabled={saving}
-              />
-              {t("integrations.rmm.alertAutomation.schedule.weeklyRecurring")}
-            </label>
-          </div>
-        </div>
+        <FormField label={t("integrations.rmm.alertAutomation.schedule.type")}>
+          <RadioGroup
+            name="window-schedule-type"
+            value={f.scheduleType}
+            onChange={(value) => setF((prev) => ({ ...prev, scheduleType: value === "weekly" ? "weekly" : "onetime" }))}
+            disabled={saving}
+            orientation="horizontal"
+            options={[
+              { value: "onetime", label: t("integrations.rmm.alertAutomation.schedule.oneOff") },
+              { value: "weekly", label: t("integrations.rmm.alertAutomation.schedule.weeklyRecurring") },
+            ]}
+          />
+        </FormField>
 
         {f.scheduleType === "onetime" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="win-starts-at">
-                {t("integrations.rmm.alertAutomation.schedule.startsAt")}
-              </Label>
+          <FormRow>
+            <FormField label={t("integrations.rmm.alertAutomation.schedule.startsAt")} required error={f.startsAt ? null : t("common:form.missing.enterValue")}>
               <DateTimePicker
                 id="win-starts-at"
-                label={t("integrations.rmm.alertAutomation.schedule.startsAt")}
                 placeholder={t(
                   "integrations.rmm.alertAutomation.schedule.startsAt",
                 )}
@@ -1001,14 +899,10 @@ function WindowEditorDialog({
                 }
                 disabled={saving}
               />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="win-ends-at">
-                {t("integrations.rmm.alertAutomation.schedule.endsAt")}
-              </Label>
+            </FormField>
+            <FormField label={t("integrations.rmm.alertAutomation.schedule.endsAt")} required error={f.endsAt ? null : t("common:form.missing.enterValue")}>
               <DateTimePicker
                 id="win-ends-at"
-                label={t("integrations.rmm.alertAutomation.schedule.endsAt")}
                 placeholder={t(
                   "integrations.rmm.alertAutomation.schedule.endsAt",
                 )}
@@ -1020,54 +914,45 @@ function WindowEditorDialog({
                 }
                 disabled={saving}
               />
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
         )}
 
         {f.scheduleType === "weekly" && (
           <div className="space-y-field">
-            <div className="space-y-label">
-              <Label>
-                {t("integrations.rmm.alertAutomation.schedule.days")}
-              </Label>
+            <FormField label={t("integrations.rmm.alertAutomation.schedule.days")} required error={f.days.length ? null : t("common:form.missing.selectItem")}>
               <div className="flex flex-wrap gap-toolbar">
                 {DAY_KEYS.map((dayKey, idx) => (
-                  <Checkbox
-                    key={idx}
+                  <FormField key={idx} layout="inline" label={t(`integrations.rmm.alertAutomation.days.${dayKey}`)}>
+                    <Checkbox
                     id={`rule-day-${idx}`}
-                    label={t(`integrations.rmm.alertAutomation.days.${dayKey}`)}
                     checked={f.days.includes(idx)}
                     onChange={() => toggleDay(idx)}
                     disabled={saving}
                   />
+                  </FormField>
                 ))}
               </div>
-            </div>
+            </FormField>
 
-            <div className="grid grid-cols-2 gap-field">
-              <div className="space-y-label">
-                <Label htmlFor="win-start-time">
-                  {t("integrations.rmm.alertAutomation.schedule.startTime")}
-                </Label>
+            <FormRow>
+              <FormField label={t("integrations.rmm.alertAutomation.schedule.startTime")} required error={f.startTime ? null : t("common:form.missing.enterValue")}>
                 <TimePicker
                   id="win-start-time"
                   value={f.startTime}
                   onChange={(startTime) => setF((p) => ({ ...p, startTime }))}
                   disabled={saving}
                 />
-              </div>
-              <div className="space-y-label">
-                <Label htmlFor="win-end-time">
-                  {t("integrations.rmm.alertAutomation.schedule.endTime")}
-                </Label>
+              </FormField>
+              <FormField label={t("integrations.rmm.alertAutomation.schedule.endTime")} required error={f.endTime ? null : t("common:form.missing.enterValue")}>
                 <TimePicker
                   id="win-end-time"
                   value={f.endTime}
                   onChange={(endTime) => setF((p) => ({ ...p, endTime }))}
                   disabled={saving}
                 />
-              </div>
-            </div>
+              </FormField>
+            </FormRow>
 
             {endsCrossesMidnight && (
               <div className="text-xs text-muted-foreground">
@@ -1075,10 +960,7 @@ function WindowEditorDialog({
               </div>
             )}
 
-            <div className="space-y-label">
-              <Label htmlFor="win-timezone">
-                {t("integrations.rmm.alertAutomation.schedule.timezone")}
-              </Label>
+            <FormField label={t("integrations.rmm.alertAutomation.schedule.timezone")}>
               <Input
                 id="win-timezone"
                 value={f.timezone}
@@ -1088,10 +970,10 @@ function WindowEditorDialog({
                 placeholder="America/New_York"
                 disabled={saving}
               />
-            </div>
+            </FormField>
           </div>
         )}
-      </div>
+      </Form>
     </Dialog>
   );
 }
@@ -1863,6 +1745,7 @@ export function RmmAlertAutomationSettings({
 
       {/* ── Rule editor dialog ────────────────────────────────────────────── */}
       <RuleEditorDialog
+        editing={Boolean(editingRule)}
         isOpen={ruleDialogOpen}
         onClose={() => setRuleDialogOpen(false)}
         title={
@@ -1882,6 +1765,7 @@ export function RmmAlertAutomationSettings({
 
       {/* ── Window editor dialog ──────────────────────────────────────────── */}
       <WindowEditorDialog
+        editing={Boolean(editingWindow)}
         isOpen={windowDialogOpen}
         onClose={() => setWindowDialogOpen(false)}
         title={

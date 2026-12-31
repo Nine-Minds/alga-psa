@@ -3209,7 +3209,7 @@
           "active": "Active",
           "commaSeparated": "Comma-separated",
           "description": "Description",
-          "nameRequired": "Name *",
+          "nameRequired": "Name",
           "optionalDescription": "Optional description",
           "ruleName": "Rule name",
           "windowName": "Window name"

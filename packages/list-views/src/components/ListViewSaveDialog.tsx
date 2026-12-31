@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -131,12 +133,10 @@ export function ListViewSaveDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-field">
-          <Input
+        <Form id={formId} onSubmit={handleSubmit}>
+          <FormField label={t('listViews.dialog.nameLabel', 'Name')} required error={nameError ?? undefined}>
+            <Input
             id={`${id}-name-input`}
-            label={t('listViews.dialog.nameLabel', 'Name')}
-            required
-            error={nameError ?? undefined}
             value={name}
             maxLength={LIST_VIEW_NAME_MAX_LENGTH}
             onChange={(event) => {
@@ -144,6 +144,7 @@ export function ListViewSaveDialog({
               if (nameError) setNameError(null);
             }}
           />
+          </FormField>
           <RadioGroup
             id={`${id}-visibility`}
             name={`${id}-visibility`}
@@ -182,7 +183,7 @@ export function ListViewSaveDialog({
               </AlertDescription>
             </Alert>
           )}
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

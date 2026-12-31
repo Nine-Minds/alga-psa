@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -184,12 +185,13 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
             {canIssue && (
               <div className="flex items-end gap-toolbar">
                 <div className="flex-1">
-                  <Input
+                  <FormField label={t('servicePrincipals.keys.descriptionLabel', { defaultValue: 'Key description' })}>
+                    <Input
                     id="service-principal-key-description"
-                    label={t('servicePrincipals.keys.descriptionLabel', { defaultValue: 'Key description' })}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
+                  </FormField>
                 </div>
                 <Button id="service-principal-key-create" disabled={busy} onClick={() => void issue()}>
                   {t('servicePrincipals.keys.create', { defaultValue: 'Create key' })}

@@ -1,10 +1,16 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import type { TFunction } from 'i18next';
 import { DollarSign, Eye, Link2, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -891,7 +897,6 @@ export default function ProductMarketplacePanel({
         isOpen={linkDialogOpen}
         onClose={() => setLinkDialogOpen(false)}
         title={t('marketplace.product.linkDialog.title', { defaultValue: 'Link supplier offer' })}
-        className="max-w-lg"
         footer={
           <div className="flex justify-end gap-toolbar">
             <Button
@@ -917,14 +922,11 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="space-y-field">
+          <Form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit}>
             {overview.unmappedOffers.length > 0 && (
-              <div>
-                <Label htmlFor="product-link-existing-offer">
-                  {t('marketplace.product.linkDialog.existingOffer', {
+              <FormField label={t('marketplace.product.linkDialog.existingOffer', {
                     defaultValue: 'Link an unmapped supplier offer (optional)',
-                  })}
-                </Label>
+                  })}>
                 <CustomSelect
                   id="product-link-existing-offer"
                   value={linkExistingOfferId}
@@ -939,15 +941,12 @@ export default function ProductMarketplacePanel({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
             )}
 
             {linkExistingOfferId === NONE_VALUE && (
               <>
-                <div>
-                  <Label htmlFor="product-link-vendor">
-                    {t('marketplace.product.linkDialog.vendor', { defaultValue: 'Vendor / distributor' })}
-                  </Label>
+                <FormField label={t('marketplace.product.linkDialog.vendor', { defaultValue: 'Vendor / distributor' })}>
                   <CustomSelect
                     id="product-link-vendor"
                     value={newOfferVendorId}
@@ -957,51 +956,38 @@ export default function ProductMarketplacePanel({
                       ...overview.vendors.map((v) => ({ value: v.vendorId, label: v.vendorName })),
                     ]}
                   />
-                </div>
-                <div className="grid grid-cols-2 gap-field">
-                  <div>
-                    <Label htmlFor="product-link-offer-name">
-                      {t('marketplace.product.linkDialog.offerName', { defaultValue: 'Offer name' })}
-                    </Label>
+                </FormField>
+                <FormRow>
+                  <FormField label={t('marketplace.product.linkDialog.offerName', { defaultValue: 'Offer name' })} required error={String((newOfferName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
                     <Input
                       id="product-link-offer-name"
                       value={newOfferName}
                       onChange={(e) => setNewOfferName(e.target.value)}
-                      required
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="product-link-offer-code">
-                      {t('marketplace.product.linkDialog.offerCode', { defaultValue: 'Supplier SKU / offer code' })}
-                    </Label>
+                  </FormField>
+                  <FormField label={t('marketplace.product.linkDialog.offerCode', { defaultValue: 'Supplier SKU / offer code' })}>
                     <Input
                       id="product-link-offer-code"
                       value={newOfferCode}
                       onChange={(e) => setNewOfferCode(e.target.value)}
                     />
-                  </div>
-                </div>
+                  </FormField>
+                </FormRow>
                 <div className="grid grid-cols-3 gap-field">
-                  <div>
-                    <Label htmlFor="product-link-commitment">
-                      {t('marketplace.product.linkDialog.commitmentTerm', { defaultValue: 'Commitment' })}
-                    </Label>
+                  <FormField label={t('marketplace.product.linkDialog.commitmentTerm', { defaultValue: 'Commitment' })}>
                     <Input
                       id="product-link-commitment"
                       value={newCommitmentTerm}
                       onChange={(e) => setNewCommitmentTerm(e.target.value)}
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="product-link-billing-term">
-                      {t('marketplace.product.linkDialog.billingTerm', { defaultValue: 'Billing term' })}
-                    </Label>
+                  </FormField>
+                  <FormField label={t('marketplace.product.linkDialog.billingTerm', { defaultValue: 'Billing term' })}>
                     <Input
                       id="product-link-billing-term"
                       value={newBillingTerm}
                       onChange={(e) => setNewBillingTerm(e.target.value)}
                     />
-                  </div>
+                  </FormField>
                   <div>
                     <Label htmlFor="product-link-currency">
                       {t('marketplace.product.linkDialog.currency', { defaultValue: 'Currency' })}
@@ -1016,10 +1002,7 @@ export default function ProductMarketplacePanel({
               </>
             )}
 
-            <div>
-              <Label htmlFor="product-link-authority">
-                {t('marketplace.product.linkDialog.authority', { defaultValue: 'Initial cost authority policy' })}
-              </Label>
+            <FormField label={t('marketplace.product.linkDialog.authority', { defaultValue: 'Initial cost authority policy' })}>
               <CustomSelect
                 id="product-link-authority"
                 value={newOfferAuthority}
@@ -1035,8 +1018,8 @@ export default function ProductMarketplacePanel({
                   { value: 'manual', label: costSourceLabel(t, 'manual') },
                 ]}
               />
-            </div>
-          </form>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -1049,45 +1032,29 @@ export default function ProductMarketplacePanel({
           defaultValue: 'Record manual wholesale cost — {{offer}}',
           offer: manualCostOffer?.offerName ?? '',
         })}
-        className="max-w-md"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="product-manual-cost-cancel"
-              type="button"
-              variant="outline"
-              onClick={() => setManualCostOffer(null)}
-            >
-              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="product-manual-cost-save"
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                (document.getElementById('product-manual-cost-form') as HTMLFormElement | null)?.requestSubmit()
-              }
-            >
-              {t('marketplace.product.manualCost.save', { defaultValue: 'Record manual cost' })}
-            </Button>
-          </div>
+          <FormActions
+            id="product-marketplace-panel-2"
+            form="product-manual-cost-form"
+            mode="create"
+            cancelId="product-manual-cost-cancel"
+            saveId="product-manual-cost-save"
+            onCancel={() => setManualCostOffer(null)}
+            isSaving={busy}
+          />
         }
       >
         <DialogContent>
-          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="space-y-field">
+          <Form id="product-manual-cost-form" onSubmit={handleManualCostSubmit}>
             <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="product-manual-cost-amount">
-                  {t('marketplace.product.manualCost.amount', { defaultValue: 'Unit wholesale cost' })}
-                </Label>
+              <FormField label={t('marketplace.product.manualCost.amount', { defaultValue: 'Unit wholesale cost' })} required error={String((manualUnitCost) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <CurrencyInput
                   id="product-manual-cost-amount"
                   value={manualUnitCost}
                   onChange={setManualUnitCost}
                   currencyCode={manualCurrency}
-                  required
                 />
-              </div>
+              </FormField>
               <div>
                 <Label htmlFor="product-manual-cost-currency">
                   {t('marketplace.product.manualCost.currency', { defaultValue: 'Currency' })}
@@ -1099,35 +1066,23 @@ export default function ProductMarketplacePanel({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="product-manual-cost-unit">
-                  {t('marketplace.product.manualCost.unit', { defaultValue: 'Unit of measure' })}
-                </Label>
+            <FormRow>
+              <FormField label={t('marketplace.product.manualCost.unit', { defaultValue: 'Unit of measure' })} required error={String((manualUnit) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                 <Input
                   id="product-manual-cost-unit"
                   value={manualUnit}
                   onChange={(e) => setManualUnit(e.target.value)}
-                  required
                 />
-              </div>
-              <div>
-                <Label htmlFor="product-manual-cost-effective-start">
-                  {t('marketplace.product.manualCost.effectiveDate', { defaultValue: 'Effective start' })}
-                </Label>
-                <Input
+              </FormField>
+              <FormField label={t('marketplace.product.manualCost.effectiveDate', { defaultValue: 'Effective start' })} required error={String((manualEffectiveStart) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <DatePicker
                   id="product-manual-cost-effective-start"
-                  type="date"
-                  value={manualEffectiveStart}
-                  onChange={(e) => setManualEffectiveStart(e.target.value)}
-                  required
+                  value={dateFromString(manualEffectiveStart)}
+                  onChange={(date) => setManualEffectiveStart(dateToString(date))}
                 />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="product-manual-cost-note">
-                {t('marketplace.product.manualCost.note', { defaultValue: 'Attribution note (required)' })}
-              </Label>
+              </FormField>
+            </FormRow>
+            <FormField label={t('marketplace.product.manualCost.note', { defaultValue: 'Attribution note (required)' })} required error={String((manualNote) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <Input
                 id="product-manual-cost-note"
                 value={manualNote}
@@ -1135,10 +1090,9 @@ export default function ProductMarketplacePanel({
                 placeholder={t('marketplace.product.manualCost.notePlaceholder', {
                   defaultValue: 'e.g. Distributor email quote ref #4412',
                 })}
-                required
               />
-            </div>
-          </form>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>

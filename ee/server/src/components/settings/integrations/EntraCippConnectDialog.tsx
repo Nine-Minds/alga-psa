@@ -1,10 +1,10 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { connectEntraCipp, testEntraCippCredentials } from '@alga-psa/integrations/actions';
@@ -266,7 +266,9 @@ export function EntraCippConnectDialog({
     );
 
     return (
-        <Dialog
+        <Dialog title={isReconnect
+                            ? t('integrations.entra.cippDialog.reconnectTitle')
+                            : t('integrations.entra.cippDialog.title')}
             isOpen={open}
             onClose={handleClose}
             id="entra-cipp-connect-dialog"
@@ -274,11 +276,7 @@ export function EntraCippConnectDialog({
         >
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>
-                        {isReconnect
-                            ? t('integrations.entra.cippDialog.reconnectTitle')
-                            : t('integrations.entra.cippDialog.title')}
-                    </DialogTitle>
+
                     <DialogDescription>
                         {isApiClient
                             ? t('integrations.entra.cippDialog.description')
@@ -312,9 +310,8 @@ export function EntraCippConnectDialog({
                                 </p>
                             ) : null}
 
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-apiurl">{t('integrations.entra.cippDialog.fields.apiUrl')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.apiUrl')} help={t('integrations.entra.cippDialog.fields.apiUrlHelp')}>
+                              <Input
                                     id="entra-cipp-apiurl"
                                     placeholder={t('integrations.entra.cippDialog.fields.apiUrlPlaceholder')}
                                     value={values.apiUrl}
@@ -329,25 +326,20 @@ export function EntraCippConnectDialog({
                                     }}
                                     disabled={busy}
                                 />
-                                <p className="text-sm text-muted-foreground" id="entra-cipp-apiurl-help">
-                                    {t('integrations.entra.cippDialog.fields.apiUrlHelp')}
-                                </p>
-                            </div>
+                            </FormField>
 
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-clientid">{t('integrations.entra.cippDialog.fields.clientId')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.clientId')}>
+                              <Input
                                     id="entra-cipp-clientid"
                                     placeholder={t('integrations.entra.cippDialog.fields.clientIdPlaceholder')}
                                     value={values.clientId}
                                     onChange={(e) => edit({ clientId: e.target.value })}
                                     disabled={busy}
                                 />
-                            </div>
+                            </FormField>
 
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-clientsecret">{t('integrations.entra.cippDialog.fields.clientSecret')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.clientSecret')} help={t('integrations.entra.cippDialog.fields.clientSecretHelp')}>
+                              <Input
                                     id="entra-cipp-clientsecret"
                                     type="password"
                                     autoComplete="new-password"
@@ -356,47 +348,35 @@ export function EntraCippConnectDialog({
                                     onChange={(e) => edit({ clientSecret: e.target.value })}
                                     disabled={busy}
                                 />
-                                <p className="text-sm text-muted-foreground" id="entra-cipp-clientsecret-help">
-                                    {t('integrations.entra.cippDialog.fields.clientSecretHelp')}
-                                </p>
-                            </div>
+                            </FormField>
 
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-tenantid">{t('integrations.entra.cippDialog.fields.tenantId')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.tenantId')} help={t('integrations.entra.cippDialog.fields.tenantIdHelp')}>
+                              <Input
                                     id="entra-cipp-tenantid"
                                     placeholder={t('integrations.entra.cippDialog.fields.tenantIdPlaceholder')}
                                     value={values.tenantId}
                                     onChange={(e) => edit({ tenantId: e.target.value })}
                                     disabled={busy}
                                 />
-                                <p className="text-sm text-muted-foreground" id="entra-cipp-tenantid-help">
-                                    {t('integrations.entra.cippDialog.fields.tenantIdHelp')}
-                                </p>
-                            </div>
+                            </FormField>
                         </>
                     ) : (
                         <>
                             <p className="text-sm text-muted-foreground" id="entra-cipp-legacy-note">
                                 {t('integrations.entra.cippDialog.legacyNote')}
                             </p>
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-baseurl">{t('integrations.entra.cippDialog.fields.baseUrl')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.baseUrl')} help={t('integrations.entra.cippDialog.fields.baseUrlHelp')}>
+                              <Input
                                     id="entra-cipp-baseurl"
                                     placeholder={t('integrations.entra.cippDialog.fields.baseUrlPlaceholder')}
                                     value={values.baseUrl}
                                     onChange={(e) => edit({ baseUrl: e.target.value })}
                                     disabled={busy}
                                 />
-                                <p className="text-sm text-muted-foreground" id="entra-cipp-baseurl-help">
-                                    {t('integrations.entra.cippDialog.fields.baseUrlHelp')}
-                                </p>
-                            </div>
+                            </FormField>
 
-                            <div className="space-y-label">
-                                <Label htmlFor="entra-cipp-apitoken">{t('integrations.entra.cippDialog.fields.apiToken')}</Label>
-                                <Input
+                            <FormField label={t('integrations.entra.cippDialog.fields.apiToken')} help={t('integrations.entra.cippDialog.fields.apiTokenHelp')}>
+                              <Input
                                     id="entra-cipp-apitoken"
                                     type="password"
                                     autoComplete="new-password"
@@ -405,10 +385,7 @@ export function EntraCippConnectDialog({
                                     onChange={(e) => edit({ apiToken: e.target.value })}
                                     disabled={busy}
                                 />
-                                <p className="text-sm text-muted-foreground" id="entra-cipp-apitoken-help">
-                                    {t('integrations.entra.cippDialog.fields.apiTokenHelp')}
-                                </p>
-                            </div>
+                            </FormField>
                         </>
                     )}
 

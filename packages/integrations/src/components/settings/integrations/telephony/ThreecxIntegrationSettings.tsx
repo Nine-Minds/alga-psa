@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -8,7 +11,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
@@ -716,35 +719,49 @@ function CompletePendingContactDialog({
       isOpen
       onClose={onClose}
       title={t('integrations.telephony.providers.threecx.queue.completeTitle', { defaultValue: 'Complete contact from 3CX' })}
+      footer={
+        <FormActions
+          id="threecx-integration-settings"
+          form="threecx-integration-settings-form"
+          mode="create"
+          cancelId="threecx-complete-cancel"
+          saveId="threecx-complete-save"
+          onCancel={onClose}
+          isSaving={busy}
+        />
+      }
     >
+      <Form id="threecx-integration-settings-form" onSubmit={() => onSubmit({ firstName, lastName, email: email.trim(), number, clientId })}>
       <DialogContent className="space-y-field">
-        <Input
+        <FormField label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}>
+          <Input
           id="threecx-complete-first-name"
-          label={t('integrations.telephony.providers.threecx.queue.firstName', { defaultValue: 'First name' })}
           value={firstName}
           onChange={(event) => setFirstName(event.target.value)}
         />
-        <Input
+        </FormField>
+        <FormField label={t('integrations.telephony.providers.threecx.queue.lastName', { defaultValue: 'Last name' })}>
+          <Input
           id="threecx-complete-last-name"
-          label={t('integrations.telephony.providers.threecx.queue.lastName', { defaultValue: 'Last name' })}
           value={lastName}
           onChange={(event) => setLastName(event.target.value)}
         />
-        <Input
+        </FormField>
+        <FormField label={t('integrations.telephony.providers.threecx.queue.email', { defaultValue: 'Email' })} required error={emailValid ? null : t('common:messages.invalidEmail')}>
+          <Input
           id="threecx-complete-email"
           type="email"
-          required
-          label={t('integrations.telephony.providers.threecx.queue.email', { defaultValue: 'Email' })}
           value={email}
-          hasError={email.length > 0 && !emailValid}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <Input
+        </FormField>
+        <FormField label={t('integrations.telephony.providers.threecx.queue.number', { defaultValue: 'Phone number' })}>
+          <Input
           id="threecx-complete-number"
-          label={t('integrations.telephony.providers.threecx.queue.number', { defaultValue: 'Phone number' })}
           value={number}
           onChange={(event) => setNumber(event.target.value)}
         />
+        </FormField>
         <ClientPicker
           id="threecx-complete-client"
           selectedClientId={clientId}
@@ -753,18 +770,7 @@ function CompletePendingContactDialog({
           disabled={busy}
         />
       </DialogContent>
-      <DialogFooter>
-        <Button id="threecx-complete-cancel" variant="outline" disabled={busy} onClick={onClose}>
-          {t('integrations.telephony.providers.threecx.queue.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button
-          id="threecx-complete-save"
-          disabled={busy || !emailValid}
-          onClick={() => onSubmit({ firstName, lastName, email: email.trim(), number, clientId })}
-        >
-          {t('integrations.telephony.providers.threecx.queue.save', { defaultValue: 'Create contact' })}
-        </Button>
-      </DialogFooter>
+      </Form>
     </Dialog>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -7,7 +9,6 @@ import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -140,18 +141,30 @@ function ApproveDialog({ relationshipId, revision, operationName, onClose, onDon
     await onDone(result?.ok ? undefined : result?.errorCode ?? 'NOT_AVAILABLE');
   };
   return <Dialog id="co-managed-delegation-approve-dialog" isOpen onClose={onClose} title={t('coManaged.delegation.approveTitle', { defaultValue: 'Approve delegated access' })}
-    footer={<div className="flex justify-end gap-toolbar">
-      <Button id="co-managed-delegation-approve-cancel" variant="outline" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</Button>
-      <Button id="co-managed-delegation-approve-save" disabled={!chosen || !target} onClick={() => void save()}>{t('coManaged.delegation.approve', { defaultValue: 'Approve access' })}</Button>
-    </div>}>
-    <div className="space-y-field">
-      <CustomSelect id="co-managed-delegation-operation" label={t('coManaged.delegation.operation', { defaultValue: 'Can edit' })} value={operation}
+    footer={<FormActions
+              id="co-managed-delegated-administration"
+              form="co-managed-delegated-administration-form"
+              mode="create"
+              cancelId="co-managed-delegation-approve-cancel"
+              saveId="co-managed-delegation-approve-save"
+              saveLabel={t('coManaged.delegation.approve', { defaultValue: 'Approve access' })}
+              onCancel={onClose}
+              saveDisabled={!chosen || !target}
+            />}>
+    <Form id="co-managed-delegated-administration-form" onSubmit={() => void save()}>
+      <FormField label={t('coManaged.delegation.operation', { defaultValue: 'Can edit' })}>
+        <CustomSelect id="co-managed-delegation-operation" value={operation}
         options={(['board_settings', 'user_profile'] as const).map(op => ({ value: op, label: operationName(op) }))} onValueChange={v => setOperation(v as Operation)} />
-      <CustomSelect id="co-managed-delegation-principal" label={t('coManaged.delegation.technician', { defaultValue: 'Technician' })} value={principal}
+      </FormField>
+      <FormField label={t('coManaged.delegation.technician', { defaultValue: 'Technician' })}>
+        <CustomSelect id="co-managed-delegation-principal" value={principal}
         options={principals.map(p => ({ value: `${p.kind}:${p.id}`, label: p.name }))} onValueChange={setPrincipal} />
-      <CustomSelect id="co-managed-delegation-target" label={t('coManaged.delegation.target', { defaultValue: 'Record' })} value={target}
+      </FormField>
+      <FormField label={t('coManaged.delegation.target', { defaultValue: 'Record' })}>
+        <CustomSelect id="co-managed-delegation-target" value={target}
         options={targets.map(p => ({ value: p.id, label: p.name }))} onValueChange={setTarget} />
-    </div>
+      </FormField>
+    </Form>
   </Dialog>;
 }
 
@@ -179,13 +192,15 @@ function EditDialog({ relationshipId, grant, operationName, onClose, onDone }: {
     <div className="space-y-field">
       {fields.map(field => field.type === 'boolean'
         ? <div key={field.key} className="flex items-center gap-toolbar">
-            <Switch id={`co-managed-delegation-field-${field.key}`} checked={Boolean(draft[field.key])} onCheckedChange={v => setDraft({ ...draft, [field.key]: v })} />
-            <Label htmlFor={`co-managed-delegation-field-${field.key}`}>{t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}</Label>
+            <FormField layout="inline" label={t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}>
+              <Switch id={`co-managed-delegation-field-${field.key}`} checked={Boolean(draft[field.key])} onCheckedChange={v => setDraft({ ...draft, [field.key]: v })} />
+            </FormField>
           </div>
         : <div key={field.key} className="space-y-label">
-            <Label htmlFor={`co-managed-delegation-field-${field.key}`}>{t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}</Label>
-            <Input id={`co-managed-delegation-field-${field.key}`} value={String(draft[field.key] ?? '')} maxLength={field.key === 'description' ? 2000 : 200}
+            <FormField label={t(`coManaged.delegation.fields.${field.key}`, { defaultValue: field.label })}>
+              <Input id={`co-managed-delegation-field-${field.key}`} value={String(draft[field.key] ?? '')} maxLength={field.key === 'description' ? 2000 : 200}
               onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
+            </FormField>
           </div>)}
     </div>
   </Dialog>;

@@ -176,12 +176,11 @@ export function CredentialLinkDialog({
     // The Dialog shell owns the chrome: title bar, close X, scrollable body,
     // sticky footer. Sizing lives on the shell (not an inner wrapper), so the
     // panel and its content agree on width, and Cancel can't scroll away.
-    <Dialog
+    <Dialog width="small"
       id="credential-link-dialog"
       isOpen={isOpen}
       onClose={onClose}
       title={t('credentials.link.title')}
-      className="max-w-lg"
       footer={
         <Button id="credential-link-cancel" variant="outline" onClick={onClose}>
           {t('credentials.link.cancel')}

@@ -55,7 +55,6 @@ export default function ResponseDetailModal({
       isOpen={isOpen}
       onClose={onClose}
       title={t('responses.detail.title', { defaultValue: 'Survey response detail' })}
-      className="max-w-xl"
       hideCloseButton={false}
     >
       <DialogContent className="space-y-block">

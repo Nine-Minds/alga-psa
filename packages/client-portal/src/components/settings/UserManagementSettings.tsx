@@ -2,6 +2,8 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal user management intentionally composes user and client feature actions for tenant contact administration. */
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -13,7 +15,6 @@ import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { Label } from '@alga-psa/ui/components/Label';
 import { 
   DropdownMenu,
   DropdownMenuTrigger,
@@ -651,7 +652,6 @@ export function UserManagementSettings() {
         isOpen={Boolean(userToDeactivate && openWorkCounts)}
         onClose={resetDispositionState}
         title={tProfile('clientSettings.users.deactivate.title', 'Deactivate user and dispose of open work')}
-        className="max-w-lg"
         allowOverflow
         footer={
           <div className="flex justify-end gap-toolbar">
@@ -716,10 +716,8 @@ export function UserManagementSettings() {
             {(ticketDisposition.action === "reassign" ||
               taskDisposition.action === "reassign") && (
               <div>
-                <Label htmlFor="deactivation-reassignment-user">
-                  {tProfile('clientSettings.users.deactivate.reassignTo', 'Reassign open work to')}
-                </Label>
-                <CustomSelect
+                <FormField label={tProfile('clientSettings.users.deactivate.reassignTo', 'Reassign open work to')}>
+                  <CustomSelect
                   id="deactivation-reassignment-user"
                   value={
                     ticketDisposition.action === "reassign"
@@ -737,8 +735,8 @@ export function UserManagementSettings() {
                   }))}
                   placeholder={tProfile('clientSettings.users.deactivate.selectAssignee', 'Select an active internal user')}
                   disabled={activeAssignees.length === 0}
-                  className="mt-label"
                 />
+                </FormField>
                 {activeAssignees.length === 0 && (
                   <p className="mt-help text-sm text-destructive">
                     {tProfile('clientSettings.users.deactivate.noAssignee', 'No active internal user is available for reassignment.')}
@@ -751,14 +749,12 @@ export function UserManagementSettings() {
               className="flex items-start gap-toolbar text-sm text-[rgb(var(--color-text-700))]"
               htmlFor="confirm-user-deactivation-disposition-checkbox"
             >
-              <input
+              <Checkbox
                 id="confirm-user-deactivation-disposition-checkbox"
-                type="checkbox"
                 checked={dispositionConfirmed}
                 onChange={(event) =>
                   setDispositionConfirmed(event.target.checked)
                 }
-                className="mt-0.5"
               />
               <span>
                 {buildDispositionSummary(

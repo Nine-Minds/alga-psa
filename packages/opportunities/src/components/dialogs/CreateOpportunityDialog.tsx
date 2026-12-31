@@ -1,12 +1,15 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
@@ -196,14 +199,15 @@ export function CreateOpportunityDialog({
               fields: missing.join(', '),
             })}
       </p>
-      <div className="flex gap-toolbar">
-        <Button id="opportunity-create-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-          {t('common.cancel', 'Cancel')}
-        </Button>
-        <Button id="opportunity-create-submit" size="sm" onClick={submit} disabled={!valid || saving}>
-          {t('opportunities.createDialog.submit', 'Create opportunity')}
-        </Button>
-      </div>
+      <FormActions
+        id="create-opportunity-dialog"
+        form="create-opportunity-dialog-form"
+        mode="create"
+        cancelId="opportunity-create-cancel"
+        saveId="opportunity-create-submit"
+        onCancel={onClose}
+        isSaving={saving}
+      />
     </div>
   );
 
@@ -215,7 +219,7 @@ export function CreateOpportunityDialog({
       title={t('opportunities.createDialog.title', 'New opportunity')}
       footer={footer}
     >
-      <div className="space-y-field">
+      <Form id="create-opportunity-dialog-form" onSubmit={() => void (submit)()}>
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('opportunities.createDialog.requiredLegend', 'Fields marked * are required.')}
         </p>
@@ -228,10 +232,8 @@ export function CreateOpportunityDialog({
           </div>
         ) : (
           <div className="space-y-label">
-            <Label htmlFor="opportunity-create-client" required>
-              {t('opportunities.createDialog.client', 'Client')}
-            </Label>
-            <ClientPicker
+            <FormField label={t('opportunities.createDialog.client', 'Client')} required error={!clientId ? t('common:form.missing.selectClient') : null}>
+              <ClientPicker
               id="opportunity-create-client"
               selectedClientId={clientId}
               onSelect={setClientId}
@@ -241,6 +243,7 @@ export function CreateOpportunityDialog({
               onClientTypeFilterChange={setTypeFilter}
               onAddNew={renderClientCreator ? () => setClientCreatorOpen(true) : undefined}
             />
+            </FormField>
             {renderClientCreator?.({
               open: clientCreatorOpen,
               onOpenChange: setClientCreatorOpen,
@@ -252,22 +255,22 @@ export function CreateOpportunityDialog({
             })}
           </div>
         )}
-        <Input
+        <FormField label={t('opportunities.createDialog.dealTitle', 'Title')} required error={String((title) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="opportunity-create-title"
-          label={t('opportunities.createDialog.dealTitle', 'Title')}
           placeholder={t('opportunities.createDialog.titlePlaceholder', 'e.g. Managed services agreement')}
           value={title}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
-          required
         />
+        </FormField>
         <ActionSuggestions
           id="opportunity-create-suggestion"
           stage="identified"
           onSelect={setNextAction}
         />
-        <CustomSelect
+        <FormField label={t('opportunities.createDialog.dealType', 'Deal type')}>
+          <CustomSelect
           id="opportunity-create-type"
-          label={t('opportunities.createDialog.dealType', 'Deal type')}
           options={TYPES.map((v) => ({ value: v, label: t(`opportunities.type.${v}`, TYPE_DEFAULTS[v]) }))}
           value={type}
           onValueChange={(v: string) => {
@@ -275,41 +278,33 @@ export function CreateOpportunityDialog({
             setType(v as OpportunityType);
           }}
         />
-        <Input
+        </FormField>
+        <FormField label={t('opportunities.createDialog.nextAction', 'First action')} required error={String((effectiveNextAction) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <Input
           id="opportunity-create-next-action"
-          label={t('opportunities.createDialog.nextAction', 'First action')}
           placeholder={t('opportunities.createDialog.nextActionPlaceholder', 'e.g. Send the assessment proposal')}
           value={effectiveNextAction}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNextAction(e.target.value)}
-          required
         />
-        <div className="grid grid-cols-2 gap-field">
+        </FormField>
+        <FormRow>
           {/* DatePicker's own label is aria-only; the field still needs a visible one. */}
-          <div className="space-y-label">
-            <Label htmlFor="opportunity-create-next-due" required>
-              {t('opportunities.createDialog.due', 'Due')}
-            </Label>
+          <FormField label={t('opportunities.createDialog.due', 'Due')} required error={String((due) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <DatePicker
               id="opportunity-create-next-due"
-              label={t('opportunities.createDialog.due', 'Due')}
               value={due}
               onChange={(d?: Date) => setDue(d)}
-              required
             />
-          </div>
-          <div className="space-y-label">
-            <Label htmlFor="opportunity-create-expected-close">
-              {t('opportunities.createDialog.expectedClose', 'Expected close')}
-            </Label>
+          </FormField>
+          <FormField label={t('opportunities.createDialog.expectedClose', 'Expected close')}>
             <DatePicker
               id="opportunity-create-expected-close"
-              label={t('opportunities.createDialog.expectedClose', 'Expected close')}
               value={expectedClose}
               onChange={(d?: Date) => setExpectedClose(d)}
               clearable
             />
-          </div>
-        </div>
+          </FormField>
+        </FormRow>
         <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <Button
             id="opportunity-create-values-toggle"
@@ -342,7 +337,7 @@ export function CreateOpportunityDialog({
             </div>
           ) : null}
         </div>
-      </div>
+      </Form>
     </Dialog>
   );
 }

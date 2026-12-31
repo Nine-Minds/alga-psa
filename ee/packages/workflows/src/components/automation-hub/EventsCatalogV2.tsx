@@ -1,5 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -1329,11 +1333,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
         onClose={() => setSelectedEvent(null)}
         title={t('automation.eventsCatalog.details.title', { defaultValue: 'Event details' })}
         className="max-w-4xl"
-        footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="workflow-event-details-close" variant="ghost" onClick={() => setSelectedEvent(null)}>{t('automation.eventsCatalog.details.close', { defaultValue: 'Close' })}</Button>
-          </div>
-        }
+
       >
         <DialogContent>
           {selectedEvent && (
@@ -1482,11 +1482,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
         onClose={() => setSchemaModalOpen(false)}
         title={t('automation.eventsCatalog.schemaModal.headerTitle', { defaultValue: 'Payload schema' })}
         className="max-w-4xl"
-        footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="workflow-event-schema-close" variant="ghost" onClick={() => setSchemaModalOpen(false)}>{t('automation.eventsCatalog.schemaModal.close', { defaultValue: 'Close' })}</Button>
-          </div>
-        }
+
       >
         <DialogContent>
           {schemaLoading && <div className="text-sm text-gray-500">{t('automation.eventsCatalog.schemaModal.loading', { defaultValue: 'Loading…' })}</div>}
@@ -1596,30 +1592,28 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
       onClose={onClose}
       title={t('automation.eventsCatalog.metricsDialog.headerTitle', { defaultValue: 'Metrics · {{eventType}}', eventType: eventType ?? '' })}
       className="max-w-4xl"
-      footer={
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="workflow-event-metrics-close" variant="ghost" onClick={onClose}>{t('automation.eventsCatalog.metricsDialog.close', { defaultValue: 'Close' })}</Button>
-        </div>
-      }
+
     >
       <DialogContent>
         <div className="space-y-field">
           <div className="flex flex-wrap items-end gap-field">
             <div className="flex flex-col gap-fact">
               <div className="text-xs text-gray-500">{t('automation.eventsCatalog.metricsDialog.from', { defaultValue: 'From' })}</div>
-              <DatePicker
-                label={t('automation.eventsCatalog.metricsDialog.from', { defaultValue: 'From' })}
+              <FormField label={t('automation.eventsCatalog.metricsDialog.from', { defaultValue: 'From' })}>
+                <DatePicker
                 value={dateFromString(from)}
                 onChange={(date) => setFrom(dateToString(date))}
               />
+              </FormField>
             </div>
             <div className="flex flex-col gap-fact">
               <div className="text-xs text-gray-500">{t('automation.eventsCatalog.metricsDialog.to', { defaultValue: 'To' })}</div>
-              <DatePicker
-                label={t('automation.eventsCatalog.metricsDialog.to', { defaultValue: 'To' })}
+              <FormField label={t('automation.eventsCatalog.metricsDialog.to', { defaultValue: 'To' })}>
+                <DatePicker
                 value={dateFromString(to)}
                 onChange={(date) => setTo(dateToString(date))}
               />
+              </FormField>
             </div>
             <Button id="workflow-event-metrics-refresh" variant="outline" onClick={() => void load()} disabled={loading}>
               <RefreshCw className="h-4 w-4 mr-toolbar" />
@@ -1902,36 +1896,40 @@ const SimulateDialog: React.FC<{
       isOpen={open}
       onClose={onClose}
       title={t('automation.eventsCatalog.simulateDialog.headerTitle', { defaultValue: 'Simulate · {{eventType}}', eventType: eventType ?? '' })}
-      className="max-w-4xl"
       footer={
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="workflow-event-simulate-close" variant="ghost" onClick={onClose}>{t('automation.eventsCatalog.simulateDialog.close', { defaultValue: 'Close' })}</Button>
-          <Button id="workflow-event-simulate-submit" onClick={submit} disabled={submitting || !eventType}>
-            {submitting
-              ? t('automation.eventsCatalog.simulateDialog.submitting', { defaultValue: 'Submitting…' })
-              : t('automation.eventsCatalog.simulateDialog.submit', { defaultValue: 'Simulate' })}
-          </Button>
-        </div>
+        <FormActions
+          id="events-catalog-v2-4"
+          form="events-catalog-v2-4-form"
+          mode="create"
+          cancelId="workflow-event-simulate-close"
+          saveId="workflow-event-simulate-submit"
+          saveLabel={t('automation.eventsCatalog.simulateDialog.submit', { defaultValue: 'Simulate' })}
+          onCancel={onClose}
+          isSaving={submitting}
+          saveDisabled={!eventType}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-field">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <Input
+        <Form id="events-catalog-v2-4-form" onSubmit={() => void (submit)()}>
+          <FormRow>
+            <FormField label={t('automation.eventsCatalog.simulateDialog.fields.correlationKey', { defaultValue: 'Correlation key (optional)' })}>
+              <Input
               id="simulate-correlation-key"
-              label={t('automation.eventsCatalog.simulateDialog.fields.correlationKey', { defaultValue: 'Correlation key (optional)' })}
               placeholder={t('automation.eventsCatalog.simulateDialog.fields.correlationKeyPlaceholder', { defaultValue: 'Used to resolve event waits' })}
               value={correlationKey}
               onChange={(e) => updateCorrelationKey(e.target.value)}
             />
-            <Input
+            </FormField>
+            <FormField label={t('automation.eventsCatalog.simulateDialog.fields.schemaRef', { defaultValue: 'Event payload schema ref (advanced)' })}>
+              <Input
               id="simulate-schema-ref"
-              label={t('automation.eventsCatalog.simulateDialog.fields.schemaRef', { defaultValue: 'Event payload schema ref (advanced)' })}
               placeholder={payloadSchemaRef ?? t('automation.eventsCatalog.simulateDialog.fields.schemaRefPlaceholderEmpty', { defaultValue: 'No schemaRef for this event' })}
               value={schemaRefOverride}
               onChange={(e) => setSchemaRefOverride(e.target.value)}
             />
-          </div>
+            </FormField>
+          </FormRow>
 
           <div className="flex items-center gap-toolbar">
             <ViewSwitcher<'form' | 'json'>
@@ -1957,13 +1955,14 @@ const SimulateDialog: React.FC<{
           </div>
 
           {mode === 'json' && (
-            <TextArea
+            <FormField label={t('automation.eventsCatalog.simulateDialog.fields.payloadJson', { defaultValue: 'Payload (JSON)' })}>
+              <TextArea
               id="simulate-json"
-              label={t('automation.eventsCatalog.simulateDialog.fields.payloadJson', { defaultValue: 'Payload (JSON)' })}
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
-              className="font-mono text-xs min-h-[220px]"
+              className="font-mono"
             />
+            </FormField>
           )}
 
           {mode === 'form' && (
@@ -2032,7 +2031,7 @@ const SimulateDialog: React.FC<{
               )}
             </Card>
           )}
-        </div>
+        </Form>
 
       </DialogContent>
     </Dialog>
@@ -2104,28 +2103,36 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
       isOpen={open}
       onClose={() => onClose(false)}
       title={t('automation.eventsCatalog.defineEventDialog.title', { defaultValue: 'Define custom event' })}
-      className="max-w-3xl"
       footer={
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="workflow-event-custom-event-cancel" variant="ghost" onClick={() => onClose(false)}>{t('automation.eventsCatalog.defineEventDialog.cancel', { defaultValue: 'Cancel' })}</Button>
-          <Button id="workflow-event-custom-event-submit" onClick={submit} disabled={submitting}>
-            {submitting
-              ? t('automation.eventsCatalog.defineEventDialog.submitting', { defaultValue: 'Creating…' })
-              : t('automation.eventsCatalog.defineEventDialog.submit', { defaultValue: 'Create event' })}
-          </Button>
-        </div>
+        <FormActions
+          id="events-catalog-v2-5"
+          form="events-catalog-v2-5-form"
+          mode="create"
+          cancelId="workflow-event-custom-event-cancel"
+          saveId="workflow-event-custom-event-submit"
+          onCancel={() => onClose(false)}
+          isSaving={submitting}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-field">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <Input label={t('automation.eventsCatalog.defineEventDialog.fields.eventType', { defaultValue: 'Event type' })} value={eventType} onChange={(e) => setEventType(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.eventTypePlaceholder', { defaultValue: 'e.g. ticket.created' })} />
-            <Input label={t('automation.eventsCatalog.defineEventDialog.fields.name', { defaultValue: 'Name' })} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.namePlaceholder', { defaultValue: 'Human-friendly name' })} />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
-            <Input label={t('automation.eventsCatalog.defineEventDialog.fields.category', { defaultValue: 'Category' })} value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.categoryPlaceholder', { defaultValue: 'e.g. Tickets' })} />
-            <Input label={t('automation.eventsCatalog.defineEventDialog.fields.description', { defaultValue: 'Description' })} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.descriptionPlaceholder', { defaultValue: 'Optional description' })} />
-          </div>
+        <Form id="events-catalog-v2-5-form" onSubmit={() => void (submit)()}>
+          <FormRow>
+            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.eventType', { defaultValue: 'Event type' })}>
+              <Input value={eventType} onChange={(e) => setEventType(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.eventTypePlaceholder', { defaultValue: 'e.g. ticket.created' })} />
+            </FormField>
+            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.name', { defaultValue: 'Name' })}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.namePlaceholder', { defaultValue: 'Human-friendly name' })} />
+            </FormField>
+          </FormRow>
+          <FormRow>
+            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.category', { defaultValue: 'Category' })}>
+              <Input value={category} onChange={(e) => setCategory(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.categoryPlaceholder', { defaultValue: 'e.g. Tickets' })} />
+            </FormField>
+            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.description', { defaultValue: 'Description' })}>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('automation.eventsCatalog.defineEventDialog.fields.descriptionPlaceholder', { defaultValue: 'Optional description' })} />
+            </FormField>
+          </FormRow>
 
           <div className="flex items-center gap-toolbar">
             <Button id="workflow-event-custom-event-mode-schema-ref" variant={mode === 'schemaRef' ? 'default' : 'outline'} size="sm" onClick={() => setMode('schemaRef')}>
@@ -2151,18 +2158,19 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
           )}
 
           {mode === 'inline' && (
-            <TextArea
-              label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}
+            <FormField label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}>
+              <TextArea
               value={schemaJson}
               onChange={(e) => setSchemaJson(e.target.value)}
-              className="font-mono text-xs min-h-[220px]"
+              className="font-mono"
             />
+            </FormField>
           )}
 
           <div className="text-xs text-gray-500">
             {t('automation.eventsCatalog.defineEventDialog.footer', { defaultValue: 'Custom events are tenant-scoped and can be used as workflow triggers.' })}
           </div>
-        </div>
+        </Form>
 
       </DialogContent>
     </Dialog>

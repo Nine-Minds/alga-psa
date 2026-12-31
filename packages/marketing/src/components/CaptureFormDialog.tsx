@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -93,25 +95,35 @@ export function CaptureFormDialog({
           ? t('marketing.forms.dialog.editTitle', 'Edit form')
           : t('marketing.forms.dialog.createTitle', 'New capture form')
       }
+      footer={
+        <FormActions
+          id="capture-form-dialog"
+          form="capture-form-dialog-form"
+          mode={item ? 'edit' : 'create'}
+          cancelId="marketing-capture-form-cancel"
+          saveId="marketing-capture-form-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="capture-form-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.forms.dialog.name', 'Name')} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <Input
           id="marketing-capture-form-name"
-          label={t('marketing.forms.dialog.name', 'Name')}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          required
         />
+        </FormField>
         {!item && (
           <div>
-            <Input
+            <FormField label={t('marketing.forms.dialog.slug', 'Slug')} required error={!slugValid ? t('marketing.forms.dialog.slugInvalid', 'Invalid slug') : undefined}>
+              <Input
               id="marketing-capture-form-slug"
-              label={t('marketing.forms.dialog.slug', 'Slug')}
               value={slug}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSlug(e.target.value)}
-              required
-              error={slug.length > 0 && !slugValid ? t('marketing.forms.dialog.slugInvalid', 'Invalid slug') : undefined}
             />
+            </FormField>
             <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
               {t(
                 'marketing.forms.dialog.slugHint',
@@ -120,56 +132,39 @@ export function CaptureFormDialog({
             </p>
           </div>
         )}
-        <TextArea
+        <FormField label={t('marketing.forms.dialog.description', 'Description (optional)')}>
+          <TextArea
           id="marketing-capture-form-description"
-          label={t('marketing.forms.dialog.description', 'Description (optional)')}
           value={description}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
           rows={2}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.forms.dialog.campaign', 'Campaign (optional)')}>
+          <CustomSelect
           id="marketing-capture-form-campaign"
-          label={t('marketing.forms.dialog.campaign', 'Campaign (optional)')}
           options={campaigns.map((campaign) => ({ value: campaign.campaign_id, label: campaign.name }))}
           value={campaignId}
           onValueChange={setCampaignId}
           placeholder={t('marketing.forms.dialog.noCampaign', 'No campaign')}
           allowClear
         />
-        <Checkbox
+        </FormField>
+        <FormField layout="inline" label={t('marketing.forms.dialog.createsSuggestion', 'Create an opportunity suggestion per submission')}>
+          <Checkbox
           id="marketing-capture-form-creates-suggestion"
-          label={t('marketing.forms.dialog.createsSuggestion', 'Create an opportunity suggestion per submission')}
           checked={createsSuggestion}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCreatesSuggestion(e.target.checked)}
         />
-        <Checkbox
+        </FormField>
+        <FormField layout="inline" label={t('marketing.forms.dialog.isActive', 'Active (accepts submissions)')}>
+          <Checkbox
           id="marketing-capture-form-is-active"
-          label={t('marketing.forms.dialog.isActive', 'Active (accepts submissions)')}
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <DialogFooter>
-          <Button
-            id="marketing-capture-form-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-capture-form-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
-          </Button>
-        </DialogFooter>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

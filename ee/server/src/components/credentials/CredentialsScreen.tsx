@@ -664,7 +664,6 @@ export function CredentialsScreen({
         isOpen={historyTarget !== null}
         onClose={() => setHistoryTarget(null)}
         title={t('credentials.audit.historyTitle')}
-        className="max-w-lg"
       >
         <DialogContent>
           <div className="space-y-2">

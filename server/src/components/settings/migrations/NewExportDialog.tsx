@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -167,10 +168,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
             </div>
           )}
 
-          <div className="space-y-label">
-            <Label htmlFor="tenant-export-format-select">
-              {t('importExport.export.dialog.formatLabel', { defaultValue: 'Format' })}
-            </Label>
+          <FormField label={t('importExport.export.dialog.formatLabel', { defaultValue: 'Format' })} help={t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.' })}>
             <CustomSelect
               id="tenant-export-format-select"
               value={choice}
@@ -182,10 +180,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                 { value: 'csv', label: t('importExport.export.formats.csv', { defaultValue: 'CSV bundle' }) },
               ]}
             />
-            <p className="text-xs text-muted-foreground">
-              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'Choose AMP {{version}} with files to import the data into a new workspace. CSV provides one spreadsheet per record type and cannot be imported back.' })}
-            </p>
-          </div>
+          </FormField>
 
           <div className="flex items-start justify-between gap-field rounded-md border border-border p-tile">
             <div>

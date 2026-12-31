@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import {
   AlertCircle,
@@ -461,13 +462,14 @@ export function EntraDiagnosticsDialog({
   const footer = (
     <div className="flex w-full flex-wrap items-center justify-between gap-toolbar">
       <div className="flex flex-wrap items-center gap-toolbar">
-          <Checkbox
+          <FormField layout="inline" label={t('integrations.entra.diagnostics.actions.includeIdentifiers', {
+            defaultValue: 'Include identifiers in export',
+          })}>
+            <Checkbox
             id="entra-diag-export-identifiers"
             checked={includeIdentifiersExport}
-            onChange={(e) => setIncludeIdentifiersExport(e.target.checked)}
-            label={t('integrations.entra.diagnostics.actions.includeIdentifiers', {
-            defaultValue: 'Include identifiers in export',
-          })} />
+            onChange={(e) => setIncludeIdentifiersExport(e.target.checked)} />
+          </FormField>
         <Button id="entra-diag-copy-bundle" type="button" size="sm" variant="outline" onClick={copySupportBundle}>
           <Copy className="mr-2 h-4 w-4" />
           {copied
@@ -737,15 +739,16 @@ export function EntraDiagnosticsDialog({
                 >
                   {t('integrations.entra.diagnostics.clients.clear', { defaultValue: 'Clear' })}
                 </Button>
-                <Checkbox
+                <FormField layout="inline" label={t('integrations.entra.diagnostics.clients.yieldToggle', {
+                    defaultValue: 'User yield preview (more expensive)',
+                  })}>
+                  <Checkbox
                   id="entra-diag-yield-toggle"
                   checked={includeYield}
                   onChange={(event) => setIncludeYield(event.target.checked)}
                   disabled={clientsRunning}
-                  label={t('integrations.entra.diagnostics.clients.yieldToggle', {
-                    defaultValue: 'User yield preview (more expensive)',
-                  })}
                 />
+                </FormField>
                 <Button
                   id="entra-diag-run-clients"
                   type="button"
@@ -785,8 +788,14 @@ export function EntraDiagnosticsDialog({
                   id="entra-diag-client-picker"
                 >
                   {mappings.map((mapping) => (
-                    <Checkbox
-                      key={mapping.clientId}
+                    <FormField key={mapping.clientId} layout="inline" label={
+                        mapping.clientName ||
+                        mapping.displayName ||
+                        t('integrations.entra.diagnostics.clients.unavailableName', {
+                          defaultValue: 'Unavailable name',
+                        })
+                      }>
+                      <Checkbox
                       id={`entra-diag-client-${mapping.clientId}`}
                       containerClassName="py-0.5"
                       checked={selectedClients.includes(mapping.clientId)}
@@ -798,14 +807,8 @@ export function EntraDiagnosticsDialog({
                         )
                       }
                       disabled={clientsRunning}
-                      label={
-                        mapping.clientName ||
-                        mapping.displayName ||
-                        t('integrations.entra.diagnostics.clients.unavailableName', {
-                          defaultValue: 'Unavailable name',
-                        })
-                      }
                     />
+                    </FormField>
                   ))}
                 </div>
               )}

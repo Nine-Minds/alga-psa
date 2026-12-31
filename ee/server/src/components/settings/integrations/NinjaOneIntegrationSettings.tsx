@@ -610,7 +610,6 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
         isOpen={showDisconnectConfirm}
         onClose={() => setShowDisconnectConfirm(false)}
         title={t('integrations.rmm.ninjaOne.disconnectModal.title', { defaultValue: 'Disconnect NinjaOne' })}
-        className="max-w-md"
         footer={
           <>
             <Button id="ninjaone-disconnect-cancel-btn" variant="outline" onClick={() => setShowDisconnectConfirm(false)}>

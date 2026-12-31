@@ -1,4 +1,5 @@
 'use client';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useRef, useState } from 'react';
 import type { CoManagedSharedResource, CoManagedThreadReference, CoManagedThreadDisclosurePreview, CoManagedThreadDisclosureRequest } from '@alga-psa/co-managed';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -71,9 +72,11 @@ export default function CoManagedThreadDisclosure({ resource, thread, actor, aud
       {!preview ? <p role="status">{t('coManaged.ticket.loading')}</p> : <>
         <p>{t('coManaged.disclosure.scope', { comments: preview.comments, attachments: preview.attachments })}</p>
         <p className="text-sm font-medium">{t('coManaged.disclosure.current', { audience: t(`coManaged.conversation.audiences.${preview.audience}`) })}</p>
-        <CustomSelect id={`${id}-audience`} label={t('coManaged.conversation.audience')} value={audience} disabled={busy || uncertain || Boolean(rejected)}
+        <FormField label={t('coManaged.conversation.audience')}>
+          <CustomSelect id={`${id}-audience`} value={audience} disabled={busy || uncertain || Boolean(rejected)}
           options={audiences.filter(value => value !== preview.audience).map(value => ({ value, label: t(`coManaged.conversation.audiences.${value}`) }))}
           onValueChange={value => setAudience(value as typeof audience)} />
+        </FormField>
         {audience && <p>{t(`coManaged.conversation.audienceHelp.${audience}`)}</p>}
         <p className="text-sm text-muted-foreground">{t('coManaged.disclosure.help')}</p>
         {thread.storeTenant !== resource.tenant && <p>{t('coManaged.disclosure.transferHelp')}</p>}

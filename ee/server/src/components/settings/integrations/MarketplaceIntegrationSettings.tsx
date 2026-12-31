@@ -1,5 +1,9 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { TFunction } from 'i18next';
@@ -9,7 +13,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import {
   SettingsFact,
   SettingsFacts,
@@ -1648,42 +1651,26 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         title={t('integrations.marketplace.setupDialog.title', {
           defaultValue: 'Add marketplace connection',
         })}
-        className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="marketplace-setup-cancel-button"
-              type="button"
-              variant="ghost"
-              onClick={() => setSetupOpen(false)}
-            >
-              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="marketplace-setup-submit-button"
-              type="button"
-              disabled={submittingSetup || !selectedProvider}
-              onClick={() =>
-                (
-                  document.getElementById('marketplace-setup-form') as HTMLFormElement | null
-                )?.requestSubmit()
-              }
-            >
-              {submittingSetup
+          <FormActions
+            id="marketplace-integration-settings"
+            form="marketplace-setup-form"
+            mode="create"
+            cancelId="marketplace-setup-cancel-button"
+            saveId="marketplace-setup-submit-button"
+            saveLabel={submittingSetup
                 ? t('common:actions.saving')
                 : t('integrations.marketplace.setupDialog.create', {
                   defaultValue: 'Create connection',
                 })}
-            </Button>
-          </div>
+            onCancel={() => setSetupOpen(false)}
+            isSaving={submittingSetup}
+          />
         }
       >
         <DialogContent>
-          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="space-y-field">
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-provider-select">
-                {t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })}
-              </Label>
+          <Form id="marketplace-setup-form" onSubmit={handleCreateConnection}>
+            <FormField label={t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })} required error={selectedProvider ? null : t('common:form.missing.selectOption')}>
               <select
                 id="marketplace-provider-select"
                 value={selectedProviderKey}
@@ -1695,7 +1682,6 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   setInitialStreamKey(p?.streams[0]?.streamKey ?? '');
                 }}
                 className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-                required
               >
                 {providers.map((p) => (
                   <option key={p.providerKey} value={p.providerKey}>
@@ -1703,14 +1689,11 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-connection-name-input">
-                {t('integrations.marketplace.setupDialog.connectionName', {
+            <FormField label={t('integrations.marketplace.setupDialog.connectionName', {
                   defaultValue: 'Connection name',
-                })}
-              </Label>
+                })} required error={String((displayName) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="marketplace-connection-name-input"
                 value={displayName}
@@ -1718,9 +1701,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 placeholder={t('integrations.marketplace.setupDialog.connectionNamePlaceholder', {
                   defaultValue: 'e.g. Primary distributor feed',
                 })}
-                required
               />
-            </div>
+            </FormField>
 
             {selectedProvider && selectedProvider.credentialRequirements.length > 0 && (
               <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
@@ -1731,24 +1713,21 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                 </p>
                 {selectedProvider.credentialRequirements.map((req) => (
                   <div key={req.key} className="space-y-label">
-                    <Label htmlFor={`marketplace-secret-ref-${req.key}`}>
-                      {req.required
+                    <FormField label={req.required
                         ? `${req.label} *`
                         : t('integrations.marketplace.setupDialog.optionalField', {
                           defaultValue: '{{label}} (optional)',
                           label: req.label,
-                        })}
-                    </Label>
-                    <Input
+                        })} required={req.required} help={req.description}>
+                      <Input
                       id={`marketplace-secret-ref-${req.key}`}
                       value={secretRefs[req.key] ?? ''}
                       onChange={(e) =>
                         setSecretRefs((prev) => ({ ...prev, [req.key]: e.target.value }))
                       }
                       placeholder={`secret-ref:${req.key}`}
-                      required={req.required}
                     />
-                    <p className="text-xs text-muted-foreground">{req.description}</p>
+                    </FormField>
                   </div>
                 ))}
               </div>
@@ -1761,10 +1740,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                     defaultValue: 'Optional initial source stream',
                   })}
                 </p>
-                <div className="space-y-label">
-                  <Label htmlFor="marketplace-initial-stream-select">
-                    {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
-                  </Label>
+                <FormField label={t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}>
                   <select
                     id="marketplace-initial-stream-select"
                     value={initialStreamKey}
@@ -1777,14 +1753,11 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                </div>
-                <div className="grid grid-cols-2 gap-field">
-                  <div className="space-y-label">
-                    <Label htmlFor="marketplace-initial-account-scope">
-                      {t('integrations.marketplace.sourceFields.accountScope', {
+                </FormField>
+                <FormRow>
+                  <FormField label={t('integrations.marketplace.sourceFields.accountScope', {
                         defaultValue: 'Account scope',
-                      })}
-                    </Label>
+                      })}>
                     <Input
                       id="marketplace-initial-account-scope"
                       value={initialAccountScope}
@@ -1794,13 +1767,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                         example: 'acct-primary',
                       })}
                     />
-                  </div>
-                  <div className="space-y-label">
-                    <Label htmlFor="marketplace-initial-namespace">
-                      {t('integrations.marketplace.sourceFields.providerNamespace', {
+                  </FormField>
+                  <FormField label={t('integrations.marketplace.sourceFields.providerNamespace', {
                         defaultValue: 'Provider namespace',
-                      })}
-                    </Label>
+                      })}>
                     <Input
                       id="marketplace-initial-namespace"
                       value={initialNamespace}
@@ -1810,16 +1780,16 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                         example: 'prod-us',
                       })}
                     />
-                  </div>
-                </div>
+                  </FormField>
+                </FormRow>
               </div>
             )}
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
 
       {/* Add Source Dialog */}
-      <Dialog
+      <Dialog width="small"
         isOpen={Boolean(addSourceConnection)}
         onClose={() => setAddSourceConnection(null)}
         title={
@@ -1830,46 +1800,26 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             })
             : t('integrations.marketplace.actions.addSource', { defaultValue: 'Add source' })
         }
-        className="max-w-md"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button
-              id="marketplace-add-source-cancel"
-              type="button"
-              variant="ghost"
-              onClick={() => setAddSourceConnection(null)}
-            >
-              {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id="marketplace-add-source-submit"
-              type="button"
-              disabled={submittingSource}
-              onClick={() =>
-                (
-                  document.getElementById('marketplace-add-source-form') as HTMLFormElement | null
-                )?.requestSubmit()
-              }
-            >
-              {submittingSource
-                ? t('integrations.marketplace.addSourceDialog.adding', { defaultValue: 'Adding...' })
-                : t('integrations.marketplace.actions.addSource', { defaultValue: 'Add source' })}
-            </Button>
-          </div>
+          <FormActions
+            id="marketplace-integration-settings-2"
+            form="marketplace-add-source-form"
+            mode="create"
+            cancelId="marketplace-add-source-cancel"
+            saveId="marketplace-add-source-submit"
+            onCancel={() => setAddSourceConnection(null)}
+            isSaving={submittingSource}
+          />
         }
       >
         <DialogContent>
-          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="space-y-field">
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-source-stream-select">
-                {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}
-              </Label>
+          <Form id="marketplace-add-source-form" onSubmit={handleAddSource}>
+            <FormField label={t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })} required error={String((newSourceStreamKey) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <select
                 id="marketplace-source-stream-select"
                 value={newSourceStreamKey}
                 onChange={(e) => setNewSourceStreamKey(e.target.value)}
                 className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
-                required
               >
                 {(
                   (addSourceConnection
@@ -1881,13 +1831,10 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-source-account-scope">
-                {t('integrations.marketplace.sourceFields.accountScope', {
+            </FormField>
+            <FormField label={t('integrations.marketplace.sourceFields.accountScope', {
                   defaultValue: 'Account scope',
-                })}
-              </Label>
+                })} required error={String((newSourceAccountScope) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <Input
                 id="marketplace-source-account-scope"
                 value={newSourceAccountScope}
@@ -1896,15 +1843,11 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   defaultValue: 'e.g. {{example}}',
                   example: 'reseller-north',
                 })}
-                required
               />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="marketplace-source-namespace">
-                {t('integrations.marketplace.sourceFields.providerNamespace', {
+            </FormField>
+            <FormField label={t('integrations.marketplace.sourceFields.providerNamespace', {
                   defaultValue: 'Provider namespace',
-                })}
-              </Label>
+                })} required error={String((newSourceNamespace) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="marketplace-source-namespace"
                 value={newSourceNamespace}
@@ -1913,10 +1856,9 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                   defaultValue: 'e.g. {{example}}',
                   example: 'default',
                 })}
-                required
               />
-            </div>
-          </form>
+            </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>

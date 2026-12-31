@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Calendar, Zap, MousePointer, Check } from 'lucide-react';
@@ -86,44 +88,37 @@ export default function CreateWorkflowDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-create-workflow"
-        variant="outline"
-        onClick={handleClose}
-      >
-        {t('automation.createWorkflow.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="confirm-create-workflow"
-        onClick={handleCreate}
-      >
-        {t('automation.createWorkflow.actions.create', { defaultValue: 'Create workflow' })}
-      </Button>
-    </div>
+    <FormActions
+      id="create-workflow-dialog"
+      form="create-workflow-dialog-form"
+      mode="create"
+      cancelId="cancel-create-workflow"
+      saveId="confirm-create-workflow"
+      onCancel={handleClose}
+    />
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id="create-workflow-dialog"
       isOpen={isOpen}
       onClose={handleClose}
       title={t('automation.createWorkflow.dialogTitle', { defaultValue: 'Create new workflow' })}
-      className="max-w-lg"
       draggable={false}
       footer={footer}
     >
-      <div className="space-y-field">
+      <Form id="create-workflow-dialog-form" onSubmit={() => void (handleCreate)()}>
         {/* Workflow Name */}
         <div>
-          <Input
+          <FormField label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}>
+            <Input
             id="new-workflow-name"
-            label={t('automation.createWorkflow.fields.name', { defaultValue: 'Workflow name' })}
             value={workflowName}
             onChange={handleNameChange}
             placeholder={t('automation.createWorkflow.fields.namePlaceholder', { defaultValue: 'e.g., Send welcome email' })}
             autoFocus
           />
+          </FormField>
           {nameError && (
             <p className="mt-help text-sm text-destructive">{nameError}</p>
           )}
@@ -181,7 +176,7 @@ export default function CreateWorkflowDialog({
             ))}
           </div>
         </div>
-      </div>
+      </Form>
 
     </Dialog>
   );

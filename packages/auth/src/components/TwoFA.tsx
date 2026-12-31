@@ -87,10 +87,9 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
   };
 
   return (
-    <Dialog
+    <Dialog title={t('auth.twoFactor.title')} width="small"
       isOpen={isOpen}
       onClose={onClose}
-      className="max-w-sm"
       id="2fa-dialog"
       hideCloseButton={true}
     >
@@ -101,9 +100,7 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
                 <Lock className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-center mb-title">
-              {t('auth.twoFactor.title')}
-            </h2>
+
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-block">
               {t('auth.twoFactor.instructions')}
             </p>

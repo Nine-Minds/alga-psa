@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { FolderPlus } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -36,27 +38,23 @@ export default function FolderManager({
   }
 
   const footer = (
-    <div className="flex gap-toolbar justify-end">
-      <Button id="folder-cancel-button" variant="outline" onClick={onClose}>
-        {t('common.cancel', 'Cancel')}
-      </Button>
-      <Button id="folder-create-button" onClick={handleCreate} disabled={!folderName.trim()}>
-        <FolderPlus className="w-4 h-4 mr-toolbar" />
-        {t('common.create', 'Create')}
-      </Button>
-    </div>
+    <FormActions
+      id="folder-manager"
+      form="folder-manager-form"
+      mode="create"
+      cancelId="folder-cancel-button"
+      saveId="folder-create-button"
+      onCancel={onClose}
+    />
   );
 
   return (
-    <Dialog isOpen={open} onClose={onClose} footer={footer}>
+    <Dialog title={t('documents.folderManager.title', 'Create new folder')} isOpen={open} onClose={onClose} footer={footer}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('documents.folderManager.title', 'Create new folder')}</DialogTitle>
-        </DialogHeader>
+        <Form id="folder-manager-form" onSubmit={() => void (handleCreate)()}>
 
         <div className="space-y-field">
-          <div>
-            <label className="text-sm font-medium">{t('documents.folderManager.nameLabel', 'Folder name')}</label>
+          <FormField label={t('documents.folderManager.nameLabel', 'Folder name')} required error={!folderName.trim() ? t('common:form.missing.enterValue') : null}>
             <Input
               id="folder-name-input"
               value={folderName}
@@ -64,7 +62,7 @@ export default function FolderManager({
               placeholder={t('documents.folderManager.namePlaceholder', 'Enter folder name')}
               onKeyPress={(e) => e.key === 'Enter' && handleCreate()}
             />
-          </div>
+          </FormField>
 
           {currentFolder && (
             <div className="text-sm text-gray-500">
@@ -75,6 +73,7 @@ export default function FolderManager({
             </div>
           )}
         </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

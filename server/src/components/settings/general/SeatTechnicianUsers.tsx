@@ -113,8 +113,7 @@ function EffectiveAccessDialog({ user, onClose }: { user: IUser; onClose: () => 
   return (
     <Dialog id="seat-technician-effective-access-dialog" isOpen onClose={onClose} allowOverflow
       title={t('users.seatTechnicians.dialog.title', { defaultValue: 'Effective access for {{name}}', name })}
-      footer={<div className="flex justify-end"><Button id="seat-technician-effective-access-close" variant="outline" onClick={onClose}>
-        {t('users.seatTechnicians.dialog.close', { defaultValue: 'Close' })}</Button></div>}>
+      >
       <DialogContent>
         <div className="space-y-field">
           <p className="text-sm text-muted-foreground">

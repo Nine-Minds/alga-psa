@@ -1,9 +1,11 @@
 'use client'
 
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -130,27 +132,15 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
   const SelectedIconComponent = selectedIcon ? getIconComponent(selectedIcon) : null;
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-interaction-type"
-        variant="outline"
-        onClick={handleClose}
-        disabled={isLoading}
-      >
-        {t('interactions.quickAdd.actions.cancel')}
-      </Button>
-      <Button
-        id={editingType ? "update-interaction-type" : "create-interaction-type"}
-        onClick={handleSubmit}
-        disabled={isLoading}
-        className={`bg-primary-500 text-white hover:bg-primary-600 ${!typeName.trim() ? 'opacity-50' : ''}`}
-      >
-        {isLoading
-          ? (editingType ? t('interactions.quickAdd.actions.updating') : t('interactions.quickAdd.actions.creating'))
-          : (editingType ? t('interactions.quickAdd.actions.update') : t('interactions.quickAdd.actions.create'))
-        }
-      </Button>
-    </div>
+    <FormActions
+      id="quick-add-interaction-type"
+      form="quick-add-interaction-type-form"
+      mode={editingType ? 'edit' : 'create'}
+      cancelId="cancel-interaction-type"
+      saveId={editingType ? "update-interaction-type" : "create-interaction-type"}
+      onCancel={handleClose}
+      isSaving={isLoading}
+    />
   );
 
   return (
@@ -159,10 +149,9 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
       onClose={handleClose}
       title={editingType ? t('interactions.quickAdd.dialog.editTitle') : t('interactions.quickAdd.dialog.createTitle')}
       id={editingType ? "edit-interaction-type-dialog" : "add-interaction-type-dialog"}
-      className="max-w-xl"
       footer={footer}
     >
-      <div className="space-y-field">
+      <Form id="quick-add-interaction-type-form" onSubmit={() => void (handleSubmit)()}>
         {/* Error Alert */}
         {error && (
           <Alert variant="destructive">
@@ -171,10 +160,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         )}
 
         {/* Type Name */}
-        <div className="space-y-label">
-          <Label htmlFor="type-name" className="text-sm font-medium">
-            {t('interactions.quickAdd.fields.name.label')}
-          </Label>
+        <FormField label={t('interactions.quickAdd.fields.name.label')}>
           <Input
             id="type-name"
             value={typeName}
@@ -182,13 +168,10 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
             placeholder={t('interactions.quickAdd.fields.name.placeholder')}
             className={`w-full ${hasAttemptedSubmit && !typeName.trim() ? 'border-destructive' : ''}`}
           />
-        </div>
+        </FormField>
 
         {/* Display Order */}
-        <div className="space-y-label">
-          <Label htmlFor="display-order" className="text-sm font-medium">
-            {t('interactions.quickAdd.fields.displayOrder.label')}
-          </Label>
+        <FormField label={t('interactions.quickAdd.fields.displayOrder.label')}>
           <NumericInput
             id="display-order"
             className="w-full"
@@ -197,7 +180,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
             value={displayOrder}
             onChange={(value) => setDisplayOrder(value ?? 0)}
           />
-        </div>
+        </FormField>
 
         {/* Icon Selection */}
         <div className="space-y-label">
@@ -224,7 +207,7 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
           </div>
         </div>
 
-      </div>
+      </Form>
     </Dialog>
   );
 };

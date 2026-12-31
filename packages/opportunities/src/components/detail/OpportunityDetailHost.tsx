@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -10,7 +11,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -519,10 +519,7 @@ export function OpportunityDetailHost({
           </p>
           <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             {acceptedLinkedQuotes.length > 0 ? (
-              <div>
-                <Label htmlFor="opportunity-win-convert-quote">
-                  {t('opportunities.winDialog.convertQuote', 'Convert an accepted quote to a draft agreement (optional)')}
-                </Label>
+              <FormField label={t('opportunities.winDialog.convertQuote', 'Convert an accepted quote to a draft agreement (optional)')}>
                 <CustomSelect
                   id="opportunity-win-convert-quote"
                   value={winConvertQuoteId}
@@ -536,12 +533,9 @@ export function OpportunityDetailHost({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
             ) : null}
-            <div>
-              <Label htmlFor="opportunity-win-project-template">
-                {t('opportunities.winDialog.projectTemplate', 'Create an onboarding project (optional)')}
-              </Label>
+            <FormField label={t('opportunities.winDialog.projectTemplate', 'Create an onboarding project (optional)')}>
               <CustomSelect
                 id="opportunity-win-project-template"
                 value={winProjectTemplateId}
@@ -555,23 +549,19 @@ export function OpportunityDetailHost({
                   })),
                 ]}
               />
-            </div>
+            </FormField>
             {winProjectTemplateId ? (
               <div className="grid gap-field sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <Label htmlFor="opportunity-win-project-name">
-                    {t('opportunities.winDialog.projectName', 'Project name')}
-                  </Label>
-                  <Input
+                  <FormField label={t('opportunities.winDialog.projectName', 'Project name')}>
+                    <Input
                     id="opportunity-win-project-name"
                     value={winProjectName}
                     onChange={(event) => setWinProjectName(event.target.value)}
                   />
+                  </FormField>
                 </div>
-                <div>
-                  <Label htmlFor="opportunity-win-project-status">
-                    {t('opportunities.winDialog.projectStatus', 'Initial status')}
-                  </Label>
+                <FormField label={t('opportunities.winDialog.projectStatus', 'Initial status')}>
                   <CustomSelect
                     id="opportunity-win-project-status"
                     value={winProjectStatusId}
@@ -581,21 +571,17 @@ export function OpportunityDetailHost({
                       label: status.name,
                     }))}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="opportunity-win-project-start">
-                    {t('opportunities.winDialog.projectStart', 'Start date')}
-                  </Label>
+                </FormField>
+                <FormField label={t('opportunities.winDialog.projectStart', 'Start date')}>
                   <DatePicker
                     id="opportunity-win-project-start"
-                    label={t('opportunities.winDialog.projectStart', 'Start date')}
                     placeholder={t('opportunities.winDialog.projectStart', 'Start date')}
                     clearable
                     className="w-full"
                     value={dateFromString(winProjectStartDate)}
                     onChange={(date) => setWinProjectStartDate(dateToString(date))}
                   />
-                </div>
+                </FormField>
               </div>
             ) : null}
           </div>

@@ -1,11 +1,11 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { ClientPicker, type PickerClientOption } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
@@ -245,12 +245,11 @@ export function EntraMappingRemapDialog({
   );
 
   return (
-    <Dialog
+    <Dialog width="small"
       id="entra-mapping-remap-dialog"
       isOpen={isOpen}
       onClose={onClose}
       title={t('integrations.entra.sharedDirectory.remap.title', { client: clientDisplay })}
-      className="max-w-xl"
       footer={footer}
     >
       <DialogContent>
@@ -264,10 +263,8 @@ export function EntraMappingRemapDialog({
           </div>
 
           <div className="space-y-label">
-            <Label htmlFor="entra-remap-target-client-picker">
-              {t('integrations.entra.sharedDirectory.remap.targetClientLabel')}
-            </Label>
-            <ClientPicker
+            <FormField label={t('integrations.entra.sharedDirectory.remap.targetClientLabel')}>
+              <ClientPicker
               id="entra-remap-target-client-picker"
               searchClients={searchClientsForPicker}
               knownClients={knownClients}
@@ -290,6 +287,7 @@ export function EntraMappingRemapDialog({
               modal={true}
               fitContent={false}
             />
+            </FormField>
             {targetValidationError ? (
               <p className="text-xs text-destructive" id="entra-remap-target-validation-error">
                 {targetValidationError}
@@ -368,12 +366,10 @@ export function EntraMappingRemapDialog({
                   ) : null}
                 </ul>
 
-                <div className="space-y-label">
-                  <Label>{t('integrations.entra.sharedDirectory.remap.chooseStrategy')}</Label>
+                <FormField label={t('integrations.entra.sharedDirectory.remap.chooseStrategy')}>
                   <RadioGroup
                     id="entra-remap-strategy"
                     name="entra-remap-strategy"
-                    label={t('integrations.entra.sharedDirectory.remap.chooseStrategy')}
                     value={strategy ?? undefined}
                     onChange={(next) => setStrategy(next as EntraRemapLinkReconciliation)}
                     disabled={hasPendingLinks || submitting}
@@ -405,7 +401,7 @@ export function EntraMappingRemapDialog({
                       },
                     ]}
                   />
-                </div>
+                </FormField>
               </div>
             )
           ) : null}

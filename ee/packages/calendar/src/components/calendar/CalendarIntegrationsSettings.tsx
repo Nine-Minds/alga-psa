@@ -439,12 +439,11 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
         );
       })}
 
-      <Dialog
+      <Dialog width="sections"
         isOpen={showAddDialog}
         onClose={closeAddDialog}
         id="add-calendar-provider-dialog"
         title={t('calendar.integrations.dialogs.addTitle', { defaultValue: 'Add {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
-        className="max-w-2xl"
       >
         <DialogContent className="max-h-[70vh] overflow-y-auto">
           <DialogDescription>{t('calendar.integrations.dialogs.addDescription', { defaultValue: "Connect your personal calendar to sync schedule entries you're assigned to." })}</DialogDescription>
@@ -466,12 +465,11 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Dialog width="sections"
         isOpen={showEditDialog}
         onClose={closeEditDialog}
         id="edit-calendar-provider-dialog"
         title={t('calendar.integrations.dialogs.editTitle', { defaultValue: 'Edit {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
-        className="max-w-2xl"
       >
         <DialogContent className="max-h-[70vh] overflow-y-auto">
           <DialogDescription>{t('calendar.integrations.dialogs.editDescription', { defaultValue: 'Update your personal calendar connection settings.' })}</DialogDescription>

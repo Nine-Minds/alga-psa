@@ -1,14 +1,16 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -248,41 +250,42 @@ export default function AllowedDownloadHostsCard() {
         isOpen={addOpen}
         onClose={closeAdd}
         title={t('mcpServer.downloadHosts.addTitle', { defaultValue: 'Add allowed download host' })}
+        footer={
+          <FormActions
+            id="allowed-download-hosts-card"
+            form="allowed-download-hosts-card-form"
+            mode="create"
+            cancelId="download-host-add-cancel"
+            saveId="download-host-add-submit"
+            saveLabel={t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
+            onCancel={closeAdd}
+            isSaving={busy}
+          />
+        }
       >
         <DialogContent>
+          <Form id="allowed-download-hosts-card-form" onSubmit={() => void (submitAdd)()}>
           <div className="space-y-field">
-            <div>
-              <Label htmlFor="download-host-input">{t('mcpServer.downloadHosts.fields.host', { defaultValue: 'Host' })}</Label>
+            <FormField label={t('mcpServer.downloadHosts.fields.host', { defaultValue: 'Host' })} required error={!hostInput.trim() ? t('common:form.missing.enterValue') : null} help={t('mcpServer.downloadHosts.fields.hostHelp', {
+                  defaultValue: 'A hostname, or *.example.com to allow every subdomain.',
+                })}>
               <Input
                 id="download-host-input"
                 value={hostInput}
                 onChange={(e) => setHostInput(e.target.value)}
                 placeholder="acme-uploads.s3.us-east-1.amazonaws.com"
               />
-              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
-                {t('mcpServer.downloadHosts.fields.hostHelp', {
-                  defaultValue: 'A hostname, or *.example.com to allow every subdomain.',
-                })}
-              </p>
-            </div>
-            <div>
-              <Label htmlFor="download-host-note">{t('mcpServer.downloadHosts.fields.note', { defaultValue: 'Note (optional)' })}</Label>
+            </FormField>
+            <FormField label={t('mcpServer.downloadHosts.fields.note', { defaultValue: 'Note (optional)' })}>
               <Input id="download-host-note" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
-            </div>
+            </FormField>
             {addError && (
               <p id="download-host-add-error" className="text-sm text-[rgb(var(--badge-error-text))]">
                 {addError}
               </p>
             )}
           </div>
-          <DialogFooter>
-            <Button id="download-host-add-cancel" variant="outline" onClick={closeAdd} disabled={busy}>
-              {t('common.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="download-host-add-submit" onClick={submitAdd} disabled={busy || !hostInput.trim()}>
-              {t('mcpServer.downloadHosts.add', { defaultValue: 'Add host' })}
-            </Button>
-          </DialogFooter>
+          </Form>
         </DialogContent>
       </Dialog>
 

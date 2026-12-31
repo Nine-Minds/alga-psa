@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -99,14 +101,16 @@ export function CompleteActionDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button id="opportunity-complete-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-        {t('common.cancel', 'Cancel')}
-      </Button>
-      <Button id="opportunity-complete-submit" size="sm" onClick={submit} disabled={!valid || saving}>
-        {t('opportunities.completeDialog.submit', 'Complete & schedule next')}
-      </Button>
-    </div>
+    <FormActions
+      id="complete-action-dialog"
+      form="complete-action-dialog-form"
+      mode="create"
+      cancelId="opportunity-complete-cancel"
+      saveId="opportunity-complete-submit"
+      saveLabel={t('opportunities.completeDialog.submit', 'Complete & schedule next')}
+      onCancel={onClose}
+      isSaving={saving}
+    />
   );
 
   return (
@@ -117,11 +121,11 @@ export function CompleteActionDialog({
       title={t('opportunities.completeDialog.title', 'Done. What happens next?')}
       footer={footer}
     >
-      <div className="space-y-field">
+      <Form id="complete-action-dialog-form" onSubmit={() => void (submit)()}>
         {plannedSteps.length > 0 ? (
-          <CustomSelect
+          <FormField label={t('opportunities.completeDialog.pickNext', 'Next step')}>
+            <CustomSelect
             id="opportunity-complete-next-step"
-            label={t('opportunities.completeDialog.pickNext', 'Next step')}
             options={[
               ...plannedSteps.map((step) => ({ value: step.step_id, label: step.title })),
               { value: NEW_STEP, label: t('opportunities.completeDialog.writeNew', 'Write a new one…') },
@@ -129,6 +133,7 @@ export function CompleteActionDialog({
             value={choice}
             onValueChange={setChoice}
           />
+          </FormField>
         ) : null}
         {writingNew ? (
           <>
@@ -137,34 +142,35 @@ export function CompleteActionDialog({
               stage={stage}
               onSelect={setNextAction}
             />
-            <Input
+            <FormField label={t('opportunities.completeDialog.nextAction', 'Next action')} required error={String((nextAction) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <Input
               id="opportunity-complete-next-action"
-              label={t('opportunities.completeDialog.nextAction', 'Next action')}
               placeholder={t('opportunities.completeDialog.placeholder', 'e.g. Follow up on the proposal')}
               value={nextAction}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNextAction(e.target.value)}
-              required
             />
-            <DatePicker
+            </FormField>
+            <FormField label={t('opportunities.completeDialog.due', 'Due')} required error={String((due) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <DatePicker
               id="opportunity-complete-next-due"
-              label={t('opportunities.completeDialog.due', 'Due')}
               value={due}
               onChange={(d?: Date) => setDue(d)}
-              required
             />
+            </FormField>
           </>
         ) : null}
         {onSubmitPlan && checkpoint ? (
-          <Checkbox
-            id="opportunity-complete-reaches-stage"
-            label={t('opportunities.completeDialog.reachesStage', 'This also reaches {{stage}}', {
+          <FormField layout="inline" label={t('opportunities.completeDialog.reachesStage', 'This also reaches {{stage}}', {
               stage: checkpointLabel,
-            })}
+            })}>
+            <Checkbox
+            id="opportunity-complete-reaches-stage"
             checked={reachesStage}
             onChange={(event: React.ChangeEvent<HTMLInputElement>) => setReachesStage(event.target.checked)}
           />
+          </FormField>
         ) : null}
-      </div>
+      </Form>
     </Dialog>
   );
 }

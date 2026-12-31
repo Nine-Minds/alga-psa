@@ -261,13 +261,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
         title={label || t('textTemplateEditor.expandedTitle', { defaultValue: 'Edit text' })}
         className="max-w-4xl"
         allowOverflow
-        footer={(
-          <div className="flex justify-end">
-            <Button id={`${idPrefix}-text-template-done`} type="button" onClick={() => setIsExpanded(false)}>
-              {t('textTemplateEditor.done', { defaultValue: 'Done' })}
-            </Button>
-          </div>
-        )}
+
       >
         <DialogContent>
           <div className="space-y-field">

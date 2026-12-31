@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Send } from 'lucide-react';
@@ -113,28 +114,31 @@ export function DraftEditorDialog({
           <Skeleton className="h-44 w-full" />
         ) : (
           <>
-            <Input
+            <FormField label={t('opportunities.draft.subject', 'Subject')}>
+              <Input
               id="opportunity-draft-subject"
-              label={t('opportunities.draft.subject', 'Subject')}
               value={subject}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSubject(e.target.value)}
             />
-            <TextArea
+            </FormField>
+            <FormField label={t('opportunities.draft.body', 'Body')}>
+              <TextArea
               id="opportunity-draft-body"
-              label={t('opportunities.draft.body', 'Body')}
               value={body}
               rows={9}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
             />
+            </FormField>
             <div className="flex items-end gap-toolbar">
               <div className="flex-1">
-                <Input
+                <FormField label={t('opportunities.draft.instructions', 'Tell the agent what to change')}>
+                  <Input
                   id="opportunity-draft-instructions"
-                  label={t('opportunities.draft.instructions', 'Tell the agent what to change')}
                   placeholder={t('opportunities.draft.instructionsPlaceholder', 'e.g. shorter, warmer, more formal')}
                   value={instructions}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInstructions(e.target.value)}
                 />
+                </FormField>
               </div>
               <Button
                 id="opportunity-draft-regenerate"

@@ -1,12 +1,14 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/components/Dialog';
@@ -178,22 +180,43 @@ export function EmailSenderAddressesCard({
       <SettingsRow>
         <CreateButton id="email-sender-add-open" onClick={() => setAddOpen(true)} label={t('email.senderIdentities.actions.add', 'Add sender')} />
       </SettingsRow>
-      <Dialog id="email-sender-add-dialog" isOpen={addOpen} onClose={() => setAddOpen(false)} title={t('email.senderIdentities.actions.add', 'Add sender')} footer={<div className="flex justify-end gap-toolbar"><Button id="email-sender-add-cancel" variant="outline" onClick={() => setAddOpen(false)}>{t('common.actions.cancel', 'Cancel')}</Button><Button id="email-sender-add" disabled={busy || (transport === 'resend' ? !localPart.trim() || !domain : !emailAddress.trim()) || (transport === 'microsoft' && !microsoftProviderId)} onClick={() => { void addSender().then(success => { if (success) setAddOpen(false); }); }}>{t('email.senderIdentities.actions.add', 'Add sender')}</Button></div>}>
+      <Dialog id="email-sender-add-dialog" isOpen={addOpen} onClose={() => setAddOpen(false)} title={t('email.senderIdentities.actions.add', 'Add sender')} footer={<FormActions
+              id="email-sender-routing-cards"
+              form="email-sender-routing-cards-form"
+              mode="create"
+              cancelId="email-sender-add-cancel"
+              saveId="email-sender-add"
+              saveLabel={t('email.senderIdentities.actions.add', 'Add sender')}
+              onCancel={() => setAddOpen(false)}
+              isSaving={busy}
+              />}>
       <DialogContent>
+        <Form id="email-sender-routing-cards-form" onSubmit={() => { void addSender().then(success => { if (success) setAddOpen(false); }); }}>
       <DialogDescription>{t('email.senderIdentities.addresses.description', 'Create named addresses to use across your outbound email.')}</DialogDescription>
       <div className="grid gap-field rounded-md border border-border p-tile md:grid-cols-2">
         {transport === 'resend' ? <>
-          <div className="space-y-label"><Label htmlFor="email-sender-local-part">{t('email.senderIdentities.fields.localPart', 'Address name')}</Label><Input id="email-sender-local-part" value={localPart} onChange={(event) => setLocalPart(event.target.value)} placeholder="support" /></div>
-          <div className="space-y-label"><Label htmlFor="email-sender-domain">{t('email.senderIdentities.fields.domain', 'Verified domain')}</Label><CustomSelect id="email-sender-domain" value={domain} onValueChange={setDomain} options={verifiedDomains.map(item => ({ value: item, label: item }))} /></div>
+          <FormField label={t('email.senderIdentities.fields.localPart', 'Address name')} required error={localPart.trim() ? null : t('common:form.missing.enterValue')}>
+            <Input id="email-sender-local-part" value={localPart} onChange={(event) => setLocalPart(event.target.value)} placeholder="support" />
+          </FormField>
+          <FormField label={t('email.senderIdentities.fields.domain', 'Verified domain')} required error={domain ? null : t('common:form.missing.selectOption')}>
+            <CustomSelect id="email-sender-domain" value={domain} onValueChange={setDomain} options={verifiedDomains.map(item => ({ value: item, label: item }))} />
+          </FormField>
         </> : <>
-          <div className="space-y-label"><Label htmlFor="email-sender-address">{t('email.senderIdentities.fields.address', 'Email address')}</Label><Input id="email-sender-address" type="email" value={emailAddress} onChange={(event) => setEmailAddress(event.target.value)} placeholder="support@example.com" /></div>
-          {transport === 'microsoft' && <div className="space-y-label"><Label htmlFor="email-sender-mailbox">{t('email.senderIdentities.fields.sendThrough', 'Send through')}</Label><CustomSelect id="email-sender-mailbox" value={microsoftProviderId} onValueChange={setMicrosoftProviderId} options={microsoftMailboxes.map(item => ({ value: item.providerId, label: item.mailbox }))} /></div>}
+          <FormField label={t('email.senderIdentities.fields.address', 'Email address')} required error={emailAddress.trim() ? null : t('common:form.missing.enterValue')}>
+            <Input id="email-sender-address" type="email" value={emailAddress} onChange={(event) => setEmailAddress(event.target.value)} placeholder="support@example.com" />
+          </FormField>
+          {transport === 'microsoft' && <FormField label={t('email.senderIdentities.fields.sendThrough', 'Send through')} required error={microsoftProviderId ? null : t('common:form.missing.selectOption')}>
+                                          <CustomSelect id="email-sender-mailbox" value={microsoftProviderId} onValueChange={setMicrosoftProviderId} options={microsoftMailboxes.map(item => ({ value: item.providerId, label: item.mailbox }))} />
+                                        </FormField>}
         </>}
-        <div className="space-y-label"><Label htmlFor="email-sender-display-name">{t('email.senderIdentities.fields.displayName', 'Display name')}</Label><Input id="email-sender-display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={t('email.senderIdentities.fields.displayNamePlaceholder', 'Support team')} /></div>
+        <FormField label={t('email.senderIdentities.fields.displayName', 'Display name')}>
+          <Input id="email-sender-display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder={t('email.senderIdentities.fields.displayNamePlaceholder', 'Support team')} />
+        </FormField>
         {transport === 'smtp' && <p className="text-xs text-muted-foreground md:col-span-2">{t('email.senderIdentities.smtpHelp', 'Your SMTP relay must allow this address.')}</p>}
         {transport === 'microsoft' && <p className="text-xs text-muted-foreground md:col-span-2">{t('email.senderIdentities.microsoftHelp', 'The connected mailbox needs Exchange Send As permission for this address.')}</p>}
         {dialogError && <p role="alert" className="text-sm text-destructive md:col-span-2">{dialogError}</p>}
       </div>
+        </Form>
       </DialogContent>
       </Dialog>
       {(error || loadError) && !addOpen && <p role="alert" className="text-sm text-destructive">{error || loadError}</p>}

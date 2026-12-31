@@ -1,5 +1,10 @@
 'use client';
 
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -1370,18 +1375,10 @@ function InboundWebhooksListView() {
             </div>
           </div>
         </DialogContent>
-        <DialogFooter>
-          <Button
-            id="inbound-webhook-secret-close"
-            variant="ghost"
-            onClick={() => setRevealedInboundSecret(null)}
-          >
-            {t('security.webhooks.inbound.secret.close')}
-          </Button>
-        </DialogFooter>
+
       </Dialog>
 
-      <Dialog
+      <Dialog width="sections"
         id="inbound-webhook-identity"
         isOpen={identityDialogOpen}
         onClose={() => setIdentityDialogOpen(false)}
@@ -1390,22 +1387,25 @@ function InboundWebhooksListView() {
             ? t('security.webhooks.inbound.dialog.editTitle')
             : t('security.webhooks.inbound.dialog.createTitle')
         }
+        footer={
+          <FormActions
+            id="admin-webhooks-setup-2"
+            form="admin-webhooks-setup-2-form"
+            mode={identityForm.inboundWebhookId ? 'edit' : 'create'}
+            cancelId="inbound-webhook-identity-cancel"
+            saveId="inbound-webhook-identity-save"
+            onCancel={() => setIdentityDialogOpen(false)}
+          />
+        }
       >
+        <Form id="admin-webhooks-setup-2-form" onSubmit={() => void handleSaveInboundWebhook()}>
         <DialogContent>
           <div className="space-y-field">
-            <div>
-              <h3 className="text-sm font-semibold text-gray-900">
-                {t('security.webhooks.inbound.identity.title')}
-              </h3>
-              <p className="mt-title text-sm text-gray-500">
-                {t('security.webhooks.inbound.identity.help')}
-              </p>
-            </div>
-            <Input
+            <FormSection title={t('security.webhooks.inbound.identity.title')} description={t('security.webhooks.inbound.identity.help')}>
+            <FormField label={t('security.webhooks.inbound.identity.name')} required error={String((identityForm.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+              <Input
               id="inbound-webhook-name"
-              label={t('security.webhooks.inbound.identity.name')}
               value={identityForm.name}
-              required
               placeholder={t('security.webhooks.inbound.identity.namePlaceholder')}
               onChange={(event) => {
                 const nextName = event.target.value;
@@ -1416,11 +1416,11 @@ function InboundWebhooksListView() {
                 }));
               }}
             />
-            <Input
+            </FormField>
+            <FormField label={t('security.webhooks.inbound.identity.slug')} required error={String((identityForm.slug) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <Input
               id="inbound-webhook-slug"
-              label={t('security.webhooks.inbound.identity.slug')}
               value={identityForm.slug}
-              required
               placeholder={t('security.webhooks.inbound.identity.slugPlaceholder')}
               onChange={(event) => {
                 setSlugManuallyEdited(true);
@@ -1430,9 +1430,10 @@ function InboundWebhooksListView() {
                 }));
               }}
             />
-            <TextArea
+            </FormField>
+            <FormField label={t('security.webhooks.inbound.identity.description')}>
+              <TextArea
               id="inbound-webhook-description"
-              label={t('security.webhooks.inbound.identity.description')}
               value={identityForm.description}
               placeholder={t('security.webhooks.inbound.identity.descriptionPlaceholder')}
               onChange={(event) => {
@@ -1442,17 +1443,12 @@ function InboundWebhooksListView() {
                 }));
               }}
             />
-            <div className="border-t border-gray-200 pt-field">
-              <h3 className="text-sm font-semibold text-gray-900">
-                {t('security.webhooks.inbound.auth.title')}
-              </h3>
-              <p className="mt-title text-sm text-gray-500">
-                {t('security.webhooks.inbound.auth.help')}
-              </p>
-            </div>
-            <CustomSelect
+            </FormField>
+            </FormSection>
+            <FormSection title={t('security.webhooks.inbound.auth.title')} description={t('security.webhooks.inbound.auth.help')}>
+            <FormField label={t('security.webhooks.inbound.auth.method')}>
+              <CustomSelect
               id="inbound-webhook-auth-type"
-              label={t('security.webhooks.inbound.auth.method')}
               value={identityForm.authType}
               onValueChange={(value) => {
                 setIdentityForm((current) => ({
@@ -1462,12 +1458,12 @@ function InboundWebhooksListView() {
               }}
               options={authTypeOptions}
             />
+            </FormField>
             {identityForm.authType === 'hmac_sha256' ? (
-              <Input
+              <FormField label={t('security.webhooks.inbound.auth.signatureHeader')} required error={String((identityForm.hmacSignatureHeader) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <Input
                 id="inbound-webhook-auth-hmac-header"
-                label={t('security.webhooks.inbound.auth.signatureHeader')}
                 value={identityForm.hmacSignatureHeader}
-                required
                 placeholder={t('security.webhooks.inbound.auth.signatureHeaderPlaceholder')}
                 onChange={(event) => {
                   setIdentityForm((current) => ({
@@ -1476,11 +1472,12 @@ function InboundWebhooksListView() {
                   }));
                 }}
               />
+              </FormField>
             ) : null}
             {identityForm.authType === 'bearer' ? (
-              <Input
+              <FormField label={t('security.webhooks.inbound.auth.bearerToken')}>
+                <Input
                 id="inbound-webhook-auth-bearer-token"
-                label={t('security.webhooks.inbound.auth.bearerToken')}
                 value={identityForm.bearerToken}
                 type="password"
                 placeholder={identityForm.inboundWebhookId
@@ -1493,13 +1490,13 @@ function InboundWebhooksListView() {
                   }));
                 }}
               />
+              </FormField>
             ) : null}
             {identityForm.authType === 'ip_allowlist' ? (
-              <TextArea
+              <FormField label={t('security.webhooks.inbound.auth.ipCidrs')} required error={String((identityForm.ipCidrs) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <TextArea
                 id="inbound-webhook-auth-ip-cidrs"
-                label={t('security.webhooks.inbound.auth.ipCidrs')}
                 value={identityForm.ipCidrs}
-                required
                 placeholder={t('security.webhooks.inbound.auth.ipCidrsPlaceholder')}
                 onChange={(event) => {
                   setIdentityForm((current) => ({
@@ -1508,14 +1505,14 @@ function InboundWebhooksListView() {
                   }));
                 }}
               />
+              </FormField>
             ) : null}
             {identityForm.authType === 'path_token' ? (
-              <div className="grid gap-field md:grid-cols-2">
-                <Input
+              <FormRow>
+                <FormField label={t('security.webhooks.inbound.auth.queryParam')} required error={String((identityForm.pathTokenQueryParam) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                  <Input
                   id="inbound-webhook-auth-path-token-param"
-                  label={t('security.webhooks.inbound.auth.queryParam')}
                   value={identityForm.pathTokenQueryParam}
-                  required
                   placeholder={t('security.webhooks.inbound.auth.queryParamPlaceholder')}
                   onChange={(event) => {
                     setIdentityForm((current) => ({
@@ -1524,9 +1521,10 @@ function InboundWebhooksListView() {
                     }));
                   }}
                 />
-                <Input
+                </FormField>
+                <FormField label={t('security.webhooks.inbound.auth.pathToken')}>
+                  <Input
                   id="inbound-webhook-auth-path-token"
-                  label={t('security.webhooks.inbound.auth.pathToken')}
                   value={identityForm.pathToken}
                   type="password"
                   placeholder={identityForm.inboundWebhookId
@@ -1539,7 +1537,8 @@ function InboundWebhooksListView() {
                     }));
                   }}
                 />
-              </div>
+                </FormField>
+              </FormRow>
             ) : null}
             {identityForm.inboundWebhookId && identityForm.authType !== 'ip_allowlist' ? (
               <Button
@@ -1550,18 +1549,12 @@ function InboundWebhooksListView() {
                 {t('security.webhooks.detail.rotateSecret')}
               </Button>
             ) : null}
-            <div className="border-t border-gray-200 pt-field">
-              <h3 className="text-sm font-semibold text-gray-900">
-                {t('security.webhooks.inbound.idempotency.title')}
-              </h3>
-              <p className="mt-title text-sm text-gray-500">
-                {t('security.webhooks.inbound.idempotency.help')}
-              </p>
-            </div>
+            </FormSection>
+            <FormSection title={t('security.webhooks.inbound.idempotency.title')} description={t('security.webhooks.inbound.idempotency.help')}>
             <div className="grid gap-field md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-              <CustomSelect
+              <FormField label={t('security.webhooks.inbound.idempotency.source')}>
+                <CustomSelect
                 id="inbound-webhook-idempotency-type"
-                label={t('security.webhooks.inbound.idempotency.source')}
                 value={identityForm.idempotencyType}
                 onValueChange={(value) => {
                   setIdentityForm((current) => ({
@@ -1572,11 +1565,12 @@ function InboundWebhooksListView() {
                 }}
                 options={idempotencySourceOptions}
               />
-              <Input
-                id="inbound-webhook-idempotency-value"
-                label={identityForm.idempotencyType === 'header'
+              </FormField>
+              <FormField label={identityForm.idempotencyType === 'header'
                   ? t('security.webhooks.inbound.idempotency.headerName')
-                  : t('security.webhooks.inbound.idempotency.jsonataExpression')}
+                  : t('security.webhooks.inbound.idempotency.jsonataExpression')}>
+                <Input
+                id="inbound-webhook-idempotency-value"
                 value={identityForm.idempotencyValue}
                 placeholder={identityForm.idempotencyType === 'header'
                   ? t('security.webhooks.inbound.idempotency.headerNamePlaceholder')
@@ -1588,10 +1582,11 @@ function InboundWebhooksListView() {
                   }));
                 }}
               />
+              </FormField>
             </div>
-            <NumericInput
+            <FormField label={t('security.webhooks.inbound.idempotency.windowSeconds')}>
+              <NumericInput
               id="inbound-webhook-idempotency-window"
-              label={t('security.webhooks.inbound.idempotency.windowSeconds')}
               maxDecimals={0}
               min={60}
               value={identityForm.idempotencyWindowSeconds}
@@ -1599,6 +1594,7 @@ function InboundWebhooksListView() {
                 setIdentityForm((current) => ({ ...current, idempotencyWindowSeconds: value || 86400 }));
               }}
             />
+            </FormField>
             <div className="border-t border-gray-200 pt-field">
               <div className="flex flex-col gap-field md:flex-row md:items-start md:justify-between">
                 <div>
@@ -1609,12 +1605,13 @@ function InboundWebhooksListView() {
                     {t('security.webhooks.inbound.active.help')}
                   </p>
                 </div>
-                <Switch
+                <FormField layout="inline" label={t('security.webhooks.inbound.active.toggle')}>
+                  <Switch
                   id="inbound-webhook-active"
-                  label={t('security.webhooks.inbound.active.toggle')}
                   checked={identityForm.isActive}
                   onCheckedChange={(checked) => void handleInboundActiveChange(checked)}
                 />
+                </FormField>
               </div>
               {identityForm.autoDisabledAt ? (
                 <div className="mt-block rounded-md border border-amber-200 bg-amber-50 p-tile text-sm text-amber-900">
@@ -1624,17 +1621,11 @@ function InboundWebhooksListView() {
                 </div>
               ) : null}
             </div>
-            <div className="border-t border-gray-200 pt-field">
-              <h3 className="text-sm font-semibold text-gray-900">
-                {t('security.webhooks.inbound.handler.title')}
-              </h3>
-              <p className="mt-title text-sm text-gray-500">
-                {t('security.webhooks.inbound.handler.help')}
-              </p>
-            </div>
-            <CustomSelect
+            </FormSection>
+            <FormSection title={t('security.webhooks.inbound.handler.title')} description={t('security.webhooks.inbound.handler.help')}>
+            <FormField label={t('security.webhooks.inbound.handler.type')}>
+              <CustomSelect
               id="inbound-webhook-handler-type"
-              label={t('security.webhooks.inbound.handler.type')}
               value={identityForm.handlerType}
               onValueChange={(value) => {
                 const nextType = value as InboundWebhookConfig['handlerType'];
@@ -1656,6 +1647,7 @@ function InboundWebhooksListView() {
               }}
               options={handlerTypeOptions}
             />
+            </FormField>
             <div className="rounded-md border border-gray-200 bg-white p-tile">
               <div className="flex flex-col gap-toolbar md:flex-row md:items-start md:justify-between">
                 <div>
@@ -1704,9 +1696,9 @@ function InboundWebhooksListView() {
                   {t('security.webhooks.inbound.handler.directActionHelp')}
                 </p>
                 <div className="mt-field">
-                  <CustomSelect
+                  <FormField label={t('security.webhooks.inbound.handler.action')}>
+                    <CustomSelect
                     id="inbound-webhook-direct-action"
-                    label={t('security.webhooks.inbound.handler.action')}
                     value={identityForm.directActionName}
                     placeholder={t('security.webhooks.inbound.handler.actionPlaceholder')}
                     onValueChange={(value) => {
@@ -1718,6 +1710,7 @@ function InboundWebhooksListView() {
                     }}
                     options={inboundActionOptions}
                   />
+                  </FormField>
                   {inboundActionOptions.length === 0 ? (
                     <p
                       id="inbound-webhook-direct-action-empty"
@@ -1841,9 +1834,9 @@ function InboundWebhooksListView() {
                   {t('security.webhooks.inbound.handler.workflowHelp')}
                 </p>
                 <div className="mt-field">
-                  <CustomSelect
+                  <FormField label={t('security.webhooks.inbound.handler.workflow')}>
+                    <CustomSelect
                     id="inbound-webhook-workflow"
-                    label={t('security.webhooks.inbound.handler.workflow')}
                     value={identityForm.workflowId}
                     placeholder={t('security.webhooks.inbound.handler.workflowPlaceholder')}
                     onValueChange={(value) => {
@@ -1854,6 +1847,7 @@ function InboundWebhooksListView() {
                     }}
                     options={workflowSelectOptions}
                   />
+                  </FormField>
                   {workflowSelectOptions.length === 0 ? (
                     <p
                       id="inbound-webhook-workflow-empty"
@@ -1921,27 +1915,10 @@ function InboundWebhooksListView() {
                 </SettingsList>
               </div>
             ) : null}
+            </FormSection>
           </div>
         </DialogContent>
-        <DialogFooter>
-          <Button
-            id="inbound-webhook-identity-cancel"
-            variant="ghost"
-            onClick={() => setIdentityDialogOpen(false)}
-          >
-            {t('security.webhooks.inbound.dialog.cancel')}
-          </Button>
-          <Button
-            id="inbound-webhook-identity-save"
-            onClick={() => void handleSaveInboundWebhook()}
-          >
-            {t(
-              identityForm.inboundWebhookId
-                ? 'common:actions.saveChanges'
-                : 'security.webhooks.inbound.dialog.create',
-            )}
-          </Button>
-        </DialogFooter>
+        </Form>
       </Dialog>
 
       <Drawer
@@ -2028,40 +2005,40 @@ function InboundWebhooksListView() {
         isOpen={testDialogOpen}
         onClose={() => setTestDialogOpen(false)}
         title={t('security.webhooks.inbound.test.title')}
+        footer={
+          <FormActions
+            id="admin-webhooks-setup-3"
+            form="admin-webhooks-setup-3-form"
+            mode="create"
+            cancelId="inbound-webhook-test-cancel"
+            saveId="inbound-webhook-test-send"
+            saveLabel={t('security.webhooks.inbound.test.send')}
+            onCancel={() => setTestDialogOpen(false)}
+          />
+        }
       >
+        <Form id="admin-webhooks-setup-3-form" onSubmit={() => void handleSendInboundTest()}>
         <DialogContent>
           <div className="space-y-field">
-            <TextArea
+            <FormField label={t('security.webhooks.inbound.test.body')}>
+              <TextArea
               id="inbound-webhook-test-body"
-              label={t('security.webhooks.inbound.test.body')}
               value={testBodyText}
               onChange={(event) => setTestBodyText(event.target.value)}
-              className="font-mono text-sm"
+              className="font-mono"
             />
-            <TextArea
+            </FormField>
+            <FormField label={t('security.webhooks.inbound.test.headers')}>
+              <TextArea
               id="inbound-webhook-test-headers"
-              label={t('security.webhooks.inbound.test.headers')}
               value={testHeadersText}
               onChange={(event) => setTestHeadersText(event.target.value)}
-              className="font-mono text-sm"
+              className="font-mono"
             />
+            </FormField>
           </div>
         </DialogContent>
-        <DialogFooter>
-          <Button
-            id="inbound-webhook-test-cancel"
-            variant="ghost"
-            onClick={() => setTestDialogOpen(false)}
-          >
-            {t('security.webhooks.inbound.test.cancel')}
-          </Button>
-          <Button
-            id="inbound-webhook-test-send"
-            onClick={() => void handleSendInboundTest()}
-          >
-            {t('security.webhooks.inbound.test.send')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog
@@ -2812,28 +2789,31 @@ function OutboundWebhooksSetup() {
                 {t('security.webhooks.secret.download')}
               </Button>
             </div>
-            <DialogFooter>
-              <Button
-                id="webhook-secret-close"
-                variant="ghost"
-                onClick={() => setRevealedSecret(null)}
-              >
-                {t('security.webhooks.secret.close')}
-              </Button>
-            </DialogFooter>
+
           </div>
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Dialog width="sections"
         isOpen={isFormDialogOpen}
         onClose={() => setIsFormDialogOpen(false)}
         id="webhook-form-dialog"
         title={formState.webhookId
           ? t('security.webhooks.form.editTitle')
           : t('security.webhooks.form.createTitle')}
-        className="max-w-2xl"
+        footer={
+          <FormActions
+            id="admin-webhooks-setup-5"
+            form="admin-webhooks-setup-5-form"
+            mode={formState.webhookId ? 'edit' : 'create'}
+            cancelId="webhook-cancel"
+            saveId="webhook-save"
+            onCancel={() => setIsFormDialogOpen(false)}
+            isSaving={saving}
+          />
+        }
       >
+        <Form id="admin-webhooks-setup-5-form" onSubmit={() => void handleSubmit()}>
         <DialogContent>
           <ConfigurationTabBody
             formState={formState}
@@ -2843,27 +2823,7 @@ function OutboundWebhooksSetup() {
             t={t}
           />
         </DialogContent>
-        <DialogFooter>
-          <Button
-            id="webhook-cancel"
-            variant="ghost"
-            onClick={() => setIsFormDialogOpen(false)}
-            disabled={saving}
-          >
-            {t('security.webhooks.form.clear')}
-          </Button>
-          <Button
-            id="webhook-save"
-            onClick={() => void handleSubmit()}
-            disabled={saving}
-          >
-            {saving
-              ? t('common:actions.saving')
-              : formState.webhookId
-                ? t('common:actions.saveChanges')
-                : t('security.webhooks.form.create')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </Dialog>
     </SettingsSections>
   );

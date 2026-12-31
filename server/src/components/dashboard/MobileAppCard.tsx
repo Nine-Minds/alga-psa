@@ -222,7 +222,6 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
           isOpen
           onClose={() => setZoomedQr(null)}
           title={zoomedQr.label}
-          className="max-w-lg"
           draggable={false}
         >
           <img

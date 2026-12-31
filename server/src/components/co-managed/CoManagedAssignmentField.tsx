@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useRef, useState } from 'react';
 import type { CoManagedSharedResource, CoManagedTicketAssignee, CoManagedTicketAssignmentRequest } from '@alga-psa/co-managed';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -131,11 +132,15 @@ function AssignmentDialog({ resource, state, onClose, onSaved, onUnavailable, on
     </div>}>
     <DialogContent><div className="space-y-field">
       {state.canAssign && <>
-        <CustomSelect id="co-ticket-assignment-kind" label={t('coManaged.projects.assignment.kind')} value={kind} disabled={blocked}
+        <FormField label={t('coManaged.projects.assignment.kind')}>
+          <CustomSelect id="co-ticket-assignment-kind" value={kind} disabled={blocked}
           options={(['user', 'team'] as const).map(value => ({ value, label: t(`coManaged.projects.assignment.${value}`) }))}
           onValueChange={value => { setKind(value as 'user' | 'team'); setSelected(''); }} />
-        <CustomSelect id="co-ticket-assignment-person" label={t('coManaged.projects.assignment.assignee')} value={selected} disabled={blocked}
+        </FormField>
+        <FormField label={t('coManaged.projects.assignment.assignee')}>
+          <CustomSelect id="co-ticket-assignment-person" value={selected} disabled={blocked}
           options={choices.options.map(option => ({ value: option.id, label: `${option.name} · ${option.organizationName}` }))} onValueChange={setSelected} />
+        </FormField>
         {choices.nextAfterId && <Button id="co-ticket-assignment-more" variant="ghost" size="sm" disabled={blocked} onClick={() => void more()}>{t('coManaged.projects.assignment.more')}</Button>}
       </>}
       {error && <p role="alert" className="text-sm text-destructive">{t(`coManaged.editor.errors.${error}`)}</p>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
@@ -130,27 +131,28 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
           />
 
           <div className="mt-field border-t border-[rgb(var(--color-border-200))] pt-field">
-            <Checkbox
+            <FormField layout="inline" label={t('clearHistory.age.toggle', { defaultValue: 'Only delete jobs older than a set age' })}>
+              <Checkbox
               id="clear-job-history-age-toggle"
-              label={t('clearHistory.age.toggle', { defaultValue: 'Only delete jobs older than a set age' })}
               checked={ageEnabled}
               onChange={(e) => setAgeEnabled(e.target.checked)}
             />
+            </FormField>
             {ageEnabled && (
               // Indent the field under the checkbox label (box w-4 + gap).
               <div className="mt-field pl-6">
-                <NumericInput
-                  id="clear-job-history-days"
-                  label={t('clearHistory.dialog.daysLabel', { defaultValue: 'Age in days' })}
-                  hasError={!daysValid}
-                  error={!daysValid
+                <FormField label={t('clearHistory.dialog.daysLabel', { defaultValue: 'Age in days' })} error={!daysValid
                     ? t('clearHistory.dialog.daysError', { defaultValue: 'Enter a whole number of days (1 or more).' })
-                    : undefined}
+                    : undefined}>
+                  <NumericInput
+                  id="clear-job-history-days"
+                  hasError={!daysValid}
                   maxDecimals={0}
                   min={1}
                   value={textToNumber(daysInput)}
                   onChange={(value) => setDaysInput(numberToText(value))}
                 />
+                </FormField>
               </div>
             )}
           </div>

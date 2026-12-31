@@ -2,6 +2,8 @@
 
 // Auth-owned role management UI.
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -303,7 +305,6 @@ export default function RoleManagement() {
         onClose={() => setInspectedRole(null)}
         title={t('managedRole.detailsTitle', { role: inspectedRole?.role_name ?? '' })}
         id="inspect-managed-role"
-        className="max-w-md"
       >
         {inspectedRole && (
           <div className="space-y-block">
@@ -332,7 +333,6 @@ export default function RoleManagement() {
         }}
         title={t('roleManagement.createDialog.title')}
         id="create-role"
-        className="max-w-md"
         footer={
           <>
             <Button
@@ -361,8 +361,7 @@ export default function RoleManagement() {
         }
       >
         <div className="space-y-field">
-          <div>
-            <Label htmlFor="role-name">{t('roleManagement.fields.roleName')}</Label>
+          <FormField label={t('roleManagement.fields.roleName')}>
             <Input
               id="role-name"
               type="text"
@@ -370,10 +369,9 @@ export default function RoleManagement() {
               value={newRole.role_name}
               onChange={(e) => setNewRole({ ...newRole, role_name: e.target.value })}
             />
-          </div>
+          </FormField>
           
-          <div>
-            <Label htmlFor="role-description">{t('roleManagement.fields.description')}</Label>
+          <FormField label={t('roleManagement.fields.description')}>
             <TextArea
               id="role-description"
               placeholder={t('roleManagement.fields.descriptionPlaceholder')}
@@ -381,7 +379,7 @@ export default function RoleManagement() {
               onChange={(e) => setNewRole({ ...newRole, description: e.target.value })}
               rows={3}
             />
-          </div>
+          </FormField>
 
           <div className="space-y-label">
             <Label>{t('roleManagement.portal.access')}</Label>
@@ -417,7 +415,6 @@ export default function RoleManagement() {
         onClose={closeEditDialog}
         title={t('roleManagement.editDialog.title')}
         id="edit-role"
-        className="max-w-md"
         footer={
           <FormActions
             id="edit-role"
@@ -425,30 +422,29 @@ export default function RoleManagement() {
             saveId="confirm-edit-role-btn"
             mode="edit"
             isSaving={isSavingEdit}
-            saveDisabled={!editForm.role_name.trim()}
             onCancel={closeEditDialog}
-            onSave={handleUpdateRole}
+            form="edit-role-form"
           />
         }
       >
         {editingRole && (
-          <div className="space-y-field">
+          <Form id="edit-role-form" onSubmit={handleUpdateRole}>
             <div>
-              <Label htmlFor="edit-role-name">{t('roleManagement.fields.roleName')}</Label>
-              <Input
+              <FormField label={t('roleManagement.fields.roleName')} required error={editForm.role_name.trim() ? null : t('roleManagement.columns.roleNameRequired')}>
+                <Input
                 id="edit-role-name"
                 type="text"
                 value={editForm.role_name}
                 disabled={isBuiltInRoleName(editingRole.role_name)}
                 onChange={(e) => setEditForm({ ...editForm, role_name: e.target.value })}
               />
+              </FormField>
               {isBuiltInRoleName(editingRole.role_name) && (
                 <p className="mt-help text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.builtInNameLocked')}</p>
               )}
             </div>
 
-            <div>
-              <Label htmlFor="edit-role-description">{t('roleManagement.fields.description')}</Label>
+            <FormField label={t('roleManagement.fields.description')}>
               <TextArea
                 id="edit-role-description"
                 placeholder={t('roleManagement.fields.descriptionPlaceholder')}
@@ -456,7 +452,7 @@ export default function RoleManagement() {
                 onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                 rows={3}
               />
-            </div>
+            </FormField>
 
             <div>
               <Label>{t('roleManagement.portal.access')}</Label>
@@ -468,7 +464,7 @@ export default function RoleManagement() {
               </p>
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('roleManagement.editDialog.portalLocked')}</p>
             </div>
-          </div>
+          </Form>
         )}
       </Dialog>
 

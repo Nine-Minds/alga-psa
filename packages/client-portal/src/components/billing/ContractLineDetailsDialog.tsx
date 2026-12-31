@@ -3,7 +3,6 @@
 import React, { useMemo } from 'react';
 import { effectiveBillingCadence } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import type { IClientContractLine } from '@alga-psa/types';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
@@ -149,14 +148,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       onClose={onClose}
       title={t('contractLine.detailsTitle')}
       data-automation-id="contract-line-details-dialog"
-      footer={
-        <div className="flex justify-end space-x-toolbar">
-          <Button id="close-contract-line-dialog-button" variant="outline" onClick={onClose}>
-            <X className="mr-toolbar h-4 w-4" />
-            {tCommon('common.close')}
-          </Button>
-        </div>
-      }
+
     >
       <DialogContent>
         <div data-automation-id="contract-line-details-content">

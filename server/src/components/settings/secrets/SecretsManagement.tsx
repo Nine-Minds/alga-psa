@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -290,10 +291,7 @@ export default function SecretsManagement() {
               </p>
 
               {/* Require typing secret name to confirm */}
-              <div className="space-y-label">
-                <label className="text-sm font-medium text-gray-700">
-                  {t('secrets.dialog.delete.typeToConfirm', { name: secretToDelete.name })}
-                </label>
+              <FormField label={t('secrets.dialog.delete.typeToConfirm', { name: secretToDelete.name })}>
                 <Input
                   id="delete-confirm-name"
                   value={deleteConfirmName}
@@ -302,7 +300,7 @@ export default function SecretsManagement() {
                   disabled={deleting}
                   className="font-mono"
                 />
-              </div>
+              </FormField>
             </div>
           )}
         </DialogContent>

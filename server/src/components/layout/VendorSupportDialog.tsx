@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
@@ -139,9 +140,9 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
                 defaultValue: 'Nine Minds support receives this as a ticket and replies by email.',
               })}
             </p>
-            <CustomSelect
+            <FormField label={t('header.supportDialog.categoryLabel', { defaultValue: 'What do you need help with?' })}>
+              <CustomSelect
               id="vendor-support-category"
-              label={t('header.supportDialog.categoryLabel', { defaultValue: 'What do you need help with?' })}
               value={category}
               onValueChange={(value) => setCategory(value as SupportCategory)}
               options={CATEGORY_OPTIONS.map((option) => ({
@@ -149,19 +150,19 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
                 label: t(option.labelKey, { defaultValue: option.labelDefault }),
               }))}
             />
-            <Input
+            </FormField>
+            <FormField label={t('header.supportDialog.subjectLabel', { defaultValue: 'Subject' })} required error={String((subject) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <Input
               id="vendor-support-subject"
-              label={t('header.supportDialog.subjectLabel', { defaultValue: 'Subject' })}
               value={subject}
-              required
               maxLength={120}
               onChange={(event) => setSubject(event.target.value)}
             />
-            <TextArea
+            </FormField>
+            <FormField label={t('header.supportDialog.descriptionLabel', { defaultValue: 'What happened?' })} required error={String((description) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+              <TextArea
               id="vendor-support-description"
-              label={t('header.supportDialog.descriptionLabel', { defaultValue: 'What happened?' })}
               value={description}
-              required
               rows={6}
               maxLength={5000}
               placeholder={t('header.supportDialog.descriptionPlaceholder', {
@@ -169,6 +170,7 @@ export const VendorSupportDialog: React.FC<VendorSupportDialogProps> = ({
               })}
               onChange={(event) => setDescription(event.target.value)}
             />
+            </FormField>
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('header.supportDialog.replyTo', {
                 defaultValue: 'Replies go to {{email}}',

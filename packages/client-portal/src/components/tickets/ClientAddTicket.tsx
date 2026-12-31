@@ -2,6 +2,9 @@
 
 /* eslint-disable custom-rules/no-feature-to-feature-imports -- Client portal ticket creation intentionally composes ticket feature actions for customer-submitted requests. */
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { toast } from 'react-hot-toast';
@@ -390,25 +393,15 @@ export function ClientAddTicket({
   );
 
   const footer = !isLoading ? (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="cancel-ticket-button"
-        type="button"
-        variant="outline"
-        onClick={handleClose}
-      >
-        {tCommon('common.cancel')}
-      </Button>
-      <Button
-        id="submit-ticket-button"
-        type="button"
-        variant="default"
-        disabled={isSubmitting || boards.length === 0}
-        onClick={() => (document.getElementById('client-add-ticket-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSubmitting ? t('create.submitting') : t('create.submit')}
-      </Button>
-    </div>
+    <FormActions
+      id="client-add-ticket"
+      form="client-add-ticket-form"
+      mode="create"
+      cancelId="cancel-ticket-button"
+      saveId="submit-ticket-button"
+      onCancel={handleClose}
+      isSaving={isSubmitting}
+    />
   ) : undefined;
 
   return (
@@ -419,18 +412,13 @@ export function ClientAddTicket({
       title={t('create.title')}
       footer={footer}
     >
-      <DialogContent className="max-w-2xl">
+      <DialogContent>
         {isLoading ? (
           <div className="flex items-center justify-center p-empty">
             <Spinner size="sm" />
           </div>
         ) : (
           <>
-            {hasAttemptedSubmit && error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
 
             {assetId && (
               <div className="flex">
@@ -452,43 +440,49 @@ export function ClientAddTicket({
               </div>
             )}
 
-            <form id="client-add-ticket-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
-              <Input
-                id="client-ticket-title"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  clearErrorIfSubmitted();
-                }}
-                placeholder={t('create.titlePlaceholder')}
-              />
-
-              <div className="min-w-0 w-full">
-                <TextEditor
-                  key={`client-ticket-description-editor-${open ? descriptionEditorInstanceKey : 'closed'}`}
-                  id="client-ticket-description"
-                  initialContent={descriptionContent}
-                  onContentChange={(content) => {
-                    setDescriptionContent(content);
+            <Form id="client-add-ticket-form" error={hasAttemptedSubmit ? error : null} onSubmit={handleSubmit}>
+              <FormField label={t('fields.title')} required error={!title.trim() ? t('create.errors.titleRequired') : null}>
+                <Input
+                  id="client-ticket-title"
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
                     clearErrorIfSubmitted();
                   }}
-                  placeholder={t('create.descriptionPlaceholder')}
-                  uploadFile={descriptionUploadSession.uploadFile}
+                  placeholder={t('create.titlePlaceholder')}
                 />
+              </FormField>
+
+              <div className="min-w-0 w-full">
+                <FormField label={t('fields.description')} required error={!blockNoteHasText(descriptionContent) && stagedClipboardImages.length === 0 ? t('create.errors.descriptionRequired') : null}>
+                  <TextEditor
+                    key={`client-ticket-description-editor-${open ? descriptionEditorInstanceKey : 'closed'}`}
+                    id="client-ticket-description"
+                    initialContent={descriptionContent}
+                    onContentChange={(content) => {
+                      setDescriptionContent(content);
+                      clearErrorIfSubmitted();
+                    }}
+                    placeholder={t('create.descriptionPlaceholder')}
+                    uploadFile={descriptionUploadSession.uploadFile}
+                  />
+                </FormField>
               </div>
 
               {boards.length > 0 ? (
                 <div className="relative z-10">
-                  <CustomSelect
-                    id="client-ticket-board"
-                    value={boardId}
-                    onValueChange={(value) => {
-                      handleBoardChange(value);
-                      clearErrorIfSubmitted();
-                    }}
-                    options={memoizedBoardOptions}
-                    placeholder={t('create.boardPlaceholder')}
-                  />
+                  <FormField label={t('fields.board')} required error={!boardId ? t('create.errors.boardRequired') : null}>
+                    <CustomSelect
+                      id="client-ticket-board"
+                      value={boardId}
+                      onValueChange={(value) => {
+                        handleBoardChange(value);
+                        clearErrorIfSubmitted();
+                      }}
+                      options={memoizedBoardOptions}
+                      placeholder={t('create.boardPlaceholder')}
+                    />
+                  </FormField>
                 </div>
               ) : (
                 <Alert>
@@ -497,16 +491,18 @@ export function ClientAddTicket({
               )}
 
               <div className="relative z-10">
-                <CustomSelect
-                  id="client-ticket-priority"
-                  value={priorityId}
-                  onValueChange={(value) => {
-                    setPriorityId(value);
-                    clearErrorIfSubmitted();
-                  }}
-                  options={memoizedPriorityOptions}
-                  placeholder={t('create.priorityPlaceholder')}
-                />
+                <FormField label={t('fields.priority')} required error={!priorityId ? t('create.errors.priorityRequired') : null}>
+                  <CustomSelect
+                    id="client-ticket-priority"
+                    value={priorityId}
+                    onValueChange={(value) => {
+                      setPriorityId(value);
+                      clearErrorIfSubmitted();
+                    }}
+                    options={memoizedPriorityOptions}
+                    placeholder={t('create.priorityPlaceholder')}
+                  />
+                </FormField>
               </div>
 
               <div
@@ -562,7 +558,7 @@ export function ClientAddTicket({
                   </ul>
                 )}
               </div>
-            </form>
+            </Form>
           </>
         )}
       </DialogContent>

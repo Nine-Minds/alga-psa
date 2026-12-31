@@ -9,6 +9,7 @@
  * (no enforceable per-item ACL) — the screen disables the affordance.
  */
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -169,7 +170,6 @@ export function CredentialRestrictDialog({
       isOpen
       onClose={onClose}
       title={t('credentials.restrict.title')}
-      className="max-w-lg"
       footer={
         <>
           <Button id="credential-restrict-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
@@ -239,9 +239,9 @@ export function CredentialRestrictDialog({
                   </div>
 
                   <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
-                    <UserAndTeamPicker
+                    <FormField label={t('credentials.restrict.addUser')}>
+                      <UserAndTeamPicker
                       id="credential-restrict-picker"
-                      label={t('credentials.restrict.addUser')}
                       value=""
                       onValueChange={(userId) => addGrant('user', userId)}
                       onTeamSelect={(teamId) => addGrant('team', teamId)}
@@ -250,6 +250,7 @@ export function CredentialRestrictDialog({
                       userTypeFilter="internal"
                       placeholder={t('credentials.restrict.addUser')}
                     />
+                    </FormField>
                   </div>
                 </div>
               )}

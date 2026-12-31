@@ -1,9 +1,12 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -102,31 +105,44 @@ export function CampaignDialog({
           ? t('marketing.campaigns.dialog.editTitle', 'Edit campaign')
           : t('marketing.campaigns.dialog.createTitle', 'New campaign')
       }
+      footer={
+        <FormActions
+          id="campaign-dialog"
+          form="campaign-dialog-form"
+          mode={item ? 'edit' : 'create'}
+          cancelId="marketing-campaign-cancel"
+          saveId="marketing-campaign-submit"
+          onCancel={onClose}
+          isSaving={saving}
+        />
+      }
     >
-      <div className="space-y-field">
-        <Input
+      <Form id="campaign-dialog-form" onSubmit={() => void submit()}>
+        <FormField label={t('marketing.campaigns.dialog.name', 'Name')} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+          <Input
           id="marketing-campaign-name"
-          label={t('marketing.campaigns.dialog.name', 'Name')}
           value={name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
-          required
         />
-        <TextArea
+        </FormField>
+        <FormField label={t('marketing.campaigns.dialog.goal', 'Goal (optional)')}>
+          <TextArea
           id="marketing-campaign-goal"
-          label={t('marketing.campaigns.dialog.goal', 'Goal (optional)')}
           value={goal}
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setGoal(e.target.value)}
           rows={3}
         />
-        <Input
+        </FormField>
+        <FormField label={t('marketing.campaigns.dialog.sourceChannel', 'Source channel (optional)')}>
+          <Input
           id="marketing-campaign-source-channel"
-          label={t('marketing.campaigns.dialog.sourceChannel', 'Source channel (optional)')}
           value={sourceChannel}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSourceChannel(e.target.value)}
         />
-        <CustomSelect
+        </FormField>
+        <FormField label={t('marketing.campaigns.dialog.status', 'Status')}>
+          <CustomSelect
           id="marketing-campaign-status"
-          label={t('marketing.campaigns.dialog.status', 'Status')}
           options={STATUSES.map((value) => ({
             value,
             label: t(`marketing.campaigns.status.${value}`, value),
@@ -134,42 +150,24 @@ export function CampaignDialog({
           value={status}
           onValueChange={(value: string) => setStatus(value as MarketingCampaignStatus)}
         />
-        <div className="grid grid-cols-2 gap-field">
-          <DatePicker
+        </FormField>
+        <FormRow>
+          <FormField label={t('marketing.campaigns.dialog.startDate', 'Start date')}>
+            <DatePicker
             id="marketing-campaign-start-date"
-            label={t('marketing.campaigns.dialog.startDate', 'Start date')}
             value={startDate}
             onChange={(date?: Date) => setStartDate(date)}
           />
-          <DatePicker
+          </FormField>
+          <FormField label={t('marketing.campaigns.dialog.endDate', 'End date')}>
+            <DatePicker
             id="marketing-campaign-end-date"
-            label={t('marketing.campaigns.dialog.endDate', 'End date')}
             value={endDate}
             onChange={(date?: Date) => setEndDate(date)}
           />
-        </div>
-        <DialogFooter>
-          <Button
-            id="marketing-campaign-cancel"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            disabled={saving}
-          >
-            {t('marketing.dialogs.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="marketing-campaign-submit"
-            type="button"
-            size="sm"
-            onClick={() => void submit()}
-            disabled={!valid || saving}
-          >
-            {item ? t('common:actions.saveChanges') : t('marketing.dialogs.create', 'Create')}
-          </Button>
-        </DialogFooter>
-      </div>
+          </FormField>
+        </FormRow>
+      </Form>
     </Dialog>
   );
 }

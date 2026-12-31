@@ -229,13 +229,7 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
         onClose={() => setSelected(null)}
         title={t('emailLogs.detail.title')}
         draggable={false}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="email-log-detail-close" variant="outline" onClick={() => setSelected(null)}>
-              {t('emailLogs.close')}
-            </Button>
-          </div>
-        )}
+
       >
         <DialogHeader>
           <div className="text-sm text-[rgb(var(--color-text-500))]">{selected?.subject || t('emailLogs.detail.noSubject')}</div>

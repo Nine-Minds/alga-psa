@@ -3186,7 +3186,7 @@
           "active": "Actief",
           "commaSeparated": "Door komma's gescheiden",
           "description": "Beschrijving",
-          "nameRequired": "Naam *",
+          "nameRequired": "Naam",
           "optionalDescription": "Optionele beschrijving",
           "ruleName": "Regelnaam",
           "windowName": "Vensternaam"

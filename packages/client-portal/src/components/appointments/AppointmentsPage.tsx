@@ -431,7 +431,6 @@ export default function AppointmentsPage() {
           isOpen={!!selectedAppointment}
           onClose={() => setSelectedAppointment(null)}
           title={t('details.title')}
-          className="max-w-2xl"
         >
           <DialogContent>
             <div className="space-y-block">
@@ -520,7 +519,6 @@ export default function AppointmentsPage() {
                         id="join-teams-meeting-client-portal-list"
                         type="button"
                         onClick={() => window.open(selectedAppointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
-                        className="mt-head"
                       >
                         <ExternalLink className="h-4 w-4 mr-toolbar" />
                         {t('details.joinTeamsMeeting', 'Join Teams meeting')}

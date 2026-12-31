@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useRef, useState } from 'react';
 import type { CoManagedSharedResource, CoManagedTicketHandoffRequest } from '@alga-psa/co-managed';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -79,19 +81,25 @@ export default function CoManagedHandoffDialog({ action, side, resource, revisio
 
   const dismiss = () => { if (!inFlight.current) onClose(); };
   return <Dialog id={`${id}-dialog`} isOpen title={t(`coManaged.ticket.${label}`)} onClose={dismiss} hideCloseButton={busy}
-    footer={<div className="flex justify-end gap-toolbar">
-      <Button id={`${id}-cancel`} type="button" variant="outline" disabled={busy} onClick={uncertain ? onReload : dismiss}>
-        {t(`coManaged.ticket.${uncertain ? 'reload' : 'cancel'}`)}</Button>
-      <Button id={`${id}-submit`} type="button" disabled={busy || (!request.current && !note.trim())} onClick={() => void submit()}>
-        {t(busy ? 'common:actions.saving' : `coManaged.ticket.${uncertain ? 'retry' : label}`)}</Button>
-    </div>}>
-    <DialogContent><div className="space-y-field">
+    footer={<FormActions
+              id="co-managed-handoff-dialog"
+              form="co-managed-handoff-dialog-form"
+              mode="create"
+              cancelId={`${id}-cancel`}
+              saveId={`${id}-submit`}
+              saveLabel={t(busy ? 'common:actions.saving' : `coManaged.ticket.${uncertain ? 'retry' : label}`)}
+              onCancel={uncertain ? onReload : dismiss}
+              isSaving={busy}
+            />}>
+    <DialogContent><Form id="co-managed-handoff-dialog-form" onSubmit={() => void submit()}>
       <p className="text-sm text-[rgb(var(--color-text-700))]">{t(`coManaged.ticket.${action}Help`)}</p>
-      <TextArea id={`${id}-note`} label={t('coManaged.ticket.note')} required maxLength={10000} value={note}
+      <FormField label={t('coManaged.ticket.note')} required={!request.current} error={!request.current && !note.trim() ? t('common:form.missing.enterValue') : null}>
+        <TextArea id={`${id}-note`} maxLength={10000} value={note}
         disabled={busy || uncertain} onChange={event => setNote(event.target.value)} />
+      </FormField>
       <p className="text-xs text-[rgb(var(--color-text-500))]">{t('coManaged.ticket.noteAudience')}</p>
       {uncertain && <p role="alert" className="text-sm text-destructive">{t('coManaged.ticket.uncertain')}</p>}
       {refusal && <p role="alert" className="text-sm text-destructive">{refusalText(t, refusal)}</p>}
-    </div></DialogContent>
+    </Form></DialogContent>
   </Dialog>;
 }
