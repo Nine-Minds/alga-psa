@@ -913,7 +913,7 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-dialog-footer` | A `DialogFooter`, or the `footer` of a dialog, without `FormActions`; a hand-made row with a Cancel or Close button in a dialog's body | `FormActions` in the dialog's `footer` | same file |
 | `custom-rules/ui-dialog-heading` | `<h1>` to `<h6>`, `CardHeader`, `CardTitle`, `CardDescription` and `DialogTitle` inside a dialog, drawer or alert, on every screen | The dialog's `title`, a section, `AlertTitle` | same file |
 | `custom-rules/ui-raw-label` | `<label>` | `label` of `FormField` | same file |
-| `custom-rules/ui-native-date` | `type="date"`, `datetime-local`, `time`, `month` or `week`, also as one side of a condition | `DatePicker`, `DateTimePicker`, `TimePicker` | same file |
+| `custom-rules/ui-native-date` | `type="date"`, `datetime-local`, `time`, `month` or `week`, also as one side of a condition | `DatePicker`, `DateTimePicker`, `TimePicker` or `MonthSelect`, see [Date and time fields](#date-and-time-fields) | none: every occurrence is an error |
 | `custom-rules/ui-editor-look` | Each class that reaches into the editor through `.bn-editor` or `.editor-paper` | The look of `TextEditor` | same file |
 | `custom-rules/ui-table-column-kind` | A column of a `DataTable` (an object with a `title` and a `dataIndex`) without a `kind` of its own | The kind, see [Tables: column widths](#tables-column-widths) | none: every occurrence is an error |
 | `custom-rules/ui-table-column-percent` | A percent in the `width` or `minWidth` of a column, also as one side of a condition | Same | none: every occurrence is an error |
@@ -1255,8 +1255,7 @@ above. An alert takes `AlertTitle`. Do not write an `<h3>` or a card header insi
 fields, `label` between a label and its field, `title` between a section's title and its sentence,
 `dialog-x` and `dialog-y` around the dialog's content. Controls are 34 px high.
 
-**Dates and times** use `DatePicker`, `DateTimePicker` or `TimePicker`, never the browser's own
-field (`type="date"`, `datetime-local`, `time`, `month`, `week`). Numbers follow
+**Dates and times** follow [Date and time fields](#date-and-time-fields), numbers follow
 [Number fields](#number-fields).
 
 **Rich text.** The text and the placeholder of an editor start on the same line as the text of the
@@ -1332,7 +1331,7 @@ Older screens still use `label`, `required` and `error` of a control. These draw
 star and message, but show the error as soon as it is passed and are not named in the box. The
 form at `/msp/test/ui-kit`, "Form with sections", shows every control in the frame.
 
-Seven lint rules and a label check hold the hand-made parts at today's count. The
+Six lint rules and a label check hold the hand-made parts at today's count. The
 [enforcement table](#how-the-rules-are-enforced) names them. They cannot see everything, so check
 these in review: a heading or a footer that another file draws, an error whose name and guard
 never say "error", and a message in a table cell.
@@ -1408,6 +1407,54 @@ own `value` and `onChange`, and keeps doing it the way its save path expects.
 - **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
   `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
   quantity are fine.
+
+## Date and time fields
+
+Every day and time is entered through one family of shared controls. They look, type and open the
+same way. The browser's own fields (`type="date"`, `datetime-local`, `time`, `month`, `week`) are
+not used: each browser draws them differently, and they ignore the country's date format.
+
+| What is entered | Control (`@alga-psa/ui/components/…`) | Value |
+|---|---|---|
+| A day | `DatePicker` | `Date`, local midnight |
+| A day with a time | `DateTimePicker` | `Date` |
+| A time without a day | `TimePicker` | `"HH:mm"` |
+| A month | `MonthSelect` | `"yyyy-MM"` |
+| A period in a list's filters | `dateRangeFilter` of [`ListFilterToolbar`](#list-filters) | See there |
+| A period elsewhere, as one filter | `DateRangePicker`, or `StringDateRangePicker` for `yyyy-MM-dd` text | Two ends, either may be open |
+
+**Placeholder.** A field with a visible label shows only the shape to type: "mm/dd/yyyy",
+"h:mm am". The control draws it itself, in the reader's language and the country's order, so pass
+no `placeholder`. Pass words in two cases only:
+
+- Empty means something: "No end date", "Ongoing", "No time", "No due date".
+- A list filter has no label above it: "From date".
+
+Where nothing on the screen is tied to the field with `htmlFor` or `FormField`, name it for screen
+readers with `label`, not with the placeholder. "Select date" says nothing the icon does not.
+
+**Emptying.** `clearable` adds the cross, and deleting the text then empties the value too. Use it
+wherever the value is optional, and on both ends of a period. Without it, an emptied field shows its
+last value again when it is left. A date with a time has one cross for both.
+
+**Typing.** Every field takes typed text, and commits it when the field is left or on Enter; Enter
+does not submit the form then. Text that is no date keeps the old value and shows a message. A day
+outside `minDate` and `maxDate` becomes the nearest one inside. The up and down arrow keys move by a day or a time step.
+
+**Times** are offered every 15 minutes. Any minute can be typed.
+
+**Language and country.** The country sets the order of day, month and year and the 12- or 24-hour
+clock. The display language sets the names of months, the letters of the placeholder and the first
+day of the week. A screen sets none of these.
+
+**Look.** Fields are 34 px high like all [controls](#dialogs-and-forms), with the calendar or clock
+icon at the right edge and the cross before it. Set only the width. On a phone the calendar stands
+above the times, and the panel never grows past the screen.
+
+**Values kept as text.** Convert with `dateFromString` and `dateToString`
+(`@alga-psa/ui/lib/dateInput`), or `dateTimeFromString` and `dateTimeToString`. They work in local
+time. `new Date('2026-09-01')` and `date.toISOString().slice(0, 10)` go through UTC and can move
+the day by one.
 
 ## Tick boxes, radios and switches
 
