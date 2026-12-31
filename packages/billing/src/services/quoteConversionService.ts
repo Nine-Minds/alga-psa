@@ -19,6 +19,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { isPendingOptional, isQuoteItemIncluded } from '../lib/quoteItemInclusion';
 import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/taxSettings';
+import {
+  markInvoiceTaxPending,
+  providerQuoteLineTaxResolver,
+} from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { resolveQuoteConversionTax, type ResolvedRowTax } from '@alga-psa/shared/billingClients/quoteRowTax';
 import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
@@ -885,7 +890,14 @@ async function convertQuoteToDraftInvoiceRecords(
   );
   const taxIsExternal = clientTaxSource === 'external';
   const invoiceTaxSource = taxIsExternal ? 'pending_external' : 'internal';
+  // A provider invoice keeps none of the quote's tax: the provider calculates it.
+  const taxProviderStamp = await resolveTaxProviderStamp(knexOrTrx, tenant, quote.client_id, invoiceTaxSource);
+  const providerLineTax = taxProviderStamp.tax_provider
+    ? await providerQuoteLineTaxResolver(knexOrTrx, tenant, quoteItemsForInvoice)
+    : null;
+  const noLocalTax = taxIsExternal || providerLineTax !== null;
   await db.table('invoices').insert({
+    ...taxProviderStamp,
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
@@ -938,7 +950,7 @@ async function convertQuoteToDraftInvoiceRecords(
     const freshTax = !isDiscount && source.tax_unresolved === true
       ? freshRowTaxes.get(source.quote_item_id)
       : undefined;
-    const taxAmount = isDiscount || taxIsExternal
+    const taxAmount = isDiscount || noLocalTax
       ? 0
       : (freshTax ? freshTax.taxAmountIfIncluded : Number(source.tax_amount ?? 0));
     const unit = resolveUnitOfMeasure({ catalog: { code: source.unit_code, label: source.unit_of_measure }, fallback: 'C62' });
@@ -959,10 +971,13 @@ async function convertQuoteToDraftInvoiceRecords(
       net_amount: netAmount,
       tax_amount: taxAmount,
       tax_region: source.tax_region ?? null,
-      tax_rate: isDiscount || taxIsExternal ? 0 : (freshTax ? freshTax.taxRate : (source.tax_rate ?? 0)),
+      tax_rate: isDiscount || noLocalTax ? 0 : (freshTax ? freshTax.taxRate : (source.tax_rate ?? 0)),
       total_price: netAmount + taxAmount,
       is_manual: true,
-      is_taxable: isDiscount ? false : (source.is_taxable ?? true),
+      is_taxable: isDiscount ? false : (providerLineTax?.(source).is_taxable ?? source.is_taxable ?? true),
+      ...(providerLineTax
+        ? { tax_treatment: isDiscount ? 'non_taxable' : providerLineTax(source).tax_treatment }
+        : {}),
       is_discount: isDiscount,
       discount_type: isDiscount ? null : (source.discount_type ?? null),
       discount_percentage: isDiscount ? null : (source.discount_percentage ?? null),
@@ -1015,6 +1030,12 @@ async function convertQuoteToDraftInvoiceRecords(
   }));
 
   await insertRowsUsingExistingColumns(knexOrTrx, tenant, 'invoice_charges', invoiceChargeRows);
+  if (taxProviderStamp.tax_provider) {
+    await markInvoiceTaxPending(knexOrTrx as Knex.Transaction, tenant, {
+      invoiceId,
+      provider: taxProviderStamp.tax_provider,
+    });
+  }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const invoiceTax = invoiceChargeRows.reduce((sum, row) => sum + Number(row.tax_amount), 0);

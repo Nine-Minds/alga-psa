@@ -1,3 +1,4 @@
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { randomUUID } from 'crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -129,6 +130,7 @@ function orderDrafts(a: DraftWindow, b: DraftWindow): number {
 
 interface EditableInvoice extends DraftWindow {
   client_id: string;
+  taxProviderInvoice: boolean;
 }
 
 async function loadEditableInvoice(
@@ -147,6 +149,7 @@ async function loadEditableInvoice(
     end: dateOnly(invoice.billing_period_end),
     invoice_date: dateOnly(invoice.invoice_date),
     created_at: timestamp(invoice.created_at),
+    taxProviderInvoice: isTaxProviderInvoice(invoice),
   };
 }
 
@@ -486,6 +489,7 @@ function buildChargeValues(
   serviceName: string,
   metadata: {
     is_taxable: boolean;
+    tax_treatment?: 'taxable';
     tax_region: string | null;
     billing_profile_id: string | null;
     billing_profile_source: string | null;
@@ -508,6 +512,7 @@ function buildChargeValues(
     tax_rate: 0,
     tax_region: metadata.tax_region,
     is_taxable: metadata.is_taxable,
+    ...(metadata.tax_treatment ? { tax_treatment: metadata.tax_treatment } : {}),
     is_manual: false,
     is_discount: false,
     billing_profile_id: metadata.billing_profile_id,
@@ -671,7 +676,8 @@ export async function reconcileContractChangeAdjustmentsForInvoice(params: {
       invoiceId,
       row,
       serviceNameById.get(row.service_id) ?? 'recurring item',
-      metadata,
+      // On a provider invoice a service without an Alga rate is still taxable.
+      invoice.taxProviderInvoice ? { ...metadata, is_taxable: true, tax_treatment: 'taxable' } : metadata,
       now,
     );
 
