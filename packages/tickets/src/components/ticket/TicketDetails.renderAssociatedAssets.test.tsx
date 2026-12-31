@@ -170,6 +170,8 @@ vi.mock('./TicketCredentialsSection', h.autoMock({ TicketCredentialsSection: (pr
 vi.mock('./TicketExternalLinksSection', h.autoMock());
 vi.mock('./TicketEmailNotifications', h.autoMock());
 vi.mock('./TicketConversation', h.autoMock());
+vi.mock('./TicketConversationNavigator', h.autoMock());
+vi.mock('./useOpenEmailConversationWarning', h.autoMock({ useOpenEmailConversationWarning: () => ({ warning: null, confirmOpen: vi.fn() }) }));
 vi.mock('./TicketActivityTimeline', h.autoMock());
 vi.mock('./TicketChecklistSection', h.autoMock({ summarizeChecklist: () => ({ total: 0, done: 0 }) }));
 vi.mock('./AgentScheduleDrawer', h.autoMock());
