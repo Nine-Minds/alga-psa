@@ -937,14 +937,14 @@ export default function EntraReconciliationQueue() {
               })}
               help={t('integrations.entra.reconciliation.sections.emailOwned.description')}
             >
-            <div className="space-y-2">
+            <div className="space-y-block">
               {emailOwnedItems.map((item) => (
                 <div
                   key={item.queueItemId}
-                  className="rounded-md border border-border/60 p-3 text-sm"
+                  className="rounded-md border border-border/60 p-tile text-sm"
                   id={`entra-queue-item-${item.queueItemId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">{readablePersonName(item, personFallback)}</p>
                     <Badge variant="warning" size="sm" id={`entra-queue-reason-${item.queueItemId}`}>
                       {t('integrations.entra.reconciliation.reason.emailOwnedByOtherClient')}
@@ -960,7 +960,7 @@ export default function EntraReconciliationQueue() {
                     })}
                   </p>
                   <div
-                    className="mt-1 text-xs text-muted-foreground"
+                    className="mt-fact text-xs text-muted-foreground"
                     id={`entra-queue-owner-${item.queueItemId}`}
                   >
                     {item.owner?.visible ? (
@@ -986,7 +986,7 @@ export default function EntraReconciliationQueue() {
                       <p>{t('integrations.entra.reconciliation.owner.hidden')}</p>
                     )}
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-block flex flex-wrap gap-toolbar">
                     <Button
                       id={`entra-queue-dismiss-${item.queueItemId}`}
                       type="button"
