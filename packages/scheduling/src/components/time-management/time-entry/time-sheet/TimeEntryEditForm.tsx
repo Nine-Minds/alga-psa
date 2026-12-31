@@ -8,6 +8,8 @@ import { BillingAttributionInspector } from '@alga-psa/ui/components/BillingAttr
 import { formatISO, parseISO, setHours, setMinutes, setSeconds } from 'date-fns';
 import { IService } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TimePicker } from '@alga-psa/ui/components/TimePicker';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -601,6 +603,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           <div className="flex space-x-toolbar">
             <Button
               id={`${id}-delete-entry-${index}-btn`}
+              type="button"
               onClick={() => onDelete(index)}
               variant="destructive"
               disabled={!isEditable}
@@ -613,11 +616,12 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
 
       {/* Commercial fields: not rendered in operational mode (the server resolved the mode). */}
       {!operationalMode && (<>
-      <div className="space-y-label">
-        <label htmlFor={`${id}-service-${index}`} className="flex items-center gap-toolbar text-sm font-medium text-gray-700">
-          <span>
-            {t('timeEntryForm.labels.service', { defaultValue: 'Service' })} {!serviceOptional && <span className="text-red-500">*</span>}
-          </span>
+      <FormField
+        label={t('timeEntryForm.labels.service', { defaultValue: 'Service' })}
+        required={!serviceOptional}
+        error={validationErrors.service}
+      >
+        <div className="flex items-center gap-toolbar">
           {isOperational && (
             <span className="chip-primary inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium">
               {t('timeEntryForm.labels.operational', { defaultValue: 'Operational - not billed' })}
@@ -630,7 +634,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               {serviceSourceLabel}
             </span>
           )}
-        </label>
+        </div>
         <TimeEntryServiceSelect
           id={`${id}-service-${index}`}
           services={services}
@@ -652,10 +656,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           }}
           disabled={!isEditable}
         />
-        {showErrors && validationErrors.service && (
-          <span id={`${id}-service-error`} className="text-sm text-red-500">{validationErrors.service}</span>
-        )}
-      </div>
+      </FormField>
 
       {/* Contract Info Banner - shows which contract will be used */}
       {entry?.work_item_id && entry?.service_id && (
@@ -663,15 +664,11 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
       )}
 
       {showContractLineSelector && eligibleContractLines && (
-        <div className="space-y-label">
-          <label className="block text-sm font-medium text-gray-700 mb-label" htmlFor={`contract-line-${index}`}>
-            {t('timeEntryForm.labels.contractLine', { defaultValue: 'Contract line' })}
-          </label>
+        <FormField label={t('timeEntryForm.labels.contractLine', { defaultValue: 'Contract line' })}>
           <CustomSelect
             id={`contract-line-${index}`}
             value={entry?.contract_line_id ?? ''}
             disabled={!isEditable}
-            className="w-full"
             placeholder={t('timeEntryForm.placeholders.selectContractLine', {
               defaultValue: 'Select a contract line',
             })}
@@ -700,7 +697,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
               }));
             }}
           />
-        </div>
+        </FormField>
       )}
 
       {/* How this entry's contract line was chosen (F066). Renders nothing when
@@ -724,10 +721,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         different day. Bounded to the entry's time period (when known) so it stays in the same time
         sheet, or, with a period catalog, to the days on editable sheets; see periodBounds above.
       */}
-      <div className="space-y-label">
-        <label className="block text-sm font-medium text-gray-700 mb-label">
-          {t('timeEntryForm.labels.date', { defaultValue: 'Date' })} <span className="text-red-500">*</span>
-        </label>
+      <FormField label={t('timeEntryForm.labels.date', { defaultValue: 'Date' })} required error={validationErrors.date}>
         <DatePicker
           value={selectedDate}
           minDate={periodBounds?.minDate}
@@ -788,9 +782,6 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           clearable={false}
           isDateDisabled={isDateDisabled}
         />
-        {showErrors && validationErrors.date && (
-          <span id={`${id}-date-error`} className="text-sm text-destructive">{validationErrors.date}</span>
-        )}
         {sheetForSelectedDate && (
           <p id={`${id}-sheet-hint`} className="text-xs text-[rgb(var(--color-text-500))]">
             {t('workItemEntry.sheetHint', {
@@ -800,47 +791,34 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             })}
           </p>
         )}
-      </div>
+      </FormField>
 
-      <div className="grid gap-field md:grid-cols-2">
-        <div className="space-y-label">
-          <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })}
-          </label>
+      <FormRow>
+        <FormField label={t('timeEntryForm.labels.startTime', { defaultValue: 'Start time' })} error={validationErrors.startTime}>
           <TimePicker
             id={`${id}-start-time-${index}`}
             value={timeInputs[`start-${index}`] || (entry?.start_time ? formatInputTime(entry.start_time) : '')}
             onChange={(value) => handleTimeChange('start', value)}
             allowManualInput
             disabled={!isEditable}
-            className="w-full"
           />
-          {showErrors && validationErrors.startTime && (
-            <span className="text-sm text-red-500">{validationErrors.startTime}</span>
-          )}
-        </div>
-        <div className="space-y-label">
-          <label className="block text-sm font-medium text-gray-700">
-            {t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })}
-          </label>
+        </FormField>
+        <FormField label={t('timeEntryForm.labels.endTime', { defaultValue: 'End time' })} error={validationErrors.endTime}>
           <TimePicker
             id={`${id}-end-time-${index}`}
             value={timeInputs[`end-${index}`] || (entry?.end_time ? formatInputTime(entry.end_time) : '')}
             onChange={(value) => handleTimeChange('end', value)}
             allowManualInput
             disabled={!isEditable}
-            className="w-full"
           />
-          {showErrors && validationErrors.endTime && (
-            <span className="text-sm text-red-500">{validationErrors.endTime}</span>
-          )}
-        </div>
-      </div>
+        </FormField>
+      </FormRow>
 
-      <div className="space-y-2">
-        <label className="block text-sm font-medium text-gray-700">
-          {t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
-        </label>
+      <FormField label={t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
+        error={externalErrors ? externalErrors.duration : validationErrors.duration}
+        warnings={externalErrors && !externalErrors.duration && localValidationErrors.duration
+          ? [localValidationErrors.duration] : []}
+      >
         <TimeEntryDurationFields
           hoursId={`${id}-duration-hours-${index}`}
           minutesId={`${id}-duration-minutes-${index}`}
@@ -873,17 +851,9 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
             },
           }}
         />
-        {(showErrors || Boolean(validationErrors.duration)) && validationErrors.duration && (
-          <span className="text-sm text-red-500">
-            {validationErrors.duration}
-          </span>
-        )}
-      </div>
+      </FormField>
 
-      <div className="space-y-label">
-        <label className="block text-sm font-medium text-gray-700">
-          {t('timeEntryForm.labels.notes', { defaultValue: 'Notes' })}
-        </label>
+      <FormField label={t('timeEntryForm.labels.notes', { defaultValue: 'Notes' })}>
         <TextArea
           id={`${id}-notes-${index}`}
           value={entry?.notes || ''}
@@ -896,10 +866,9 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           placeholder={t('timeEntryForm.placeholders.addNotes', { defaultValue: 'Add notes' })}
           disabled={!isEditable}
           ref={lastNoteInputRef}
-          wrapperClassName="mb-0 px-0"
-          className="min-h-[7.5rem] text-sm"
+          rows={5}
         />
-      </div>
+      </FormField>
 
       {/* Only show save button for multi-entry editing (when onSave is provided) */}
       {isEditable && onSave && (

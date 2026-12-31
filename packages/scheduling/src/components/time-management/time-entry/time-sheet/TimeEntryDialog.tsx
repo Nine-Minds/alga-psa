@@ -160,7 +160,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   });
   const [closeConfirmation, setCloseConfirmation] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  // Set by the first Save attempt; from then on every form shows its field errors live.
+  // The drawer saves directly. A dialog registers live errors with Form instead.
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [hasProjectPaymentWarning, setHasProjectPaymentWarning] = useState(false);
   // Asked of the registered time source; the drawer never inspects tenant identity. Until answered, a service is required.
@@ -598,7 +598,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
                 workTimeZone={workTimeZone}
                 isNewEntry={true}
                 serviceOptional={serviceOptional}
-                errors={validationAttempted ? entryErrors[index] : undefined}
+                errors={isEditable && (!inDrawer || validationAttempted) ? entryErrors[index] : undefined}
                 showErrors={validationAttempted}
                 initialEligibleContractLines={initialBootstrap?.eligibleContractLines}
               />
@@ -625,7 +625,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
             workTimeZone={workTimeZone}
             isNewEntry={!hasExistingEntry}
             serviceOptional={serviceOptional}
-            errors={validationAttempted ? entryErrors[0] : undefined}
+            errors={isEditable && (!inDrawer || validationAttempted) ? entryErrors[0] : undefined}
             showErrors={validationAttempted}
             initialEligibleContractLines={initialBootstrap?.eligibleContractLines}
           />

@@ -36,6 +36,7 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
 
+import { Form } from '@alga-psa/ui/components/Form';
 import TimeEntryEditForm from '@alga-psa/scheduling/components/time-management/time-entry/time-sheet/TimeEntryEditForm';
 
 const services = [
@@ -61,12 +62,15 @@ const savedEntry: any = {
 };
 
 // Holds the entry like the real parent does, so a choice round-trips back into the picker.
-function Harness({ initial, onUpdate, isEditable = true }: { initial: any; onUpdate: (index: number, entry: any) => void; isEditable?: boolean }) {
+function Harness({ initial, onUpdate, errors, isEditable = true }: {
+  errors?: React.ComponentProps<typeof TimeEntryEditForm>['errors'];
+  initial: any; onUpdate: (index: number, entry: any) => void; isEditable?: boolean }) {
   const [entry, setEntry] = React.useState(initial);
   return (
     <TimeEntryEditForm
       id="entry"
       entry={entry}
+      errors={errors}
       index={0}
       isEditable={isEditable}
       services={services}
@@ -109,9 +113,26 @@ describe('TimeEntryEditForm service picker', () => {
     renderForm();
 
     expect(trigger().getAttribute('role')).toBe('combobox');
-    expect(screen.getByLabelText(/^Service/)).toBe(trigger());
+    expect(screen.getByRole('combobox', { name: 'Service' })).toBe(trigger());
     expect(trigger().textContent).toContain('Network Support');
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('registers live dialog errors before the first Save', () => {
+    const save = vi.fn();
+    render(
+      <Form onSubmit={save}>
+        <Harness initial={{ ...savedEntry, service_id: '' }} onUpdate={vi.fn()}
+          errors={{ service: 'Select a service.', duration: 'Check the duration.' }} />
+      </Form>,
+    );
+    expect(screen.queryByText('Select a service.')).toBeNull();
+    fireEvent.submit(trigger().closest('form')!);
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByText('Select a service.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Duration' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Service' }));
+    expect(document.activeElement).toBe(trigger());
   });
 
   it('lists every service and filters as you type, ignoring case', () => {
