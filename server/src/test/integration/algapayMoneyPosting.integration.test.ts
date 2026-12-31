@@ -2648,6 +2648,89 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       }
     }, 30_000);
 
+  it.each([
+    ['null routing', { request_id: null, external_reference: null }, false],
+    ['omitted routing', {}, false],
+    ['external reference only', { request_id: null, external_reference: 'invoice' }, false],
+    ['request only', { request_id: 'request' }, false],
+    ['external reference only, historical deferred row', { external_reference: 'invoice' }, true],
+  ] as const)('T019 reconciles incomplete refund snapshot routing through the sync engine (%s)', async (scenario, routing, historical) => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    const { snapshot } = failedRefundSnapshot(f, refund);
+    const { request_id, external_reference, ...reversal } = snapshot.reversals[0];
+    const corrected = { ...reversal, status: 'succeeded', request_id, external_reference };
+    const incompatible = {
+      ...reversal, status: 'succeeded', transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation',
+      ...routing,
+      ...('external_reference' in routing && routing.external_reference && { external_reference: f.invoiceId }),
+      ...('request_id' in routing && routing.request_id && { request_id: f.requestId }),
+    };
+    let page: unknown;
+    const engine = makeMoneyEngine({
+      clientFactory: accessToken => new AlgaPayClient({
+        environment: 'sandbox', baseUrl: apiBaseUrl, accessToken,
+        clock: () => host.clock.now(),
+        fetch: async url => {
+          expect(new URL(String(url)).pathname).toBe('/v1/snapshot');
+          return Response.json(page);
+        },
+      }),
+    });
+    async function deliver(row: Omit<typeof incompatible, 'kind'> & { kind: 'refund' | 'return' | 'dispute' }) {
+      host.clock.advance(1000);
+      page = {
+        snapshot_id: randomUUID(), generated_at: host.clock.now().toISOString(),
+        high_water_cursor: 'repair_cursor', high_water_sequence: ++syntheticSequence,
+        open_payment_requests: [], transactions: [], reversals: [row], next_page_token: null, has_more: false,
+      };
+      return engine.repairFromSnapshot(f.tenant, f.connectionId);
+    }
+
+    for (const kind of ['return', 'dispute'] as const) {
+      await expect(deliver({ ...incompatible, kind })).rejects.toThrow(/response.*validat|invalid.*response/i);
+    }
+    const reviews = refundIdentityReviews(f);
+    await expect(deliver(incompatible)).resolves.toMatchObject({ pageCount: 1 });
+    const [ingested] = await reviews();
+    expect(ingested).toMatchObject({
+      status: 'open',
+      history: [{ action: 'detected', metadata: { observed_snapshot_reversal_id: reversal.reversal_id } }],
+    });
+    // Earlier deployments could persist this observation without journaling it.
+    if (historical) await reviews().where({ discrepancy_id: ingested.discrepancy_id }).delete();
+    await replayRefundAcknowledgment(f);
+    const journal = await reviews();
+    expect(journal).toMatchObject([{
+      status: 'open',
+      history: [{ action: 'detected', metadata: { observed_snapshot_reversal_id: reversal.reversal_id } }],
+    }]);
+    if (!historical) expect(journal).toEqual([ingested]);
+    const [opened] = journal;
+    await expectRefundRecoveryHeld(f);
+    await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+      .rejects.toThrow(/reconcile/i);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+    await recordRecoveryEvidence(f, scenario, 'after wire ingestion and acknowledgment replay');
+
+    await deliver(corrected);
+    expect(await reviews()).toMatchObject([{ discrepancy_id: opened.discrepancy_id, status: 'resolved',
+      history: [...opened.history, expect.objectContaining({ action: 'refund_identity_verified' })],
+    }]);
+    const row = await db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: incompatible.transaction_id,
+    }).first();
+    expect(row.metadata).not.toHaveProperty('deferred_refund');
+    expect(row.metadata.archived_deferred_refunds).toMatchObject([{ evidence: {
+      snapshotReversalId: reversal.reversal_id,
+      requestId: 'request_id' in routing && routing.request_id ? f.requestId : null,
+      externalReference: 'external_reference' in routing && routing.external_reference ? f.invoiceId : null,
+    } }]);
+    await expectReconciledOrdinaryRefund(f, 3);
+    await recordRecoveryEvidence(f, scenario, 'after authoritative wire correction');
+  }, 30_000);
+
   it.each(['A', 'B', 'C'] as const)('T019 stable reversal repair case %s', async scenario => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const queued = scenario === 'C' ? await f.submitAdjustment() : undefined;

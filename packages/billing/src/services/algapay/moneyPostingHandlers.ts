@@ -368,6 +368,10 @@ async function resolveLockedReconciliationDiscrepancy(
   return (updated as AlgapayReconciliationDiscrepancyRow) ?? null;
 }
 
+function hasIncompleteRefundRoute(evidence: RefundEvidence) {
+  return !evidence.requestId || !evidence.externalReference;
+}
+
 function hasCompleteRefundSnapshotRoute(
   ctx: MoneyExecutionContext, evidence: RefundEvidence, delegation: AlgapayInvoiceDelegationRow,
 ) {
@@ -2967,7 +2971,7 @@ async function applyRefundEvidence(
     }
   }
   if (correlation.kind === 'awaiting_identity') {
-    if (incoming.status === 'succeeded' && snapshotReversal && !incoming.requestId && !incoming.externalReference &&
+    if (incoming.status === 'succeeded' && snapshotReversal && hasIncompleteRefundRoute(incoming) &&
       !correlation.pinnedAttempt && !posting) {
       await recordRefundConflict(ctx, incoming, { deferred: true, deferredRefund: true, reconcileBySnapshotReversal: true });
     }
@@ -3368,7 +3372,9 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
           evidence.allocationId === acknowledgment.allocationId || evidence.refundId === acknowledgment.refundId;
         const snapshotContext = observation.snapshotPosition && !evidence.refundId &&
           refundSnapshotReversalIdentity(evidence) &&
-          (evidence.requestId ? evidence.requestId === acknowledgment.requestId : !evidence.externalReference) &&
+          (!evidence.requestId || evidence.requestId === acknowledgment.requestId) &&
+          (!evidence.externalReference ||
+            [acknowledgment.externalReference, payload.invoice_id, command?.delegation_id].includes(evidence.externalReference)) &&
           evidence.paymentId === acknowledgment.paymentId &&
           evidence.originalTransactionId === acknowledgment.originalTransactionId &&
           evidence.amount === acknowledgment.amount && evidence.currency === acknowledgment.currency &&
@@ -3392,7 +3398,7 @@ export async function replayDeferredRefund(ctx: AlgaPayCommandHandlerContext) {
         // Shared settlement context can identify an observation for Finance.
         // Keep it available for other possible commands to verify against their
         // own acknowledgments. A unique financial anchor already rules them out.
-        if (!financialAnchor && (!evidence.requestId || scope?.possibleCommandIds.length !== 1 ||
+        if (!financialAnchor && (hasIncompleteRefundRoute(evidence) || scope?.possibleCommandIds.length !== 1 ||
           scope.possibleCommandIds[0] !== command?.command_id)) {
           retained.push(observation);
           continue;
