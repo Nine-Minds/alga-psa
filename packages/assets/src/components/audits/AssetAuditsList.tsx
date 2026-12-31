@@ -176,7 +176,7 @@ export function AssetAuditsList({ clientId, embedded = false, id = 'asset-audits
           <button
             id={`${id}-audit-link-${row.audit_id}`}
             type="button"
-            className="text-left font-mono text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="text-left font-identifier text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             onClick={(event) => {
               event.stopPropagation();
               openRecord(`/msp/assets/audits/${row.audit_id}`);

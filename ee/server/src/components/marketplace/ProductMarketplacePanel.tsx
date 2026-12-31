@@ -451,7 +451,7 @@ export default function ProductMarketplacePanel({
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.offerName}</div>
             {row.externalOfferCode && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.externalOfferCode}
               </div>
             )}

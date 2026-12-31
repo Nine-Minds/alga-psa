@@ -69,7 +69,7 @@ export function OpportunityForecastView() {
       render: (_v, r) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{r.title}</div>
-          <div className="font-mono text-[11px] text-[rgb(var(--color-text-400))]">{r.opportunity_number}</div>
+          <div className="font-identifier text-[11px] text-[rgb(var(--color-text-400))]">{r.opportunity_number}</div>
         </div>
       ),
     },
@@ -100,7 +100,7 @@ export function OpportunityForecastView() {
       dataIndex: 'currency_code',
       kind: 'identifier',
       keep: 3,
-      render: (_v, r) => <span className="font-mono text-xs">{r.currency_code}</span>,
+      render: (_v, r) => <span className="font-identifier text-xs">{r.currency_code}</span>,
     },
     {
       title: <span className="text-right">{t('opportunities.forecast.floorCol', 'Floor')}</span>,

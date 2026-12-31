@@ -93,9 +93,9 @@ export const ExpressionPreview: React.FC<{
         {t('expressionEditor.preview.title', { defaultValue: 'Preview with sample data' })}
       </div>
       {preview.status === 'ok' ? (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-1.5 font-sans text-xs text-[rgb(var(--color-text-800))]">
+        <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-800))]">
           {preview.text || t('expressionEditor.preview.emptyResult', { defaultValue: '(empty)' })}
-        </pre>
+        </div>
       ) : (
         <div className="text-xs text-[rgb(var(--color-text-500))]">
           {t('expressionEditor.preview.cannotPreview', {

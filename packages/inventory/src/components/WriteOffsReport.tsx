@@ -161,7 +161,7 @@ export function WriteOffsReport({
       render: (v: any, rec) => (
         <div>
           <div>{v || t('common.emptyValue', '—')}</div>
-          {rec.serial_number && <div className="text-xs text-gray-500 font-mono">{rec.serial_number}</div>}
+          {rec.serial_number && <div className="text-xs text-gray-500 font-identifier">{rec.serial_number}</div>}
         </div>
       ),
     },
