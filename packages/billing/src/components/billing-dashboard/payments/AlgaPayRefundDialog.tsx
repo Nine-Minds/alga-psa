@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -102,10 +102,11 @@ export function AlgaPayRefundDialog({
     parsedMinor !== null &&
     parsedMinor > selectedPayment.remainingRefundableMinor;
 
+  const inFlight = useRef(false);
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
-    if (!selectedPayment || parsedMinor === null) return;
-
+    if (inFlight.current || !selectedPayment || parsedMinor === null) return;
+    inFlight.current = true;
     setSubmitting(true);
     setErrorText(null);
     try {
@@ -140,6 +141,7 @@ export function AlgaPayRefundDialog({
         ),
       );
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };

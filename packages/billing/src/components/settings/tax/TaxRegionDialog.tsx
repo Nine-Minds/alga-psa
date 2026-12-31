@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import type { TFunction } from 'i18next';
 import * as z from 'zod';
 import toast from 'react-hot-toast';
@@ -56,7 +55,6 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
 
   const schema = useMemo(() => (isEditing ? buildEditSchema(t) : buildCreateSchema(t)), [isEditing, t]);
   const form = useForm<TaxRegionFormData>({
-    resolver: zodResolver(schema),
     defaultValues: { region_code: '', region_name: '', is_active: true },
   });
 
@@ -100,7 +98,8 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
     }
   };
 
-  const { errors } = form.formState;
+  const result = schema.safeParse(form.watch());
+  const errors = result.success ? {} : result.error.flatten().fieldErrors;
 
   return (
     <Dialog
@@ -122,32 +121,28 @@ export function TaxRegionDialog({ isOpen, region, onClose, onSaved }: TaxRegionD
         />
       }
     >
-      <Form id="tax-region-form" onSubmit={form.handleSubmit(onSubmit)}>
+      <Form id="tax-region-form" onSubmit={() => { if (result.success && !isSubmitting) void onSubmit(result.data); }}>
         <FormField
           label={t('tax.regions.fields.code.label', { defaultValue: 'Region code' })}
-          error={errors.region_code?.message}
+          required={!isEditing}
+          error={errors.region_code}
+          help={isEditing && t('tax.regions.fields.code.immutableHint', {
+            defaultValue: 'The region code identifies this region to tax rates, clients and locations, so it cannot be changed.',
+          })}
         >
-          <div className="space-y-head">
-            <Input
-              id="tax-region-code-field"
-              placeholder={t('tax.regions.fields.code.placeholder', { defaultValue: 'e.g., CA, NY, VAT-UK' })}
-              {...form.register('region_code')}
-              disabled={isSubmitting || isEditing}
-              readOnly={isEditing}
-            />
-            {isEditing && (
-              <p className="text-xs text-muted-foreground">
-                {t('tax.regions.fields.code.immutableHint', {
-                  defaultValue: 'The region code identifies this region to tax rates, clients and locations, so it cannot be changed.',
-                }) }
-              </p>
-            )}
-          </div>
+          <Input
+            id="tax-region-code-field"
+            placeholder={t('tax.regions.fields.code.placeholder', { defaultValue: 'e.g., CA, NY, VAT-UK' })}
+            {...form.register('region_code')}
+            disabled={isSubmitting || isEditing}
+            readOnly={isEditing}
+          />
         </FormField>
 
         <FormField
           label={t('tax.regions.fields.name.label', { defaultValue: 'Region name' })}
-          error={errors.region_name?.message}
+          required
+          error={errors.region_name}
         >
           <Input
             id="tax-region-name-field"

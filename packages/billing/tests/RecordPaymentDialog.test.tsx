@@ -14,6 +14,7 @@ import { useFormFieldControl as nameField } from '@alga-psa/ui/components/FormFi
 const mocks = vi.hoisted(() => ({
   getInvoicePaymentSummary: vi.fn(),
   recordManualInvoicePayment: vi.fn(),
+  refund: vi.fn(),
   translate: vi.fn(),
 }));
 
@@ -28,6 +29,9 @@ const fieldId = (id: string) => {
 vi.mock('@alga-psa/billing/actions/invoicePaymentActions', () => ({
   getInvoicePaymentSummary: mocks.getInvoicePaymentSummary,
   recordManualInvoicePayment: mocks.recordManualInvoicePayment,
+}));
+vi.mock('../src/actions/algapayOperationsActions', () => ({
+  refundAlgaPayPaymentAction: mocks.refund,
 }));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -86,6 +90,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 
+import { AlgaPayRefundDialog } from '../src/components/billing-dashboard/payments/AlgaPayRefundDialog';
 import { RecordPaymentDialog } from '../src/components/billing-dashboard/invoicing/RecordPaymentDialog';
 import { MANUAL_PAYMENT_METHODS } from '../src/lib/payments/manualPaymentMethods';
 
@@ -113,6 +118,32 @@ describe('RecordPaymentDialog', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it('ignores a second form submission during a partial payment', async () => {
+    mocks.recordManualInvoicePayment.mockReturnValueOnce(new Promise(() => {}));
+    render(<RecordPaymentDialog isOpen onClose={vi.fn()} invoiceId="inv-1" />);
+    const amount = await screen.findByLabelText(/Amount$/);
+    fireEvent.change(amount, { target: { value: '40' } });
+    fireEvent.submit(amount.closest('form')!);
+    fireEvent.submit(amount.closest('form')!);
+    expect(mocks.recordManualInvoicePayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a second form submission while a refund is pending', () => {
+    mocks.refund.mockReturnValueOnce(new Promise(() => {}));
+    render(<AlgaPayRefundDialog isOpen onClose={vi.fn()} invoiceId="inv-1" invoiceNumber="INV-1"
+      payments={[{
+        paymentId: 'pay-1', transactionId: 'tx-1', method: 'card', grossAmountMinor: 4000,
+        alreadyRefundedOrReversedMinor: 0, pendingRefundMinor: 0, remainingRefundableMinor: 4000,
+        currencyCode: 'USD', settledAt: null, eligible: true, ineligibleReason: null,
+      }]}
+    />);
+    const reason = screen.getByLabelText(/Reason/);
+    fireEvent.change(reason, { target: { value: 'Returned item' } });
+    fireEvent.submit(reason.closest('form')!);
+    fireEvent.submit(reason.closest('form')!);
+    expect(mocks.refund).toHaveBeenCalledTimes(1);
   });
 
   it('defaults the amount to the balance due and submits it in minor units', async () => {

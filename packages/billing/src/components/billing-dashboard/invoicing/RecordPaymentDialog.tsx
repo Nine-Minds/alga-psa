@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -149,8 +149,10 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
     setConfirmOverpayment(false);
   };
 
+  const inFlight = useRef(false);
   const handleSubmit = async () => {
-    if (!invoiceId) return;
+    if (inFlight.current || !invoiceId || loading || !canRecord) return;
+    inFlight.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -175,6 +177,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
     } catch (submitError) {
       setError(getErrorMessage(submitError));
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
