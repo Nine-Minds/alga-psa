@@ -73,6 +73,7 @@ export interface SsoProviderButtonsProps {
    * tenant's custom domain: MSP SSO then runs on the canonical host (see handleSignIn).
    */
   canonicalSsoOrigin?: string;
+  /**
    * Providers the tenant offers on this surface, decided server-side. When supplied
    * the visible set is the edition set narrowed to these, from the first render,
    * and the deployment-wide NextAuth registry is not consulted. Omit it (MSP) for
