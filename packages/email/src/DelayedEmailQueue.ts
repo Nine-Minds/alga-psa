@@ -142,6 +142,7 @@ export type EmailSendCallback = (tenantId: string, params: BaseEmailParams, disp
 
 export interface PdfDeliveryRecovery {
   recordQueued(entry: DelayedEmailEntry, readyAt: number): Promise<boolean>;
+  adoptQueued?(entry: DelayedEmailEntry): Promise<void>;
   reconcile(queue: DelayedEmailQueue): Promise<void>;
 }
 
@@ -742,6 +743,10 @@ export class DelayedEmailQueue {
 
   private async processReservedEmail(entry: DelayedEmailEntry, serialized: string): Promise<boolean> {
     if (!this.sendCallback) return false;
+    // Failed adoption leaves the original payload, ready score and retry budget intact.
+    if (entry.params.invoicePdfReservation && !entry.settlement && !entry.unconfirmed) {
+      await this.pdfRecovery?.adoptQueued?.(entry);
+    }
     const now = Date.now();
     const leased = { ...entry, leaseId: randomUUID() };
     const lease = JSON.stringify(leased);

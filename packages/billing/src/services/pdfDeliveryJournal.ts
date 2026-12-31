@@ -3,7 +3,7 @@ import type { DelayedEmailEntry, DelayedEmailQueue, PdfDeliveryIdentity, PdfDeli
 import type { Knex } from 'knex';
 
 export type PdfDeliveryJob = NonNullable<Extract<PdfDeliveryIdentity, { invoiceId: string }>['job']>;
-type AttemptState = 'dispatching' | 'queued' | 'uncertain' | 'accepting' | 'refusing' | 'accepted' | 'refused';
+type AttemptState = 'prepared' | 'dispatching' | 'queued' | 'uncertain' | 'accepting' | 'refusing' | 'accepted' | 'refused';
 
 export interface PdfDeliveryAttempt {
   tenant: string;
@@ -47,54 +47,60 @@ export function getPdfOperation(tenant: string, operationId: string) {
   });
 }
 
+export async function recordPreparedPdfAttempt(trx: Knex.Transaction, reservation: PdfDeliveryIdentity) {
+  const next = nextPdfRecovery();
+  await pdfAttempts(trx, reservation.tenant).insert({
+    tenant: reservation.tenant, attempt_id: reservation.attemptId, generation_key: reservation.generationKey,
+    reservation, state: 'prepared', lease_until: next, next_recovery_at: next,
+  });
+}
+
 export function beginPdfAttempt(
   reservation: PdfDeliveryIdentity,
   operationId?: string,
   cleanupOnly = false,
-  immediate = true,
 ) {
   const { tenant, attemptId, generationKey } = reservation;
   const job = 'invoiceId' in reservation ? reservation.job : undefined;
-  return withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
-    const table = pdfAttempts(trx, tenant);
-    const operations = tenantDb(trx, tenant).table('pdf_delivery_job_operations');
-    const jobOperation = !cleanupOnly && job?.operationId !== operationId ? job?.operationId : undefined;
-    if (jobOperation) {
-      const existing = await operations.clone().where({ operation_id: jobOperation }).first('attempt_id');
-      if (existing) {
-        const attempt = await table.where({ attempt_id: existing.attempt_id }).first();
-        if (!attempt) throw new Error('PDF delivery operation has no journal attempt');
-        return { attempt, replay: true };
-      }
-    }
-    const next = nextPdfRecovery();
-    const [created] = await table.clone().insert({
-      tenant,
-      attempt_id: attemptId,
-      operation_id: operationId ?? null,
-      generation_key: generationKey,
-      reservation,
-      state: cleanupOnly ? 'refusing' : 'dispatching',
-      immediate,
-      ...(cleanupOnly ? { cleanup_only: true, failure_reason: 'refused' } : {}),
-      jobs: job && !cleanupOnly ? { [job.id]: job } : {},
-      lease_until: next,
-      next_recovery_at: next,
-    }).onConflict().ignore().returning('attempt_id');
-    if (created) {
-      if (jobOperation) {
-        await operations.insert({ tenant, operation_id: jobOperation, attempt_id: attemptId });
-      }
-      return undefined;
-    }
-    const matchingOperation = operationId && await table.clone().where({ operation_id: operationId }).first();
-    if (matchingOperation) return { attempt: matchingOperation, replay: true };
-    const previous = await table.clone().where({ attempt_id: attemptId }).first()
-      ?? await table.clone().where({ generation_key: generationKey, cleanup_only: false })
+  const jobOperation = !cleanupOnly && job?.operationId !== operationId ? job?.operationId : undefined;
+  return withPdfJournal(tenant, async (knex) => {
+    try {
+      return await knex.transaction(async (trx) => {
+        const table = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
+        const attempt = await table.clone().forUpdate().first();
+        if (!attempt) throw new Error('PDF delivery has no prepared attempt');
+        const now = new Date();
+        if (attempt.state !== 'prepared' || (!cleanupOnly && (!attempt.lease_until || attempt.lease_until <= now))) {
+          return { attempt, replay: Boolean(operationId && attempt.operation_id === operationId) };
+        }
+        const next = nextPdfRecovery();
+        await table.update({
+          operation_id: operationId ?? null,
+          reservation,
+          state: cleanupOnly ? 'refusing' : 'dispatching',
+          ...(cleanupOnly ? { cleanup_only: true, failure_reason: 'refused' } : {}),
+          jobs: job && !cleanupOnly ? { [job.id]: job } : {},
+          lease_until: next,
+          next_recovery_at: next,
+        });
+        if (jobOperation) {
+          await tenantDb(trx, tenant).table('pdf_delivery_job_operations')
+            .insert({ tenant, operation_id: jobOperation, attempt_id: attemptId });
+        }
+        return undefined;
+      });
+    } catch (error) {
+      // Rollback preserves the prepared row when another operation owns the claim.
+      if ((error as { code?: string })?.code !== '23505') throw error;
+      const matchingJob = jobOperation && await getPdfOperation(tenant, jobOperation);
+      const matchingOperation = matchingJob || (operationId && await getPdfOperation(tenant, operationId));
+      if (matchingOperation) return { attempt: matchingOperation, replay: true };
+      const active = await pdfAttempts(knex, tenant).where({ generation_key: generationKey, cleanup_only: false })
         .whereIn('state', ['dispatching', 'uncertain', 'accepting', 'refusing']).first();
-    if (!previous) throw new Error('PDF delivery claim changed while acquiring it');
-    return { attempt: previous, replay: false };
-  }));
+      if (!active) throw error;
+      return { attempt: active, replay: false };
+    }
+  });
 }
 
 export function retainPdfOutcome(
@@ -120,28 +126,48 @@ export function retainPdfOutcome(
   });
 }
 
-export function retainQueuedPdf(entry: DelayedEmailEntry, readyAt: number) {
-  const reservation = entry.params.invoicePdfReservation;
-  if (!reservation || reservation.tenant !== entry.tenantId) return Promise.resolve(false);
-  // The reservation already pins the verified stored bytes. Keep the envelope
-  // and rendered content for recovery without duplicating the PDF in PostgreSQL.
-  const queuedEntry = {
+// Keep the original envelope without duplicating the verified attachment bytes.
+function queuedPdfEnvelope(entry: DelayedEmailEntry): DelayedEmailEntry {
+  return {
     ...entry,
     params: {
       ...entry.params,
       attachments: entry.params.attachments?.map((attachment) => ({ ...attachment, content: '' })),
     },
   };
+}
+
+export function retainQueuedPdf(entry: DelayedEmailEntry, readyAt: number) {
+  const reservation = entry.params.invoicePdfReservation;
+  if (!reservation || reservation.tenant !== entry.tenantId) return Promise.resolve(false);
   return withPdfJournal(entry.tenantId, async (knex) => {
     const updated = await pdfAttempts(knex, entry.tenantId).where({ attempt_id: reservation.attemptId })
       .where((claim) => claim.where('state', 'queued').orWhere({ state: 'dispatching', immediate: true }))
       .update({
-        state: 'queued', immediate: false, queued_entry: queuedEntry,
+        state: 'queued', immediate: false, queued_entry: queuedPdfEnvelope(entry),
         next_recovery_at: new Date(readyAt + RECOVERY_LEASE_MS),
         lease_until: new Date(readyAt + RECOVERY_LEASE_MS),
       }).returning('attempt_id');
     return updated.length > 0;
   });
+}
+
+export async function adoptLegacyQueuedPdf(entry: DelayedEmailEntry) {
+  const reservation = entry.params.invoicePdfReservation;
+  if (!reservation || reservation.tenant !== entry.tenantId) throw new Error('Invalid legacy PDF queue entry');
+  const { tenant, attemptId, operationId, job } = reservation;
+  await withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
+    const next = nextPdfRecovery();
+    const [created] = await pdfAttempts(trx, tenant).insert({
+      tenant, attempt_id: attemptId, operation_id: operationId ?? null, generation_key: reservation.generationKey,
+      reservation, state: 'queued', immediate: false, queued_entry: queuedPdfEnvelope(entry),
+      jobs: job ? { [job.id]: job } : {}, lease_until: next, next_recovery_at: next,
+    }).onConflict(['tenant', 'attempt_id']).ignore().returning('attempt_id');
+    if (created && job && job.operationId !== operationId && job.operationId) {
+      await tenantDb(trx, tenant).table('pdf_delivery_job_operations')
+        .insert({ tenant, operation_id: job.operationId, attempt_id: attemptId });
+    }
+  }));
 }
 
 export function queuePdfAttempt(reservation: PdfDeliveryIdentity) {
@@ -156,26 +182,21 @@ export function queuePdfAttempt(reservation: PdfDeliveryIdentity) {
 
 export async function beginDelayedPdfAttempt(
   reservation: PdfDeliveryIdentity,
-  claimDispatch: (reclaimQueued: boolean) => Promise<boolean>,
+  claimDispatch: () => Promise<boolean>,
 ) {
   const { tenant, attemptId } = reservation;
-  const existing = await withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
+  return withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
     const table = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
     const attempt = await table.clone().forUpdate().first('state');
-    if (!attempt) return undefined;
     // Recovery takes the same row lock before repairing Redis. A queued row
     // proves transport could not start even if a Redis claim survived rollback.
-    if (attempt.state !== 'queued' || !await claimDispatch(true)) return false;
+    if (attempt?.state !== 'queued' || !await claimDispatch()) return false;
     const next = nextPdfRecovery();
     await table.update({
       state: 'dispatching', immediate: false, queued_entry: null, lease_until: next, next_recovery_at: next,
     });
     return true;
   }));
-  if (existing !== undefined) return existing;
-  // Adopt a queued message from before the migration before invoking transport.
-  const operation = 'invoiceId' in reservation ? reservation.operationId : undefined;
-  return await claimDispatch(false) && !await beginPdfAttempt(reservation, operation, false, false);
 }
 
 export async function duePdfAttempts() {
@@ -187,10 +208,16 @@ export async function duePdfAttempts() {
 
 export async function claimPdfRecovery(attempt: PdfDeliveryAttempt) {
   return withPdfJournal(attempt.tenant, async (knex) => {
-    const recovered = await pdfAttempts(knex, attempt.tenant)
+    const recovery = pdfAttempts(knex, attempt.tenant)
       .where({ attempt_id: attempt.attempt_id, state: attempt.state })
-      .where('next_recovery_at', '<=', new Date())
-      .update({ next_recovery_at: nextPdfRecovery() }).returning('attempt_id');
+      .where('next_recovery_at', '<=', new Date());
+    // This transition fences off a concurrent sender before releasing its pin.
+    const expiredPreparation = attempt.state === 'prepared';
+    if (expiredPreparation) recovery.where('lease_until', '<=', new Date());
+    const recovered = await recovery.update({
+      next_recovery_at: nextPdfRecovery(),
+      ...(expiredPreparation ? { state: 'refusing', cleanup_only: true, failure_reason: 'preflight', lease_until: null } : {}),
+    }).returning('attempt_id');
     return recovered.length > 0;
   });
 }

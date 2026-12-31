@@ -1,4 +1,4 @@
-import { clearSettledPdfClaims, withPdfJournal, pdfAttempts } from './pdfDeliveryJournal';
+import { clearSettledPdfClaims, withPdfJournal, pdfAttempts, recordPreparedPdfAttempt } from './pdfDeliveryJournal';
 import { DelayedEmailQueue } from '@alga-psa/email';
 import { createHash, randomUUID } from 'node:crypto';
 import { StorageService } from '@alga-psa/storage/StorageService';
@@ -378,6 +378,7 @@ async function preparePdfAttachment<Source extends PdfAttachmentSource>(
       if (reserved !== 1) {
         throw new GeneratedPdfIntegrityError(undefined, 'The filed PDF changed before delivery. Try again.');
       }
+      await recordPreparedPdfAttempt(trx, { ...identity, attemptId });
     });
   });
   return { identity, attemptId, buffer, release: () => releasePdfAttempt(identity, attemptId) };
@@ -408,6 +409,7 @@ export async function releasePdfAttempt(identity: PdfAttachmentIdentity, attempt
           .orWhere({ generation_key: null, is_client_visible: true }))
         .whereRaw('?::uuid = ANY(invoice_delivery_attempts)', [attemptId])
         .update({ invoice_delivery_attempts: trx.raw('array_remove(invoice_delivery_attempts, ?::uuid)', [attemptId]) });
+      await pdfAttempts(trx, identity.tenant).where({ attempt_id: attemptId, state: 'prepared' }).delete();
     });
   });
 }

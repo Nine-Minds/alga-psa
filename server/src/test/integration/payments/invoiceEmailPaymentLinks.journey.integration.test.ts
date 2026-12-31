@@ -227,15 +227,17 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (original) => (
     generateAndStore: vi.fn(async () => filedJourneyPdf()),
   })),
   PDFGenerationService: class {},
-  prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
-    buffer: await (await original<typeof import('@alga-psa/billing/services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored),
-    identity: {
+  prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => {
+    const buffer = await (await original<typeof import('@alga-psa/billing/services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored);
+    const identity = {
       tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id,
       sha256: stored.generation_sha256, generationKey: `invoice:${tenant}:${invoiceId}`,
-    },
-    attemptId: uuidv4(),
-    release: async () => {},
-  }),
+    };
+    const attemptId = uuidv4();
+    const { recordPreparedPdfAttempt } = await import('@alga-psa/billing/services/pdfDeliveryJournal');
+    await db.transaction((trx) => recordPreparedPdfAttempt(trx, { ...identity, attemptId }));
+    return { buffer, identity, attemptId, release: async () => {} };
+  },
   publishInvoicePdfAttachment: vi.fn(async () => {}),
   publishPdfAttachment: vi.fn(async () => {}),
   releasePdfAttempt: vi.fn(async () => {}),

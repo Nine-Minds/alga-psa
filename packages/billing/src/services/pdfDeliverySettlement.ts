@@ -4,14 +4,14 @@ import {
   DelayedEmailQueue, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult, type PdfDeliveryRecovery,
 } from '@alga-psa/email';
 import {
-  GeneratedPdfIntegrityError, isDefinitivelyUnsent, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
+  GeneratedPdfIntegrityError, isDefinitivelyUnsent, isInvoicePdfAttemptPending, PendingPdfDeliveryError, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
 } from './pdfGenerationService';
 import { recordInvoiceDeliverySettlement } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { createKnexAlgaPaySyncStore } from './algapay/syncStore';
 import { finalizeLocalInvoiceDeliveryOutcome, settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
 
 import {
-  beginPdfAttempt, claimPdfRecovery, clearSettledPdfClaim, clearSettledPdfClaims, duePdfAttempts, getPdfAttempt, getPdfOperation, nextPdfRecovery,
+  adoptLegacyQueuedPdf, beginPdfAttempt, claimPdfRecovery, clearSettledPdfClaim, clearSettledPdfClaims, duePdfAttempts, getPdfAttempt, getPdfOperation, nextPdfRecovery,
   pdfAttempts, queuePdfAttempt, retainPdfOutcome, retainQueuedPdf, terminalPdfAttempt,
   withPdfJournal, type PdfDeliveryAttempt, type PdfDeliveryJob,
 } from './pdfDeliveryJournal';
@@ -205,6 +205,14 @@ export async function observePreparedPdfDelivery(
 
 export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
   recordQueued: retainQueuedPdf,
+  async adoptQueued(entry) {
+    const reservation = entry.params.invoicePdfReservation;
+    if (reservation?.tenant === entry.tenantId &&
+        !await getPdfAttempt(reservation.tenant, reservation.attemptId) &&
+        await isInvoicePdfAttemptPending(reservation, reservation.attemptId)) {
+      await adoptLegacyQueuedPdf(entry);
+    }
+  },
   async reconcile(queue) {
     for (const attempt of await duePdfAttempts()) {
       try {
@@ -229,7 +237,7 @@ export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
               });
             }
           }));
-        } else if (attempt.state === 'accepting' || attempt.state === 'refusing') {
+        } else if (attempt.state === 'prepared' || attempt.state === 'accepting' || attempt.state === 'refusing') {
           await settlePdfDelivery(attempt.reservation, attempt.receipt ?? 'failed', attempt.immediate,
             attempt.failure_reason === 'preflight');
           const settled = await getPdfAttempt(attempt.tenant, attempt.attempt_id);

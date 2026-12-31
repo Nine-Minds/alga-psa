@@ -62,6 +62,7 @@ export async function sendDelayedEmail(
     return;
   }
   if (!await isInvoicePdfAttemptPending(identity, attemptId)) return;
+  if (!attempt) throw new Error('Queued PDF delivery has no journal attempt');
 
   const buffer: unknown = params.attachments?.[0]?.content;
 
@@ -120,7 +121,7 @@ export async function sendDelayedEmail(
     try {
       result = await send(async () => {
         providerStarted = await beginDelayedPdfAttempt(reservation,
-          (reclaimQueued) => dispatch?.beginDispatch(reclaimQueued) ?? Promise.resolve(true));
+          () => dispatch?.beginDispatch(true) ?? Promise.resolve(true));
         return providerStarted;
       }, observe);
     } catch (error) {

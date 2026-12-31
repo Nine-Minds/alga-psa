@@ -70,6 +70,7 @@ const deliveryMigration = require('../../../server/migrations/20261230190000_res
 const deliveryAttemptsMigration = require('../../../server/migrations/20261230234000_track_invoice_pdf_delivery_attempts.cjs');
 const issuedMigration = require('../../../server/migrations/20261231035500_track_issued_invoice_pdf_and_delivery_audit.cjs');
 const attemptJournalMigration = require('../../../server/migrations/20261231100000_create_pdf_delivery_attempts.cjs');
+const preparedAttemptMigration = require('../../../server/migrations/20261231102000_allow_prepared_pdf_delivery_attempts.cjs');
 const indexName = 'documents_tenant_generation_key_unique';
 const legacy = {
   tenant: TENANT,
@@ -544,6 +545,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await deliveryAttemptsMigration.up(db);
     await issuedMigration.up(db);
     await attemptJournalMigration.up(db);
+    await db.transaction(preparedAttemptMigration.up);
   });
 
   it('replays and rolls back issued identity and audit deduplication on tenant-scoped tables', async () => {
@@ -602,6 +604,22 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       expect(await db.schema.hasTable('pdf_delivery_job_operations')).toBe(false);
     } finally {
       await attemptJournalMigration.up(db);
+      await db.transaction(preparedAttemptMigration.up);
+    }
+  });
+
+  it('rolls back prepared PDF attempts into recoverable refusals', async () => {
+    const attemptId = randomUUID();
+    const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: attemptId });
+    const row = { tenant: TENANT, attempt_id: attemptId, generation_key: 'migration-fixture', reservation: '{}', state: 'prepared' };
+    await db.transaction(preparedAttemptMigration.up);
+    await attempt().insert(row);
+    try {
+      await db.transaction(preparedAttemptMigration.down);
+      expect(await attempt().first()).toMatchObject({ state: 'refusing', cleanup_only: true, failure_reason: 'preflight' });
+      await expect(attempt().insert({ ...row, attempt_id: randomUUID() })).rejects.toMatchObject({ code: '23514' });
+    } finally {
+      await db.transaction(preparedAttemptMigration.up);
     }
   });
 
@@ -922,12 +940,78 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     return render;
   }
 
-  it.runIf(Boolean(redisUrl)).each(['dispatch write', 'enqueue acknowledgement'] as const)(
+  it.runIf(Boolean(redisUrl))('releases an expired preparation after the database fails before dispatch', async () => {
+    const fixture = await invoiceDeliveryFixture('EXPIRED-PREPARATION');
+    let total = 10000;
+    mockInvoiceDeliveryRender(() => `Total ${total}`);
+    const connection = vi.spyOn(databaseAccess, 'createTenantKnex');
+    const originalPrepare = pdfGeneration.prepareInvoicePdfAttachment;
+    const prepare = vi.spyOn(pdfGeneration, 'prepareInvoicePdfAttachment');
+    let prepared!: Awaited<ReturnType<typeof originalPrepare>>;
+    prepare.mockImplementationOnce(async (...args) => {
+      prepared = await originalPrepare(...args);
+      connection.mockRejectedValue(new Error('Database unavailable after preparation commits'));
+      return prepared;
+    });
+    try {
+      await expect(fixture.deliver('immediate')).resolves.toMatchObject({ failureCount: 1 });
+    } finally {
+      prepare.mockRestore();
+      connection.mockRestore();
+    }
+
+    const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: prepared.attemptId });
+    expect(await attempt().first()).toMatchObject({
+      state: 'prepared', reservation: { ...prepared.identity, attemptId: prepared.attemptId },
+      next_recovery_at: expect.any(Date), lease_until: expect.any(Date),
+    });
+    expect(await fixture.doc()).toMatchObject({ invoice_delivery_attempts: [prepared.attemptId], is_client_visible: false });
+    const worker = await freshDeliveryWorker();
+    expect(await worker.processReady()).toBe(0);
+    expect(await attempt().first()).toMatchObject({ state: 'prepared' });
+
+    await attempt().update({ lease_until: new Date(0), next_recovery_at: new Date(0) });
+    for (let sweep = 0; sweep < 3; sweep++) {
+      expect(await (await freshDeliveryWorker()).processReady()).toBe(0);
+    }
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(await attempt().first()).toMatchObject({
+      state: 'refused', cleanup_only: true, failure_reason: 'preflight', next_recovery_at: null,
+    });
+    expect(await fixture.doc()).toMatchObject({ invoice_delivery_attempts: [], is_client_visible: false });
+    total = 20000;
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
+    expect(await pdfText(sendEmail.mock.calls[0][0].attachments[0].content)).toContain('Total 20000');
+    expect(sendEmail).toHaveBeenCalledOnce();
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl))('rolls back the PDF pin if its prepared journal write fails', async () => {
+    const fixture = await invoiceDeliveryFixture('ATOMIC-PREPARATION');
+    mockInvoiceDeliveryRender(() => 'Atomic PDF preparation');
+    const constraint = 'fixture_fail_prepared_journal';
+    await db.raw("ALTER TABLE pdf_delivery_attempts ADD CONSTRAINT ?? CHECK (state <> 'prepared') NOT VALID", [constraint]);
+    try {
+      await expect(fixture.deliver('immediate')).resolves.toMatchObject({ failureCount: 1 });
+    } finally {
+      await db.raw('ALTER TABLE pdf_delivery_attempts DROP CONSTRAINT ??', [constraint]);
+    }
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(await fixture.doc()).toMatchObject({ invoice_delivery_attempts: null, is_client_visible: false });
+    expect(await db('pdf_delivery_attempts').where({ tenant: TENANT })).toEqual([]);
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(fixture.deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
+    expect(sendEmail).toHaveBeenCalledOnce();
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl)).each([
+    'dispatch write', 'enqueue acknowledgement', 'legacy adoption', 'legacy dispatch write',
+  ] as const)(
     'recovers the same queued PDF after a failed %s without duplicating delivery',
     async (fault) => {
       const fixture = await invoiceDeliveryFixture(`RECOVER-QUEUED-${fault.toUpperCase().replaceAll(' ', '-')}`);
       mockInvoiceDeliveryRender(() => 'Reserved queued PDF');
-      const worker = await freshDeliveryWorker();
+      const worker = await freshDeliveryWorker(fault === 'legacy adoption' ? 1 : undefined);
       const provider = vi.fn();
       let reservedParams!: BaseEmailParams;
       sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
@@ -951,18 +1035,33 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       const identity = reservedParams.invoicePdfReservation!;
       const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: identity.attemptId });
       const dispatchKey = `alga-psa:email-ratelimit:dispatch:${identity.generationKey}`;
+      const { queued_entry: entry } = await attempt().first();
       expect(await attempt().first()).toMatchObject({ state: 'queued' });
-      if (fault === 'dispatch write') {
+      if (fault.startsWith('legacy')) await attempt().delete();
+      if (fault !== 'enqueue acknowledgement') {
         const constraint = 'fixture_fail_queued_dispatch';
-        await db.raw("ALTER TABLE pdf_delivery_attempts ADD CONSTRAINT ?? CHECK (state <> 'dispatching') NOT VALID", [constraint]);
+        const unavailableState = fault === 'legacy adoption' ? 'queued' : 'dispatching';
+        await db.raw(`ALTER TABLE pdf_delivery_attempts ADD CONSTRAINT ?? CHECK (state <> '${unavailableState}') NOT VALID`, [constraint]);
         try {
           expect(await worker.processReady()).toBe(0);
-          expect(await attempt().first()).toMatchObject({ state: 'queued' });
+          if (fault === 'legacy adoption') {
+            expect(await attempt().first()).toBeUndefined();
+            expect(await redis.get(dispatchKey)).toBeNull();
+            expect(await redis.zScore('alga-psa:email-ratelimit:queue', entry.id)).not.toBeNull();
+            expect(JSON.parse((await redis.get(`alga-psa:email-ratelimit:data:${entry.id}`))!))
+              .toMatchObject({ retryCount: 0, params: { invoicePdfReservation: identity } });
+          } else {
+            expect(await attempt().first()).toMatchObject({
+              state: 'queued', queued_entry: { id: entry.id, params: { invoicePdfReservation: identity } },
+            });
+          }
         } finally {
           await db.raw('ALTER TABLE pdf_delivery_attempts DROP CONSTRAINT ??', [constraint]);
         }
       }
-      expect(await redis.get(dispatchKey)).toMatch(new RegExp(`\\|${identity.attemptId}$`));
+      if (fault !== 'legacy adoption') {
+        expect(await redis.get(dispatchKey)).toMatch(new RegExp(`\\|${identity.attemptId}$`));
+      }
       expect(provider).not.toHaveBeenCalled();
       if (fault === 'enqueue acknowledgement') {
         // A ready retry can run before the journal's next recovery sweep.
