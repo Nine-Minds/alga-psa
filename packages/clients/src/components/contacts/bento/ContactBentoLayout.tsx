@@ -1150,7 +1150,6 @@ export function ContactBentoLayout({
         isOpen={isPortalOpen}
         onClose={() => setIsPortalOpen(false)}
         title={t('contactBento.portal.title', { defaultValue: 'Portal access' })}
-        className="max-w-3xl"
       >
         <DialogContent>
           <ContactPortalTab

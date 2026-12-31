@@ -463,7 +463,6 @@ const BulkPortalInvitationDialog: React.FC<BulkPortalInvitationDialogProps> = ({
       title={target.mode === 'invitationState'
         ? t('bulkPortalInvitation.resendTitle', { defaultValue: 'Resend client portal invitations' })
         : t('bulkPortalInvitation.title', { defaultValue: 'Invite contacts to the client portal' })}
-      className="max-w-xl"
     >
       <DialogContent>{body()}</DialogContent>
       <DialogFooter>

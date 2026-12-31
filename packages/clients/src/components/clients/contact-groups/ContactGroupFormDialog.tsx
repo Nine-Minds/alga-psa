@@ -1,11 +1,13 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -120,20 +122,29 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
       isOpen
       onClose={onClose}
       title={group ? t('clientDetails.contactGroups.editTitle') : t('clientDetails.contactGroups.createTitle')}
+      footer={
+        <FormActions
+          id="contact-group-form-dialog"
+          form="contact-group-form-dialog-form"
+          mode={group ? 'edit' : 'create'}
+          cancelId="client-contact-groups-form-cancel-button"
+          saveId="client-contact-groups-form-save-button"
+          onCancel={onClose}
+          isSaving={isSaving}
+        />
+      }
     >
       <DialogContent className="space-y-field">
-        <div className="space-y-label">
-          <Label htmlFor="client-contact-groups-name-input">{t('clientDetails.contactGroups.nameLabel')}</Label>
+        <Form id="contact-group-form-dialog-form" onSubmit={() => void handleSave()}>
+        <FormField label={t('clientDetails.contactGroups.nameLabel')} required error={String((name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
           <Input
             id="client-contact-groups-name-input"
             value={name}
             onChange={(event) => setName(event.target.value)}
             disabled={isSaving}
-            required
           />
-        </div>
-        <div className="space-y-label">
-          <Label htmlFor="client-contact-groups-description-input">{t('clientDetails.contactGroups.descriptionLabel')}</Label>
+        </FormField>
+        <FormField label={t('clientDetails.contactGroups.descriptionLabel')}>
           <TextArea
             id="client-contact-groups-description-input"
             value={description}
@@ -142,19 +153,20 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
             rows={2}
             disabled={isSaving}
           />
-        </div>
+        </FormField>
 
         <section id="client-contact-groups-portal-section" className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-field">
           <h4 className="text-sm font-semibold">{t('clientDetails.contactGroups.portalSection')}</h4>
           <div className="space-y-fact">
-            <Switch
+            <FormField layout="inline" label={t('clientDetails.contactGroups.limitPortalLabel')}>
+              <Switch
               id="client-contact-groups-limit-portal-switch"
-              label={t('clientDetails.contactGroups.limitPortalLabel')}
               aria-label={t('clientDetails.contactGroups.limitPortalLabel')}
               checked={limitsPortal}
               onCheckedChange={setLimitsPortal}
               disabled={isSaving}
             />
+            </FormField>
             <p className="text-sm text-muted-foreground">{t('clientDetails.contactGroups.limitPortalHelp')}</p>
           </div>
 
@@ -171,14 +183,14 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
                 {selectableBoards.length > 0 ? (
                   <div className="space-y-fact rounded-lg border p-tile max-h-56 overflow-y-auto">
                     {selectableBoards.map((board) => (
-                      <Checkbox
-                        key={board.board_id}
+                      <FormField key={board.board_id} layout="inline" label={board.board_name}>
+                        <Checkbox
                         id={`client-contact-groups-board-${board.board_id}`}
-                        label={board.board_name}
                         checked={boardIds.includes(board.board_id)}
                         onChange={() => toggleBoard(board.board_id)}
                         disabled={isSaving}
                       />
+                      </FormField>
                     ))}
                   </div>
                 ) : (
@@ -243,14 +255,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
           </div>
         </section>
 
-        <DialogFooter>
-          <Button id="client-contact-groups-form-cancel-button" variant="outline" onClick={onClose} disabled={isSaving}>
-            {t('common.actions.cancel')}
-          </Button>
-          <Button id="client-contact-groups-form-save-button" onClick={() => void handleSave()} disabled={isSaving || !name.trim()}>
-            {group ? t('clientDetails.contactGroups.save') : t('clientDetails.contactGroups.create')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

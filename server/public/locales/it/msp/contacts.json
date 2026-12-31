@@ -475,7 +475,7 @@
     "title": "Aggiungi nuovo contatto",
     "description": "Modulo rapido per creare un contatto con campi cliente, ruolo, telefono e tag",
     "dialog": {
-      "title": "Aggiungi nuovo contatto"
+      "title": "Nuovo contatto"
     },
     "errorFallback": {
       "title": "Qualcosa è andato storto:",
@@ -485,7 +485,7 @@
       "submit": "Aggiungi contatto"
     },
     "fields": {
-      "fullName": "Nome completo *",
+      "fullName": "Nome completo",
       "email": "E-mail *",
       "clientOptional": "Cliente (facoltativo)",
       "role": "Ruolo",

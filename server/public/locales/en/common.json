@@ -220,6 +220,16 @@
       "enterSharedNote": "Enter a shared note.",
       "selectPriority": "Select a priority.",
       "selectStatus": "Select a status."
+    },
+    "sections": {
+      "details": "Details",
+      "detailsHelp": "Enter the name and basic information.",
+      "locationHelp": "Enter the address and local contact details.",
+      "contactHelp": "Choose how to reach this person.",
+      "additional": "Additional details",
+      "additionalHelp": "Add context for your team.",
+      "dates": "Dates",
+      "datesHelp": "Set when the assignment starts and ends."
     }
   },
   "pickers": {

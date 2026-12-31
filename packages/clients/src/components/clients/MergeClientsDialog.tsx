@@ -1001,7 +1001,6 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       onClose={onClose}
       id="merge-clients-dialog"
       title={t('mergeClients.title', { defaultValue: 'Merge a client into this one' })}
-      className="max-w-2xl"
     >
       <DialogContent>{body()}</DialogContent>
       <DialogFooter>

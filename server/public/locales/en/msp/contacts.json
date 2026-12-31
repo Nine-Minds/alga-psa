@@ -475,7 +475,7 @@
     "title": "Add new contact",
     "description": "Quick-add form for creating a contact with client, role, phone, and tag fields",
     "dialog": {
-      "title": "Add new contact"
+      "title": "New contact"
     },
     "errorFallback": {
       "title": "Something went wrong:",
@@ -485,7 +485,7 @@
       "submit": "Add contact"
     },
     "fields": {
-      "fullName": "Full name *",
+      "fullName": "Full name",
       "email": "Email *",
       "clientOptional": "Client (optional)",
       "role": "Role",

@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ContactEmailAddressInput,
@@ -659,10 +660,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
       </div>
 
       <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
-        <div className="space-y-label">
-          <Label htmlFor={`${id}-email-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
-          </Label>
+        <FormField label={t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}>
           <Input
             id={`${id}-email-${index}`}
             type="email"
@@ -672,12 +670,10 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             placeholder={t('contactEmailAddressesEditor.fields.emailPlaceholder', { defaultValue: 'name@example.com' })}
             disabled={disabled}
           />
-        </div>
+        </FormField>
         <div className="space-y-label">
-          <Label htmlFor={`${id}-type-${index}`} className="block text-gray-700">
-            {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
-          </Label>
-          <CustomSelect
+          <FormField label={t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}>
+            <CustomSelect
             id={`${id}-type-${index}`}
             value={typeValue}
             onValueChange={(nextValue) => {
@@ -695,11 +691,9 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             disabled={disabled}
             className="rounded-md"
           />
+          </FormField>
           {typeValue === 'custom' && (
-            <div className="space-y-label">
-              <Label htmlFor={`${id}-custom-type-${index}`} className="block text-[rgb(var(--color-text-700))]">
-                {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
-              </Label>
+            <FormField label={t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}>
               <SearchableSelect
                 id={`${id}-custom-type-${index}`}
                 value={row.custom_type ?? ''}
@@ -714,7 +708,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                 className="rounded-md"
                 dropdownMode="overlay"
               />
-            </div>
+            </FormField>
           )}
         </div>
       </div>
@@ -1139,10 +1133,8 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
 
         <div className="mt-head grid gap-field xl:grid-cols-[minmax(0,1.6fr)_minmax(240px,0.9fr)] xl:items-start">
           <div className="space-y-label">
-            <Label htmlFor={primaryEmailDomId} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}
-            </Label>
-            <Input
+            <FormField label={t('contactEmailAddressesEditor.fields.emailAddress', { defaultValue: 'Email address' })}>
+              <Input
               id={primaryEmailDomId}
               type="email"
               value={primaryEmail}
@@ -1150,25 +1142,25 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               placeholder={t('contactEmailAddressesEditor.fields.emailPlaceholder', { defaultValue: 'name@example.com' })}
               disabled={disabled}
             />
+            </FormField>
             {offersKeepOldPrimaryEmail && (
-              <Checkbox
+              <FormField layout="inline" label={t('contactEmailAddressesEditor.primary.keepOldEmail', {
+                  email: (savedPrimaryEmail ?? '').trim(),
+                  defaultValue: `Keep ${(savedPrimaryEmail ?? '').trim()} as an additional email`,
+                })}>
+                <Checkbox
                 id={`${id}-keep-old-primary-email`}
                 containerClassName="pt-1"
                 checked={keepOldPrimaryEmail}
                 onChange={(event) => handleKeepOldPrimaryEmailChange(event.target.checked)}
                 disabled={disabled}
-                label={t('contactEmailAddressesEditor.primary.keepOldEmail', {
-                  email: (savedPrimaryEmail ?? '').trim(),
-                  defaultValue: `Keep ${(savedPrimaryEmail ?? '').trim()} as an additional email`,
-                })}
               />
+              </FormField>
             )}
           </div>
           <div className="space-y-label">
-            <Label htmlFor={`${id}-primary-type`} className="block text-gray-700">
-              {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
-            </Label>
-            <CustomSelect
+            <FormField label={t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}>
+              <CustomSelect
               id={`${id}-primary-type`}
               value={primaryTypeValue}
               onValueChange={handlePrimaryTypeChange}
@@ -1176,11 +1168,9 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               disabled={disabled}
               className="rounded-md"
             />
+            </FormField>
             {primaryTypeValue === 'custom' && (
-              <div className="space-y-label">
-                <Label htmlFor={`${id}-primary-custom-type`} className="block text-[rgb(var(--color-text-700))]">
-                  {t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}
-                </Label>
+              <FormField label={t('contactEmailAddressesEditor.fields.customEmailLabel', { defaultValue: 'Custom email label' })}>
                 <SearchableSelect
                   id={`${id}-primary-custom-type`}
                   value={primaryCustomType ?? ''}
@@ -1195,7 +1185,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
                   className="rounded-md"
                   dropdownMode="overlay"
                 />
-              </div>
+              </FormField>
             )}
           </div>
         </div>

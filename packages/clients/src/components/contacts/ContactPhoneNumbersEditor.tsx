@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ContactPhoneCanonicalType,
@@ -494,13 +495,8 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
           <FieldWarnings warnings={phoneWarnings} />
         </div>
         <div className="space-y-label">
-          <Label
-            htmlFor={`${id}-type-${index}`}
-            className="block text-gray-700"
-          >
-            {t('contactPhoneNumbersEditor.fields.phoneType', { defaultValue: 'Phone type' })}
-          </Label>
-          <CustomSelect
+          <FormField label={t('contactPhoneNumbersEditor.fields.phoneType', { defaultValue: 'Phone type' })}>
+            <CustomSelect
             id={`${id}-type-${index}`}
             value={typeValue}
             onValueChange={(value) => {
@@ -518,16 +514,11 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
             disabled={disabled}
             className="rounded-md"
           />
+          </FormField>
           {typeValue === 'custom' && (
-            <div className="space-y-label">
-              <Label
-                htmlFor={`${id}-custom-type-${index}`}
-                className="block text-[rgb(var(--color-text-700))]"
-              >
-                {t('contactPhoneNumbersEditor.fields.customPhoneType', {
+            <FormField label={t('contactPhoneNumbersEditor.fields.customPhoneType', {
                   defaultValue: 'Custom phone type',
-                })}
-              </Label>
+                })}>
               <SearchableSelect
                 id={`${id}-custom-type-${index}`}
                 value={row.custom_type ?? ''}
@@ -555,7 +546,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 dropdownMode="overlay"
                 data-automation-id={`${id}-custom-type-${index}`}
               />
-            </div>
+            </FormField>
           )}
         </div>
       </div>

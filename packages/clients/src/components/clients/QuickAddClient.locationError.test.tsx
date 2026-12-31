@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type ChildrenProps = { children?: React.ReactNode };
 type ButtonProps = ChildrenProps & {
+  form?: string;
   id?: string;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
   type?: 'button' | 'submit' | 'reset';
@@ -74,8 +75,8 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogTrigger: ({ children }: ChildrenProps) => <>{children}</>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ id, children, onClick, type, disabled }: ButtonProps) => (
-    <button id={id} onClick={onClick} type={type} disabled={disabled}>{children}</button>
+  Button: ({ id, children, onClick, type, form, disabled }: ButtonProps) => (
+    <button id={id} onClick={onClick} type={type} form={form} disabled={disabled}>{children}</button>
   ),
 }));
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -125,7 +126,6 @@ async function submitWithLocation() {
   await waitFor(() => expect(mocks.getAllCountries).toHaveBeenCalled());
 
   fireEvent.change(container.querySelector('#client-name')!, { target: { value: 'Acme Inc' } });
-  fireEvent.click(container.querySelector('#toggle-location-section')!);
   fireEvent.change(container.querySelector('#address-line-1')!, { target: { value: '123 Main Street' } });
   fireEvent.click(container.querySelector('#create-client-btn')!);
 

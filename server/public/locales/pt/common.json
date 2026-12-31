@@ -221,6 +221,16 @@
       "enterSharedNote": "Insira uma nota compartilhada.",
       "selectPriority": "Selecione uma prioridade.",
       "selectStatus": "Selecione um status."
+    },
+    "sections": {
+      "details": "Detalhes",
+      "detailsHelp": "Insira o nome e as informações básicas.",
+      "locationHelp": "Insira o endereço e os dados de contato locais.",
+      "contactHelp": "Escolha como entrar em contato com esta pessoa.",
+      "additional": "Dados adicionais",
+      "additionalHelp": "Adicione contexto para sua equipe.",
+      "dates": "Datas",
+      "datesHelp": "Defina quando a atribuição começa e termina."
     }
   },
   "pickers": {

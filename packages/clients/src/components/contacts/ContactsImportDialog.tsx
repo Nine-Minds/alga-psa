@@ -482,11 +482,10 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
 
   return (
     <>
-      <Dialog
+      <Dialog width="sections"
         isOpen={isOpen}
         onClose={handleClose}
         title={t('contactsImportDialog.title', { defaultValue: 'Import contacts' })}
-        className="max-w-5xl"
         footer={run.shown
           ? <RecordsImportFooter idPrefix="contacts" run={run} onClose={handleClose} />
           : step !== 'upload' ? footer : undefined}
@@ -554,7 +553,6 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                   accept=".csv"
                   onChange={handleFileUpload}
                   disabled={!run.ready}
-                  className="mt-label"
                 />
               </div>
               <div className="mt-block">

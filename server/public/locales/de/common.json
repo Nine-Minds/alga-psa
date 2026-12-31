@@ -1617,6 +1617,16 @@
       "enterSharedNote": "Geben Sie eine geteilte Notiz ein.",
       "selectPriority": "Wählen Sie eine Priorität aus.",
       "selectStatus": "Wählen Sie einen Status aus."
+    },
+    "sections": {
+      "details": "Details",
+      "detailsHelp": "Geben Sie den Namen und die grundlegenden Angaben ein.",
+      "locationHelp": "Geben Sie die Adresse und die Kontaktdaten vor Ort ein.",
+      "contactHelp": "Legen Sie fest, wie diese Person erreichbar ist.",
+      "additional": "Weitere Angaben",
+      "additionalHelp": "Ergänzen Sie Hinweise für Ihr Team.",
+      "dates": "Termine",
+      "datesHelp": "Legen Sie Beginn und Ende der Zuweisung fest."
     }
   },
   "pickers": {

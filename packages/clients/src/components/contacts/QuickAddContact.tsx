@@ -1,5 +1,9 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { X } from 'lucide-react';
@@ -591,12 +595,14 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id="quick-add-contact-cancel"
-        type="button"
-        variant="outline"
-        onClick={(e) => {
+    <FormActions
+      id="quick-add-contact"
+      form="quick-add-contact-form"
+      mode="create"
+      cancelId="quick-add-contact-cancel"
+      saveId="quick-add-contact-submit"
+      isSaving={isSubmitting}
+      onCancel={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setHasAttemptedSubmit(false);
@@ -604,43 +610,19 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           setFieldErrors({});
           onClose();
         }}
-      >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="quick-add-contact-submit"
-        type="button"
-        onClick={handleSubmit}
-        disabled={false}
-        className={!fullName.trim() || !emailState.email.trim() || Object.values(fieldErrors).some(error => error) ? 'opacity-50' : ''}
-      >
-        {t('quickAddContact.actions.submit', { defaultValue: 'Add contact' })}
-      </Button>
-    </div>
+    />
   );
 
   return (
     <>
-    <Dialog
+    <Dialog width="sections"
       id="quick-add-contact-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      title={t('quickAddContact.dialog.title', { defaultValue: 'Add new contact' })}
+      title={t('quickAddContact.dialog.title', { defaultValue: 'New contact' })}
       footer={footer}
     >
       <DialogContent>
-        {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>
-              {t('quickAddContact.validation.alertIntro', { defaultValue: 'Please fix the following errors:' })}
-              <ul className="list-disc pl-5 mt-1 text-sm">
-                {validationErrors.map((err, index) => (
-                  <li key={index}>{err}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
         {existingContact && (
           <Alert id="quick-add-contact-existing-offer" className="mb-block">
             <AlertDescription>
@@ -658,7 +640,6 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-head"
                 onClick={() => {
                   onContactAdded(existingContact);
                   onClose();
@@ -679,9 +660,9 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               <X className="h-5 w-5" />
             </button>
             <AlertDescription>
-              <h4 className="font-semibold mb-head">
+              <p className="font-semibold mb-head">
                 {t('quickAddContact.errors.createContactHeading', { defaultValue: 'Error creating contact:' })}
-              </h4>
+              </p>
               <div className="text-sm">
                 {error.split('\n').map((line, index) => {
                   const { code, detail } = parseContactActionError(line);
@@ -700,16 +681,11 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
             </AlertDescription>
           </Alert>
         )}
-        <form onSubmit={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}>
-          <div className="space-y-field">
+        <Form id="quick-add-contact-form" onSubmit={handleSubmit} error={hasAttemptedSubmit && validationErrors.join(' ')}>
+          <FormSection title={t('common:form.sections.details')} description={t('common:form.sections.contactHelp')}>
             <div>
-              <Label htmlFor="fullName">
-                {t('quickAddContact.fields.fullName', { defaultValue: 'Full name *' })}
-              </Label>
-              <Input
+              <FormField label={t('quickAddContact.fields.fullName', { defaultValue: 'Full name' })} required error={fullName.trim() ? fieldErrors.contact_name : t('quickAddContact.validation.fullNameRequired')} warnings={fieldWarnings.contact_name ?? []}>
+                <Input
                 id="quick-add-contact-name"
                 value={fullName}
                 onChange={(e) => {
@@ -721,13 +697,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 onBlur={() => {
                   validateField('contact_name', fullName, false);
                 }}
-                required
-                className={fieldErrors.contact_name ? 'border-red-500' : ''}
               />
-              {fieldErrors.contact_name && (
-                <p className="text-sm text-red-600 mt-help">{fieldErrors.contact_name}</p>
-              )}
-              <FieldWarnings warnings={fieldWarnings.contact_name ?? []} />
+              </FormField>
             </div>
             <div>
               <ContactEmailAddressesEditor
@@ -773,25 +744,18 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
             <div>
               {fixedClient ? (
                 <>
-                  <Label htmlFor="quick-add-contact-client-fixed">
-                    {t('quickAddContact.fields.client', { defaultValue: 'Client *' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddContact.fields.client', { defaultValue: 'Client' })} required error={fieldErrors.client}>
+                    <Input
                     id="quick-add-contact-client-fixed"
                     value={fixedClient.client_name}
                     readOnly
-                    required
                   />
-                  {fieldErrors.client && (
-                    <p className="text-sm text-destructive mt-help">{fieldErrors.client}</p>
-                  )}
+                  </FormField>
                 </>
               ) : (
                 <>
-                  <Label>
-                    {t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (optional)' })}
-                  </Label>
-                  <ClientPicker
+                  <FormField label={t('quickAddContact.fields.clientOptional', { defaultValue: 'Client (optional)' })}>
+                    <ClientPicker
                     id="quick-add-contact-client"
                     searchClients={searchClientsForPicker}
                     onSelect={handleClientSelect}
@@ -803,14 +767,13 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                     onClientTypeFilterChange={setClientTypeFilter}
                     onAddNew={canCreateClient ? () => setIsQuickAddClientOpen(true) : undefined}
                   />
+                  </FormField>
                 </>
               )}
             </div>
             <div>
-              <Label htmlFor="role">
-                {t('quickAddContact.fields.role', { defaultValue: 'Role' })}
-              </Label>
-              <Input
+              <FormField label={t('quickAddContact.fields.role', { defaultValue: 'Role' })} error={fieldErrors.role}>
+                <Input
                 id="quick-add-contact-role"
                 value={role}
                 onChange={(e) => {
@@ -825,17 +788,13 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 placeholder={t('quickAddContact.fields.rolePlaceholder', {
                   defaultValue: 'e.g., Manager, Developer, etc.'
                 })}
-                className={fieldErrors.role ? 'border-red-500' : ''}
               />
-              {fieldErrors.role && (
-                <p className="text-sm text-red-600 mt-help">{fieldErrors.role}</p>
-              )}
+              </FormField>
             </div>
-            <div>
-              <Label htmlFor="notes">
-                {t('quickAddContact.fields.notes', { defaultValue: 'Notes' })}
-              </Label>
-              <TextArea
+            </FormSection>
+          <FormSection title={t('common:form.sections.additional')} description={t('common:form.sections.additionalHelp')}>
+            <FormField label={t('quickAddContact.fields.notes', { defaultValue: 'Notes' })} error={fieldErrors.notes}>
+                <TextArea
                 id="quick-add-contact-notes"
                 value={notes}
                 onChange={(e) => {
@@ -850,12 +809,8 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 placeholder={t('quickAddContact.fields.notesPlaceholder', {
                   defaultValue: 'Add any additional notes about the contact...'
                 })}
-                className={fieldErrors.notes ? 'border-red-500' : ''}
               />
-              {fieldErrors.notes && (
-                <p className="text-sm text-red-600 mt-help">{fieldErrors.notes}</p>
-              )}
-            </div>
+              </FormField>
             {/* Collapsed by default: most quick adds are a name and an email, and the editor needs
                 a client before it can offer anything. The count rides on the toggle so a filled
                 set is visible without opening it. */}
@@ -892,24 +847,16 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               skipAutoLoad={isBootstrapLoading}
               disabled={isSubmitting}
             />
-            <div className="flex items-center py-2">
-              <Label htmlFor="quick-add-contact-status" className="mr-2">
-                {t('quickAddContact.status.label', { defaultValue: 'Status' })}
-              </Label>
-              <span className="text-sm text-gray-500 mr-2">
-                {isInactive
-                  ? t('quickAddContact.status.inactive', { defaultValue: 'Inactive' })
-                  : t('quickAddContact.status.active', { defaultValue: 'Active' })}
-              </span>
+            <FormField layout="inline" label={isInactive ? t('quickAddContact.status.inactive') : t('quickAddContact.status.active')}>
               <Switch
                 id="quick-add-contact-status"
                 checked={!isInactive}
                 onCheckedChange={(checked) => setIsInactive(!checked)}
                 className="data-[state=checked]:bg-primary-500"
               />
-            </div>
-          </div>
-        </form>
+            </FormField>
+          </FormSection>
+        </Form>
       </DialogContent>
     </Dialog>
 

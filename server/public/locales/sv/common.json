@@ -220,6 +220,16 @@
       "enterSharedNote": "Ange en delad anteckning.",
       "selectPriority": "Välj en prioritet.",
       "selectStatus": "Välj en status."
+    },
+    "sections": {
+      "details": "Detaljer",
+      "detailsHelp": "Ange namn och grunduppgifter.",
+      "locationHelp": "Ange adress och lokala kontaktuppgifter.",
+      "contactHelp": "Välj hur personen kan nås.",
+      "additional": "Fler uppgifter",
+      "additionalHelp": "Lägg till information för ditt team.",
+      "dates": "Datum",
+      "datesHelp": "Ange när tilldelningen börjar och slutar."
     }
   },
   "pickers": {

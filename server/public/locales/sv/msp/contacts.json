@@ -475,7 +475,7 @@
     "title": "Lägg till ny kontakt",
     "description": "Formulär för att snabbt skapa en kontakt med fält för kund, roll, telefon och taggar",
     "dialog": {
-      "title": "Lägg till ny kontakt"
+      "title": "Ny kontakt"
     },
     "errorFallback": {
       "title": "Något gick fel:",
@@ -485,7 +485,7 @@
       "submit": "Lägg till kontakt"
     },
     "fields": {
-      "fullName": "Fullständigt namn *",
+      "fullName": "Fullständigt namn",
       "email": "E-post *",
       "clientOptional": "Kund (valfritt)",
       "role": "Roll",

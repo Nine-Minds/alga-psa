@@ -471,7 +471,7 @@
     "title": "Neuen Kontakt hinzufügen",
     "description": "Schnellformular zum Erstellen eines Kontakts mit Kunde, Rolle, Telefon und Tags",
     "dialog": {
-      "title": "Neuen Kontakt hinzufügen"
+      "title": "Neuer Kontakt"
     },
     "errorFallback": {
       "title": "Etwas ist schiefgelaufen:",
@@ -481,7 +481,7 @@
       "submit": "Kontakt hinzufügen"
     },
     "fields": {
-      "fullName": "Vollständiger Name *",
+      "fullName": "Vollständiger Name",
       "email": "E-Mail *",
       "clientOptional": "Kunde (optional)",
       "role": "Rolle",

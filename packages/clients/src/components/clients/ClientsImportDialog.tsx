@@ -496,11 +496,10 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
 
   return (
     <>
-      <Dialog
+      <Dialog width="sections"
         isOpen={isOpen}
         onClose={handleClose}
         title={t('clientsImportDialog.title', { defaultValue: 'Import clients' })}
-        className="max-w-5xl"
         footer={run.shown
           ? <RecordsImportFooter idPrefix="clients" run={run} onClose={handleClose} />
           : step !== 'upload' ? footer : undefined}

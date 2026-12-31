@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   ContactLocationInput,
@@ -153,10 +154,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
 
   return (
     <div id={id} className="space-y-field">
-      <div>
-        <label className="text-sm font-medium block mb-label">
-          {t('contactLocations.workArrangement', { defaultValue: 'Work arrangement' })}
-        </label>
+      <FormField label={t('contactLocations.workArrangement', { defaultValue: 'Work arrangement' })}>
         <CustomSelect
           id={`${id}-work-arrangement`}
           value={workArrangement ?? 'unset'}
@@ -164,7 +162,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
           options={arrangementOptions}
           disabled={disabled}
         />
-      </div>
+      </FormField>
 
       <div>
         <label className="text-sm font-medium block mb-label">
@@ -188,13 +186,14 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
               const isSelected = selectedIds.has(option.location_id);
               return (
                 <div key={option.location_id} className="flex items-center gap-toolbar">
-                  <Checkbox
+                  <FormField layout="inline" label={option.location_name}>
+                    <Checkbox
                     id={`${id}-option-${option.location_id}`}
-                    label={option.location_name}
                     checked={isSelected}
                     onChange={(event) => toggle(option.location_id, event.target.checked)}
                     disabled={disabled}
                   />
+                  </FormField>
                   {!option.is_active && (
                     <span className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('contactLocations.inactiveMarker', { defaultValue: '(inactive)' })}

@@ -213,7 +213,7 @@ describe('QuickAddContact locations', () => {
     fireEvent.change(editor().getByLabelText(`${EDITOR}-work-arrangement`), { target: { value: 'hybrid' } });
 
     fillRequiredFields('Lena Field');
-    fireEvent.click(screen.getByRole('button', { name: /add contact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save$/i }));
 
     await waitFor(() => expect(hoisted.addContact).toHaveBeenCalledTimes(1));
     expect(hoisted.addContact.mock.calls[0]![0]).toMatchObject({
@@ -240,7 +240,7 @@ describe('QuickAddContact locations', () => {
     expect(editor().getByLabelText('Depot')).not.toBeChecked();
 
     fillRequiredFields('Moved Person');
-    fireEvent.click(screen.getByRole('button', { name: /add contact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save$/i }));
 
     await waitFor(() => expect(hoisted.addContact).toHaveBeenCalledTimes(1));
     expect(hoisted.addContact.mock.calls[0]![0]).toMatchObject({ client_id: 'globex', locations: [] });
@@ -264,7 +264,7 @@ describe('QuickAddContact locations', () => {
 
     fireEvent.click(document.getElementById('pick-acme') as HTMLElement);
     fillRequiredFields('Second Person');
-    fireEvent.click(screen.getByRole('button', { name: /add contact/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save$/i }));
 
     await waitFor(() => expect(hoisted.addContact).toHaveBeenCalledTimes(1));
     expect(hoisted.addContact.mock.calls[0]![0]).toMatchObject({

@@ -1,5 +1,8 @@
 'use client'
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -503,35 +506,26 @@ export function ClientBillingSchedule(props: {
         id="client-billing-schedule-dialog"
         disableFocusTrap
         footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="client-billing-schedule-close"
-              type="button"
-              variant="outline"
-              onClick={() => setDialogOpen(false)}
-              disabled={saving}
-            >
-              {t('common.actions.close', { defaultValue: 'Close' })}
-            </Button>
-            <Button
-              id="client-billing-save-schedule"
-              type="button"
-              onClick={cadenceImpact ? saveSchedule : reviewChange}
-              disabled={saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history'}
-              data-automation-id="client-billing-save-schedule"
-            >
-              {saving
+          <FormActions
+            id="client-billing-schedule"
+            form="client-billing-schedule-form"
+            mode="create"
+            cancelId="client-billing-schedule-close"
+            saveId="client-billing-save-schedule"
+            saveLabel={saving
                 ? t('common:actions.saving')
                 : loadingImpact
                 ? t('clientBillingSchedule.reviewing', { defaultValue: 'Checking impact...' })
                 : cadenceImpact
                 ? t('clientBillingSchedule.confirmSave', { defaultValue: 'Confirm & save' })
                 : t('clientBillingSchedule.reviewChanges', { defaultValue: 'Review changes' })}
-            </Button>
-          </div>
+            onCancel={() => setDialogOpen(false)}
+            isSaving={saving || loadingImpact}
+            saveDisabled={bootstrapPreview?.status === 'blocked_invoiced_history'}
+          />
         }
       >
-        <div className="space-y-field">
+        <Form id="client-billing-schedule-form" onSubmit={() => void (cadenceImpact ? saveSchedule : reviewChange)()}>
           <div className="text-sm text-gray-600">
             {t('clientBillingSchedule.billingPeriodsSemantics', {
               defaultValue: 'Billing periods use [start, end) semantics. The end date is the start of the next period.'
@@ -645,15 +639,16 @@ export function ClientBillingSchedule(props: {
           {(billingCycle === 'bi-weekly') && (
             <div className="space-y-2">
               <div className="text-sm font-medium">{t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}</div>
-              <DatePicker
+              <FormField label={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}>
+                <DatePicker
                 id="client-billing-anchor-reference-date"
-                label={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
                 placeholder={t('clientBillingSchedule.firstCycleStartDate', { defaultValue: 'First cycle start date (UTC)' })}
                 clearable
                 className="w-full"
                 value={dateFromString(anchorDraft.referenceDate ?? '')}
                 onChange={(date) => setAnchorDraft(d => ({ ...d, referenceDate: dateToString(date) || null }))}
               />
+              </FormField>
               <div className="text-xs text-gray-500">{t('clientBillingSchedule.firstCycleStartHelp', { defaultValue: 'Used to establish stable parity; leave blank for rolling bi-weekly cycles.' })}</div>
             </div>
           )}
@@ -685,15 +680,16 @@ export function ClientBillingSchedule(props: {
 
           <div className="space-y-2 border-t pt-field">
             <div className="text-sm font-medium">{t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}</div>
-            <DatePicker
+            <FormField label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}>
+              <DatePicker
               id="client-billing-history-start-date"
-              label={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               placeholder={t('clientBillingSchedule.historyStartDate', { defaultValue: 'Billing history start date (optional)' })}
               clearable
               className="w-full"
               value={dateFromString(billingHistoryStartDate ?? '')}
               onChange={(date) => setBillingHistoryStartDate(dateToString(date) || null)}
             />
+            </FormField>
             <div className="text-xs text-gray-500">
               {t('clientBillingSchedule.historyStartHelp', { defaultValue: 'If set, historical client billing cycles are generated from the containing billing-cycle boundary through today.' })}
             </div>
@@ -751,7 +747,7 @@ export function ClientBillingSchedule(props: {
               <div className="text-sm text-gray-500">{t('clientBillingSchedule.previewLoading', { defaultValue: 'Loading client-cadence preview...' })}</div>
             )}
           </div>
-        </div>
+        </Form>
       </Dialog>
     </div>
   );

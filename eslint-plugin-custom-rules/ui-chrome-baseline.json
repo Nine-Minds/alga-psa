@@ -2178,7 +2178,6 @@
     "ui-raw-label": 1
   },
   "packages/clients/src/components/clients/BillingConfiguration.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1
   },
   "packages/clients/src/components/clients/BillingProfileContacts.tsx": {
@@ -2195,16 +2194,11 @@
     "ui-page-spacing": 4
   },
   "packages/clients/src/components/clients/ClientBillingSchedule.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 6
   },
   "packages/clients/src/components/clients/ClientContractAssignment.tsx": {
     "ui-create-button": 1,
     "ui-raw-button": 1
-  },
-  "packages/clients/src/components/clients/ClientContractDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 2
   },
   "packages/clients/src/components/clients/ClientContractLineDashboard.tsx": {
     "ui-page-spacing": 13
@@ -2231,10 +2225,8 @@
     "ui-page-spacing": 12
   },
   "packages/clients/src/components/clients/ClientLocations.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 12,
-    "ui-raw-button": 2,
-    "ui-required-mark": 3
+    "ui-raw-button": 2
   },
   "packages/clients/src/components/clients/ClientPrepaidBalanceAlertSettings.tsx": {
     "ui-error-text": 3,
@@ -2269,9 +2261,8 @@
     "ui-raw-label": 4
   },
   "packages/clients/src/components/clients/QuickAddClient.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 11,
-    "ui-overlay-spacing": 13
+    "ui-error-text": 1,
+    "ui-overlay-spacing": 1
   },
   "packages/clients/src/components/clients/TaxRateCreateForm.tsx": {
     "ui-error-text": 1
@@ -2319,7 +2310,6 @@
     "ui-page-spacing": 4
   },
   "packages/clients/src/components/clients/contact-groups/ContactGroupFormDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 1,
     "ui-overlay-spacing": 1
   },
@@ -2350,7 +2340,7 @@
   },
   "packages/clients/src/components/contacts/ContactLocationsEditor.tsx": {
     "ui-page-spacing": 2,
-    "ui-raw-label": 2
+    "ui-raw-label": 1
   },
   "packages/clients/src/components/contacts/ContactPhoneNumbersEditor.tsx": {
     "ui-page-spacing": 3
@@ -2374,10 +2364,8 @@
     "ui-raw-label": 1
   },
   "packages/clients/src/components/contacts/QuickAddContact.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 2,
-    "ui-error-text": 4,
-    "ui-overlay-spacing": 7,
+    "ui-dialog-heading": 1,
+    "ui-overlay-spacing": 2,
     "ui-raw-button": 1
   },
   "packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx": {

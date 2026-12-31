@@ -471,7 +471,7 @@
     "title": "Voeg nuwe kontakpersoon by",
     "description": "Vorm om vinnig ’n kontakpersoon te skep met velde vir die kliënt, rol, telefoon en etikette",
     "dialog": {
-      "title": "Voeg nuwe kontakpersoon by"
+      "title": "Nuwe kontak"
     },
     "errorFallback": {
       "title": "Iets het verkeerd geloop:",
@@ -481,7 +481,7 @@
       "submit": "Voeg kontakpersoon by"
     },
     "fields": {
-      "fullName": "Volle naam *",
+      "fullName": "Volle naam",
       "email": "E-pos *",
       "clientOptional": "Kliënt (opsioneel)",
       "role": "Rol",

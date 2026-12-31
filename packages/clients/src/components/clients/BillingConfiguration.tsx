@@ -346,17 +346,6 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     isOpen={!!errorMessage}
                     onClose={() => setErrorMessage(null)}
                     draggable={false}
-                    footer={
-                        <div className="flex justify-end space-x-toolbar">
-                            <Button
-                                id="close-error-dialog-btn"
-                                onClick={() => setErrorMessage(null)}
-                                variant="secondary"
-                            >
-                                {t('common.actions.close', { defaultValue: 'Close' })}
-                            </Button>
-                        </div>
-                    }
                 >
                     <div className="space-y-block">
                         <p className="text-sm text-red-600">{errorMessage}</p>

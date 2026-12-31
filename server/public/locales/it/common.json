@@ -1618,6 +1618,16 @@
       "enterSharedNote": "Inserisci una nota condivisa.",
       "selectPriority": "Seleziona una priorità.",
       "selectStatus": "Seleziona uno stato."
+    },
+    "sections": {
+      "details": "Dettagli",
+      "detailsHelp": "Inserisci il nome e le informazioni di base.",
+      "locationHelp": "Inserisci l’indirizzo e i recapiti locali.",
+      "contactHelp": "Scegli come contattare questa persona.",
+      "additional": "Dettagli aggiuntivi",
+      "additionalHelp": "Aggiungi informazioni per il tuo team.",
+      "dates": "Date",
+      "datesHelp": "Imposta l’inizio e la fine dell’assegnazione."
     }
   },
   "pickers": {

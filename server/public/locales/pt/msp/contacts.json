@@ -475,7 +475,7 @@
     "title": "Adicionar novo contato",
     "description": "Formulário de adição rápida para criar um contato com campos de cliente, função, telefone e tag",
     "dialog": {
-      "title": "Adicionar novo contato"
+      "title": "Novo contato"
     },
     "errorFallback": {
       "title": "Algo deu errado:",
@@ -485,7 +485,7 @@
       "submit": "Adicionar contato"
     },
     "fields": {
-      "fullName": "Nome completo *",
+      "fullName": "Nome completo",
       "email": "E-mail *",
       "clientOptional": "Cliente (opcional)",
       "role": "Papel",

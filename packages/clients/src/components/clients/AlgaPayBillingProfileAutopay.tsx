@@ -380,14 +380,13 @@ export function AlgaPayBillingProfileAutopay({
         </CardContent>
       </Card>
 
-      <Dialog
+      <Dialog width="small"
         id={`msp-algapay-setup-dialog-${billingProfileId}`}
         isOpen={Boolean(setupUrl)}
         onClose={() => setSetupUrl(null)}
         title={t('clientAlgaPayAutopay.setupDialog.title', {
           defaultValue: 'AlgaPay hosted setup link',
         })}
-        className="max-w-lg"
       >
         <DialogContent className="space-y-field">
           <p className="text-sm text-muted-foreground">
@@ -423,14 +422,13 @@ export function AlgaPayBillingProfileAutopay({
         </DialogFooter>
       </Dialog>
 
-      <Dialog
+      <Dialog width="small"
         id={`msp-algapay-revoke-dialog-${billingProfileId}`}
         isOpen={revokeDialogOpen}
         onClose={() => setRevokeDialogOpen(false)}
         title={t('clientAlgaPayAutopay.revokeDialog.title', {
           defaultValue: 'Revoke AlgaPay auto-pay consent',
         })}
-        className="max-w-md"
       >
         <DialogContent>
           <p className="text-sm text-muted-foreground">

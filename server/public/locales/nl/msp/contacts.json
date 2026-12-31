@@ -471,7 +471,7 @@
     "title": "Nieuwe contactpersoon toevoegen",
     "description": "Snelformulier om een contactpersoon aan te maken met klant-, rol-, telefoon- en tagvelden",
     "dialog": {
-      "title": "Nieuwe contactpersoon toevoegen"
+      "title": "Nieuw contact"
     },
     "errorFallback": {
       "title": "Er is iets misgegaan:",
@@ -481,7 +481,7 @@
       "submit": "Contact toevoegen"
     },
     "fields": {
-      "fullName": "Volledige naam *",
+      "fullName": "Volledige naam",
       "email": "E-mail *",
       "clientOptional": "Klant (optioneel)",
       "role": "Rol",

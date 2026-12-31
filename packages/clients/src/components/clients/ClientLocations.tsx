@@ -1,5 +1,8 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { formatPostalAddress } from '@alga-psa/core/address';
 import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
@@ -941,44 +944,29 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
           setHasAttemptedSubmit(false);
           setValidationErrors([]);
         }}
-        className="max-w-2xl max-h-[90vh]"
+        className="max-h-[90vh]"
         title={editingLocation
           ? t('clients.locations.dialog.editTitle', 'Edit location')
           : t('clients.locations.dialog.addTitle', 'Add new location')}
         footer={
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-location-button"
-              data-automation-id="cancel-location-button"
-              variant="outline"
-              onClick={() => {
+          <FormActions
+            id="client-locations"
+            form="client-location-form"
+            mode={editingLocation ? 'edit' : 'create'}
+            cancelId="cancel-location-button"
+            saveId="save-location-button"
+            onCancel={() => {
                 setIsDialogOpen(false);
                 setHasAttemptedSubmit(false);
                 setValidationErrors([]);
               }}
-              disabled={isLoading}
-              type="button"
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="save-location-button"
-              data-automation-id="save-location-button"
-              type="button"
-              onClick={() => (document.getElementById('client-location-form') as HTMLFormElement | null)?.requestSubmit()}
-              disabled={isLoading}
-              className={!formData.address_line1 || !formData.city || !formData.country_name ? 'opacity-50' : ''}
-            >
-              {isLoading
-                ? t('common:actions.saving')
-                : t('clients.locations.buttons.save', 'Save location')}
-            </Button>
-          </div>
+            isSaving={isLoading}
+          />
         }
       >
         <DialogContent>
 
-          <form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }} className="space-y-field" noValidate>
+          <Form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }}>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
@@ -992,8 +980,8 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               </Alert>
             )}
             <div {...locationNameFieldProps}>
-              <Label htmlFor="location-name-input">{t('clients.locations.form.locationName', 'Location name')}</Label>
-              <Input
+              <FormField label={t('clients.locations.form.locationName', 'Location name')}>
+                <Input
                 id="location-name-input"
                 value={formData.location_name}
                 onChange={(e) => {
@@ -1002,11 +990,12 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 }}
                 placeholder={t('clients.locations.form.placeholder.locationName', 'e.g., Main office, Warehouse')}
               />
+              </FormField>
             </div>
             
             <div {...addressLine1FieldProps}>
-              <Label htmlFor="address-line1-input">{t('clients.locations.form.addressLine1', 'Address line 1')} *</Label>
-              <Input
+              <FormField label={t('clients.locations.form.addressLine1', 'Address line 1')} required error={String((formData.address_line1) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                <Input
                 id="address-line1-input"
                 value={formData.address_line1}
                 onChange={(e) => {
@@ -1014,33 +1003,32 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   clearErrorIfSubmitted();
                 }}
                 placeholder={t('clients.locations.form.placeholder.addressLine1', 'Enter address *')}
-                className={hasAttemptedSubmit && !formData.address_line1.trim() ? 'border-red-500' : ''}
-                required
               />
+              </FormField>
             </div>
             
             <div {...addressLine2FieldProps}>
-              <Label htmlFor="address-line2-input">{t('clients.locations.form.addressLine2', 'Address line 2')}</Label>
-              <Input
+              <FormField label={t('clients.locations.form.addressLine2', 'Address line 2')}>
+                <Input
                 id="address-line2-input"
                 value={formData.address_line2}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line2: e.target.value }))}
               />
+              </FormField>
             </div>
             
-            <div>
-              <Label htmlFor="address-line3-input">{t('clients.locations.form.addressLine3', 'Address line 3')}</Label>
+            <FormField label={t('clients.locations.form.addressLine3', 'Address line 3')}>
               <Input
                 id="address-line3-input"
                 value={formData.address_line3}
                 onChange={(e) => setFormData(prev => ({ ...prev, address_line3: e.target.value }))}
               />
-            </div>
+            </FormField>
             
             <div className="grid grid-cols-2 gap-field">
               <div {...cityFieldProps}>
-                <Label htmlFor="city-input">{t('clients.locations.form.city', 'City')} *</Label>
-                <Input
+                <FormField label={t('clients.locations.form.city', 'City')} required error={String((formData.city) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+                  <Input
                   id="city-input"
                   value={formData.city}
                   onChange={(e) => {
@@ -1048,32 +1036,32 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                     clearErrorIfSubmitted();
                   }}
                   placeholder={t('clients.locations.form.placeholder.city', 'Enter city *')}
-                  className={hasAttemptedSubmit && !formData.city.trim() ? 'border-red-500' : ''}
-                  required
                 />
+                </FormField>
               </div>
               
               <div {...stateProvinceFieldProps}>
-                <Label htmlFor="state-province-input">{t('clients.locations.form.stateProvince', 'State/province')}</Label>
-                <Input
+                <FormField label={t('clients.locations.form.stateProvince', 'State/province')}>
+                  <Input
                   id="state-province-input"
                   value={formData.state_province}
                   onChange={(e) => setFormData(prev => ({ ...prev, state_province: e.target.value }))}
                 />
+                </FormField>
               </div>
               
               <div {...postalCodeFieldProps}>
-                <Label htmlFor="postal-code-input">{t('clients.locations.form.postalCode', 'Postal code')}</Label>
-                <Input
+                <FormField label={t('clients.locations.form.postalCode', 'Postal code')}>
+                  <Input
                   id="postal-code-input"
                   value={formData.postal_code}
                   onChange={(e) => setFormData(prev => ({ ...prev, postal_code: e.target.value }))}
                 />
+                </FormField>
               </div>
               
               <div {...countryPickerFieldProps}>
-                <Label htmlFor="country-picker">{t('clients.locations.form.country', 'Country')} *</Label>
-                <div className={hasAttemptedSubmit && (!formData.country_code || !formData.country_name) ? 'ring-1 ring-red-500 rounded-lg' : ''}>
+                <FormField label={t('clients.locations.form.country', 'Country')} required error={formData.country_code && formData.country_name ? null : t('common:form.missing.enterValue')}>
                   <CountryPicker
                     data-automation-id="country-picker"
                     value={formData.country_code}
@@ -1088,7 +1076,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                       : t('clients.locations.form.placeholder.country', 'Select country *')}
                     buttonWidth="full"
                   />
-                </div>
+                </FormField>
               </div>
               
               <div {...phoneFieldProps}>
@@ -1106,19 +1094,20 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
               </div>
               
               <div {...emailFieldProps} className="space-y-label">
-                <Label htmlFor="email-input" className="block">{t('clients.locations.form.email', 'Email')}</Label>
-                <Input
+                <FormField label={t('clients.locations.form.email', 'Email')}>
+                  <Input
                   id="email-input"
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
                 />
+                </FormField>
               </div>
             </div>
             
             <div {...taxRegionFieldProps}>
-              <Label htmlFor="tax-region-select">{t('clients.locations.form.taxRegion', 'Tax region')}</Label>
-              <CustomSelect
+              <FormField label={t('clients.locations.form.taxRegion', 'Tax region')}>
+                <CustomSelect
                 id="tax-region-select"
                 value={formData.region_code || 'none'}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, region_code: value === 'none' ? null : value }))}
@@ -1132,44 +1121,49 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 placeholder={t('clients.locations.form.placeholder.taxRegion', 'Select a tax region...')}
                 disabled={isLoadingCountries}
               />
+              </FormField>
             </div>
             
             <div {...notesFieldProps}>
-              <Label htmlFor="notes-input">{t('clients.locations.form.notes', 'Notes')}</Label>
-              <TextArea
+              <FormField label={t('clients.locations.form.notes', 'Notes')}>
+                <TextArea
                 id="notes-input"
                 value={formData.notes}
                 onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                 rows={3}
               />
+              </FormField>
             </div>
             
             <div className="space-y-field">
               <div className="flex items-center space-x-toolbar" {...isDefaultFieldProps}>
-                <Switch
+                <FormField layout="inline" label={t('clients.locations.form.defaultLocation', 'Default location')}>
+                  <Switch
                   id="is-default-switch"
                   checked={formData.is_default}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_default: checked }))}
                 />
-                <Label htmlFor="is-default-switch">{t('clients.locations.form.defaultLocation', 'Default location')}</Label>
+                </FormField>
               </div>
               
               <div className="flex items-center space-x-toolbar" {...isBillingAddressFieldProps}>
-                <Switch
+                <FormField layout="inline" label={t('clients.locations.form.billingAddress', 'Billing address')}>
+                  <Switch
                   id="is-billing-address-switch"
                   checked={formData.is_billing_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_billing_address: checked }))}
                 />
-                <Label htmlFor="is-billing-address-switch">{t('clients.locations.form.billingAddress', 'Billing address')}</Label>
+                </FormField>
               </div>
               
               <div className="flex items-center space-x-toolbar" {...isShippingAddressFieldProps}>
-                <Switch
+                <FormField layout="inline" label={t('clients.locations.form.shippingAddress', 'Shipping address')}>
+                  <Switch
                   id="is-shipping-address-switch"
                   checked={formData.is_shipping_address}
                   onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_shipping_address: checked }))}
                 />
-                <Label htmlFor="is-shipping-address-switch">{t('clients.locations.form.shippingAddress', 'Shipping address')}</Label>
+                </FormField>
               </div>
             </div>
 
@@ -1195,8 +1189,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                 'New tickets at this location start with this billing profile. It can always be changed on the ticket.',
               )}
             />
-            
-          </form>
+          </Form>
         </DialogContent>
       </Dialog>
 

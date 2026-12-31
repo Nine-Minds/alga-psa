@@ -1625,6 +1625,16 @@
       "enterSharedNote": "Wpisz udostępnioną notatkę.",
       "selectPriority": "Wybierz priorytet.",
       "selectStatus": "Wybierz status."
+    },
+    "sections": {
+      "details": "Szczegóły",
+      "detailsHelp": "Wpisz nazwę i podstawowe informacje.",
+      "locationHelp": "Wpisz adres i lokalne dane kontaktowe.",
+      "contactHelp": "Wybierz sposób kontaktu z tą osobą.",
+      "additional": "Dodatkowe szczegóły",
+      "additionalHelp": "Dodaj informacje dla zespołu.",
+      "dates": "Daty",
+      "datesHelp": "Ustal początek i koniec przypisania."
     }
   },
   "pickers": {

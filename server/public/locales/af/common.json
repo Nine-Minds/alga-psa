@@ -220,6 +220,16 @@
       "enterSharedNote": "Voer ’n gedeelde nota in.",
       "selectPriority": "Kies ’n prioriteit.",
       "selectStatus": "Kies ’n status."
+    },
+    "sections": {
+      "details": "Besonderhede",
+      "detailsHelp": "Voer die naam en basiese inligting in.",
+      "locationHelp": "Voer die adres en plaaslike kontakbesonderhede in.",
+      "contactHelp": "Kies hoe om hierdie persoon te bereik.",
+      "additional": "Bykomende besonderhede",
+      "additionalHelp": "Voeg konteks vir jou span by.",
+      "dates": "Datums",
+      "datesHelp": "Stel die begin en einde van die toewysing in."
     }
   },
   "pickers": {

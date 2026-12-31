@@ -1,5 +1,10 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form, type FormHandle } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ClientLifecycleStatus, ContactPhoneNumberInput, CreateContactInput, IClient, IClientLocation } from '@alga-psa/types';
@@ -173,16 +178,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   // Plausibility warnings. Rendered beneath the field; never gate the save.
   const [fieldWarnings, setFieldWarnings] = useState<Record<string, string[]>>({});
   const [pendingTags, setPendingTags] = useState<PendingTag[]>([]);
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    location: false,
-    contact: false,
-    additional: false,
-  });
   const router = useRouter();
-
-  const toggleSection = (section: string) => {
-    setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
-  };
 
   const getPrimaryContactPhone = (rows: ContactPhoneNumberInput[]): string => {
     return compactContactPhoneNumbers(rows).find((row) => row.is_default)?.phone_number ?? '';
@@ -272,7 +268,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       setValidationErrors([]);
       setFieldErrors({});
       setPendingTags([]);
-      setExpandedSections({ location: false, contact: false, additional: false });
+
     }
   }, [open]);
 
@@ -453,18 +449,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       const errorMessages = Object.values(validationResult.errors).filter(Boolean);
       setValidationErrors(errorMessages);
 
-      // Auto-expand sections that contain errors so the user can see them
-      const errorKeys = Object.keys(validationResult.errors);
-      const locationFields = ['location_email', 'location_phone', 'postal_code', 'city', 'state_province', 'address_line1'];
-      const contactFields = ['contact_name', 'contact_email', 'contact_phone'];
-      const additionalFields = ['url', 'industry', 'notes'];
-      setExpandedSections(prev => ({
-        ...prev,
-        location: prev.location || errorKeys.some(k => locationFields.includes(k)),
-        contact: prev.contact || errorKeys.some(k => contactFields.includes(k)),
-        additional: prev.additional || errorKeys.some(k => additionalFields.includes(k)),
-      }));
-
       return; // Stop here - don't proceed with async submit logic
     }
 
@@ -567,7 +551,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
         setValidationErrors([]);
         setFieldErrors({});
         setPendingTags([]);
-        setExpandedSections({ location: false, contact: false, additional: false });
+
         toast.success(t('quickAddClient.created', {
           defaultValue: '"{{name}}" created. Add another client below.',
           name: newClient.client_name,
@@ -679,105 +663,51 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   };
 
 
+  const form = useRef<FormHandle>(null);
   const footer = (
-    <div className="flex flex-wrap justify-end gap-toolbar">
-      <Button
-        id="cancel-dialog-btn"
-        type="button"
-        variant="outline"
-        disabled={isSubmitting}
-        onClick={() => {
-          setHasAttemptedSubmit(false);
-          setValidationErrors([]);
-          setFieldErrors({});
-          onOpenChange(false);
-        }}
-      >
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button
-        id="create-another-client-btn"
-        type="button"
-        variant="secondary"
-        disabled={isSubmitting || !formData.client_name.trim()}
-        className={(!formData.client_name.trim() || Object.values(fieldErrors).some(error => error)) ? 'opacity-50' : ''}
-        onClick={() => { void handleSubmit(undefined, { addAnother: true }); }}
-      >
-        {isSubmitting
-          ? t('quickAddClient.creating', { defaultValue: 'Creating...' })
-          : t('quickAddClient.createAndAddAnother', { defaultValue: 'Create + Add another' })}
-      </Button>
-      <Button
-        id="create-view-client-btn"
-        type="button"
-        variant="secondary"
-        disabled={isSubmitting || !formData.client_name.trim()}
-        className={(!formData.client_name.trim() || Object.values(fieldErrors).some(error => error)) ? 'opacity-50' : ''}
-        onClick={() => { void handleSubmit(undefined, { openAfterCreate: true }); }}
-      >
-        {isSubmitting
-          ? t('quickAddClient.creating', { defaultValue: 'Creating...' })
-          : t('quickAddClient.createAndView', { defaultValue: 'Create + View client' })}
-      </Button>
-      <Button
-        id="create-client-btn"
-        type="button"
-        disabled={isSubmitting || !formData.client_name.trim()}
-        className={(!formData.client_name.trim() || Object.values(fieldErrors).some(error => error)) ? 'opacity-50' : ''}
-        onClick={() => { void handleSubmit(); }}
-      >
-        {isSubmitting
-          ? t('quickAddClient.creating', { defaultValue: 'Creating...' })
-          : t('quickAddClient.createClient', { defaultValue: 'Create client' })}
-      </Button>
-    </div>
+    <FormActions
+      id="quick-add-client"
+      cancelId="cancel-dialog-btn"
+      saveId="create-client-btn"
+      mode="create"
+      form="quick-add-client-form"
+      isSaving={isSubmitting}
+      onCancel={() => {
+        setHasAttemptedSubmit(false);
+        setValidationErrors([]);
+        setFieldErrors({});
+        onOpenChange(false);
+      }}
+      extra={
+        <>
+          <Button id="create-another-client-btn" type="button" variant="secondary" disabled={isSubmitting}
+            onClick={() => { if (form.current?.check()) void handleSubmit(undefined, { addAnother: true }); }}>
+            {t('quickAddClient.createAndAddAnother')}
+          </Button>
+          <Button id="create-view-client-btn" type="button" variant="secondary" disabled={isSubmitting}
+            onClick={() => { if (form.current?.check()) void handleSubmit(undefined, { openAfterCreate: true }); }}>
+            {t('quickAddClient.createAndView')}
+          </Button>
+        </>
+      }
+    />
   );
 
   return (
     <>
-    <Dialog
+    <Dialog width="sections"
       id="quick-add-client-dialog"
       isOpen={open}
       onClose={() => onOpenChange(false)}
-      title={t('quickAddClient.title', { defaultValue: 'Add new client' })}
+      title={t('quickAddClient.title', { defaultValue: 'New client' })}
       footer={footer}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
-        <form onSubmit={handleSubmit} id="quick-add-client-form" noValidate>
-          <div className="-mx-1 px-1 space-y-field">
-            
-            {/* Validation Errors */}
-            {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <p className="font-medium mb-head">
-                    {t('quickAddClient.validationHeader', { defaultValue: 'Please correct the following errors:' })}
-                  </p>
-                  <ul className="list-disc list-inside space-y-fact">
-                    {validationErrors.map((err, index) => (
-                      <li key={index}>{err}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            
-            {/* Error Alert */}
-            {error && (
-              <Alert variant="destructive" data-automation-id="client-creation-error-alert">
-                <AlertDescription>
-                  {error}
-                </AlertDescription>
-              </Alert>
-            )}
-            
-            {/* Client Details Section — always visible */}
-            <div className="space-y-field">
+        <Form id="quick-add-client-form" ref={form} onSubmit={handleSubmit} error={error || (hasAttemptedSubmit && validationErrors.join(' '))}>
+          <FormSection title={t('quickAddClient.clientDetails')} description={t('common:form.sections.detailsHelp')}>
               <div>
-                <Label htmlFor="client_name" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAddClient.clientName', { defaultValue: 'Client name *' })}
-                </Label>
-                <Input
+                <FormField label={t('quickAddClient.clientName', { defaultValue: 'Client name' })} required error={formData.client_name.trim() ? fieldErrors.client_name : tValidation('clients.validation.clientName.required')} warnings={fieldWarnings.client_name ?? []}>
+                  <Input
                   id="client-name"
                   data-automation-id="client-name-input"
                   value={formData.client_name}
@@ -789,19 +719,12 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   }}
                   placeholder={t('quickAddClient.enterClientName', { defaultValue: 'Enter client name' })}
                   disabled={isSubmitting}
-                  className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.client_name ? 'border-red-500' : 'border-gray-300'}`}
                 />
-                {fieldErrors.client_name && (
-                  <p className="text-sm text-red-600 mt-help">{fieldErrors.client_name}</p>
-                )}
-                <FieldWarnings warnings={fieldWarnings.client_name ?? []} />
+                </FormField>
               </div>
 
-              <div className="grid grid-cols-1 gap-field md:grid-cols-3">
-                <div>
-                  <Label htmlFor="client-type-select" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.clientType', { defaultValue: 'Client type' })}
-                  </Label>
+              <FormRow columns={3}>
+                <FormField label={t('quickAddClient.clientType', { defaultValue: 'Client type' })}>
                   <CustomSelect
                     id="client-type-select"
                     data-automation-id="client-type-select"
@@ -813,12 +736,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     onValueChange={(value) => handleClientChange('client_type', value)}
                     disabled={isSubmitting}
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <Label htmlFor="client-lifecycle-select" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.lifecycleStatus', { defaultValue: 'Lifecycle' })}
-                  </Label>
+                <FormField label={t('quickAddClient.lifecycleStatus', { defaultValue: 'Lifecycle' })}>
                   <CustomSelect
                     id="client-lifecycle-select"
                     data-automation-id="client-lifecycle-select"
@@ -831,12 +751,9 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     onValueChange={(value) => handleClientChange('lifecycle_status', value)}
                     disabled={isSubmitting}
                   />
-                </div>
+                </FormField>
 
-                <div>
-                  <Label htmlFor="account-manager-picker" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.accountManager', { defaultValue: 'Account manager' })}
-                  </Label>
+                <FormField label={t('quickAddClient.accountManager', { defaultValue: 'Account manager' })}>
                   <UserPicker
                     id="account-manager-picker"
                     data-automation-id="account-manager-picker"
@@ -850,8 +767,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       : t('quickAddClient.selectAccountManager', { defaultValue: 'Select account manager' })}
                     buttonWidth="full"
                   />
-                </div>
-              </div>
+                </FormField>
+              </FormRow>
 
               {/* Tags */}
               <QuickAddTagPicker
@@ -861,31 +778,11 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 onPendingTagsChange={setPendingTags}
                 disabled={isSubmitting}
               />
-            </div>
-
-            {/* Closed sections stand line to line; an open one keeps a field's distance to the next heading. */}
-            <div>
-            {/* Client Location Section — collapsible */}
-            <div className={expandedSections.location ? 'space-y-field pb-field last:pb-0' : ''}>
-              <Button
-                id="toggle-location-section"
-                type="button"
-                variant="ghost"
-                onClick={() => toggleSection('location')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
-              >
-                <ChevronRight
-                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.location ? 'rotate-90' : ''}`}
-                />
-                {t('quickAddClient.clientLocation', { defaultValue: 'Client location' })}
-              </Button>
-
-              {expandedSections.location && (<div className="space-y-field">
+          </FormSection>
+          <FormSection title={t('quickAddClient.clientLocation')} description={t('common:form.sections.locationHelp')}>
               <div>
-                <Label htmlFor="address-line-1" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAddClient.streetAddress', { defaultValue: 'Street address' })}
-                </Label>
-                <Input
+                <FormField label={t('quickAddClient.streetAddress', { defaultValue: 'Street address' })} error={fieldErrors.address_line1}>
+                  <Input
                   id="address-line-1"
                   data-automation-id="address-line-1"
                   value={locationData.address_line1}
@@ -894,19 +791,14 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     validateField('address_line1', locationData.address_line1);
                   }}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.address_line1 ? 'border-red-500' : 'border-gray-300'}`}
                 />
-                {fieldErrors.address_line1 && (
-                  <p className="text-sm text-red-600 mt-help">{fieldErrors.address_line1}</p>
-                )}
+                </FormField>
               </div>
 
               <div className="grid grid-cols-3 gap-field">
                 <div>
-                  <Label htmlFor="city" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.city', { defaultValue: 'City' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.city', { defaultValue: 'City' })} error={fieldErrors.city}>
+                    <Input
                     id="city"
                     data-automation-id="city"
                     value={locationData.city}
@@ -915,18 +807,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('city', locationData.city);
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.city ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.city && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.city}</p>
-                  )}
+                  </FormField>
                 </div>
 
                 <div>
-                  <Label htmlFor="state-province" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.state', { defaultValue: 'State' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.state', { defaultValue: 'State' })} error={fieldErrors.state_province}>
+                    <Input
                     id="state-province"
                     data-automation-id="state-province"
                     value={locationData.state_province || ''}
@@ -935,18 +822,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('state_province', locationData.state_province || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.state_province ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.state_province && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.state_province}</p>
-                  )}
+                  </FormField>
                 </div>
 
                 <div>
-                  <Label htmlFor="client-postal-code" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.zipCode', { defaultValue: 'Zip code' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.zipCode', { defaultValue: 'Zip code' })} error={fieldErrors.postal_code}>
+                    <Input
                     id="client-postal-code"
                     data-automation-id="client-postal-code"
                     value={locationData.postal_code || ''}
@@ -955,11 +837,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('postal_code', locationData.postal_code || '', { countryCode: locationData.country_code });
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.postal_code ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.postal_code && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.postal_code}</p>
-                  )}
+                  </FormField>
                 </div>
 
                 <div>
@@ -1013,10 +892,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <Label htmlFor="client-location-email" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.email', { defaultValue: 'Email' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.email', { defaultValue: 'Email' })} error={fieldErrors.location_email} warnings={fieldWarnings.location_email ?? []}>
+                    <Input
                     id="client-location-email"
                     data-automation-id="client-location-email"
                     type="email"
@@ -1038,38 +915,15 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('location_email', locationData.email || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.location_email ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.location_email && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.location_email}</p>
-                  )}
-                  <FieldWarnings warnings={fieldWarnings.location_email ?? []} />
+                  </FormField>
                 </div>
               </div>
-              </div>)}
-            </div>
-
-            {/* Contact Information Section — collapsible */}
-            <div className={expandedSections.contact ? 'space-y-field pb-field last:pb-0' : ''}>
-              <Button
-                id="toggle-contact-section"
-                type="button"
-                variant="ghost"
-                onClick={() => toggleSection('contact')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
-              >
-                <ChevronRight
-                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.contact ? 'rotate-90' : ''}`}
-                />
-                {t('quickAddClient.contactInformation', { defaultValue: 'Contact information' })}
-              </Button>
-
-              {expandedSections.contact && (<div className="space-y-field">
+          </FormSection>
+          <FormSection title={t('quickAddClient.contactInformation')} description={t('common:form.sections.contactHelp')}>
               <div>
-                <Label htmlFor="contact-name" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAddClient.contactName', { defaultValue: 'Contact name' })}{hasAnyContactData(contactData) ? ' *' : ''}
-                </Label>
-                <Input
+                <FormField label={t('quickAddClient.contactName', { defaultValue: 'Contact name' })} required={hasAnyContactData(contactData)} error={fieldErrors.contact_name} warnings={fieldWarnings.contact_name ?? []}>
+                  <Input
                   id="contact-name"
                   data-automation-id="contact-name"
                   value={contactData.full_name}
@@ -1078,12 +932,8 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     validateField('contact_name', contactData.full_name);
                   }}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.contact_name ? 'border-red-500' : 'border-gray-300'}`}
                 />
-                {fieldErrors.contact_name && (
-                  <p className="text-sm text-red-600 mt-help">{fieldErrors.contact_name}</p>
-                )}
-                <FieldWarnings warnings={fieldWarnings.contact_name ?? []} />
+                </FormField>
               </div>
 
               <div className="space-y-field">
@@ -1127,31 +977,12 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   onValidationChange={setContactPhoneValidationErrors}
                 />
               </div>
-              </div>)}
-            </div>
-
-            {/* Additional Details — collapsible */}
-            <div className={expandedSections.additional ? 'space-y-field pb-field last:pb-0' : ''}>
-              <Button
-                id="toggle-additional-section"
-                type="button"
-                variant="ghost"
-                onClick={() => toggleSection('additional')}
-                className="w-full justify-start gap-toolbar text-lg font-medium border-b border-gray-200 py-0 rounded-none px-0 h-[calc(var(--ui-control-height)+1px)] hover:bg-transparent"
-              >
-                <ChevronRight
-                  className={`h-4 w-4 shrink-0 transition-transform duration-200 ${expandedSections.additional ? 'rotate-90' : ''}`}
-                />
-                {t('quickAddClient.additionalDetails', { defaultValue: 'Additional details' })}
-              </Button>
-
-              {expandedSections.additional && (<div className="space-y-field">
+          </FormSection>
+          <FormSection title={t('quickAddClient.additionalDetails')} description={t('common:form.sections.additionalHelp')}>
               <div className="grid grid-cols-2 gap-field">
                 <div>
-                  <Label htmlFor="industry" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.industry', { defaultValue: 'Industry' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.industry', { defaultValue: 'Industry' })} error={fieldErrors.industry}>
+                    <Input
                     id="industry"
                     data-automation-id="industry"
                     value={formData.properties?.industry || ''}
@@ -1160,18 +991,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                       validateField('industry', formData.properties?.industry || '');
                     }}
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.industry ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.industry && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.industry}</p>
-                  )}
+                  </FormField>
                 </div>
 
                 <div>
-                  <Label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-label">
-                    {t('quickAddClient.websiteUrl', { defaultValue: 'Website URL' })}
-                  </Label>
-                  <Input
+                  <FormField label={t('quickAddClient.websiteUrl', { defaultValue: 'Website URL' })} error={fieldErrors.url} warnings={fieldWarnings.url ?? []}>
+                    <Input
                     id="url"
                     data-automation-id="url"
                     value={formData.url}
@@ -1181,20 +1007,14 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     }}
                     placeholder="https://example.com"
                     disabled={isSubmitting}
-                    className={`w-full p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${fieldErrors.url ? 'border-red-500' : 'border-gray-300'}`}
                   />
-                  {fieldErrors.url && (
-                    <p className="text-sm text-red-600 mt-help">{fieldErrors.url}</p>
-                  )}
-                  <FieldWarnings warnings={fieldWarnings.url ?? []} />
+                  </FormField>
                 </div>
               </div>
 
               <div>
-                <Label htmlFor="client-notes-input" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAddClient.notes', { defaultValue: 'Notes' })}
-                </Label>
-                <TextArea
+                <FormField label={t('quickAddClient.notes', { defaultValue: 'Notes' })} error={fieldErrors.notes}>
+                  <TextArea
                   id="client-notes-input"
                   data-automation-id="client-notes-input"
                   value={formData.notes || ''}
@@ -1206,18 +1026,12 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                     defaultValue: 'Add any initial notes (optional)',
                   })}
                   disabled={isSubmitting}
-                  className={`w-full p-2 border rounded-md resize-none focus:outline-none focus:ring-2 ${fieldErrors.notes ? 'border-red-500' : 'border-gray-300'} ${fieldErrors.notes ? 'focus:ring-red-500' : 'focus:ring-[rgb(var(--color-primary-500))]'}`}
                   rows={3}
                 />
-                {fieldErrors.notes && (
-                  <p className="text-sm text-red-600 mt-help">{fieldErrors.notes}</p>
-                )}
+                </FormField>
               </div>
-              </div>)}
-            </div>
-            </div>
-          </div>
-        </form>
+          </FormSection>
+        </Form>
       </DialogContent>
     </Dialog>
     </>

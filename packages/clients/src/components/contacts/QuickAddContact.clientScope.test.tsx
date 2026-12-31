@@ -84,7 +84,7 @@ function fillAndSubmit() {
   fireEvent.change(document.getElementById('quick-add-contact-email-primary-email') as HTMLInputElement, {
     target: { value: 'pat@acme.com' },
   });
-  fireEvent.click(screen.getByRole('button', { name: /add contact/i }));
+  fireEvent.click(screen.getByRole('button', { name: /save$/i }));
 }
 
 beforeEach(() => {
@@ -128,7 +128,7 @@ describe('QuickAddContact client scope', () => {
     }));
     expect(fixed).toHaveValue('Acme Corp');
     expect(fixed).toHaveAttribute('readonly');
-    expect(screen.getByText('Client *')).toBeInTheDocument();
+    expect(screen.getByText('Client')).toBeInTheDocument();
     expect(screen.queryByText('Client (optional)')).toBeNull();
     expect(document.getElementById('quick-add-contact-client')).toBeNull();
     expect(document.getElementById('picker-add-new')).toBeNull();

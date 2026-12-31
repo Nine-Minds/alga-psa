@@ -1617,6 +1617,16 @@
       "enterSharedNote": "Voer een gedeelde notitie in.",
       "selectPriority": "Kies een prioriteit.",
       "selectStatus": "Kies een status."
+    },
+    "sections": {
+      "details": "Gegevens",
+      "detailsHelp": "Voer de naam en basisgegevens in.",
+      "locationHelp": "Voer het adres en de lokale contactgegevens in.",
+      "contactHelp": "Kies hoe u deze persoon wilt bereiken.",
+      "additional": "Aanvullende gegevens",
+      "additionalHelp": "Voeg context toe voor uw team.",
+      "dates": "Datums",
+      "datesHelp": "Stel het begin en einde van de toewijzing in."
     }
   },
   "pickers": {
