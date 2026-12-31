@@ -6,7 +6,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.tickets.bulkStatus.title', { defaultValue: 'Set Status' }),
+    title: t('msp.tickets.bulkStatus.title', { defaultValue: 'Set status' }),
   };
 }
 

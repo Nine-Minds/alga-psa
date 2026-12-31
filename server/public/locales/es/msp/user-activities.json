@@ -22,6 +22,10 @@
       "status": "Estado",
       "priority": "Prioridad",
       "dueDate": "Fecha de vencimiento",
+      "client": "Cliente",
+      "assignee": "Asignado a",
+      "boardOrProject": "Tablero / proyecto",
+      "created": "Creado",
       "actions": "Acciones"
     },
     "values": {
@@ -33,7 +37,9 @@
     },
     "actions": {
       "refresh": "Actualizar",
-      "print": "Imprimir"
+      "print": "Imprimir",
+      "loadingMore": "Cargando…",
+      "loadMoreSchedule": "Cargar más actividades de agenda"
     },
     "viewSwitcher": {
       "flat": "Plano",
@@ -65,7 +71,7 @@
     },
     "adHoc": {
       "addPlaceholder": "Añadir actividad",
-      "addButton": "Añadir",
+      "addButton": "Agregar actividad",
       "markDone": "Marcar como hecho",
       "markNotDone": "Marcar como no hecho",
       "convertToTicket": "Convertir en ticket",
@@ -109,14 +115,10 @@
     "saveDocumentError": "No se pudo guardar el documento",
     "timeEntryUpdatedSuccess": "Entrada de tiempo actualizada correctamente",
     "timeEntryUpdatedError": "No se pudo actualizar la entrada de tiempo",
-    "backToNotification": "Volver a la notificación",
     "documentTitleEdit": "Editar documento",
     "documentTitleViewer": "Visor de documentos",
     "actions": {
-      "edit": "Editar",
-      "cancel": "Cancelar",
-      "save": "Guardar",
-      "saving": "Guardando..."
+      "edit": "Editar"
     },
     "menu": {
       "openMenu": "Abrir menú",
@@ -124,6 +126,7 @@
       "dismissError": "No se pudo descartar la tarea: {{message}}"
     },
     "retryLater": "Por favor, inténtelo de nuevo más tarde.",
+    "tryAgain": "Reintentar",
     "adHoc": {
       "endBeforeStart": "La hora de finalización debe ser posterior a la hora de inicio.",
       "fields": {
@@ -157,10 +160,11 @@
     "contact": "Contacto",
     "linkedQuotes": "Cotizaciones vinculadas",
     "openOpportunity": "Abrir oportunidad",
-    "opportunityNotFound": "Oportunidad no encontrada."
+    "opportunityNotFound": "Oportunidad no encontrada.",
+    "scheduleEntrySearchTruncated": "Los resultados del calendario están incompletos. Abra el calendario para encontrar esta entrada."
   },
   "groupedView": {
-    "addGroup": "Añadir grupo",
+    "addGroup": "Agregar grupo",
     "groupNamePlaceholder": "Nombre del grupo",
     "ariaLabels": {
       "dragToReorder": "Arrastrar para reordenar",
@@ -250,7 +254,6 @@
       },
       "listDrawer": {
         "searchPlaceholder": "Buscar tareas...",
-        "filters": "Filtros",
         "refresh": "Actualizar",
         "sortBy": "Ordenar por:",
         "sortOptions": {
@@ -290,7 +293,6 @@
       "title": "Notificaciones",
       "actions": {
         "refresh": "Actualizar",
-        "reset": "Restablecer",
         "viewAll": "Ver todas"
       },
       "ariaLabels": {
@@ -311,7 +313,6 @@
       "filterDialog": {
         "fields": {
           "category": "Categoría",
-          "categoryPlaceholder": "Seleccionar categoría...",
           "allCategories": "Todas las categorías",
           "categories": {
             "tickets": "Tickets",
@@ -347,7 +348,6 @@
   },
   "filters": {
     "labels": {
-      "types": "Tipos:",
       "tickets": "Tickets:",
       "tasks": "Tareas:",
       "priority": "Prioridad",
@@ -355,12 +355,8 @@
       "showClosed": "Mostrar cerradas",
       "search": "Buscar",
       "client": "Cliente",
-      "dueDateShort": "Vence",
       "createdShort": "Creado",
       "tags": "Etiquetas",
-      "tagsSelected": "{{count}} etiquetas",
-      "tasksCompact": "Tareas",
-      "ticketsCompact": "Tickets",
       "opportunityScope": "Trabajo del negocio"
     },
     "activityTypeOptions": {
@@ -370,26 +366,10 @@
       "workflowTask": "Tareas de flujo de trabajo"
     },
     "placeholders": {
-      "allBoards": "Todos los tableros",
-      "allStatuses": "Todos los estados",
-      "allProjects": "Todos los proyectos",
-      "allPriorities": "Todas las prioridades",
-      "selectPriority": "Seleccionar prioridad...",
       "search": "Buscar actividades...",
       "searchBoards": "Buscar tableros...",
       "searchStatuses": "Buscar estados...",
-      "searchProjects": "Buscar proyectos...",
-      "allClients": "Todos los clientes",
-      "fromDateShort": "Desde",
-      "projectTaskTags": "Filtrar etiquetas de tareas...",
-      "ticketTags": "Filtrar etiquetas de tickets...",
-      "toDateShort": "Hasta"
-    },
-    "actions": {
-      "reset": "Restablecer",
-      "clearClient": "Borrar filtro de cliente",
-      "clearDueDate": "Borrar filtro de fecha de vencimiento",
-      "clearCreatedDate": "Borrar filtro de fecha de creación"
+      "searchProjects": "Buscar proyectos..."
     },
     "statusClosedSuffix": " (cerrado)",
     "summary": {
@@ -414,6 +394,15 @@
       "assigned": "Pasos del negocio asignados",
       "owned": "Pasos de negocios propios",
       "all": "Pasos asignados o de negocios propios"
+    },
+    "names": {
+      "types": "Tipos",
+      "ticketStatus": "Estado del ticket",
+      "ticketTags": "Etiquetas de tickets",
+      "taskTags": "Etiquetas de tareas",
+      "allTypes": "Todos los tipos",
+      "board": "Tablero",
+      "project": "Proyecto"
     }
   },
   "actions": {

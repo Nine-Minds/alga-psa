@@ -1,8 +1,9 @@
 import type { ApiClient } from "./client";
+import { appendLocalFile, type LocalFile } from "./multipartFile";
 import type { SuccessResponse } from "./tickets";
 import type { ApiResult } from "./types";
 
-export type TicketDocument = {
+export type AttachedDocument = {
   document_id: string;
   document_name: string;
   type_name?: string | null;
@@ -16,66 +17,67 @@ export type TicketDocument = {
   preview_file_id?: string | null;
 };
 
-export type TicketDocumentVariant = "thumbnail" | "preview";
+export type DocumentVariant = "thumbnail" | "preview";
 
-export function isImageDocument(document: Pick<TicketDocument, "mime_type">): boolean {
+export function isImageDocument(document: Pick<AttachedDocument, "mime_type">): boolean {
   return (document.mime_type ?? "").startsWith("image/");
 }
 
-export function ticketDocumentUrl(baseUrl: string, ticketId: string, documentId: string, variant?: TicketDocumentVariant): string {
-  const base = `${baseUrl.replace(/\/+$/, "")}/api/v1/tickets/${ticketId}/documents/${documentId}`;
+/** The REST collection holding an entity's documents; tickets and project tasks expose the same shape. */
+export function ticketDocumentsPath(ticketId: string): string {
+  return `/api/v1/tickets/${ticketId}/documents`;
+}
+
+export function taskDocumentsPath(taskId: string): string {
+  return `/api/v1/projects/tasks/${taskId}/documents`;
+}
+
+export function documentUrl(baseUrl: string, documentsPath: string, documentId: string, variant?: DocumentVariant): string {
+  const base = `${baseUrl.replace(/\/+$/, "")}${documentsPath}/${documentId}`;
   return variant ? `${base}/${variant}` : base;
 }
 
-export type TicketDocumentUpload = {
-  uri: string;
-  name: string;
-  mimeType?: string | null;
-};
+export type DocumentUpload = LocalFile;
 
-function toFormData(file: TicketDocumentUpload): FormData {
+function toFormData(file: DocumentUpload): FormData {
   const formData = new FormData();
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.mimeType ?? "application/octet-stream",
-  } as any);
+  appendLocalFile(formData, "file", file, "application/octet-stream");
   return formData;
 }
 
-export function getTicketDocuments(
+export function listDocuments(
   client: ApiClient,
-  params: { apiKey: string; ticketId: string },
-): Promise<ApiResult<SuccessResponse<TicketDocument[]>>> {
-  return client.request<SuccessResponse<TicketDocument[]>>({
+  params: { apiKey: string; documentsPath: string },
+): Promise<ApiResult<SuccessResponse<AttachedDocument[]>>> {
+  return client.request<SuccessResponse<AttachedDocument[]>>({
     method: "GET",
-    path: `/api/v1/tickets/${params.ticketId}/documents`,
+    path: params.documentsPath,
     headers: {
       "x-api-key": params.apiKey,
     },
   });
 }
 
-export function deleteTicketDocument(
+export function deleteDocument(
   client: ApiClient,
-  params: { apiKey: string; ticketId: string; documentId: string },
+  params: { apiKey: string; documentsPath: string; documentId: string },
 ): Promise<ApiResult<SuccessResponse<null>>> {
   return client.request<SuccessResponse<null>>({
     method: "DELETE",
-    path: `/api/v1/tickets/${params.ticketId}/documents/${params.documentId}`,
+    path: `${params.documentsPath}/${params.documentId}`,
     headers: {
       "x-api-key": params.apiKey,
     },
   });
 }
 
-export function uploadTicketDocument(
+export function uploadDocument(
   client: ApiClient,
-  params: { apiKey: string; ticketId: string; file: TicketDocumentUpload | FormData },
-): Promise<ApiResult<SuccessResponse<TicketDocument>>> {
-  return client.request<SuccessResponse<TicketDocument>>({
+  params: { apiKey: string; documentsPath: string; file: DocumentUpload | FormData },
+): Promise<ApiResult<SuccessResponse<AttachedDocument>>> {
+  return client.request<SuccessResponse<AttachedDocument>>({
     method: "POST",
-    path: `/api/v1/tickets/${params.ticketId}/documents`,
+    path: params.documentsPath,
     headers: {
       "x-api-key": params.apiKey,
     },

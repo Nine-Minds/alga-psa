@@ -78,6 +78,35 @@ describe('normalizeTenantTheme', () => {
     });
   });
 
+  it('projects custom theme modes and tokens, validates values, and rebuilds cached CSS', () => {
+    const customTheme = clone();
+    const raw = {
+      pairId: 'custom',
+      customTheme: {
+        light: { ...customTheme.light, credential: 'nested-secret' },
+        dark: { ...customTheme.dark, privateKey: 'nested-secret' },
+        computedStyles: '<style>attacker()</style>',
+        privateKey: 'nested-secret',
+      },
+      unexpected: { credential: 'secret' },
+    };
+
+    const projected = normalizeTenantTheme(raw);
+    expect(projected.pairId).toBe('custom');
+    expect(projected).not.toHaveProperty('unexpected');
+    expect(projected.customTheme).toMatchObject({ light: customTheme.light, dark: customTheme.dark });
+    expect(projected.customTheme?.light).not.toHaveProperty('credential');
+    expect(projected.customTheme?.dark).not.toHaveProperty('privateKey');
+    expect(projected.customTheme).not.toHaveProperty('privateKey');
+    expect(projected.customTheme?.computedStyles).not.toContain('attacker');
+    expect(projected.customTheme?.computedStyles).toContain('html.dark[data-theme-pair="custom"]');
+
+    expect(normalizeTenantTheme({
+      pairId: 'custom',
+      customTheme: { light: { ...customTheme.light, primary: 42 }, dark: customTheme.dark },
+    })).toEqual(DEFAULT_TENANT_THEME);
+  });
+
   it('only carries the white-label flag when it is on', () => {
     expect(normalizeTenantTheme({ pairId: 'alga', mspWhiteLabel: false })).toEqual({ pairId: 'alga' });
     expect(normalizeTenantTheme({ pairId: 'alga', mspWhiteLabel: true })).toEqual({
@@ -307,5 +336,54 @@ describe('generateCustomThemeStyles', () => {
     const css = generateCustomThemeStyles(DEFAULT_CUSTOM_THEME);
     expect(css).toMatch(/--color-sidebar-bg: \d+ \d+ \d+;/);
     expect(css).not.toMatch(/--color-sidebar-bg: #/);
+  });
+});
+
+describe('generated alert fills', () => {
+  const blockFor = (css: string, mode: 'light' | 'dark') => {
+    const start = css.indexOf(`html.${mode}[data-theme-pair="custom"]`);
+    return css.slice(start, css.indexOf('}', start));
+  };
+  const rgbHex = (block: string, name: string) => tokenHex(block, name);
+  const tripleOf = (block: string, name: string) => new RegExp(`--color-${name}: (\\d+ \\d+ \\d+);`).exec(block)?.[1];
+
+  const presets = Object.entries(CUSTOM_THEME_PRESETS);
+
+  it.each(presets)('%s declares every alert fill in both modes', (_id, preset) => {
+    const css = generateCustomThemeStyles(preset);
+    (['light', 'dark'] as const).forEach((mode) => {
+      const block = blockFor(css, mode);
+      ['info', 'success', 'warning', 'destructive'].forEach((kind) => {
+        expect(tripleOf(block, `alert-${kind}-bg`), `${mode}/${kind}`).toBeTruthy();
+      });
+      expect(block).not.toContain('alert-default-bg');
+    });
+  });
+
+  it.each(presets)('%s light info fill is primary-50', (_id, preset) => {
+    const block = blockFor(generateCustomThemeStyles(preset), 'light');
+    expect(tripleOf(block, 'alert-info-bg')).toBe(tripleOf(block, 'primary-50'));
+  });
+
+  it.each(presets)('%s dark info fill is primary-50 or the guarded mix, and differs from the card', (_id, preset) => {
+    const block = blockFor(generateCustomThemeStyles(preset), 'dark');
+    const fill = tripleOf(block, 'alert-info-bg');
+    const card = tripleOf(block, 'card');
+    const sum = (t: string) => t.split(' ').map(Number).reduce((a, b) => a + b, 0);
+    if (fill !== tripleOf(block, 'primary-50')) {
+      const primary = hexToRgbTuple(preset.dark.primary)!;
+      const c = card!.split(' ').map(Number);
+      const mixed = c.map((v, i) => Math.round(v + (primary[i] - v) * 0.18)).join(' ');
+      expect(fill).toBe(mixed);
+    }
+    expect(sum(fill!)).not.toBe(sum(card!));
+    expect(rgbHex(block, 'card')).toBeTruthy();
+  });
+
+  it('pins the Forest dark info fill as green-dominant', () => {
+    const block = blockFor(generateCustomThemeStyles(CUSTOM_THEME_PRESETS.forest), 'dark');
+    const [r, g, b] = tripleOf(block, 'alert-info-bg')!.split(' ').map(Number);
+    expect(g).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(b);
   });
 });

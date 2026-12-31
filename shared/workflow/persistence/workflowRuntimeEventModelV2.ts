@@ -52,14 +52,18 @@ const WorkflowRuntimeEventModelV2 = {
     return record;
   },
 
-  getById: async (knex: Knex, eventId: string, tenant?: string | null): Promise<WorkflowRuntimeEventRecord | null> => {
+  getById: async (
+    knex: Knex, eventId: string, tenant?: string | null, excludedEventNames: string[] = [],
+  ): Promise<WorkflowRuntimeEventRecord | null> => {
     const query = workflowRuntimeEvents(knex, tenant)
       .where({ event_id: eventId });
     if (tenant) {
       query.where({ tenant });
     }
-    const record = await query
-      .first();
+    if (excludedEventNames.length) {
+      query.whereNotIn('event_name', excludedEventNames);
+    }
+    const record = await query.first();
     return record || null;
   },
 
@@ -81,6 +85,7 @@ const WorkflowRuntimeEventModelV2 = {
     options?: {
       tenantId?: string | null;
       eventName?: string;
+      excludedEventNames?: string[];
       correlationKey?: string;
       from?: string;
       to?: string;
@@ -90,6 +95,9 @@ const WorkflowRuntimeEventModelV2 = {
     }
   ): Promise<WorkflowRuntimeEventRecord[]> => {
     const query = workflowRuntimeEvents(knex, options?.tenantId);
+    if (options?.excludedEventNames?.length) {
+      query.whereNotIn('event_name', options.excludedEventNames);
+    }
     if (options?.eventName) {
       query.where('event_name', options.eventName);
     }

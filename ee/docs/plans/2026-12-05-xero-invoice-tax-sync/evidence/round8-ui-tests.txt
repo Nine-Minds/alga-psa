@@ -1,0 +1,122 @@
+# Billing UI + unit (packages/billing vitest, verbose)
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > names the profile the draft was raised against 165ms
+ ✓ src/components/billing-dashboard/invoicing/InvoiceHistorySection.taxChange.test.tsx > InvoiceHistorySection tax-change record > T080: shows "Tax updated from Xero: $X → $Y" for an external tax refresh 42ms
+ ✓ src/components/billing-dashboard/invoicing/InvoiceHistorySection.taxChange.test.tsx > InvoiceHistorySection tax-change record > T080b: names the accepting user and formats the invoice currency 7ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > falls back to naming the client default when the draft carries no profile 57ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > re-points the draft at the profile the operator switches to 186ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > shows no profile control for a client that holds a single profile 66ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > offers sign-in and explicit retry when invoice profile details lose authentication 64ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceDetailsCard.billingProfile.test.tsx > draft invoice details — the profile it bills > ignores a late authentication failure from the previous invoice selection 31ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > keeps in-progress edits when an unrelated parent re-render passes an identical item 71ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > publishes the current expanded editor draft immediately without collapsing 17ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > banks a yen rate as whole yen, not hundredths 23ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > shows a stored yen rate without a dollars divisor 6ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > banks a yen fixed discount as whole yen 10ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > re-syncs the editor when the item data genuinely changes 18ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > resolves a quantity-derived credit as quantity × rate 0ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > resolves an authored fixed discount as quantity-independent 0ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > shows a quantity-derived credit row at quantity × rate 5ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > shows an authored fixed discount row as quantity-independent 5ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > reports the operator tax-treatment choice when the row is committed 8ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > omits the tax-treatment control when no rates are supplied 5ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > reflects the effective tax treatment on the collapsed row 5ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012a: shows "(Non-Taxable)" for an explicit Non-taxable selection (tax_rate_id null) 3ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012b: shows "(Non-Taxable)" for a loaded charge persisted as non_taxable 3ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012c: provider-taxed no-rate line (no choice) does not show "(Non-Taxable)" 6ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012c: provider-taxed no-rate line (persisted taxable) does not show "(Non-Taxable)" 5ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012c: provider-taxed no-rate line (legacy null treatment) does not show "(Non-Taxable)" 3ms
+ ✓ src/components/billing-dashboard/LineItem.test.tsx > collapsed taxability label under delegated tax (Xero) > T012d: a non-delegated draft is unchanged 3ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > offers sign-in and explicit capability retry after auth failure 122ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > recovers when all three independent initial reads return serialized auth failures 20ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > offers recovery when only the client read expires 16ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > offers recovery when only the service read expires 27ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > keeps client permission denial distinct from auth recovery 10ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > keeps service permission denial distinct from auth recovery 8ms
+ ✓ src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx > draft adjustment read auth recovery > keeps permission failures distinct from authentication recovery 5ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > deriveGeneratedChargeTaxTreatment > treats a delegated null-rate line as taxable 2ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > deriveGeneratedChargeTaxTreatment > keeps a tax-exempt client non_taxable under delegation 0ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > deriveGeneratedChargeTaxTreatment > keeps an explicitly non-taxable configuration non_taxable under delegation 0ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > deriveGeneratedChargeTaxTreatment > keeps discounts non_taxable and follows is_taxable without delegation 0ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > resolveGeneratedChargeTaxRegion (T011f: project-schedule and recurring region rule) > keeps the base `||` rule on a non-delegated invoice: client.tax_region, never region_code 0ms
+ ✓ src/services/invoiceService.deriveTaxTreatment.test.ts > resolveGeneratedChargeTaxRegion (T011f: project-schedule and recurring region rule) > prefers the client region_code only when the invoice delegates tax 9ms
+ ✓ src/components/invoices/InvoiceSyncColumnHeader.test.tsx > InvoiceSyncColumnHeader > names Xero for a Xero-connected tenant in the draftsTab list 25ms
+ ✓ src/components/invoices/InvoiceSyncColumnHeader.test.tsx > InvoiceSyncColumnHeader > names Xero for a Xero-connected tenant in the finalizedTab list 3ms
+ ✓ src/components/invoices/InvoiceSyncColumnHeader.test.tsx > InvoiceSyncColumnHeader > names QuickBooks for a QuickBooks-connected tenant 3ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > omits "(Non-Taxable)" for a null-rate service when the client delegates tax (Xero) 73ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > T012e: keeps "(Non-Taxable)" for a saved charge persisted as non_taxable on a delegated draft 23ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx > InvoicePreviewPanel failed scheduled export > shows a failed Xero state with the actionable error (invoice number, line, service name, region), not a queued one 60ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx > InvoicePreviewPanel failed scheduled export > renders the failed state in German with the provider substituted and no English default text 40ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > uses the invoice-resolved template when no explicit template is selected 71ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > shows the invoice as the pages it prints as, keeping the paper shell for the fallback 19ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > is hidden for a cancelled invoice 48ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > is hidden for a paid invoice 15ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > keeps "(Non-Taxable)" when the client uses internal tax 22ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > T063: keeps the "(Non-Taxable)" label for a null-rate service on a QuickBooks delegated draft (unchanged from main) 34ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > keeps an explicit template selection over the resolved invoice template 27ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > is shown for a sent invoice 76ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > shows the action error and does not run the cycle when the invoice is refused 38ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > renders the localized message for refusal reason paid 28ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > renders the localized message for refusal reason cancelled 31ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T077: is offered with provider-aware copy only for drift that carries a refused tax change 157ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T077b: is not offered for material drift (no pending tax) 23ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T077b: is not offered for a synced invoice 17ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > a no-rate service added on a delegated (Xero) draft is saved with the matching tax intent 130ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > a no-rate service added on a internal draft is saved with the matching tax intent 76ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > refreshes the parent summary and saves again after reselecting stale list data 300ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > offers sign-in and explicit preview retry after an authentication failure 107ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > refreshes the parent DraftsTab summary after an adjustment save 51ms
+ ✓ src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx > manual invoice editor taxability label > a no-rate service added on a T063b: delegated (QuickBooks) draft is saved with the matching tax intent 80ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > renders the localized message for refusal reason not_found 32ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > reports a cycle that did not run, never success 20ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > shows the outcome {"outcome":"synced"} 21ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > shows the outcome {"outcome":"failed","reason":"Account is closed"} 21ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > shows the outcome {"outcome":"skipped","reason":"Too many attempts"} 17ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T078: asks for confirmation, then applies the tax and reports success 127ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits the latest expanded charge values directly through global Save Changes 110ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > preserves expanded inputs when persistence fails 75ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > recovers when the auxiliary source quote read returns an unauthenticated action result 61ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > ignores an invoice preview response after the operator selects a different invoice 20ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > ignores a late source quote authentication failure after invoice reselection 27ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > Copy payment link > writes the payment link to the clipboard 35ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > shows the outcome {"outcome":"pending"} 22ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > reports a failed cycle with its reason when the invoice was not processed 16ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > reports a aborted cycle with its reason when the invoice was not processed 15ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > lets the op outcome win over a failed cycle when the invoice itself was processed 17ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T079: shows the refusal for payments_recorded and keeps the action 84ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T079: shows the refusal for credit_applied and keeps the action 68ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx > InvoicePreviewPanel Sync to <provider> button > hides the button once the invoice is voided from this panel and tells the parent 114ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > Copy payment link > shows the link for manual copying when the browser blocks the clipboard 49ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > Copy payment link > shows the link when the Clipboard API is missing (non-secure context) 37ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx > InvoicePreviewPanel > Copy payment link > shows the refusal reason, never a link, for an ineligible invoice 31ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps a draft and surfaces a genuine concurrent revision conflict without replay 84ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T079: shows the refusal for export_in_progress and keeps the action 81ms
+ ✓ src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx > InvoicePreviewPanel "Accept <provider> tax" drift action > T079: shows the refusal for no_pending_tax_refresh and keeps the action 76ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > preserves edits and the operation identity for an explicit retry after reauthentication 105ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps invoice drafts and performs only an explicit read retry after line loading expires 73ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > adopts the recovered revision when the initial snapshot auth read never established a baseline 91ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > loads current persisted rows alongside expanded additions after initial read recovery 96ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > loads current persisted rows alongside collapsed additions after initial read recovery 92ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > retains an established revision when recovery observes a concurrent change 94ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps permission denial visible after an auth recovery read and preserves edits 73ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > recovers from location attribution expiry and keeps edits when retrying attribution reads 69ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > recovers from billing profile attribution expiry and keeps edits when retrying attribution reads 67ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > preserves collapsed additions, removals and save identity across repeated recovery (detail-first) 164ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > preserves collapsed additions, removals and save identity across repeated recovery (attribution-first) 157ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps attribution permission denial visible and separate from session recovery 21ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > ignores a late detail response after selecting another invoice 33ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps collapsed pending values and removals through auth rejection and explicit retry 100ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > reports a post-save callback failure as saved instead of an auth rejection 63ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > reports an authoritative line refresh failure as saved after the mutation commits 56ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits edits to an existing charge while its row remains expanded 41ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > keeps edited values and parent removal state when editing then removing an existing row 34ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > restores an edited row and saves its values as an update 52ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > blocks invalid quantity, explains the correction, and retains the expanded input 34ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > preserves the later pending row when an earlier new row is removed and indices shift 83ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits a new negative-rate charge credit from its expanded row 66ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits a new expanded fixed discount without row Add 53ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits a new expanded percentage discount without row Add 45ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits an edited existing fixed discount while expanded 50ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits an edited existing percentage discount while expanded 42ms
+ ✓ src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx > expanded invoice adjustment global save > submits an edited quantity-derived credit while expanded 42ms
+ Test Files  12 passed (12)
+      Tests  119 passed (119)

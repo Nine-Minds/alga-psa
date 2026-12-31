@@ -7,6 +7,7 @@ import {
   TaxRegion,
 } from '@alga-psa/types';
 import type { CatalogPeriod } from '../../../../lib/timeEntryPeriodSelection';
+import type { TimeEntryBootstrapCommercialData } from '../../../../actions/timeEntryActions';
 
 export interface Service {
   id: string;
@@ -71,6 +72,12 @@ export interface TimeEntryFormProps {
    * recorded as operational, non-billable time). Absent/false is the native rule: a service is required.
    */
   serviceOptional?: boolean;
+  /** Field errors computed by a parent that validates outside the form (see TimeEntryDialog's Save). */
+  errors?: { startTime?: string; endTime?: string; duration?: string; date?: string; service?: string };
+  /** Show `errors` (and the form's own) without waiting for the form's own Save. */
+  showErrors?: boolean;
+  /** Preloaded eligible contract lines from launch bootstrap (skips initial mount fetch when matching). */
+  initialEligibleContractLines?: TimeEntryBootstrapCommercialData['eligibleContractLines'];
 }
 
 export interface TimeEntryReadOnlyProps {

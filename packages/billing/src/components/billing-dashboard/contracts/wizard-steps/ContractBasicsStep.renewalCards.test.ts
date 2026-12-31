@@ -7,21 +7,21 @@ describe('ContractBasicsStep renewal card rendering', () => {
   it('renders the fixed-term Renewal Settings card when end date is present', () => {
     expect(source).toContain('{data.end_date && (');
     expect(source).toContain('data-automation-id="renewal-settings-fixed-term-card"');
-    expect(source).toContain('Renewal Settings');
+    expect(source).toContain('Renewal settings');
   });
 
   it('renders the evergreen review card when end date is absent', () => {
     expect(source).toContain('{!data.end_date && (');
     expect(source).toContain('data-automation-id="renewal-settings-evergreen-card"');
-    expect(source).toContain('Evergreen Review Settings');
+    expect(source).toContain('Evergreen review settings');
   });
 
   it('defines renewal mode selector options for none/manual/auto', () => {
     expect(source).toContain("const renewalModeOptions = [");
     // Labels are translated with English defaults since the i18n sweep.
-    expect(source).toContain("t('wizardBasics.renewal.modeOptions.none', { defaultValue: 'No Renewal' })");
-    expect(source).toContain("t('wizardBasics.renewal.modeOptions.manual', { defaultValue: 'Manual Renewal' })");
-    expect(source).toContain("t('wizardBasics.renewal.modeOptions.auto', { defaultValue: 'Auto Renew' })");
+    expect(source).toContain("t('wizardBasics.renewal.modeOptions.none', { defaultValue: 'No renewal' })");
+    expect(source).toContain("t('wizardBasics.renewal.modeOptions.manual', { defaultValue: 'Manual renewal' })");
+    expect(source).toContain("t('wizardBasics.renewal.modeOptions.auto', { defaultValue: 'Auto renew' })");
     expect(source).toContain('renewal_mode: value as NonNullable<ContractWizardData');
   });
 
@@ -30,14 +30,14 @@ describe('ContractBasicsStep renewal card rendering', () => {
     expect(source).toContain('{isRenewalEnabled && (');
     expect(source).toContain('id="notice-period-fixed"');
     expect(source).toContain('id="notice-period-evergreen"');
-    expect(source).toContain('notice_period_days: Number.isFinite(parsed)');
+    expect(source).toContain('onChange={setNoticePeriod}');
+    expect(source).toContain('overrideRenewalDefaults(data, { notice_period_days: days })');
   });
 
   it('shows renewal term input wiring for auto-renew mode', () => {
     expect(source).toContain('id="renewal-term-fixed"');
     expect(source).toContain('id="renewal-term-evergreen"');
-    expect(source).toContain('renewal_term_months:');
-    expect(source).toContain('Number.isFinite(parsed) && parsed > 0 ? parsed : undefined');
+    expect(source).toContain('updateData({ renewal_term_months: months || undefined })');
   });
 
   it('hides auto-renew term controls when mode is not auto', () => {
@@ -46,14 +46,14 @@ describe('ContractBasicsStep renewal card rendering', () => {
   });
 
   it('includes renewal fields in the contract summary preview', () => {
-    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.renewalMode', { defaultValue: 'Renewal Mode:' })}</strong>");
-    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.noticePeriod', { defaultValue: 'Notice Period:' })}</strong>");
-    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.renewalTerm', { defaultValue: 'Renewal Term:' })}</strong>");
+    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.renewalMode', { defaultValue: 'Renewal mode:' })}</strong>");
+    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.noticePeriod', { defaultValue: 'Notice period:' })}</strong>");
+    expect(source).toContain("<strong>{t('wizardBasics.summary.labels.renewalTerm', { defaultValue: 'Renewal term:' })}</strong>");
   });
 
   it('includes use-tenant-defaults toggle wiring for renewal settings', () => {
-    expect(source).toContain('Use Tenant Renewal Defaults');
-    expect(source).toContain('use_tenant_renewal_defaults: checked');
+    expect(source).toContain('Use tenant renewal defaults');
+    expect(source).toContain('onCheckedChange={setUseTenantRenewalDefaults}');
     expect(source).toContain('id="use-tenant-renewal-defaults-fixed"');
     expect(source).toContain('id="use-tenant-renewal-defaults-evergreen"');
   });

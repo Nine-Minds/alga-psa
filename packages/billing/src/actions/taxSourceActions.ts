@@ -9,6 +9,14 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { assertInvoiceNotExported } from '../services/accountingSync/invoiceExportGuards';
 import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
+import {
+  resolveEffectiveTaxSourceForClientInternal,
+  type ClientTaxSourceInfo,
+} from '../lib/billing/resolveEffectiveTaxSource';
+import {
   actionError,
   isActionMessageError,
   isActionPermissionError,
@@ -17,15 +25,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
-/**
- * Client-specific tax source resolution result.
- * Note: The accounting adapter is determined automatically based on which system
- * the invoice is exported to (from tenant_external_entity_mappings), not configured here.
- */
-export interface ClientTaxSourceInfo {
-  taxSource: TaxSource;
-  isOverride: boolean;
-}
+export type { ClientTaxSourceInfo };
 
 type TaxSourceActionError = ActionMessageError | ActionPermissionError;
 
@@ -44,37 +44,44 @@ export const getEffectiveTaxSourceForClient = withAuth(async (
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
+  return resolveEffectiveTaxSourceForClientInternal(knex, tenant, clientId);
+});
 
+/**
+ * What the invoice line editor needs to label a line with no internal tax
+ * rate on a delegated invoice.
+ *
+ * `accountingSystemTaxesUnratedLines` is true only when the tenant's active
+ * accounting adapter opts in via `taxesUnratedDelegatedLines` (Xero today; see
+ * `adapters/accounting/registry.ts`). It mirrors the server-side charge rule in
+ * `services/accountingSync/delegatedTaxPolicy.ts`, so the editor never shows
+ * "Set by accounting system" for a provider (QuickBooks, CSV) or no connection
+ * whose charges keep the internal-tax rules.
+ */
+export interface DelegatedLineTaxContext {
+  clientDelegatesTax: boolean;
+  accountingSystemTaxesUnratedLines: boolean;
+}
+
+export const getDelegatedLineTaxContext = withAuth(async (
+  _user,
+  { tenant },
+  clientId: string
+): Promise<DelegatedLineTaxContext | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'read')) {
+    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  }
   if (!tenant) {
-    return {
-      taxSource: 'internal',
-      isOverride: false
-    };
+    return { clientDelegatesTax: false, accountingSystemTaxesUnratedLines: false };
   }
-
-  const db = tenantDb(knex, tenant);
-
-  // First check if the client has an override
-  const clientSettings = await db.table('client_tax_settings')
-    .where({ client_id: clientId })
-    .select('tax_source_override')
-    .first();
-
-  if (clientSettings?.tax_source_override) {
-    return {
-      taxSource: clientSettings.tax_source_override as TaxSource,
-      isOverride: true
-    };
-  }
-
-  // Fall back to tenant settings
-  const tenantSettings = await db.table('tenant_settings')
-    .select('default_tax_source', 'allow_external_tax_override')
-    .first();
-
+  const source = await getEffectiveTaxSourceForClient(clientId);
+  const clientDelegatesTax =
+    !isActionMessageError(source) && !isActionPermissionError(source) && source.taxSource === 'external';
+  const { knex } = await createTenantKnex();
+  const { activeAdapterTaxesUnratedLines } = await import('../services/accountingSync/delegatedTaxPolicy');
   return {
-    taxSource: (tenantSettings?.default_tax_source as TaxSource) || 'internal',
-    isOverride: false
+    clientDelegatesTax,
+    accountingSystemTaxesUnratedLines: await activeAdapterTaxesUnratedLines(knex, tenant),
   };
 });
 
@@ -234,6 +241,15 @@ export async function changeInvoiceTaxSourceInternal(
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'tax_source_change',
+    });
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
+      return { success: false, error: algapayGuard.message };
+    }
     await db.table('invoices')
       .where({ invoice_id: invoiceId })
       .update({
@@ -333,9 +349,90 @@ export const updateInvoiceTaxSource = withAuth(async (
     return { success: false, error: 'No tenant context' };
   }
 
-  return withTransaction(knex, (trx: Knex.Transaction) =>
+  const result = await withTransaction(knex, (trx: Knex.Transaction) =>
     changeInvoiceTaxSourceInternal(trx, tenant, invoiceId, newTaxSource)
   );
+
+  // Switching to delegation is the event that makes the invoice ready for the
+  // provider's tax calculation; queue it after commit so the next scheduled
+  // cycle exports it. Lazy import avoids an action-initialization module cycle.
+  if (result.success && newTaxSource === 'pending_external') {
+    const { enqueueInvoiceAutoExport } = await import('../services/accountingSync/syncProducers');
+    await enqueueInvoiceAutoExport(knex, tenant, invoiceId, { trigger: 'tax_pending' });
+  }
+
+  return result;
+});
+
+export type LegacyLineTaxRepairResult =
+  | { success: true; linesUpdated: number }
+  | { success: false; error: string };
+
+/**
+ * Explicit, per-invoice remediation for lines recorded before per-line tax
+ * intent existed (`tax_treatment IS NULL` and `is_taxable = false`). Ordinary
+ * export keeps such lines exempt; this is the only path that makes them
+ * taxable. Draft invoices only. The caller names the exact charges the
+ * operator confirmed; if any requested ID is not a qualifying legacy line of
+ * this invoice the whole request is rejected and nothing changes. The operator pairs it with
+ * `updateInvoiceTaxSource(invoiceId, 'pending_external')`, which re-queues the
+ * export so the provider recalculates tax on the same document.
+ */
+export const markLegacyInvoiceLinesTaxable = withAuth(async (
+  _user,
+  { tenant },
+  invoiceId: string,
+  chargeIds: string[]
+): Promise<LegacyLineTaxRepairResult | TaxSourceActionError> => {
+  if (!await hasPermission(_user, 'billing', 'update')) {
+    return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
+  }
+  const requestedIds = Array.from(new Set(Array.isArray(chargeIds) ? chargeIds : []));
+  if (requestedIds.length === 0) {
+    return { success: false, error: 'Select at least one legacy charge to repair' };
+  }
+  const { knex } = await createTenantKnex();
+
+  if (!tenant) {
+    return { success: false, error: 'No tenant context' };
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction): Promise<LegacyLineTaxRepairResult> => {
+    const db = tenantDb(trx, tenant);
+    const invoice = await db.table('invoices')
+      .where({ invoice_id: invoiceId })
+      .select('status')
+      .forUpdate()
+      .first();
+    if (!invoice) {
+      return { success: false, error: 'Invoice not found' };
+    }
+    if (invoice.status !== 'draft') {
+      return { success: false, error: 'Legacy line tax can only be repaired on a draft invoice' };
+    }
+    const legacyScope = () => db.table('invoice_charges')
+      .where({ invoice_id: invoiceId, is_taxable: false })
+      .andWhere((q) => q.where('is_discount', false).orWhereNull('is_discount'))
+      .whereNull('tax_treatment');
+    // Reject (never silently skip) any requested charge that is not a legacy
+    // line of this invoice, and change nothing in that case.
+    const qualifying = await legacyScope()
+      .whereIn('item_id', requestedIds)
+      .forUpdate()
+      .select('item_id');
+    const qualifyingIds = new Set(qualifying.map((row: { item_id: string }) => row.item_id));
+    const rejected = requestedIds.filter((id) => !qualifyingIds.has(id));
+    if (rejected.length > 0) {
+      return {
+        success: false,
+        error: `Charges are not legacy lines of this invoice (no change made): ${rejected.join(', ')}`,
+      };
+    }
+    const linesUpdated = await legacyScope()
+      .whereIn('item_id', requestedIds)
+      .update({ tax_treatment: 'taxable', is_taxable: true, updated_at: trx.fn.now() });
+    return { success: true, linesUpdated: Number(linesUpdated) };
+  });
 });
 
 /**

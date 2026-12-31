@@ -23,10 +23,11 @@ test('actual integration runner partitions, executes and rejects missing or stal
     write(file, readFileSync(path.join(source, file), 'utf8'));
   }
   write('.gitignore', 'node_modules\ntest-results/\nserver/test-results-integration.json\n');
-  write('server/vitest.config.mjs', `export default ${JSON.stringify({ test: { globals: true, include: ['src/test/integration/**/*.test.ts'], fileParallelism: false, maxWorkers: 1 } })};`);
+  write('server/vitest.config.mjs', `export default ${JSON.stringify({ test: { globals: true, include: ['src/test/integration/**/*.test.ts'], exclude: ['**/*.citus.integration.test.ts'], fileParallelism: false, maxWorkers: 1 } })};`);
   const files = ['billing/invoices/invoiceDueDate.test.ts', 'billing/invoices/manualInvoice.test.ts',
     'billing/tax/taxRoundingBehavior.test.ts', 'billing/credits/creditApplication.test.ts', 'extra.test.ts'];
   for (const file of files) write(`server/src/test/integration/${file}`, "test('observes the result', () => expect(2 + 3).toBe(5));\n");
+  write('server/src/test/integration/emailOAuthGrants.citus.integration.test.ts', "test('belongs to the Citus runtime lane', () => expect(1).toBe(1));\n");
   write('server/src/amount.ts', 'export const amount = () => 5;\n');
   write('server/src/test/integration/extra.test.ts', "import { amount } from '../../amount'; test('observes affected behavior', () => expect(amount()).toBeGreaterThan(0));\n");
   // This is collected by the same directory and affected-import filters, but
@@ -54,6 +55,7 @@ test('actual integration runner partitions, executes and rejects missing or stal
     const evidence = read('test-results/integration/evidence.json');
     assert.equal(evidence.status, 'passed');
     assert.equal(evidence.workingTreeDirty, false);
+    assert.ok(!evidence.expectedFiles.includes('server/src/test/integration/emailOAuthGrants.citus.integration.test.ts'));
     assert.equal(evidence.expectedFiles.length, index === 3 ? 1 : 2);
     cpSync(path.join(root, 'test-results/integration'), path.join(root, `test-results/integration-shards/server-integration-shard-${index}`), { recursive: true });
   }
@@ -111,6 +113,27 @@ test('actual integration runner partitions, executes and rejects missing or stal
   const verifiedAffected = run('verify-integration-shards.mjs', 1, 'selected', 1, base);
   assert.equal(verifiedAffected.status, 0, verifiedAffected.stdout + verifiedAffected.stderr);
   assert.equal(read('test-results/integration-aggregate/aggregate.json').counts.passed, 2);
+  const unsharded = read('test-results/integration-aggregate/aggregate.json');
+  const saved = path.join(root, 'test-results/one-worker');
+  cpSync(path.join(root, 'test-results/integration'), saved, { recursive: true });
+  rmSync(path.join(root, 'test-results/integration-shards'), { recursive: true });
+  for (const index of [1, 2]) {
+    const split = run('run-tier1-integration.mjs', index, 'selected', 2, base);
+    assert.equal(split.status, 0, split.stdout + split.stderr);
+    cpSync(path.join(root, 'test-results/integration'), path.join(root, `test-results/integration-shards/server-integration-shard-${index}`), { recursive: true });
+    if (index === 1) assert.equal(run('verify-integration-shards.mjs', 1, 'selected', 2, base).status, 1);
+  }
+  const joined = run('verify-integration-shards.mjs', 1, 'selected', 2, base);
+  assert.equal(joined.status, 0, joined.stdout + joined.stderr);
+  const rejoined = read('test-results/integration-aggregate/aggregate.json');
+  for (const key of ['expectedFiles', 'executedFiles', 'expectedTests', 'executedTests', 'counts']) {
+    const canonical = value => Array.isArray(value) ? value.map(item => JSON.stringify(item)).sort() : value;
+    assert.deepEqual(canonical(rejoined[key]), canonical(unsharded[key]), key);
+  }
+  assert.equal(run('verify-integration-shards.mjs', 1, 'selected', 1, base).status, 1);
+  // Restore the independently verified one-worker evidence for the graph failure below.
+  rmSync(path.join(root, 'test-results/integration-shards'), { recursive: true });
+  cpSync(saved, path.join(root, 'test-results/integration-shards/server-integration-shard-1'), { recursive: true });
   unlinkSync(path.join(root, 'node_modules'));
   const unavailableGraph = run('verify-integration-shards.mjs', 1, 'selected', 1, base);
   assert.equal(unavailableGraph.status, 1);

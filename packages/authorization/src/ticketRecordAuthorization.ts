@@ -10,6 +10,7 @@ import {
   RequestLocalAuthorizationCache,
   createAuthorizationKernel,
   type AuthorizationRecord,
+  type AuthorizationRequestCache,
   type AuthorizationSubject,
   type RelationshipRule,
 } from './kernel';
@@ -22,6 +23,7 @@ import { builtinResolverSubjectsExistExpression, loadBuiltinResolverFacts, resol
 import { extractActiveWatcherContactIds } from './portal/visibility';
 import type { ContactVisibilityContext } from './portal/visibility';
 import { getClientContactVisibilityContext } from './portal/visibility.server';
+import { createClientScopeContext } from './clientScopeAuthorization';
 
 /**
  * Per-record ticket authorization for server actions.
@@ -61,6 +63,7 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
     // `undefined` (column not selected) can never satisfy a profile grant.
     billingProfileId: ticket.billing_profile_id,
     watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+    contactGroupId: ticket.contact_group_id ?? null,
     teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
   };
 }
@@ -68,17 +71,28 @@ export function toTicketAuthorizationRecord(ticket: Partial<ITicket>): Authoriza
 export async function resolveClientVisibility(
   trx: Conn,
   tenant: string,
-  user: IUserWithRoles,
+  user: Pick<IUserWithRoles, 'user_type' | 'contact_id'>,
+  requestCache?: AuthorizationRequestCache,
 ): Promise<ContactVisibilityContext | null | undefined> {
   // `undefined` = internal principal (no portal narrowing).
   if (isMspPrincipalUserType(user.user_type)) return undefined;
   // `null` = client principal whose visibility cannot be established: deny all.
-  if (!user.contact_id) return null;
-  try {
-    return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, user.contact_id);
-  } catch {
-    return null;
-  }
+  const contactId = user.contact_id;
+  if (!contactId) return null;
+  const load = async () => {
+    try {
+      return await getClientContactVisibilityContext(trx as Knex.Transaction, tenant, contactId);
+    } catch {
+      return null;
+    }
+  };
+  if (!requestCache) return load();
+  const key = `portal-contact-visibility:${tenant}:${contactId}`;
+  const cached = requestCache.get<Promise<ContactVisibilityContext | null>>(key);
+  if (cached) return cached;
+  const pending = load();
+  requestCache.set(key, pending);
+  return pending;
 }
 
 interface TicketAuthorizationContext {
@@ -121,7 +135,10 @@ export async function createTicketAuthorizationContext(
   const { snapshot, resolverFacts } = await loadSnapshotWithResolverFacts(trx, {
     tenant,
     userId: user.user_id,
-    apiKeyId: (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ?? null,
+    apiKeyId:
+      (user as IUserWithRoles & { apiKeyId?: string | null; api_key_id?: string | null }).apiKeyId ??
+      (user as IUserWithRoles & { api_key_id?: string | null }).api_key_id ??
+      null,
   });
   // The snapshot is the loaded facts; the subject is assembled by the shared resolver step.
   const authorizationSubject: AuthorizationSubject = assembleAuthorizationSubject({
@@ -173,6 +190,7 @@ export interface TicketRecordRow {
   board_id: string | null;
   assigned_team_id: string | null;
   contact_name_id?: string | null;
+  contact_group_id?: string | null;
   billing_profile_id?: string | null;
   attributes?: Record<string, unknown> | null;
 }
@@ -192,6 +210,7 @@ async function resolveTicketRecord(
       'board_id',
       'assigned_team_id',
       'contact_name_id',
+      'contact_group_id',
       'billing_profile_id',
       'attributes',
     )) as TicketRecordRow | undefined;
@@ -205,19 +224,59 @@ async function resolveTicketRecord(
  * when the principal is not allowed to access this specific ticket (mapped to
  * 403). Returns the resolved row so callers can reuse it.
  */
-/** The columns of a ticket that decide where it sits: its client, its board and the contact it is for. */
-export type TicketProposedPlacement = Pick<Partial<ITicket>, 'client_id' | 'board_id' | 'contact_name_id'>;
+/**
+ * The columns of a ticket that decide where it sits (its client, its board, the contact it is for and the contact
+ * group it is shared with) and which invoice its charges land on (its billing profile).
+ */
+export type TicketProposedPlacement = Pick<
+  Partial<ITicket>,
+  'client_id' | 'board_id' | 'contact_name_id' | 'contact_group_id' | 'billing_profile_id'
+>;
+
+/**
+ * The refusal of `TicketContactGroupError` (shared/lib/tickets/ticketContactGroup.ts, which this package cannot
+ * import): same code, so a group outside the caller's scope reads exactly like one that does not exist.
+ */
+class TicketContactGroupScopeError extends Error {
+  readonly code = 'TICKET_CONTACT_GROUP_UNAVAILABLE';
+  readonly field = 'contact_group_id';
+  readonly messageKey = 'features/tickets:errors.action.contactGroupUnavailable';
+
+  constructor() {
+    super("This contact group is not available for the ticket's client. Choose another group.");
+    this.name = 'TicketContactGroupError';
+  }
+}
+
+/**
+ * A caller whose client scope is narrowed may only set a contact group of a client in that scope. Whether the group
+ * belongs to the ticket's own client is the writers' own check (`ticketContactGroup.ts`).
+ */
+export async function assertTicketContactGroupInScope(
+  conn: Conn,
+  tenant: string,
+  user: IUserWithRoles,
+  groupId: string | null | undefined,
+): Promise<void> {
+  if (!groupId) return;
+  const scope = await createClientScopeContext(conn, tenant, user);
+  if (!(await scope.narrowing('client')).narrowed) return;
+  const group = await tenantScopedTable(conn, tenant, 'client_portal_visibility_groups')
+    .where({ group_id: groupId }).first('client_id');
+  if (!group || !(await scope.permits('client', group.client_id))) throw new TicketContactGroupScopeError();
+}
 
 async function assertProposedPlacementAllowed(
   trx: Conn,
   tenant: string,
+  user: IUserWithRoles,
   context: TicketAuthorizationContext,
   evaluation: Parameters<AuthorizationKernel['authorizeMutation']>[0],
   current: TicketRecordRow,
   proposed: TicketProposedPlacement,
 ): Promise<void> {
   const next: TicketRecordRow = { ...current };
-  for (const key of ['client_id', 'board_id', 'contact_name_id'] as const) {
+  for (const key of ['client_id', 'board_id', 'contact_name_id', 'contact_group_id', 'billing_profile_id'] as const) {
     if (proposed[key] !== undefined) next[key] = proposed[key] as never;
   }
   const record = toTicketAuthorizationRecord(next as Partial<ITicket>);
@@ -232,7 +291,30 @@ async function assertProposedPlacementAllowed(
       .where({ contact_name_id: proposed.contact_name_id }).first('client_id');
     allowed = Boolean(contact && record.clientId && contact.client_id === record.clientId);
   }
+  if (allowed && proposed.contact_group_id && proposed.contact_group_id !== current.contact_group_id) {
+    const group = await tenantScopedTable(trx, tenant, 'client_portal_visibility_groups')
+      .where({ group_id: proposed.contact_group_id }).first('client_id');
+    allowed = Boolean(group && record.clientId && group.client_id === record.clientId);
+  }
   if (!allowed) throw new Error('Permission denied: Cannot access ticket');
+
+  // The billing profile decides which invoice the ticket's charges land on. A governed subject (a seat technician)
+  // holds no billing permission, so changing or clearing it needs `billing:update`, and a profile must be the
+  // post-image client's own.
+  const proposedProfile = proposed.billing_profile_id === '' ? null : proposed.billing_profile_id;
+  const currentProfile = current.billing_profile_id ?? null;
+  if (proposedProfile !== undefined && proposedProfile !== currentProfile) {
+    if (!(await hasPermission({ ...user, tenant }, 'billing', 'update', trx))) {
+      throw new Error('Permission denied: Cannot change ticket billing profile');
+    }
+    if (proposedProfile !== null) {
+      const profile = await tenantScopedTable(trx, tenant, 'client_billing_profiles')
+        .where({ billing_profile_id: proposedProfile }).first('client_id');
+      if (!profile || !record.clientId || profile.client_id !== record.clientId) {
+        throw new Error('Permission denied: Cannot change ticket billing profile');
+      }
+    }
+  }
 }
 
 export async function authorizeTicketRecordAccess(input: {
@@ -247,15 +329,15 @@ export async function authorizeTicketRecordAccess(input: {
    * The placement an `update` would leave the ticket in. For a subject a built-in rule resolver governs (a
    * co-managed seat technician) the ticket as the write leaves it must also be allowed, and a contact the write
    * sets must belong to the ticket's client (read from the database). The decision above reads the stored row,
-   * so without this a subject could move a ticket they may work to a board or client they may not. Nothing
-   * else is evaluated, and no statement is issued, for any subject no resolver governs.
+   * so without this a subject could move a ticket they may work to a board or client they may not. For any
+   * subject no resolver governs, only a contact group the write sets is checked, against their client scope.
    */
   proposed?: TicketProposedPlacement;
 }): Promise<TicketRecordRow> {
   const ticket =
     input.ticketRow ?? (await resolveTicketRecord(input.trx, input.tenant, input.ticketId));
   if (!ticket) {
-    throw new Error('Ticket not found');
+    throw new TicketRecordNotFoundError();
   }
 
   const context = await createTicketAuthorizationContext(input.trx, input.tenant, input.user);
@@ -279,11 +361,22 @@ export async function authorizeTicketRecordAccess(input: {
     : await context.authorizationKernel.authorizeMutation(evaluation);
 
   if (!decision.allowed) {
-    throw new Error('Permission denied: Cannot access ticket');
+    // A delete the rules refuse on a ticket the principal can still read is a refused delete, not a hidden
+    // ticket: say so. A ticket they cannot read keeps the access denial, which conceals that it exists.
+    if (input.action === 'delete' && (await context.authorizationKernel.authorizeResource({
+      ...evaluation,
+      resource: { ...evaluation.resource, action: 'read' },
+    })).allowed) {
+      throw new Error('Permission denied: Cannot delete ticket');
+    }
+    throw new TicketRecordAccessDeniedError();
   }
 
   if (input.action === 'update' && input.proposed) {
-    await assertProposedPlacementAllowed(input.trx, input.tenant, context, evaluation, ticket, input.proposed);
+    if (input.proposed.contact_group_id && input.proposed.contact_group_id !== ticket.contact_group_id) {
+      await assertTicketContactGroupInScope(input.trx, input.tenant, input.user, input.proposed.contact_group_id);
+    }
+    await assertProposedPlacementAllowed(input.trx, input.tenant, input.user, context, evaluation, ticket, input.proposed);
   }
 
   if (input.action === 'delete' && !(await hasPermission(
@@ -299,6 +392,25 @@ export async function authorizeTicketRecordAccess(input: {
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export class TicketRecordAccessDeniedError extends Error {
+  readonly code = 'PERMISSION_DENIED';
+
+  constructor() {
+    super('Permission denied: Cannot access ticket');
+    this.name = 'TicketRecordAccessDeniedError';
+  }
+}
+
+/** The ticket does not exist in the tenant. Callers also match on the message, so keep it. */
+export class TicketRecordNotFoundError extends Error {
+  readonly code = 'NOT_FOUND';
+
+  constructor() {
+    super('Ticket not found');
+    this.name = 'TicketRecordNotFoundError';
+  }
+}
 
 /** The actor passed the coarse permission but not the per-record update decision. */
 export class TicketWatcherPermissionError extends Error {

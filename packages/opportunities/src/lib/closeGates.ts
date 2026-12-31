@@ -1,8 +1,12 @@
 import type { Knex } from 'knex';
+import type { OpportunityCloseRefusal } from '@alga-psa/types';
 
 export interface OpportunityCloseGateResult {
   ok: boolean;
+  /** English, for logs and the API. */
   reason?: string;
+  /** The same for screens to translate; without it they say only that a check refused. */
+  refusal?: OpportunityCloseRefusal;
 }
 
 export interface OpportunityCloseGate {
@@ -12,6 +16,14 @@ export interface OpportunityCloseGate {
     tenant: string,
     opportunityId: string,
   ): Promise<OpportunityCloseGateResult>;
+}
+
+/** A close gate refused the deal; `message` is the gate's reason. Distinguishes a refusal from a failure. */
+export class OpportunityCloseRefusedError extends Error {
+  constructor(message: string, public readonly refusal?: OpportunityCloseRefusal) {
+    super(message);
+    this.name = 'OpportunityCloseRefusedError';
+  }
 }
 
 const closeGates = new Map<string, OpportunityCloseGate>();
@@ -28,7 +40,7 @@ export async function runOpportunityCloseGates(
   for (const gate of closeGates.values()) {
     const result = await gate.canClose(trx, tenant, opportunityId);
     if (!result.ok) {
-      throw new Error(result.reason || 'Opportunity cannot be closed');
+      throw new OpportunityCloseRefusedError(result.reason || 'Opportunity cannot be closed', result.refusal);
     }
   }
 }

@@ -31,9 +31,11 @@ export const TICKET_ID_KEYED_GROUPS = [
   'activity',
   'email',
   'materials',
+  'fixedFees',
   'tiles',
   'tags',
   'responsibility',
+  'namedConversations',
   // Not ticket-id keyed, but keyed by the caller-supplied `ticket.tenant`:
   // a non-native source must supply tenant-safe avatar reads of its own.
   'avatars',

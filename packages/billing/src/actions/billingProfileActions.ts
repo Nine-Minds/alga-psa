@@ -1,7 +1,10 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
+import { createTenantKnex, resolveTenantToday, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { withSerializableAuth } from './serializableAuth';
 import { permissionError, type ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -9,6 +12,9 @@ import {
   listClientBillingProfiles,
   type ClientBillingProfileRow,
 } from '@alga-psa/shared/billingClients/billingProfiles';
+import { setContractLineBillingProfile } from '@alga-psa/shared/billingClients/billingProfileAssignment';
+import { assertContractLineClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
+import { withProfileCadenceSync } from '@alga-psa/shared/billingClients/billingProfileCadenceSync';
 
 /**
  * Billing-profile reads and assignment for the billing surfaces (F044, F045).
@@ -64,11 +70,11 @@ export const assignContractBillingProfile = withAuth(async (
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     const db = tenantDb(trx, tenant);
+    const contract = await db
+      .table('client_contracts')
+      .where({ client_contract_id: input.clientContractId })
+      .first('client_id');
     if (input.billingProfileId) {
-      const contract = await db
-        .table('client_contracts')
-        .where({ client_contract_id: input.clientContractId })
-        .first('client_id');
       const profile = await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId })
@@ -77,10 +83,16 @@ export const assignContractBillingProfile = withAuth(async (
         throw new Error('That billing profile belongs to a different client.');
       }
     }
-    await db
+    if (!contract) return;
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('client', contract.client_id)) {
+      throw new Error('Permission denied: This client is outside your client scope.');
+    }
+    // The profile can bill on its own cycle; the contract's lines then move to it.
+    await withProfileCadenceSync(trx, tenant, contract.client_id, () => db
       .table('client_contracts')
       .where({ client_contract_id: input.clientContractId })
-      .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
+      .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() }));
   });
   return { success: true };
 });
@@ -97,25 +109,8 @@ export const assignContractLineBillingProfile = withAuth(async (
   await assertBillingUpdate(user);
   const { knex } = await createTenantKnex();
   await withTransaction(knex, async (trx: Knex.Transaction) => {
-    const db = tenantDb(trx, tenant);
-    if (input.billingProfileId) {
-      const query = db.table('contract_lines');
-      db.tenantJoin(query, 'client_contracts', 'client_contracts.contract_id', 'contract_lines.contract_id');
-      const owner = await query
-        .where({ 'contract_lines.contract_line_id': input.contractLineId })
-        .first('client_contracts.client_id');
-      const profile = await db
-        .table('client_billing_profiles')
-        .where({ billing_profile_id: input.billingProfileId })
-        .first('client_id');
-      if (!owner || !profile || owner.client_id !== profile.client_id) {
-        throw new Error('That billing profile belongs to a different client.');
-      }
-    }
-    await db
-      .table('contract_lines')
-      .where({ contract_line_id: input.contractLineId })
-      .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
+    await assertContractLineClientScope(trx, tenant, user, input.contractLineId);
+    await setContractLineBillingProfile(trx, tenant, input);
   });
   return { success: true };
 });
@@ -170,4 +165,18 @@ export const assignProjectBillingProfile = withAuth(async (
       .update({ billing_profile_id: input.billingProfileId, updated_at: knex.fn.now() });
   });
   return { success: true };
+});
+
+export const getInvoiceTermChoices = withAuth(async (user, { tenant }, clientId: string, profileId?: string | null) => {
+  await assertBillingRead(user);
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!await scope.permits('client', clientId)) return null;
+    if (profileId && !await tenantDb(trx, tenant).table('client_billing_profiles')
+      .where({ client_id: clientId, billing_profile_id: profileId }).first('billing_profile_id')) return null;
+    const date = (await resolveTenantToday(trx, tenant)).toString();
+    const inherited = await resolveInvoiceBillingTerms(trx, tenant, clientId, date, profileId);
+    return { date, inherited: inherited.term, catalog: await listPaymentTerms(trx, tenant) };
+  });
 });

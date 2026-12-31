@@ -1,0 +1,11 @@
+Our backup job sent this alert this morning:
+
+From: Backup Monitor <alerts@backup.example>
+Sent: Monday, November 3, 2026 6:00 AM
+To: IT <it@client.example>
+Subject: Backup failed
+
+Backup failed on SRV01.
+
+After that I tried rerunning it and it failed again with code 5.
+Please call me at 555-1234 before noon.

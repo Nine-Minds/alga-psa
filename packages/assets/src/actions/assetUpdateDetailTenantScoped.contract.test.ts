@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const source = readFileSync(resolve(__dirname, 'assetActions.ts'), 'utf8');
+const core = readFileSync(resolve(__dirname, '../lib/assetCreateCore.ts'), 'utf8');
 
 function sourceBetween(start: string, end: string): string {
     const startIndex = source.indexOf(start);
@@ -21,16 +22,18 @@ describe('asset update/detail tenant-scoped query contract', () => {
             'export const updateAsset',
         );
         const detailSection = sourceBetween(
-            'async function getAssetWithExtensions',
+            'export const getAssetRelationships',
             'export const createAssetRelationship',
         );
 
         expect(updateSection).toContain("tenantScopedTable(trx, 'assets', tenant)");
         expect(updateSection).not.toContain('.where({ tenant, asset_id })');
-        expect(detailSection).toContain("tenantScopedTable(knex, 'assets', tenant)");
-        expect(detailSection).toContain("tenantScopedTable(knex, 'asset_relationships as ar', tenant)");
+        const coreDetail = core.slice(core.indexOf('export async function getAssetWithExtensions('));
+        expect(coreDetail).toContain("tenantScopedTable(knex, 'assets', tenant)");
+        expect(coreDetail).toContain("tenantScopedTable(knex, 'asset_relationships as ar', tenant)");
         expect(detailSection).toContain("tenantScopedTable(trx, 'asset_relationships as ar', tenant)");
-        expect(detailSection).not.toContain(".where({ 'assets.tenant': tenant, 'assets.asset_id': asset_id })");
+        expect(coreDetail).not.toContain(".where({ 'assets.tenant': tenant, 'assets.asset_id': asset_id })");
+        expect(coreDetail).not.toContain(".where('ar.tenant', tenant)");
         expect(detailSection).not.toContain(".where('ar.tenant', tenant)");
     });
 });

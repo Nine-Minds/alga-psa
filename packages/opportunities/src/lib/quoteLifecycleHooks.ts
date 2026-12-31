@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
+import { allocateIncludedQuoteDiscounts } from '@alga-psa/core';
 import { tenantDb } from '@alga-psa/db';
+import { normalizeToMonthlyCents } from '@alga-psa/shared/billingClients/recurringMemberRate';
 import type { IQuote, IQuoteItem } from '@alga-psa/types';
 import { recordEvidence } from './stageEngine';
 import { getOpportunitySettings } from '../models/opportunitySettingsModel';
@@ -62,10 +64,29 @@ export async function recordAssessmentEvidenceForAcceptedQuote(
   return true;
 }
 
+/**
+ * Sums the selected lines of one or more accepted quotes, less their discounts.
+ * A discount row stores a positive amount and no cadence of its own, so each
+ * quote's discounts are first allocated to the lines they reduce. Pass every row
+ * of a quote, in display order, so that the shares match the quote's own totals.
+ * A recurring line is priced per billing period; `mrr_cents` is its monthly share.
+ */
 export function deriveAcceptedQuoteValues(items: IQuoteItem[]): { mrr_cents: number; nrr_cents: number; hardware_cents: number } {
-  return items.filter((item) => item.is_selected).reduce((totals, item) => {
-    const amount = Number(item.net_amount ?? item.total_price ?? 0);
-    if (item.is_recurring) totals.mrr_cents += amount;
+  const itemsByQuote = new Map<string, IQuoteItem[]>();
+  for (const item of items) {
+    itemsByQuote.set(item.quote_id, [...(itemsByQuote.get(item.quote_id) ?? []), item]);
+  }
+  const discountByItem = new Map<string, number>();
+  for (const quoteItems of itemsByQuote.values()) {
+    for (const discount of allocateIncludedQuoteDiscounts(quoteItems, (item) => item.quote_item_id).discounts) {
+      for (const { baseItemId, amount } of discount.allocations) {
+        discountByItem.set(baseItemId, (discountByItem.get(baseItemId) ?? 0) + amount);
+      }
+    }
+  }
+  return items.filter((item) => item.is_selected && !item.is_discount).reduce((totals, item) => {
+    const amount = Number(item.net_amount ?? item.total_price ?? 0) - (discountByItem.get(item.quote_item_id) ?? 0);
+    if (item.is_recurring) totals.mrr_cents += normalizeToMonthlyCents(amount, item.billing_frequency);
     else if (item.service_item_kind === 'product') totals.hardware_cents += amount;
     else totals.nrr_cents += amount;
     return totals;
@@ -83,7 +104,8 @@ export async function recomputeAcceptedQuoteValues(trx: Knex.Transaction, tenant
     })
     .where('q.opportunity_id', opportunityId)
     .whereIn('q.status', ['accepted', 'converted'])
-    .where('qi.is_selected', true)
+    .orderBy('qi.display_order', 'asc')
+    .orderBy('qi.created_at', 'asc')
     .select('qi.*', 'q.currency_code') as Array<IQuoteItem & { currency_code: string }>;
   const currencies = [...new Set(acceptedQuotes.map((row) => row.currency_code))];
   if (currencies.length > 1) throw new Error('Accepted quotes linked to an opportunity must use one currency');

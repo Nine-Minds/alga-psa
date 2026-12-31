@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { RefreshCw, Trash2, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import DnsRecordInstructions from './DnsRecordInstructions';
@@ -62,7 +62,7 @@ function StatusBadge({ status }: { status: string }) {
     } as const);
 
   return (
-    <Badge className={`gap-1 ${config.className}`} data-automation-id="managed-domain-status">
+    <Badge className={`gap-fact ${config.className}`} data-automation-id="managed-domain-status">
       {config.icon}
       {status}
     </Badge>
@@ -79,15 +79,15 @@ export default function ManagedDomainList({
   const { t } = useTranslation('msp/email-providers');
 
   if (loading) {
-    return <p className="text-sm text-gray-500">{t('managed.domainList.loading')}</p>;
+    return <p className="text-sm text-muted-foreground">{t('managed.domainList.loading')}</p>;
   }
 
   if (!domains || domains.length === 0) {
-    return <p className="text-sm text-gray-500">{t('managed.domainList.empty')}</p>;
+    return <p className="text-sm text-muted-foreground">{t('managed.domainList.empty')}</p>;
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       {domains.map((domain) => {
         const normalizedStatus = domain.status?.toLowerCase();
         const showRetry = normalizedStatus === 'pending' || normalizedStatus === 'failed';
@@ -97,72 +97,67 @@ export default function ManagedDomainList({
         const emptyMessage = t(getDnsEmptyMessageKey(normalizedStatus));
 
         return (
-          <Card
+          <div
             key={domain.domain}
-            className="border border-gray-200"
+            className="space-y-field rounded-md border border-border p-tile"
             data-automation-id="managed-domain-card"
             data-domain={domain.domain}
           >
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="text-lg">{domain.domain}</CardTitle>
-                  <CardDescription>
-                    {domain.providerDomainId
-                      ? t('managed.domainList.providerDomainId', { id: domain.providerDomainId })
-                      : t('managed.domainList.providerFallback')}
-                  </CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-toolbar">
+              <div className="min-w-0">
+                <div className="break-words font-semibold">{domain.domain}</div>
+                <div className="text-sm text-muted-foreground">
+                  {domain.providerDomainId
+                    ? t('managed.domainList.providerDomainId', { id: domain.providerDomainId })
+                    : t('managed.domainList.providerFallback')}
                 </div>
-                <StatusBadge status={domain.status} />
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {domain.failureReason ? (
-                <p className="text-sm text-destructive">{t('managed.domainList.failureReason', { reason: domain.failureReason })}</p>
-              ) : null}
+              <StatusBadge status={domain.status} />
+            </div>
 
-              <div className="flex flex-wrap gap-2">
-                {showRetry ? (
-                  <Button
-                    id={`managed-domain-${domain.domain}-refresh-button`}
-                    size="sm"
-                    variant="outline"
-                    disabled={busyDomain === domain.domain}
-                    onClick={() => onRefresh(domain.domain)}
-                    data-automation-id="managed-domain-refresh"
-                    data-domain={domain.domain}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    {t('managed.domainList.recheckButton')}
-                  </Button>
-                ) : null}
+            {domain.failureReason ? (
+              <p className="text-sm text-destructive">{t('managed.domainList.failureReason', { reason: domain.failureReason })}</p>
+            ) : null}
+
+            <SettingsRow>
+              {showRetry ? (
                 <Button
-                  id={`managed-domain-${domain.domain}-remove-button`}
-                  size="sm"
-                  variant="ghost"
+                  id={`managed-domain-${domain.domain}-refresh-button`}
+                  variant="outline"
                   disabled={busyDomain === domain.domain}
-                  onClick={() => onDelete(domain.domain)}
-                  data-automation-id="managed-domain-remove"
+                  onClick={() => onRefresh(domain.domain)}
+                  data-automation-id="managed-domain-refresh"
                   data-domain={domain.domain}
                 >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  {t('managed.domainList.removeButton')}
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  {t('managed.domainList.recheckButton')}
                 </Button>
-              </div>
+              ) : null}
+              <Button
+                id={`managed-domain-${domain.domain}-remove-button`}
+                variant="ghost"
+                disabled={busyDomain === domain.domain}
+                onClick={() => onDelete(domain.domain)}
+                data-automation-id="managed-domain-remove"
+                data-domain={domain.domain}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                {t('managed.domainList.removeButton')}
+              </Button>
+            </SettingsRow>
 
-              <div>
-                <p className="text-sm font-medium text-gray-700 mb-2">{t('managed.domainList.dnsRecordsHeading')}</p>
-                {hasRecords ? <p className="text-xs text-gray-500 mb-3">{t('managed.domainList.dnsRecordsHelp')}</p> : null}
-                <DnsRecordInstructions
-                  records={dnsRecords}
-                  emptyMessage={emptyMessage}
-                  detections={dnsLookupResults}
-                  lastCheckedAt={domain.dnsLastCheckedAt}
-                  domain={domain.domain}
-                />
-              </div>
-            </CardContent>
-          </Card>
+            <div>
+              <p className="mb-label text-sm font-medium">{t('managed.domainList.dnsRecordsHeading')}</p>
+              {hasRecords ? <p className="mb-label text-sm text-muted-foreground">{t('managed.domainList.dnsRecordsHelp')}</p> : null}
+              <DnsRecordInstructions
+                records={dnsRecords}
+                emptyMessage={emptyMessage}
+                detections={dnsLookupResults}
+                lastCheckedAt={domain.dnsLastCheckedAt}
+                domain={domain.domain}
+              />
+            </div>
+          </div>
         );
       })}
     </div>

@@ -7,9 +7,9 @@ import { requireCapabilityEitherMode, requireCapabilityForAction } from '@alga-p
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { sendTeamInvitationEmail } from '@alga-psa/email';
 import type { Knex } from 'knex';
-import { CoManagedAdmissionError, resizeCoManagedSeatAllocation } from '@alga-psa/licensing';
+import { resizeCoManagedSeatAllocation } from '@alga-psa/licensing';
 import {
-  CoManagedSeatArrangementError, CoManagedSeatInvitationError, coManagedSeatCommitmentCounter,
+  CoManagedSeatArrangementError, coManagedSeatCommitmentCounter,
   createCoManagedSeatArrangement, getCoManagedClientOverview, inviteCoManagedSeatTechnician,
   mergeCoManagedOverviewEntries, readCoManagedSeatAdminOptions, readCoManagedSeatContactChoices, readCoManagedSeatArrangementPanel,
   readCoManagedSeatEnableState, readCoManagedSeatOverviewRows, refreshCoManagedSeatInvitation,
@@ -17,7 +17,7 @@ import {
   setCoManagedSeatProjectGrants, type CoManagedOverviewEntry,
   readCoManagedSeatProjectShares, setCoManagedSeatProjectShared,
   endCoManagedSeatArrangement, previewCoManagedSeatArrangementEnd, readCoManagedSeatArrangementClientId,
-  readCoManagedSeatTechnicianUsers,
+  readCoManagedSeatTechnicianUsers, revokeCoManagedSeatAssignment,
   type CoManagedSeatArrangementEndPreview, type CoManagedSeatArrangementEndResult,
   type CoManagedSeatProjectGrantResult, type CoManagedSeatProjectOption,
 } from '@alga-psa/co-managed';
@@ -27,6 +27,7 @@ import { listSimulationTicketOptions } from '@alga-psa/authorization/bundles/sim
 import { runAuthorizationBundleSimulationAction } from '@enterprise/lib/actions/auth/authorizationBundleActions';
 import { coManagedBrowserActor } from '../co-managed/browserActor';
 import { admitCoManagedSponsor } from '../co-managed/admitSponsor';
+import { refused } from '../co-managed/rejection';
 
 /**
  * Server actions behind the seat shape's administration: the chooser and panel on a client's
@@ -41,13 +42,6 @@ import { admitCoManagedSponsor } from '../co-managed/admitSponsor';
  */
 
 const SEAT = 'co-managed-seat' as const;
-
-export type CoManagedSeatRejection = { rejected: true; errorCode: string };
-const refused = (error: unknown): CoManagedSeatRejection => {
-  if (error instanceof CoManagedSeatArrangementError || error instanceof CoManagedSeatInvitationError ||
-      error instanceof CoManagedAdmissionError) return { rejected: true, errorCode: error.code };
-  throw error;
-};
 
 type SeatUser = { user_id: string; user_type?: string; first_name?: string | null; last_name?: string | null; username?: string };
 
@@ -64,8 +58,16 @@ export const getCoManagedSeatClientState = withAuth(async (user, { tenant }, cli
   // Starting an arrangement needs `admits`; a served-only sponsor is shown existing state and no chooser.
   const admitted = (await admits(SEAT, tenant)).admitted;
   const enable = !panel && admitted && canManage ? await readCoManagedSeatEnableState(knex, { sponsorTenant: tenant, clientId }) : null;
-  return { panel, enable, canManage: canManage && admitted };
+  // Free pool seats an invitation may draw on once the arrangement's own seats are used (see inviteCoManagedSeatTechnician).
+  const poolAvailable = panel && admitted && canManage ? await readInvitablePoolSeats(knex, tenant) : 0;
+  return { panel, enable, canManage: canManage && admitted, poolAvailable };
 });
+
+/** Seats the pool can still hand out: none while it is lapsed, read-only or full. */
+async function readInvitablePoolSeats(knex: Knex, tenant: string): Promise<number> {
+  const pool = await getCoManagedEntitlementState(knex, tenant);
+  return pool.isReadOnly || pool.graceEndsAt ? 0 : pool.available;
+}
 
 /** The choices behind the panel's and chooser's pickers. */
 export const getCoManagedSeatAdminOptions = withAuth(async (user, { tenant }, clientId: string) => {
@@ -214,6 +216,22 @@ export const revokeCoManagedSeatInvitationAction = withAuth(async (user, { tenan
   catch (error) { return refused(error); }
 });
 
+/**
+ * Ends an accepted technician's seat: the assignment is revoked and its seat goes back to the arrangement, the
+ * technician's user is deactivated with no role, and their sessions end. Idempotent: an assignment that has
+ * already ended changes nothing. A pending invitation is withdrawn with `revokeCoManagedSeatInvitationAction`.
+ */
+export const revokeCoManagedSeatTechnicianAction = withAuth(async (user, { tenant }, input: { arrangementId: string; assignmentId: string }) => {
+  await requireCapabilityForAction(SEAT, tenant, 'admits');
+  const knex = await authorizeSeatAdministration(user, tenant, 'admits', 'manage', { assignmentId: input.assignmentId });
+  try {
+    const result = await revokeCoManagedSeatAssignment(knex, {
+      sponsorTenant: tenant, arrangementId: input.arrangementId, assignmentId: input.assignmentId,
+    });
+    return { revoked: result.revoked };
+  } catch (error) { return refused(error); }
+});
+
 export interface CoManagedOverviewPage {
   rows: CoManagedOverviewEntry[];
   totalCount: number;
@@ -244,6 +262,7 @@ export const getCoManagedCombinedOverviewAction = withAuth(async (user, { tenant
     .map((row) => ({
       shape: 'seat' as const, clientId: row.clientId, clientName: row.clientName,
       state: row.state, seats: row.seats, usedSeats: row.state === 'ended' ? null : row.usedSeats, relationshipId: null, key: row.arrangementId,
+      ...(row.trial ? { trial: true } : {}),
     }));
   if ((await admits('co-managed', tenant)).admitted || (await serves('co-managed', tenant)).served) {
     const actor = await coManagedBrowserActor(user, tenant);
@@ -296,7 +315,7 @@ export const searchCoManagedSeatAccessTicketsAction = withAuth(async (user, { te
   const knex = await authorizeUserAdministration(user, tenant);
   // The shared reader behind the simulator's record list, without the simulator's bundle-tier gate: effective
   // access is not a bundle feature.
-  return listSimulationTicketOptions(knex, tenant, input?.search);
+  return listSimulationTicketOptions(knex, tenant, input?.search, user);
 });
 
 /**
@@ -313,7 +332,7 @@ export const explainCoManagedSeatTicketAccessAction = withAuth(async (user, { te
     principalUserId: input.userId, resourceType: 'ticket', action: 'read', resourceId: input.ticketId,
   });
   // A refusal the simulator names (or CE, which has no simulator) comes back as a code; the screen words it.
-  if (!result.ok) return { ok: false as const, code: result.error.code };
+  if ('error' in result) return { ok: false as const, code: result.error.code };
   const { allowed, explanations } = result.data.published;
   return { ok: true as const, allowed, explanations };
 });
@@ -392,7 +411,8 @@ async function deliverSeatInvitation(user: SeatUser, tenant: string, invitation:
       email: invitation.email, teamMemberName: `${invitation.firstName} ${invitation.lastName}`.trim(),
       tenantName: owner?.client_name || 'your team', roleName: 'Seat Technician',
       invitedByName: `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || '',
-      inviteLink: link.toString(), expirationTime: '24 hours', tenant,
+      // The seat invitation row still expires in 24 hours, so one day is what the email may promise.
+      inviteLink: link.toString(), validityDays: 1, tenant,
     });
     return { delivered: sent !== false };
   } catch (error) {

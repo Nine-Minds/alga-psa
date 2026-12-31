@@ -139,6 +139,7 @@ const COPY = {
 };
 
 SUBJECTS.pt = 'Limite do pacote de horas pré-pago atingido: {{client.name}}';
+SUBJECTS.af = 'Drempel vir vooruitbetaalde urepoel bereik: {{client.name}}';
 SUBJECTS.sv = 'Tröskelvärde för förbetald timpott uppnått: {{client.name}}';
 COPY.pt = {
   headerLabel: 'Limite do pacote de horas pré-pago atingido',
@@ -155,6 +156,22 @@ COPY.pt = {
   textIntro: 'Um pacote de horas pré-pago de {{client.name}} atingiu {{alert.usedPercent}}% da capacidade.',
   textClosingNote: 'Revise o pacote para que o uso não vire excedente.',
   textView: 'Ver cliente em',
+};
+COPY.af = {
+  headerLabel: 'Drempel vir vooruitbetaalde urepoel bereik',
+  intro: 'In <strong>{{client.name}}</strong> se vooruitbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
+  capacity: 'Kapasiteit',
+  used: 'Gebruik',
+  consumedPercent: 'Verbruik',
+  configuredPercent: 'Ingestelde drempel',
+  period: 'Verbruikstydperk',
+  closingNote: 'Gaan die urepoel na om te voorkom dat meer ure gebruik word as wat beskikbaar is.',
+  viewButton: 'Bekyk kliënt',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Drempel vir vooruitbetaalde urepoel bereik',
+  textIntro: 'In {{client.name}} se vooruitbetaalde urepoel is {{alert.usedPercent}}% van die ure reeds gebruik.',
+  textClosingNote: 'Gaan die urepoel na om te voorkom dat meer ure gebruik word as wat beskikbaar is.',
+  textView: 'Bekyk kliënt by',
 };
 COPY.sv = {
   headerLabel: 'Tröskelvärde för förbetald timpott uppnått',

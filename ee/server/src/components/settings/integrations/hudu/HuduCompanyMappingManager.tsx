@@ -1,16 +1,17 @@
 'use client';
 
 import React, { useEffect, useState, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { Building2, Link2, Link2Off, RefreshCw, RotateCcw, Save, Sparkles, X } from 'lucide-react';
+import { Link2, Link2Off, RefreshCw, RotateCcw, Save, Sparkles, X } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getAllClients } from '@alga-psa/clients/actions';
-import type { IClient } from '@alga-psa/types';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { lookupClientsByIds } from '@alga-psa/ui/hooks/useClientNames';
+import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import {
   clearHuduCompanyMapping,
   getHuduCompanyMappings,
@@ -44,7 +45,8 @@ const HuduCompanyMappingManager: React.FC = () => {
   const { toast } = useToast();
 
   const [rows, setRows] = useState<HuduCompanyMappingView[]>([]);
-  const [clients, setClients] = useState<IClient[]>([]);
+  // The mapped and suggested clients, resolved by id in one batch; the row pickers search on the server.
+  const [knownClients, setKnownClients] = useState<PickerClientOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -59,10 +61,7 @@ const HuduCompanyMappingManager: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [mappingsResult, clientsResult] = await Promise.all([
-        getHuduCompanyMappings(),
-        getAllClients(true), // All clients; the picker's state filter defaults to active
-      ]);
+      const mappingsResult = await getHuduCompanyMappings();
       if (isMappingFailure(mappingsResult)) {
         setError(
           mappingsResult.error ||
@@ -73,8 +72,15 @@ const HuduCompanyMappingManager: React.FC = () => {
         setRows([]);
       } else {
         setRows(mappingsResult.data.companies);
+        setKnownClients(
+          await lookupClientsByIds(
+            searchClientsForPicker,
+            mappingsResult.data.companies
+              .map((c) => c.mapping?.client_id ?? c.suggestion?.client_id)
+              .filter((id): id is string => !!id),
+          ),
+        );
       }
-      setClients(clientsResult);
     } catch (err) {
       setError(
         err instanceof Error
@@ -213,6 +219,13 @@ const HuduCompanyMappingManager: React.FC = () => {
     const remainingPending = new Map(pendingSelections);
 
     try {
+      // Names of the clients being saved, read by id (the picker never holds the client list).
+      const namesById = new Map(
+        (await lookupClientsByIds(
+          searchClientsForPicker,
+          dirtyRows.map((row) => effectiveSelection(row)).filter((id): id is string => !!id),
+        )).map((c) => [c.client_id, c.client_name]),
+      );
       for (const row of dirtyRows) {
         const target = effectiveSelection(row);
         try {
@@ -245,7 +258,7 @@ const HuduCompanyMappingManager: React.FC = () => {
             continue;
           }
 
-          const clientName = clients.find((c) => c.client_id === target)?.client_name ?? null;
+          const clientName = (target && namesById.get(target)) || null;
           updateRow(row.hudu_company_id, {
             mapping_id: result.data.mapping_id,
             client_id: target as string,
@@ -295,241 +308,232 @@ const HuduCompanyMappingManager: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Card id="hudu-company-mapping-manager">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            {t('integrations.hudu.mapping.title', { defaultValue: 'Company Mappings' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            {t('integrations.hudu.mapping.loading', { defaultValue: 'Loading company mappings...' })}
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSection
+        id="hudu-company-mapping-manager"
+        title={t('integrations.hudu.mapping.title', { defaultValue: 'Company mappings' })}
+        description={t('integrations.hudu.mapping.description', {
+          defaultValue: 'Map Hudu companies to AlgaPSA clients to surface their documentation.',
+        })}
+      >
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.hudu.mapping.loading', { defaultValue: 'Loading company mappings...' })}
+        </div>
+      </SettingsSection>
     );
   }
 
   return (
-    <Card id="hudu-company-mapping-manager">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
-              {t('integrations.hudu.mapping.title', { defaultValue: 'Company Mappings' })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.hudu.mapping.description', {
-                defaultValue: 'Map Hudu companies to AlgaPSA clients to surface their documentation.',
-              })}
-            </CardDescription>
-          </div>
-          <Button
-            id="hudu-refresh-companies-btn"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isSyncing}
-          >
-            {isSyncing ? (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                {t('integrations.hudu.mapping.buttons.refreshing', { defaultValue: 'Refreshing...' })}
-              </>
-            ) : (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                {t('integrations.hudu.mapping.buttons.refresh', { defaultValue: 'Refresh Companies' })}
-              </>
-            )}
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {successMessage && (
-          <Alert id="hudu-mapping-success" variant="success">
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
+    <SettingsSection
+      id="hudu-company-mapping-manager"
+      title={t('integrations.hudu.mapping.title', { defaultValue: 'Company mappings' })}
+      description={t('integrations.hudu.mapping.description', {
+        defaultValue: 'Map Hudu companies to AlgaPSA clients to surface their documentation.',
+      })}
+      actions={(
+        <Button
+          id="hudu-refresh-companies-btn"
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={isSyncing}
+        >
+          {isSyncing ? (
+            <>
+              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              {t('integrations.hudu.mapping.buttons.refreshing', { defaultValue: 'Refreshing...' })}
+            </>
+          ) : (
+            <>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              {t('integrations.hudu.mapping.buttons.refresh', { defaultValue: 'Refresh companies' })}
+            </>
+          )}
+        </Button>
+      )}
+    >
+      {successMessage && (
+        <Alert id="hudu-mapping-success" variant="success">
+          <AlertDescription>{successMessage}</AlertDescription>
+        </Alert>
+      )}
 
-        {error && (
-          <Alert id="hudu-mapping-error" variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
+      {error && (
+        <Alert id="hudu-mapping-error" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-        {/* Summary */}
-        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-          <span id="hudu-mapping-count-mapped" className="flex items-center gap-1">
-            <Link2 className="h-4 w-4 text-green-500" />
-            {mappedCount} {t('integrations.hudu.mapping.counters.mapped', { defaultValue: 'mapped' })}
-          </span>
-          <span id="hudu-mapping-count-suggested" className="flex items-center gap-1">
-            <Sparkles className="h-4 w-4 text-blue-500" />
-            {suggestedCount} {t('integrations.hudu.mapping.counters.suggested', { defaultValue: 'suggested' })}
-          </span>
-          <span id="hudu-mapping-count-unmapped" className="flex items-center gap-1">
-            <Link2Off className="h-4 w-4 text-amber-500" />
-            {unmappedCount} {t('integrations.hudu.mapping.counters.unmapped', { defaultValue: 'unmapped' })}
-          </span>
-          <span id="hudu-mapping-count-total" className="flex items-center gap-1">
-            {rows.length} {t('integrations.hudu.mapping.counters.total', { defaultValue: 'total' })}
-          </span>
-        </div>
+      {/* Summary */}
+      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+        <span id="hudu-mapping-count-mapped" className="flex items-center gap-1">
+          <Link2 className="h-4 w-4 text-green-500" />
+          {mappedCount} {t('integrations.hudu.mapping.counters.mapped', { defaultValue: 'mapped' })}
+        </span>
+        <span id="hudu-mapping-count-suggested" className="flex items-center gap-1">
+          <Sparkles className="h-4 w-4 text-blue-500" />
+          {suggestedCount} {t('integrations.hudu.mapping.counters.suggested', { defaultValue: 'suggested' })}
+        </span>
+        <span id="hudu-mapping-count-unmapped" className="flex items-center gap-1">
+          <Link2Off className="h-4 w-4 text-amber-500" />
+          {unmappedCount} {t('integrations.hudu.mapping.counters.unmapped', { defaultValue: 'unmapped' })}
+        </span>
+        <span id="hudu-mapping-count-total" className="flex items-center gap-1">
+          {rows.length} {t('integrations.hudu.mapping.counters.total', { defaultValue: 'total' })}
+        </span>
+      </div>
 
-        {rows.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <Building2 className="mx-auto h-10 w-10 text-muted-foreground/50" />
-            <p className="mt-2 text-sm text-muted-foreground">
-              {t('integrations.hudu.mapping.empty.title', { defaultValue: 'No Hudu companies loaded yet.' })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.hudu.mapping.empty.hint', {
-                defaultValue: 'Click "Refresh Companies" to fetch companies from Hudu.',
-              })}
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-lg border">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b bg-muted/50">
-                  <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.mapping.table.huduCompany', { defaultValue: 'Hudu Company' })}
-                  </th>
-                  <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.mapping.table.algaClient', { defaultValue: 'AlgaPSA Client' })}
-                  </th>
-                  <th className="px-4 py-3 text-center text-sm font-medium w-28">
-                    {t('integrations.hudu.mapping.table.status', { defaultValue: 'Status' })}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const hasPendingEntry = pendingSelections.has(row.hudu_company_id);
-                  const selectedClientId = effectiveSelection(row);
-                  // A pending entry that isn't dirty is a dismissed suggestion → Unmapped.
-                  const status: RowStatus | 'pending' = hasPendingEntry
-                    ? isDirty(row)
-                      ? 'pending'
-                      : 'unmapped'
-                    : rowStatus(row);
-                  return (
-                    <tr
-                      key={row.hudu_company_id}
-                      className="border-b last:border-b-0 hover:bg-muted/30"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-medium">{row.hudu_company_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {t('integrations.hudu.mapping.companyId', { defaultValue: 'ID' })}: {row.hudu_company_id}
-                          {row.id_in_integration ? (
-                            <>
-                              {' · '}
-                              {t('integrations.hudu.mapping.idInIntegration', { defaultValue: 'PSA id' })}:{' '}
-                              {row.id_in_integration}
-                            </>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className={`flex items-center gap-1 ${isSaving ? 'pointer-events-none opacity-60' : ''}`}>
-                          <ClientPicker
-                            id={`hudu-client-picker-${row.hudu_company_id}`}
-                            clients={clients}
-                            selectedClientId={selectedClientId}
-                            onSelect={(clientId) => stageSelection(row, clientId)}
-                            filterState={clientFilterState}
-                            onFilterStateChange={setClientFilterState}
-                            clientTypeFilter={clientTypeFilter}
-                            onClientTypeFilterChange={setClientTypeFilter}
-                            placeholder={t('integrations.hudu.mapping.selectClient', {
-                              defaultValue: 'Select client',
-                            })}
-                            fitContent={true}
-                            className="w-full"
-                          />
-                          {(hasPendingEntry || row.mapping || row.suggestion) && (
-                            <Button
-                              id={`hudu-mapping-row-action-${row.hudu_company_id}`}
-                              variant="ghost"
-                              size="sm"
-                              disabled={isSaving}
-                              title={
-                                hasPendingEntry
-                                  ? t('integrations.hudu.mapping.rowActions.revert', {
-                                      defaultValue: 'Revert change',
-                                    })
-                                  : row.mapping
-                                    ? t('integrations.hudu.mapping.rowActions.unmap', { defaultValue: 'Unmap' })
-                                    : t('integrations.hudu.mapping.rowActions.dismiss', {
-                                        defaultValue: 'Dismiss suggestion',
-                                      })
-                              }
-                              onClick={() => handleRowAction(row)}
-                            >
-                              {hasPendingEntry ? (
-                                <RotateCcw className="h-4 w-4" />
-                              ) : row.mapping ? (
-                                <Link2Off className="h-4 w-4" />
-                              ) : (
-                                <X className="h-4 w-4" />
-                              )}
-                            </Button>
-                          )}
-                        </div>
-                        {status === 'suggested' && row.suggestion && (
-                          <div
-                            id={`hudu-mapping-suggestion-${row.hudu_company_id}`}
-                            className="mt-1 text-xs text-muted-foreground"
-                          >
-                            {t('integrations.hudu.mapping.suggestion.label', { defaultValue: 'Suggested' })}:{' '}
-                            {suggestionSourceLabel(row.suggestion.source)} (
-                            {Math.round(row.suggestion.confidence * 100)}%)
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        {status === 'pending' ? (
-                          <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="secondary">
-                            {t('integrations.hudu.mapping.status.pending', { defaultValue: 'Pending' })}
-                          </Badge>
-                        ) : status === 'mapped' ? (
-                          <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="success">
-                            {t('integrations.hudu.mapping.status.mapped', { defaultValue: 'Mapped' })}
-                          </Badge>
-                        ) : status === 'suggested' ? (
-                          <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="primary">
-                            {t('integrations.hudu.mapping.status.suggested', { defaultValue: 'Suggested' })}
-                          </Badge>
-                        ) : (
-                          <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="warning">
-                            {t('integrations.hudu.mapping.status.unmapped', { defaultValue: 'Unmapped' })}
-                          </Badge>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {unmappedCount + suggestedCount > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {t('integrations.hudu.mapping.unmappedHint', {
-              defaultValue:
-                'Documentation is only surfaced for mapped clients. Map each Hudu company to an AlgaPSA client to enable it.',
+      {rows.length === 0 ? (
+        <div className="space-y-title text-sm text-muted-foreground">
+          <p>
+            {t('integrations.hudu.mapping.empty.title', { defaultValue: 'No Hudu companies loaded yet.' })}
+          </p>
+          <p>
+            {t('integrations.hudu.mapping.empty.hint', {
+              defaultValue: 'Click "Refresh companies" to fetch companies from Hudu.',
             })}
           </p>
-        )}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  {t('integrations.hudu.mapping.table.huduCompany', { defaultValue: 'Hudu company' })}
+                </th>
+                <th className="px-4 py-3 text-left text-sm font-medium">
+                  {t('integrations.hudu.mapping.table.algaClient', { defaultValue: 'AlgaPSA client' })}
+                </th>
+                <th className="px-4 py-3 text-center text-sm font-medium w-28">
+                  {t('integrations.hudu.mapping.table.status', { defaultValue: 'Status' })}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const hasPendingEntry = pendingSelections.has(row.hudu_company_id);
+                const selectedClientId = effectiveSelection(row);
+                // A pending entry that isn't dirty is a dismissed suggestion → Unmapped.
+                const status: RowStatus | 'pending' = hasPendingEntry
+                  ? isDirty(row)
+                    ? 'pending'
+                    : 'unmapped'
+                  : rowStatus(row);
+                return (
+                  <tr
+                    key={row.hudu_company_id}
+                    className="border-b last:border-b-0 hover:bg-muted/30"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{row.hudu_company_name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {t('integrations.hudu.mapping.companyId', { defaultValue: 'ID' })}: {row.hudu_company_id}
+                        {row.id_in_integration ? (
+                          <>
+                            {' · '}
+                            {t('integrations.hudu.mapping.idInIntegration', { defaultValue: 'PSA id' })}:{' '}
+                            {row.id_in_integration}
+                          </>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className={`flex items-center gap-1 ${isSaving ? 'pointer-events-none opacity-60' : ''}`}>
+                        <ClientPicker
+                          id={`hudu-client-picker-${row.hudu_company_id}`}
+                          searchClients={searchClientsForPicker}
+                          knownClients={knownClients}
+                          selectedClientId={selectedClientId}
+                          onSelect={(clientId) => stageSelection(row, clientId)}
+                          filterState={clientFilterState}
+                          onFilterStateChange={setClientFilterState}
+                          clientTypeFilter={clientTypeFilter}
+                          onClientTypeFilterChange={setClientTypeFilter}
+                          placeholder={t('integrations.hudu.mapping.selectClient', {
+                            defaultValue: 'Select client',
+                          })}
+                          fitContent={true}
+                          className="w-full"
+                        />
+                        {(hasPendingEntry || row.mapping || row.suggestion) && (
+                          <Button
+                            id={`hudu-mapping-row-action-${row.hudu_company_id}`}
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSaving}
+                            title={
+                              hasPendingEntry
+                                ? t('integrations.hudu.mapping.rowActions.revert', {
+                                    defaultValue: 'Revert change',
+                                  })
+                                : row.mapping
+                                  ? t('integrations.hudu.mapping.rowActions.unmap', { defaultValue: 'Unmap' })
+                                  : t('integrations.hudu.mapping.rowActions.dismiss', {
+                                      defaultValue: 'Dismiss suggestion',
+                                    })
+                            }
+                            onClick={() => handleRowAction(row)}
+                          >
+                            {hasPendingEntry ? (
+                              <RotateCcw className="h-4 w-4" />
+                            ) : row.mapping ? (
+                              <Link2Off className="h-4 w-4" />
+                            ) : (
+                              <X className="h-4 w-4" />
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                      {status === 'suggested' && row.suggestion && (
+                        <div
+                          id={`hudu-mapping-suggestion-${row.hudu_company_id}`}
+                          className="mt-1 text-xs text-muted-foreground"
+                        >
+                          {t('integrations.hudu.mapping.suggestion.label', { defaultValue: 'Suggested' })}:{' '}
+                          {suggestionSourceLabel(row.suggestion.source)} (
+                          {Math.round(row.suggestion.confidence * 100)}%)
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {status === 'pending' ? (
+                        <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="secondary">
+                          {t('integrations.hudu.mapping.status.pending', { defaultValue: 'Pending' })}
+                        </Badge>
+                      ) : status === 'mapped' ? (
+                        <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="success">
+                          {t('integrations.hudu.mapping.status.mapped', { defaultValue: 'Mapped' })}
+                        </Badge>
+                      ) : status === 'suggested' ? (
+                        <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="primary">
+                          {t('integrations.hudu.mapping.status.suggested', { defaultValue: 'Suggested' })}
+                        </Badge>
+                      ) : (
+                        <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="warning">
+                          {t('integrations.hudu.mapping.status.unmapped', { defaultValue: 'Unmapped' })}
+                        </Badge>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-        {dirtyCount > 0 && (
-          <div id="hudu-mapping-save-bar" className="flex items-center justify-end gap-3 border-t pt-4">
+      {unmappedCount + suggestedCount > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('integrations.hudu.mapping.unmappedHint', {
+            defaultValue:
+              'Documentation is only surfaced for mapped clients. Map each Hudu company to an AlgaPSA client to enable it.',
+          })}
+        </p>
+      )}
+
+      {dirtyCount > 0 && (
+        <div id="hudu-mapping-save-bar">
+          <SettingsRow>
             <span className="text-sm text-muted-foreground">
               {t('integrations.hudu.mapping.pendingSummary', {
                 defaultValue: 'Unsaved changes: {{total}}',
@@ -551,7 +555,7 @@ const HuduCompanyMappingManager: React.FC = () => {
               {isSaving ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.mapping.buttons.saving', { defaultValue: 'Saving...' })}
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>
@@ -560,10 +564,10 @@ const HuduCompanyMappingManager: React.FC = () => {
                 </>
               )}
             </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          </SettingsRow>
+        </div>
+      )}
+    </SettingsSection>
   );
 };
 

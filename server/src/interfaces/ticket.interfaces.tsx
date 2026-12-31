@@ -29,6 +29,10 @@ export interface ITicket extends TenantEntity, ITaggable {
   client_id: string | null;
   location_id?: string | null;
   contact_name_id: string | null;
+  /** One of the client's contact groups sharing the ticket with the requester. */
+  contact_group_id?: string | null;
+  /** Read-only: the group's name, resolved by the loaders. */
+  contact_group_name?: string | null;
   status_id: string;
   category_id: string | null;
   subcategory_id: string | null;
@@ -95,7 +99,7 @@ export interface ITicketListFilters {
   boardFilterState: 'active' | 'inactive' | 'all';
   showOpenOnly?: boolean;
   tags?: string[];
-  assignedToIds?: string[];        // Array of user IDs to filter by
+  assignedToIds?: string[];        // User IDs to filter by, or the 'me' sentinel (TICKET_ASSIGNEE_ME in @alga-psa/types) for the viewing user
   assignedTeamIds?: string[];      // Array of team IDs to filter by
   includeUnassigned?: boolean;     // Include tickets with no assignee
   // Due date filters

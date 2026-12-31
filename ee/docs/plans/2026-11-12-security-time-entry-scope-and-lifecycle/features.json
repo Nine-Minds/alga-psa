@@ -1,0 +1,255 @@
+[
+  {
+    "id": "F001",
+    "description": "REST bulk approval (TimeEntryService.approveTimeEntries) evaluates time_entry:approve through the kernel (managed + not_self_approver) per entry against the real owner record, inside the update transaction, and the UPDATE carries the same authorized predicate",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Approval"
+    ],
+    "fingerprint": "server/src/lib/api/services/TimeEntryService.ts#TimeEntryService.approveTimeEntries",
+    "sourceCardId": "fd6a7546-b3fa-5007-9389-9fe54e29d55a",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TimeEntryService.ts:932 (approveTimeEntries; on origin/main the method starts near :922 and applies only client-only narrowToReadScope before the UPDATE)",
+    "suggestedFix": "For every entry, invoke the shared approval authorization path or kernel authorizeMutation with the actual owner record and mutation.kind = approve inside the update transaction. The update itself should carry the same authorized predicate. (Evidence: the controller performs only coarse RBAC; the service checks the actor is human and applies the client-only read scope, then updates the row to APPROVED; clientReadScope neutralizes managed and not_self_approver, so the shipped Time Manager bundle does not constrain this endpoint and a manager with time_entry:approve RBAC can approve any tenant entry, including their own or a non-managed user's submitted entry.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F002",
+    "description": "TimeEntryService.update authorizes the merged candidate work item (type + id) in the write transaction when work_item_id/work_item_type change, so an in-scope entry cannot be reassigned to an out-of-scope work item; the shared write core enforces this for every caller",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Write admission",
+      "Shared mechanism > Work-item destination admission"
+    ],
+    "fingerprint": "server/src/lib/api/services/TimeEntryService.ts#TimeEntryService.update",
+    "sourceCardId": "fd6a7546-b3fa-5007-9389-9fe54e29d55a",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TimeEntryService.ts:522-550 (update merges attacker-controlled work_item_id/work_item_type at `merged = {...existing, ...dataWithoutBillable}`); packages/scheduling/src/lib/timeEntryWriteCore.ts:307-316 (assertTimeEntryCreateInScope only on the !entry_id branch)",
+    "suggestedFix": "Have the shared write core authorize the merged candidate work item for updates, inside the write transaction, so every caller checks both current and destination ownership. (Evidence: the update schema accepts work_item_id and work_item_type; TimeEntryService loads the current entry through scoped getById but merges and persists the work-item fields without destination authorization; the write core calls assertTimeEntryCreateInScope only for new entries; a client-A-scoped key can reassign its readable entry to a client-B ticket and the association and billing effects commit before the scoped reread returns null.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F003",
+    "description": "ApiTimeEntryController.export passes the AuthenticatedApiRequest context built by assertManualProductAccess (apiKeyId, effective identity, principal metadata) to exportTimeEntries instead of a reduced literal context",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Request context propagation",
+      "Per-area fix approach > Controller context"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTimeEntryController.ts#ApiTimeEntryController.export",
+    "sourceCardId": "4f6ea18f-684c-519e-85ba-1762e3047963",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTimeEntryController.ts:297 (export; the literal `{ userId, user, tenant }` at ~:295-302 omits apiKeyId and viaPrincipalUserId)",
+    "suggestedFix": "Pass the AuthenticatedApiRequest context created by assertManualProductAccess to exportTimeEntries, preserving apiKeyId, effective identity, and principal metadata. Avoid constructing reduced service contexts inside individual controller methods. (Evidence: assertManualProductAccess constructs req.context with keyRecord.api_key_id, but export ignores it and builds a new object without apiKeyId, so subjectFromServiceContext cannot propagate the key into the authorization subject and bundles/service.ts omits assignments targeting that API key; a restricted key with time_entry.read through its owner can export every entry available to the owner.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F004",
+    "description": "exportTimeEntries compiles the complete time_entry.read rule set (client, owner, managed-user and assignment restrictions) through the time-entry SQL adapter instead of the client-only scope helper",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Full read scope",
+      "Per-area fix approach > Reads"
+    ],
+    "fingerprint": "server/src/lib/api/services/TimeEntryService.ts#exportTimeEntries",
+    "sourceCardId": "d744bcd0-b08b-57e5-a4f8-37d36e3ebcdf",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TimeEntryService.ts:829 (exportTimeEntries; on origin/main ~:821-870, `resolveTimeEntryReadScope(...).apply(query)`)",
+    "suggestedFix": "Compile the complete time_entry.read rule set for exports through the existing time-entry SQL adapter. The export authorization path must compose client, owner, managed-user, and assignment restrictions instead of using the client-only scope helper. (Evidence: resolveTimeEntryReadScope uses resolveClientReadScope, which deliberately neutralizes every template except same_client, client_portfolio and selected_clients and returns an unnarrowed scope when no client template remains; the shipped Time Manager bundle restricts time_entry.read with the managed template, so a manager can export every tenant time entry via GET /api/v1/time-entries/export.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F005",
+    "description": "TimeEntryService.list, its count query and getById (and getWithDetails) resolve the subject including apiKeyId and compile the full bundle read rules into both list and count queries before pagination; detail reads evaluate the same record through the kernel",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Full read scope",
+      "Per-area fix approach > Reads"
+    ],
+    "fingerprint": "server/src/lib/api/services/TimeEntryService.ts#TimeEntryService.list",
+    "sourceCardId": "c7b8bd8e-4f2e-578a-96ce-d02b03811d10",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TimeEntryService.ts:184 (list), :239 (getById); on origin/main list is ~:196 and getById ~:252 and both already apply the client-only read scope",
+    "suggestedFix": "Create one shared time-entry read authorization layer used by list, count and detail paths. Resolve the subject including apiKeyId, load bundle narrowing rules, and compile them into both list and count queries before pagination. Map owner/assigned relationships to time_entries.user_id and client relationships through polymorphicClientsHook('time_entries', 'time_entries'); evaluate the same record through the kernel for detail reads. (Evidence: GET /api/v1/time-entries reaches the generic controller which performs only RBAC; list builds a tenant-wide query returning time_entries.* including notes, user identity, service and billing duration without evaluating bundle rules; the same bypass exists for direct IDs in getById; this defeats the Time Manager bundle's managed restriction on time_entry:read, closed-bundle denials and client restrictions.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F006",
+    "description": "TimeEntryService.create resolves the authenticated subject including API-key bundle assignments, resolves the target client via the work_item resolver, authorizes time_entry:create with a complete prospective record, and requires row-level read authorization on the referenced ticket, task, interaction or other work item before any write",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Write admission",
+      "Shared mechanism > Work-item destination admission"
+    ],
+    "fingerprint": "server/src/lib/api/services/TimeEntryService.ts#TimeEntryService.create",
+    "sourceCardId": "c7b8bd8e-4f2e-578a-96ce-d02b03811d10",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/services/TimeEntryService.ts:289 (create; on origin/main ~:303: coarse ticket:read RBAC + existence check ~:328-345, project_task checks only that an id is present ~:350-357, assertTimeEntryCreateInScope at ~:400 is passed context.user without apiKeyId)",
+    "suggestedFix": "Before any write, resolve the authenticated subject including API-key bundle assignments, resolve the target client through the work_item resolver, and call the authorization kernel for time_entry:create with a complete prospective record. Also require row-level read authorization on the referenced ticket, task, interaction or other work item. Apply the same admission check when updates change work_item_type or work_item_id. (Evidence: POST /api/v1/time-entries performs only coarse time_entry:create RBAC; for ticket entries create checks only coarse ticket:read RBAC and tenant-wide existence; hasApiContextPermission evaluates RBAC only; it never evaluates the ticket row, the work-item client resolver, a closed bundle or a client_portfolio/selected_clients rule, so an API-key user whose bundle excludes time_entry:create or restricts to other clients can submit an out-of-scope ticket UUID and create billable data and workflow events; project-task creation is less constrained still, only the presence of an id is checked.)",
+    "verifyFirst": true
+  },
+  {
+    "id": "F007",
+    "description": "GET /api/v1/time-entries/search (controller search + searchTimeEntries) honors managed-user (and owner/assignment) read scope and field projection, with the apiKeyId-bearing request context passed through",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Full read scope",
+      "Per-area fix approach > Reads",
+      "Per-area fix approach > Controller context"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTimeEntryController.ts#search",
+    "sourceCardId": "c2cf85d4-3b0d-517c-b3ca-41baed863bf7",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTimeEntryController.ts:115 (search; literal context at ~:140-146); server/src/lib/api/services/TimeEntryService.ts searchTimeEntries (~:1049; client-only scope)",
+    "suggestedFix": "Compile time_entry:read authorization into every list, search, export, statistics, and get-by-ID query, including managed-user relationship rules and field projection. Fall back to per-row kernel evaluation when a rule cannot be represented in SQL. (Evidence: the Time Manager bundle limits time_entry:read to managed users; GET /api/v1/time-entries/search checks only coarse RBAC then invokes searchTimeEntries without a kernel scope; the service returns complete entry rows, notes, user names, service names, timestamps and durations, so a manager assigned this bundle can read entries of unmanaged users.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F008",
+    "description": "POST /api/v1/time-entries/approve (controller approve) enforces time_entry:approve (managed + not_self_approver) per entry via authorizeMutation inside the approval transaction with each entry locked and its owner in the record; request-changes and timesheet approval paths use the same mechanism",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Approval",
+      "Shared mechanism > Mutation authorization"
+    ],
+    "fingerprint": "server/src/lib/api/controllers/ApiTimeEntryController.ts#approve",
+    "sourceCardId": "c2cf85d4-3b0d-517c-b3ca-41baed863bf7",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/api/controllers/ApiTimeEntryController.ts:626 (approve; forwards arbitrary entry_ids ~:637-655); server/src/lib/api/services/TimeEntryService.ts approveTimeEntries/requestChanges (~:922, ~:1008)",
+    "suggestedFix": "Inside the approval transaction, lock each entry, build a time-entry authorization record containing its owning user, and call the kernel's authorizeMutation for time_entry:approve with mutation kind approve before writing. Enforce the decision for every bulk entry and apply the same mechanism to request-changes and timesheet approval paths. (Evidence: the Time Manager bundle defines time_entry:approve as managed plus not_self_approver; the endpoint checks only coarse time_entry:approve RBAC and forwards arbitrary entry_ids; the service loads each tenant entry and sets approval_status to APPROVED with no managed-user or self-approval decision, so a manager can approve an unmanaged user's entry or their own submitted entry.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F009",
+    "description": "admitOperational resolves all live co-management relationships applicable to the work item and requires hasEffectiveSharedGrant inside the admitted customer boundary before returning a provider hit; with no granting relationship it returns a miss so native service and product-access rules stay authoritative",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Co-managed admission"
+    ],
+    "fingerprint": "server/src/lib/co-managed/timeSource.ts#admitOperational",
+    "sourceCardId": "56fb9164-bf4e-5046-8de0-8c10eccfccb3",
+    "category": "authz",
+    "severity": "high",
+    "location": "server/src/lib/co-managed/timeSource.ts:51 (admitOperational: `.first('relationship_id')` picks an arbitrary active relationship, boundary checks only customer-local update authority); packages/co-managed/src/customerWork.ts:25-75 (withCoManagedCustomerWork has no shared-grant check); compare isSharedCustomerTicket at server/src/lib/co-managed/timeSource.ts:75-90 which does call hasEffectiveSharedGrant",
+    "suggestedFix": "Resolve all live relationships applicable to the resource and require hasEffectiveSharedGrant inside the admitted customer boundary before returning a provider hit. If no relationship grants the work, return a miss so native service and product-access rules remain authoritative. (Evidence: saveTimeEntry delegates before native service validation; admitOperational accepts any service-less ticket or project task, selects an arbitrary active relationship and checks only customer-local update authority; the customer boundary validates the relationship and local resource permission but not hasEffectiveSharedGrant; a customer user with time_entry:create and update access to a private ticket/task can submit a blank service_id, which admitSave handles as operational and writeCoManagedTimeEntry clears service, contract, tax and billable duration before inserting; the intended boundary is corroborated by server/src/test/integration/coManagedTimeDeployFix.integration.test.ts:219-231 requiring unshared tickets to remain denied.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F010",
+    "description": "saveTimeEntry (UI action) and the contributed co-managed writer no longer accept caller-controlled approval_status: new entries are forced to DRAFT, ordinary edits preserve the stored status, and SUBMITTED/APPROVED/CHANGES_REQUESTED transitions happen only through the dedicated lifecycle operations",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Lifecycle invariants"
+    ],
+    "fingerprint": "packages/scheduling/src/actions/timeEntryCrudActions.ts#saveTimeEntry",
+    "sourceCardId": "384ab692-5fd4-53e3-9c43-cda3e9d2ee95",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/actions/timeEntryCrudActions.ts:330 (saveTimeEntry; origin/main ~:333, approval_status taken from validatedTimeEntry ~:400/:514); packages/scheduling/src/schemas/timeSheet.schemas.ts:88-105 (timeEntrySchema.approval_status); packages/scheduling/src/lib/timeEntryWriteCore.ts (cleanedEntry.approval_status ~:386-387); server/src/lib/co-managed/timeEntryWrite.ts:~136 (`approval_status: entry.approval_status ?? 'DRAFT'`)",
+    "suggestedFix": "Remove approval_status from ordinary save input. Force new entries to DRAFT and preserve the stored status during ordinary edits; allow transitions to SUBMITTED, APPROVED, or CHANGES_REQUESTED only through the dedicated lifecycle operations that enforce approval permissions and subject authority. Apply the same invariant in contributed writers. (Evidence: saveTimeEntry requires only time_entry:create or time_entry:update while its input schema permits caller-controlled approval_status including APPROVED; native persistence and the co-managed writer write it unchanged; this bypasses the dedicated approval operation which requires time_sheet:approve and assertCanApproveSubject; an authenticated technician can create or edit a billable entry, optionally without a time sheet, with approval_status APPROVED, after which recurring billing (billingEngine.ts:5973-6026) and Quick Invoice (ticketInvoiceActions.ts:180-199) treat it as invoice-eligible solely from that status.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F011",
+    "description": "persistTimeEntry receives a transaction-scoped work-item authorization context and authorizes ticket record access before any time, billing or assignment write; the automatic ticket/task staffing side effect becomes a separate ticket:update-authorized step (or is skipped for read-only authority); every UI, REST and stopwatch caller passes an explicit user or system context",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Write admission",
+      "Shared mechanism > Work-item destination admission"
+    ],
+    "fingerprint": "packages/scheduling/src/lib/timeEntryWriteCore.ts#persistTimeEntry",
+    "sourceCardId": "926ed732-a8c9-5aba-b381-19f3da183617",
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/scheduling/src/lib/timeEntryWriteCore.ts:239 (persistTimeEntry; origin/main ~:262; ticket staffing at ~:576-619 inserts ticket_resources or updates tickets.assigned_to); packages/scheduling/src/actions/timeEntryCrudActions.ts:342-373; server/src/lib/api/services/TimeEntryService.ts:298-328",
+    "suggestedFix": "Require persistTimeEntry to receive a transaction-scoped work-item authorization context and authorize ticket record access before any time, billing, or assignment write. Treat the automatic staffing mutation as a separate ticket:update-authorized operation, or remove that side effect when the caller has only record-level read access; require every UI, REST, and stopwatch caller to pass an explicit user or system context. (Evidence: the UI action checks only time_entry:create before calling persistTimeEntry; the REST path adds only coarse ticket:read and tenant-wide existence checks, never authorizeTicketRecordAccess; for a caller-supplied ticket work_item_id, persistTimeEntry inserts the entry and then inserts the caller into ticket_resources or changes tickets.assigned_to, so a user with time-entry creation authority and a known policy-hidden ticket UUID can create billing/time records against that ticket and alter its staffing.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F012",
+    "description": "deleteTimeEntryCore itself locks the parent time sheet and permits deletion only when the sheet is DRAFT or CHANGES_REQUESTED (and the entry is not invoiced); caller guards keep actor-specific authorization",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Lifecycle invariants"
+    ],
+    "fingerprint": "packages/scheduling/src/lib/timeEntryWriteCore.ts#deleteTimeEntryCore",
+    "sourceCardId": "f7c316ff-c5ad-518b-97d9-43274fa20956",
+    "category": "authz",
+    "severity": "medium",
+    "location": "packages/scheduling/src/lib/timeEntryWriteCore.ts:707 (deleteTimeEntryCore; origin/main ~:735: loads entry, runs optional guard, deletes with no sheet or approval-status check); packages/scheduling/src/actions/timeEntryCrudActions.ts:667-679 (deleteTimeEntry guard checks only delegation and entry.invoiced); server/src/lib/api/services/TimeEntryService.ts delete (~:573) checks only entry approval_status === APPROVED",
+    "suggestedFix": "Enforce the lifecycle invariant in deleteTimeEntryCore itself: lock the parent time sheet and permit deletion only when its status is DRAFT or CHANGES_REQUESTED, while also rejecting invoiced entries there. Keep caller guards for actor-specific authorization, but make immutable workflow states a shared-core rule. (Evidence: the deleteTimeEntry action requires time_entry:delete but its guard checks only subject delegation and entry.invoiced; deleteTimeEntryCore loads the entry and deletes it without loading or validating the parent sheet's lifecycle state or the entry's approval status; a default Finance user, which has time_entry:delete, can submit an entry, have its sheet approved, and invoke the server action before invoicing to delete the approved entry while the sheet remains APPROVED.)",
+    "verifyFirst": false
+  },
+  {
+    "id": "F013",
+    "description": "Shared full time-entry read scope: a resolver beside resolveTimeEntryReadScope that compiles the subject's complete time_entry:read rules (client, own/owner, managed, assigned, closed-bundle baseline, API-key assignments) through createTimeEntryRelationshipSqlAdapter and compileBundleReadNarrowingSql, denying (never running a partial predicate) or falling back to per-row kernel evaluation for rules the SQL compiler cannot express; neutral and query-free for a tenant with no published assignment",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Full read scope"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "Shared time-entry mutation authorization helper that builds the AuthorizationRecord (ownerUserId, assignedUserIds=[owner], clientId resolved via the work_item resolver) and calls the kernel authorizeMutation for create, update, approve (mutation.kind approve, honoring not_self_approver) and request-changes, using a subject that carries apiKeyId; reused by REST service, UI actions and co-managed writers",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Mutation authorization"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "Shared work-item destination admission helper (assertTimeEntryWorkItemAccess) used inside the write transaction by persistTimeEntry for creates and for updates whose merged work_item_type/work_item_id differ from stored: ticket via authorizeTicketRecordAccess (read), project_task via the parent project policy, interaction and other resolvable kinds via the work_item resolver plus row read policy; kinds with no client (ad_hoc, non_billable_category) stay the actor's own",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Work-item destination admission"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "Every ApiTimeEntryController method (search, stats, export, start/stop/cancel tracking, active session, approve, request-changes, templates, bulk create/update/delete) passes the request context produced by assertManualProductAccess to the service instead of an ad hoc { userId, user, tenant } literal",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Request context propagation"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "TimeEntryService.requestChanges authorizes each entry (managed ownership) through the shared mutation helper inside a transaction and reports a per-entry denial instead of silently updating zero rows or reporting success",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Approval"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "Time sheet approval and request-changes REST paths (TimeSheetService.approveTimeSheet/requestChanges/bulkApprove via transitionTimeSheet) apply the same subject-authority decision (managed, not_self_approver) as the UI approval operation; confirm against the sibling time-sheet plan before duplicating its work",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Approval"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "REST create/update/delete/bulk and persistViaWriteCore pass an authorization subject built with subjectFromServiceContext (apiKeyId, viaPrincipalUserId) into assertTimeEntryCreateInScope and the shared mutation/work-item helpers, so API-key bundle assignments narrow writes as well as reads",
+    "implemented": true,
+    "prdRefs": [
+      "Shared mechanism > Request context propagation"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "REST update and delete evaluate the entry owner/managed relationship through the shared mutation helper (not only canManageTimeEntries RBAC) so a restricted manager cannot edit or delete entries of unmanaged users; bulk update/delete inherit the same decision per entry",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > Write admission"
+    ]
+  }
+]

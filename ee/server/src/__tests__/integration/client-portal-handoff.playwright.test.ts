@@ -240,7 +240,7 @@ test.describe('Client Portal vanity handoff', () => {
       );
 
       await expect(page.getByText('We couldn’t finalize your login')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Return to Sign In' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Return to sign in' })).toBeVisible();
     } finally {
       // No cleanup — tests rely on seeded data
     }

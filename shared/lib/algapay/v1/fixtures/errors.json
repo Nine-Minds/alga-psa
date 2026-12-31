@@ -1,0 +1,333 @@
+{
+  "badRequest400": {
+    "status": 400,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Request body or required header is malformed.",
+        "retryable": false,
+        "request_id": "req_err_400",
+        "details": [
+          {
+            "field": "Idempotency-Key",
+            "issue": "Idempotency-Key header is required on all mutation endpoints",
+            "code": "required_header"
+          }
+        ]
+      }
+    }
+  },
+  "validation422": {
+    "status": 422,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Payment request payload failed validation.",
+        "retryable": false,
+        "request_id": "req_err_422",
+        "details": [
+          {
+            "field": "amount",
+            "issue": "Amount must be a positive integer in minor units",
+            "code": "invalid_amount"
+          },
+          {
+            "field": "line_items",
+            "issue": "Structured line items are not permitted on AlgaPay v1 payment requests",
+            "code": "unrecognized_key"
+          }
+        ]
+      }
+    }
+  },
+  "unauthorized401InvalidCredentials": {
+    "status": 401,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "invalid_credentials",
+        "message": "Bearer access token is missing or unrecognized.",
+        "retryable": false,
+        "request_id": "req_err_401_invalid"
+      }
+    }
+  },
+  "unauthorized401TokenExpired": {
+    "status": 401,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "token_expired",
+        "message": "Access token has expired; refresh credentials before retrying.",
+        "retryable": false,
+        "request_id": "req_err_401_expired"
+      }
+    }
+  },
+  "forbidden403MissingGrant": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "missing_grant",
+        "message": "Connection does not hold required grant refunds:write.",
+        "retryable": false,
+        "request_id": "req_err_403_grant",
+        "details": [
+          {
+            "field": "grants",
+            "issue": "Missing required grant refunds:write",
+            "code": "missing_grant"
+          }
+        ]
+      }
+    }
+  },
+  "forbidden403CapabilityDisabled": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "capability_disabled",
+        "message": "Capability pdf_transfer is disabled on this connection.",
+        "retryable": false,
+        "request_id": "req_err_403_cap",
+        "details": [
+          {
+            "field": "pdf_transfer",
+            "issue": "Capability pdf_transfer is not enabled",
+            "code": "capability_disabled"
+          }
+        ]
+      }
+    }
+  },
+  "forbidden403ConnectionRevoked": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "connection_revoked",
+        "message": "Connection has been revoked; new writes are refused.",
+        "retryable": false,
+        "request_id": "req_err_403_revoked"
+      }
+    }
+  },
+  "forbidden403StaleWriterGeneration": {
+    "status": 403,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "stale_writer_generation",
+        "message": "Writer generation 1 has been fenced by active writer generation 2.",
+        "retryable": false,
+        "request_id": "req_err_403_writer",
+        "details": [
+          {
+            "field": "X-Writer-Generation",
+            "issue": "Expected writer generation 2, received 1",
+            "code": "stale_writer_generation"
+          }
+        ]
+      }
+    }
+  },
+  "notFound404": {
+    "status": 404,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Payment request pr_missing_999 was not found.",
+        "retryable": false,
+        "request_id": "req_err_404"
+      }
+    }
+  },
+  "conflict409StaleRevision": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "revision_conflict",
+        "message": "If-Match revision 1 does not match current revision 2.",
+        "retryable": false,
+        "request_id": "req_err_409_rev",
+        "current_state": {
+          "request_id": "pr_sandbox_demo_001",
+          "revision": 2,
+          "state": "open",
+          "amount": 300000,
+          "amount_remaining": 300000
+        }
+      }
+    }
+  },
+  "conflict409IdempotencyMismatch": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "idempotency_conflict",
+        "message": "Idempotency-Key was previously used with a different request payload.",
+        "retryable": false,
+        "request_id": "req_err_409_idem",
+        "current_state": {
+          "idempotency_key": "idem_create_demo_001",
+          "operation": "POST /payment-requests",
+          "request_id": "pr_sandbox_demo_001",
+          "revision": 1
+        }
+      }
+    }
+  },
+  "conflict409ActiveCollectionAttempt": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "active_collection_attempt",
+        "message": "Payment request has an active collection attempt in progress.",
+        "retryable": false,
+        "request_id": "req_err_409_attempt",
+        "current_state": {
+          "request_id": "pr_sandbox_demo_001",
+          "revision": 1,
+          "state": "collection_pending",
+          "active_attempt_id": "att_guest_001"
+        }
+      }
+    }
+  },
+  "conflict409AuthorityExpired": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "authority_expired",
+        "message": "Delegated collection authority expired at 2027-01-02T12:00:00Z; reconcile and renew before collecting.",
+        "retryable": false,
+        "request_id": "req_err_409_auth",
+        "current_state": {
+          "request_id": "pr_sandbox_demo_001",
+          "revision": 1,
+          "state": "expired",
+          "authority_until": "2027-01-02T12:00:00Z"
+        }
+      }
+    }
+  },
+  "conflict409ConfirmationConflict": {
+    "status": 409,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "confirmation_conflict",
+        "message": "Confirmation attempt does not match current revision or has already been resolved.",
+        "retryable": false,
+        "request_id": "req_err_409_conf",
+        "current_state": {
+          "attempt_id": "att_auto_sandbox_001",
+          "request_id": "pr_sandbox_auto_003",
+          "expected_revision": 2,
+          "status": "deferred"
+        }
+      }
+    }
+  },
+  "gone410CursorExpired": {
+    "status": 410,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "cursor_expired",
+        "message": "Event cursor evt_seq_1 has expired outside retention window; recover via GET /v1/snapshot.",
+        "retryable": false,
+        "request_id": "req_err_410"
+      }
+    }
+  },
+  "rateLimited429DeltaSeconds": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "2"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Rate limit exceeded; retry after backoff.",
+        "retryable": true,
+        "request_id": "req_err_429_delta",
+        "retry_after_seconds": 2
+      }
+    }
+  },
+  "rateLimited429HttpDate": {
+    "status": 429,
+    "headers": {
+      "Retry-After": "Fri, 01 Jan 2027 12:00:05 GMT"
+    },
+    "body": {
+      "error": {
+        "code": "rate_limited",
+        "message": "Rate limit exceeded; retry after indicated timestamp.",
+        "retryable": true,
+        "request_id": "req_err_429_date"
+      }
+    }
+  },
+  "serverError500": {
+    "status": 500,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "internal_error",
+        "message": "Transient internal error while processing request.",
+        "retryable": true,
+        "request_id": "req_err_500"
+      }
+    }
+  },
+  "badGateway502": {
+    "status": 502,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "bad_gateway",
+        "message": "Upstream gateway returned an invalid response.",
+        "retryable": true,
+        "request_id": "req_err_502"
+      }
+    }
+  },
+  "serviceUnavailable503": {
+    "status": 503,
+    "headers": {
+      "Retry-After": "3"
+    },
+    "body": {
+      "error": {
+        "code": "service_unavailable",
+        "message": "AlgaPay service is temporarily unavailable.",
+        "retryable": true,
+        "request_id": "req_err_503",
+        "retry_after_seconds": 3
+      }
+    }
+  },
+  "gatewayTimeout504": {
+    "status": 504,
+    "headers": {},
+    "body": {
+      "error": {
+        "code": "gateway_timeout",
+        "message": "Upstream request timed out.",
+        "retryable": true,
+        "request_id": "req_err_504"
+      }
+    }
+  }
+}

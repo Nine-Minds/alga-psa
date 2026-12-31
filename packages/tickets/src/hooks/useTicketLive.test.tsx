@@ -6,16 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type MockProvider = ReturnType<typeof createMockProvider>;
 
 const providers: MockProvider[] = [];
+const teardowns: Array<ReturnType<typeof vi.fn>> = [];
 const createYjsProvider = vi.fn(() => {
   const provider = createMockProvider();
   providers.push(provider);
 
-  return {
-    provider,
-    ydoc: {
-      destroy: vi.fn(),
-    },
-  };
+  const destroy = vi.fn();
+  teardowns.push(destroy);
+
+  return { provider, ydoc: { destroy: vi.fn() }, destroy };
 });
 
 vi.mock('@alga-psa/ui/editor', () => ({
@@ -90,6 +89,7 @@ async function flushAsyncWork() {
 describe('useTicketLive', () => {
   beforeEach(() => {
     providers.length = 0;
+    teardowns.length = 0;
     createYjsProvider.mockClear();
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -439,11 +439,11 @@ describe('useTicketLive', () => {
     const { useTicketLive } = await loadHook();
     const tenantId = '00000000-0000-4000-8000-000000000001';
     const actorReference = { ownerTenantId: tenantId, referenceId: '00000000-0000-4000-8000-000000000002',
-      tenantId: '00000000-0000-4000-8000-000000000003', userId: '00000000-0000-4000-8000-000000000004',
+      tenantId: '00000000-0000-4000-8000-000000000003',
       displayName: 'Morgan', organizationName: 'Partner' };
     const onRemoteUpdate = vi.fn();
     renderHook(() => useTicketLive({ tenantId, ticketId: 'ticket-1',
-      currentUser: { userId: actorReference.userId, displayName: 'Different customer user with the same UUID' }, onRemoteUpdate }));
+      currentUser: { userId: '00000000-0000-4000-8000-000000000004', displayName: 'Customer' }, onRemoteUpdate }));
     await flushAsyncWork();
     const update = { updatedFields: ['title'], updatedAt: '2026-09-06T20:00:00.000Z',
       updatedBy: { userId: null, displayName: 'Forged local label', actorReference } };
@@ -451,7 +451,7 @@ describe('useTicketLive', () => {
     expect(onRemoteUpdate).toHaveBeenCalledWith({ ...update, updatedBy: { ...update.updatedBy, displayName: 'Morgan (Partner)' } });
     onRemoteUpdate.mockClear();
     for (const updatedBy of [
-      { ...update.updatedBy, userId: actorReference.userId },
+      { ...update.updatedBy, actorReference: { ...actorReference, userId: '00000000-0000-4000-8000-000000000004' } },
       { ...update.updatedBy, actorReference: { ...actorReference, ownerTenantId: actorReference.tenantId } },
       { userId: null, displayName: 'Missing reference' },
     ]) {
@@ -460,4 +460,93 @@ describe('useTicketLive', () => {
     expect(onRemoteUpdate).not.toHaveBeenCalled();
   });
 
+  it('tears the connection down once on unmount, and once per replaced provider', async () => {
+    vi.useFakeTimers();
+    const { useTicketLive } = await loadHook();
+    const { unmount } = renderHook(() =>
+      useTicketLive({ tenantId: 'tenant-1', ticketId: 'ticket-1', currentUser: { userId: 'user-1', displayName: 'Alice Example' } })
+    );
+    await flushAsyncWork();
+    await act(async () => {
+      providers[0]?.emit('status', { status: 'connected' });
+      providers[0]?.emit('disconnect');
+    });
+    expect(teardowns[0]).toHaveBeenCalledTimes(1);
+
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    await flushAsyncWork();
+    expect(teardowns).toHaveLength(2);
+    unmount();
+
+    expect(teardowns[0]).toHaveBeenCalledTimes(1);
+    expect(teardowns[1]).toHaveBeenCalledTimes(1);
+  });
+
+  describe('live-token fetch still in flight', () => {
+    let resolveFetch: Array<() => void>;
+
+    beforeEach(() => {
+      resolveFetch = [];
+      global.fetch = vi.fn(() => new Promise((resolve) => {
+        const iat = Math.floor(Date.now() / 1000);
+        resolveFetch.push(() => resolve({ ok: true, json: async () => ({ token: createToken({ iat, exp: iat + 300 }) }) }));
+      })) as any;
+    });
+
+    it('opens no provider when the hook unmounts before the token arrives', async () => {
+      const { useTicketLive } = await loadHook();
+      const { unmount } = renderHook(() =>
+        useTicketLive({ tenantId: 'tenant-1', ticketId: 'ticket-1', currentUser: { userId: 'user-1', displayName: 'Alice Example' } })
+      );
+      await flushAsyncWork();
+      expect(resolveFetch).toHaveLength(1);
+
+      unmount();
+      resolveFetch[0]();
+      await flushAsyncWork();
+
+      expect(createYjsProvider).not.toHaveBeenCalled();
+    });
+
+    it('opens only the current ticket room when the ticket changes before the first token arrives', async () => {
+      const { useTicketLive } = await loadHook();
+      const { rerender } = renderHook(
+        ({ ticketId }) => useTicketLive({ tenantId: 'tenant-1', ticketId, currentUser: { userId: 'user-1', displayName: 'Alice Example' } }),
+        { initialProps: { ticketId: 'ticket-1' } }
+      );
+      await flushAsyncWork();
+      rerender({ ticketId: 'ticket-2' });
+      await flushAsyncWork();
+      expect(resolveFetch).toHaveLength(2);
+
+      resolveFetch[0]();
+      await flushAsyncWork();
+      resolveFetch[1]();
+      await flushAsyncWork();
+
+      expect(createYjsProvider).toHaveBeenCalledTimes(1);
+      expect(createYjsProvider).toHaveBeenCalledWith('ticket:tenant-1:ticket-2', expect.anything());
+    });
+
+    it('stops refreshing the token when the hook unmounts during a refresh', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-05-07T12:00:00.000Z'));
+      const { useTicketLive } = await loadHook();
+      const { unmount } = renderHook(() =>
+        useTicketLive({ tenantId: 'tenant-1', ticketId: 'ticket-1', currentUser: { userId: 'user-1', displayName: 'Alice Example' } })
+      );
+      await flushAsyncWork();
+      resolveFetch[0]();
+      await flushAsyncWork();
+      await act(async () => { vi.advanceTimersByTime(240000); });
+      expect(resolveFetch).toHaveLength(2);
+
+      unmount();
+      resolveFetch[1]();
+      await flushAsyncWork();
+      await act(async () => { vi.advanceTimersByTime(600000); });
+
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+    });
+  });
 });

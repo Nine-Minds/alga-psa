@@ -12,7 +12,8 @@
 import {
   IBusinessHoursScheduleWithEntries,
   ISlaPolicyTarget,
-  SlaPauseReason
+  SlaPauseReason,
+  SlaRecoveryTiming
 } from '../types';
 import { SlaBackendFactory } from './backends/SlaBackendFactory';
 
@@ -24,6 +25,7 @@ export type SlaBackendAction =
       targets: ISlaPolicyTarget[];
       schedule: IBusinessHoursScheduleWithEntries;
       notificationThresholds?: number[];
+      recoveryTiming?: SlaRecoveryTiming;
     }
   | { kind: 'pause'; ticketId: string; reason: SlaPauseReason }
   | { kind: 'resume'; ticketId: string }
@@ -54,7 +56,8 @@ export async function dispatchSlaBackendActions(
             action.policyId,
             action.targets,
             action.schedule,
-            action.notificationThresholds
+            action.notificationThresholds,
+            action.recoveryTiming
           );
           break;
         case 'pause':

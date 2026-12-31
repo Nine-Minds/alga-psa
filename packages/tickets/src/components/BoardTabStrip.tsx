@@ -43,7 +43,7 @@ export const BoardTabStrip: React.FC<BoardTabStripProps> = ({
               </span>
             )}
             {tab.boardId && changedBoardIds.has(tab.boardId) && <>
-              <span className="h-2 w-2 rounded-full bg-sky-500 dark:bg-sky-400" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-[rgb(var(--color-primary-500))]" aria-hidden="true" />
               <span className="sr-only">{t('live.boardActivity', 'New activity on this board')}</span>
             </>}
           </span>
@@ -62,7 +62,7 @@ export const BoardTabStrip: React.FC<BoardTabStripProps> = ({
       tabStyles={{
         // Many boards must stay reachable, so the strip scrolls horizontally
         // instead of wrapping into a tall block above the list.
-        list: 'overflow-x-auto overflow-y-hidden',
+        list: 'flex-nowrap overflow-x-auto overflow-y-hidden',
         trigger: 'shrink-0 text-sm',
         content: 'hidden',
       }}

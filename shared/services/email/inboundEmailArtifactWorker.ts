@@ -162,6 +162,7 @@ export async function processInboundArtifactJob(
       emailData: parsed.emailData,
       scopeLabel: 'reply',
       clientVisibleAttachments: true,
+      staffOnly: await isInternalComment(db, inbox.tenant, inbox.comment_id),
     });
   } catch (error: any) {
     processError = error?.message || String(error);
@@ -278,6 +279,14 @@ async function markArtifactRetryable(
 function resolveLegacyAttachmentId(artifact: InboundArtifactRecord, emailId: string): string {
   if (artifact.artifact_type === 'original_email') return ORIGINAL_EMAIL_ATTACHMENT_ID;
   return artifact.source_attachment_id ?? artifact.artifact_key;
+}
+
+/** The inbox's comment is an internal note, so its files must not reach the client portal. */
+async function isInternalComment(db: any, tenant: string, commentId: string | null | undefined): Promise<boolean> {
+  if (!commentId) return false;
+  const { tenantDb } = await import('@alga-psa/db');
+  const comment = await tenantDb(db, tenant).table('comments').where({ comment_id: commentId }).first('is_internal');
+  return Boolean(comment?.is_internal);
 }
 
 async function readLegacyMirror(

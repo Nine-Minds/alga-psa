@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
+import {
+  BucketUsageError,
+  bucketUsageErrorMessage,
+  bucketUsageErrorMessageKey,
+} from '@alga-psa/shared/billingClients/bucketUsageErrors';
 
 const mocks = vi.hoisted(() => ({
   getServerTranslation: vi.fn(),
@@ -29,6 +35,31 @@ beforeEach(() => {
 });
 
 describe('localizeActionError', () => {
+  it.each(LOCALE_CONFIG.supportedLocales)('localizes bucket history conflicts with real %s resources', async (locale) => {
+    const { createInstance } = await import('i18next');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const resource = JSON.parse(fs.readFileSync(
+      path.resolve(__dirname, '../../../../server/public/locales', locale, 'msp/billing.json'), 'utf8',
+    ));
+    const i18n = createInstance();
+    await i18n.init({ lng: locale, resources: { [locale]: { 'msp/billing': resource } } });
+    mocks.getServerTranslation.mockImplementation(async (_locale: unknown, ns: string) => ({
+      t: i18n.getFixedT(locale, ns),
+    }));
+    const error = new BucketUsageError('BUCKET_USAGE_PERIOD_CONFLICT', 'private bucket details');
+    const localized = await localizeActionError(actionError(
+      bucketUsageErrorMessage(error), bucketUsageErrorMessageKey(error),
+    ));
+
+    expect(resource.errors.usage.bucketPeriodConflict).toEqual(expect.any(String));
+    expect(resource.errors.usage.bucketPeriodConflict.length).toBeGreaterThan(0);
+    expect(localized.actionError).toBe(resource.errors.usage.bucketPeriodConflict);
+    expect(localized.messageKey).toBe('msp/billing:errors.usage.bucketPeriodConflict');
+    if (locale !== 'en') expect(localized.actionError).not.toBe(bucketUsageErrorMessage(error));
+    expect(await localizeActionError(localized)).toEqual(localized);
+  });
+
   it('leaves a key-less action error untouched', async () => {
     const payload = actionError('A client with this name already exists') as unknown;
 
@@ -56,6 +87,54 @@ describe('localizeActionError', () => {
     expect(localized.actionError).toBe('[msp/clients] errors.duplicateName {"name":"Hotels.com"}');
     expect(localized.messageKey).toBe('msp/clients:errors.duplicateName');
     expect(localized.messageParams).toEqual({ name: 'Hotels.com' });
+  });
+
+  it('translates a nested translation param and leaves literal params alone', async () => {
+    // A param may be a `{ messageKey, defaultValue }` label (an enum whose stored
+    // token must not leak). Literals in the same bag are interpolated as they are.
+    const payload = actionError(
+      'A quarterly line cannot bill on a monthly schedule',
+      'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed',
+      {
+        count: 2,
+        cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+      },
+    ) as unknown;
+
+    const localized = (await localizeActionError(payload)) as Record<string, unknown>;
+
+    expect(mocks.getServerTranslation).toHaveBeenCalledWith(undefined, 'features/billing');
+    expect(localized.actionError).toBe(
+      '[msp/contract-lines] errors.line.clientCadenceFrequencyNotAllowed'
+        + ' {"count":2,"cycle":"[features/billing] enums.billingFrequency.monthly"}',
+    );
+    // The resolved scalars replace the nested shape: a screen that re-translates
+    // this payload interpolates them, and a nested object would render as
+    // "[object Object]" there.
+    expect(localized.messageParams).toEqual({
+      count: 2,
+      cycle: '[features/billing] enums.billingFrequency.monthly',
+    });
+  });
+
+  it('hands the browser scalars a re-translating screen can interpolate', async () => {
+    // ContractLines re-runs `t(messageKey, { ...messageParams })` on the returned
+    // payload. Every value it gets must be interpolable on its own.
+    const payload = actionError(
+      'A quarterly line cannot bill on a monthly schedule',
+      'msp/contract-lines:errors.line.clientCadenceFrequencyNotAllowed',
+      {
+        frequency: { messageKey: 'features/billing:enums.billingFrequency.quarterly', defaultValue: 'quarterly' },
+        cycle: { messageKey: 'features/billing:enums.billingFrequency.monthly', defaultValue: 'monthly' },
+      },
+    ) as unknown;
+
+    const localized = (await localizeActionError(payload)) as Record<string, unknown>;
+
+    for (const value of Object.values(localized.messageParams as Record<string, unknown>)) {
+      expect(typeof value === 'string' || typeof value === 'number').toBe(true);
+    }
+    expect(JSON.stringify(localized.messageParams)).not.toContain('messageKey');
   });
 
   it('translates a keyed permission error', async () => {
@@ -150,4 +229,36 @@ describe('localizeActionError', () => {
 
     expect(localized.actionError).toBe('Ticket not found');
   });
+});
+
+it('translates cadence interpolation with real German resources and stays idempotent', async () => {
+  const { createInstance } = await import('i18next');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const i18n = createInstance();
+  const resources = Object.fromEntries(['msp/contract-lines', 'features/billing'].map((ns) => [ns,
+    JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../server/public/locales/de', `${ns}.json`), 'utf8')),
+  ]));
+  await i18n.init({ lng: 'de', resources: { de: resources }, interpolation: { escapeValue: false } });
+  mocks.getServerTranslation.mockImplementation(async (_locale: unknown, ns: string) => ({ t: i18n.getFixedT('de', ns) }));
+  const { clientCadenceFrequencyErrorTranslation, ClientCadenceFrequencyNotAllowedError } =
+    await import('../../../../shared/billingClients/clientCadenceFrequencyRule');
+  const error = new ClientCadenceFrequencyNotAllowedError({ authoredFrequency: 'quarterly', clientBillingCycle: 'monthly' });
+  const { key, params } = clientCadenceFrequencyErrorTranslation(error);
+  const localized = await localizeActionError(actionError(error.message, key, params));
+  expect(localized.actionError).toContain('Monatlich');
+  expect(localized.actionError).toContain('Vierteljährlich');
+  expect(localized.actionError).not.toMatch(/monthly|quarterly/);
+  expect(await localizeActionError(localized)).toEqual(localized);
+
+  // What the browser then does with it: ContractLines re-translates the payload
+  // with its own i18next instance. The params it is handed must interpolate,
+  // not stringify as "[object Object]".
+  const browserT = i18n.getFixedT('de', 'msp/contract-lines');
+  const reRendered = browserT(key.slice(key.lastIndexOf(':') + 1), {
+    ...(localized.messageParams as Record<string, string | number>),
+    defaultValue: localized.actionError,
+  });
+  expect(reRendered).not.toContain('[object Object]');
+  expect(reRendered).toBe(localized.actionError);
 });

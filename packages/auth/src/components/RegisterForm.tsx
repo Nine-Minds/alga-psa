@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, FieldWarnings, Input, Label, Alert, AlertDescription } from '@alga-psa/ui/components';
 import { Eye, EyeOff } from 'lucide-react';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { translateFieldValidation, validateEmailAddressField, validatePassword, getPasswordRequirements } from '@alga-psa/validation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { verifyContactEmail, initiateRegistration } from '../lib/registrationHelpers';
@@ -28,7 +28,7 @@ export default function RegisterForm() {
   const [fieldWarnings, setFieldWarnings] = useState<Record<string, string[]>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const router = useRouter();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const journeyStartTime = useRef<number>(Date.now());
   const emailEnteredTime = useRef<number | null>(null);
   const passwordEnteredTime = useRef<number | null>(null);

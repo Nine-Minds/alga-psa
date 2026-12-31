@@ -40,11 +40,13 @@ import { PERMISSION_COVERAGE_PINNED } from './support/permissionCoveragePinned';
  *     methods are covered by the read contract, not this one.
  *   - Authentication/authorization infrastructure is not entered; its own table reads do not count as the
  *     action touching tenant data.
+ *   - Public getUserWithRolesCore library exports are audited directly after their move out of
+ *     the action wrapper; their existing S20 pins follow the bodies, not the wrapper.
  */
 
 describe('permission coverage (S20, F037)', () => {
   it('recognises permission checks by name and does not treat authentication as one', () => {
-    for (const name of ['hasPermission', 'checkPermission', 'requirePermission', 'assertMspPermission', 'hasApiContextPermission', 'assertProjectReadAllowed', 'authorizeResource']) expect(isPermissionCheck(name), name).toBe(true);
+    for (const name of ['hasPermission', 'checkPermission', 'requirePermission', 'assertMspPermission', 'hasApiContextPermission', 'assertProjectReadAllowed', 'authorizeResource', 'catalogCostPolicyForUser']) expect(isPermissionCheck(name), name).toBe(true);
     for (const name of ['withAuth', 'withOptionalAuth', 'getCurrentUser', 'updatePermissions', 'isActionPermissionError', 'throwPermissionError', 'getClientIdFromPortalUser']) expect(isPermissionCheck(name), name).toBe(false);
   });
 

@@ -30,6 +30,7 @@ const SUBJECTS = {
   it: 'Il suo ticket è stato chiuso • {{ticket.title}}',
   pl: 'Twoje zgłoszenie zostało zamknięte • {{ticket.title}}',
   pt: 'Seu ticket foi encerrado • {{ticket.title}}',
+  af: 'U ondersteuningskaartjie is gesluit • {{ticket.title}}',
   sv: 'Ditt ärende har stängts • {{ticket.title}}',
 };
 
@@ -146,6 +147,20 @@ const COPY = {
     footer: 'Powered by AlgaPSA &middot; Mantendo as equipes alinhadas',
     textHeader: 'Seu ticket foi encerrado',
     textView: 'Ver ticket',
+  },
+  af: {
+    headerLabel: 'Ondersteuningskaartjie gesluit',
+    intro: 'Die probleem is opgelos en u ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is gesluit.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    status: 'Status',
+    closedStatusLabel: 'Gesluit',
+    closedBy: 'Gesluit deur',
+    assignedTo: 'Toegewys aan',
+    resolutionLabel: 'Oplossing',
+    viewButton: 'Bekyk ondersteuningskaartjie',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'U ondersteuningskaartjie is gesluit',
+    textView: 'Bekyk ondersteuningskaartjie',
   },
   sv: {
     headerLabel: 'Ärende stängt',

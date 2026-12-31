@@ -165,26 +165,22 @@ const ContractDetailSwitcher: React.FC<ContractDetailSwitcherProps> = ({
 
   if (viewMode === 'loading') {
     return (
-      <div className="p-6">
-        <LoadingIndicator
-          className="py-12 text-muted-foreground"
-          layout="stacked"
-          spinnerProps={{ size: 'md' }}
-          text={t('detailSwitcher.loading.contract', { defaultValue: 'Loading contract...' })}
-        />
-      </div>
+      <LoadingIndicator
+        className="py-12 text-muted-foreground"
+        layout="stacked"
+        spinnerProps={{ size: 'md' }}
+        text={t('detailSwitcher.loading.contract', { defaultValue: 'Loading contract...' })}
+      />
     );
   }
 
   if (viewMode === 'error') {
     return (
-      <div className="p-6">
-        <Alert variant="destructive">
-          <AlertDescription>
-            {error ?? t('detailSwitcher.errors.failedToLoadContractDetails', { defaultValue: 'Failed to load contract details' })}
-          </AlertDescription>
-        </Alert>
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>
+          {error ?? t('detailSwitcher.errors.failedToLoadContractDetails', { defaultValue: 'Failed to load contract details' })}
+        </AlertDescription>
+      </Alert>
     );
   }
 

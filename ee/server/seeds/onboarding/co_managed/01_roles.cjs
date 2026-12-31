@@ -11,6 +11,8 @@ exports.seed = async function (knex, tenantId) {
     if (missing.length) await db.table('roles').insert(missing.map(role => ({ tenant,
       role_name: role.roleName, msp: role.msp, client: role.client,
       description: `${role.client ? 'Requester portal' : 'Co-managed IT'} ${role.roleName}`,
+      // The built-in MSP Admin is identified by this key, never by its name.
+      ...(role.msp && !role.client && role.roleName === 'Admin' ? { system_role_key: 'msp_admin' } : {}),
     })));
   });
 };

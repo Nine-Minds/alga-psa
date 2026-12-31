@@ -64,6 +64,14 @@ describe('T038: service-principal edition-boundary guard', () => {
     }
   });
 
+  it('exempts the Citus shape manifest but no other script', () => {
+    const content = '"service_principals": "distributed"';
+    expect(guard.findViolations([{ path: 'scripts/lib/citus-shape-manifest.json', content }])).toEqual([]);
+    for (const path of ['scripts/check-citus-shape.mjs', 'scripts/lib/other.json']) {
+      expect(guard.findViolations([{ path, content }])).toHaveLength(1);
+    }
+  });
+
   it('does not flag the edition-neutral names the plan allows in CE', () => {
     const content = [
       "export const SERVICE_PRINCIPALS = 'SERVICE_PRINCIPALS' as TIER_FEATURES;",

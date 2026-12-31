@@ -71,7 +71,9 @@ describe('ticket workflow picker metadata', () => {
     expect(createProperties.status_id?.['x-workflow-picker-kind']).toBe('ticket-status');
     expect(createProperties.status_id?.['x-workflow-picker-dependencies']).toEqual(['board_id']);
     expect(createProperties.priority_id?.['x-workflow-picker-kind']).toBe('ticket-priority');
-    expect(createProperties.priority_id?.['x-workflow-picker-dependencies']).toBeUndefined();
+    // R3: a board's priorities are one family (ITIL or the tenant's own), so the create picker
+    // narrows by the chosen board, the same way status and category do.
+    expect(createProperties.priority_id?.['x-workflow-picker-dependencies']).toEqual(['board_id']);
     expect(createProperties.assigned_to).toBeUndefined();
     expect(createProperties.assignee).toBeUndefined();
     expect(createAssignmentProperties.additional_user_ids?.['x-workflow-picker-kind']).toBe('user');
@@ -86,6 +88,8 @@ describe('ticket workflow picker metadata', () => {
     ]);
     expect(createProperties.location_id?.['x-workflow-picker-kind']).toBe('client-location');
     expect(createProperties.location_id?.['x-workflow-picker-dependencies']).toEqual(['client_id']);
+    expect(createProperties.contact_group_id?.['x-workflow-picker-kind']).toBe('contact-group');
+    expect(createProperties.contact_group_id?.['x-workflow-picker-dependencies']).toEqual(['client_id']);
 
     expect(assignPrimaryProperties.id?.['x-workflow-picker-kind']).toBe('user-or-team');
     expect(assignPrimaryProperties.id?.['x-workflow-picker-dependencies']).toEqual(['assignment.primary.type']);
@@ -107,6 +111,8 @@ describe('ticket workflow picker metadata', () => {
     expect(updatePatchProperties.subcategory_id?.['x-workflow-picker-dependencies']).toBeUndefined();
     expect(updatePatchProperties.location_id?.['x-workflow-picker-kind']).toBe('client-location');
     expect(updatePatchProperties.location_id?.['x-workflow-picker-dependencies']).toBeUndefined();
+    expect(updatePatchProperties.contact_group_id?.['x-workflow-picker-kind']).toBe('contact-group');
+    expect(updatePatchProperties.contact_group_id?.['x-workflow-picker-dependencies']).toEqual(['ticket_id']);
   });
   it('marks tickets.find output ids with entity kinds and exposes display names', () => {
     const findAction = getActionRegistryV2().get('tickets.find', 1);

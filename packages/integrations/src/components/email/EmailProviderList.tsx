@@ -7,14 +7,17 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
-import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import {
   getInboundTicketDefaults,
   pauseEmailProvider,
   resumeEmailProvider,
   updateEmailProvider,
+  updateInboundAuthTrust,
 } from '@alga-psa/integrations/actions';
+import type { InboundAuthTrustPolicy } from '@alga-psa/shared/lib/email/authResultsChain';
 import type { PublicEmailProvider } from './types';
 import { EmailProviderCard, EmptyProviderPlaceholder } from './EmailProviderCard';
 import { RefreshCw } from 'lucide-react';
@@ -62,8 +65,6 @@ export function EmailProviderList({
   const [updatingProviderId, setUpdatingProviderId] = React.useState<string | null>(null);
   const [busyProviderId, setBusyProviderId] = React.useState<string | null>(null);
   const [busyAction, setBusyAction] = React.useState<'test' | 'resync' | 'pause' | 'resume' | null>(null);
-  const [searchTerm, setSearchTerm] = React.useState('');
-  const [providerFilter, setProviderFilter] = React.useState<'all' | 'google' | 'microsoft' | 'imap'>('all');
 
   React.useEffect(() => {
     const loadDefaults = async () => {
@@ -101,6 +102,12 @@ export function EmailProviderList({
     } finally {
       setUpdatingProviderId(null);
     }
+  };
+
+  const handleSaveInboundAuthTrust = async (provider: PublicEmailProvider, policy: InboundAuthTrustPolicy) => {
+    const result = await updateInboundAuthTrust(provider.id, policy);
+    if (result.success) onRefresh();
+    return result;
   };
 
   const handleTestConnectionInternal = async (provider: PublicEmailProvider) => {
@@ -154,56 +161,54 @@ export function EmailProviderList({
     }
   };
 
-  const filteredProviders = providers.filter((provider) => {
-    const matchesFilter = providerFilter === 'all' || provider.providerType === providerFilter;
-    const matchesSearch = !searchTerm
-      || provider.providerName.toLowerCase().includes(searchTerm.toLowerCase())
-      || provider.mailbox.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesFilter && matchesSearch;
+  const list = useListController({
+    id: 'email-providers',
+    search: { placeholder: t('list.filters.searchPlaceholder', { defaultValue: 'Search providers...' }) },
+    filters: [
+      selectFilter({
+        key: 'provider',
+        name: t('list.filters.providerType', { defaultValue: 'Provider type' }),
+        options: [
+          { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All providers' }) },
+          { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
+          { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
+          { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
+        ],
+        all: 'all',
+      }),
+    ],
+    address: { prefix: 'providers.' },
+    rows: providers,
+    match: (provider, { search, values }) => (values.provider === 'all' || provider.providerType === values.provider)
+      && [provider.providerName, provider.mailbox].some((text) => text.toLowerCase().includes(search.toLowerCase())),
   });
 
-  if (filteredProviders.length === 0) {
+  if (providers.length === 0) {
     return <EmptyProviderPlaceholder onAddClick={onAddClick} />;
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h3 className="text-lg font-medium">{t('list.header.title', {
-          defaultValue: 'Email Providers ({{count}})',
-          count: filteredProviders.length,
-        })}</h3>
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <Input
-            id="provider-search"
-            placeholder={t('list.filters.searchPlaceholder', {
-              defaultValue: 'Search providers...',
-            })}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <CustomSelect
-            id="provider-filter"
-            value={providerFilter}
-            onValueChange={(v) => setProviderFilter(v as any)}
-            options={[
-              { value: 'all', label: t('list.filters.allProviders', { defaultValue: 'All Providers' }) },
-              { value: 'google', label: t('providerCard.types.google', { defaultValue: 'Gmail' }) },
-              { value: 'microsoft', label: t('providerCard.types.microsoft', { defaultValue: 'Microsoft 365' }) },
-              { value: 'imap', label: t('providerCard.types.imap', { defaultValue: 'IMAP' }) },
-            ]}
-          />
-          <Button id="refresh-providers" variant="outline" size="sm" onClick={onRefresh}>
+    <div className="space-y-field">
+      <p className="font-medium">{t('list.header.title', {
+        defaultValue: 'Email providers ({{count}})',
+        count: list.rows.length,
+      })}</p>
+      <ListFilterToolbar
+        controller={list}
+        end={(
+          <Button id="refresh-providers" variant="outline" onClick={onRefresh}>
             <RefreshCw className="h-4 w-4 mr-2" />
             {t('list.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
-        </div>
-      </div>
+        )}
+      />
 
-      {/* Provider Cards */}
-      <div className="grid gap-4">
-        {filteredProviders.map((provider) => (
+      {list.rows.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t('common:form.noResults', { defaultValue: 'No results found' })}</p>
+      )}
+
+      <div className="grid grid-cols-1 gap-field">
+        {list.rows.map((provider) => (
           <EmailProviderCard
             key={provider.id}
             provider={provider}
@@ -226,6 +231,7 @@ export function EmailProviderList({
             onRunDiagnostics={onRunDiagnostics}
             onChangeDefaults={handleChangeDefaults}
             onTogglePause={handleTogglePause}
+            onSaveInboundAuthTrust={handleSaveInboundAuthTrust}
             onReconnect={onReconnect}
           />
         ))}

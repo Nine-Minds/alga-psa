@@ -80,9 +80,36 @@ describe('WebhookService legacy event types', () => {
   it('update rejects a legacy/unknown name that is NOT already stored', async () => {
     const { service } = await makeService();
     await expect(
-      service.updateWebhook(WEBHOOK, { event_types: ['ticket.updated', 'asset.created'] }, TENANT),
-    ).rejects.toThrow(/Unsupported event type: asset\.created/);
+      service.updateWebhook(WEBHOOK, { event_types: ['ticket.updated', 'asset.retired'] }, TENANT),
+    ).rejects.toThrow(/Unsupported event type: asset\.retired/);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('create and update accept registered asset.* events while rejecting unregistered asset.* names', async () => {
+    const { service } = await makeService();
+    insert.mockImplementation(async (input: any) => ({ ...legacyRow, eventTypes: input.eventTypes }));
+
+    await expect(
+      service.createWebhook(
+        { name: 'Assets', url: 'https://example.test/h', method: 'POST', event_types: ['asset.created', 'asset.checked_out'] },
+        TENANT,
+        'user-1',
+      ),
+    ).resolves.toBeDefined();
+    expect(insert).toHaveBeenCalled();
+
+    await expect(
+      service.createWebhook(
+        { name: 'Retired', url: 'https://example.test/h', method: 'POST', event_types: ['asset.retired'] },
+        TENANT,
+        'user-1',
+      ),
+    ).rejects.toThrow(/Unsupported event type: asset\.retired/);
+
+    await expect(
+      service.updateWebhook(WEBHOOK, { event_types: ['ticket.updated', 'asset.checked_in'] }, TENANT),
+    ).resolves.toBeDefined();
+    expect(update).toHaveBeenCalled();
   });
 
   it('update without event_types never validates event names (other fields still editable)', async () => {

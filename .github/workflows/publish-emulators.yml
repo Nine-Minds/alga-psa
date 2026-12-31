@@ -1,0 +1,136 @@
+name: Publish emulator packages
+
+# Publishes @alga-psa/emulator-host and @alga-psa/emulator-stripe through npm
+# trusted publishing. See packages/emulators/RELEASING.md. There is deliberately
+# no branch trigger: merging cannot start a release.
+on:
+  push:
+    tags: ['emulators-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, must match both manifests
+        required: true
+        type: string
+      dry_run:
+        description: Build and test without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-emulators
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Test and pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require the commit to be on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main"
+            exit 1
+          fi
+
+      - name: Require the requested version to match both manifests
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            version="${GITHUB_REF_NAME#emulators-v}"
+          else
+            version="$INPUT_VERSION"
+          fi
+          for package in host stripe; do
+            actual=$(jq -r .version "packages/emulators/$package/package.json")
+            if [ "$actual" != "$version" ]; then
+              echo "::error::Requested version '$version' but packages/emulators/$package is $actual"
+              exit 1
+            fi
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g npm@11
+      - run: npm ci
+
+      - name: Run the host and Stripe tests
+        run: |
+          # The Stripe tests load the host from its built output.
+          npm run build --workspace=@alga-psa/emulator-host
+          npm test --workspace=@alga-psa/emulator-host
+          npm test --workspace=@alga-psa/emulator-stripe
+
+      - name: Run the consumer test and keep the tarballs
+        run: node scripts/emulator-consumer-test.mjs --out "$RUNNER_TEMP/tarballs"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-tarballs
+          path: ${{ runner.temp }}/tarballs/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Holds the publishing identity, so it runs no repository code and installs no
+  # repository dependencies. It publishes exactly the tarballs that were tested.
+  publish:
+    name: Publish to npm
+    needs: verify
+    if: github.event_name == 'push' || inputs.dry_run == false
+    # npm accepts trusted publishing only from GitHub-hosted runners.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-publish
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-tarballs
+          path: ${{ runner.temp }}/tarballs
+
+      # No registry-url and no NODE_AUTH_TOKEN: npm authenticates with OIDC.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g npm@^11.15.0
+
+      # Host first, so the published Stripe package never points at a missing host.
+      - name: Publish
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          for package in host stripe; do
+            name="@alga-psa/emulator-$package"
+            tarball="$RUNNER_TEMP/tarballs/alga-psa-emulator-$package-$VERSION.tgz"
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+
+            if response=$(npm view "$name@$VERSION" dist.integrity --json); then
+              published=$(jq -r . <<< "$response")
+              if [ "$published" != "$integrity" ]; then
+                echo "::error::$name@$VERSION is already published with different contents"
+                exit 1
+              fi
+              echo "$name@$VERSION is already published with the same contents; skipping"
+            elif [ "$(jq -r .error.code <<< "$response")" = E404 ]; then
+              npm publish "$tarball" --access public
+            else
+              echo "::error::Could not check npm for $name@$VERSION: $response"
+              exit 1
+            fi
+          done

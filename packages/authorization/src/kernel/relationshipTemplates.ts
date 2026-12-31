@@ -68,6 +68,11 @@ export interface RelationshipSqlAdapter {
    * `contact_visibility` (narrower, fail-closed).
    */
   watchListColumn?: string;
+  /**
+   * Column holding the contact group the ticket is shared with. When omitted,
+   * group membership cannot widen `contact_visibility` (narrower, fail-closed).
+   */
+  contactGroupColumn?: string;
   teamColumn?: string;
   /**
    * Column holding a boolean client-visibility flag. When omitted, the
@@ -77,11 +82,20 @@ export interface RelationshipSqlAdapter {
    */
   clientVisibleColumn?: string;
   /**
-   * Column holding the record's audience (`internal` / `client` / `public`). When omitted, the
-   * `external_audience_only` record guard denies all rows (fail closed), as the JS guard does for a
-   * record that carries no audience.
+   * Column holding the record's audience, in the resource's own vocabulary: `internal` / `client` / `public`
+   * for a knowledge base article (`external_audience_only`), `organization_private` / `shared_it` /
+   * `requester` for a document (`shared_audience`). Each guard names the values it accepts, so a guard pointed
+   * at the other vocabulary matches no row. When omitted, both guards deny all rows (fail closed), as the JS
+   * guards do for a record that carries no audience.
    */
   audienceColumn?: string;
+  /**
+   * Narrow `builder` to rows a reader standing for `clientIds` may see under the record's OWN client
+   * restriction (a knowledge base article's optional per-client list). When omitted, the
+   * `client_scope_in_scope` record guard denies all rows (fail closed), as the JS guard does for a
+   * record that carries no scope.
+   */
+  applyClientScopeRestriction?(builder: Knex.QueryBuilder, clientIds: string[]): void;
   /**
    * Narrow `builder` by the tickets a row is attached to. `every`: no attached ticket lies outside `scope`
    * (a row attached to none passes). `some`: at least one attached ticket lies inside it. A ticket is inside
@@ -90,6 +104,13 @@ export interface RelationshipSqlAdapter {
    */
   applyAttachedTickets?(builder: Knex.QueryBuilder, scope: TicketScope, quantifier: AttachedTicketQuantifier): void;
   /**
+   * Narrow `builder` to rows with no attached project task outside `projectIds` (a row attached to none
+   * passes). A task is inside when its project is listed; a task whose project cannot be resolved is outside,
+   * and a task that no longer exists is not counted. An empty list excludes every row that has an attached task.
+   * When omitted, the `attached_parents_in_scope` record guard denies all rows.
+   */
+  applyAttachedProjectTasks?(builder: Knex.QueryBuilder, projectIds: string[]): void;
+  /**
    * Narrow `builder` to rows assigned to any of `userIds` (the primary assignee
    * column and/or a resource-specific co-assignee relation). Must deny (no rows)
    * when `userIds` is empty.
@@ -97,8 +118,12 @@ export interface RelationshipSqlAdapter {
   applyAssignedUsers(builder: Knex.QueryBuilder, userIds: string[]): void;
   /** Optional relationship-backed ownership mapping for resources without a scalar owner column. */
   applyOwnerUsers?(builder: Knex.QueryBuilder, userIds: string[]): void;
+  /** Compatibility hook for adapters that expose one owner at a time. */
+  applyOwner?(builder: Knex.QueryBuilder, userId: string): void;
   /** Optional relationship-backed team mapping for resources without a scalar team column. */
   applyTeams?(builder: Knex.QueryBuilder, teamIds: string[]): void;
+  /** Optional relationship-backed board mapping for resources without a scalar board column. */
+  applyBoards?(builder: Knex.QueryBuilder, boardIds: string[]): void;
   /**
    * Narrow `builder` to rows whose client is in `clientIds`, for resources with no
    * `clientColumn` (the polymorphic tables; see `polymorphicClientsHook`). Used only
@@ -107,6 +132,12 @@ export interface RelationshipSqlAdapter {
    * themselves must match nothing when `clientIds` is empty.
    */
   applyClients?(builder: Knex.QueryBuilder, clientIds: string[]): void;
+  /**
+   * Narrow `builder` to rows that have a published, externally-audienced parent (the SQL facet of
+   * `readable_via_published_parent`; the resource decides what "parent" and "published" mean). When
+   * omitted, the template denies all rows (fail closed).
+   */
+  applyReadableViaPublishedParent?(builder: Knex.QueryBuilder): void;
 }
 
 export interface RelationshipSqlContext {
@@ -171,6 +202,8 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       if (ctx.adapter.applyOwnerUsers) {
         ctx.adapter.applyOwnerUsers(builder, [ctx.subject.userId]);
+      } else if (ctx.adapter.applyOwner) {
+        ctx.adapter.applyOwner(builder, ctx.subject.userId);
       } else if (ctx.adapter.ownerColumn) {
         builder.where(ctx.adapter.ownerColumn, ctx.subject.userId);
       } else {
@@ -200,6 +233,7 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       builder.where(function ownOrAssigned(this: Knex.QueryBuilder) {
         if (ctx.adapter.applyOwnerUsers) ctx.adapter.applyOwnerUsers(this, [ctx.subject.userId]);
+        else if (ctx.adapter.applyOwner) ctx.adapter.applyOwner(this, ctx.subject.userId);
         else if (ctx.adapter.ownerColumn) this.where(ctx.adapter.ownerColumn, ctx.subject.userId);
         else deny(this);
         this.orWhere(function orAssigned(this: Knex.QueryBuilder) {
@@ -214,6 +248,7 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       builder.where(function ownOrManaged(this: Knex.QueryBuilder) {
         if (ctx.adapter.applyOwnerUsers) ctx.adapter.applyOwnerUsers(this, [ctx.subject.userId]);
+        else if (ctx.adapter.applyOwner) ctx.adapter.applyOwner(this, ctx.subject.userId);
         else if (ctx.adapter.ownerColumn) this.where(ctx.adapter.ownerColumn, ctx.subject.userId);
         else deny(this);
         this.orWhere(function orManaged(this: Knex.QueryBuilder) {
@@ -294,15 +329,35 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
         contactColumn: ctx.adapter.contactColumn ?? '',
         billingProfileColumn: ctx.adapter.billingProfileColumn,
         watchListColumn: ctx.adapter.watchListColumn,
+        contactGroupColumn: ctx.adapter.contactGroupColumn,
       });
+    },
+  },
+  // The record's contact shares a contact group with the viewer. A viewer in no group matches nothing.
+  same_visibility_group: {
+    matches: ({ record, contactVisibility: scope }) =>
+      Boolean(record?.contactId && scope?.sameGroupContactIds?.includes(record.contactId)),
+    compileSql: (builder, ctx) => {
+      const contactIds = uniqueNonEmpty(ctx.contactVisibility?.sameGroupContactIds);
+      if (contactIds.length === 0 || !ctx.adapter.contactColumn) {
+        deny(builder);
+        return;
+      }
+      whereInOrDeny(builder, ctx.adapter.contactColumn, contactIds);
     },
   },
   selected_boards: {
     matches: (input) =>
       Boolean(input.record?.boardId && input.selectedBoardIds?.includes(input.record.boardId)),
     compileSql: (builder, ctx) => {
-      if (!ctx.adapter.boardColumn) { deny(builder); return; }
-      whereInOrDeny(builder, ctx.adapter.boardColumn, ctx.selectedBoardIds);
+      if (ctx.adapter.applyBoards) {
+        if (!ctx.selectedBoardIds?.length) deny(builder);
+        else ctx.adapter.applyBoards(builder, ctx.selectedBoardIds);
+      } else if (ctx.adapter.boardColumn) {
+        whereInOrDeny(builder, ctx.adapter.boardColumn, ctx.selectedBoardIds);
+      } else {
+        deny(builder);
+      }
     },
   },
   // The record itself is on an explicit list (a project shared with a seat arrangement, say). An empty list
@@ -312,6 +367,15 @@ const RELATIONSHIP_TEMPLATES: Record<RelationshipTemplateKey, RelationshipTempla
     compileSql: (builder, ctx) => {
       if (!ctx.adapter.idColumn) { deny(builder); return; }
       whereInOrDeny(builder, ctx.adapter.idColumn, ctx.selectedRecordIds);
+    },
+  },
+  // The record is readable because a published parent (e.g. a client-audience KB article for its embedded
+  // images) is. The resource decides that when it builds the record; undefined is a refusal.
+  readable_via_published_parent: {
+    matches: (input) => input.record?.readableViaPublishedParent === true,
+    compileSql: (builder, ctx) => {
+      if (ctx.adapter.applyReadableViaPublishedParent) ctx.adapter.applyReadableViaPublishedParent(builder);
+      else deny(builder);
     },
   },
 };

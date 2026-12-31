@@ -93,6 +93,8 @@ vi.mock('@alga-psa/assets/actions/softwareActions', () => ({
     state.softwareCalls += 1;
     return softwareRows;
   }),
+  // The same route module also serves PUT; its write path is covered by assetSoftwareWriteRoute.test.ts.
+  replaceAssetSoftware: vi.fn(async () => ({ installed: 0, uninstalled: 0, total_current: 0 })),
 }));
 
 import * as notes from '../../../app/api/v1/assets/[id]/notes/route';

@@ -125,14 +125,19 @@ export default function PriceChangeRolloutDialog({
       {
         title: t('priceChangeRollout.columns.client', { defaultValue: 'Client' }),
         dataIndex: 'clientName',
+        kind: 'name',
       },
       {
         title: t('priceChangeRollout.columns.contract', { defaultValue: 'Contract' }),
         dataIndex: 'contractName',
+        kind: 'text',
+        keep: 3,
       },
       {
         title: t('priceChangeRollout.columns.line', { defaultValue: 'Line' }),
         dataIndex: 'contractLineName',
+        kind: 'text',
+        keep: 4,
         render: (_value: unknown, record: ServicePriceChangePreviewRow) =>
           record.contractLineName ?? serviceName,
       },
@@ -141,6 +146,8 @@ export default function PriceChangeRolloutDialog({
           ? t('priceChangeRollout.columns.rateAtDate', { defaultValue: 'Rate at date' })
           : t('priceChangeRollout.columns.current', { defaultValue: 'Current' }),
         dataIndex: 'currentRateCents',
+        kind: 'number',
+        keep: 2,
         render: (_value: unknown, record: ServicePriceChangePreviewRow) =>
           record.currentRateCents === null
             ? '—'
@@ -153,6 +160,8 @@ export default function PriceChangeRolloutDialog({
         {
           title: t('priceChangeRollout.columns.new', { defaultValue: 'New' }),
           dataIndex: 'newRateCents',
+          kind: 'number',
+          keep: 1,
           render: (_value: unknown, record: ServicePriceChangePreviewRow) =>
             record.newRateCents === null
               ? '—'
@@ -161,8 +170,10 @@ export default function PriceChangeRolloutDialog({
         {
           title: t('priceChangeRollout.columns.delta', { defaultValue: 'Delta' }),
           dataIndex: 'deltaCents',
+          kind: 'number',
+          keep: 5,
           render: (_value: unknown, record: ServicePriceChangePreviewRow) =>
-            moneySigned(record.deltaCents, record.currency),
+            record.deltaCents === null ? '—' : moneySigned(record.deltaCents, record.currency),
         },
       );
     }
@@ -232,7 +243,7 @@ export default function PriceChangeRolloutDialog({
         disabled={isSaving || isLoading}
       >
         {isSaving
-          ? t('priceChangeRollout.applying', { defaultValue: 'Saving…' })
+          ? t('common:actions.saving')
           : t('priceChangeRollout.apply', { defaultValue: 'Apply to inherited lines' })}
       </Button>
     </div>

@@ -22,12 +22,12 @@ import {
   Link2,
   Clock,
   CheckSquare,
-  Plus,
   GripVertical,
   Zap,
 } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -523,16 +523,14 @@ export default function TemplateTaskListView({
               <p className="text-sm mt-1">
                 {t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}
               </p>
-              <Button
+              <CreateButton
                 id="add-phase-empty-state"
                 variant="default"
                 size="sm"
                 className="mt-4"
                 onClick={onAddPhase}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                {t('projectPhases.addPhase', 'Add Phase')}
-              </Button>
+                label={t('projectPhases.addPhase', 'Add phase')}
+              />
             </div>
           </div>
         )}
@@ -566,7 +564,7 @@ export default function TemplateTaskListView({
                             <div>
                               <div className="flex items-center gap-3">
                                 <h4 className="font-semibold text-gray-900">
-                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled Phase')}
+                                  {phaseGroup.phase.phase_name || t('templates.editor.untitledPhase', 'Untitled phase')}
                                 </h4>
                                 <span className="chip-primary inline-flex items-center px-2 py-0.5 rounded text-xs font-medium">
                                   {phaseGroup.totalTasks === 1
@@ -610,7 +608,7 @@ export default function TemplateTaskListView({
 
                             <div className="flex items-center gap-4 ml-4">
                               {/* Add Task button */}
-                              <Button
+                              <CreateButton
                                 id={`add-task-${phaseGroup.phase.template_phase_id}`}
                                 variant="default"
                                 size="sm"
@@ -618,10 +616,8 @@ export default function TemplateTaskListView({
                                   e.stopPropagation();
                                   onAddTask(phaseGroup.phase.template_phase_id);
                                 }}
-                              >
-                                <Plus className="h-4 w-4 mr-1" />
-                                {t('projectPhases.addTask', 'Add Task')}
-                              </Button>
+                                label={t('projectPhases.addTask', 'Add task')}
+                              />
                             </div>
                           </div>
                         </div>
@@ -790,7 +786,7 @@ export default function TemplateTaskListView({
                                             content={
                                               <div className="text-xs space-y-1 max-w-xs">
                                                 <div className="font-medium text-gray-300 mb-1">
-                                                  {t('projectDetail.checklistItems', 'Checklist Items:')}
+                                                  {t('projectDetail.checklistItems', 'Checklist items:')}
                                                 </div>
                                                 {taskChecklistItems.map((item, i) => (
                                                   <div key={i} className="flex items-center gap-1.5">
@@ -874,7 +870,7 @@ export default function TemplateTaskListView({
                                               content={
                                                 <div className="text-xs space-y-1.5">
                                                   <div className="font-medium text-gray-300 mb-1">
-                                                    {t('templates.editor.additionalAgents', 'Additional Agents:')}
+                                                    {t('templates.editor.additionalAgents', 'Additional agents:')}
                                                   </div>
                                                   {additionalAssignments.map((assignment, i) => {
                                                     const assignmentUser = users.find(u => u.user_id === assignment.user_id);
@@ -943,7 +939,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskClick(task)}
-                                        title={t('templates.editor.editTask', 'Edit Task')}
+                                        title={t('templates.editor.editTask', 'Edit task')}
                                       >
                                         <Pencil className="h-3.5 w-3.5" />
                                       </Button>
@@ -952,7 +948,7 @@ export default function TemplateTaskListView({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => onTaskDelete(task)}
-                                        title={t('templates.editor.deleteTask', 'Delete Task')}
+                                        title={t('templates.editor.deleteTask', 'Delete task')}
                                       >
                                         <Trash2 className="h-3.5 w-3.5 text-destructive" />
                                       </Button>
@@ -974,15 +970,13 @@ export default function TemplateTaskListView({
 
         {/* Add Phase button */}
         <div className="border-t border-gray-200 p-3">
-          <Button
+          <CreateButton
             id="add-phase-list-view"
             variant="default"
             size="sm"
             onClick={onAddPhase}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('projectPhases.addPhase', 'Add Phase')}
-          </Button>
+            label={t('projectPhases.addPhase', 'Add phase')}
+          />
         </div>
       </div>
     </div>

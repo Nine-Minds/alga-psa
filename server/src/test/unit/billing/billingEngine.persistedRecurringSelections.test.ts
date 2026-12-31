@@ -93,6 +93,28 @@ describe('billing engine persisted recurring selections', () => {
       coverageRatio: 1,
     });
   });
+  it.each(['client', 'contract'] as const)('prorates a renewed %s-cadence tail against its original cycle', (cadenceOwner) => {
+    const engine = new BillingEngine();
+    const base = {
+      sourceObligation: buildPersistedRecurringObligationRef({ obligationId: 'line', chargeFamily: 'fixed' }),
+      cadenceOwner, duePosition: 'advance' as const,
+    };
+    const old = buildRecurringServicePeriodRecord({ ...base,
+      servicePeriod: { start: '2027-01-01', end: '2027-02-01', semantics: 'half_open' },
+      activityWindow: { start: '2027-01-01', end: '2027-01-16', semantics: 'half_open' },
+    });
+    const tail = buildRecurringServicePeriodRecord({ ...base,
+      servicePeriod: { start: '2027-01-16', end: '2027-02-01', semantics: 'half_open' },
+      activityWindow: { start: '2027-01-16', end: '2027-02-01', semantics: 'half_open' },
+      timingMetadata: { renewal_proration_start: '2027-01-01', renewal_proration_end: '2027-02-01' },
+    });
+    const prior = (engine as any).buildRecurringTimingSelectionsFromPersistedRecords([old]).line.line;
+    const renewed = (engine as any).buildRecurringTimingSelectionsFromPersistedRecords([tail]).line.line;
+    expect(renewed.servicePeriodStart).toBe(prior.servicePeriodEndExclusive);
+    expect(renewed.coverageRatio).toBeCloseTo(16 / 31);
+    expect(prior.coverageRatio + renewed.coverageRatio).toBeCloseTo(1);
+  });
+
   it('guards multiple persisted due periods per stream', () => {
     const engine = new BillingEngine();
     const record = (recordId: string) => ({

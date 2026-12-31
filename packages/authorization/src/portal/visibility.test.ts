@@ -3,6 +3,10 @@ import knexFactory from 'knex';
 import {
   applyAssetVisibilityFilter,
   applyProjectVisibilityFilter,
+  applyServiceRequestVisibilityFilter,
+  resolveServiceRequestAllowedContactIds,
+  serviceRequestMatchesVisibility,
+  type ServiceRequestVisibilityScope,
   assetMatchesVisibility,
   projectMatchesVisibility,
   applyTicketVisibilityFilter,
@@ -29,7 +33,7 @@ const base: TicketVisibilityScope = {
 };
 const columns = { boardColumn: 't.board_id', contactColumn: 't.contact_name_id' };
 const profileColumns = { ...columns, billingProfileColumn: 't.billing_profile_id' };
-const allColumns = { ...profileColumns, watchListColumn: 't.attributes' };
+const allColumns = { ...profileColumns, watchListColumn: 't.attributes', contactGroupColumn: 't.contact_group_id' };
 
 const sqlFor = (scope: TicketVisibilityScope, cols = columns) =>
   applyTicketVisibilityFilter(db('tickets as t').select('*'), scope, cols).toString();
@@ -56,8 +60,10 @@ describe('applyTicketVisibilityFilter: no-grant SQL is byte-identical to the pre
       ...base,
       grantedTicketProfileIds: ['p1'],
       watchGrant: true,
+      visibilityGroupIds: ['g1'],
     };
     expect(sqlFor(granted, columns)).toBe(expected);
+    expect(sqlFor(granted, { ...columns, contactGroupColumn: 't.contact_group_id' })).not.toBe(expected);
     expect(sqlFor(granted, { ...columns, billingProfileColumn: 't.billing_profile_id' })).not.toBe(expected);
     expect(sqlFor(granted, { ...columns, watchListColumn: 't.attributes' })).not.toBe(expected);
   });
@@ -91,6 +97,18 @@ describe('applyTicketVisibilityFilter: no-grant SQL is byte-identical to the pre
     );
     expect(sqlFor({ ...base, watchGrant: true }, allColumns)).toBe(
       `select * from "tickets" as "t" where "t"."board_id" in ('b1', 'b2') and ("t"."contact_name_id" = 'c1' or ("t"."attributes" -> 'watch_list') @> '[{"entity_type":"contact","entity_id":"c1","active":true}]'::jsonb)`
+    );
+  });
+
+  it('contact groups admit their tickets under contact scope, after the board restriction', () => {
+    const inGroups = { ...base, visibilityGroupIds: ['g1', 'g2'] };
+    expect(sqlFor(inGroups, allColumns)).toBe(
+      `select * from "tickets" as "t" where "t"."board_id" in ('b1', 'b2') and ("t"."contact_name_id" = 'c1' or "t"."contact_group_id" in ('g1', 'g2'))`
+    );
+    expect(sqlFor({ ...inGroups, visibilityGroupIds: [] }, allColumns)).toBe(sqlFor(base, allColumns));
+    expect(sqlFor({ ...inGroups, visibleBoardIds: [] }, allColumns)).toBe(`select * from "tickets" as "t" where 1 = 0`);
+    expect(sqlFor({ ...inGroups, effectiveTicketScope: 'client' }, allColumns)).toBe(
+      sqlFor({ ...base, effectiveTicketScope: 'client' }, allColumns)
     );
   });
 
@@ -148,6 +166,21 @@ describe('ticketMatchesVisibility', () => {
       ticketMatchesVisibility({ ...other, watcherContactIds: ['c2'] }, { ...base, watchGrant: true })
     ).toBe(false);
   });
+
+  it('a group ticket is visible to a member, within the boards and the client', () => {
+    const shared = { ...record, contactId: 'c9', contactGroupId: 'g1' };
+    const member = { ...base, visibilityGroupIds: ['g1'] };
+    expect(ticketMatchesVisibility(shared, member)).toBe(true);
+    expect(ticketMatchesVisibility({ ...shared, contactId: null }, member)).toBe(true);
+    // Absent membership or a column that was not loaded never widens.
+    expect(ticketMatchesVisibility(shared, base)).toBe(false);
+    expect(ticketMatchesVisibility({ ...shared, contactGroupId: undefined }, member)).toBe(false);
+    expect(ticketMatchesVisibility({ ...shared, contactGroupId: 'g2' }, member)).toBe(false);
+    expect(ticketMatchesVisibility({ ...shared, boardId: 'b9' }, member)).toBe(false);
+    expect(ticketMatchesVisibility({ ...shared, clientId: 'cl2' }, member)).toBe(false);
+    // A manager gets nothing from a group that only a report is in.
+    expect(ticketMatchesVisibility(shared, { ...base, visibleContactIds: ['c1', 'c2'] })).toBe(false);
+  });
 });
 
 describe('extractActiveWatcherContactIds', () => {
@@ -182,6 +215,7 @@ describe('kernel contact_visibility parity with the shared predicate', () => {
     contactColumn: 't.contact_name_id',
     billingProfileColumn: 't.billing_profile_id',
     watchListColumn: 't.attributes',
+    contactGroupColumn: 't.contact_group_id',
     teamColumn: 't.assigned_team_id',
     applyAssignedUsers() {
       /* not used by contact_visibility */
@@ -204,6 +238,7 @@ describe('kernel contact_visibility parity with the shared predicate', () => {
     ['contact, profile grant', { ...base, grantedTicketProfileIds: ['p1'], defaultBillingProfileId: 'p1' }],
     ['contact, hierarchy', { ...base, visibleContactIds: ['c1', 'c2'] }],
     ['contact, watcher', { ...base, watchGrant: true }],
+    ['contact, in groups', { ...base, visibilityGroupIds: ['g1'] }],
     [
       'contact, everything',
       {
@@ -212,6 +247,7 @@ describe('kernel contact_visibility parity with the shared predicate', () => {
         grantedTicketProfileIds: ['p1'],
         defaultBillingProfileId: 'p1',
         watchGrant: true,
+        visibilityGroupIds: ['g1'],
       },
     ],
   ];
@@ -229,9 +265,9 @@ describe('kernel contact_visibility parity with the shared predicate', () => {
     expect(kernelSql(base, { ...adapter, contactColumn: undefined })).toBe(
       `select * from "tickets" as "t" where ("t"."client_id" = 'cl1' and "t"."board_id" in ('b1', 'b2') and 1 = 0)`
     );
-    // No billing/watch columns on the adapter: grants cannot widen.
-    const granted = { ...base, grantedTicketProfileIds: ['p1'], watchGrant: true };
-    expect(kernelSql(granted, { ...adapter, billingProfileColumn: undefined, watchListColumn: undefined })).toBe(
+    // No billing/watch/group columns on the adapter: grants cannot widen.
+    const granted = { ...base, grantedTicketProfileIds: ['p1'], watchGrant: true, visibilityGroupIds: ['g1'] };
+    expect(kernelSql(granted, { ...adapter, billingProfileColumn: undefined, watchListColumn: undefined, contactGroupColumn: undefined })).toBe(
       kernelSql(base)
     );
   });
@@ -246,6 +282,8 @@ describe('kernel contact_visibility parity with the shared predicate', () => {
     { name: 'profile p1', record: { clientId: 'cl1', boardId: 'b1', contactId: 'c3', billingProfileId: 'p1' } },
     { name: 'no profile', record: { clientId: 'cl1', boardId: 'b1', contactId: 'c3', billingProfileId: null } },
     { name: 'watched', record: { clientId: 'cl1', boardId: 'b1', contactId: 'c3', watcherContactIds: ['c1'] } },
+    { name: 'group g1', record: { clientId: 'cl1', boardId: 'b1', contactId: 'c3', contactGroupId: 'g1' } },
+    { name: 'group g2', record: { clientId: 'cl1', boardId: 'b1', contactId: 'c3', contactGroupId: 'g2' } },
   ];
 
   it.each(scopes)('kernel matches = shared predicate (%s)', (_name, scope) => {
@@ -324,52 +362,65 @@ describe('asset and project visibility filters', () => {
   });
 });
 
+// The workspace grants are resolved to id lists by the context builder
+// (visibility.server.ts) rather than correlated in SQL: CitusDB refuses to push
+// down a subquery that correlates on the distribution column, so the predicates
+// below must stay plain `IN (...)` restrictions with no subquery at all.
 describe('applyTicketVisibilityFilter: shared-workspace tickets (FR-E7b)', () => {
   const workspaceColumns = {
     ...allColumns,
     sharedWorkspaceTickets: {
       ticketIdColumn: 't.ticket_id',
-      tenantColumn: 't.tenant',
       closedColumn: 't.is_closed',
     },
   };
+  const withIds = (scope: TicketVisibilityScope, ids = ['tk1', 'tk2']) => ({ ...scope, workspaceTicketIds: ids });
 
   it('T155: admits a colleague\u2019s ticket on a workspace the contact uses', () => {
-    const sql = sqlFor({ ...base, visibleContactIds: ['c1', 'c2'] }, workspaceColumns);
+    const sql = sqlFor(withIds({ ...base, visibleContactIds: ['c1', 'c2'] }), workspaceColumns);
 
-    expect(sql).toContain('asset_group_contacts gc');
-    expect(sql).toContain("g.kind = 'shared_workspace'");
-    expect(sql).toContain("gc.role = 'user'");
-    // Scoped to this contact (and their reports), never the whole client.
-    expect(sql).toContain("gc.contact_name_id IN ('c1', 'c2')");
-    expect(sql).toContain("aa.entity_type = 'ticket'");
-    expect(sql).toContain('aa.entity_id = t.ticket_id');
+    expect(sql).toBe(
+      `select * from "tickets" as "t" where "t"."board_id" in ('b1', 'b2') and ("t"."contact_name_id" in ('c1', 'c2')` +
+        ` or ("t"."ticket_id" in ('tk1', 'tk2') and "t"."is_closed" IS NOT TRUE))`
+    );
+    // Citus-safety is the whole point of the id list: no correlated subquery.
+    expect(sql).not.toContain('exists');
+    expect(sql).not.toContain('select 1');
   });
 
   it('T156: restricts the inclusion to OPEN tickets', () => {
-    const sql = sqlFor(base, workspaceColumns);
+    const sql = sqlFor(withIds(base), workspaceColumns);
 
     // Without this predicate a closed ticket about the hot desk stays visible
     // to whoever occupies it next, which FR-E7b does not grant.
-    expect(sql).toContain('t.is_closed IS NOT TRUE AND EXISTS (');
+    expect(sql).toContain(`("t"."ticket_id" in ('tk1', 'tk2') and "t"."is_closed" IS NOT TRUE)`);
   });
 
   it('T156: omitting the option (the write gate) emits no workspace clause', () => {
-    const writeGate = sqlFor({ ...base, watchGrant: true }, allColumns);
-    const readGate = sqlFor({ ...base, watchGrant: true }, workspaceColumns);
+    const writeGate = sqlFor(withIds({ ...base, watchGrant: true }), allColumns);
+    const readGate = sqlFor(withIds({ ...base, watchGrant: true }), workspaceColumns);
 
-    expect(readGate).toContain('asset_group_contacts gc');
-    expect(writeGate).not.toContain('asset_group_contacts');
+    expect(readGate).toContain(`"t"."ticket_id" in ('tk1', 'tk2')`);
+    expect(writeGate).not.toContain('ticket_id');
     expect(writeGate).not.toContain('is_closed');
     // Requester and watcher still pass, which is what a write gate must allow.
     expect(writeGate).toContain(`"t"."contact_name_id" = 'c1'`);
     expect(writeGate).toContain('watch_list');
   });
 
-  it('T157: client ticket scope is unaffected by the workspace inclusion', () => {
-    const clientScoped = sqlFor({ ...base, effectiveTicketScope: 'client' }, workspaceColumns);
+  it('T155: a context that resolved no workspace tickets narrows', () => {
+    const noGrant = sqlFor(base, workspaceColumns);
+    const emptyGrant = sqlFor(withIds(base, []), workspaceColumns);
+    const plain = sqlFor(base, allColumns);
 
-    expect(clientScoped).not.toContain('asset_group_contacts');
+    expect(noGrant).toBe(plain);
+    expect(emptyGrant).toBe(plain);
+  });
+
+  it('T157: client ticket scope is unaffected by the workspace inclusion', () => {
+    const clientScoped = sqlFor(withIds({ ...base, effectiveTicketScope: 'client' }), workspaceColumns);
+
+    expect(clientScoped).not.toContain('ticket_id');
     expect(clientScoped).not.toContain('contact_name_id');
   });
 });
@@ -378,29 +429,35 @@ describe('applyAssetVisibilityFilter: shared-workspace assets (FR-E7)', () => {
   const workspaceCols = {
     contactColumn: 'assets.contact_name_id',
     clientColumn: 'assets.client_id',
-    sharedWorkspace: { assetIdColumn: 'assets.asset_id', tenantColumn: 'assets.tenant' },
+    sharedWorkspace: { sharedWorkspaceIdColumn: 'assets.asset_id' },
   };
   const sql = (ctx: Parameters<typeof applyAssetVisibilityFilter>[1], cols = workspaceCols) =>
     applyAssetVisibilityFilter(db('assets').select('*'), ctx, cols).toString();
-  const contactScoped = { contactId: 'c1', clientId: 'cl1', effectiveAssetScope: 'contact' as const };
+  const contactScoped = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveAssetScope: 'contact' as const,
+    workspaceAssetIds: ['a1', 'a2'],
+  };
 
   it('T118: contact scope admits a workspace asset the contact is a user of', () => {
     const generated = sql(contactScoped);
 
-    expect(generated).toContain('asset_group_contacts gc');
-    expect(generated).toContain("g.kind = 'shared_workspace'");
-    expect(generated).toContain("gc.role = 'user'");
-    expect(generated).toContain("gc.contact_name_id IN ('c1')");
-    // Still bounded by the client and still admits their own assignments.
-    expect(generated).toContain(`"assets"."client_id" = 'cl1'`);
-    expect(generated).toContain(`"assets"."contact_name_id" in ('c1')`);
+    expect(generated).toBe(
+      `select * from "assets" where "assets"."client_id" = 'cl1'` +
+        ` and ("assets"."contact_name_id" in ('c1') or "assets"."asset_id" in ('a1', 'a2'))`
+    );
+    expect(generated).not.toContain('exists');
+    expect(generated).not.toContain('select 1');
   });
 
   it('T119: a manager also sees the workspaces their reports use', () => {
-    const generated = sql({ ...contactScoped, visibleContactIds: ['c1', 'c2'] });
+    // The resolver widens the id list with the reports' workspaces; the
+    // predicate widens the assignment side in step.
+    const generated = sql({ ...contactScoped, visibleContactIds: ['c1', 'c2'], workspaceAssetIds: ['a1', 'a3'] });
 
-    expect(generated).toContain("gc.contact_name_id IN ('c1', 'c2')");
     expect(generated).toContain(`"assets"."contact_name_id" in ('c1', 'c2')`);
+    expect(generated).toContain(`"assets"."asset_id" in ('a1', 'a3')`);
   });
 
   it('T120: client asset scope is unchanged by the workspace extension', () => {
@@ -409,10 +466,142 @@ describe('applyAssetVisibilityFilter: shared-workspace assets (FR-E7)', () => {
     expect(generated).toBe(`select * from "assets" where "assets"."client_id" = 'cl1'`);
   });
 
-  it('T118: a call site that has not been taught about workspaces still narrows', () => {
-    const generated = sql(contactScoped, { contactColumn: 'assets.contact_name_id', clientColumn: 'assets.client_id' } as typeof workspaceCols);
+  it('T118: a call site or context without workspace ids still narrows', () => {
+    const narrowed = `select * from "assets" where "assets"."client_id" = 'cl1' and "assets"."contact_name_id" = 'c1'`;
+    // Call site not taught about workspaces.
+    expect(
+      sql(contactScoped, { contactColumn: 'assets.contact_name_id', clientColumn: 'assets.client_id' } as typeof workspaceCols)
+    ).toBe(narrowed);
+    // Context that resolved no workspace membership.
+    expect(sql({ ...contactScoped, workspaceAssetIds: [] })).toBe(narrowed);
+    expect(sql({ contactId: 'c1', clientId: 'cl1', effectiveAssetScope: 'contact' })).toBe(narrowed);
+  });
+});
 
-    expect(generated).not.toContain('asset_group_contacts');
-    expect(generated).toContain(`"assets"."contact_name_id" = 'c1'`);
+describe('applyProjectVisibilityFilter: shared-workspace projects (FR-E7)', () => {
+  // Nothing populates `workspaceProjectIds` today, but the predicate has to be
+  // as Citus-safe as the asset one the day something does \u2014 and asset ids must
+  // never satisfy the project grant.
+  const workspaceCols = {
+    contactColumn: 'projects.contact_name_id',
+    clientColumn: 'projects.client_id',
+    sharedWorkspace: { sharedWorkspaceIdColumn: 'projects.project_id' },
+  };
+  const sql = (ctx: Parameters<typeof applyProjectVisibilityFilter>[1]) =>
+    applyProjectVisibilityFilter(db('projects').select('*'), ctx, workspaceCols).toString();
+  const contactScoped = { contactId: 'c1', clientId: 'cl1', effectiveProjectScope: 'contact' as const };
+
+  it('emits the same plain id restriction, with no subquery', () => {
+    const generated = sql({ ...contactScoped, workspaceProjectIds: ['p1', 'p2'] });
+
+    expect(generated).toBe(
+      `select * from "projects" where "projects"."client_id" = 'cl1'` +
+        ` and ("projects"."contact_name_id" in ('c1') or "projects"."project_id" in ('p1', 'p2'))`
+    );
+    expect(generated).not.toContain('exists');
+  });
+
+  it('an absent or asset-only grant narrows', () => {
+    const narrowed = `select * from "projects" where "projects"."client_id" = 'cl1' and "projects"."contact_name_id" = 'c1'`;
+
+    expect(sql(contactScoped)).toBe(narrowed);
+    expect(sql({ ...contactScoped, workspaceProjectIds: [] })).toBe(narrowed);
+    // Device membership is not project membership.
+    expect(sql({ ...contactScoped, workspaceAssetIds: ['a1'] })).toBe(narrowed);
+  });
+});
+
+
+describe('service request visibility predicates', () => {
+  const serviceColumns = { clientColumn: 's.client_id', contactColumn: 's.contact_id' };
+  const serviceSql = (scope: ServiceRequestVisibilityScope) =>
+    applyServiceRequestVisibilityFilter(db('service_request_submissions as s').select('*'), scope, serviceColumns).toString();
+
+  const clientScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'client',
+    visibleContactIds: ['c1', 'c2'],
+  };
+  const contactScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'contact',
+    visibleContactIds: ['c1', 'c2'],
+  };
+  const groupScope: ServiceRequestVisibilityScope = {
+    contactId: 'c1',
+    clientId: 'cl1',
+    effectiveServiceRequestScope: 'group',
+    visibleContactIds: ['c1', 'c2'],
+    groupContactIds: ['c1', 'c2', 'c3'],
+  };
+
+  it('client scope restricts to the client only', () => {
+    expect(serviceSql(clientScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1'`
+    );
+  });
+
+  it('contact scope restricts to the contact and reporting tree', () => {
+    expect(serviceSql(contactScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2')`
+    );
+    expect(serviceSql({ ...contactScope, visibleContactIds: [] })).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" = 'c1'`
+    );
+  });
+
+  it('group scope includes same-group contacts and narrows when the group list is absent', () => {
+    expect(serviceSql(groupScope)).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2', 'c3')`
+    );
+    expect(serviceSql({ ...groupScope, groupContactIds: undefined })).toBe(
+      `select * from "service_request_submissions" as "s" where "s"."client_id" = 'cl1' and "s"."contact_id" in ('c1', 'c2')`
+    );
+  });
+
+  it.each([
+    { ...groupScope, effectiveServiceRequestScope: undefined, serviceRequestScope: 'group' as const },
+    { ...groupScope, effectiveServiceRequestScope: undefined, serviceRequestScope: 'client' as const },
+    { ...groupScope, effectiveServiceRequestScope: 'bogus' as never, serviceRequestScope: 'group' as const },
+  ])('uses only the reporting tree with an absent or invalid effective scope ($serviceRequestScope)', (scope) => {
+    expect(serviceSql(scope)).toContain(`"s"."contact_id" in ('c1', 'c2')`);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, scope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, scope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, scope)).toBe(false);
+  });
+
+  it.each([
+    { ...clientScope, clientId: '' },
+    { ...clientScope, contactId: '' },
+    { ...clientScope, contactId: undefined as never },
+    { ...clientScope, contactId: ' ' },
+    { ...contactScope, contactId: '' },
+  ])('denies when viewer identity is incomplete ($effectiveServiceRequestScope)', (scope) => {
+    expect(serviceSql(scope)).toBe(
+      `select * from "service_request_submissions" as "s" where 1 = 0`
+    );
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, scope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, scope)).toBe(false);
+  });
+
+  it('resolves allowed contact ids without widening to client scope', () => {
+    expect(resolveServiceRequestAllowedContactIds(contactScope)).toEqual(['c1', 'c2']);
+    expect(resolveServiceRequestAllowedContactIds(groupScope)).toEqual(['c1', 'c2', 'c3']);
+    expect(resolveServiceRequestAllowedContactIds({ ...groupScope, groupContactIds: undefined })).toEqual(['c1', 'c2']);
+  });
+
+  it('JS serviceRequestMatchesVisibility mirrors the SQL predicate', () => {
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, clientScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'other', contactId: 'c1' }, clientScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c2' }, contactScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c9' }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: null }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, groupScope)).toBe(true);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c3' }, { ...groupScope, groupContactIds: undefined })).toBe(false);
+    expect(serviceRequestMatchesVisibility(null, contactScope)).toBe(false);
+    expect(serviceRequestMatchesVisibility({ clientId: 'cl1', contactId: 'c1' }, null)).toBe(false);
   });
 });
