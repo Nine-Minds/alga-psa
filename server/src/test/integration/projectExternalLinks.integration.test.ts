@@ -46,7 +46,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 }));
 
 import { registerBuiltinRuleResolver, unregisterBuiltinRuleResolver } from '@alga-psa/authorization/kernel/builtinRuleResolvers';
-import { BaseService, withTransaction } from '@alga-psa/db';
+import { BaseService, runWithTenant, withTransaction } from '@alga-psa/db';
 import { deleteProjectTasks } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import {
   addProjectExternalLink,
@@ -61,6 +61,11 @@ import {
 import { removeExternalLink as removeTicketLink } from '../../../../packages/tickets/src/actions/externalLinks/externalLinkActions';
 import { createTaskCommentWithDb } from '../../../../packages/projects/src/lib/taskComments/taskCommentService';
 import { createEnterpriseAuthorizationKernel } from '../../../../ee/server/src/lib/authorization/kernel';
+import { projectIndexer } from '@alga-psa/search/indexers/project';
+import { projectTaskIndexer } from '@alga-psa/search/indexers/project_task';
+import { runAppSearch } from '@alga-psa/search/runAppSearch';
+import { upsertSearchDoc } from '@alga-psa/search/upsert';
+import { searchProjectListIds } from '../../../../packages/projects/src/actions/projectActions';
 import { ProjectService } from '../../lib/api/services/ProjectService';
 import { GET as listProjects } from '../../app/api/v1/projects/route';
 import { GET as listProjectLinks, POST as postProjectLink } from '../../app/api/v1/projects/[id]/external-links/route';
@@ -449,6 +454,50 @@ describe('project and task external links', () => {
       expect(await lookup()).toMatchObject({ status: 200, data: { project_id: other } });
       expect(await call(listProjectLinks as Handler, `/${world.projectId}/external-links`)).toMatchObject({ status: 404 });
       expect(await call(postTaskLink as Handler, `/tasks/${taskId}/external-links`, 'POST', jira('OPS-1'))).toMatchObject({ status: 404 });
+    });
+  });
+
+  describe('in search', () => {
+    const find = async (user: any, query: string) => {
+      const { results, totalCount } = await runWithTenant(world.tenant, () =>
+        runAppSearch(db, world.tenant, user, { query, types: ['project', 'project_task'] }));
+      expect(totalCount).toBe(results.length);
+      return results.map(({ id, subtitle }) => ({ id, subtitle }));
+    };
+
+    it('finds a project and a task by their outside key, for those who may see links', async () => {
+      const second = await secondProject();
+      await db('projects').where({ tenant: world.tenant, project_id: second }).update({ description: 'Croquet with flamingos' });
+      ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-42', { relationship: 'origin' }) }));
+      ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-7', { relationship: 'reference' }) }));
+      ok(await addProjectExternalLink({ project_id: second, ...jira('WNDR', { relationship: 'mirror', url: `https://${SITE}/jira/software/projects/WNDR` }) }));
+      for (const doc of [
+        await projectTaskIndexer.loadOne(db, world.tenant, taskId), ...await projectIndexer.loadBatch(db, world.tenant, null, 10),
+      ]) await upsertSearchDoc(db, doc!);
+      await grantPermissions(db, world.tenant, world.alice, [{ resource: 'project', action: 'read' }]);
+
+      const { project_name } = await db('projects').where({ tenant: world.tenant, project_id: world.projectId }).first();
+      expect(await find(world.user, 'OPS-42')).toEqual([{ id: taskId, subtitle: `${project_name} | OPS-42` }]);
+      expect(await find(world.user, 'WNDR')).toEqual([{ id: second, subtitle: expect.stringMatching(/ \| WNDR$/) }]);
+      expect(await searchProjectListIds('WNDR')).toEqual([second]);
+      // A reference is not the task's own key.
+      expect(await find(world.user, 'OPS-7')).toEqual([]);
+
+      const [role] = await db('user_roles').where({ tenant: world.tenant, user_id: world.alice });
+      await db('roles').where({ tenant: world.tenant, role_id: role.role_id }).update({ client: true });
+      await db('permissions').where({ tenant: world.tenant }).update({ client: true });
+      const hidden = async (user: any) => {
+        session.user = user;
+        for (const key of ['OPS-42', 'WNDR']) expect(await find(user, key)).toEqual([]);
+        expect(await searchProjectListIds('WNDR')).toEqual([]);
+        // The records themselves are found as before, without the key.
+        expect(await find(user, 'Paint the roses')).toEqual([{ id: taskId, subtitle: project_name }]);
+        expect(await find(user, 'flamingos')).toEqual([{ id: second, subtitle: expect.not.stringContaining('WNDR') }]);
+        expect(await searchProjectListIds('flamingos')).toEqual([second]);
+      };
+      await hidden({ ...world.user, user_type: 'client', clientId: world.clientId });
+      await narrow([{ action: 'read', redactedFields: ['external_links'] }]);
+      await hidden(world.user);
     });
   });
 });

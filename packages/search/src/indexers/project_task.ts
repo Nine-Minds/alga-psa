@@ -3,6 +3,7 @@ import type { Knex } from 'knex';
 import { createTenantScopedIndexerQuery, tenantJoinIndexerTable } from '../tenantScopedIndexerQuery';
 import type { EntityIndexer, SearchDoc } from '@alga-psa/types';
 import { recordPath } from '@alga-psa/types';
+import { loadExternalIdentifiers } from './identityLinks';
 
 interface ProjectTaskSearchRow {
   task_id: string;
@@ -21,7 +22,7 @@ function toSourceUpdatedAt(row: ProjectTaskSearchRow): Date {
   return value ? new Date(value) : new Date();
 }
 
-function toSearchDoc(tenant: string, row: ProjectTaskSearchRow): SearchDoc {
+function toSearchDoc(tenant: string, row: ProjectTaskSearchRow, externalIdentifier?: string): SearchDoc {
   return {
     tenant,
     objectType: 'project_task',
@@ -29,7 +30,8 @@ function toSearchDoc(tenant: string, row: ProjectTaskSearchRow): SearchDoc {
     parentType: 'project',
     parentId: row.project_id,
     title: row.task_name,
-    subtitle: row.project_name ?? undefined,
+    subtitle: [row.project_name, externalIdentifier].filter(Boolean).join(' | ') || undefined,
+    metadata: externalIdentifier ? { externalIdentifier } : undefined,
     body: row.description ?? undefined,
     // LEVERAGE: pattern record-links — URL comes from the shared recordPath resolver (@alga-psa/types), not an inline template.
     url: recordPath('project_task', row.task_id, { projectId: row.project_id }),
@@ -70,6 +72,9 @@ export const projectTaskIndexer: EntityIndexer = {
     'PROJECT_TASK_UNASSIGNED',
     'PROJECT_TASK_COMPLETED',
     'PROJECT_TASK_STATUS_CHANGED',
+    'PROJECT_TASK_EXTERNAL_LINK_ADDED',
+    'PROJECT_TASK_EXTERNAL_LINK_UPDATED',
+    'PROJECT_TASK_EXTERNAL_LINK_REMOVED',
   ],
 
   async loadOne(knex: Knex, tenant: string, id: string): Promise<SearchDoc | null> {
@@ -77,7 +82,8 @@ export const projectTaskIndexer: EntityIndexer = {
       .andWhere('pt.task_id', id)
       .first();
 
-    return row ? toSearchDoc(tenant, row) : null;
+    if (!row) return null;
+    return toSearchDoc(tenant, row, (await loadExternalIdentifiers(knex, tenant, 'project_task', [id])).get(id));
   },
 
   async loadBatch(
@@ -95,6 +101,7 @@ export const projectTaskIndexer: EntityIndexer = {
     }
 
     const rows = await query;
-    return rows.map((row) => toSearchDoc(tenant, row));
+    const identifiers = await loadExternalIdentifiers(knex, tenant, 'project_task', rows.map((row) => row.task_id));
+    return rows.map((row) => toSearchDoc(tenant, row, identifiers.get(row.task_id)));
   },
 };

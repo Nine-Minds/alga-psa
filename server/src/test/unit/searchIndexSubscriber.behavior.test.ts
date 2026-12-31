@@ -113,6 +113,25 @@ describe('search index subscriber event handling', () => {
     },
   );
 
+  it.each(['ADDED', 'UPDATED', 'REMOVED'] as const)('refreshes the linked project or task when a link is %s', async (change) => {
+    const knex = {};
+    mocks.createTenantKnex.mockResolvedValue({ knex });
+    const doc = { objectId: 'any' } as SearchDoc;
+    const loadProject = vi.spyOn(projectIndexer, 'loadOne').mockResolvedValue(doc);
+    const loadTask = vi.spyOn(projectTaskIndexer, 'loadOne').mockResolvedValue(doc);
+    const payload = { tenantId: 'tenant-1', projectId: 'project-1', linkId: 'link-1' };
+
+    await handleSearchIndexEventForTest({ id: 'e1', eventType: `PROJECT_EXTERNAL_LINK_${change}`, payload } as Event);
+    expect(loadProject).toHaveBeenCalledWith(knex, 'tenant-1', 'project-1');
+    expect(loadTask).not.toHaveBeenCalled();
+
+    loadProject.mockClear();
+    await handleSearchIndexEventForTest({ id: 'e2', eventType: `PROJECT_TASK_EXTERNAL_LINK_${change}`, payload: { ...payload, taskId: 'task-1' } } as Event);
+    expect(loadTask).toHaveBeenCalledWith(knex, 'tenant-1', 'task-1');
+    expect(loadProject).not.toHaveBeenCalled();
+    expect(mocks.upsertSearchDoc).toHaveBeenCalledTimes(2);
+  });
+
   it('T070 upserts a client search document for CLIENT_CREATED', async () => {
     const knex = { client: 'knex' };
     const doc: SearchDoc = {

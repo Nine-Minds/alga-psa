@@ -37,7 +37,16 @@ import { ownershipQuery, withClientPaths, type ClientPathRow } from '../helpers/
  */
 type OwnerRow = { key: string; client_id?: string | null; discriminator?: string | null; id?: string | null };
 
-function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = []) {
+type IdentityLinkRow = { entity_id: string; external_id: string };
+
+/** What the project and task indexers read their outside keys from. */
+function identityLinksQuery(rows: IdentityLinkRow[]) {
+  const query: Record<string, any> = { then: (resolve: any, reject: any) => Promise.resolve(rows).then(resolve, reject) };
+  for (const method of ['select', 'where', 'whereIn', 'orderBy']) query[method] = vi.fn(() => query);
+  return query;
+}
+
+function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = [], identityLinks: IdentityLinkRow[] = []) {
   const ownership = ownershipQuery(ownerRows);
   const joinBuilder = {
     on: vi.fn().mockReturnThis(),
@@ -65,11 +74,12 @@ function createFirstRowKnex(row: unknown, ownerRows: OwnerRow[] = []) {
     // The client-scope lookup (resolveRowClients) is the only bulk `whereIn` read on this table.
     whereIn: vi.fn(() => ownership),
   };
-  const knex = vi.fn().mockReturnValue(queryBuilder);
+  const links = identityLinksQuery(identityLinks);
+  const knex = vi.fn((table: string) => (table === 'external_entity_links as eel' ? links : queryBuilder));
   Object.assign(knex, {
     raw: vi.fn((sql: string) => ({ sql })),
   });
-  return { knex, queryBuilder, joinBuilder, ownershipLookup: queryBuilder.whereIn };
+  return { knex, queryBuilder, joinBuilder, links, ownershipLookup: queryBuilder.whereIn };
 }
 
 function createBatchKnex(rows: unknown[], ownerRows: OwnerRow[] = []) {
@@ -558,6 +568,28 @@ describe('search entity indexers', () => {
       subtitle: 'ACME Corp',
     });
     expect(doc?.metadata).toBeUndefined();
+  });
+
+  it('indexes the outside keys of a project and a task last, where a reader without link access has them removed', async () => {
+    const tenant = '11111111-1111-4111-8111-111111111111';
+    const row = { project_id: 'project-1', project_name: 'Exchange rollout', client_id: 'client-1', updated_at: '2026-05-13T10:00:00.000Z' };
+    const project = createFirstRowKnex({ ...row, project_number: 'PROJECT0004', client_name: 'ACME Corp' }, [],
+      [{ entity_id: 'project-1', external_id: ' OPS ' }, { entity_id: 'project-1', external_id: '10001' }]);
+    expect(await projectIndexer.loadOne(project.knex as never, tenant, 'project-1')).toMatchObject({
+      subtitle: 'ACME Corp | PROJECT0004 | OPS | 10001',
+      metadata: { identifier: 'PROJECT0004', externalIdentifier: 'OPS | 10001' },
+    });
+    expect(project.links.where).toHaveBeenCalledWith('eel.tenant', tenant);
+    expect(project.links.where).toHaveBeenCalledWith('eel.entity_type', 'project');
+    expect(project.links.whereIn).toHaveBeenCalledWith('eel.relationship', ['origin', 'mirror']);
+    expect(project.links.whereIn).toHaveBeenCalledWith('eel.entity_id', ['project-1']);
+
+    const task = createFirstRowKnex({ ...row, task_id: 'task-1', phase_id: 'phase-1', task_name: 'Inventory mailboxes' }, [],
+      [{ entity_id: 'task-1', external_id: 'OPS-42' }]);
+    expect(await projectTaskIndexer.loadOne(task.knex as never, tenant, 'task-1')).toMatchObject({
+      subtitle: 'Exchange rollout | OPS-42', metadata: { externalIdentifier: 'OPS-42' },
+    });
+    expect(task.links.where).toHaveBeenCalledWith('eel.entity_type', 'project_task');
   });
 
   it('T035 project phase and task indexers inherit parent project ACL fields', async () => {

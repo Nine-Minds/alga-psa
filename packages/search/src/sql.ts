@@ -10,7 +10,7 @@ export interface SqlFragment {
 // without creating a `search -> co-managed -> tickets -> search` build
 // cycle. Re-exported here so existing `@alga-psa/search/sql` imports keep
 // working.
-export { restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
+export { restrictProjectLinkSearch, restrictTicketOriginSearch } from '@alga-psa/shared/lib/tickets/restrictTicketOriginSearch';
 
 export function buildTsvectorSql(title: string, subtitle?: string | null, body?: string | null): SqlFragment {
   return {
