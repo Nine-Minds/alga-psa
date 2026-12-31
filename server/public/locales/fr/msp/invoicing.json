@@ -3830,7 +3830,8 @@
       "missingFieldNamed": "Un champ obligatoire de la facture est manquant : {{field}}.",
       "billingProfileUnavailable": "Le profil de facturation sélectionné n'est pas disponible pour ce client.",
       "deleteNotDraft": "Seules les factures brouillon peuvent être supprimées ; annulez plutôt la facture.",
-      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées."
+      "deleteHasPayments": "Les factures avec des paiements enregistrés ne peuvent pas être supprimées.",
+      "linkedAdjustmentSource": "Un remboursement ou un retour AlgaPay est enregistré sur cette facture. Elle ne peut pas être définalisée ni supprimée."
     },
     "billingCycle": {
       "notFoundRefresh": "Cycle de facturation introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
@@ -3877,7 +3878,9 @@
       "paymentsRecordedMixed": "Annulez les paiements de cette facture ({{sources}}) avant de l’annuler.",
       "creditNoteCreditApplied": "Cet avoir comporte du crédit appliqué. Annulez l’application du crédit avant d’annuler l’avoir.",
       "activeAttemptReservation": "Une tentative d’encaissement AlgaPay est en cours pour cette facture. Attendez qu’elle soit terminée et rapprochée avant d’annuler la facture.",
-      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture."
+      "remoteAlreadySettled": "Cette facture a déjà été réglée dans AlgaPay. Rapprochez le paiement avant d’annuler la facture.",
+      "linkedRefundNote": "Cet avoir enregistre une correction de remboursement AlgaPay. Il ne peut pas être annulé, supprimé, définalisé ni modifié.",
+      "linkedAdjustmentSource": "Cette facture comporte une correction de remboursement AlgaPay comptabilisée ou en cours. L’annuler compterait le remboursement deux fois."
     },
     "reversePayment": {
       "permissionDenied": "Accès refusé : l’annulation des paiements de factures nécessite l’autorisation de paiement de facture.",

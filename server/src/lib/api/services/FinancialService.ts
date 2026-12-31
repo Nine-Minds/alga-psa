@@ -17,6 +17,7 @@
  */
 
 import type { Knex } from 'knex';
+import { isLinkedAdjustmentTransaction, LINKED_TRANSACTION_MESSAGE } from '@alga-psa/billing/lib/algapayLinkedRecords';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
@@ -1831,6 +1832,16 @@ export class FinancialService extends BaseService<ITransaction> {
     return withTransaction(knex, async (trx) => {
       const results: Array<{ id: string; success: boolean; error?: string; result?: any }> = [];
 
+      // Lock order is invoice first. Sorted, so overlapping batches cannot deadlock.
+      await tenantDb(trx, context.tenant).table('invoices')
+        .whereIn('invoice_id', tenantDb(trx, context.tenant).table('transactions')
+          .whereIn('transaction_id', operation.transaction_ids)
+          .whereNotNull('invoice_id')
+          .select('invoice_id'))
+        .orderBy('invoice_id')
+        .forUpdate()
+        .select('invoice_id');
+
       for (const transactionId of operation.transaction_ids) {
         try {
           const existing = await tenantDb(trx, context.tenant).table('transactions')
@@ -1838,6 +1849,9 @@ export class FinancialService extends BaseService<ITransaction> {
             .first();
           if (!existing) {
             throw new NotFoundError('Transaction not found');
+          }
+          if (await isLinkedAdjustmentTransaction(trx, context.tenant, existing)) {
+            throw new ConflictError(LINKED_TRANSACTION_MESSAGE);
           }
 
           let result: any;

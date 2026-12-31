@@ -23,6 +23,7 @@ import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
+import { findLinkedReopenRefusal } from '../lib/algapayLinkedRecords';
 import {
   ManualInvoiceError,
   type ManualInvoiceErrorCode,
@@ -373,7 +374,13 @@ export const updateManualInvoice = withAuth(async (
   const billingEngine = new BillingEngine();
 
   // Delete existing items and insert new ones
-  await knex.transaction(async (trx) => {
+  const refusal = await knex.transaction(async (trx) => {
+    await tenantDb(trx, tenant).table('invoices').where({ invoice_id: invoiceId }).forUpdate().first('invoice_id');
+    // Refund notes are fixed records; a source invoice's charges are referenced
+    // by its adjustment, so replacing them would fail on the foreign key.
+    const linkedRefusal = await findLinkedReopenRefusal(trx, tenant, invoiceId);
+    if (linkedRefusal) return linkedRefusal.message;
+
     // Delete existing items
     await tenantDb(trx, tenant).table('invoice_charges')
       .where({
@@ -400,6 +407,9 @@ export const updateManualInvoice = withAuth(async (
         ...(request.currency_code ? { currency_code: request.currency_code } : {})
       });
   });
+  if (refusal) {
+    return { success: false, error: refusal };
+  }
 
   // Recalculate the entire invoice
   await billingEngine.recalculateInvoice(invoiceId);

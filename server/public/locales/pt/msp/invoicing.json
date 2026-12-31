@@ -3830,7 +3830,8 @@
       "missingFieldNamed": "Falta um campo obrigatório da fatura: {{field}}.",
       "billingProfileUnavailable": "O perfil de faturação selecionado não está disponível para este cliente.",
       "deleteNotDraft": "Só é possível excluir faturas em rascunho; anule a fatura em vez disso.",
-      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas."
+      "deleteHasPayments": "Faturas com pagamentos registrados não podem ser excluídas.",
+      "linkedAdjustmentSource": "Esta fatura tem um reembolso ou uma devolução AlgaPay registada. Não pode ser reaberta nem eliminada."
     },
     "billingCycle": {
       "notFoundRefresh": "Ciclo de faturamento não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
@@ -3877,7 +3878,9 @@
       "paymentsRecordedMixed": "Reverta os pagamentos desta fatura ({{sources}}) antes de anulá-la.",
       "creditNoteCreditApplied": "Esta nota de crédito tem crédito aplicado. Remova a aplicação do crédito antes de anular.",
       "activeAttemptReservation": "Esta fatura tem uma tentativa de cobrança do AlgaPay em andamento. Aguarde a conclusão e a conciliação da tentativa antes de anulá-la.",
-      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la."
+      "remoteAlreadySettled": "Esta fatura já foi liquidada no AlgaPay. Concilie o pagamento antes de anulá-la.",
+      "linkedRefundNote": "Esta nota de crédito regista uma correção de reembolso AlgaPay. Não pode ser anulada, eliminada, reaberta nem alterada.",
+      "linkedAdjustmentSource": "Esta fatura tem uma correção de reembolso AlgaPay lançada ou ainda em curso. Anulá-la contaria o reembolso duas vezes."
     },
     "reversePayment": {
       "permissionDenied": "Permissão negada: reverter pagamentos de faturas exige a permissão de pagamento de faturas.",

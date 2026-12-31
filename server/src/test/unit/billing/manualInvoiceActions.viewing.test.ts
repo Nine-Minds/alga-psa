@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => {
         lastCriteria = criteria;
         return builder;
       }),
+      forUpdate: vi.fn(() => builder),
+      select: vi.fn(() => builder),
       first: vi.fn(async () => {
         if (
           tableName === 'invoices' &&

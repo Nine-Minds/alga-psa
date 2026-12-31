@@ -3854,7 +3854,9 @@
       "paymentsRecordedMixed": "Revierta los pagos de esta factura ({{sources}}) antes de anularla.",
       "creditNoteCreditApplied": "Esta nota de crédito tiene crédito aplicado. Desaplique el crédito antes de anular.",
       "activeAttemptReservation": "Esta factura tiene un intento de cobro de AlgaPay en curso. Espere a que termine y se concilie antes de anularla.",
-      "remoteAlreadySettled": "Esta factura ya se ha liquidado en AlgaPay. Concilie el pago antes de anularla."
+      "remoteAlreadySettled": "Esta factura ya se ha liquidado en AlgaPay. Concilie el pago antes de anularla.",
+      "linkedRefundNote": "Esta nota de crédito registra una corrección de reembolso de AlgaPay. No se puede anular, eliminar, desfinalizar ni modificar.",
+      "linkedAdjustmentSource": "Esta factura tiene una corrección de reembolso de AlgaPay registrada o en curso. Anularla contaría el reembolso dos veces."
     },
     "reversePayment": {
       "permissionDenied": "Permiso denegado: para revertir pagos de facturas necesita el permiso de pago de facturas.",
@@ -3899,7 +3901,8 @@
       "missingFieldNamed": "Falta un campo obligatorio de la factura: {{field}}.",
       "billingProfileUnavailable": "El perfil de facturación seleccionado no está disponible para este cliente.",
       "deleteNotDraft": "Solo se pueden eliminar facturas en borrador; anule la factura en su lugar.",
-      "deleteHasPayments": "No se pueden eliminar facturas con pagos registrados."
+      "deleteHasPayments": "No se pueden eliminar facturas con pagos registrados.",
+      "linkedAdjustmentSource": "Esta factura tiene registrado un reembolso o una devolución de AlgaPay. No se puede desfinalizar ni eliminar."
     },
     "billingCycle": {
       "notFoundRefresh": "No se encontró el ciclo de facturación. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",

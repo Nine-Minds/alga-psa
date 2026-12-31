@@ -3830,7 +3830,8 @@
       "missingFieldNamed": "Missing required invoice field: {{field}}.",
       "billingProfileUnavailable": "The selected billing profile is not available for this client.",
       "deleteNotDraft": "Only draft invoices can be deleted; void the invoice instead.",
-      "deleteHasPayments": "Invoices with recorded payments cannot be deleted."
+      "deleteHasPayments": "Invoices with recorded payments cannot be deleted.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund or return on record. It cannot be unfinalized or deleted."
     },
     "billingCycle": {
       "notFoundRefresh": "Billing cycle not found. It may have been updated or deleted. Please refresh and try again.",
@@ -3877,7 +3878,9 @@
       "paymentsRecordedMixed": "Unwind the payments on this invoice ({{sources}}) before voiding it.",
       "creditNoteCreditApplied": "This credit note has applied credit. Unapply the credit before voiding.",
       "activeAttemptReservation": "This invoice has an active AlgaPay collection attempt in progress. Wait for the attempt to finish and reconcile before voiding.",
-      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding."
+      "remoteAlreadySettled": "This invoice has already been settled in AlgaPay. Reconcile the payment before voiding.",
+      "linkedRefundNote": "This credit note records an AlgaPay refund correction. It cannot be voided, deleted, unfinalized or changed.",
+      "linkedAdjustmentSource": "This invoice has an AlgaPay refund correction that is posted or still in progress. Voiding it would count the refund twice."
     },
     "reversePayment": {
       "permissionDenied": "Permission denied: reversing invoice payments requires the invoice payment permission.",

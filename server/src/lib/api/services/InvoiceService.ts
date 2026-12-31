@@ -55,6 +55,7 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
+import { findLinkedRefundNoteRefusal } from '@alga-psa/billing/lib/algapayLinkedRecords';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
@@ -983,6 +984,13 @@ export class InvoiceService extends BaseService<IInvoice> {
           .first('invoice_id');
         if (recordedPayment) {
           throw new ConflictError('Billing profile cannot be changed once payments exist against the invoice');
+        }
+      }
+
+      if (billingProfileChanged) {
+        const linkedRefusal = await findLinkedRefundNoteRefusal(trx, context.tenant, id);
+        if (linkedRefusal) {
+          throw new ConflictError(linkedRefusal.message);
         }
       }
 

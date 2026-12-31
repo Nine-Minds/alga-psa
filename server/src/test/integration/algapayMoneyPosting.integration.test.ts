@@ -66,6 +66,17 @@ import { describeWithDb } from '../../../test-utils/requireDb';
 import { readAlgaPayPollHandle } from '../../../test-utils/algapay';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { getSecret } from '../../lib/utils/getSecret';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  finalizeInvoiceWithKnex, hardDeleteInvoice, unfinalizeInvoice,
+} from '@alga-psa/billing/actions/invoiceModification';
+import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
+import { reverseExternalPayment } from '@alga-psa/billing/services/accountingSync/recordExternalPayment';
+import {
+  expectRefundNoteProtected, expectReopenRefused, expectVoidRefused, linkedRecordServices, tenantBooks,
+  voidUnderLock,
+} from '../../../test-utils/algapayLinkedRecords';
 
 /**
  * Migrated Pro PostgreSQL + S1 AlgaPay sandbox simulator integration tests for Slice S11
@@ -105,8 +116,6 @@ const publishedWorkflowEvents: Array<{
 
 const connectedQboByTenant = new Map<string, string>();
 
-vi.unmock('@alga-psa/auth/rbac');
-
 const admission = vi.hoisted(() => ({ enabled: true, tenant: '' }));
 vi.mock('@alga-psa/core/server', async original => ({
   ...await original<object>(),
@@ -115,12 +124,20 @@ vi.mock('@alga-psa/core/server', async original => ({
     status: 'evaluated', enabled: admission.enabled,
   }) },
 }));
+// T002 drives the real generic mutation actions and services against this
+// database. While actionContext.db is set, auth resolves to its actor.
+const actionContext = vi.hoisted(() => ({ db: null as unknown, tenant: '', actor: '' }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<object>(),
-  createTenantKnex: async () => ({ knex: db, tenant: admission.tenant }),
+  createTenantKnex: async () => actionContext.db
+    ? { knex: actionContext.db, tenant: actionContext.tenant }
+    : { knex: db, tenant: admission.tenant },
 }));
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
+  publishEvent: vi.fn(),
+  publishNonCatalogWorkflowEvent: vi.fn(),
+  publishUnregisteredEventType: vi.fn(),
   publishWorkflowEvent: vi.fn(async (event: any) => {
     publishedWorkflowEvents.push(event);
     return { published: true };
@@ -178,7 +195,50 @@ function reportS20Evidence(scenario: string, records: object) {
   if (process.env.S20_REVIEW_EVIDENCE === '1') console.info('S20 evidence', JSON.stringify({ scenario, ...records }));
 }
 
+vi.mock('@alga-psa/auth', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, any>>();
+  return {
+    ...actual,
+    getSession: async (...args: any[]) => actionContext.db
+      ? { user: { id: actionContext.actor, tenant: actionContext.tenant } }
+      : actual.getSession(...args),
+    withAuth: (action: (...args: any[]) => unknown) => {
+      const authenticated = actual.withAuth(action);
+      return (...args: any[]) => actionContext.db
+        ? action(
+          { user_id: actionContext.actor, tenant: actionContext.tenant, user_type: 'internal' },
+          { tenant: actionContext.tenant },
+          ...args,
+        )
+        : authenticated(...args);
+    },
+  };
+});
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, any>>();
+  return {
+    ...actual,
+    hasPermission: async (...args: any[]) => actionContext.db ? true : actual.hasPermission(...args),
+  };
+});
+vi.mock('../../lib/auth/rbac', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, any>>();
+  return {
+    ...actual,
+    hasPermission: async (...args: any[]) => actionContext.db ? true : actual.hasPermission(...args),
+  };
+});
+
 wireLocalTestDbEnv();
+vi.mock('@alga-psa/db/admin.js', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  getAdminConnection: async () => actionContext.db,
+}));
+vi.mock('@temporalio/activity', async (importOriginal) => ({
+  ...await importOriginal<object>(),
+  Context: { current: () => ({ log: { info() {}, warn() {}, error() {}, debug() {} }, heartbeat() {} }) },
+}));
+
 const describeDb = await describeWithDb();
 const databaseName = `algapay_money_test_${randomUUID().replaceAll('-', '')}`;
 let db: Knex;
@@ -731,6 +791,229 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       processor: () => makeClientFactory()(accessToken, { writerGeneration: 1 }),
     };
   }
+
+  /** A confirmed refund posted through the real event path, ready for generic mutation. */
+  async function postedAdjustment(paid: number, amount: number, mode: 'refund' | 'repayment') {
+    const f = await adjustmentFixture(paid, amount, mode);
+    const refund = await f.providerRefund();
+    await f.ack(refund);
+    await f.engine.pollEvents(f.tenant, f.connectionId);
+    const actor = await createUser(db, f.tenant);
+    Object.assign(actionContext, { db, tenant: f.tenant, actor });
+    const reversal = (await f.effects()).find(effect => effect.effect_kind === 'cash_reversal')!;
+    const consumed = (await f.effects()).find(effect => effect.effect_kind === 'consumed_adjustment');
+    expect(Boolean(consumed)).toBe(mode === 'refund');
+    return { ...f, actor, reversal, consumed, noteId: consumed?.consumed_credit_note_invoice_id as string };
+  }
+
+  describe('T002 linked AlgaPay corrections refuse generic mutation (cash)', () => {
+    afterAll(() => {
+      actionContext.db = null;
+    });
+
+    const spendable = async (tenant: string) => Number((await db('credit_tracking')
+      .where({ tenant }).sum('remaining_amount as total').first())!.total);
+
+    it('protects a consumed note and its source, including unfinalize then finalize', async () => {
+      const f = await postedAdjustment(50000, 10000, 'refund');
+      expect(f.noteId).toEqual(expect.any(String));
+      const credit = await spendable(f.tenant);
+      const [other] = await db('client_billing_profiles')
+        .insert({ tenant: f.tenant, client_id: f.clientId, name: 'Other profile', is_default: false })
+        .returning('billing_profile_id');
+
+      await expectRefundNoteProtected(db, f.tenant, f.actor, f.noteId, other.billing_profile_id);
+      await expectVoidRefused(db, f.tenant, f.actor, f.invoiceId, 'linked_adjustment_source');
+      await expectReopenRefused(db, f.tenant, f.actor, f.invoiceId);
+
+      const before = await tenantBooks(db, f.tenant);
+      expect(await unfinalizeInvoice(f.noteId)).toHaveProperty('actionError');
+      await expect(finalizeInvoiceWithKnex(f.noteId, db, f.tenant, null, { internalValidation: true }))
+        .rejects.toThrow('already finalized');
+      expect(await tenantBooks(db, f.tenant)).toEqual(before);
+
+      // A note reopened before these guards existed must not issue credit on finalize,
+      // including one written by a pod that predates the link column.
+      await db('invoices').where({ tenant: f.tenant, invoice_id: f.noteId })
+        .update({ finalized_at: null, status: 'draft' });
+      await db('algapay_adjustment_effects').where({ tenant: f.tenant, effect_id: f.consumed!.effect_id })
+        .update({ consumed_credit_note_invoice_id: null });
+      await expect(finalizeInvoiceWithKnex(f.noteId, db, f.tenant, null, { internalValidation: true }))
+        .rejects.toThrow('AlgaPay refund correction');
+      expect(await hardDeleteInvoice(f.noteId)).toHaveProperty('actionError');
+      expect(await spendable(f.tenant)).toBe(credit);
+      expect(await db('credit_tracking').where({ tenant: f.tenant })).toHaveLength(before.credit_tracking.length);
+    }, 60_000);
+
+    it('refuses to void a source whose payments net to zero, and one still in progress', async () => {
+      const full = await postedAdjustment(50000, 50000, 'refund');
+      await expectVoidRefused(db, full.tenant, full.actor, full.invoiceId, 'linked_adjustment_source');
+
+      const pending = await adjustmentFixture(50000, 10000, 'refund');
+      expect(await voidUnderLock(db, pending.tenant, pending.invoiceId))
+        .toMatchObject({ ok: false, code: 'linked_adjustment_source' });
+      expect(await pending.invoice()).toMatchObject({ status: expect.not.stringMatching('cancelled') });
+    }, 60_000);
+
+    it('allows voiding a source whose only adjustment is a settled repayment', async () => {
+      const f = await postedAdjustment(50000, 50000, 'repayment');
+      expect(await findLocalVoidBlocker(db, f.tenant, await f.invoice())).toBeNull();
+      await expectReopenRefused(db, f.tenant, f.actor, f.invoiceId);
+      expect(await voidInvoice(f.invoiceId, 'Void after repayment')).toEqual({ success: true });
+      expect(await f.invoice()).toMatchObject({ status: 'cancelled' });
+    }, 60_000);
+
+    it('still deletes a whole tenant that holds linked corrections', async () => {
+      const f = await postedAdjustment(50000, 10000, 'refund');
+      const survivor = await postedAdjustment(50000, 10000, 'refund');
+      const kept = await tenantBooks(db, survivor.tenant);
+      actionContext.db = db;
+
+      const { deleteTenantData } = await import(
+        '../../../../ee/temporal-workflows/src/activities/tenant-deletion-activities');
+      expect(await deleteTenantData(f.tenant, randomUUID())).toMatchObject({ success: true });
+
+      for (const table of ['invoices', 'transactions', 'algapay_adjustment_effects', 'algapay_adjustments']) {
+        expect(await db(table).where({ tenant: f.tenant })).toHaveLength(0);
+      }
+      expect(await tenantBooks(db, survivor.tenant)).toEqual(kept);
+    }, 120_000);
+
+    it('refuses generic reversal of linked payments and transactions', async () => {
+      const f = await postedAdjustment(50000, 10000, 'refund');
+      const before = await tenantBooks(db, f.tenant);
+
+      for (const paymentId of [f.source.payment_id, f.reversal.reversal_payment_id!]) {
+        expect(await reverseExternalPayment(db, f.tenant, {
+          invoiceId: f.invoiceId, amount: 1000, provider: 'quickbooks', referenceNumber: `reversal:${randomUUID()}`,
+          transactionMetadata: { reversed_payment_row: paymentId },
+        })).toMatchObject({ success: false, errorCode: 'linked_adjustment_payment' });
+      }
+
+      const sourceTransaction = await db('transactions')
+        .where({ tenant: f.tenant, invoice_id: f.invoiceId, type: 'payment' }).first();
+      const linked = [sourceTransaction.transaction_id, f.reversal.transaction_id, f.consumed!.transaction_id];
+      const [unrelated] = await db('transactions').insert({
+        tenant: f.tenant, client_id: f.clientId, type: 'credit_issuance', status: 'completed',
+        currency_code: 'USD', amount: 100,
+      }).returning('transaction_id');
+      const { financial, ctx } = linkedRecordServices(db, f.tenant, f.actor);
+      for (const operation of ['approve', 'reject', 'reverse'] as const) {
+        const { data } = await financial.bulkTransactionOperation(
+          { operation, transaction_ids: linked } as any, ctx);
+        expect(data).toMatchObject({ successful: 0, failed: linked.length });
+      }
+      const after = await tenantBooks(db, f.tenant);
+      expect({ ...after, transactions: after.transactions.filter(row => row.transaction_id !== unrelated.transaction_id) })
+        .toEqual(before);
+
+      const { data } = await financial.bulkTransactionOperation(
+        { operation: 'reverse', transaction_ids: [f.consumed!.transaction_id, unrelated.transaction_id] } as any, ctx);
+      expect(data).toMatchObject({ successful: 1, failed: 1 });
+    }, 60_000);
+
+    it.each(['deleted', 'edited'] as const)(
+      'records an exception and continues when the accounting copy of a linked payment is %s',
+      async (kind) => {
+        const f = await postedAdjustment(50000, 10000, 'refund');
+        const externalId = `qbo-${randomUUID()}`;
+        const externalInvoiceId = `qbo-inv-${randomUUID()}`;
+        const realm = 't002-realm';
+        const ledger = new SyncMappingLedger(db, f.tenant, 'quickbooks_online');
+        await ledger.insert({
+          algaEntityType: 'invoice', algaEntityId: f.invoiceId, externalEntityId: externalInvoiceId,
+          targetRealm: realm, syncStatus: 'synced', metadata: {},
+        });
+        await ledger.insert({
+          algaEntityType: 'invoice_payment', algaEntityId: f.source.payment_id, externalEntityId: externalId,
+          targetRealm: realm, syncStatus: 'synced',
+          metadata: {
+            sync_token: '1',
+            allocations: [{ invoiceId: f.invoiceId, externalInvoiceId, amountCents: 50000,
+              algaPaymentId: f.source.payment_id }],
+          },
+        });
+        const exceptions = createRecordingExceptionService();
+        const stats = createEmptySyncStats();
+        const before = await tenantBooks(db, f.tenant);
+        const mapping = () => ledger.findByExternalId('invoice_payment', externalId, realm);
+        const mapped = await mapping();
+
+        await expect(applyExternalPaymentChange({
+          knex: db, tenantId: f.tenant, adapterType: 'quickbooks_online', targetRealm: realm,
+          ledger, exceptions: exceptions.service, stats,
+        } as any, {
+          externalId,
+          deleted: kind === 'deleted',
+          syncToken: '2',
+          payload: {
+            TotalAmt: 100, CurrencyRef: { value: 'USD' },
+            Line: [{ Amount: 100, LinkedTxn: [{ TxnType: 'Invoice', TxnId: externalInvoiceId }] }],
+          },
+        } as any)).resolves.toBeUndefined();
+
+        expect(exceptions.recorded).toEqual([expect.objectContaining({
+          entityId: externalId,
+          context: expect.objectContaining({ reason: 'linked_adjustment_payment' }),
+        })]);
+        expect(stats).toMatchObject({ paymentsReversed: 0, paymentsApplied: 0, exceptionsCreated: 1 });
+        expect(await tenantBooks(db, f.tenant)).toEqual(before);
+        expect(await mapping()).toEqual(mapped);
+      }, 60_000);
+
+    it('backfills consumed notes on a populated database and keeps both tenant edges enforced', async () => {
+      const f = await postedAdjustment(50000, 10000, 'refund');
+      const other = await postedAdjustment(50000, 10000, 'refund');
+      const load = createRequire(import.meta.url);
+      const directory = fileURLToPath(new URL('../../../migrations/', import.meta.url));
+      const columns = load(path.join(directory, '20270101001000_protect_algapay_linked_corrections.cjs'));
+      const validate = load(path.join(directory, '20270101001100_validate_algapay_linked_corrections.cjs'));
+      const admin = knex({
+        client: 'pg',
+        connection: {
+          host: process.env.DB_HOST || '127.0.0.1',
+          port: Number(process.env.DB_PORT || 5432),
+          user: process.env.DB_USER_ADMIN || 'postgres',
+          password: await getSecret('postgres_password', 'DB_PASSWORD_ADMIN', 'postpass123'),
+          database: databaseName,
+        },
+      });
+      const linkedNotes = () => admin('algapay_adjustment_effects')
+        .whereNotNull('consumed_credit_note_invoice_id').orderBy('effect_id')
+        .select('effect_id', 'consumed_credit_note_invoice_id');
+      try {
+        // Earlier cases leave a deliberately unlinked row behind; restore it first.
+        await admin.raw(`
+          UPDATE algapay_adjustment_effects e SET consumed_credit_note_invoice_id =
+            (t.metadata->>'algapay_consumed_credit_note_id')::uuid
+          FROM transactions t WHERE t.tenant = e.tenant AND t.transaction_id = e.transaction_id
+            AND e.effect_kind = 'consumed_adjustment'
+            AND EXISTS (SELECT 1 FROM invoices i WHERE i.tenant = e.tenant
+              AND i.invoice_id::text = t.metadata->>'algapay_consumed_credit_note_id')
+        `);
+        const written = await linkedNotes();
+        expect(written).toEqual(expect.arrayContaining([
+          { effect_id: f.consumed!.effect_id, consumed_credit_note_invoice_id: f.noteId },
+        ]));
+
+        await validate.down(admin);
+        await admin.transaction(columns.down);
+        await admin.transaction(columns.up);
+        await validate.up(admin);
+        expect(await linkedNotes()).toEqual(written);
+
+        const effect = () => admin('algapay_adjustment_effects')
+          .where({ tenant: f.tenant, effect_id: f.consumed!.effect_id });
+        await expect(effect().update({ consumed_credit_note_invoice_id: other.noteId }))
+          .rejects.toThrow('algapay_adj_effect_consumed_note_fk');
+        const { rows } = await admin.raw(
+          "SELECT indexdef FROM pg_indexes WHERE indexname = 'algapay_adj_consumed_note_ux'");
+        expect(rows[0].indexdef).toContain('UNIQUE INDEX');
+      } finally {
+        await admin.destroy();
+      }
+    }, 120_000);
+  });
 
   it('keeps a first refund parked for ambiguous acknowledgment reserved when money evidence arrives', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund');

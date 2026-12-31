@@ -3,6 +3,7 @@ import type { InvoiceStatus } from '@alga-psa/types';
 
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
+import { findLinkedReopenRefusal, findLinkedVoidRefusal } from '../lib/algapayLinkedRecords';
 import { settlePrepaidReplenishmentInvoice } from '../services/prepaidReplenishmentSettlement';
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
@@ -169,6 +170,16 @@ async function updateMappedInvoice(
         await settlePrepaidReplenishmentInvoice(trx, tenant, lookup.algaEntityId);
       }
       return current;
+    }
+
+    // Writing these statuses is a void or an unfinalize by another name.
+    if (input.status === 'cancelled' || input.status === 'draft') {
+      const linkedRefusal = input.status === 'cancelled'
+        ? await findLinkedVoidRefusal(trx, tenant, lookup.algaEntityId)
+        : await findLinkedReopenRefusal(trx, tenant, lookup.algaEntityId);
+      if (linkedRefusal) {
+        return { blocked: true, invoice_id: lookup.algaEntityId, error: linkedRefusal.message };
+      }
     }
 
     if (input.status === 'paid') {
