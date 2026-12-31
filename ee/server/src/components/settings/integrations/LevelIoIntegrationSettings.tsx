@@ -607,7 +607,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.url', { defaultValue: 'Webhook URL' })}
               htmlFor="levelio-webhook-url"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-identifier text-xs" />
                 <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
                   <Copy className="h-4 w-4" />
@@ -619,7 +619,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.nativeSigningSecret', { defaultValue: 'Signing secret' })}
               htmlFor="levelio-webhook-signing-secret"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="levelio-webhook-signing-secret"
                   type={showSigningSecret ? 'text' : 'password'}
@@ -655,7 +655,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                 defaultValue: 'Enable alert_active and alert_resolved. Other events are acknowledged and ignored.',
               })}
             >
-              <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-identifier text-xs">
+              <ul id="levelio-webhook-event-types" className="list-disc pl-indent font-identifier text-xs">
                 {webhook.eventTypes.map((eventType) => (
                   <li key={eventType}>{eventType}</li>
                 ))}
@@ -682,7 +682,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               label={t('integrations.rmm.levelio.webhook.header', { defaultValue: 'Header: {{name}}', name: webhook.headerName })}
               htmlFor="levelio-webhook-secret"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="levelio-webhook-secret"
                   type={showWebhookSecret ? 'text' : 'password'}

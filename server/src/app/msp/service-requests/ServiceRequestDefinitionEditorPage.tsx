@@ -1026,7 +1026,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 }))
               }
             />
-            <div className="grid gap-1 text-sm md:col-span-2">
+            <div className="grid gap-fact text-sm md:col-span-2">
               <span className="font-medium">{t('editor.basics.icon')}</span>
               <ServiceRequestIconPicker
                 selectedIcon={basicsInput.icon}
@@ -1117,7 +1117,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           <div className="flex gap-toolbar">
             <input
               id="service-request-linked-service-search"
-              className="border rounded px-3 h-control text-sm flex-1"
+              className="border rounded px-control-x h-control text-sm flex-1"
               placeholder={t('editor.linkage.searchPlaceholder')}
               value={linkedServiceQuery}
               onChange={(event) => setLinkedServiceQuery(event.target.value)}
@@ -1149,7 +1149,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               {linkedServiceResults.map((result) => (
                 <li
                   key={result.service_id}
-                  className="flex items-center justify-between border rounded p-2"
+                  className="flex items-center justify-between border rounded p-inset"
                 >
                   <div>
                     <div className="font-medium">{result.service_name}</div>
@@ -1183,7 +1183,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 collapsedLabel={t('editor.form.showFields')}
                 expandedLabel={t('editor.form.hideFields')}
                 tone="ghost"
-                className="mt-0.5"
+                className="mt-title"
                 aria-expanded={!isFormSummaryCollapsed}
                 aria-controls="service-request-editor-form-summary"
                 onClick={() => setIsFormSummaryCollapsed((previous) => !previous)}
@@ -1205,7 +1205,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             <Link
               id="service-request-editor-open-form-builder"
               href={`/msp/service-requests/${data.definitionId}/form-builder`}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-[rgb(var(--color-primary-500))] px-3 py-2 text-sm font-medium text-white hover:bg-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
+              className="inline-flex shrink-0 items-center gap-toolbar rounded-md bg-[rgb(var(--color-primary-500))] px-inset-x py-list-row text-sm font-medium text-white hover:bg-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
             >
               <PencilRuler className="h-4 w-4" />
               {t('editor.form.openBuilder')}
@@ -1222,7 +1222,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               {getSchemaFields(data.form.schema).map((field, index) => (
                 <li
                   key={`${field.key ?? index}-${index}`}
-                  className="flex items-center gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-2 py-1.5 text-sm"
+                  className="flex items-center gap-toolbar rounded border border-[rgb(var(--color-border-200))] px-inset-x py-list-row text-sm"
                 >
                   <span className="min-w-0 flex-1 truncate">
                     {field.type === 'divider' ? t('editor.form.types.divider') : field.label || field.key}
@@ -1321,7 +1321,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           {isTicketOnlyExecution && (
             <div className="space-y-field rounded border p-tile bg-[rgb(var(--color-border-100))]">
               <h3 className="text-sm font-semibold">{t('editor.execution.ticketRouting.title')}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar">
                 <div className="grid gap-label text-sm md:col-span-2">
                   <span className="font-medium">{t('editor.execution.ticketRouting.board')}</span>
                   <BoardPicker
@@ -1444,9 +1444,9 @@ export default function ServiceRequestDefinitionEditorPage() {
                         placeholder={t('editor.execution.ticketRouting.urgencyPlaceholder')}
                       />
                     </div>
-                    <div className="grid gap-1 text-sm md:col-span-2">
+                    <div className="grid gap-toolbar text-sm md:col-span-2">
                       <span className="font-medium">{t('editor.execution.ticketRouting.priorityCalculated')}</span>
-                      <div className="rounded border px-3 py-2 text-sm bg-[rgb(var(--color-border-50))]">
+                      <div className="rounded border p-inset text-sm bg-[rgb(var(--color-border-50))]">
                         {calculatedItilPriority ? (
                           <span>
                             {t('editor.execution.ticketRouting.priorityFormula', {
@@ -1577,7 +1577,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 <summary className="cursor-pointer text-sm">
                   {t('editor.form.visibility.advancedJson')}
                 </summary>
-                <div className="mt-head space-y-1">
+                <div className="mt-head space-y-fact">
                   <div className="text-xs text-[rgb(var(--color-text-600))]">
                     {t('editor.form.visibility.advancedJsonHelp')}
                   </div>
@@ -1680,7 +1680,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             <Alert variant="destructive">
               <AlertTitle>{t('editor.publishSection.validationTitle')}</AlertTitle>
               <AlertDescription>
-                <ul className="list-disc pl-5">
+                <ul className="list-disc pl-indent">
                   {validationErrors.map((error) => (
                     <li key={error}>{translateValidationError(error, t)}</li>
                   ))}
@@ -1753,7 +1753,7 @@ export default function ServiceRequestDefinitionEditorPage() {
             </div>
           )}
           {selectedSubmissionDetail && (
-            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-2">
+            <div className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-head">
               <div className="flex items-center justify-between gap-toolbar">
                 <div className="text-sm font-semibold">{t('editor.submissions.detailTitle')}</div>
                 <div className="flex items-center gap-toolbar">
@@ -1861,7 +1861,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   setSelectedSubmissionDetail(detail as DefinitionSubmissionDetail | null);
                 }}
               />
-              <div className="pt-2">
+              <div className="pt-head">
                 <div className="text-sm font-semibold">{t('editor.submissions.historyTitle')}</div>
                 {selectedSubmissionDetail.audit_events.length === 0 ? (
                   <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -1888,7 +1888,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   </ol>
                 )}
               </div>
-              <div id="service-request-submission-answers" className="pt-2 space-y-head">
+              <div id="service-request-submission-answers" className="pt-head space-y-head">
                 <div className="text-sm font-semibold">{t('editor.submissions.answersTitle')}</div>
                 {/* The answers as the requester gave them, read like the ticket reads them: a lookup
                     answer shows the person's name, never the stored id. */}
@@ -1920,7 +1920,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               id="service-request-editor-preview"
               className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] overflow-hidden"
             >
-              <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-100))] px-tile-x py-2">
+              <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-100))] px-tile-x py-list-row">
                 <div className="flex items-center gap-toolbar">
                   <Eye className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                   <h2 className="text-sm font-semibold uppercase tracking-wide text-[rgb(var(--color-text-600))]">
@@ -1952,7 +1952,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     {t('editor.preview.formSubheading')}
                   </div>
                   <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] shadow-md">
-                    <div className="flex items-center gap-1.5 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2">
+                    <div className="flex items-center gap-toolbar border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset">
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-accent-400))]" />
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-status-warning))]" />
                       <span className="h-2.5 w-2.5 rounded-full bg-[rgb(var(--color-status-success))]" />

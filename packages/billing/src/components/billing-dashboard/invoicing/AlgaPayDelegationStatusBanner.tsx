@@ -348,7 +348,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
               })}
             </p>
             {summary.unresolvedMismatchReasons.length > 0 ? (
-              <ul className="list-disc pl-4">
+              <ul className="list-disc pl-indent">
                 {summary.unresolvedMismatchReasons.map((code) => (
                   <li key={code}>{formatMismatchReasonLabel(code, t)}</li>
                 ))}
@@ -412,7 +412,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       ) : null}
 
       {!readOnly ? (
-        <div className="flex flex-wrap items-center gap-toolbar pt-1">
+        <div className="flex flex-wrap items-center gap-toolbar pt-fact">
           <Button
             id="algapay-delegation-refresh-button"
             type="button"

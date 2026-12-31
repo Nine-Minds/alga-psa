@@ -201,9 +201,9 @@ export const WorkflowEmailRecipientsEditor: React.FC<{
   };
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-email-recipients`}>
+    <div className="space-y-head" id={`${idPrefix}-email-recipients`}>
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-toolbar">
           {value.map((recipient) => (
             <Badge variant="default-muted"
               key={recipient.email}

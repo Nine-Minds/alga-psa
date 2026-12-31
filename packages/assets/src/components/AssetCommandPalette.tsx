@@ -175,7 +175,7 @@ export function AssetCommandPalette({
             <KeyCap className="hidden select-none text-xs text-gray-500 sm:inline-flex">ESC</KeyCap>
           </div>
 
-          <Command.List className="max-h-80 overflow-y-auto px-3 py-2">
+          <Command.List className="max-h-80 overflow-y-auto px-inset-x py-list-row">
             <Command.Empty className="py-empty text-center text-sm text-gray-500">
               {t('assetCommandPalette.empty', {
                 defaultValue: 'No matches yet. Try a different keyword.'
@@ -184,7 +184,7 @@ export function AssetCommandPalette({
 
             <Command.Group
               heading={t('assetCommandPalette.groups.quickActions', { defaultValue: 'Quick actions' })}
-              className="space-y-fact py-2"
+              className="space-y-fact py-list-row"
             >
               {quickActions.map(action => (
                 <Command.Item
@@ -197,14 +197,14 @@ export function AssetCommandPalette({
                     }
                   }}
                   className={cn(
-                    'flex items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700',
+                    'flex items-center justify-between rounded-md p-inset text-sm text-gray-700',
                     'cursor-pointer aria-selected:bg-primary-50 aria-selected:text-primary-700',
                     action.disabled && 'opacity-60 cursor-not-allowed'
                   )}
                   {...withDataAutomationId({ id: `command-action-${action.id}` })}
                 >
                   <span className="flex items-center gap-block">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary-50 text-primary-600">
+                    <span className="flex h-control w-control items-center justify-center rounded-md bg-primary-50 text-primary-600">
                       {action.icon}
                     </span>
                     <span className="flex flex-col">
@@ -219,11 +219,11 @@ export function AssetCommandPalette({
               ))}
             </Command.Group>
 
-            <Command.Separator className="my-2 border-t border-gray-100" />
+            <Command.Separator className="my-head border-t border-gray-100" />
 
             <Command.Group
               heading={t('assetCommandPalette.groups.assets', { defaultValue: 'Assets' })}
-              className="space-y-fact py-2"
+              className="space-y-fact py-list-row"
             >
               {searchableAssets.map(asset => (
                 <Command.Item
@@ -233,7 +233,7 @@ export function AssetCommandPalette({
                     onSelectAsset(asset);
                     handleClose();
                   }}
-                  className="flex items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 cursor-pointer aria-selected:bg-primary-50 aria-selected:text-primary-700"
+                  className="flex items-center justify-between rounded-md p-inset text-sm text-gray-700 cursor-pointer aria-selected:bg-primary-50 aria-selected:text-primary-700"
                   {...withDataAutomationId({ id: `command-asset-${asset.asset_id}` })}
                 >
                   <span className="flex flex-col">
@@ -255,13 +255,13 @@ export function AssetCommandPalette({
               ))}
             </Command.Group>
 
-            <Command.Separator className="my-2 border-t border-gray-100" />
+            <Command.Separator className="my-head border-t border-gray-100" />
 
             <Command.Group
               heading={t('assetCommandPalette.groups.hints', { defaultValue: 'Hints' })}
-              className="space-y-fact py-2 text-xs text-gray-500"
+              className="space-y-fact py-list-row text-xs text-gray-500"
             >
-              <div className="flex items-center justify-between rounded-md bg-gray-50 px-3 py-2">
+              <div className="flex items-center justify-between rounded-md bg-gray-50 p-inset">
                 <span className="flex items-center gap-toolbar">
                   <ChevronsRight className="h-3.5 w-3.5" />
                   {t('assetCommandPalette.hint.body', {

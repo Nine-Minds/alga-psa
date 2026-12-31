@@ -246,7 +246,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             {showBundleToggle && (
               <button
                 type="button"
-                className="mt-0.5 inline-flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800 relative z-10"
+                className="mt-title inline-flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800 relative z-10"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -261,7 +261,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 )}
               </button>
             )}
-            <div className="flex flex-col gap-0.5 overflow-hidden">
+            <div className="flex flex-col gap-title overflow-hidden">
               <div className="flex min-w-0 items-center gap-toolbar">
               <Link
                 href={`/msp/tickets/${record.ticket_id}`}
@@ -279,7 +279,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
               {record.ticket_id && isTicketChanged?.(record.ticket_id) && <Badge size="sm" className="chip-primary shrink-0 border-transparent">{t('live.updatedBadge', 'Updated')}</Badge>}
               </div>
               {(showTicketNumberSubtitle || showCategorySubtitle) && (
-                <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
+                <div className="flex items-center gap-toolbar overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
                   {showTicketNumberSubtitle && (
                     <Link
                       href={`/msp/tickets/${record.ticket_id}`}
@@ -367,7 +367,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
             : !!(record as { is_closed?: boolean }).is_closed;
           const hue = statusPillHue(value || '', closed);
           return (
-            <div className="@container/status flex items-center gap-1.5 whitespace-nowrap">
+            <div className="@container/status flex items-center gap-toolbar whitespace-nowrap">
               <Badge
                 className="min-w-0 text-[rgb(var(--color-text-700))]"
                 style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
@@ -503,11 +503,11 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
           if (!group) return contact;
           const groupLabel = t('fields.contactGroup', 'Contact group');
           return (
-            <div className="flex flex-col items-start gap-0.5 overflow-hidden">
+            <div className="flex flex-col items-start gap-title overflow-hidden">
               {/* A ticket can have a group and no contact; the group then stands alone. */}
               {value ? contact : null}
               <span
-                className="flex max-w-full items-center gap-1 text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
+                className="flex max-w-full items-center gap-toolbar text-[11px] leading-tight text-[rgb(var(--color-text-500))]"
                 title={`${groupLabel}: ${group}`}
               >
                 <Users className="h-3 w-3 shrink-0" aria-hidden="true" />

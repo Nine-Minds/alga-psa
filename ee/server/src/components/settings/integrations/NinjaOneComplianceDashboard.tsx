@@ -101,8 +101,8 @@ const MetricCard: React.FC<MetricCardProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/40 border border-border/50">
-      <div className={`p-2 rounded-full bg-background ${iconClasses[variant]}`}>
+    <div className="flex items-center gap-block p-inset rounded-lg bg-muted/40 border border-border/50">
+      <div className={`p-inset rounded-full bg-background ${iconClasses[variant]}`}>
         <Icon className="h-5 w-5" />
       </div>
       <div>
@@ -395,7 +395,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     if (state.phase === 'running') {
       return (
         <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant="info" showIcon={false}>
-          <AlertDescription className="flex items-center gap-2">
+          <AlertDescription className="flex items-center gap-toolbar">
             <RefreshCw className="h-3 w-3 animate-spin" />
             <span>{t(`${prefix}.running.${kind}`)}</span>
             {state.total !== undefined && state.done !== undefined && (
@@ -411,7 +411,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     if (state.phase === 'failed') {
       return (
         <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
+          <AlertDescription className="flex items-center justify-between gap-toolbar">
             <span>{t(`${prefix}.failed.${kind}`, { reason: state.message ?? t(`${prefix}.startFailed`) })}</span>
             <Button
               id={`ninjaone-sync-${kind}-retry-btn`}
@@ -431,7 +431,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
     return (
       <Alert key={kind} id={`ninjaone-sync-${kind}-strip`} variant={isPartial ? 'warning' : 'success'}>
         <AlertDescription>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-toolbar">
             <span>
               {t(`${prefix}.${isPartial ? 'partial' : 'succeeded'}.${kind}`)}
               {' · '}
@@ -456,14 +456,14 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
             )}
           </div>
           {isPartial && detailsOpen[kind] && (
-            <div className="mt-2 text-xs">
-              <ul className="list-disc pl-4 space-y-0.5">
+            <div className="mt-head text-xs">
+              <ul className="list-disc pl-indent space-y-title">
                 {state.errors.map((message, index) => (
                   <li key={`${index}-${message}`}>{message}</li>
                 ))}
               </ul>
               {state.errorCount > state.errors.length && (
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-fact text-muted-foreground">
                   {t(`${prefix}.truncated`, { shown: state.errors.length, total: state.errorCount })}
                 </p>
               )}
@@ -497,7 +497,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
         title={t('integrations.rmm.ninjaOne.compliance.title')}
         description={t('integrations.rmm.ninjaOne.compliance.description')}
       >
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-toolbar text-sm text-muted-foreground">
           <AlertTriangle className="h-4 w-4 text-amber-500" />
           {summaryError || t('integrations.rmm.ninjaOne.compliance.noData')}
         </div>
@@ -541,7 +541,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
       )}
     >
       {/* Device Status */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
         <MetricCard
           icon={Monitor}
           label={t('integrations.rmm.ninjaOne.compliance.metrics.devicesOnline')}
@@ -558,7 +558,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
       </div>
 
       {/* Patch Status */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-block sm:grid-cols-2">
         <MetricCard
           icon={ShieldAlert}
           label={t('integrations.rmm.ninjaOne.compliance.metrics.patchesPending')}

@@ -334,7 +334,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
             </label>
             {/* Read-only: locations are managed by the service provider, and the portal write path
                 rejects them outright rather than dropping them quietly. */}
-            <div id={`user-${userId}-locations`} className="text-sm text-gray-700 space-y-0.5">
+            <div id={`user-${userId}-locations`} className="text-sm text-gray-700 space-y-title">
               {user?.work_arrangement === 'remote' && (user?.locations?.length ?? 0) === 0 ? (
                 <div>{tProfile('clientSettings.users.remote', { defaultValue: 'Remote' })}</div>
               ) : (
@@ -409,7 +409,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
               </label>
               
               {/* Current Roles */}
-              <div className="space-y-2 mb-block">
+              <div className="space-y-head mb-block">
                 {userRoles.length > 0 ? (
                   userRoles.map((role) => {
                     // The server refuses to leave a user with no role; don't offer it.
@@ -434,7 +434,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                       </Button>
                     );
                     return (
-                      <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                      <div key={role.role_id} className="flex items-center justify-between bg-gray-50 p-inset rounded">
                         <span className="text-sm">{role.role_name}</span>
                         {isOnlyRole
                           ? <Tooltip content={tProfile('errors.roles.lastRole')}>{removeButton}</Tooltip>
@@ -487,7 +487,7 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
               <button
                 type="button"
                 onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-                className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+                className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-inset rounded-md transition-colors"
               >
                 <span className="text-base font-medium">{tProfile('clientSettings.users.resetPassword', 'Reset user password')}</span>
                 {isAdminPasswordExpanded ? (
@@ -535,13 +535,13 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
         )}
 
         {passwordError && (
-          <div className="text-red-500 text-sm mt-2">
+          <div className="text-red-500 text-sm mt-head">
             {passwordError}
           </div>
         )}
 
         {passwordSuccess && (
-          <div className="text-green-500 text-sm mt-2">
+          <div className="text-green-500 text-sm mt-head">
             {passwordSuccess}
           </div>
         )}

@@ -664,9 +664,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           </div>
         </Card>
       ) : (
-        <PanelGroup direction="horizontal" className="min-h-[600px]">
+        <PanelGroup direction="horizontal" className="min-h-[37.5rem]">
           <Panel defaultSize={60} minSize={30} onResize={() => setTableKey(prev => prev + 1)}>
-            <div className="pr-2">
+            <div className="pr-toolbar">
               <DataTable
                 id="invoice-drafts-table"
                 key={`${tableKey}-${currentPage}-${pageSize}`}
@@ -693,7 +693,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
           </PanelResizeHandle>
 
           <Panel defaultSize={40} minSize={30}>
-            <div className="pl-2">
+            <div className="pl-inset-x">
               <InvoicePreviewPanel
                 key={`draft-${selectedInvoiceId}`}
                 invoiceId={selectedInvoiceId}

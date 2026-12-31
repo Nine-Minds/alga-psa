@@ -470,7 +470,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   }`}
                 >
                   <div className="flex min-w-0 items-start gap-block">
-                    <div className="chip-primary mt-0.5 rounded-md p-2">
+                    <div className="chip-primary mt-title rounded-md p-inset">
                       <Boxes className="h-4 w-4" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -954,7 +954,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-tile">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">{label}</p>
-      <p className="mt-1 truncate tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
+      <p className="mt-title truncate tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
   );
 }

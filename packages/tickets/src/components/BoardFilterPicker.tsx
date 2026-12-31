@@ -75,7 +75,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
 
   const filterStateControl = onFilterStateChange ? (
     <div
-      className="flex items-center gap-0.5 rounded-md bg-gray-100 dark:bg-[rgb(var(--color-border-100))] p-0.5"
+      className="flex items-center gap-toolbar rounded-md bg-gray-100 dark:bg-[rgb(var(--color-border-100))] p-title"
       onMouseDown={(e) => e.preventDefault()}
     >
       {filterStateOptions.map((opt) => (
@@ -87,7 +87,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
             e.stopPropagation();
             onFilterStateChange(opt.value);
           }}
-          className={`flex-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+          className={`flex-1 px-inset-x py-fact text-xs font-medium rounded transition-colors ${
             filterState === opt.value
               ? 'chip-primary shadow-sm'
               : 'text-gray-500 hover:text-[rgb(var(--color-primary-600))]'
@@ -120,7 +120,7 @@ export const BoardFilterPicker: React.FC<BoardFilterPickerProps & AutomationProp
   const treeOptions = useMemo((): TreeSelectOption<BoardType>[] => {
     const boardOptions: TreeSelectOption<BoardType>[] = visibleBoards.map((board): TreeSelectOption<BoardType> => ({
       label: board.is_inactive ? (
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-toolbar">
           {board.board_name}
           <Badge className="bg-gray-500/15 text-gray-600 dark:text-gray-400 border-transparent">
             {t('boardPicker.inactiveBadge', 'Inactive')}

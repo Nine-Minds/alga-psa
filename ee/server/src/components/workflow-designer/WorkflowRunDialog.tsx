@@ -538,13 +538,13 @@ const CollapsibleSection: React.FC<{
     <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
       <button
         type="button"
-        className="flex items-center justify-between w-full px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))] transition-colors"
+        className="flex items-center justify-between w-full px-inset-x py-list-row text-sm font-medium text-gray-700 hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))] transition-colors"
         onClick={() => setIsOpen((prev) => !prev)}
       >
         <span>{title}</span>
         <ChevronRight className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
       </button>
-      {isOpen && <div className="px-3 pb-block space-y-block">{children}</div>}
+      {isOpen && <div className="px-inset-x pb-block space-y-block">{children}</div>}
     </div>
   );
 };
@@ -1604,7 +1604,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                 </div>
               ))}
               {hasAdditionalProperties && (
-                <div className="rounded border border-gray-100 bg-gray-50 p-2 space-y-2">
+                <div className="rounded border border-gray-100 bg-gray-50 p-inset space-y-head">
                   <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
@@ -1649,7 +1649,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                     </div>
                   )}
                   {dynamicEntries.map(([entryKey, entryValue]) => (
-                    <div key={`${fieldPath}.dynamic.${entryKey}`} className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-2 space-y-2">
+                    <div key={`${fieldPath}.dynamic.${entryKey}`} className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head">
                       <div className="flex items-center justify-between gap-toolbar">
                         <Code boxed className="text-xs break-all">{entryKey}</Code>
                         <Button
@@ -1683,7 +1683,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     if (type === 'array') {
       const items = Array.isArray(value) ? value : [];
       return (
-        <div className="border border-gray-200 rounded p-tile space-y-2">
+        <div className="border border-gray-200 rounded p-tile space-y-head">
           {commonHeader}
           {resolved.description && <div className="text-xs text-gray-500">{resolved.description}</div>}
           {items.map((item, index) => (
@@ -1724,7 +1724,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       : null;
     const descriptionText = dateTriggerHelp ?? resolved.description;
     const description = descriptionText ? (
-      <div id={`run-form-${fieldPath}-help`} className="text-xs text-gray-500 mt-1">{descriptionText}</div>
+      <div id={`run-form-${fieldPath}-help`} className="text-xs text-gray-500 mt-fact">{descriptionText}</div>
     ) : null;
     const fillGap = recordFillGaps[payloadPathKey(path)];
 
@@ -1738,7 +1738,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       // Likewise a ticket narrows status pickers to that ticket's board.
       const scoped = applyDerivedTicketBoardScope(clientScoped.field, clientScoped.rootInputMapping, selectedTicketId);
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           <WorkflowActionInputFixedPicker
             field={scoped.field}
@@ -1777,7 +1777,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
         label: String(entry)
       }));
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           <CustomSelect
             id={`run-form-${fieldPath}`}
@@ -1798,7 +1798,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
     if (type === 'boolean') {
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           <div className="flex items-center gap-toolbar">
             <Switch
@@ -1835,7 +1835,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
       };
 
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {commonHeader}
           {dateFormat === 'date-time' ? (
             <DateTimePicker
@@ -1868,7 +1868,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
     // a test run; offer one instead of asking people to make one up.
     const isSyntheticId = !isNumeric && resolveConcreteFieldSchema(schema, rootSchema).format === 'uuid';
     return (
-      <div className="space-y-1">
+      <div className="space-y-fact">
         {commonHeader}
         <div className="flex items-center gap-toolbar">
           {isNumeric ? (
@@ -2020,7 +2020,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
 
         <div className="space-y-field">
           {!publishedVersion && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-950 shadow-sm space-y-2">
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-950 shadow-sm space-y-head">
               <div className="font-semibold">
                 {t('runDialog.noPublishedVersion.title', { defaultValue: 'No published version' })}
               </div>
@@ -2204,7 +2204,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
             )}
 
             {schemaWarning && (
-              <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-xs text-amber-950 shadow-sm space-y-2">
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-tile text-xs text-amber-950 shadow-sm space-y-head">
                 <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <span>{schemaWarning}</span>
                   {eventSchema && schemaSource !== 'event' && (
@@ -2233,7 +2233,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   </div>
                 )}
                 {schemaDiffSummary && (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <Button
                       id="run-dialog-toggle-schema-diff"
                       variant="ghost"
@@ -2245,17 +2245,17 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                         : t('runDialog.schema.viewSchemaDiff', { defaultValue: 'View schema diff' })}
                     </Button>
                     {showSchemaDiff && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-gray-600">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar text-[11px] text-gray-600">
                         <div>
                           <div className="font-semibold text-gray-700">{t('runDialog.schema.onlyInEvent', { defaultValue: 'Only in event schema' })}</div>
                           <div>{schemaDiffSummary.onlyInEvent.length ? schemaDiffSummary.onlyInEvent.join(', ') : emptyValueLabel}</div>
-                          <div className="mt-2 font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInEvent', { defaultValue: 'Required only in event' })}</div>
+                          <div className="mt-head font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInEvent', { defaultValue: 'Required only in event' })}</div>
                           <div>{schemaDiffSummary.requiredOnlyInEvent.length ? schemaDiffSummary.requiredOnlyInEvent.join(', ') : emptyValueLabel}</div>
                         </div>
                         <div>
                           <div className="font-semibold text-gray-700">{t('runDialog.schema.onlyInWorkflow', { defaultValue: 'Only in workflow schema' })}</div>
                           <div>{schemaDiffSummary.onlyInPayload.length ? schemaDiffSummary.onlyInPayload.join(', ') : emptyValueLabel}</div>
-                          <div className="mt-2 font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInWorkflow', { defaultValue: 'Required only in workflow' })}</div>
+                          <div className="mt-head font-semibold text-gray-700">{t('runDialog.schema.requiredOnlyInWorkflow', { defaultValue: 'Required only in workflow' })}</div>
                           <div>{schemaDiffSummary.requiredOnlyInPayload.length ? schemaDiffSummary.requiredOnlyInPayload.join(', ') : emptyValueLabel}</div>
                         </div>
                         {schemaDiffSummary.typeMismatches.length > 0 && (
@@ -2306,7 +2306,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {concurrencyLimit && (
-            <div className="rounded border border-blue-500/30 bg-blue-500/10 p-2 text-xs text-blue-600">
+            <div className="rounded border border-blue-500/30 bg-blue-500/10 p-inset text-xs text-blue-600">
               {t('runDialog.concurrencyLimit', {
                 defaultValue: 'Concurrency limit: {{count}} run(s) at a time.',
                 count: concurrencyLimit,
@@ -2315,7 +2315,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           )}
 
           {isSystem && (
-            <div className="rounded border border-orange-200 bg-orange-50 p-2 text-xs text-orange-700 space-y-head">
+            <div className="rounded border border-orange-200 bg-orange-50 p-inset text-xs text-orange-700 space-y-head">
               <div>{t('runDialog.systemWorkflowWarning', {
                 defaultValue: 'This is a system workflow. Running it may affect core automation.',
               })}</div>
@@ -2479,7 +2479,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           ))}
 
           {submitAttempted && displayedSchemaErrors.length > 0 && (
-            <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive space-y-fact">
+            <div className="rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive space-y-fact">
               <div className="font-semibold">
                 {t('runDialog.validation.summaryTitle', {
                   defaultValue: 'Some fields need attention before this run can start',
@@ -2534,7 +2534,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
           ) : (
             <div className="space-y-block">
               {activeSchema && recordFillHints.length > 0 && (
-                <div id="run-dialog-record-fill-hint" className="space-y-0.5 text-xs text-[rgb(var(--color-text-500))]">
+                <div id="run-dialog-record-fill-hint" className="space-y-title text-xs text-[rgb(var(--color-text-500))]">
                   {recordFillHints.map((hint) => (
                     <p key={hint.key} id={`run-dialog-record-fill-hint-${hint.key}`}>
                       {t('runDialog.form.recordFillHintField', {

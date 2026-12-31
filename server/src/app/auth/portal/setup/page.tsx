@@ -239,7 +239,7 @@ function PortalSetupContent() {
         <Card>
           <CardContent>
             <div className="animate-pulse space-y-block">
-              <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
+              <div className="h-control bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
               <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
             </div>
@@ -304,14 +304,14 @@ function PortalSetupContent() {
               {t('auth.portalSetup.accountInformation', 'Account information')}
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-head text-sm">
               <div>
                 <span className="text-muted-foreground">{t('auth.portalSetup.name', 'Name:')}</span> {contactInfo.full_name}
               </div>
               <div>
                 <span className="text-muted-foreground">{t('auth.portalSetup.email', 'Email:')}</span> {contactInfo.email}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-toolbar">
                 <Building className="h-3 w-3" />
                 <span className="text-muted-foreground">{t('auth.portalSetup.client', 'Client:')}</span> {contactInfo.client_name}
               </div>

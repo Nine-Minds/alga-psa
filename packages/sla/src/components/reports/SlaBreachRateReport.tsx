@@ -56,7 +56,7 @@ function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
         defaultValue: '{{rate}}%',
         rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
       })}
-      <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
+      <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">
         {t('slaBreach.ofTickets', {
           defaultValue: '({{breached}} of {{total}})',
           breached: outcome.breached,
@@ -130,13 +130,13 @@ function BreachDrill({
           <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.ticket', { defaultValue: 'Ticket' })}
           </th>
-          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.client', { defaultValue: 'Client' })}
           </th>
-          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.priority', { defaultValue: 'Priority' })}
           </th>
-          <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
+          <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-500))]">
             {t('slaBreach.detail.breached', { defaultValue: 'Breached' })}
           </th>
         </tr>
@@ -152,11 +152,11 @@ function BreachDrill({
               >
                 {row.ticketNumber || row.ticketId}
               </Link>
-              {row.title ? <span className="ml-2 text-[rgb(var(--color-text-600))]">{row.title}</span> : null}
+              {row.title ? <span className="ml-toolbar text-[rgb(var(--color-text-600))]">{row.title}</span> : null}
             </td>
-            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{row.clientName ?? ''}</td>
-            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{row.priorityName ?? ''}</td>
-            <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+            <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">{row.clientName ?? ''}</td>
+            <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">{row.priorityName ?? ''}</td>
+            <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
               {[
                 row.responseBreached ? t('slaBreach.columns.response', { defaultValue: 'Response' }) : null,
                 row.resolutionBreached ? t('slaBreach.columns.resolution', { defaultValue: 'Resolution' }) : null,
@@ -330,13 +330,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                 <th className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
                   {csvLabels.dimension}
                 </th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {csvLabels.tickets}
                 </th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {t('slaBreach.columns.responseBreachRate', { defaultValue: 'Response breach rate' })}
                 </th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
                   {t('slaBreach.columns.resolutionBreachRate', { defaultValue: 'Resolution breach rate' })}
                 </th>
               </tr>
@@ -366,13 +366,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
                           </span>
                         </button>
                       </td>
-                      <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                      <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                         {row.ticketCount}
                       </td>
-                      <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-cell-x py-list-row text-right text-[rgb(var(--color-text-700))]">
                         <RateCell outcome={row.response} t={t} />
                       </td>
-                      <td className="px-3 py-list-row text-right text-[rgb(var(--color-text-700))]">
+                      <td className="px-cell-x py-list-row text-right text-[rgb(var(--color-text-700))]">
                         <RateCell outcome={row.resolution} t={t} />
                       </td>
                     </tr>
@@ -388,13 +388,13 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
               })}
               <tr className="bg-[rgb(var(--color-border-100))]">
                 <td className="px-tile-x py-list-row font-semibold text-[rgb(var(--color-text-900))]">{csvLabels.totalsRow}</td>
-                <td className="px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+                <td className="px-cell-x py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
                   {report.totals.ticketCount}
                 </td>
-                <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
+                <td className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
                   <RateCell outcome={report.totals.response} t={t} />
                 </td>
-                <td className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
+                <td className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-900))]">
                   <RateCell outcome={report.totals.resolution} t={t} />
                 </td>
               </tr>

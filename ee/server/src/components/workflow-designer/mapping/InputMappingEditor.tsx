@@ -659,7 +659,7 @@ export const MappingFieldEditor: React.FC<{
 
   return (
     <WorkflowPickableFieldsContext.Provider value={pickableFields}>
-    <Card className="p-tile space-y-2">
+    <Card className="p-tile space-y-head">
       <div className="flex items-start justify-between gap-toolbar">
         <button
           onClick={() => setExpanded(!expanded)}
@@ -667,7 +667,7 @@ export const MappingFieldEditor: React.FC<{
           disabled={disabled}
         >
           <div className="flex min-w-0 items-start gap-toolbar">
-            {expanded ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
+            {expanded ? <ChevronDown className="mt-title h-4 w-4 shrink-0" /> : <ChevronRight className="mt-title h-4 w-4 shrink-0" />}
             <WorkflowActionInputFieldInfo
               field={field}
               isMissingRequired={isMissingRequired}
@@ -679,7 +679,7 @@ export const MappingFieldEditor: React.FC<{
           <button
             id={`${idPrefix}-ask-ai`}
             type="button"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
+            className="inline-flex shrink-0 items-center gap-toolbar rounded-md px-fact py-fact text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
             title={t('inputMappingEditor.askAi.shortcutHint', { defaultValue: 'Open Quick ask for transform guidance' })}
             aria-label={t('inputMappingEditor.askAi.ariaLabel', { defaultValue: 'Ask AI for transform help' })}
             onClick={openQuickAsk}
@@ -692,7 +692,7 @@ export const MappingFieldEditor: React.FC<{
       </div>
 
       {expanded && (
-        <div className="space-y-field pl-2">
+        <div className="space-y-field pl-inset-x">
           {effectiveValueType !== 'legacy' && (
             <WorkflowValueSourceChooser
               idPrefix={idPrefix}
@@ -716,7 +716,7 @@ export const MappingFieldEditor: React.FC<{
             </p>
           )}
           {effectiveValueType === 'reference' && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="flex items-center justify-between gap-toolbar">
                 <Button
                   id={`${idPrefix}-browse-sources-toggle`}
@@ -786,9 +786,9 @@ export const MappingFieldEditor: React.FC<{
           )}
 
           {effectiveValueType === 'legacy' && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 p-tile space-y-2">
+            <div className="rounded-md border border-amber-200 bg-amber-50 p-tile space-y-head">
               <div className="flex items-start gap-toolbar text-sm text-amber-900">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <AlertTriangle className="mt-title h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-medium">
                     {t('inputMappingEditor.legacy.title', { defaultValue: 'Legacy mapping no longer supported here' })}
@@ -946,7 +946,7 @@ const StructuredLiteralGroup: React.FC<{
 
   return (
     <div className="rounded-md border border-gray-200">
-      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 p-inset">
         <button
           id={`${id}-toggle`}
           type="button"
@@ -1148,7 +1148,7 @@ const FixedValueEditorShell: React.FC<{
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="space-y-head">
         {inlineEditor}
         <div className="flex justify-end">
           <Button
@@ -1582,7 +1582,7 @@ const LiteralValueEditor: React.FC<{
           disabled={disabled}
         />
         {jsonError && (
-          <div className="flex items-center gap-1 text-xs text-destructive">
+          <div className="flex items-center gap-toolbar text-xs text-destructive">
             <AlertTriangle className="w-3 h-3" />
             {jsonError}
           </div>
@@ -1624,7 +1624,7 @@ const LiteralValueEditor: React.FC<{
                 <div
                   key={child.name}
                   id={`${idPrefix}-literal-object-choice-${child.name}`}
-                  className="space-y-2 rounded-md border border-dashed border-destructive/40 px-3 py-2"
+                  className="space-y-head rounded-md border border-dashed border-destructive/40 p-inset"
                 >
                   <WorkflowActionInputFieldInfo field={child} isMissingRequired compact />
                   <ExplicitChoiceOptions
@@ -1641,7 +1641,7 @@ const LiteralValueEditor: React.FC<{
                 <div
                   key={child.name}
                   id={`${idPrefix}-literal-object-unset-${child.name}`}
-                  className="flex items-start justify-between gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-200))] px-3 py-2"
+                  className="flex items-start justify-between gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-inset"
                 >
                   <div className="min-w-0 flex-1">
                     <WorkflowActionInputFieldInfo field={child} compact />
@@ -1668,7 +1668,7 @@ const LiteralValueEditor: React.FC<{
               );
             }
             return (
-              <div key={child.name} className="space-y-1">
+              <div key={child.name} className="space-y-fact">
                 <MappingFieldEditor
                   field={child}
                   fieldPath={`${field.name}.${child.name}`}
@@ -1740,7 +1740,7 @@ const LiteralValueEditor: React.FC<{
                 index: rowIndex + 1,
               })}
               actions={
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Button
                     id={`${idPrefix}-literal-row-reset-${rowIndex}`}
                     variant="ghost"
@@ -1811,7 +1811,7 @@ const LiteralValueEditor: React.FC<{
     const renderStructuredPrimitiveArrayEditor = () => {
       const itemType = fieldConstraints?.itemType ?? 'string';
       return (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <TextArea
             id={`${idPrefix}-literal-list`}
             value={listText}
@@ -1839,7 +1839,7 @@ const LiteralValueEditor: React.FC<{
             })}
           </p>
           {listError && (
-            <div className="flex items-center gap-1 text-xs text-destructive">
+            <div className="flex items-center gap-toolbar text-xs text-destructive">
               <AlertTriangle className="w-3 h-3" />
               {listError}
             </div>
@@ -1876,7 +1876,7 @@ const LiteralValueEditor: React.FC<{
                 index: rowIndex + 1,
               })}
               actions={
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Button
                     id={`${idPrefix}-literal-dynamic-row-reset-${rowIndex}`}
                     variant="ghost"
@@ -2217,8 +2217,8 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
           : undefined
       }
     >
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-x-block gap-y-1 text-xs text-gray-500">
+      <div className="flex flex-col gap-head">
+        <div className="flex flex-wrap items-center gap-x-block gap-y-fact text-xs text-gray-500">
           <div>
             {t('inputMappingEditor.summary.filledCount', {
               defaultValue: '{{filled}} of {{total}} fields filled',
@@ -2228,7 +2228,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
           </div>
           {missingRequiredCount > 0 && (
             <div
-              className="text-xs text-destructive flex items-center gap-1"
+              className="text-xs text-destructive flex items-center gap-toolbar"
               title={t('inputMappingEditor.summary.missingTitle', { defaultValue: 'Required fields are missing values' })}
             >
               <AlertTriangle className="w-3 h-3" />
@@ -2239,7 +2239,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
             </div>
           )}
         </div>
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-fact">
           {applicableSuggestions.length > 0 && (
             <Button
               id={`auto-map-${stepId}`}
@@ -2274,7 +2274,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
       </div>
 
       <div
-        className="space-y-2"
+        className="space-y-head"
         role="group"
         aria-label={t('inputMappingEditor.aria.fieldList', { defaultValue: 'Action input fields list' })}
       >
@@ -2347,7 +2347,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                 />
                 <button
                   onClick={() => handleRemoveMapping(field.name)}
-                  className={`absolute -right-2 -top-2 p-1 bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-full shadow-sm transition-opacity hover:bg-destructive/10 hover:border-destructive/30 ${
+                  className={`absolute -right-2 -top-2 p-fact bg-white dark:bg-[rgb(var(--color-card))] border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-full shadow-sm transition-opacity hover:bg-destructive/10 hover:border-destructive/30 ${
                     isFocused ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                   }`}
                   title={t('inputMappingEditor.removeMapping', { defaultValue: 'Remove mapping (Delete/Backspace)' })}
@@ -2369,7 +2369,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               aria-selected={fieldProps['aria-selected']}
               onFocus={fieldProps.onFocus}
               onKeyDown={fieldProps.onKeyDown}
-              className={`rounded px-2.5 py-2 transition-all ${
+              className={`rounded p-inset transition-all ${
                 suggestion ? 'bg-primary-50 border border-primary-100' : ''
               } hover:bg-gray-50 ${isFocused ? 'ring-2 ring-primary-500 ring-offset-1' : ''}`}
             >
@@ -2389,7 +2389,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     />
                   ) : null}
                   {suggestion && (
-                    <span className="flex min-w-0 items-center gap-1 text-xs text-primary-600">
+                    <span className="flex min-w-0 items-center gap-toolbar text-xs text-primary-600">
                       <Sparkles className="w-3 h-3" />
                       <span className="truncate">← {suggestion.sourcePath}</span>
                       {suggestion.confidence === 'partial' && (
@@ -2414,7 +2414,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex shrink-0 items-center gap-toolbar">
                   {suggestion && (
                     <Button
                       id={`apply-suggestion-${stepId}-${field.name}`}
@@ -2438,7 +2438,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     <button
                       id={`mapping-${stepId}-${field.name}-ask-ai`}
                       type="button"
-                      className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
+                      className="inline-flex items-center gap-toolbar rounded-md px-fact py-fact text-xs font-medium text-[rgb(var(--color-primary-700))] transition-colors hover:text-[rgb(var(--color-primary-900))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:ring-offset-2 dark:text-[rgb(var(--color-primary-300))] dark:hover:text-[rgb(var(--color-primary-200))]"
                       title={t('inputMappingEditor.askAi.shortcutHint', {
                         defaultValue: 'Open Quick ask for transform guidance'
                       })}

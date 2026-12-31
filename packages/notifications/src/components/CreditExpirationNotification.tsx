@@ -75,7 +75,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
         <div className="flex justify-between items-center">
           <div className="flex items-center">
             {getUrgencyIcon()}
-            <CardTitle className="ml-2 text-lg">{t('credits.expiringTitle', { defaultValue: 'Credits expiring soon' })}</CardTitle>
+            <CardTitle className="ml-toolbar text-lg">{t('credits.expiringTitle', { defaultValue: 'Credits expiring soon' })}</CardTitle>
           </div>
           {onDismiss && (
             <Button 
@@ -97,7 +97,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex justify-between text-sm">
             <span className="font-medium">{t('credits.totalAmount', { defaultValue: 'Total amount:' })}</span>
             <span className="font-bold">{formatCurrency(totalAmount)}</span>

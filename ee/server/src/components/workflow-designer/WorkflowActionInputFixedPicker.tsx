@@ -1238,9 +1238,9 @@ export const WorkflowActionInputFixedMultiPicker: React.FC<{
       ?? field.picker?.fixedValueHint?.trim()
       ?? t('actionInputFixedPicker.addValue', { defaultValue: 'Add a value' });
     return (
-      <div className="space-y-2" id={`${idPrefix}-literal-multi-picker`}>
+      <div className="space-y-head" id={`${idPrefix}-literal-multi-picker`}>
         {values.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-toolbar">
             {values.map((value) => (
               <Badge variant="default-muted"
                 key={value}
@@ -1446,7 +1446,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
     !hasDedicatedPicker;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       {shouldRenderFallback ? (
         <SearchableSelect
           id={`${idPrefix}-literal-picker`}
@@ -1480,7 +1480,7 @@ export const WorkflowActionInputFixedPicker: React.FC<{
         })
       )}
       {clientScope && !isLoading && !disabledExplanation && !loadError && (
-        <div id={`${idPrefix}-client-scope`} className="flex flex-wrap items-center gap-1.5 text-[11px] text-[rgb(var(--color-text-500))]">
+        <div id={`${idPrefix}-client-scope`} className="flex flex-wrap items-center gap-toolbar text-[11px] text-[rgb(var(--color-text-500))]">
           <Badge variant="default-muted">
             {showAllClients
               ? t('actionInputFixedPicker.clientScope.showingAll', { defaultValue: 'Showing every client' })

@@ -242,7 +242,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+                <div className="grid grid-cols-2 gap-x-field gap-y-title p-tile">
                   {EXPORT_FIELDS.map((field) => (
                     <Checkbox
                       key={field.key}
@@ -270,7 +270,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
         {/* Step 2: Exporting */}
         {step === 'exporting' && (
           <div className="text-center py-empty">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mx-auto mb-block" />
+            <div className="animate-spin rounded-full h-control-lg w-control-lg border-b-2 border-primary-500 mx-auto mb-block" />
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">{t('export.exporting', 'Exporting tickets...')}</p>
           </div>
         )}
@@ -278,7 +278,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
         {/* Step 3: Complete */}
         {step === 'complete' && (
           <div className="text-center py-empty">
-            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-head">
+            <div className="mx-auto flex items-center justify-center h-control-lg w-control-lg rounded-full bg-green-100 mb-head">
               <Check className="h-6 w-6 text-green-600" />
             </div>
             <h3 className="text-lg font-medium mb-title">{t('export.completeTitle', 'Export complete')}</h3>

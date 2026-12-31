@@ -79,7 +79,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
     return (
       <li
         key={view.view_id}
-        className="group flex items-center gap-1 rounded-md pr-1 hover:bg-[rgb(var(--color-border-100))] focus-within:bg-[rgb(var(--color-border-100))]"
+        className="group flex items-center gap-toolbar rounded-md pr-fact hover:bg-[rgb(var(--color-border-100))] focus-within:bg-[rgb(var(--color-border-100))]"
         data-automation-id={`${id}-${section}-row`}
         data-view-id={view.view_id}
       >
@@ -94,14 +94,14 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         >
           <Check className={`h-4 w-4 shrink-0 ${activeView?.view_id === view.view_id ? '' : 'opacity-0'}`} aria-hidden />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-toolbar">
               <span className="truncate">{view.name}</span>
               {section === 'shared' && view.isOwner && (
                 <Share2 className={`h-3.5 w-3.5 shrink-0 ${MENU_MUTED}`} aria-label={t('listViews.labels.sharedByYou', 'Shared by you')} />
               )}
             </span>
             {under && (
-              <span className={`flex items-center gap-1 text-xs ${MENU_MUTED}`}>
+              <span className={`flex items-center gap-toolbar text-xs ${MENU_MUTED}`}>
                 {isStart && <Star className="h-3 w-3 shrink-0 fill-current text-[rgb(var(--color-primary-500))]" aria-hidden />}
                 <span className="truncate">{under}</span>
               </span>
@@ -145,7 +145,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         <div className={`sticky top-0 z-10 ${MENU_SURFACE}`}>
           <ListViewMenuHeading>{title}</ListViewMenuHeading>
           {all.length > SEARCH_THRESHOLD && (
-            <div className="px-2 pb-1">
+            <div className="px-inset-x pb-fact">
               <Input
                 id={`${id}-${section}-search-input`}
                 value={queries[section]}
@@ -157,11 +157,11 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
           )}
         </div>
         {visible.length === 0 ? (
-          <p className={`px-3 pb-1 text-sm ${MENU_MUTED}`}>
+          <p className={`px-inset-x pb-fact text-sm ${MENU_MUTED}`}>
             {all.length === 0 ? emptyLabel : t('listViews.noMatches', 'No matching views')}
           </p>
         ) : (
-          <ul className="px-1">{visible.map((view) => renderView(view, section))}</ul>
+          <ul className="px-fact">{visible.map((view) => renderView(view, section))}</ul>
         )}
       </div>
     );
@@ -169,7 +169,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
 
   const manage = defaults?.manage;
   const defaultView = (
-    <div className="px-1 pt-1">
+    <div className="px-fact pt-fact">
       <Button
         id={`${id}-apply-default-view-button`}
         type="button"
@@ -191,7 +191,7 @@ export function ListViewMenuViews<F>({ id, controller, defaults, closeAnd, onMan
         </span>
       </Button>
       {manage && (
-        <div className="pl-6">
+        <div className="pl-indent">
           <Button id={`${id}-save-default`} type="button" variant="ghost" size="sm" className={MENU_ROW_BUTTON} disabled={manage.isSaving} onClick={manage.onSave}>
             <Save className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {manage.scope === 'board'

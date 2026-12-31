@@ -213,7 +213,7 @@ export default function ExtensionDetails() {
           )}
         >
           {loading && (
-            <div className="flex justify-center items-center py-12">
+            <div className="flex justify-center items-center py-empty">
               <LoadingIndicator layout="stacked" text={t('details.loading')} spinnerProps={{ size: 'md' }} />
             </div>
           )}
@@ -234,7 +234,7 @@ export default function ExtensionDetails() {
                   <SettingsFact label={t('details.runtimeDomain')}>
                     {installInfo?.domain || '—'}
                     {installInfo?.status?.state ? (
-                      <span className="ml-2 text-muted-foreground">{String(installInfo.status.state)}</span>
+                      <span className="ml-toolbar text-muted-foreground">{String(installInfo.status.state)}</span>
                     ) : null}
                   </SettingsFact>
                   <SettingsFact label={t('details.description')}>{extension.description}</SettingsFact>

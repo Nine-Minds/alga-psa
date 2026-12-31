@@ -177,36 +177,36 @@ export function VendorPriceList({
           <table className="w-full text-sm" id="vendor-price-list-table">
             <thead>
               <tr className="text-left text-gray-500 border-b">
-                <th className="py-list-row pr-2 font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
-                <th className="py-list-row px-2 font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
-                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
-                <th className="py-list-row px-2 font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
-                <th className="py-list-row px-2" />
-                <th className="py-list-row pl-2" />
+                <th className="py-list-row pr-cell-x font-medium">{t('vendorPriceList.columns.product', 'Product')}</th>
+                <th className="py-list-row px-cell-x font-medium">{t('vendorPriceList.columns.vendorSku', 'Vendor SKU')}</th>
+                <th className="py-list-row px-cell-x font-medium text-right">{t('vendorPriceList.columns.cost', 'Cost')}</th>
+                <th className="py-list-row px-cell-x font-medium text-right">{t('vendorPriceList.columns.leadTime', 'Lead time')}</th>
+                <th className="py-list-row px-cell-x" />
+                <th className="py-list-row pl-cell-x" />
               </tr>
             </thead>
             <tbody>
               {offers.map((o) => (
                 <tr key={o.service_id} className="border-b last:border-0">
-                  <td className="py-list-row pr-2">
+                  <td className="py-list-row pr-cell-x">
                     <span className="font-medium">{o.service_name || o.service_id}</span>
-                    {o.sku && <span className="ml-2 text-xs text-gray-500">{o.sku}</span>}
+                    {o.sku && <span className="ml-toolbar text-xs text-gray-500">{o.sku}</span>}
                   </td>
-                  <td className="py-list-row px-2 font-identifier text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
-                  <td className="py-list-row px-2 text-right tabular-nums">
+                  <td className="py-list-row px-cell-x font-identifier text-xs">{o.vendor_sku || t('common.emptyValue', '—')}</td>
+                  <td className="py-list-row px-cell-x text-right tabular-nums">
                     {o.unit_cost != null ? money(Number(o.unit_cost), o.cost_currency ?? defaultCurrencyCode) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-list-row px-2 text-right tabular-nums">
+                  <td className="py-list-row px-cell-x text-right tabular-nums">
                     {o.lead_time_days != null ? t('vendorPriceList.leadTimeDays', '{{days}}d', { days: o.lead_time_days }) : t('common.emptyValue', '—')}
                   </td>
-                  <td className="py-list-row px-2">
+                  <td className="py-list-row px-cell-x">
                     {o.is_preferred && (
                       <Badge variant="success" size="sm">
                         {t('vendorPriceList.preferred', 'Preferred')}
                       </Badge>
                     )}
                   </td>
-                  <td className="py-list-row pl-2 text-right whitespace-nowrap space-x-toolbar">
+                  <td className="py-list-row pl-cell-x text-right whitespace-nowrap space-x-toolbar">
                     <Button
                       id={`vendor-offer-edit-${o.service_id}`}
                       variant="ghost"

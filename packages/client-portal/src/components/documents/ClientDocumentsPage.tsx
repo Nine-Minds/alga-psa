@@ -96,7 +96,7 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 cursor-pointer rounded transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer rounded transition-colors ${
           isSelected
             ? 'bg-primary/10 text-primary'
             : 'hover:bg-muted'
@@ -110,7 +110,7 @@ function FolderTreeNode({ node, selectedPath, onSelect, level = 0 }: FolderTreeN
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-muted rounded"
+            className="p-title hover:bg-muted rounded"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
@@ -157,10 +157,10 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
             Under 18rem of card width the actions take their own line (~126px of
             name instead); wider cards keep the original single row. */}
         <div className="@container flex items-start gap-block">
-          <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-inset bg-muted rounded-lg">
             {getDocumentIcon(document.mime_type)}
           </div>
-          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
+          <div className="flex flex-1 min-w-0 flex-col gap-fact @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
             <div className="flex-1 min-w-0">
               <button type="button" id={`client-docs-title-view-${document.document_id}`} className="block w-full text-sm font-medium truncate text-left" title={document.document_name} onClick={() => onView(document)}>{document.document_name}</button>
               <div className="flex flex-wrap items-center gap-toolbar mt-help text-xs text-muted-foreground">
@@ -169,7 +169,7 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
                 <span>{formatDate(document.entered_at)}</span>
               </div>
             </div>
-            <div className="flex flex-shrink-0 items-center justify-end gap-1">
+            <div className="flex flex-shrink-0 items-center justify-end gap-toolbar">
               <Button
                 id={`client-docs-view-document-${document.document_id}`}
                 variant="ghost" size="icon" onClick={() => onView(document)} aria-label={labels.view}
@@ -386,7 +386,7 @@ export default function ClientDocumentsPage() {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-label">
+                    <div className="flex items-center justify-between px-inset-x py-fact mb-label">
                       <span className="text-sm font-medium">{t('folders.title', 'Folders')}</span>
                       <CollapseToggleButton
                         id="client-docs-collapse-sidebar"
@@ -398,7 +398,7 @@ export default function ClientDocumentsPage() {
                       />
                     </div>
                     <div
-                      className={`py-1.5 px-2 cursor-pointer rounded transition-colors ${
+                      className={`py-list-row px-inset-x cursor-pointer rounded transition-colors ${
                         selectedFolder === null
                           ? 'bg-primary/10 text-primary'
                           : 'hover:bg-muted'

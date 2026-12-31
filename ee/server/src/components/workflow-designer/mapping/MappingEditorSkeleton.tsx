@@ -38,7 +38,7 @@ const SkeletonField: React.FC = () => (
       </div>
       <SkeletonLine width="80px" height="28px" className="rounded-md" />
     </div>
-    <div className="pl-6 space-y-2">
+    <div className="pl-indent space-y-head">
       <SkeletonLine width="60%" height="12px" />
       <SkeletonLine width="100%" height="64px" className="rounded-md" />
     </div>
@@ -49,12 +49,12 @@ const SkeletonField: React.FC = () => (
  * Skeleton for the source data tree
  */
 const SkeletonTree: React.FC = () => (
-  <div className="space-y-2 p-2">
+  <div className="space-y-head p-inset">
     {/* Search bar */}
     <SkeletonLine width="100%" height="32px" className="rounded-md" />
 
     {/* Section header */}
-    <div className="flex items-center gap-toolbar py-2 px-3 bg-[rgb(var(--color-border-50))] rounded-lg">
+    <div className="flex items-center gap-toolbar py-list-row px-inset-x bg-[rgb(var(--color-border-50))] rounded-lg">
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="80px" height="14px" />
@@ -63,9 +63,9 @@ const SkeletonTree: React.FC = () => (
     </div>
 
     {/* Tree items */}
-    <div className="space-y-fact pl-4">
+    <div className="space-y-fact pl-indent">
       {[1, 2, 3, 4, 5].map(i => (
-        <div key={i} className="flex items-center gap-toolbar py-1 px-2">
+        <div key={i} className="flex items-center gap-toolbar py-fact px-inset-x">
           <SkeletonLine width="16px" height="16px" />
           <SkeletonLine width="14px" height="14px" />
           <SkeletonLine width={`${60 + Math.random() * 40}%`} height="14px" />
@@ -74,7 +74,7 @@ const SkeletonTree: React.FC = () => (
     </div>
 
     {/* Another section */}
-    <div className="flex items-center gap-toolbar py-2 px-3 bg-[rgb(var(--color-border-50))] rounded-lg">
+    <div className="flex items-center gap-toolbar py-list-row px-inset-x bg-[rgb(var(--color-border-50))] rounded-lg">
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="16px" height="16px" />
       <SkeletonLine width="100px" height="14px" />
@@ -148,9 +148,9 @@ export const MappingEditorSkeleton: React.FC<MappingEditorSkeletonProps> = ({
               <SkeletonLine width="16px" height="16px" />
               <SkeletonLine width="140px" height="12px" />
             </div>
-            <div className="space-y-fact pl-5">
+            <div className="space-y-fact pl-indent">
               {[1, 2].map(i => (
-                <div key={i} className="flex items-center justify-between py-1.5 px-2">
+                <div key={i} className="flex items-center justify-between py-list-row px-inset-x">
                   <div className="flex items-center gap-toolbar">
                     <SkeletonLine width={`${80 + Math.random() * 40}px`} height="14px" />
                     <SkeletonLine width="40px" height="16px" className="rounded-full" />
@@ -191,7 +191,7 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
 
   return (
     <div className="flex flex-col items-center justify-center p-empty text-center">
-      <div className="w-12 h-12 rounded-full bg-destructive/15 flex items-center justify-center mb-head">
+      <div className="w-control-lg h-control-lg rounded-full bg-destructive/15 flex items-center justify-center mb-head">
         <svg
           className="w-6 h-6 text-destructive"
           fill="none"
@@ -216,10 +216,10 @@ export const MappingEditorError: React.FC<MappingEditorErrorProps> = ({
       </p>
 
       {canRetry && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <button
             onClick={onRetry}
-            className="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
+            className="px-tile-x py-list-row bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition-colors"
           >
             {retryCount > 0
               ? t('mappingEditor.error.retryWithCount', {

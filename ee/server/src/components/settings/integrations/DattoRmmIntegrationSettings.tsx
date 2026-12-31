@@ -607,7 +607,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           </div>
           {/* Device sync skips both; say so instead of letting the row look normal. */}
           {(siteFlags(m).missing || siteFlags(m).onDemand) && (
-            <div className="mt-1 flex flex-wrap gap-1">
+            <div className="mt-fact flex flex-wrap gap-toolbar">
               {siteFlags(m).missing && (
                 <Badge variant="warning" size="sm">
                   {t('integrations.rmm.datto.mappings.missingBadge', { defaultValue: 'Not in Datto' })}
@@ -630,7 +630,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
       keep: 1,
       sortable: false,
       render: (_v, m) => (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <ClientPicker
             id={`datto-rmm-site-client-picker-${m.mapping_id}`}
             searchClients={searchClientsForPicker}
@@ -921,7 +921,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           label={t('integrations.rmm.datto.auth.apiKey', { defaultValue: 'API key' })}
           htmlFor="datto-rmm-api-key"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input
               id="datto-rmm-api-key"
               type={showApiKey ? 'text' : 'password'}
@@ -952,7 +952,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
           label={t('integrations.rmm.datto.auth.apiSecret', { defaultValue: 'API secret' })}
           htmlFor="datto-rmm-api-secret"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input
               id="datto-rmm-api-secret"
               type={showApiSecret ? 'text' : 'password'}
@@ -1022,7 +1022,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
         </SettingsRow>
 
         {loading && (
-          <div className="text-sm text-muted-foreground flex items-center gap-2">
+          <div className="text-sm text-muted-foreground flex items-center gap-toolbar">
             <RefreshCw className="h-4 w-4 animate-spin" />
             {t('integrations.rmm.datto.loadingSettings', { defaultValue: 'Loading Datto RMM settings...' })}
           </div>
@@ -1262,7 +1262,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.url', { defaultValue: 'Webhook URL' })}
                 htmlFor="datto-rmm-webhook-url"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input id="datto-rmm-webhook-url" value={webhookInfo.url} readOnly />
                   <Button
                     id="datto-rmm-copy-webhook-url"
@@ -1279,7 +1279,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.headerName', { defaultValue: 'Custom header name' })}
                 htmlFor="datto-rmm-webhook-header-name"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input id="datto-rmm-webhook-header-name" value={webhookInfo.headerName} readOnly />
                   <Button
                     id="datto-rmm-copy-webhook-header-name"
@@ -1296,7 +1296,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.secret', { defaultValue: 'Header secret' })}
                 htmlFor="datto-rmm-webhook-secret"
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   <Input
                     id="datto-rmm-webhook-secret"
                     type={showWebhookSecret ? 'text' : 'password'}
@@ -1326,7 +1326,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.bodyTemplate', { defaultValue: 'Body template (alert triggered)' })}
                 htmlFor="datto-rmm-webhook-body-template"
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <TextArea id="datto-rmm-webhook-body-template" value={webhookInfo.bodyTemplate} readOnly rows={10} />
                   <Button
                     id="datto-rmm-copy-webhook-body-template"
@@ -1343,7 +1343,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
                 label={t('integrations.rmm.datto.webhook.resolveBodyTemplate', { defaultValue: 'Body template (alert resolved)' })}
                 htmlFor="datto-rmm-webhook-resolve-body-template"
               >
-                <div className="flex items-start gap-2">
+                <div className="flex items-start gap-toolbar">
                   <TextArea id="datto-rmm-webhook-resolve-body-template" value={webhookInfo.resolveBodyTemplate} readOnly rows={10} />
                   <Button
                     id="datto-rmm-copy-webhook-resolve-body-template"

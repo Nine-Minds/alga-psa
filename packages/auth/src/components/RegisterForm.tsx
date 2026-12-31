@@ -219,7 +219,7 @@ export default function RegisterForm() {
               });
             }}
             disabled={isLoading}
-            className={`mt-1 ${
+            className={`mt-fact ${
               hasAttemptedSubmit && (!email.trim() || emailStatus === 'invalid') ? 'border-red-500' : ''
             }`}
             placeholder={t('auth.emailPlaceholder')}
@@ -232,7 +232,7 @@ export default function RegisterForm() {
           )}
         </div>
         <FieldWarnings warnings={fieldWarnings.email ?? []} />
-        <div id="email-status" className="text-sm mt-1">
+        <div id="email-status" className="text-sm mt-fact">
           {emailStatus === 'checking' && (
             <p className="text-gray-500">{t('auth.register.checkingEmail')}</p>
           )}
@@ -259,7 +259,7 @@ export default function RegisterForm() {
               clearErrorIfSubmitted();
             }}
             disabled={isLoading}
-            className={`mt-1  ${
+            className={`mt-label ${
               hasAttemptedSubmit && (!password.trim() || passwordStrength === 'weak') ? 'border-red-500' :
               passwordStrength === 'strong' ? 'border-green-500' :
               passwordStrength === 'medium' ? 'border-yellow-500' :
@@ -282,7 +282,7 @@ export default function RegisterForm() {
             aria-describedby="password-requirements"
           />
           
-        <div id="password-requirements" className="text-sm mt-1">
+        <div id="password-requirements" className="text-sm mt-help">
           <p className="text-gray-500">{t('auth.register.passwordMustContain')}</p>
           <ul className="list-disc list-inside space-y-fact">
             <li className={password.length >= 8 ? 'text-green-500' : 'text-gray-500'}>

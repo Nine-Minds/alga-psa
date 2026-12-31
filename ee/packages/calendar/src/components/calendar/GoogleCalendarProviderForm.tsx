@@ -319,7 +319,7 @@ export function GoogleCalendarProviderForm({
             {!googleConfigReady && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.google.configAlert.title', { defaultValue: 'Google is not configured for this tenant.' })}</div>
                     <div
                       className="text-sm"

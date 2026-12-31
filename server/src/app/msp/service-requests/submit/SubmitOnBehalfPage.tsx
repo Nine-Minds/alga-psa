@@ -252,7 +252,7 @@ function SubmitOnBehalfFlow({
             )}
 
             {formView && clientId && contactId && (
-              <section className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-2">
+              <section className="rounded border p-tile bg-[rgb(var(--color-border-100))] space-y-head">
                 <h2 className="text-base font-semibold">{formView.form.title}</h2>
                 {formView.form.description && (
                   <p className="text-sm text-[rgb(var(--color-text-700))]">{formView.form.description}</p>

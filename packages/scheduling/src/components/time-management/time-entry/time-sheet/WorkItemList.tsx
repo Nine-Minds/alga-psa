@@ -85,12 +85,12 @@ const MetaLines: React.FC<MetaLinesProps> = ({
   return (
     <>
       {clientName && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {clientName}
         </div>
       )}
       {assignedDisplay !== null && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {t('workItemList.meta.assignedTo', {
             defaultValue: 'Assigned to: {{value}}',
             value: assignedDisplay
@@ -98,7 +98,7 @@ const MetaLines: React.FC<MetaLinesProps> = ({
         </div>
       )}
       {dueDate !== undefined && (
-        <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+        <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
           {t('workItemList.meta.dueDate', {
             defaultValue: 'Due date: {{value}}',
             value: dueDate
@@ -144,7 +144,7 @@ export function WorkItemList({
       const isBundledTicket = !!item.master_ticket_id;
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.ticket_number} - {item.title || item.name || t('common.fallbacks.untitled', { defaultValue: 'Untitled' })}
           </div>
           <MetaLines
@@ -155,7 +155,7 @@ export function WorkItemList({
             additionalUserIds={item.additional_user_ids}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-toolbar mt-1">
+          <div className="flex items-center gap-toolbar mt-fact">
             <Badge className="chip-primary border-transparent">
               {t('common.types.ticket', { defaultValue: 'Ticket' })}
             </Badge>
@@ -177,7 +177,7 @@ export function WorkItemList({
     } else if (item.type === 'project_task') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.task_name || item.name || t('common.fallbacks.untitled', { defaultValue: 'Untitled' })}
           </div>
           <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -191,7 +191,7 @@ export function WorkItemList({
             additionalUserIds={item.additional_user_ids}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-toolbar mt-1">
+          <div className="flex items-center gap-toolbar mt-fact">
             <Badge className="chip-secondary border-transparent">
               {t('common.types.projectTask', { defaultValue: 'Project task' })}
             </Badge>
@@ -206,7 +206,7 @@ export function WorkItemList({
     } else if (item.type === 'ad_hoc') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.title || item.name}
           </div>
           {item.scheduled_start && item.scheduled_end && (
@@ -227,7 +227,7 @@ export function WorkItemList({
             assignedToName={item.assigned_to_name}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-toolbar mt-1">
+          <div className="flex items-center gap-toolbar mt-fact">
             <Badge className="bg-[rgb(var(--color-text-500)/0.14)] text-[rgb(var(--color-text-800))] border-transparent">
               {t('common.types.adHocEntry', { defaultValue: 'Ad-hoc entry' })}
             </Badge>
@@ -242,7 +242,7 @@ export function WorkItemList({
     } else if (item.type === 'interaction') {
       return (
         <>
-          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-1">
+          <div className="font-medium text-[rgb(var(--color-text-900))] text-lg mb-fact">
             {item.title || item.name}
           </div>
           <div className="text-sm text-[rgb(var(--color-text-600))]">
@@ -255,7 +255,7 @@ export function WorkItemList({
               : item.client_name}
           </div>
           {item.contact_name && (
-            <div className="text-sm text-[rgb(var(--color-text-600))] mt-1">
+            <div className="text-sm text-[rgb(var(--color-text-600))] mt-fact">
               {t('workItemList.meta.contact', {
                 defaultValue: 'Contact: {{value}}',
                 value: item.contact_name
@@ -266,7 +266,7 @@ export function WorkItemList({
             assignedToName={item.assigned_to_name}
             workItemType={item.type}
           />
-          <div className="flex items-center gap-toolbar mt-1">
+          <div className="flex items-center gap-toolbar mt-fact">
             <Badge className="bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-300 border-transparent">
               {t('common.types.interaction', { defaultValue: 'Interaction' })}
             </Badge>
@@ -283,7 +283,7 @@ export function WorkItemList({
   };
 
   return (
-    <div className="flex-1 min-h-[200px] overflow-auto transition-all duration-300">
+    <div className="flex-1 min-h-48 overflow-auto transition-all duration-300">
       <div className="h-full overflow-y-auto">
         <div className="bg-white rounded-md border border-[rgb(var(--color-border-200))]">
           {pinnedItem || items.length > 0 ? (
@@ -340,7 +340,7 @@ export function WorkItemList({
                     <button
                       onClick={() => onPageChange(currentPage - 1)}
                       disabled={currentPage === 1 || isSearching}
-                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-tile-x py-list-row border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       id="previous-page-btn"
                     >
                       {t('workItemList.pagination.previous', { defaultValue: 'Previous' })}
@@ -356,7 +356,7 @@ export function WorkItemList({
                     <button
                       onClick={() => onPageChange(currentPage + 1)}
                       disabled={!hasMore || isSearching || currentPage >= totalPages}
-                      className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="px-tile-x py-list-row border border-gray-300 rounded-md text-sm font-medium text-[rgb(var(--color-text-700))] bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       id="next-page-btn"
                     >
                       {t('workItemList.pagination.next', { defaultValue: 'Next' })}

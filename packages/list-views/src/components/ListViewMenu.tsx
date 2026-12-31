@@ -113,7 +113,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
           {/* Side by side, each with its own scroll. In a narrow window one under the other, with one scroll. */}
           <div className={`min-h-0 flex-1 overflow-y-auto ${isSplit ? `sm:grid sm:grid-rows-[minmax(0,1fr)] sm:overflow-hidden ${controller ? 'sm:grid-cols-[17rem_minmax(0,1fr)]' : 'sm:grid-cols-[15rem_minmax(0,1fr)]'}` : ''}`}>
             {controller && (
-              <div className={`pb-1 ${isSplit ? 'sm:min-h-0 sm:overflow-y-auto' : ''}`}>
+              <div className={`pb-fact ${isSplit ? 'sm:min-h-0 sm:overflow-y-auto' : ''}`}>
                 <ListViewMenuViews
                   id={id}
                   controller={controller}
@@ -136,9 +136,9 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
             )}
           </div>
           {controller && (
-            <div className={`shrink-0 border-t p-1 ${MENU_LINE}`}>
+            <div className={`shrink-0 border-t p-fact ${MENU_LINE}`}>
               {isChanged && (
-                <p className={`flex items-center gap-2 px-2 py-1 text-xs ${MENU_MUTED}`} data-automation-id={`${id}-changed-note`}>
+                <p className={`flex items-center gap-toolbar px-inset-x py-fact text-xs ${MENU_MUTED}`} data-automation-id={`${id}-changed-note`}>
                   <span className={DOT} aria-hidden />
                   {changedText}
                 </p>
@@ -183,7 +183,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
                 </Button>
               )}
               {currentSearch && (
-                <p className={`px-2 py-1 text-xs ${MENU_MUTED}`} data-automation-id={`${id}-search-not-saved-note`}>
+                <p className={`px-inset-x py-fact text-xs ${MENU_MUTED}`} data-automation-id={`${id}-search-not-saved-note`}>
                   {t('listViews.searchNotSavedNote', 'Views do not keep your search text.')}
                 </p>
               )}

@@ -446,7 +446,7 @@ export function CredentialsScreen({
                           href={item.externalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
+                          className="inline-flex items-center gap-toolbar text-sm text-[rgb(var(--color-primary-600))] hover:underline"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -668,7 +668,7 @@ export function CredentialsScreen({
         className="max-w-lg"
       >
         <DialogContent>
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {historyTarget?.name}
             </p>

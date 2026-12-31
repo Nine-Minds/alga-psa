@@ -463,7 +463,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           >
             {record.full_name}
           </Link>
-          {record.contact_kind === 'shared_mailbox' && <Badge className="ml-2">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</Badge>}
+          {record.contact_kind === 'shared_mailbox' && <Badge className="ml-toolbar">{t('contactsPage.sharedMailbox', { defaultValue: 'Shared mailbox' })}</Badge>}
         </div>
       ),
     },
@@ -543,17 +543,17 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
           </DropdownMenu.Trigger>
           <DropdownMenu.Content
             align="end"
-            className="bg-white rounded-md shadow-lg p-1 border border-gray-200 min-w-[120px] z-50"
+            className="bg-white rounded-md shadow-lg p-fact border border-gray-200 min-w-[120px] z-50"
           >
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
               <ExternalLink size={14} className="mr-toolbar" />
               {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
-              className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
+              className="px-inset-x py-fact text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
               <Pen size={14} className="mr-toolbar" />
@@ -589,7 +589,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
                 })
                 .finally(() => setLoading(false));
             }}
-            className="mt-head px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
+            className="mt-head px-tile-x py-list-row bg-destructive/20 hover:bg-destructive/30 rounded-md"
           >
             {t('common.actions.retry', { defaultValue: 'Retry' })}
           </button>
@@ -655,7 +655,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       {loading ? (
         <div className="animate-pulse space-y-head">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-10 bg-gray-200 rounded w-full"></div>
+            <div key={i} className="h-control-lg bg-gray-200 rounded w-full"></div>
           ))}
         </div>
       ) : (

@@ -460,7 +460,7 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
           <ul className="space-y-block">
             {maintenanceHistory.map(entry => (
               <li key={entry.history_id} className="flex items-start gap-toolbar">
-                <div className="mt-1 h-2 w-2 rounded-full bg-primary-500" />
+                <div className="mt-fact h-2 w-2 rounded-full bg-primary-500" />
                 <div>
                   <p className="text-sm font-medium text-gray-900">{formatDate(entry.performed_at)}</p>
                   <p className="text-xs text-gray-500">
@@ -529,7 +529,7 @@ function renderTicketsTab({ tickets, t }: TicketsTabProps) {
                   </span>
                 )}
                 {ticket.assigned_to_name && (
-                  <span className="ml-2">
+                  <span className="ml-toolbar">
                     {t('assetDetailDrawer.tickets.assignee', {
                       defaultValue: 'Assignee: {{name}}',
                       name: ticket.assigned_to_name
@@ -622,7 +622,7 @@ type SectionTitleProps = {
 function SectionTitle({ icon, title }: SectionTitleProps) {
   return (
     <div className="flex items-center gap-toolbar text-sm font-semibold text-gray-900">
-      <span className="rounded-md bg-gray-100 p-1 text-gray-600">{icon}</span>
+      <span className="rounded-md bg-gray-100 p-fact text-gray-600">{icon}</span>
       {title}
     </div>
   );
@@ -640,7 +640,7 @@ function MetricCard({ id, icon, label, value, helper }: MetricCardProps) {
   return (
     <Card className="p-card" {...withDataAutomationId({ id })}>
       <div className="flex items-center gap-block">
-        <div className="rounded-lg bg-gray-100 p-2 text-gray-600">{icon}</div>
+        <div className="rounded-lg bg-gray-100 p-inset text-gray-600">{icon}</div>
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
           <p className="text-lg font-semibold text-gray-900">{value}</p>
@@ -714,12 +714,12 @@ function InfoGrid({
         <InfoRow
           label={t('assetDetailDrawer.info.importedFrom', { defaultValue: 'Imported from' })}
           value={(
-            <span id="asset-drawer-import-source" className="flex flex-col gap-0.5">
+            <span id="asset-drawer-import-source" className="flex flex-col gap-title">
               {asset.import_sources.map((source) => {
                 const systemLabel = source.source_system_label
                   || formatImportSourceSystem(source.source_system, source.namespace);
                 return (
-                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-1.5">
+                  <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-toolbar">
                     {systemLabel ? <span>{systemLabel}</span> : null}
                     <span className="font-identifier text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
                   </span>

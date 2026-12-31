@@ -633,7 +633,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               {t('quickAddContact.validation.alertIntro', { defaultValue: 'Please fix the following errors:' })}
-              <ul className="list-disc pl-5 mt-1 text-sm">
+              <ul className="list-disc pl-indent mt-fact text-sm">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>
                 ))}
@@ -673,7 +673,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
           <Alert variant="destructive" className="mb-block relative" role="alert">
             <button
               onClick={() => setError(null)}
-              className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
+              className="absolute top-2 right-2 p-fact hover:bg-destructive/20 rounded-full transition-colors"
               aria-label={t('quickAddContact.errors.closeMessage', { defaultValue: 'Close error message' })}
             >
               <X className="h-5 w-5" />
@@ -694,7 +694,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                         : code === 'SYSTEM_ERROR'
                           ? t('quickAddContact.errors.systemPrefix', { defaultValue: 'System error:' })
                           : null;
-                  return <p key={index} className="mb-1">{prefix ? `${prefix} ${detail}` : detail}</p>;
+                  return <p key={index} className="mb-fact">{prefix ? `${prefix} ${detail}` : detail}</p>;
                 })}
               </div>
             </AlertDescription>
@@ -892,11 +892,11 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               skipAutoLoad={isBootstrapLoading}
               disabled={isSubmitting}
             />
-            <div className="flex items-center py-2">
-              <Label htmlFor="quick-add-contact-status" className="mr-2">
+            <div className="flex items-center py-list-row">
+              <Label htmlFor="quick-add-contact-status" className="mr-toolbar">
                 {t('quickAddContact.status.label', { defaultValue: 'Status' })}
               </Label>
-              <span className="text-sm text-gray-500 mr-2">
+              <span className="text-sm text-gray-500 mr-toolbar">
                 {isInactive
                   ? t('quickAddContact.status.inactive', { defaultValue: 'Inactive' })
                   : t('quickAddContact.status.active', { defaultValue: 'Active' })}

@@ -179,7 +179,7 @@ export function RecurringClientsSection({
       )}
 
       {showAssets && assetRule !== null && clients.length > 0 && (
-        <div id="recurring-clients-asset-rule" className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+        <div id="recurring-clients-asset-rule" className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <p className="text-sm font-medium">{t('recurring.assetRule.preview.heading', 'Devices the asset rule matches now')}</p>
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('recurring.assetRule.preview.note', 'Worked out again for each client when its ticket is created, so what is linked then can differ. You only see devices you may read.')}

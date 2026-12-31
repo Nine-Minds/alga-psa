@@ -455,15 +455,15 @@ export default function KBArticleList({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-block text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1" title={t('list.stats.views', { defaultValue: 'Views' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.views', { defaultValue: 'Views' })}>
                         <Eye className="w-3 h-3" />
                         {article.view_count}
                       </span>
-                      <span className="flex items-center gap-1" title={t('list.stats.helpful', { defaultValue: 'Helpful' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.helpful', { defaultValue: 'Helpful' })}>
                         <ThumbsUp className="w-3 h-3" />
                         {article.helpful_count}
                       </span>
-                      <span className="flex items-center gap-1" title={t('list.stats.notHelpful', { defaultValue: 'Not helpful' })}>
+                      <span className="flex items-center gap-toolbar" title={t('list.stats.notHelpful', { defaultValue: 'Not helpful' })}>
                         <ThumbsDown className="w-3 h-3" />
                         {article.not_helpful_count}
                       </span>

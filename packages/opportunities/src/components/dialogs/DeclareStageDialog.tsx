@@ -157,7 +157,7 @@ export function DeclareStageDialog({
           disabled={saving}
         />
 
-        <div className="space-y-2">
+        <div className="space-y-head">
           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('opportunities.declare.sourcesLabel', 'Supporting sources')}
           </span>
@@ -166,7 +166,7 @@ export function DeclareStageDialog({
               {chosen.map((source) => (
                 <li
                   key={keyOf(source)}
-                  className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-sm"
+                  className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] px-inset-x py-fact text-sm"
                 >
                   {source.missing ? (
                     <Badge variant="default-muted" size="sm">{labelOf(source)}</Badge>

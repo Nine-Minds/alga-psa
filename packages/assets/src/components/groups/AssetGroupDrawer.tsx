@@ -286,7 +286,7 @@ export function AssetGroupDrawer({
             />
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {users.map((contactRow) => (
-                <li key={contactRow.contact_name_id} className="flex items-center justify-between gap-toolbar py-1.5 text-sm">
+                <li key={contactRow.contact_name_id} className="flex items-center justify-between gap-toolbar py-list-row text-sm">
                   <span className="truncate">{contactRow.contact_name ?? contactRow.contact_name_id}</span>
                   <Button
                     id={`asset-group-remove-user-${contactRow.contact_name_id}`}
@@ -304,13 +304,13 @@ export function AssetGroupDrawer({
         )}
       </div>
 
-      <div className="space-y-2 border-t border-[rgb(var(--color-border-100))] pt-block">
+      <div className="space-y-head border-t border-[rgb(var(--color-border-100))] pt-block">
         <h3 className="text-sm font-semibold">
           {t('assetGroups.sections.members', { defaultValue: 'Members' })}
         </h3>
         <ul className="divide-y divide-[rgb(var(--color-border-100))]">
           {(group.members ?? []).map((member) => (
-            <li key={member.asset_id} className="flex items-center justify-between gap-toolbar py-1.5 text-sm">
+            <li key={member.asset_id} className="flex items-center justify-between gap-toolbar py-list-row text-sm">
               <Link
                 id={`asset-group-member-${member.asset_id}`}
                 href={`/msp/assets/${member.asset_id}`}

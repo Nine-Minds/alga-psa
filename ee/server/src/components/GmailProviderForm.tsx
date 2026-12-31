@@ -318,7 +318,7 @@ export function GmailProviderForm({
       {!googleConfigReady && (
         <Alert variant="destructive">
           <AlertDescription>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="font-medium">{t('gmailForm.googleConfig.notConfigured')}</div>
               <div className="text-sm">
                 {t('gmailForm.googleConfig.configureHint')} <strong>{t('gmailForm.googleConfig.settingsPath')}</strong>.

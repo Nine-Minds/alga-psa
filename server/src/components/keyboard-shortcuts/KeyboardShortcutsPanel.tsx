@@ -461,7 +461,7 @@ export default function KeyboardShortcutsPanel(): React.JSX.Element {
           <div className="space-y-head">
             <h3 className="font-semibold leading-5">
               {t('settings.chords.title', { defaultValue: 'Chord shortcuts' })}
-              <span className="ml-1 font-medium text-muted-foreground">{visibleChords.length}</span>
+              <span className="ml-toolbar font-medium text-muted-foreground">{visibleChords.length}</span>
             </h3>
             <Input
               id="keyboard-shortcuts-chord-search"

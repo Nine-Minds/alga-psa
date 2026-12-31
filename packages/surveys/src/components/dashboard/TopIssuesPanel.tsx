@@ -21,14 +21,14 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
         <CardTitle className="text-base font-semibold text-text-900">
           {t('dashboard.topIssues.title', { defaultValue: 'Top issues' })}
         </CardTitle>
-        <div className="rounded-lg bg-destructive/10 p-2 shadow-sm">
+        <div className="rounded-lg bg-destructive/10 p-inset shadow-sm">
           <MessageCircleWarning className="h-4 w-4 text-rose-500 dark:text-rose-400" />
         </div>
       </CardHeader>
       <CardContent className="mt-head flex-1">
         {issues.length === 0 ? (
           <div className="flex h-48 flex-col items-center justify-center gap-block rounded-lg bg-gradient-to-br from-destructive/5 to-transparent p-tile">
-            <div className="rounded-full bg-destructive/15 p-3">
+            <div className="rounded-full bg-destructive/15 p-inset">
               <MessageCircleWarning className="h-6 w-6 text-rose-500" />
             </div>
             <p className="text-center text-sm font-medium text-text-600">

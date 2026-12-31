@@ -233,7 +233,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         {/* Thumbnail for images, icon for others */}
         <div className="relative flex-shrink-0">
           {isImage && doc.file_id ? (
-            <div className="w-10 h-10 bg-gray-100 rounded-lg overflow-hidden">
+            <div className="w-control-lg h-control-lg bg-gray-100 rounded-lg overflow-hidden">
               <img
                 src={`/api/documents/view/${doc.document_id}`}
                 alt=""
@@ -245,11 +245,11 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               />
             </div>
           ) : (
-            <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+            <div className="w-control-lg h-control-lg bg-gray-100 rounded-lg flex items-center justify-center">
               <FileIcon className="w-5 h-5 text-gray-500" />
             </div>
           )}
-          <span className="chip-primary absolute -bottom-1 -right-1 text-[9px] font-bold px-1 rounded">
+          <span className="chip-primary absolute -bottom-1 -right-1 text-[9px] font-bold px-fact rounded">
             {fileExt}
           </span>
         </div>
@@ -271,7 +271,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex items-center gap-toolbar flex-shrink-0">
           {/* View button for viewable types */}
           {canView && (
             <button
@@ -280,7 +280,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                 e.stopPropagation();
                 handleDocumentClick(doc);
               }}
-              className="chip-primary p-2 text-gray-400 hover: hover: rounded-lg transition-colors"
+              className="chip-primary p-inset text-gray-400 hover: hover: rounded-lg transition-colors"
               title={t('view', 'View')}
             >
               <Eye className="w-4 h-4" />
@@ -291,7 +291,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
           <button
             type="button"
             onClick={(e) => handleDownload(doc, e)}
-            className="chip-primary p-2 text-gray-400 hover: hover: rounded-lg transition-colors"
+            className="chip-primary p-inset text-gray-400 hover: hover: rounded-lg transition-colors"
             title={t('download', 'Download')}
           >
             <Download className="w-4 h-4" />
@@ -313,12 +313,12 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         onClick={() => setShowPreviewModal(false)}
       >
         <div
-          className="relative max-w-7xl max-h-[90vh] w-full mx-4"
+          className="relative max-w-7xl max-h-[90vh] w-full mx-tile-x"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Close button */}
           <button
-            className="absolute top-4 right-4 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-2"
+            className="absolute top-4 right-4 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-inset"
             onClick={() => setShowPreviewModal(false)}
           >
             <X className="w-6 h-6" />
@@ -326,7 +326,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
 
           {/* Download button in modal */}
           <button
-            className="absolute top-4 right-16 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-2"
+            className="absolute top-4 right-16 text-white hover:text-gray-300 z-10 bg-black bg-opacity-50 rounded-full p-inset"
             onClick={(e) => handleDownload(previewDocument, e)}
             title={t('download', 'Download')}
           >
@@ -357,7 +357,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
           )}
 
           {/* Document name */}
-          <div className="mt-2 text-center text-white">
+          <div className="mt-head text-center text-white">
             <p className="text-lg font-medium">{previewDocument.document_name}</p>
           </div>
         </div>
@@ -369,14 +369,14 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
   if (compact) {
     return (
       <>
-        <div className="space-y-2">
+        <div className="space-y-head">
           {/* Header row with upload and toggle */}
           <div className="flex items-center gap-toolbar">
             <button
               type="button"
               onClick={() => documents.length > 0 && setExpanded(!expanded)}
               disabled={loading || documents.length === 0}
-              className="text-gray-500 hover:text-gray-700 flex items-center gap-1 disabled:cursor-default disabled:hover:text-gray-500 p-1 rounded hover:bg-gray-100 transition-colors"
+              className="text-gray-500 hover:text-gray-700 flex items-center gap-toolbar disabled:cursor-default disabled:hover:text-gray-500 p-fact rounded hover:bg-gray-100 transition-colors"
               title={loading ? '' : `${documents.length} ${documents.length === 1 ? t('file', 'file') : t('files', 'files')}`}
             >
               <Paperclip className="w-4 h-4" />
@@ -400,7 +400,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="chip-primary hover: p-1 rounded hover: transition-colors"
+              className="chip-primary hover: p-fact rounded hover: transition-colors"
               title={uploading ? tCommon('common.uploading', 'Uploading...') : t('upload', 'Upload document')}
             >
               {uploading ? (
@@ -418,7 +418,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
 
           {/* Expanded document list */}
           {expanded && documents.length > 0 && (
-            <div className="space-y-fact pt-1">
+            <div className="space-y-fact pt-fact">
               {documents.map((doc) => {
                 const FileIcon = getFileIcon(doc.mime_type);
                 const fileExt = getFileExtension(doc.document_name, doc.mime_type);
@@ -428,13 +428,13 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                 return (
                   <div
                     key={doc.document_id}
-                    className={`flex items-center gap-toolbar p-2 bg-white rounded border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
+                    className={`flex items-center gap-toolbar p-inset bg-white rounded border border-gray-200 hover:border-gray-300 transition-colors ${canView ? 'cursor-pointer' : ''}`}
                     onClick={() => canView && handleDocumentClick(doc)}
                   >
                     {/* Small thumbnail/icon */}
                     <div className="relative flex-shrink-0">
                       {isImage && doc.file_id ? (
-                        <div className="w-8 h-8 bg-gray-100 rounded overflow-hidden">
+                        <div className="w-control h-control bg-gray-100 rounded overflow-hidden">
                           <img
                             src={`/api/documents/view/${doc.document_id}`}
                             alt=""
@@ -445,11 +445,11 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                           />
                         </div>
                       ) : (
-                        <div className="w-8 h-8 bg-gray-100 rounded flex items-center justify-center">
+                        <div className="w-control h-control bg-gray-100 rounded flex items-center justify-center">
                           <FileIcon className="w-4 h-4 text-gray-500" />
                         </div>
                       )}
-                      <span className="chip-primary absolute -bottom-0.5 -right-0.5 text-[7px] font-bold px-0.5 rounded">
+                      <span className="chip-primary absolute -bottom-0.5 -right-0.5 text-[7px] font-bold px-fact rounded">
                         {fileExt}
                       </span>
                     </div>
@@ -468,7 +468,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
                     <button
                       type="button"
                       onClick={(e) => handleDownload(doc, e)}
-                      className="chip-primary p-1 text-gray-400 hover: hover: rounded transition-colors flex-shrink-0"
+                      className="chip-primary p-fact text-gray-400 hover: hover: rounded transition-colors flex-shrink-0"
                       title={t('download', 'Download')}
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -552,7 +552,7 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
         )}
 
         {loading ? (
-          <div className="animate-pulse space-y-2">
+          <div className="animate-pulse space-y-head">
             <div className="h-16 bg-gray-100 rounded-lg"></div>
             <div className="h-16 bg-gray-100 rounded-lg"></div>
           </div>

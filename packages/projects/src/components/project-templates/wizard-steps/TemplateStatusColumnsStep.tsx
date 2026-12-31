@@ -276,7 +276,7 @@ export function TemplateStatusColumnsStep({
       )}
 
       {selectedPhaseTempId && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="flex gap-toolbar">
             <Button
               variant={isUsingTemplateDefaults ? 'default' : 'outline'}
@@ -431,7 +431,7 @@ export function TemplateStatusColumnsStep({
               }}
             />
 
-            <div className="flex flex-wrap items-center gap-toolbar pt-2">
+            <div className="flex flex-wrap items-center gap-toolbar pt-head">
               <CreateButton
                 id="add-existing-status"
                 variant="outline"

@@ -246,7 +246,7 @@ function EmailTemplatesContent() {
 
   if (!templates || !openingLanguages || !sessionTenant) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('notifications.emailTemplatesUi.list.loading', 'Loading email templates...')}
@@ -339,7 +339,7 @@ function EmailTemplatesContent() {
               className="flex items-center"
               id={`expand-template-category-${record.name}`}
             >
-              <div className="p-1 mr-2">
+              <div className="p-fact mr-toolbar">
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4" />
                 ) : (
@@ -349,7 +349,7 @@ function EmailTemplatesContent() {
               <span className="font-semibold text-gray-700">
                 {value === 'Reports' ? t('notifications.templateVariables.enums.categories.reports') : value}
               </span>
-              <span className="ml-2 text-sm text-gray-500">
+              <span className="ml-toolbar text-sm text-gray-500">
                 {t('notifications.emailTemplatesUi.list.templateCount', { defaultValue: '({{templateCount}} templates)', templateCount: (record as CategoryRow).templateCount })}
               </span>
             </div>
@@ -357,15 +357,15 @@ function EmailTemplatesContent() {
         } else {
           const tplRecord = record as TemplateRow;
           return (
-            <div className="flex items-center pl-8">
-              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
+            <div className="flex items-center pl-indent">
+              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
               <div>
                 <span className="font-medium text-gray-700">{tplRecord.displayName}</span>
                 <div className="text-xs text-gray-500">
                   {tplRecord.isCustom ? t('notifications.emailTemplatesUi.list.usingCustom', 'Using custom template') : t('notifications.emailTemplatesUi.list.usingStandard', 'Using standard template')}
                 </div>
                 {templateVariableRegistry[tplRecord.name]?.contractInferred && (
-                  <div className="mt-1 text-xs text-[rgb(var(--badge-warning-text))]">
+                  <div className="mt-fact text-xs text-[rgb(var(--badge-warning-text))]">
                     {t('notifications.emailTemplatesUi.list.notCurrentlySent', 'Not currently sent')}
                   </div>
                 )}
@@ -618,7 +618,7 @@ function ViewTemplateDialog({
   if (!template) return null;
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="send-test-email-view-btn"
         type="button"
@@ -650,14 +650,14 @@ function ViewTemplateDialog({
         <div className="min-w-0 space-y-field">
         <div>
           <Label>{t('notifications.emailTemplatesUi.fields.language', 'Language')}</Label>
-          <div className="p-2 bg-gray-50 rounded border">
+          <div className="p-inset bg-gray-50 rounded border">
             {t(`notifications.emailTemplatesUi.languages.${template.language_code}`, LANGUAGE_NAMES[template.language_code] || template.language_code.toUpperCase())}
           </div>
         </div>
 
         <div>
           <Label>{t('notifications.emailTemplatesUi.fields.subject', 'Subject')}</Label>
-          <div className="p-2 bg-gray-50 rounded border">{template.subject}</div>
+          <div className="p-inset bg-gray-50 rounded border">{template.subject}</div>
         </div>
 
         <div>
@@ -668,12 +668,12 @@ function ViewTemplateDialog({
               <TabsTrigger value="preview">{t('notifications.emailTemplatesUi.tabs.preview', 'Preview')}</TabsTrigger>
             </TabsList>
             <TabsContent value="source">
-              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto mt-2">
+              <div className="p-inset bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto mt-head">
                 {template.html_content}
               </div>
             </TabsContent>
             <TabsContent value="preview">
-              <div className="mt-2">
+              <div className="mt-head">
                 <EmailTemplatePreview
                   htmlContent={template.html_content}
                   brandLogoUrls={brandLogoUrls}
@@ -688,7 +688,7 @@ function ViewTemplateDialog({
         {htmlTab !== 'preview' && (
           <div>
             <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
-            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto">
+            <div className="p-inset bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
           </div>
@@ -888,7 +888,7 @@ function EditTemplateDialog({
 
   const autocompleteMenu = (field: EditableField) => typeof document !== 'undefined' && autocomplete?.field === field && autocompleteChoices.length > 0 ? createPortal(
     <div
-      className="fixed z-[100] max-h-64 w-80 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-1 shadow-lg"
+      className="fixed z-[100] max-h-64 w-80 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-fact shadow-lg"
       style={{ left: autocomplete.position.left, top: autocomplete.position.top }}
       role="listbox"
       aria-label={t('notifications.emailTemplatesUi.edit.variableSuggestions', 'Template variable suggestions')}
@@ -898,7 +898,7 @@ function EditTemplateDialog({
           id={`autocomplete-${field}-${variable.path.replace(/[^a-zA-Z0-9]+/g, '-')}`}
           key={variable.path}
           type="button"
-          className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.2)]"
+          className="flex w-full items-center justify-between rounded px-inset-x py-list-row text-left text-xs hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.2)]"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => completeVariable(field, variable)}
         >
@@ -999,12 +999,12 @@ function EditTemplateDialog({
           {/* Each pane scrolls inside itself, so the source never pushes the
               preview off the bottom of the dialog. */}
           <div
-            className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-2"
+            className="min-w-0 max-h-[34rem] space-y-field overflow-y-auto pr-toolbar"
             onScroll={() => setAutocomplete(null)}
           >
           <div>
             <Label>{t('notifications.emailTemplatesUi.fields.language', 'Language')}</Label>
-            <div className="p-2 bg-gray-50 rounded border text-gray-700">
+            <div className="p-inset bg-gray-50 rounded border text-gray-700">
               {formData.language_code ? t(`notifications.emailTemplatesUi.languages.${formData.language_code}`, LANGUAGE_NAMES[formData.language_code] || formData.language_code.toUpperCase()) : t('notifications.emailTemplatesUi.common.notAvailable', 'N/A')}
             </div>
           </div>
@@ -1058,11 +1058,11 @@ function EditTemplateDialog({
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
               required
               rows={18}
-              className="mt-2 font-code text-xs"
+              className="mt-head font-code text-xs"
             />
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (
-              <p id="inline-logo-hint" className="mt-1 text-xs text-gray-400">
+              <p id="inline-logo-hint" className="mt-help text-xs text-gray-400">
                 {t('notifications.emailTemplates.editor.inlineLogoHint', {
                   defaultValue: 'Your logo is embedded in the message when it is sent. Keep the src="cid:{{cid}}" reference as it is — replacing it with a URL makes recipients approve an image download first.',
                   // The wide variant travels under its own content-id, so the
@@ -1106,9 +1106,9 @@ function EditTemplateDialog({
                 <TabsTrigger value="variables">{t('notifications.emailTemplatesUi.tabs.variables', 'Variables')}</TabsTrigger>
               </TabsList>
               <TabsContent value="preview">
-                <div className="mt-2 space-y-2">
+                <div className="mt-head space-y-head">
                   {/* The iframe grows to its content, so the scroll belongs here. */}
-                  <div className="max-h-[30rem] overflow-y-auto pr-1">
+                  <div className="max-h-[30rem] overflow-y-auto pr-fact">
                     <EmailTemplatePreview
                       id="edit-template-preview"
                       htmlContent={previewHtml}
@@ -1126,7 +1126,7 @@ function EditTemplateDialog({
                 </div>
               </TabsContent>
               <TabsContent value="variables">
-                <div className="mt-2">
+                <div className="mt-head">
                   <TemplateVariablePanel
                     templateName={template?.name ?? ''}
                     onInsert={insertVariable}

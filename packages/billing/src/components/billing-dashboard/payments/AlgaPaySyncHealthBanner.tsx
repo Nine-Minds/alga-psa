@@ -75,8 +75,8 @@ export function AlgaPaySyncHealthBanner({
                 }
               >
                 <div className="flex flex-wrap items-start justify-between gap-toolbar">
-                  <div className="space-y-0.5">
-                    <AlertTitle className="flex items-center gap-1.5 text-sm">
+                  <div className="space-y-title">
+                    <AlertTitle className="flex items-center gap-toolbar text-sm">
                       {alert.severity === 'error' ? (
                         <ShieldAlert className="h-4 w-4 shrink-0" />
                       ) : (
@@ -158,11 +158,11 @@ export function AlgaPaySyncHealthBanner({
         </CardHeader>
         <CardContent>
           <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset">
               <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">
                 {t('payments.syncHealth.lastSync', { defaultValue: 'Last sync / poll' })}
               </div>
-              <div id="algapay-sync-last-sync" className="mt-0.5 text-xs font-semibold text-[rgb(var(--color-text-900))]">
+              <div id="algapay-sync-last-sync" className="mt-title text-xs font-semibold text-[rgb(var(--color-text-900))]">
                 {lastSyncFormatted ?? t('payments.syncHealth.never', { defaultValue: 'Never' })}
               </div>
               <div className="text-[11px] text-[rgb(var(--color-text-500))]">
@@ -172,12 +172,12 @@ export function AlgaPaySyncHealthBanner({
               </div>
             </div>
 
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
-              <div className="flex items-center gap-1 text-[11px] font-medium text-[rgb(var(--color-text-500))]">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset">
+              <div className="flex items-center gap-toolbar text-[11px] font-medium text-[rgb(var(--color-text-500))]">
                 <Clock className="h-3 w-3" />
                 <span>{t('payments.syncHealth.outboxQueue', { defaultValue: 'Outbox queue' })}</span>
               </div>
-              <div id="algapay-sync-outbox-metrics" className="mt-0.5 text-xs font-semibold text-[rgb(var(--color-text-900))]">
+              <div id="algapay-sync-outbox-metrics" className="mt-title text-xs font-semibold text-[rgb(var(--color-text-900))]">
                 {syncHealth.pendingCommands + syncHealth.inFlightCommands}{' '}
                 {t('payments.syncHealth.queued', { defaultValue: 'queued' })} ·{' '}
                 {syncHealth.parkedForCorrectionCommands}{' '}
@@ -189,11 +189,11 @@ export function AlgaPaySyncHealthBanner({
               </div>
             </div>
 
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset">
               <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">
                 {t('payments.syncHealth.authorityExpiry', { defaultValue: 'Collection authority' })}
               </div>
-              <div id="algapay-sync-authority-metrics" className="mt-0.5 text-xs font-semibold text-[rgb(var(--color-text-900))]">
+              <div id="algapay-sync-authority-metrics" className="mt-title text-xs font-semibold text-[rgb(var(--color-text-900))]">
                 {syncHealth.expiredAuthorityCount}{' '}
                 {t('payments.syncHealth.expired', { defaultValue: 'expired' })} ·{' '}
                 {syncHealth.expiringSoonAuthorityCount}{' '}
@@ -205,11 +205,11 @@ export function AlgaPaySyncHealthBanner({
               </div>
             </div>
 
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset">
               <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">
                 {t('payments.syncHealth.stuckConfirmations', { defaultValue: 'Stuck confirmations' })}
               </div>
-              <div id="algapay-sync-stuck-confirmations" className="mt-0.5 text-xs font-semibold text-[rgb(var(--color-text-900))]">
+              <div id="algapay-sync-stuck-confirmations" className="mt-title text-xs font-semibold text-[rgb(var(--color-text-900))]">
                 {syncHealth.stuckConfirmationCount}
               </div>
               <div className="text-[11px] text-[rgb(var(--color-text-500))]">
@@ -218,11 +218,11 @@ export function AlgaPaySyncHealthBanner({
               </div>
             </div>
 
-            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
+            <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset">
               <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">
                 {t('payments.syncHealth.discrepancies', { defaultValue: 'Discrepancies' })}
               </div>
-              <div id="algapay-sync-discrepancies" className="mt-0.5 text-xs font-semibold text-[rgb(var(--color-text-900))]">
+              <div id="algapay-sync-discrepancies" className="mt-title text-xs font-semibold text-[rgb(var(--color-text-900))]">
                 {syncHealth.openReviewDiscrepancies}{' '}
                 {t('payments.syncHealth.openReview', { defaultValue: 'open in review' })}
               </div>

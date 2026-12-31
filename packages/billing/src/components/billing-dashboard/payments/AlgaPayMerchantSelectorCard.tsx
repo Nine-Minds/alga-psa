@@ -101,7 +101,7 @@ export function AlgaPayMerchantSelectorCard({
                   </Badge>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+              <div className="flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                 {mappings[0].merchantCountry && <span>{mappings[0].merchantCountry}</span>}
                 {mappings[0].supportedCurrencies.length > 0 && (
                   <>
@@ -148,10 +148,10 @@ export function AlgaPayMerchantSelectorCard({
                         checked={isSelected}
                         disabled={disabled}
                         onChange={() => setSelectedMappingId(mapping.mappingId)}
-                        className="mt-1"
+                        className="mt-fact"
                       />
                       <div className="min-w-0 space-y-fact">
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-toolbar min-w-0">
                           <span className="text-sm font-medium text-[rgb(var(--color-text-800))] truncate">
                             {mapping.merchantDisplayName ||
                               t('payments.merchants.unnamedMerchant', { defaultValue: 'Connected merchant' })}
@@ -162,7 +162,7 @@ export function AlgaPayMerchantSelectorCard({
                             </Badge>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+                        <div className="flex flex-wrap items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
                           {mapping.merchantCountry && <span>{mapping.merchantCountry}</span>}
                           {mapping.supportedCurrencies.length > 0 && (
                             <>

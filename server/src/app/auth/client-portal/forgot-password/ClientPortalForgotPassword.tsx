@@ -71,14 +71,14 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
                   alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
-                  className="h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                  className="h-14 w-[60px] rounded-full object-contain dark:hidden"
                 />
                 <img
                   src={branding.logoDarkUrl}
                   alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                   width={60}
                   height={60}
-                  className="h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                  className="h-14 w-[60px] rounded-full object-contain hidden dark:block"
                 />
               </>
             ) : branding?.logoUrl ? (
@@ -87,7 +87,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
                 alt={branding.clientName || t('auth.forgotPasswordPage.logoAlt', 'Client portal logo')}
                 width={60}
                 height={60}
-                className="h-[60px] w-[60px] rounded-full object-contain"
+                className="h-14 w-[60px] rounded-full object-contain"
               />
             ) : (
               <Image

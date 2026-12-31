@@ -463,7 +463,7 @@ function Tile({
       }
     >
       <BentoStat id={`${id}-stat`} value={<span className="tabular-nums">{primary}</span>} label={secondary} />
-      <p className="mt-1 text-[11px] text-[rgb(var(--color-text-400))]">{note}</p>
+      <p className="mt-fact text-[11px] text-[rgb(var(--color-text-400))]">{note}</p>
     </BentoTile>
   );
 }

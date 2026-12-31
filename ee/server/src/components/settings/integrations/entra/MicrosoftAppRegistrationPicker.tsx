@@ -140,12 +140,12 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
   );
 
   if (loading) {
-    return <div id="entra-app-registration-picker-loading" className="h-9" />;
+    return <div id="entra-app-registration-picker-loading" className="h-control" />;
   }
 
   if (!profiles.length) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-block">
         <Alert variant="warning" id="entra-app-registration-empty">
           <AlertDescription>
             {t('integrations.entra.setup.appRegistration.emptyBody', {
@@ -176,7 +176,7 @@ export function MicrosoftAppRegistrationPicker({ onBound }: MicrosoftAppRegistra
   }
 
   return (
-    <div className="space-y-2" id="entra-app-registration-picker">
+    <div className="space-y-label" id="entra-app-registration-picker">
       <label htmlFor="entra-app-registration-select" className="text-sm font-medium">
         {t('integrations.entra.setup.appRegistration.label', { defaultValue: 'Microsoft app registration' })}
       </label>

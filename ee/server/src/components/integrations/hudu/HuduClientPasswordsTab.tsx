@@ -165,7 +165,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
               href={companyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+              className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
             >
               {t('integrations.hudu.passwordsTab.openInHudu', { defaultValue: 'Open in Hudu' })}
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -269,7 +269,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                   const value = revealedValues[key];
                   const errorKey = revealErrors[key];
                   return (
-                    <li key={item.id} className="flex items-start justify-between gap-block py-2">
+                    <li key={item.id} className="flex items-start justify-between gap-block py-list-row">
                       <div className="flex min-w-0 flex-col gap-fact">
                         <span
                           id={`hudu-passwords-tab-name-${item.id}`}
@@ -321,7 +321,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                             href={item.hudu_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-sm text-[rgb(var(--color-primary-600))] hover:underline"
+                            className="inline-flex items-center gap-toolbar text-sm text-[rgb(var(--color-primary-600))] hover:underline"
                           >
                             {t('integrations.hudu.passwordsTab.openInHudu', {
                               defaultValue: 'Open in Hudu',

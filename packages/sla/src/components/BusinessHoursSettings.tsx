@@ -797,7 +797,7 @@ export function BusinessHoursSettings() {
             <div className="space-y-label">
               <Label>{t('sla.businessHours.dailyHours', { defaultValue: 'Daily hours' })}</Label>
               <div className="border border-border rounded-lg overflow-hidden">
-                <div className="bg-muted px-3 py-2 grid gap-2 text-xs font-medium text-muted-foreground border-b" style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}>
+                <div className="bg-muted p-inset grid gap-toolbar text-xs font-medium text-muted-foreground border-b" style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}>
                   <span>{t('sla.businessHours.columns.day', { defaultValue: 'Day' })}</span>
                   <span>{t('sla.businessHours.columns.enabled', { defaultValue: 'Enabled' })}</span>
                   <span>{t('sla.businessHours.columns.startTime', { defaultValue: 'Start time' })}</span>
@@ -806,7 +806,7 @@ export function BusinessHoursSettings() {
                 {scheduleFormData.entries.map((entry) => (
                   <div
                     key={entry.day_of_week}
-                    className={`px-3 py-2 grid gap-2 items-center border-b last:border-b-0 ${
+                    className={`p-inset grid gap-toolbar items-center border-b last:border-b-0 ${
                       entry.is_enabled ? 'bg-background' : 'bg-muted'
                     }`}
                     style={{ gridTemplateColumns: '80px 50px 1fr 1fr' }}

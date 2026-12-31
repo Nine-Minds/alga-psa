@@ -56,7 +56,7 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
                 <p className="mt-title text-sm text-[rgb(var(--color-text-500))] break-words">{message}</p>
               <button
                 onClick={onClose}
-                className={`mt-block px-4 py-1 text-sm font-medium ${fgColor} ${textColor} rounded-full ${hoverColor} focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]`}
+                className={`mt-block px-tile-x py-fact text-sm font-medium ${fgColor} ${textColor} rounded-full ${hoverColor} focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]`}
               >
                 {t('common.close', 'Close')}
               </button>

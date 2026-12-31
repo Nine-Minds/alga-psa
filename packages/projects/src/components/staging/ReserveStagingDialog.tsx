@@ -246,9 +246,9 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         )}
 
         {serialized && canReadInventory && units.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
-            <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-fact">
+            <div className="max-h-40 overflow-y-auto rounded border p-inset space-y-fact">
               {units.map((unit) => (
                 <Checkbox
                   key={unit.unit_id}

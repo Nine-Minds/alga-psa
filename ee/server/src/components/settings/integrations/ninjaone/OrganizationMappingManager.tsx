@@ -490,21 +490,21 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
       )}
 
       {/* Summary */}
-      <div className="flex gap-4 text-sm text-muted-foreground">
-        <span className="flex items-center gap-1">
+      <div className="flex gap-block text-sm text-muted-foreground">
+        <span className="flex items-center gap-toolbar">
           <Link2 className="h-4 w-4 text-green-500" />
           {t('integrations.rmm.ninjaone.summary.mapped', { defaultValue: '{{count}} mapped', count: mappedCount })}
         </span>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-toolbar">
           <Link2Off className="h-4 w-4 text-amber-500" />
           {t('integrations.rmm.ninjaone.summary.unmapped', { defaultValue: '{{count}} unmapped', count: unmappedCount })}
         </span>
       </div>
 
       {mappings.length === 0 ? (
-        <div className="rounded-lg border border-dashed p-8 text-center">
+        <div className="rounded-lg border border-dashed p-empty text-center">
           <Building2 className="mx-auto h-10 w-10 text-muted-foreground/50" />
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-head text-sm text-muted-foreground">
             {t('integrations.rmm.ninjaone.empty.title', { defaultValue: 'No organizations synced yet.' })}
           </p>
           <p className="text-xs text-muted-foreground">

@@ -284,7 +284,7 @@ export function TimeSheetListView({
                         {focusFilter && (
                             <div
                                 id="timesheet-list-focus-filter"
-                                className="flex flex-wrap items-center justify-between gap-toolbar border-b border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-tile-y"
+                                className="flex flex-wrap items-center justify-between gap-toolbar border-b border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-inset-x py-tile-y"
                             >
                                 <div className="min-w-0">
                                     <p className="text-sm font-medium text-[rgb(var(--color-primary-700))]">
@@ -327,7 +327,7 @@ export function TimeSheetListView({
                         )}
 
                         {/* Header with Add button on left, totals right */}
-                        <div className="px-3 py-2 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                        <div className="p-inset bg-gray-50 border-b border-gray-200 flex items-center justify-between">
                             <div className="flex items-center gap-toolbar">
                                 {isEditable && (
                                     <CreateButton
@@ -359,7 +359,7 @@ export function TimeSheetListView({
                         ) : !hasWorkItems || !hasVisibleEntries ? (
                             <div className="flex w-full h-48 items-center justify-center p-empty">
                                 <div className="flex flex-col items-center justify-center text-center max-w-md">
-                                    <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-head">
+                                    <div className="w-control-lg h-control-lg rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-head">
                                         <ClipboardList className="w-6 h-6 text-gray-400" />
                                     </div>
                                     <h3 className="text-base font-semibold text-gray-900 mb-title">
@@ -393,23 +393,23 @@ export function TimeSheetListView({
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                <th className="pl-3" />
-                                                <th className="py-list-row pr-3 text-left text-xs font-medium text-gray-500 tracking-wider">
+                                                <th className="pl-cell-x" />
+                                                <th className="py-list-row pr-cell-x text-left text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.workItem', { defaultValue: 'Work item' })}
                                                 </th>
-                                                <th className="py-list-row px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
+                                                <th className="py-list-row px-cell-x text-left text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.timeEntry', { defaultValue: 'Time entry' })}
                                                 </th>
-                                                <th className="py-list-row px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
+                                                <th className="py-list-row px-cell-x text-left text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.duration', { defaultValue: 'Duration' })}
                                                 </th>
-                                                <th className="py-list-row px-3 text-left text-xs font-medium text-gray-500 tracking-wider">
+                                                <th className="py-list-row px-cell-x text-left text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.billableDuration', { defaultValue: 'Billable duration' })}
                                                 </th>
-                                                <th className="py-list-row px-3 text-right text-xs font-medium text-gray-500 tracking-wider">
+                                                <th className="py-list-row px-cell-x text-right text-xs font-medium text-gray-500 tracking-wider">
                                                     {t('timeSheetList.columns.actions', { defaultValue: 'Actions' })}
                                                 </th>
-                                                <th className="py-list-row px-3" />
+                                                <th className="py-list-row px-cell-x" />
                                             </tr>
                                         </thead>
                                     </table>
@@ -437,7 +437,7 @@ export function TimeSheetListView({
                                                         }`}
                                                         onClick={() => hasEntries && toggleDay(group.dateKey)}
                                                     >
-                                                        <td className="py-list-row pl-3">
+                                                        <td className="py-list-row pl-cell-x">
                                                             {hasEntries ? (
                                                                 isExpanded ? (
                                                                     <ChevronDown className="h-4 w-4 text-gray-400" />
@@ -448,12 +448,12 @@ export function TimeSheetListView({
                                                                 <div className="w-4" />
                                                             )}
                                                         </td>
-                                                        <td className="py-list-row pr-3">
+                                                        <td className="py-list-row pr-cell-x">
                                                             <span className={`text-base font-medium ${hasEntries ? 'text-gray-900' : 'text-gray-400'}`}>
                                                                 {format(group.date, 'EEE, MMM d')}
                                                             </span>
                                                         </td>
-                                                        <td className="py-list-row px-3 text-sm text-gray-500">
+                                                        <td className="py-list-row px-cell-x text-sm text-gray-500">
                                                             {hasEntries ? (
                                                                 `${group.entries.length} ${group.entries.length === 1
                                                                     ? t('timeSheetList.summary.entryOne', { defaultValue: 'entry' })
@@ -464,13 +464,13 @@ export function TimeSheetListView({
                                                                 </span>
                                                             )}
                                                         </td>
-                                                        <td className="py-list-row px-3 text-sm font-medium text-gray-700">
+                                                        <td className="py-list-row px-cell-x text-sm font-medium text-gray-700">
                                                             {hasEntries && formatDuration(group.totalDuration)}
                                                         </td>
-                                                        <td className="py-list-row px-3 text-sm font-medium text-[rgb(var(--color-primary-600))]">
+                                                        <td className="py-list-row px-cell-x text-sm font-medium text-[rgb(var(--color-primary-600))]">
                                                             {hasEntries && formatDuration(group.totalBillable)}
                                                         </td>
-                                                        <td className="py-list-row px-3 text-right">
+                                                        <td className="py-list-row px-cell-x text-right">
                                                             {isEditable && (
                                                                 <CreateButton
                                                                     id={`add-entry-${group.dateKey}`}
@@ -507,10 +507,10 @@ export function TimeSheetListView({
                                                                     data-automation-id={`time-entry-row-${entry.entry_id}`}
                                                                 >
                                                                     {/* Indent spacer */}
-                                                                    <td className="pl-3" />
+                                                                    <td className="pl-cell-x" />
 
                                                                     {/* Work item info */}
-                                                                    <td className="py-list-row pr-3">
+                                                                    <td className="py-list-row pr-cell-x">
                                                                         <div className="flex items-center gap-toolbar">
                                                                             <span
                                                                                 className="text-sm text-gray-900 truncate"
@@ -539,7 +539,7 @@ export function TimeSheetListView({
                                                                     </td>
 
                                                                     {/* Time range */}
-                                                                    <td className="py-list-row px-3">
+                                                                    <td className="py-list-row px-cell-x">
                                                                         <div className="flex flex-col items-start gap-fact">
                                                                             <span className="text-sm text-gray-500">
                                                                                 {formatTimeRange(entry.start_time, entry.end_time)}
@@ -552,14 +552,14 @@ export function TimeSheetListView({
                                                                     </td>
 
                                                                     {/* Duration */}
-                                                                    <td className="py-list-row px-3">
+                                                                    <td className="py-list-row px-cell-x">
                                                                         <span className="text-sm font-medium text-gray-700">
                                                                             {formatDuration(duration)}
                                                                         </span>
                                                                     </td>
 
                                                                     {/* Billable indicator */}
-                                                                    <td className="py-list-row px-3">
+                                                                    <td className="py-list-row px-cell-x">
                                                                         <Badge
                                                                             className="border-transparent"
                                                                             style={{
@@ -576,9 +576,9 @@ export function TimeSheetListView({
                                                                     </td>
 
                                                                     {/* Actions */}
-                                                                    <td className="py-list-row px-3 text-right">
+                                                                    <td className="py-list-row px-cell-x text-right">
                                                                         {isEditable && (
-                                                                            <div className="flex items-center justify-end gap-1">
+                                                                            <div className="flex items-center justify-end gap-toolbar">
                                                                                 {/* Copy entry - opens dialog with prefilled data */}
                                                                                 <Button
                                                                                     id={`copy-entry-${entry.entry_id}`}

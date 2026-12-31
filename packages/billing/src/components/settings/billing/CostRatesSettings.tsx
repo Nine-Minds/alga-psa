@@ -545,7 +545,7 @@ export default function CostRatesSettings(): React.JSX.Element {
             })}
           </DialogDescription>
           <div className="mt-block flex items-start gap-toolbar rounded-md border border-amber-300 bg-amber-50 p-tile text-sm text-amber-900">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <AlertTriangle className="mt-title h-4 w-4 shrink-0" />
             <span>{t('costRates.warning.body', { defaultValue: 'Continue only when this is an intentional correction.' })}</span>
           </div>
         </DialogContent>

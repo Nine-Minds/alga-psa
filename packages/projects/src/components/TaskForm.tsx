@@ -2095,7 +2095,7 @@ export default function TaskForm({
           )}
           {/* Full width Title with Status dropdown */}
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex items-center justify-between mb-label">
               <div className="flex items-center gap-toolbar">
                 <label className="block text-sm font-medium text-gray-700">{taskFormT('taskNameLabel', 'Task name *')}</label>
                 {mode === 'edit' && task?.task_id && activityCrossFeature?.renderActivityGroupControl
@@ -2213,7 +2213,7 @@ export default function TaskForm({
               <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('taskTypeLabel', 'Task type')}</label>
               {sharedMode && frozen('task_type_key') ? (
                 // Not an admitted field: shown as text, never as a select that looks editable (and never as an empty placeholder).
-                <div id="task-type-readonly" className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
+                <div id="task-type-readonly" className="p-inset bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]">
                   {taskTypeLabel(taskTypes.find(type => type.type_key === selectedTaskType), selectedTaskType)}
                 </div>
               ) : (
@@ -2330,17 +2330,17 @@ export default function TaskForm({
               </label>
               <div
                 id="task-actual-hours-display"
-                className="p-2 bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]"
+                className="p-inset bg-[rgb(var(--color-border-50))] border border-[rgb(var(--color-border-200))] rounded-md text-[rgb(var(--color-text-700))]"
               >
                 {actualHours}
               </div>
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                 {taskFormT('actualHoursDerivedHelp', 'Calculated from linked time entries')}
               </p>
             </div>
             {/* Read-only metadata stays out of the field grid. */}
             {mode === 'edit' && task?.created_at && (
-              <p id="task-created-at" className="col-span-2 -mt-2 text-xs text-[rgb(var(--color-text-500))]">
+              <p id="task-created-at" className="col-span-2 -mt-head text-xs text-[rgb(var(--color-text-500))]">
                 {taskFormT('createdAtLabel', 'Created at')}:{' '}
                 {formatDate(new Date(task.created_at), {
                   month: 'short',
@@ -2379,7 +2379,7 @@ export default function TaskForm({
                   {assignedTeamId && (() => {
                     const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                     return assignedTeam ? (
-                      <div className="flex items-center gap-1.5 mt-1.5">
+                      <div className="flex items-center gap-toolbar mt-fact">
                         <TeamAvatar
                           teamId={assignedTeam.team_id}
                           teamName={assignedTeam.team_name}
@@ -2390,7 +2390,7 @@ export default function TaskForm({
                         <button
                           type="button"
                           id="task-remove-team-btn"
-                          className="text-xs text-gray-400 hover:text-red-500 ml-1"
+                          className="text-xs text-gray-400 hover:text-red-500 ml-toolbar"
                           onClick={() => {
                             setPendingSwitchTeamId(null);
                             setIsRemoveTeamDialogOpen(true);
@@ -2511,7 +2511,7 @@ export default function TaskForm({
               />
             </div>
 
-                <div className="flex flex-col space-y-2">
+                <div className="flex flex-col space-y-head">
                   {checklistItems.map((item, index): React.JSX.Element => {
                     const isItemEditing = isEditingChecklist || editingChecklistItemId === item.checklist_item_id;
                     const isDragging = draggedChecklistId === item.checklist_item_id;
@@ -2603,7 +2603,7 @@ export default function TaskForm({
                             {item.item_name}
                           </span>
                         )}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-toolbar shrink-0">
                           {!isItemEditing && (
                             <Tooltip content={taskFormT('editChecklistItem', 'Edit checklist item')}>
                               <Button
@@ -2856,7 +2856,7 @@ export default function TaskForm({
                 {docsToShow.slice(0, 5).map(doc => (
                   <li key={doc.document_id} className="truncate">
                     {doc.document_name}
-                    <span className="text-gray-400 ml-1">
+                    <span className="text-gray-400 ml-toolbar">
                       ({doc.type === 'block'
                         ? taskFormT('createdDocumentTag', 'created')
                         : taskFormT('uploadedDocumentTag', 'uploaded')})

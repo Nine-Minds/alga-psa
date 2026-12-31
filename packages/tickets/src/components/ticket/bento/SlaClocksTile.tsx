@@ -57,7 +57,7 @@ function ClockRow({
 }) {
   const row = (
     <>
-      <div className="flex items-baseline justify-between text-xs font-medium mb-1">
+      <div className="flex items-baseline justify-between text-xs font-medium mb-fact">
         <span className="text-[rgb(var(--color-text-600))]">{name}</span>
         <span className={STATE_TEXT[clock.state]}>{label}</span>
       </div>
@@ -182,7 +182,7 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
             onExplain={ticket.ticket_id ? () => setExplainedPhase('resolution') : undefined}
           />
           {clocks.response.state === 'paused' || clocks.resolution.state === 'paused' ? (
-            <p className="text-xs text-[rgb(var(--color-text-400))] mt-2">
+            <p className="text-xs text-[rgb(var(--color-text-400))] mt-head">
               {t('bento.sla.pausedHint', 'The clock is paused while the ticket waits in a paused status.')}
             </p>
           ) : null}

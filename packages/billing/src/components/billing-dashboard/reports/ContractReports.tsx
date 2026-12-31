@@ -248,7 +248,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           <span className="font-semibold text-green-600 dark:text-green-400">
             {formatCents(value, record.currency_code)}
             {record.has_variable_usage && (
-              <span className="ml-1 font-normal text-muted-foreground">
+              <span className="ml-toolbar font-normal text-muted-foreground">
                 {t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}
               </span>
             )}
@@ -327,7 +327,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
           <span>
             {formatCents(value, record.currency_code)}
             {record.has_variable_usage && (
-              <span className="ml-1 text-muted-foreground">
+              <span className="ml-toolbar text-muted-foreground">
                 {t('contractReports.table.plusVariableUsage', { defaultValue: '+ variable usage' })}
               </span>
             )}
@@ -670,15 +670,15 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
   if (isLoading) {
     return (
       <div className="space-y-block">
-        <div className="space-y-2">
-          <Skeleton className="h-7 w-56" />
+        <div className="space-y-head">
+          <Skeleton className="h-control w-56" />
           <Skeleton className="h-4 w-72" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-block">
           {Array.from({ length: 4 }).map((_, index) => (
             <Card key={`summary-skeleton-${index}`} className="p-card">
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Skeleton className="h-4 w-32" />
                 <Skeleton className="h-6 w-24" />
                 <Skeleton className="h-3 w-28" />
@@ -699,7 +699,7 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
 
           <div className="flex gap-toolbar mb-head">
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={`tab-pill-${index}`} className="h-8 w-28 rounded-full" />
+              <Skeleton key={`tab-pill-${index}`} className="h-control w-28 rounded-full" />
             ))}
           </div>
 
@@ -1012,16 +1012,16 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64 p-0">
-                    <div className="px-3 py-2 border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]">
+                    <div className="px-inset-x py-list-row border-b border-gray-100 dark:border-[rgb(var(--color-border-200))]">
                       <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">
                         {t('contractReports.columnsMenu.title', { defaultValue: 'Columns' })}
                       </div>
                     </div>
-                    <div className="max-h-[260px] overflow-y-auto py-1">
+                    <div className="max-h-[260px] overflow-y-auto py-fact">
                       {bucketUsageColumnOptions.map((option) => {
                         const checked = bucketUsageVisibility[option.id] !== false;
                         return (
-                          <div key={option.id} className="flex items-center gap-toolbar px-3 py-1.5 text-sm">
+                          <div key={option.id} className="flex items-center gap-toolbar px-inset-x py-list-row text-sm">
                             <Checkbox
                               id={`bucket-usage-column-toggle-${option.id}`}
                               checked={checked}
@@ -1039,12 +1039,12 @@ const ContractReports: React.FC<HostedReportProps> = ({ hostedRange }) => {
                       })}
                     </div>
                     {hasColumnOverrides && (
-                      <div className="border-t border-gray-100 dark:border-[rgb(var(--color-border-200))] py-1">
+                      <div className="border-t border-gray-100 dark:border-[rgb(var(--color-border-200))] py-fact">
                         <button
                           type="button"
                           id="bucket-usage-columns-reset"
                           onClick={() => setUserColumnVisibility({})}
-                          className="flex w-full items-center gap-toolbar px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
+                          className="flex w-full items-center gap-toolbar px-inset-x py-list-row text-left text-sm hover:bg-[rgb(var(--color-border-50))]"
                         >
                           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                           {t('contractReports.columnsMenu.reset', { defaultValue: 'Reset to default columns' })}

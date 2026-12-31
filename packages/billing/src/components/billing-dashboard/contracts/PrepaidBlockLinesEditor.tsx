@@ -171,7 +171,7 @@ export function PrepaidBlockLinesEditor({
                 </div>
                 {!neutral && (
                   <div className="w-40 space-y-label">
-                    <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-1 text-sm">
+                    <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-toolbar text-sm">
                       <Coins className="h-3 w-3" />
                       {t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}
                     </Label>

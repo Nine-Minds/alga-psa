@@ -857,7 +857,7 @@ const Contracts: React.FC = () => {
       icon: draftBadgeCount != null ? (
         <Badge
           variant="default-muted"
-          className="ml-2 order-last"
+          className="ml-toolbar order-last"
           aria-label={t('contractsList.drafts.badgeCount', {
             defaultValue: '{{count}} draft contracts',
             count: draftBadgeCount,

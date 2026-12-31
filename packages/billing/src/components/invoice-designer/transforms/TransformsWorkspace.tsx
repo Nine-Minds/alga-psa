@@ -740,7 +740,7 @@ const TransformsWorkspace: React.FC<Props> = ({
   const renderInspector = () => {
     if (!selectedOperation) {
       return (
-        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
+        <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-inset-x py-tile-y text-sm text-slate-500 dark:text-slate-400">
           {t('invoiceDesigner.transforms.inspector.empty', {
             defaultValue: 'Select a transform card to edit its settings.',
           })}
@@ -1191,7 +1191,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               {activeSample && <p className="text-xs text-slate-500 dark:text-slate-400">{translateSampleScenario(t, activeSample).description}</p>}
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <AsyncSearchableSelect
                 id="invoice-designer-transforms-existing-select"
                 value={previewState.selectedInvoiceId ?? ''}
@@ -1212,12 +1212,12 @@ const TransformsWorkspace: React.FC<Props> = ({
                 label={existingSourceLabels.select}
               />
               {previewState.isInvoiceDetailLoading && (
-                <p className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400">
                   {existingSourceLabels.loading}
                 </p>
               )}
               {previewState.invoiceDetailError && (
-                <p className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive">
+                <p className="rounded border border-destructive/30 bg-destructive/10 px-inset-x py-fact text-xs text-destructive">
                   {previewState.invoiceDetailError}
                 </p>
               )}
@@ -1266,7 +1266,7 @@ const TransformsWorkspace: React.FC<Props> = ({
           </div>
         </section>
 
-        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-tile-x py-tile-y space-y-2">
+        <section className="rounded-lg border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-tile space-y-head">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
               {t('invoiceDesigner.transforms.metadata.title', { defaultValue: 'Source metadata' })}
@@ -1286,7 +1286,7 @@ const TransformsWorkspace: React.FC<Props> = ({
             </p>
           </div>
           {sourceFieldPaths.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-toolbar">
               {sourceFieldPaths.map((path) => (
                 <Code boxed key={path} className="text-[11px]">
                   {path}
@@ -1347,7 +1347,7 @@ const TransformsWorkspace: React.FC<Props> = ({
 	          </div>
 
           {transforms.operations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-inset-x py-tile-y text-sm text-slate-500 dark:text-slate-400">
               {t('invoiceDesigner.transforms.pipeline.empty', {
                 defaultValue: 'Add operations to build the transform pipeline.',
               })}
@@ -1361,7 +1361,7 @@ const TransformsWorkspace: React.FC<Props> = ({
                     key={operation.id}
                     role="button"
                     tabIndex={0}
-                    className={`w-full rounded-lg border px-3 py-list-row text-left transition ${
+                    className={`w-full rounded-lg border p-inset text-left transition ${
                       isSelected
                         ? 'border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/30 shadow-sm'
                         : 'border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] hover:border-slate-300 dark:hover:border-slate-500'
@@ -1382,9 +1382,9 @@ const TransformsWorkspace: React.FC<Props> = ({
                           </span>
                           <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{operationTypeLabel(operation.type, t)}</span>
                         </div>
-                        <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{describeOperation(operation, t)}</p>
+                        <p className="mt-fact truncate text-xs text-slate-500 dark:text-slate-400">{describeOperation(operation, t)}</p>
                       </div>
-	                      <div className="flex shrink-0 items-center gap-1">
+	                      <div className="flex shrink-0 items-center gap-toolbar">
 	                        <Button
 	                          id={`transform-move-up-${operation.id}`}
 	                          variant="outline"
@@ -1499,7 +1499,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('invoiceDesigner.transforms.output.rowPaths', { defaultValue: 'Available row paths' })}
               </p>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-toolbar">
                 {outputPreview.rowPaths.map((path) => (
                   <Code boxed key={path} className="text-[11px]">
                     {path}
@@ -1576,7 +1576,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-3 py-tile-y text-sm text-slate-500 dark:text-slate-400">
+            <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-[rgb(var(--color-background))] px-inset-x py-tile-y text-sm text-slate-500 dark:text-slate-400">
               {previewData
                 ? t('invoiceDesigner.transforms.output.emptyConfigure', {
                     defaultValue: 'Configure the source, output binding, and operations to preview transformed rows.',

@@ -268,7 +268,7 @@ export function TemplatePhasesStep({
                     </div>
                   ) : (
                     <div className="flex items-start gap-toolbar">
-                      <div className="cursor-move pt-1">
+                      <div className="cursor-move pt-fact">
                         <GripVertical className="w-5 h-5 text-gray-400" />
                       </div>
 
@@ -282,7 +282,7 @@ export function TemplatePhasesStep({
                               <p className="text-sm text-gray-600 mt-title">{phase.description}</p>
                             )}
                           </div>
-                          <div className="flex gap-1">
+                          <div className="flex gap-toolbar">
                             <Button
                               id={`edit-phase-${phase.temp_id}`}
                               variant="ghost"

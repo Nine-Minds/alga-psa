@@ -149,7 +149,7 @@ export function QuickBooksUnmappedItemsDialog({
                 .toLowerCase()
                 .replace(/[^a-z0-9-]+/g, '-');
               return (
-                <div key={key} className="grid gap-2 rounded-md border p-tile md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
+                <div key={key} className="grid gap-toolbar rounded-md border p-tile md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium" title={entity.algaName}>{entity.algaName}</div>
                     <div className="text-xs text-muted-foreground">{kindLabel(entity)}</div>

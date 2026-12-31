@@ -785,7 +785,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                 }}
               />
             )}
-            <div className="ml-auto flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-400))]">
+            <div className="ml-auto flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-400))]">
               {projectionStale ? (
                 <>
                   <Pencil className="h-3.5 w-3.5 text-[rgb(var(--color-primary-500))]" />
@@ -901,7 +901,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                   })}
                   className="space-y-fact rounded-xl border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-tile-x py-tile-y"
                 >
-                  <li className="pb-1 text-xs font-semibold text-[rgb(var(--color-text-700))]">
+                  <li className="pb-fact text-xs font-semibold text-[rgb(var(--color-text-700))]">
                     {t("contractSimulator.diagnostics.title", {
                       defaultValue: "Simulation notes",
                     })}
@@ -914,9 +914,9 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                       className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-600))]"
                     >
                       {diagnostic.severity === "warning" ? (
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                        <AlertTriangle className="mt-title h-4 w-4 shrink-0 text-amber-500" />
                       ) : (
-                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" />
+                        <Info className="mt-title h-4 w-4 shrink-0 text-[rgb(var(--color-text-400))]" />
                       )}
                       {diagnostic.line_key ? (
                         <button

@@ -156,7 +156,7 @@ export function TaskHistory({
     }
     
     return (
-      <Badge variant={variant} className="ml-2">
+      <Badge variant={variant} className="ml-toolbar">
         {status}
       </Badge>
     );

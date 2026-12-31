@@ -103,7 +103,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
               const max = packableQuantity(line, box!.container_id);
               const checked = (picked[line.staging_line_id] ?? 0) > 0;
               return (
-                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-2">
+                <div key={line.staging_line_id} className="flex items-center gap-toolbar p-inset">
                   <Checkbox
                     id={`staging-pack-line-${line.staging_line_id}`}
                     checked={checked}

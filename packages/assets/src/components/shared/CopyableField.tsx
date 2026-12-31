@@ -45,7 +45,7 @@ export const CopyableField: React.FC<CopyableFieldProps> = ({
   return (
     <div className="flex flex-col">
       <span className="text-xs text-gray-500">{label}</span>
-      <div className="flex items-center gap-1.5 min-h-[20px]">
+      <div className="flex items-center gap-toolbar min-h-5">
         <span className={cn(
           "text-sm text-gray-900",
           truncate && "truncate max-w-[150px]"

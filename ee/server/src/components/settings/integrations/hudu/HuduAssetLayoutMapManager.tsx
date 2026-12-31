@@ -223,10 +223,10 @@ const HuduAssetLayoutMapManager: React.FC = () => {
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-muted/50">
-                  <th className="px-4 py-3 text-left text-sm font-medium">
+                  <th className="px-cell-x py-list-row text-left text-sm font-medium">
                     {t('integrations.hudu.layoutMap.table.huduLayout', { defaultValue: 'Hudu layout' })}
                   </th>
-                  <th className="px-4 py-3 text-left text-sm font-medium w-64">
+                  <th className="px-cell-x py-list-row text-left text-sm font-medium w-64">
                     {t('integrations.hudu.layoutMap.table.algaAssetType', { defaultValue: 'AlgaPSA asset type' })}
                   </th>
                 </tr>
@@ -234,7 +234,7 @@ const HuduAssetLayoutMapManager: React.FC = () => {
               <tbody>
                 {layouts.map((layout) => (
                   <tr key={layout.id} className="border-b last:border-b-0 hover:bg-muted/30">
-                    <td className="px-4 py-3">
+                    <td className="px-cell-x py-list-row">
                       <div className="font-medium">{layout.name}</div>
                       {!layout.configuredType && (
                         <div
@@ -246,8 +246,8 @@ const HuduAssetLayoutMapManager: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-2">
+                    <td className="px-cell-x py-list-row">
+                      <div className="flex flex-col gap-head">
                         <CustomSelect
                           id={`hudu-layout-type-select-${layout.id}`}
                           options={typeOptions}

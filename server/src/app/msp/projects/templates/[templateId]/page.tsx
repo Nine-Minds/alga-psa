@@ -20,8 +20,8 @@ function TemplateEditorSkeleton() {
           <div className="flex items-center gap-toolbar">
             <div className="h-control w-control skeleton-fill rounded animate-pulse" />
             <div className="flex items-center gap-block">
-              <div className="h-7 w-24 bg-[rgb(var(--color-primary-100))] rounded-full animate-pulse" />
-              <div className="h-8 w-48 skeleton-fill rounded animate-pulse" />
+              <div className="h-control w-24 bg-[rgb(var(--color-primary-100))] rounded-full animate-pulse" />
+              <div className="h-control w-48 skeleton-fill rounded animate-pulse" />
             </div>
           </div>
           <div className="flex gap-toolbar">
@@ -43,7 +43,7 @@ function TemplateEditorSkeleton() {
           <Card className="p-card">
             <div className="flex items-center justify-between mb-head">
               <div className="h-5 w-28 skeleton-fill rounded animate-pulse" />
-              <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
+              <div className="h-control w-control skeleton-fill rounded animate-pulse" />
             </div>
             <div className="space-y-fact">
               {[1, 2, 3].map((i) => (

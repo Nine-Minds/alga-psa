@@ -102,7 +102,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
   const Icon = currentGroup ? BookmarkCheck : Bookmark;
 
   return (
-    <div className="inline-flex items-center gap-1" data-testid={`${id}-my-group`}>
+    <div className="inline-flex items-center gap-toolbar" data-testid={`${id}-my-group`}>
       <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) resetCreate(); }}>
         <PopoverTrigger asChild>
           <Button
@@ -179,7 +179,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
           <Link
             id={`${id}-my-group-link-popover`}
             href={href}
-            className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-primary-600))] hover:underline"
+            className="inline-flex items-center gap-toolbar text-xs text-[rgb(var(--color-primary-600))] hover:underline"
           >
             {t('myGroup.showOnBoard', { defaultValue: 'Show on my activities' })}
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -192,7 +192,7 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
         href={href}
         title={t('myGroup.showOnBoard', { defaultValue: 'Show on my activities' })}
         aria-label={t('myGroup.showOnBoard', { defaultValue: 'Show on my activities' })}
-        className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-900))]"
+        className="inline-flex h-control-xs w-control-xs items-center justify-center rounded-full text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-900))]"
       >
         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </Link>

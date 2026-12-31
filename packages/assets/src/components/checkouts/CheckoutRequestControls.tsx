@@ -116,7 +116,7 @@ export function RequestedCheckoutControls({
 
   return (
     <>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-toolbar">
         <Button
           id={`${idPrefix}-approve-button`}
           type="button"
@@ -186,7 +186,7 @@ export function RequestedCheckoutControls({
               <div
                 id={`${idPrefix}-reject-error`}
                 role="alert"
-                className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]"
+                className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]"
               >
                 {rejectError}
               </div>

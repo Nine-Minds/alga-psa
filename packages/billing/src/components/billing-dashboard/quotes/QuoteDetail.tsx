@@ -106,7 +106,7 @@ function renderAvailabilityChip(
         ? 'bg-amber-100 text-amber-800'
         : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]';
   return (
-    <div className={`mt-fact inline-flex rounded-full px-2 py-1 text-xs font-medium ${tone}`}>
+    <div className={`mt-fact inline-flex rounded-full px-inset-x py-fact text-xs font-medium ${tone}`}>
       {t('quoteDetail.availability.onHand', { defaultValue: 'On hand: {{count}}', count: onHand })}
     </div>
   );
@@ -128,7 +128,7 @@ function renderQuoteDetailRow(
       key={item.quote_item_id}
       className={showClientSelection ? (clientSelected ? 'bg-emerald-50/60' : 'bg-amber-50/70') : undefined}
     >
-      <td className="px-3 py-list-row align-top">
+      <td className="px-cell-x py-list-row align-top">
         <div className="font-medium text-foreground">{item.description}</div>
         <div className="text-xs text-muted-foreground">
           {item.service_name || t('quoteDetail.labels.customItem', { defaultValue: 'Custom item' })}
@@ -139,21 +139,21 @@ function renderQuoteDetailRow(
         </div>
         {item.service_item_kind === 'product' ? renderAvailabilityChip(availability, t) : null}
         {showClientSelection ? (
-          <div className={`mt-fact inline-flex rounded-full px-2 py-1 text-xs font-medium ${clientSelected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+          <div className={`mt-fact inline-flex rounded-full px-inset-x py-fact text-xs font-medium ${clientSelected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
             {clientSelected
               ? t('quoteDetail.clientSelections.selectedOptionalItem', { defaultValue: 'Client selected this optional item' })
               : t('quoteDetail.clientSelections.declinedOptionalItem', { defaultValue: 'Client declined this optional item' })}
           </div>
         ) : null}
       </td>
-      <td className="px-3 py-list-row align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
-      <td className="px-3 py-list-row align-top text-muted-foreground">{item.quantity}</td>
-      <td className="px-3 py-list-row align-top text-muted-foreground">
+      <td className="px-cell-x py-list-row align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
+      <td className="px-cell-x py-list-row align-top text-muted-foreground">{item.quantity}</td>
+      <td className="px-cell-x py-list-row align-top text-muted-foreground">
         {item.is_discount && item.discount_type === 'percentage'
           ? `${item.discount_percentage ?? 0}%`
           : formatMinorAmountFn(item.unit_price, quote.currency_code || 'USD')}
       </td>
-      <td className="px-3 py-list-row align-top font-medium text-foreground">
+      <td className="px-cell-x py-list-row align-top font-medium text-foreground">
         {item.is_discount ? '-' : ''}{formatMinorAmountFn(item.total_price, quote.currency_code || 'USD')}
       </td>
     </tr>
@@ -1292,11 +1292,11 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <table className="min-w-full divide-y divide-border text-sm">
                           <thead className="bg-background text-left">
                             <tr>
-                              <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.description', { defaultValue: 'Description' })}</th>
-                              <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.billing', { defaultValue: 'Billing' })}</th>
-                              <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.quantity', { defaultValue: 'Qty' })}</th>
-                              <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.unitPrice', { defaultValue: 'Unit price' })}</th>
-                              <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.total', { defaultValue: 'Total' })}</th>
+                              <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.description', { defaultValue: 'Description' })}</th>
+                              <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.billing', { defaultValue: 'Billing' })}</th>
+                              <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.quantity', { defaultValue: 'Qty' })}</th>
+                              <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.unitPrice', { defaultValue: 'Unit price' })}</th>
+                              <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.total', { defaultValue: 'Total' })}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border bg-background">
@@ -1313,11 +1313,11 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="bg-muted/40 text-left">
                     <tr>
-                      <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.description', { defaultValue: 'Description' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.billing', { defaultValue: 'Billing' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.unitPrice', { defaultValue: 'Unit price' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteDetail.table.total', { defaultValue: 'Total' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.description', { defaultValue: 'Description' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.billing', { defaultValue: 'Billing' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.quantity', { defaultValue: 'Qty' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.unitPrice', { defaultValue: 'Unit price' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteDetail.table.total', { defaultValue: 'Total' })}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">

@@ -28,6 +28,17 @@ export function rawSpacingClasses(text) {
     .map((match) => ({ name: match[0], index: match.index }));
 }
 
+// `<Mail className="h-8 w-8" />`, `<img className="h-10 w-auto" />`: the size of a picture, not of a control.
+// A placeholder stands in for a control.
+const isPictureHeight = (source, node, name) => {
+  const [, prefix, size] = name.match(/^(.*?)h-([\d.]+)$/) ?? [];
+  if (!size || prefix.endsWith("min-")) return false;
+  const element = source.getAncestors(node).findLast(({ type }) => type === "JSXOpeningElement");
+  if (element?.name.name === "img") return true;
+  if (!element?.selfClosing || /^[a-z]|Skeleton/.test(element.name.name ?? "")) return false;
+  return source.getText(node).split(/[\s"'`]+/).includes(`${prefix}w-${size}`);
+};
+
 /** Visitors that call `add` for each raw class in a `className` or a `cn()` call that `applies(node)` accepts. */
 export function classVisitors(context, add, applies = () => true) {
   const source = context.sourceCode;
@@ -38,6 +49,7 @@ export function classVisitors(context, add, applies = () => true) {
     // Blank the quotes, backticks and `${` `}` around the string, so offsets stay the same.
     const text = source.getText(node).replace(/^["'`}]|(?:["'`]|\$\{)$/g, (edge) => " ".repeat(edge.length));
     for (const { name, index } of rawSpacingClasses(text)) {
+      if (isPictureHeight(source, node, name)) continue;
       const start = node.range[0] + index;
       if (seen.has(start)) continue;
       seen.add(start);

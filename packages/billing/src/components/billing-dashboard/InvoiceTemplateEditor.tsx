@@ -369,7 +369,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </div>
          </div>
          {error && (
-           <Alert variant="destructive" className="mt-2" id="template-editor-error-alert">
+           <Alert variant="destructive" className="mt-head" id="template-editor-error-alert">
              <AlertDescription>{error}</AlertDescription>
            </Alert>
          )}

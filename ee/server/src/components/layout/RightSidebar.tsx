@@ -38,7 +38,7 @@ const RightSidebar: React.FC<RightSidebarProps> = (props) => {
     <Suspense fallback={
       <div className="fixed top-0 right-0 z-[45] h-full bg-gray-50 w-[560px] shadow-xl">
         <div className="flex items-center justify-center h-full">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+          <div className="animate-spin rounded-full h-control w-control border-b-2 border-gray-900"></div>
         </div>
       </div>
     }>

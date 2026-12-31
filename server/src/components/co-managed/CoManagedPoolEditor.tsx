@@ -123,7 +123,7 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
               </div>
               <Progress value={state.allocated} max={state.capacity} size="md"
                 aria-label={t('coManaged.usage', { allocated: state.allocated, purchased: state.capacity })} />
-              <div className="flex flex-wrap items-center justify-between gap-x-block gap-y-1 text-sm text-[rgb(var(--color-text-600))]">
+              <div className="flex flex-wrap items-center justify-between gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-600))]">
                 <p id="co-managed-free-seats">{state.available > 0 ? t('coManaged.freeToAllocate', { count: state.available }) : t('coManaged.noneFree')}
                   {trialSeats > 0 && <span id="co-managed-trial-seats" className="text-[rgb(var(--color-text-500))]">
                     {' '}{t('coManaged.trialSeatsNote', { total: trialSeats, defaultValue: 'Your free-trial seat is extra and not counted here.' })}</span>}</p>

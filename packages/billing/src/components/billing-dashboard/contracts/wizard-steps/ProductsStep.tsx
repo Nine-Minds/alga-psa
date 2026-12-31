@@ -286,7 +286,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
           />
 
           {data.product_services.length > 0 ? (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <Label htmlFor="products-billing-timing" className="text-sm">
                 {t('wizardProducts.billingTimingLabel', { defaultValue: 'Billing timing' })}
               </Label>

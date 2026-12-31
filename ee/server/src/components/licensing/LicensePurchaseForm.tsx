@@ -422,7 +422,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                     {getPerIntervalText(newMonthlyCost, pricing?.currency, pricing?.interval)}
                   </span>
                 </div>
-                <div className="flex justify-between items-center mt-2">
+                <div className="flex justify-between items-center mt-head">
                   <span className="text-sm text-muted-foreground">
                     {t('subscriptionForm.confirmation.newLicenseCount', { defaultValue: 'New license count' })}
                   </span>
@@ -434,7 +434,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                     })}
                   </span>
                 </div>
-                <div className="flex justify-between items-center mt-2">
+                <div className="flex justify-between items-center mt-head">
                   <span className="text-sm font-semibold">
                     {t('subscriptionForm.confirmation.monthlyIncrease', { defaultValue: 'Monthly increase' })}
                   </span>
@@ -473,10 +473,10 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             )}
 
             {/* Billing Impact */}
-            <div className="space-y-2">
+            <div className="space-y-head">
               {isTrialing ? (
                 <div className="flex items-start gap-toolbar text-sm">
-                  <Calendar className="h-4 w-4 text-blue-500 mt-0.5" />
+                  <Calendar className="h-4 w-4 text-blue-500 mt-title" />
                   <div>
                     <p className="font-medium">
                       {t('subscriptionForm.confirmation.trialTitle', { defaultValue: 'No charge during your trial' })}
@@ -493,7 +493,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               ) : (
                 <>
                   <div className="flex items-start gap-toolbar text-sm">
-                    <AlertCircle className="h-4 w-4 text-blue-500 mt-0.5" />
+                    <AlertCircle className="h-4 w-4 text-blue-500 mt-title" />
                     <div>
                       <p className="font-medium">
                         {t('subscriptionForm.confirmation.immediateChargeTitle', { defaultValue: 'Immediate charge' })}
@@ -506,7 +506,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                       </p>
                     </div>
                   </div>
-                  <div className="text-xs text-gray-500 ml-6">
+                  <div className="text-xs text-gray-500 ml-indent">
                     {t('subscriptionForm.confirmation.prorationDescription', {
                       defaultValue: 'Proration: {{amount}} for the remainder of this billing period',
                       amount: formatCurrency(invoicePreview.prorationAmount, invoicePreview.currency.toUpperCase()),
@@ -592,7 +592,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </div>
 
             {/* Resulting total (read-only) */}
-            <div className="p-tile bg-gray-50 rounded-lg space-y-2" id="license-total-summary">
+            <div className="p-tile bg-gray-50 rounded-lg space-y-head" id="license-total-summary">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">
                   {t('subscriptionForm.summary.currentLicenses', { defaultValue: 'Current licenses' })}
@@ -605,7 +605,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
                 </span>
                 <span className="font-medium">+{additional}</span>
               </div>
-              <div className="border-t border-gray-200 pt-2 flex justify-between">
+              <div className="border-t border-gray-200 pt-line flex justify-between">
                 <span className="font-semibold">
                   {t('subscriptionForm.summary.newTotal', { defaultValue: 'New total' })}
                 </span>
@@ -613,7 +613,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               </div>
               {pricing && (
                 <>
-                  <div className="flex justify-between text-sm pt-2">
+                  <div className="flex justify-between text-sm pt-head">
                     <span className="text-gray-600">
                       {t('subscriptionForm.pricing.pricePerLicense', { defaultValue: 'Price per license:' })}
                     </span>

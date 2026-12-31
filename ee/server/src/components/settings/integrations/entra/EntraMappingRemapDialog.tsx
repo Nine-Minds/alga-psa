@@ -330,16 +330,16 @@ export function EntraMappingRemapDialog({
                     id="entra-remap-pending-warning"
                     className="flex items-start gap-toolbar rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
                   >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                    <AlertTriangle className="mt-title h-4 w-4 flex-shrink-0" aria-hidden="true" />
                     <span>{t('integrations.entra.sharedDirectory.errors.pendingReconciliation')}</span>
                   </div>
                 ) : null}
 
-                <ul className="max-h-36 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
+                <ul className="max-h-36 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-sm">
                   {affectedLinks.slice(0, MAX_VISIBLE_LINKS).map((link) => (
                     <li
                       key={link.linkId}
-                      className="flex items-center justify-between gap-toolbar rounded px-2 py-1"
+                      className="flex items-center justify-between gap-toolbar rounded px-inset-x py-fact"
                     >
                       <div className="min-w-0">
                         <span className="font-medium text-[rgb(var(--color-text-700))]">
@@ -349,7 +349,7 @@ export function EntraMappingRemapDialog({
                           )}
                         </span>
                         {link.email && link.fullName ? (
-                          <span className="ml-2 text-xs text-muted-foreground">{link.email}</span>
+                          <span className="ml-toolbar text-xs text-muted-foreground">{link.email}</span>
                         ) : null}
                       </div>
                       {link.linkStatus === 'pending_reconciliation' ? (
@@ -360,7 +360,7 @@ export function EntraMappingRemapDialog({
                     </li>
                   ))}
                   {affectedLinks.length > MAX_VISIBLE_LINKS ? (
-                    <li className="px-2 py-1 text-xs text-muted-foreground">
+                    <li className="px-inset-x py-fact text-xs text-muted-foreground">
                       {t('integrations.entra.sharedDirectory.moreContacts', {
                         count: affectedLinks.length - MAX_VISIBLE_LINKS,
                       })}
@@ -413,7 +413,7 @@ export function EntraMappingRemapDialog({
           {ambiguousLinks.length > 0 ? (
             <div
               id="entra-remap-ambiguous-conflicts"
-              className="space-y-2 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
+              className="space-y-head rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-tile text-xs text-[rgb(var(--badge-warning-text))]"
             >
               <p className="font-semibold">
                 {t('integrations.entra.sharedDirectory.remap.ambiguousTitle', {
@@ -421,11 +421,11 @@ export function EntraMappingRemapDialog({
                 })}
               </p>
               <p>{t('integrations.entra.sharedDirectory.remap.ambiguousHint')}</p>
-              <ul className="space-y-board-card pt-1">
+              <ul className="space-y-board-card pt-fact">
                 {ambiguousLinks.map((item) => (
                   <li
                     key={item.linkId}
-                    className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2 text-[rgb(var(--color-text-700))]"
+                    className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset text-[rgb(var(--color-text-700))]"
                   >
                     <p className="font-medium">
                       {readableContactLabel(
@@ -433,7 +433,7 @@ export function EntraMappingRemapDialog({
                         t('integrations.entra.sharedDirectory.unnamedContact')
                       )}
                       {item.email && item.fullName ? (
-                        <span className="ml-1.5 font-normal text-muted-foreground">
+                        <span className="ml-toolbar font-normal text-muted-foreground">
                           ({item.email})
                         </span>
                       ) : null}

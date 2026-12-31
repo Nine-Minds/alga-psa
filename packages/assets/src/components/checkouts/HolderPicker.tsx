@@ -329,7 +329,7 @@ export function HolderPicker({
               id={`${id}-kind-group`}
               role="tablist"
               aria-label={kindHeading}
-              className="grid gap-1.5"
+              className="grid gap-toolbar"
               style={{ gridTemplateColumns: `repeat(${allowedHolderKinds.length + (internalEnabled ? 1 : 0)}, minmax(0, 1fr))` }}
             >
               {allowedHolderKinds.map((kind) => {
@@ -344,7 +344,7 @@ export function HolderPicker({
                     aria-selected={active}
                     disabled={saving}
                     onClick={() => handleKindChange(kind)}
-                    className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    className={`flex items-center justify-center gap-toolbar rounded-md border px-inset-x py-list-row text-xs font-medium transition-colors ${
                       active
                         ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
                         : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
@@ -363,7 +363,7 @@ export function HolderPicker({
                   aria-selected={internalMode}
                   disabled={saving}
                   onClick={handleInternalSelect}
-                  className={`flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-2 text-xs font-medium transition-colors ${
+                  className={`flex items-center justify-center gap-toolbar rounded-md border px-inset-x py-list-row text-xs font-medium transition-colors ${
                     internalMode
                       ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))]'
                       : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-background))]'
@@ -524,7 +524,7 @@ export function HolderPicker({
                   {holderId ? (
                     <div
                       id={`${id}-locked-client`}
-                      className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm text-[rgb(var(--color-text-800))]"
+                      className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-inset text-sm text-[rgb(var(--color-text-800))]"
                     >
                       <Building2 className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
                       <span className="truncate">

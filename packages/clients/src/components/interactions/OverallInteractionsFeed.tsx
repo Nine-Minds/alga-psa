@@ -346,10 +346,10 @@ export default function OverallInteractionsFeed({
       sortable: false,
       render: (value, interaction) => (
         <div className="flex min-w-0 items-start gap-toolbar">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
+          <span className="mt-title flex h-control-xs w-control-xs shrink-0 items-center justify-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))]">
             <InteractionIcon icon={interaction.icon} typeName={interaction.type_name} />
           </span>
-          <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex min-w-0 flex-col gap-title">
             <button
               id={`overall-interaction-title-${interaction.interaction_id}`}
               type="button"

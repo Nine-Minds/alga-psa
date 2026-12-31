@@ -171,7 +171,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
                 key={option.value}
                 type="button"
                 onClick={() => handleStatusToggle(option.value)}
-                className={`px-3 py-1.5 text-sm rounded-full border transition-colors ${
+                className={`px-inset-x py-list-row text-sm rounded-full border transition-colors ${
                   selectedStatuses.includes(option.value)
                     ? 'bg-primary/10 border-primary text-primary'
                     : 'bg-card border-border text-foreground hover:bg-muted/50'
@@ -189,7 +189,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
             <AlertDescription>
               <div>{error}</div>
               {summarizedErrors.length > 0 && (
-                <ul className="mt-head ml-2 list-disc space-y-fact text-sm">
+                <ul className="mt-head ml-toolbar list-disc space-y-fact text-sm">
                   {summarizedErrors.map((item, index) => {
                     const serviceName = item.metadata?.service_name as string | undefined;
                     const serviceId = item.metadata?.service_id as string | undefined;
@@ -207,7 +207,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
                   })}
                 </ul>
               )}
-              <div className="mt-2 ml-2 text-sm opacity-80">
+              <div className="mt-head ml-toolbar text-sm opacity-80">
                 {t('integrations.csv.export.errors.configureMissingMappings', { defaultValue: 'Configure missing mappings above, then retry the export.' })}
               </div>
             </AlertDescription>

@@ -241,7 +241,7 @@ export function SequenceDialog({
             type="button"
             size="sm"
             variant="dashed"
-            className="mt-2"
+            className="mt-head"
             onClick={() => setStepDrafts((current) => [...current, { ...EMPTY_STEP }])}
             label={t('marketing.sequences.dialog.addStep', 'Add step')}
           />

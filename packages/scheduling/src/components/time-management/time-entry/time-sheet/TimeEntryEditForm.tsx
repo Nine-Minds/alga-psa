@@ -836,7 +836,7 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-head">
         <label className="block text-sm font-medium text-gray-700">
           {t('timeEntryForm.labels.duration', { defaultValue: 'Duration' })}
         </label>

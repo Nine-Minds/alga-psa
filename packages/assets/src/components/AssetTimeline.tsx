@@ -446,7 +446,7 @@ export function AssetTimeline({
       action={<BentoChip>{String(counts.all)}</BentoChip>}
     >
       {!compact ? (
-        <div className="mb-head flex flex-wrap gap-1">
+        <div className="mb-head flex flex-wrap gap-toolbar">
           {(['all', 'service', 'changes', 'maintenance', 'system'] as Lane[])
             .filter((key) => key === 'all' || counts[key] > 0)
             .map((key) => (
@@ -456,21 +456,21 @@ export function AssetTimeline({
                 type="button"
                 onClick={() => setLane(key)}
                 aria-pressed={lane === key}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+                className={`rounded-full px-inset-x py-title text-xs font-semibold transition-colors ${
                   lane === key
                     ? 'chip-primary'
                     : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-border-200))]'
                 }`}
               >
                 {laneLabel(key)}
-                <span className="ml-1 tabular-nums text-[10px] opacity-70">{counts[key]}</span>
+                <span className="ml-toolbar tabular-nums text-[10px] opacity-70">{counts[key]}</span>
               </button>
             ))}
         </div>
       ) : null}
 
       {historyLoading && events.length === 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
           <div className="animate-pulse bg-[rgb(var(--color-border-100))] h-control rounded-md" />
         </div>
@@ -484,7 +484,7 @@ export function AssetTimeline({
               })}
         </BentoTileEmpty>
       ) : (
-        <ul className="relative pl-6">
+        <ul className="relative pl-indent">
           <span
             className="absolute left-[7px] top-2 bottom-2 w-px bg-[rgb(var(--color-border-200))]"
             aria-hidden="true"
@@ -529,7 +529,7 @@ export function AssetTimeline({
       )}
 
       {maxRows && events.length > maxRows ? (
-        <p className="mt-2 text-xs text-[rgb(var(--color-text-400))]">
+        <p className="mt-head text-xs text-[rgb(var(--color-text-400))]">
           {t('assetTimeline.moreEvents', {
             defaultValue: 'Showing {{shown}} of {{total}} events.',
             shown: visible.length,

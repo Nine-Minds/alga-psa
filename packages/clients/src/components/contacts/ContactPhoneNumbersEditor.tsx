@@ -417,7 +417,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
                 },
               ]}
               orientation="horizontal"
-              className="gap-2"
+              className="gap-toolbar"
               disabled={disabled}
             />
           )}
@@ -835,9 +835,9 @@ const ContactPhoneNumbersEditor: React.FC<ContactPhoneNumbersEditorProps> = ({
       )}
 
       {displayedErrors.length > 0 && (
-        <Alert variant="destructive" className="py-3">
+        <Alert variant="destructive" className="py-tile-y">
           <AlertDescription>
-            <ul className="list-disc space-y-fact pl-5">
+            <ul className="list-disc space-y-fact pl-indent">
               {displayedErrors.map((error) => (
                 <li key={error}>{error}</li>
               ))}

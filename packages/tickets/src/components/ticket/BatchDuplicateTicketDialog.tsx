@@ -438,7 +438,7 @@ export default function BatchDuplicateTicketDialog({
                 disabled={!interactive}
                 onChange={(event) => setTemplate(event.target.value)}
               />
-              <div className="mt-2 flex flex-wrap items-center gap-toolbar text-sm">
+              <div className="mt-head flex flex-wrap items-center gap-toolbar text-sm">
                 <span className="text-gray-500">{t('batchDuplicate.insertToken', 'Insert:')}</span>
                 {DUPLICATE_TITLE_TOKENS.map((token) => (
                   <Button
@@ -502,7 +502,7 @@ export default function BatchDuplicateTicketDialog({
                 <span id={`${idPrefix}-count`} className="text-sm text-gray-500">
                   {t('batchDuplicate.count', { count: rows.length, max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: '{{count}} of {{max}}' })}
                   {atCap && (
-                    <span className="ml-2 text-amber-700">
+                    <span className="ml-toolbar text-amber-700">
                       {t('batchDuplicate.capReached', { max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: 'Maximum of {{max}} copies per batch.' })}
                     </span>
                   )}
@@ -511,21 +511,21 @@ export default function BatchDuplicateTicketDialog({
             </div>
 
             {rows.length > 0 && (
-              <div id={`${idPrefix}-rows-scroll`} className="max-h-72 overflow-y-auto rounded-md border border-gray-200 px-2">
+              <div id={`${idPrefix}-rows-scroll`} className="max-h-72 overflow-y-auto rounded-md border border-gray-200 px-inset-x">
               <table id={`${idPrefix}-rows`} className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-gray-500">
-                    <th className="w-1/4 py-1 pr-2 font-medium">{t('batchDuplicate.columns.contact', 'Contact')}</th>
-                    <th className="py-1 pr-2 font-medium">{t('batchDuplicate.columns.title', 'Title')}</th>
-                    <th className="w-10 py-1" />
+                    <th className="w-1/4 py-list-row pr-cell-x font-medium">{t('batchDuplicate.columns.contact', 'Contact')}</th>
+                    <th className="py-list-row pr-cell-x font-medium">{t('batchDuplicate.columns.title', 'Title')}</th>
+                    <th className="w-10 py-list-row" />
                   </tr>
                 </thead>
                 <tbody>
                   {resolved.map(({ row, title, issue }) => (
                     <tr key={row.key} className="align-top">
-                      <td className="py-1 pr-2">{rowLabel(row)}</td>
-                      <td className="py-1 pr-2">
-                        <div className="flex items-center gap-1">
+                      <td className="py-list-row pr-cell-x">{rowLabel(row)}</td>
+                      <td className="py-list-row pr-cell-x">
+                        <div className="flex items-center gap-toolbar">
                           <Input
                             id={`${idPrefix}-row-${row.key}-title`}
                             value={row.editedTitle ?? title}
@@ -560,7 +560,7 @@ export default function BatchDuplicateTicketDialog({
                           </p>
                         )}
                       </td>
-                      <td className="py-1 text-right">
+                      <td className="py-list-row text-right">
                         <Button
                           id={`${idPrefix}-row-${row.key}-remove`}
                           type="button"
@@ -638,7 +638,7 @@ export default function BatchDuplicateTicketDialog({
               {source.tags.length > 0 && (
                 <>
                   <dt className="text-gray-500">{t('batchDuplicate.summary.tags', 'Tags')}</dt>
-                  <dd className="flex flex-wrap gap-1">
+                  <dd className="flex flex-wrap gap-toolbar">
                     {source.tags.map((tag) => (
                       <Badge key={tag.tag_id} variant="default-muted">{tag.tag_text}</Badge>
                     ))}
@@ -669,7 +669,7 @@ export default function BatchDuplicateTicketDialog({
               {resolved.map(({ row, title }) => (
                 <li key={row.key} className="px-tile-x py-list-row">
                   <span className="text-gray-500">{rowLabel(row)}</span>
-                  <span className="mx-2">→</span>
+                  <span className="mx-toolbar">→</span>
                   <span className="font-medium">{title}</span>
                 </li>
               ))}

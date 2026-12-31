@@ -205,7 +205,7 @@ function SizesSample() {
           </SettingsFacts>
         </SettingsSection>
         <SettingsSection wide title="Wide section" description="The heading stands above content that needs the full width.">
-          <div className="rounded border border-dashed border-border p-4 text-sm">Table</div>
+          <div className="rounded border border-dashed border-border p-inset text-sm">Table</div>
         </SettingsSection>
         <SettingsSection tone="danger" title="Danger section" description="This cannot be undone.">
           <SettingsRow>

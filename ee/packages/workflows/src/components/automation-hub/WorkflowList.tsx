@@ -507,7 +507,7 @@ export default function WorkflowList({
             e.stopPropagation();
             toggleSelectAll();
           }}
-          className="p-0.5 hover:bg-[rgb(var(--color-border-100))] rounded"
+          className="p-title hover:bg-[rgb(var(--color-border-100))] rounded"
         >
           {allSelectedOnPage ? (
             <CheckSquare className="w-4 h-4 text-[rgb(var(--color-primary-500))]" />
@@ -526,7 +526,7 @@ export default function WorkflowList({
             e.stopPropagation();
             toggleWorkflowSelection(record.workflow_id);
           }}
-          className="p-0.5 hover:bg-[rgb(var(--color-border-100))] rounded"
+          className="p-title hover:bg-[rgb(var(--color-border-100))] rounded"
         >
           {selectedWorkflows.has(record.workflow_id) ? (
             <CheckSquare className="w-4 h-4 text-[rgb(var(--color-primary-500))]" />
@@ -577,7 +577,7 @@ export default function WorkflowList({
       sortable: true,
       kind: 'status',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <Badge variant={getStatusBadgeVariant(record.status, record.is_paused)}>
             {getStatusLabel(record.status, record.is_paused, t)}
           </Badge>
@@ -604,7 +604,7 @@ export default function WorkflowList({
       keep: 4,
       sortable: false,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-title">
           <span className="text-sm text-[rgb(var(--color-text-700))]">
             v{record.published_version ?? record.draft_version}
           </span>
@@ -645,7 +645,7 @@ export default function WorkflowList({
       sortable: true,
       kind: 'date',
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
-        <div className="flex items-center gap-1.5 text-sm text-[rgb(var(--color-text-500))]">
+        <div className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-500))]">
           <Clock className="w-3.5 h-3.5" />
           <span>{formatDistanceToNow(new Date(record.updated_at), { addSuffix: true })}</span>
         </div>
@@ -667,7 +667,7 @@ export default function WorkflowList({
               <button
                 id={`workflow-list-row-menu-${record.workflow_id}`}
                 type="button"
-                className="p-1.5 rounded-md hover:bg-[rgb(var(--color-border-100))] transition-colors"
+                className="p-fact rounded-md hover:bg-[rgb(var(--color-border-100))] transition-colors"
                 aria-label={t('automation.workflowList.rowMenu.ariaLabelNamed', {
                   defaultValue: 'Actions for {{name}}',
                   name: record.name,
@@ -679,7 +679,7 @@ export default function WorkflowList({
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
-                className="min-w-[180px] bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] py-1 z-50"
+                className="min-w-[180px] bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] py-fact z-50"
                 sideOffset={5}
                 align="end"
                 aria-label={t('automation.workflowList.rowMenu.ariaLabelNamed', {
@@ -690,7 +690,7 @@ export default function WorkflowList({
               >
                 <DropdownMenu.Item
                   id={`workflow-list-row-open-${record.workflow_id}`}
-                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={() => handleRowClick(record)}
                 >
                   <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -699,7 +699,7 @@ export default function WorkflowList({
                 {canRun && (
                   <DropdownMenu.Item
                     id={`workflow-list-row-run-${record.workflow_id}`}
-                    className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                    className="flex items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                     disabled={Boolean(record.is_paused)}
                     onSelect={() => handleRun(record)}
                   >
@@ -711,7 +711,7 @@ export default function WorkflowList({
                 )}
                 <DropdownMenu.Item
                   id={`workflow-list-row-toggle-pause-${record.workflow_id}`}
-                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={(e) => handleTogglePause(record, e as unknown as React.MouseEvent)}
                 >
                   {record.is_paused ? (
@@ -728,7 +728,7 @@ export default function WorkflowList({
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
                   id={`workflow-list-row-runs-${record.workflow_id}`}
-                  className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+                  className="flex items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-text-700))] hover:bg-[rgb(var(--color-border-50))] data-[highlighted]:bg-[rgb(var(--color-border-50))] cursor-pointer outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
                   onSelect={(e) => handleViewRuns(record, e as unknown as React.MouseEvent)}
                 >
                   <History className="w-4 h-4" aria-hidden="true" />
@@ -736,10 +736,10 @@ export default function WorkflowList({
                 </DropdownMenu.Item>
                 {!record.is_system && (
                   <>
-                    <DropdownMenu.Separator className="h-px bg-[rgb(var(--color-border-200))] my-1" />
+                    <DropdownMenu.Separator className="h-px bg-[rgb(var(--color-border-200))] my-fact" />
                     <DropdownMenu.Item
                       id={`workflow-list-row-delete-${record.workflow_id}`}
-                      className="flex items-center gap-toolbar px-3 py-2 text-sm text-[rgb(var(--color-destructive))] hover:bg-destructive/10 data-[highlighted]:bg-destructive/10 cursor-pointer outline-none"
+                      className="flex items-center gap-toolbar px-inset-x py-list-row text-sm text-[rgb(var(--color-destructive))] hover:bg-destructive/10 data-[highlighted]:bg-destructive/10 cursor-pointer outline-none"
                       onSelect={(e) => handleDeleteClick(record, e as unknown as React.MouseEvent)}
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -759,7 +759,7 @@ export default function WorkflowList({
   if (error) {
     return (
       <ReflectionContainer id="workflow-list-error" label="Workflow List Error State">
-        <div className="flex flex-col items-center justify-center py-empty px-4">
+        <div className="flex flex-col items-center justify-center py-empty px-tile-x">
           <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-head">
             <FileText className="w-8 h-8 text-destructive" />
           </div>
@@ -948,7 +948,7 @@ export default function WorkflowList({
               <WorkflowTableSkeleton />
             ) : showNoResults ? (
               <div className="flex flex-col items-center justify-center p-card">
-                <div className="w-12 h-12 rounded-full bg-[rgb(var(--color-border-100))] flex items-center justify-center mb-head">
+                <div className="w-control-lg h-control-lg rounded-full bg-[rgb(var(--color-border-100))] flex items-center justify-center mb-head">
                   <FileText className="w-6 h-6 text-[rgb(var(--color-text-400))]" />
                 </div>
                 <h3 className="text-base font-medium text-[rgb(var(--color-text-700))] mb-label">

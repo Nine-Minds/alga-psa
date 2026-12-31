@@ -217,8 +217,8 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                 </h3>
                 <ul className="space-y-fact text-sm text-muted-foreground">
                   {visibilitySummary(recipient).map((item, index) => (
-                    <li key={index} className="flex items-start gap-1.5">
-                      <CheckCircle className="mt-0.5 h-4 w-4 text-primary-500" />
+                    <li key={index} className="flex items-start gap-toolbar">
+                      <CheckCircle className="mt-title h-4 w-4 text-primary-500" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -238,7 +238,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
 
               <div className="text-sm text-muted-foreground bg-muted rounded-lg p-tile">
                 <p className="flex items-start gap-toolbar">
-                  <Mail className="h-4 w-4 mt-0.5 text-primary-500" />
+                  <Mail className="h-4 w-4 mt-title text-primary-500" />
                   <span>
                     {t('statusUpdate.preview', 'The update will be sent from {{fromEmail}} on behalf of {{companyName}}.', {
                       fromEmail: recipient.fromEmail,

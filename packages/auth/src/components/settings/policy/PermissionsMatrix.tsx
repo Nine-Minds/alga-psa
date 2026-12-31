@@ -661,17 +661,17 @@ export default function PermissionsMatrix() {
           <div>
             <button
               onClick={() => toggleRow(record.resource)}
-              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-toolbar"
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               {t('permissions.actionCount', { defaultValue: '{{count}} actions', count: value.length })}
             </button>
             {isExpanded && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {value.map(permission => (
                   <label
                     key={permission.permission_id}
-                    className="flex items-center gap-2 text-sm"
+                    className="flex items-center gap-toolbar text-sm"
                   >
                     {renderPermissionCheckbox(permission)}
                     <span className="capitalize">
@@ -759,17 +759,17 @@ export default function PermissionsMatrix() {
           <div>
             <button
               onClick={() => toggleRow(record.role_id)}
-              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-toolbar"
             >
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               {t('permissions.actionCount', { defaultValue: '{{count}} actions', count: value.length })}
             </button>
             {isExpanded && (
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {value.map(permission => (
                   <label
                     key={permission.permission_id}
-                    className="flex items-center gap-2 text-sm"
+                    className="flex items-center gap-toolbar text-sm"
                   >
                     {renderPermissionCheckboxForRole(permission, record.role_id, record.rolePermissions)}
                     <span className="capitalize">
@@ -812,7 +812,7 @@ export default function PermissionsMatrix() {
 
       {/* Error Message */}
       {error && (
-        <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm">
+        <div className="bg-destructive/10 text-destructive p-inset rounded-md text-sm">
           {error}
         </div>
       )}

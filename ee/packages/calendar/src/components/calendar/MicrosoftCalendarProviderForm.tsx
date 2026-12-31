@@ -413,7 +413,7 @@ export function MicrosoftCalendarProviderForm({
             {pendingAdminConsent && (
               <Alert id="microsoft-calendar-admin-consent-pending">
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.microsoft.adminConsentPending.title', { defaultValue: 'Administrator approval is pending.' })}</div>
                     <div className="text-sm text-muted-foreground">
                       {providerSetupSource === 'platform'
@@ -459,7 +459,7 @@ export function MicrosoftCalendarProviderForm({
             {!providerSetupLoading && !providerSetupReady && (
               <Alert>
                 <AlertDescription>
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="font-medium">{t('calendar.providers.microsoft.configAlert.title', { defaultValue: 'Microsoft provider settings are not configured.' })}</div>
                     <div className="text-sm text-muted-foreground">
                       {providerSetupReasonCode
@@ -517,13 +517,13 @@ export function MicrosoftCalendarProviderForm({
                     {t('calendar.providers.microsoft.setup.copy', { defaultValue: 'Copy' })}
                   </Button>
                 </div>
-                <div id="microsoft-calendar-redirect-uri" className={`break-all rounded-md bg-muted/40 p-2 text-xs ${redirectUri ? 'font-identifier' : ''}`}>
+                <div id="microsoft-calendar-redirect-uri" className={`break-all rounded-md bg-muted/40 p-inset text-xs ${redirectUri ? 'font-identifier' : ''}`}>
                   {redirectUri || t('calendar.providers.microsoft.setup.unavailable', { defaultValue: 'Unavailable' })}
                 </div>
               </div>
               <div className="space-y-label">
                 <Label>{t('calendar.providers.microsoft.setup.permissions', { defaultValue: 'Delegated permissions (Microsoft Graph)' })}</Label>
-                <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-2 font-identifier text-xs">
+                <ul id="microsoft-calendar-scopes" className="space-y-fact rounded-md bg-muted/40 p-inset font-identifier text-xs">
                   {MICROSOFT_CALENDAR_OAUTH_SCOPES.map((scope) => (
                     <li key={scope}>{scope.replace('https://graph.microsoft.com/', '')}</li>
                   ))}

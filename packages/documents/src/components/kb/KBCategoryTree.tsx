@@ -39,7 +39,7 @@ function CategoryNode({
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x rounded cursor-pointer transition-colors ${
           isSelected
             ? 'bg-primary/10 text-primary'
             : 'hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]'
@@ -53,7 +53,7 @@ function CategoryNode({
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] rounded"
+            className="p-title hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))] rounded"
           >
             {isExpanded ? (
               <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
@@ -133,7 +133,7 @@ export default function KBCategoryTree({
     <div className={`space-y-fact ${className}`}>
       {showAllOption && (
         <div
-          className={`flex items-center gap-1 py-1.5 px-2 rounded cursor-pointer transition-colors ${
+          className={`flex items-center gap-toolbar py-list-row px-inset-x rounded cursor-pointer transition-colors ${
             selectedCategoryId === null
               ? 'bg-primary/10 text-primary'
               : 'hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]'

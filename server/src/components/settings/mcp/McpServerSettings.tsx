@@ -47,7 +47,7 @@ function providerDirectory(p: TrustedIdp): string {
 /** A group title that carries its place in the setup sequence. */
 function StepTitle({ step, title }: { step: number; title: string }) {
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-toolbar">
       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-primary-600))] text-xs font-semibold text-white">
         {step}
       </span>
@@ -577,7 +577,7 @@ export default function McpServerSettings() {
     <div id="mcp-server-settings">
       <SettingsSections>
         {error && (
-          <div id="mcp-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-error-text))]">
+          <div id="mcp-error" className="rounded-md border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]">
             {error}
           </div>
         )}
@@ -808,7 +808,7 @@ export default function McpServerSettings() {
                   )}
                 </SettingsField>
                 <SettingsField label={t('mcpServer.agents.fields.roles', { defaultValue: 'Roles' })}>
-                  <div className="flex flex-wrap gap-x-6 gap-y-2">
+                  <div className="flex flex-wrap gap-x-block gap-y-board-card">
                     {roles.map((r) => (
                       <Checkbox
                         key={r.role_id}

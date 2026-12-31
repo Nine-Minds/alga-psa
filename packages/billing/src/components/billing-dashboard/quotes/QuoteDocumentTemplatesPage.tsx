@@ -170,7 +170,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
               <FileTextIcon className="w-4 h-4" /> {value} ({t('common.badges.standard', { defaultValue: 'Standard' })})
             </>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-toolbar">
               <Settings className="w-4 h-4" />
               {value}
             </div>

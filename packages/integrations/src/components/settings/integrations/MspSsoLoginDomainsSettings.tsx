@@ -321,10 +321,10 @@ export function MspSsoLoginDomainsSettings() {
               claims.map((claim) => (
                 <div
                   key={claim.id}
-                  className="rounded border p-tile flex flex-col gap-2 md:flex-row md:items-center md:justify-between"
+                  className="rounded border p-tile flex flex-col gap-head md:flex-row md:items-center md:justify-between"
                 >
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-head">
+                    <div className="flex items-center gap-toolbar">
                       <span className="font-medium">{claim.domain}</span>
                       <Badge variant={claimStatusVariant(claim.claim_status)}>
                         {claimStatusLabel(claim.claim_status, t)}
@@ -333,7 +333,7 @@ export function MspSsoLoginDomainsSettings() {
                     {claim.claim_status === 'pending' &&
                       claim.active_challenge_label &&
                       claim.active_challenge_value && (
-                        <div className="rounded border border-dashed p-2 text-xs text-muted-foreground space-y-1">
+                        <div className="rounded border border-dashed p-inset text-xs text-muted-foreground space-y-fact">
                           <div>{t('integrations.sso.msp.dnsInstructions', { defaultValue: 'Add DNS TXT record, then click Verify:' })}</div>
                           <div>
                             {t('integrations.sso.msp.dnsHost', { defaultValue: 'Host:' })} <Code>{claim.active_challenge_label}</Code>

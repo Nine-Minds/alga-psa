@@ -1434,7 +1434,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
             {viewOnly || !canEditFields || lockWorkItem || isSourceOwnedWorkItemType(entryData.work_item_type) ? (
               <div className="flex justify-between items-start gap-block">
                 {selectedWorkItem ? (
-                  <div className="min-w-0 flex-1 text-sm text-gray-500 space-y-0.5">
+                  <div className="min-w-0 flex-1 text-sm text-gray-500 space-y-title">
                     {!hideWorkItemRow && (
                     <div className="flex items-center justify-between gap-toolbar">
                       <div className="min-w-0 truncate">
@@ -1634,7 +1634,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     dialog under an open time popover, moving the rows mid-click. */}
                 <span
                   id="schedule-time-hint"
-                  className={`ml-2 text-xs font-normal ${endsBeforeStart ? 'text-red-500' : 'text-gray-500'}`}
+                  className={`ml-toolbar text-xs font-normal ${endsBeforeStart ? 'text-red-500' : 'text-gray-500'}`}
                 >
                   {endsBeforeStart
                     ? t('entryPopup.validation.endAfterStart', {
@@ -2025,7 +2025,7 @@ const OpenDrawerButton = ({ event }: { event: IScheduleEntry }) => {
       onClick={handleOpenDrawer}
       variant="ghost"
       size="sm"
-      className="flex items-center -my-1 text-[rgb(var(--color-primary-600))]"
+      className="flex items-center -my-fact text-[rgb(var(--color-primary-600))]"
     >
       <ExternalLink className="w-4 h-4" />
       <span>

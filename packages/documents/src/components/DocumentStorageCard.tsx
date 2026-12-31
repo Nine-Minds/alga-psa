@@ -97,7 +97,7 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                     {mimeType}
                 </p>
                 <div className="mt-head opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div className="bg-black bg-opacity-50 text-white p-2 rounded-full">
+                    <div className="bg-black bg-opacity-50 text-white p-inset rounded-full">
                         <Play className="w-4 h-4" />
                     </div>
                 </div>
@@ -123,7 +123,7 @@ function VideoPreviewComponent({ fileId, mimeType, fileName, onClick }: VideoPre
                 className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                 onClick={onClick}
             >
-                <div className="bg-black bg-opacity-50 text-white p-2 rounded-full pointer-events-none">
+                <div className="bg-black bg-opacity-50 text-white p-inset rounded-full pointer-events-none">
                     <Eye className="w-6 h-6" />
                 </div>
             </div>
@@ -653,14 +653,14 @@ function DocumentStorageCardComponent({
             >
                 <div className="flex-1">
                     <div className="flex items-start justify-between mb-head">
-                        <div className="flex-1 min-w-0 mr-2">
+                        <div className="flex-1 min-w-0 mr-toolbar">
                             <div className="flex items-center space-x-toolbar">
                                 {getFileIcon()}
                                 <h3 className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
                                     {document.document_name}
                                 </h3>
                             </div>
-                            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))] truncate">
+                            <p className="mt-fact text-xs text-[rgb(var(--color-text-500))] truncate">
                                 {document.created_by_full_name || (document.created_by
                                     ? t('documents.card.userWithId', {
                                       id: document.created_by.substring(0, 8),
@@ -668,12 +668,12 @@ function DocumentStorageCardComponent({
                                     })
                                     : t('documents.card.unknownUser', { defaultValue: 'Unknown user' }))}
                                 {document.entered_at && (
-                                    <span className="ml-1">
+                                    <span className="ml-toolbar">
                                         • {formatDate(document.entered_at)}
                                     </span>
                                 )}
                                 {!document.entered_at && document.updated_at && (
-                                    <span className="ml-1">
+                                    <span className="ml-toolbar">
                                         • {formatDate(document.updated_at)}
                                     </span>
                                 )}
@@ -687,12 +687,12 @@ function DocumentStorageCardComponent({
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
-                                <Badge variant="success" size="sm" className="mt-2">
+                                <Badge variant="success" size="sm" className="mt-head">
                                     {t('documents.productImage.current', 'Product image')}
                                 </Badge>
                             )}
                             {showVisibilityControls && (
-                                <div className="mt-2 flex items-center gap-toolbar">
+                                <div className="mt-head flex items-center gap-toolbar">
                                     <Badge
                                         className={` ${
                                             document.is_client_visible && document.comment_attachment_is_public !== false
@@ -796,7 +796,7 @@ function DocumentStorageCardComponent({
                                                     className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                                                     onClick={handleFullSizeView}
                                                 >
-                                                    <div className="bg-black bg-opacity-50 text-white p-2 rounded-full pointer-events-none">
+                                                    <div className="bg-black bg-opacity-50 text-white p-inset rounded-full pointer-events-none">
                                                         <Eye className="w-6 h-6" />
                                                     </div>
                                                 </div>
@@ -827,7 +827,7 @@ function DocumentStorageCardComponent({
                     const isPdfTarget = isTextDocument;
 
                     return (
-                    <div className="mt-block pt-block flex flex-row flex-wrap gap-1 justify-end border-t border-[rgb(var(--color-border-100))]">
+                    <div className="mt-block pt-block flex flex-row flex-wrap gap-toolbar justify-end border-t border-[rgb(var(--color-border-100))]">
                         <Tooltip content={isPdfTarget ? t('documents.downloadAsPdf', 'Download as PDF') : t('documents.download', 'Download')}>
                             <Button
                                 id={`download-document-${document.document_id}-button`}

@@ -487,7 +487,7 @@ export function LoanersManager({
       headerClassName: 'text-right',
       sortable: false,
       render: (_: any, rec: LoanerOutRow) => (
-        <div className="flex justify-end gap-1">
+        <div className="flex justify-end gap-toolbar">
           <Button id={`return-loaner-${rec.unit_id}`} variant="outline" size="sm" onClick={() => openReturn(rec)}>
             {t('loaners.return', 'Return')}
           </Button>
@@ -609,7 +609,7 @@ export function LoanersManager({
               onClientTypeFilterChange={setLoanClientType}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <div className="flex items-center justify-between gap-toolbar">
               <Label htmlFor="loaner-loan-contact">
                 {t('loaners.fields.contact', 'Contact (optional)')}

@@ -485,11 +485,11 @@ export default function DocumentUpload({
                                     {uploadQueue.map((item, index) => (
                                         <div
                                             key={`${item.file.name}-${index}`}
-                                            className="flex flex-col gap-1 text-sm p-2 bg-[rgb(var(--color-border-50))] rounded"
+                                            className="flex flex-col gap-fact text-sm p-inset bg-[rgb(var(--color-border-50))] rounded"
                                         >
                                             <div className="flex items-start justify-between gap-toolbar">
                                                 <span className="break-all min-w-0 flex-1 text-[rgb(var(--color-text-700))]">{item.file.name}</span>
-                                                <span className="ml-2 flex items-center gap-1 flex-shrink-0 whitespace-nowrap">
+                                                <span className="ml-toolbar flex items-center gap-toolbar flex-shrink-0 whitespace-nowrap">
                                                     {item.status === 'pending' && (
                                                         <span className="text-[rgb(var(--color-text-400))]">
                                                             {t('documents.uploadSection.pending', 'Pending')}

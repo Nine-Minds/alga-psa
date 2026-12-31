@@ -111,7 +111,7 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
             ></div>
           )}
         </div>
-        <div className="flex justify-between mt-1 text-xs text-gray-500">
+        <div className="flex justify-between mt-fact text-xs text-gray-500">
           <span>
             {t('bucket.usedHours', {
               hours: formatBucketHours(bucketData.hours_used),

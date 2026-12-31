@@ -54,7 +54,7 @@ function RecordLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+      className="inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline"
     >
       {children}
       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -152,7 +152,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
             {result.items.map((item) => {
               const meta = renderMeta(item);
               return (
-                <li key={item.id} className="flex flex-col gap-0.5 py-2">
+                <li key={item.id} className="flex flex-col gap-title py-list-row">
                   <RecordLink id={`hudu-client-tab-${key}-link-${item.id}`} href={item.hudu_url}>
                     {item.name}
                   </RecordLink>
@@ -193,7 +193,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
               href={companyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[rgb(var(--color-primary-600))] hover:underline"
+              className="inline-flex items-center gap-toolbar text-[rgb(var(--color-primary-600))] hover:underline"
             >
               {t('integrations.hudu.clientTab.openInHudu', { defaultValue: 'Open in Hudu' })}
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />

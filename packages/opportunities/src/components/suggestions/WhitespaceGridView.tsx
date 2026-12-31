@@ -50,11 +50,11 @@ export function WhitespaceGridView({
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr className="border-b border-[rgb(var(--color-border-200))]">
-            <th className="sticky left-0 bg-[rgb(var(--color-card))] px-3 py-list-row text-left font-semibold text-[rgb(var(--color-text-700))]">
+            <th className="sticky left-0 bg-[rgb(var(--color-card))] px-cell-x py-list-row text-left font-semibold text-[rgb(var(--color-text-700))]">
               {t('opportunities.whitespace.client', 'Client')}
             </th>
             {grid.categories.map((cat) => (
-              <th key={cat.category_id} className="px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
+              <th key={cat.category_id} className="px-cell-x py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
                 <Tooltip
                   content={t('opportunities.whitespace.adoption', '{{pct}}% of your agreement clients buy this', {
                     pct: Math.round(cat.adoption_percentage),
@@ -69,13 +69,13 @@ export function WhitespaceGridView({
         <tbody>
           {grid.clients.map((client) => (
             <tr key={client.client_id} className="border-b border-[rgb(var(--color-border-100,241_245_249))] last:border-b-0">
-              <td className="sticky left-0 bg-[rgb(var(--color-card))] px-3 py-1.5 font-medium text-[rgb(var(--color-text-900))]">
+              <td className="sticky left-0 bg-[rgb(var(--color-card))] px-cell-x py-list-row font-medium text-[rgb(var(--color-text-900))]">
                 {client.client_name}
               </td>
               {grid.categories.map((cat) => {
                 const has = client.cells.find((c) => c.category_id === cat.category_id)?.has_category ?? false;
                 return (
-                  <td key={cat.category_id} className="px-3 py-1.5 text-center">
+                  <td key={cat.category_id} className="px-cell-x py-list-row text-center">
                     {has ? (
                       <Check className="mx-auto h-3.5 w-3.5 text-[rgb(var(--badge-success-text))]" aria-hidden />
                     ) : (

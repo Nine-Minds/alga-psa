@@ -819,7 +819,7 @@ export function SalesOrdersManager({
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
                 id="sales-order-currency"
-                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 text-sm text-[rgb(var(--color-text-700))]"
+                className="h-control flex items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-inset-x text-sm text-[rgb(var(--color-text-700))]"
               >
                 {form.currency_code || t('salesOrders.currencyFromClient', 'Set from client')}
               </div>
@@ -849,7 +849,7 @@ export function SalesOrdersManager({
           </div>
 
           {/* Items */}
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('salesOrders.fields.items', 'Items')}</label>
               <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
@@ -865,7 +865,7 @@ export function SalesOrdersManager({
               <div className="w-8" />
             </div>
             {/* Keep the footer reachable when a large order pushes past the fold. */}
-            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-1">
+            <div className="max-h-[22rem] overflow-y-auto space-y-toolbar pr-fact">
               {form.lines.map((line, idx) => {
                 const missingService = !line.service_id && Number(line.quantity_ordered) > 0;
                 const badQty = Boolean(line.service_id) && !(Number(line.quantity_ordered) > 0);
@@ -927,7 +927,7 @@ export function SalesOrdersManager({
                         })}
                       />
                       {line.is_kit && (
-                        <div className="mt-1 flex items-start justify-between gap-toolbar text-xs">
+                        <div className="mt-help flex items-start justify-between gap-toolbar text-xs">
                           <span className={line.price_overridden ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-500))]'}>
                             {line.kit_currency && line.kit_currency.toUpperCase() !== currency.toUpperCase() && !line.price_overridden
                               ? t('salesOrders.kitPrice.currencyMismatch', 'Kit price is configured in {{kitCurrency}}. Enter a {{orderCurrency}} price for this sales order.', {
@@ -965,7 +965,7 @@ export function SalesOrdersManager({
                         </div>
                       )}
                     </div>
-                    <div className="w-8 flex justify-center pt-2">
+                    <div className="w-8 flex justify-center pt-head">
                       <Button
                         id={`sales-order-line-remove-${idx}`}
                         variant="ghost"

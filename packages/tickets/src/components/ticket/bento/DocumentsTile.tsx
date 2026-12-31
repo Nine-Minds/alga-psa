@@ -170,7 +170,7 @@ export function DocumentsTile({
                 id={`${id}-view-all`}
                 type="button"
                 onClick={() => setIsManagerOpen(true)}
-                className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-2"
+                className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-head"
               >
                 {t('bento.tiles.viewAllCount', 'View all {{count}}', { count: documents.length })}
               </button>

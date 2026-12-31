@@ -81,7 +81,7 @@ const TemplateTextArea: React.FC<{
   };
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-fact">
       <div className="flex justify-end">
         <div className="w-56">
           <WorkflowInsertFieldPicker
@@ -186,7 +186,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
   const loopNames = scope?.localNames?.length ? scope.localNames.slice(0, 2) : [];
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-text-template`}>
+    <div className="space-y-head" id={`${idPrefix}-text-template`}>
       <TemplateTextArea
         id={`${idPrefix}-literal-str`}
         value={template}
@@ -201,7 +201,7 @@ export const WorkflowTextTemplateEditor: React.FC<{
       />
 
       {usedFields.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" id={`${idPrefix}-text-template-fields`}>
+        <div className="flex flex-wrap items-center gap-toolbar" id={`${idPrefix}-text-template-fields`}>
           <span className="text-[11px] text-[rgb(var(--color-text-500))]">
             {t('textTemplateEditor.fieldsUsed', { defaultValue: 'Fields:' })}
           </span>

@@ -310,7 +310,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             />
           </div>
         ) : sortedTemplates.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-gray-200 p-empty text-center">
+          <div className="flex flex-col items-center justify-center gap-head rounded-lg border border-dashed border-gray-200 p-empty text-center">
             <h3 className="text-lg font-semibold">
               {t('settings.templateList.emptyTitle', {
                 defaultValue: 'No survey templates yet',

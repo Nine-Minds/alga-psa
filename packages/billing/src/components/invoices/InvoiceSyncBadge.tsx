@@ -110,7 +110,7 @@ export function InvoiceSyncBadge({ status, environment }: InvoiceSyncBadgeProps)
 
   const tooltipContent =
     tooltipLines.length > 0 ? (
-      <div className="space-y-1 text-xs">{tooltipLines}</div>
+      <div className="space-y-fact text-xs">{tooltipLines}</div>
     ) : label;
 
   return (

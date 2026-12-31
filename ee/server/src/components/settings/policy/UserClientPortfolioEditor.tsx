@@ -104,7 +104,7 @@ export default function UserClientPortfolioEditor({ userId }: { userId: string }
           disabled={loading || saving}
         />
 
-        <div className="flex flex-wrap gap-2" id="user-client-portfolio-clients">
+        <div className="flex flex-wrap gap-toolbar" id="user-client-portfolio-clients">
           {loading ? (
             <span className="text-xs text-muted-foreground">{t('policyManagement.portfolio.loading')}</span>
           ) : draft.length === 0 ? (

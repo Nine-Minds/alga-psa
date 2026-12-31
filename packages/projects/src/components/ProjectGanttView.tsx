@@ -985,7 +985,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
               </PopoverTrigger>
             </Tooltip>
             <PopoverContent align="end" className="w-80 p-tile">
-              <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+              <div className="pb-head text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {ganttT('legend', 'Legend')}
               </div>
               <ul className="space-y-fact">
@@ -997,7 +997,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 ))}
               </ul>
               {editable && (
-                <p className="mt-block border-t border-gray-200 pt-2 text-xs text-gray-500">
+                <p className="mt-block border-t border-gray-200 pt-line text-xs text-gray-500">
                   {ganttT(
                     'keyboardHint',
                     'Keyboard: focus a bar, then Alt + ← / → moves it a day and Shift + ← / → changes its due date.',
@@ -1030,7 +1030,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           {/* Header: month/year band over day/week/month ticks */}
           <div className="sticky top-0 z-20 flex bg-white border-b border-gray-200" style={{ height: HEADER_HEIGHT }}>
             <div
-              className="sticky left-0 z-10 flex items-end justify-between px-3 pb-1 bg-white border-r border-gray-200 text-xs font-medium text-gray-500"
+              className="sticky left-0 z-10 flex items-end justify-between px-inset-x pb-fact bg-white border-r border-gray-200 text-xs font-medium text-gray-500"
               style={{ width: LEFT_COLUMN_WIDTH, minWidth: LEFT_COLUMN_WIDTH }}
             >
               {ganttT('taskColumn', 'Phase / task')}
@@ -1053,7 +1053,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
               {axis.majors.map((major) => (
                 <div
                   key={major.key}
-                  className="absolute top-0 border-r border-gray-200 px-2 text-xs font-medium text-gray-600 truncate"
+                  className="absolute top-0 border-r border-gray-200 px-inset-x text-xs font-medium text-gray-600 truncate"
                   style={{ left: major.x, width: major.width, height: HEADER_BAND_HEIGHT, lineHeight: `${HEADER_BAND_HEIGHT}px` }}
                 >
                   {major.label}
@@ -1092,13 +1092,13 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   return (
                     <div
                       key={row.key}
-                      className="group flex items-center gap-toolbar pl-2 pr-3 border-b border-gray-100 bg-gray-50"
+                      className="group flex items-center gap-toolbar pl-inset-x pr-inset-x border-b border-gray-100 bg-gray-50"
                       style={{ height: ROW_HEIGHT }}
                     >
                       <button
                         id={`gantt-phase-toggle-${row.phase.phase_id}`}
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-1.5 text-left rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
+                        className="flex min-w-0 flex-1 items-center gap-toolbar text-left rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]"
                         onClick={() => togglePhase(row.phase.phase_id)}
                         aria-expanded={!collapsed}
                       >
@@ -1156,7 +1156,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   <div
                     key={row.key}
                     data-gantt-row={task.task_id}
-                    className={`flex items-center gap-toolbar pr-3 border-b border-gray-100 text-gray-600 ${
+                    className={`flex items-center gap-toolbar pr-inset-x border-b border-gray-100 text-gray-600 ${
                       isLinkTarget ? 'bg-[rgb(var(--color-primary-50))]' : ''
                     }`}
                     style={{ height: ROW_HEIGHT, paddingLeft: 30 }}
@@ -1310,7 +1310,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                       {dates && (
                         <Tooltip
                           content={
-                            <div className="max-w-xs space-y-0.5 text-left">
+                            <div className="max-w-xs space-y-title text-left">
                               <div className="font-semibold">{row.phase.phase_name}</div>
                               {row.phase.description && <div className="opacity-80">{row.phase.description}</div>}
                               <div>{formatRange(dates.start, dates.end)}</div>
@@ -1408,7 +1408,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 const handleWidth = width >= 28 ? 7 : 4;
 
                 const tooltipContent = bar && (
-                  <div className="max-w-xs space-y-0.5 text-left">
+                  <div className="max-w-xs space-y-title text-left">
                     <div className="font-semibold">{task.task_name}</div>
                     <div>{formatRange(bar.start, bar.end)}</div>
                     {inferred && (
@@ -1539,7 +1539,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
 
                         {isDragging && (
                           <span
-                            className="absolute z-[8] whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-50))] bg-[rgb(var(--color-text-800))] dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-900))] pointer-events-none"
+                            className="absolute z-[8] whitespace-nowrap rounded px-fact py-title text-[11px] font-medium text-[rgb(var(--color-text-50))] bg-[rgb(var(--color-text-800))] dark:bg-[rgb(var(--color-border-100))] dark:text-[rgb(var(--color-text-900))] pointer-events-none"
                             style={{ left: xOf(bar.start) + width + 8, top: ROW_HEIGHT / 2 - 10 }}
                           >
                             {formatRange(bar.start, bar.end)}
@@ -1663,7 +1663,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                     <span className="absolute h-px w-px" style={{ left: selectedEdge.x, top: selectedEdge.y }} />
                   </PopoverAnchor>
                   <PopoverContent side="top" align="center" className="w-72 p-tile">
-                    <div className="flex items-center gap-toolbar pb-1.5 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                    <div className="flex items-center gap-toolbar pb-fact text-sm font-semibold text-[rgb(var(--color-text-900))]">
                       <span
                         className={`inline-block w-5 border-t-2 ${selectedArrow.kind === 'related' ? 'border-dashed' : ''}`}
                         style={{

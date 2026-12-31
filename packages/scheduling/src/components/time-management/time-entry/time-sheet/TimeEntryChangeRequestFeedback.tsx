@@ -124,7 +124,7 @@ export function TimeEntryChangeRequestPanel({
               return (
                 <div
                   key={changeRequest.change_request_id}
-                  className="rounded-md border border-white/70 bg-white/70 px-3 py-2"
+                  className="rounded-md border border-white/70 bg-white/70 p-inset"
                 >
                   <div className="flex items-center justify-between gap-block">
                     <p className="text-xs font-medium text-gray-500">

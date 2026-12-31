@@ -243,14 +243,14 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       dataIndex: 'priority_name',
       kind: 'name',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div
             className="w-4 h-4 rounded-full"
             style={{ backgroundColor: record.color }}
           />
           <span>{value}</span>
           {'is_from_itil_standard' in record && record.is_from_itil_standard && (
-            <Badge className="ml-1 bg-blue-500/15 text-blue-600 border-transparent">ITIL</Badge>
+            <Badge className="ml-toolbar bg-blue-500/15 text-blue-600 border-transparent">ITIL</Badge>
           )}
           {'tenant' in record ? null : (
             !('is_from_itil_standard' in record && record.is_from_itil_standard) && <span className="text-xs text-gray-500 italic">{t('ticketing.priorities.table.standardTag')}</span>
@@ -273,7 +273,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       kind: 'status',
       keep: 2,
       render: (value) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div
             className="w-6 h-6 rounded border border-gray-300"
             style={{ backgroundColor: value }}
@@ -529,7 +529,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 </label>
                 <div className="flex items-center gap-toolbar">
                   <div
-                    className="w-10 h-10 rounded border border-gray-300"
+                    className="w-control-lg h-control-lg rounded border border-gray-300"
                     style={{ backgroundColor: priorityColor }}
                   />
                   <ColorPicker
@@ -606,7 +606,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
 
               <div className="border rounded-md">
                 {/* Table Header */}
-                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                <div className="flex items-center space-x-toolbar p-inset bg-muted/50 font-medium text-sm border-b">
                   <div className="w-8">
                     <Checkbox
                       id="select-all-priorities"
@@ -629,7 +629,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   {availableReferencePriorities.map((priority) => (
                     <label
                       key={priority.priority_id}
-                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                      className="flex items-center space-x-toolbar p-inset hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                     >
                       <div className="w-8">
                         <Checkbox

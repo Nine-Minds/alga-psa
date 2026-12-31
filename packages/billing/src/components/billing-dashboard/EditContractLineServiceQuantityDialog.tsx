@@ -144,12 +144,12 @@ export function EditContractLineServiceQuantityDialog({
             />
           </div>
           {validationError && (
-            <div className="col-span-4 text-red-600 text-sm text-right -mt-2">
+            <div className="col-span-4 text-red-600 text-sm text-right -mt-head">
               {validationError}
             </div>
           )}
           {error && (
-            <div className="col-span-4 text-red-600 text-sm text-center p-2 bg-red-100 rounded">
+            <div className="col-span-4 text-red-600 text-sm text-center p-inset bg-red-100 rounded">
               {error}
             </div>
           )}

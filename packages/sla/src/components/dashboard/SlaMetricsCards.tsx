@@ -27,8 +27,8 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
           <Card key={i}>
             <CardContent>
               <div className="animate-pulse">
-                <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
-                <div className="h-8 bg-muted rounded w-3/4"></div>
+                <div className="h-4 bg-muted rounded w-1/2 mb-head"></div>
+                <div className="h-control bg-muted rounded w-3/4"></div>
               </div>
             </CardContent>
           </Card>
@@ -102,7 +102,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
                 <p className={`text-2xl font-bold mt-label ${metric.color}`}>{metric.value}</p>
                 <p className="text-xs text-muted-foreground mt-title">{metric.subtitle}</p>
               </div>
-              <div className={`p-2 rounded-lg ${metric.bgColor}`}>
+              <div className={`p-inset rounded-lg ${metric.bgColor}`}>
                 <metric.icon className={`h-5 w-5 ${metric.color}`} />
               </div>
             </div>

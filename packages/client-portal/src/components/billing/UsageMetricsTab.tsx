@@ -330,7 +330,7 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
             <div className="flex items-center justify-center py-empty">
               <div className="text-center">
                 <BarChart className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
+                <h3 className="mt-head text-lg font-medium text-gray-900">{t('billing.usageMetrics.empty.title', { defaultValue: 'No usage metrics available' })}</h3>
                 <p className="mt-title text-sm text-gray-500">
                   {t('billing.usageMetrics.empty.description', { defaultValue: 'There are no usage metrics recorded for the selected date range.' })}
                 </p>

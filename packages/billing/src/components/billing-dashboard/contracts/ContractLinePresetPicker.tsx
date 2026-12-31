@@ -255,7 +255,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             <span className="font-medium text-[rgb(var(--color-text-700))]">
                               {t('addLines.fixedConfig.defaultBaseRate', { defaultValue: 'Default base rate:' })}
                             </span>
-                            <span className="ml-2 text-[rgb(var(--color-text-900))] font-semibold">
+                            <span className="ml-toolbar text-[rgb(var(--color-text-900))] font-semibold">
                               {fixedConfig?.base_rate !== null && fixedConfig?.base_rate !== undefined
                                 ? money(Number(fixedConfig.base_rate), currencyCode)
                                 : t('addLines.fixedConfig.notSet', { defaultValue: 'Not set' })}
@@ -266,7 +266,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                               {t('addLines.fixedConfig.overrideBaseRate', { defaultValue: 'Override base rate' })}
                             </Label>
                             <CurrencyInput
-                              containerClassName="mt-1.5"
+                              containerClassName="mt-fact"
                               id={`rate-override-${presetId}`}
                               placeholder={fixedConfig?.base_rate
                                 ? t('addLines.fixedConfig.defaultRatePlaceholder', {
@@ -354,7 +354,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                             })}
                           </p>
                           {services.map((service) => (
-                            <div key={service.service_id} className="bg-muted rounded-md p-2 border border-[rgb(var(--color-border-200))]">
+                            <div key={service.service_id} className="bg-muted rounded-md p-inset border border-[rgb(var(--color-border-200))]">
                               <div className="flex items-center justify-between">
                                 <span className="text-sm text-[rgb(var(--color-text-900))]">{service.service_name}</span>
                                 {service.quantity && service.quantity > 1 && (
@@ -385,7 +385,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                     {t('addLines.hourlyConfig.hourlyRate', { defaultValue: 'Hourly rate' })}
                                   </Label>
                                   <CurrencyInput
-                                    containerClassName="mt-1"
+                                    containerClassName="mt-fact"
                                     id={`hourly-rate-${presetId}-${service.service_id}`}
                                     placeholder={service.default_rate == null ? '—' : undefined}
                                     className="text-sm"
@@ -423,7 +423,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
                                     {t('addLines.usageConfig.ratePerUnit', { defaultValue: 'Rate (per unit)' })}
                                   </Label>
                                   <CurrencyInput
-                                    containerClassName="mt-1"
+                                    containerClassName="mt-fact"
                                     id={`rate-${presetId}-${service.service_id}`}
                                     placeholder={service.default_rate == null ? '—' : undefined}
                                     className="text-sm"

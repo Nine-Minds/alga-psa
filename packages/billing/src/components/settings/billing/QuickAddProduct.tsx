@@ -683,7 +683,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
         <div className="flex justify-between items-center mb-field">
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quickAddProduct.fields.pricing.label', { defaultValue: 'Pricing *' })}
-            <span className="text-xs font-normal text-muted-foreground ml-2">
+            <span className="text-xs font-normal text-muted-foreground ml-toolbar">
               ({t('quickAddProduct.fields.pricing.rateType.rate', { defaultValue: 'Rate' })})
             </span>
           </label>
@@ -782,7 +782,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground mt-2">
+        <p className="text-xs text-muted-foreground mt-head">
           {t('quickAddProduct.fields.pricing.help', {
             defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
           })}
@@ -1288,7 +1288,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {inv.creates_asset_on_delivery &&
                         BUILTIN_ASSET_SPEC_FIELDS[inv.default_asset_type] && (
-                          <div className="space-y-2">
+                          <div className="space-y-head">
                             <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                               {t('quickAddProduct.fields.inventory.specDefaults', {
                                 defaultValue: 'Default specs for delivered assets',
@@ -1386,7 +1386,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                             id="quick-add-product-kit-pricing-mode"
                             value={inv.kit_pricing_mode}
                             onChange={(e) => handleKitPricingChange(e.target.value as KitPricingMode)}
-                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
+                            className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x h-control text-sm"
                           >
                             <option value="sum">
                               {t('quickAddProduct.fields.inventory.kitPricingSum', {

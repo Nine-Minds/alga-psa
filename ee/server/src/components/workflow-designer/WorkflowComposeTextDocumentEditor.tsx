@@ -161,7 +161,7 @@ export const WorkflowComposeTextDocumentEditor = forwardRef<
   }, [editor, onChange]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <div className="rounded-md border border-gray-200 bg-white">
         <BlockNoteView
           editor={editor}
@@ -174,9 +174,9 @@ export const WorkflowComposeTextDocumentEditor = forwardRef<
           formattingToolbar={false}
           theme="light"
           renderEditor={false}
-          className="overflow-hidden [&_.bn-editor]:min-h-[240px]"
+          className="overflow-hidden [&_.bn-editor]:min-h-60"
         >
-          <div className="border-b border-gray-200 bg-gray-50 px-3 py-2">
+          <div className="border-b border-gray-200 bg-gray-50 p-inset">
             <ComposeTextFormattingToolbar />
           </div>
           <BlockNoteViewEditor />

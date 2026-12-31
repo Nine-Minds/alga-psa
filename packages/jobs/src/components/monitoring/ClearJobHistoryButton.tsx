@@ -137,8 +137,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
               onChange={(e) => setAgeEnabled(e.target.checked)}
             />
             {ageEnabled && (
-              // Indent the field under the checkbox label (box w-4 + gap).
-              <div className="mt-field pl-6">
+              <div className="mt-field pl-indent">
                 <NumericInput
                   id="clear-job-history-days"
                   label={t('clearHistory.dialog.daysLabel', { defaultValue: 'Age in days' })}

@@ -53,7 +53,7 @@ export function ClientPortalUserMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[220px]">
         {displayName && (
-          <div className="border-b border-[rgb(var(--color-border-100))] px-3 py-2">
+          <div className="border-b border-[rgb(var(--color-border-100))] px-inset-x py-list-row">
             <div className="text-sm font-medium text-[rgb(var(--color-text-900))] truncate">
               {displayName}
             </div>

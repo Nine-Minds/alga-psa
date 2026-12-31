@@ -53,7 +53,7 @@ function IntegrationLoadingCard({ item, i18nKey, defaultValue }: { item: string;
   const { t } = useTranslation('msp/settings');
   return (
     <SettingsSection title={t(`integrations.items.${item}.name`)} description={t(`integrations.items.${item}.description`)}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Spinner size="sm" />
         <span className="text-sm text-muted-foreground">{t(i18nKey, { defaultValue })}</span>
       </div>
@@ -522,10 +522,10 @@ const IntegrationsSettingsPage: React.FC<IntegrationsSettingsPageProps> = ({
         </div>
       )
     ) : (
-      <div className="text-center py-8 text-muted-foreground">
+      <div className="text-center py-empty text-muted-foreground">
         {t('integrations.emptyCategory')}
         {category.id === 'rmm' && !isEEAvailable && (
-          <p className="mt-2 text-sm">
+          <p className="mt-head text-sm">
             {t('integrations.rmmEnterpriseNote')}
           </p>
         )}

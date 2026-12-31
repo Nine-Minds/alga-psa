@@ -179,9 +179,9 @@ export default function FolderTreeView({
         <div
           id={`folder-item-${node.path.replace(/\//g, '-')}`}
           className={`
-            flex items-center gap-toolbar py-2 px-3 cursor-pointer group
-            hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
-            ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
+ flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer group
+ hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
+ ${isSelected ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
           `}
           style={{ paddingLeft: `${level * 20 + 12}px` }}
           onClick={() => onFolderSelect(node.path)}
@@ -193,7 +193,7 @@ export default function FolderTreeView({
                 e.stopPropagation();
                 toggleFolder(node.path);
               }}
-              className="p-0.5 hover:bg-gray-200 rounded"
+              className="p-title hover:bg-gray-200 rounded"
             >
               {isExpanded ? (
                 <ChevronDown className="w-4 h-4" />
@@ -232,7 +232,7 @@ export default function FolderTreeView({
           <button
             id={`folder-delete-${node.path.replace(/\//g, '-')}`}
             onClick={(e) => handleDeleteFolder(node.path, e)}
-            className="p-1 opacity-0 group-hover:opacity-100 hover:bg-red-100 rounded transition-opacity"
+            className="p-fact opacity-0 group-hover:opacity-100 hover:bg-red-100 rounded transition-opacity"
             title={t('documents.folders.deleteAction', 'Delete folder')}
           >
             <Trash2 className="w-3.5 h-3.5 text-red-600" />
@@ -278,9 +278,9 @@ export default function FolderTreeView({
       <div
         id="folder-root"
         className={`
-          flex items-center gap-toolbar py-2 px-3 cursor-pointer
-          hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
-          ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
+ flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer
+ hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]
+ ${selectedFolder === null ? 'bg-blue-50 dark:bg-[rgb(var(--color-border-100))]' : ''}
         `}
         onClick={() => onFolderSelect(null)}
       >

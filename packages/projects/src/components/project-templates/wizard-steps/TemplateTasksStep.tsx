@@ -585,7 +585,7 @@ export function TemplateTasksStep({
                             </div>
                           </div>
 
-                          <div className="flex gap-1">
+                          <div className="flex gap-toolbar">
                             <Button
                               id={`edit-task-${task.temp_id}`}
                               variant="ghost"

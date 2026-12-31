@@ -240,11 +240,11 @@ export function AlgaPayReviewQueuePanel({
               <div
                 key={item.discrepancyId}
                 id={`algapay-review-item-${idx}`}
-                className="space-y-2.5 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
+                className="space-y-head rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile"
               >
                 <div className="flex flex-wrap items-start justify-between gap-toolbar">
                   <div className="space-y-fact">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge variant={conflictKindVariant(item.conflictKind)} size="sm">
                         {conflictKindLabel(item.conflictKind, t)}
                       </Badge>
@@ -294,7 +294,7 @@ export function AlgaPayReviewQueuePanel({
                   const expectedCurrency = item.expectedCurrency ?? item.actualCurrency;
                   const actualCurrency = item.actualCurrency ?? item.expectedCurrency;
                   return (
-                    <div className="flex flex-wrap gap-block rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
+                    <div className="flex flex-wrap gap-block rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset text-xs text-[rgb(var(--color-text-700))]">
                       <span>
                         {t('payments.reviewQueue.expected', { defaultValue: 'Expected:' })}{' '}
                         <strong>
@@ -316,7 +316,7 @@ export function AlgaPayReviewQueuePanel({
                 })() : null}
 
                 {item.history.length > 0 ? (
-                  <div className="space-y-1 border-t border-[rgb(var(--color-border-200))] pt-2">
+                  <div className="space-y-fact border-t border-[rgb(var(--color-border-200))] pt-line">
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                       {t('payments.reviewQueue.historyTitle', { defaultValue: 'Resolution history' })}
                     </div>

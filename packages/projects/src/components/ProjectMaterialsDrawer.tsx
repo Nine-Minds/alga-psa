@@ -576,7 +576,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label htmlFor="project-materials-currency-select">{materialsT('priceCurrency', 'Price currency')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-gray-500">
@@ -588,7 +588,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-inset-x bg-white border rounded-md text-gray-700 flex items-center">
                     {productPrices[0].currency_code}
                   </div>
                 ) : (
@@ -620,7 +620,7 @@ export default function ProjectMaterialsDrawer({
                 </div>
                 <div className="space-y-label">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
-                  <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-inset-x bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
@@ -645,7 +645,7 @@ export default function ProjectMaterialsDrawer({
               </div>
               <div className="space-y-label">
                 <Label>{materialsT('total', 'Total')}</Label>
-                <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
+                <div className="h-control px-inset-x bg-white border rounded-md text-gray-700 flex items-center">
                   {selectedPrice
                     ? money(saleRate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -699,7 +699,7 @@ export default function ProjectMaterialsDrawer({
             </div>
 
             {availability?.track_stock && availability.locations.length > 0 && (
-              <div id={`${id}-availability`} className="text-xs text-gray-500 space-y-0.5">
+              <div id={`${id}-availability`} className="text-xs text-gray-500 space-y-title">
                 <div className="font-medium text-gray-600">{materialsT('availableByLocation', 'Free stock by location')}</div>
                 {availability.locations.map((loc) => (
                   <div key={loc.location_id} className="flex justify-between">
@@ -756,18 +756,18 @@ export default function ProjectMaterialsDrawer({
             {materialsT('noMaterials', 'No materials added to this project.')}
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-head">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
-                    <th className="pb-2 font-medium">{materialsT('productColumn', 'Product')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('qtyColumn', 'Qty')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('rateColumn', 'Rate')}</th>
-                    <th className="pb-2 font-medium text-right">{materialsT('totalColumn', 'Total')}</th>
-                    <th className="pb-2 font-medium">{materialsT('invoiceColumn', 'Invoice')}</th>
-                    <th className="pb-2 font-medium text-center">{materialsT('statusColumn', 'Status')}</th>
-                    <th className="pb-2 w-10"></th>
+                    <th className="pb-list-row font-medium">{materialsT('productColumn', 'Product')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('qtyColumn', 'Qty')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('rateColumn', 'Rate')}</th>
+                    <th className="pb-list-row font-medium text-right">{materialsT('totalColumn', 'Total')}</th>
+                    <th className="pb-list-row font-medium">{materialsT('invoiceColumn', 'Invoice')}</th>
+                    <th className="pb-list-row font-medium text-center">{materialsT('statusColumn', 'Status')}</th>
+                    <th className="pb-list-row w-10"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -777,7 +777,7 @@ export default function ProjectMaterialsDrawer({
                         <div>
                           <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
-                            <span className="text-gray-500 ml-1">({material.sku})</span>
+                            <span className="text-gray-500 ml-toolbar">({material.sku})</span>
                           )}
                         </div>
                         {material.description && (
@@ -786,7 +786,7 @@ export default function ProjectMaterialsDrawer({
                         {material.from_staging_line_id && (
                           <Badge
                             variant="info"
-                            className="mt-1"
+                            className="mt-fact"
                             {...withDataAutomationId({ id: `${id}-from-staging-${material.project_material_id}` })}
                           >
                             {materialsT('fromStaging', 'From staging')}
@@ -815,7 +815,7 @@ export default function ProjectMaterialsDrawer({
                       </td>
                       <td className="py-list-row text-right">
                         {!material.is_billed && (
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-toolbar">
                             <Button
                               {...withDataAutomationId({ id: `${id}-edit-${material.project_material_id}` })}
                               variant="ghost"
@@ -849,7 +849,7 @@ export default function ProjectMaterialsDrawer({
               </table>
             </div>
             {Object.keys(unbilledByCurrency).length > 0 && (
-              <div className="flex justify-end pt-2 border-t">
+              <div className="flex justify-end pt-line border-t">
                 <div className="text-sm space-y-fact">
                   {Object.entries(unbilledByCurrency).map(([currency, total]) => (
                     <div key={currency} className="text-right">

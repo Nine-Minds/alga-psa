@@ -183,7 +183,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
           {
             id: 'project-billing',
             label: (
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-toolbar">
                 {tabLabels['project-billing']}
                 {readyProjectBillingCount > 0 && (
                   <Badge className="bg-primary-100 text-primary-700 border-transparent">

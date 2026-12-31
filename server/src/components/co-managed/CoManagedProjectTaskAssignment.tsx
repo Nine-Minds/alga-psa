@@ -36,7 +36,7 @@ export default function CoManagedProjectTaskAssignment({ customerTenant, relatio
     } catch { setFailure('failed'); } finally { setBusy(false); }
   };
 
-  return <section id="co-managed-task-assignment" className="space-y-2">
+  return <section id="co-managed-task-assignment" className="space-y-head">
     <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.sharedTasks.assignment', { defaultValue: 'Assignment' })}</h2>
     <p id="co-managed-task-assignee">{shown
       ? t('coManaged.sharedTasks.assignedTo', { defaultValue: 'Assigned to {{name}}', name: shown })

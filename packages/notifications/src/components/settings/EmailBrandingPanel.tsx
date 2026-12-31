@@ -80,7 +80,7 @@ function ColorField({ id, label, value, disabled, onChange }: {
             id={id}
             aria-label={label}
             disabled={disabled}
-            className="flex h-control w-full items-center gap-2 rounded-md border border-[rgb(var(--color-border-400))] px-3 transition-colors hover:border-[rgb(var(--color-border-500))] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-control w-full items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-400))] px-inset-x transition-colors hover:border-[rgb(var(--color-border-500))] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span
               className="h-6 w-6 shrink-0 rounded border border-[rgb(var(--color-border-300))]"
@@ -257,7 +257,7 @@ export function EmailBrandingPanel({
       {showNewTemplateBanner && (
         <div
           id="new-email-templates-banner"
-          className="flex flex-wrap items-center justify-between gap-toolbar rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          className="flex flex-wrap items-center justify-between gap-toolbar rounded border border-amber-200 bg-amber-50 p-inset text-sm text-amber-900"
         >
           <span>
             {t('notifications.emailBranding.newTemplates.message', {
@@ -300,7 +300,7 @@ export function EmailBrandingPanel({
         )}
       >
         {error && (
-          <div id="email-branding-error" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <div id="email-branding-error" className="rounded border border-red-200 bg-red-50 p-inset text-sm text-red-700">
             {error}
           </div>
         )}
@@ -431,7 +431,7 @@ export function EmailBrandingPanel({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-head">
               <Button
                 id="email-branding-adjust-tokens"
                 variant="ghost"
@@ -457,7 +457,7 @@ export function EmailBrandingPanel({
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-toolbar">
                   {OVERRIDABLE_TOKENS.map((token) => (
                     <div
                       key={token}

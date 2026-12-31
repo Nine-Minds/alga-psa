@@ -61,7 +61,7 @@ function CategoryTreeNode({
   return (
     <div>
       <div
-        className={`flex items-center gap-1 py-1.5 px-2 cursor-pointer rounded transition-colors ${
+        className={`flex items-center gap-toolbar py-list-row px-inset-x cursor-pointer rounded transition-colors ${
           isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-muted'
         }`}
         style={{ paddingLeft: `${level * 12 + 8}px` }}
@@ -74,7 +74,7 @@ function CategoryTreeNode({
               e.stopPropagation();
               setIsExpanded(!isExpanded);
             }}
-            className="p-0.5 hover:bg-muted rounded"
+            className="p-title hover:bg-muted rounded"
           >
             {isExpanded ? (
               <ChevronDown className="w-3 h-3" />
@@ -125,22 +125,22 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
     >
       <CardContent>
         <div className="flex items-start gap-block">
-          <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
+          <div className="flex-shrink-0 p-inset bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="text-sm font-medium line-clamp-2 break-words">
               {article.document_name || article.slug}
             </h4>
-            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-1 mt-fact text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact mt-fact text-xs text-muted-foreground">
               <Badge variant="secondary" className="text-xs">
                 {formatArticleType(article.article_type)}
               </Badge>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 <Eye className="w-3 h-3" />
                 {article.view_count}
               </span>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 <ThumbsUp className="w-3 h-3" />
                 {article.helpful_count}
               </span>
@@ -292,7 +292,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                   />
                 ) : (
                   <>
-                    <div className="flex items-center justify-between px-2 py-1 mb-label">
+                    <div className="flex items-center justify-between px-inset-x py-fact mb-label">
                       <span className="text-sm font-medium">
                         {t('kb.categories', 'Categories')}
                       </span>
@@ -306,7 +306,7 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
                       />
                     </div>
                     <div
-                      className={`py-1.5 px-2 cursor-pointer rounded transition-colors ${
+                      className={`py-list-row px-inset-x cursor-pointer rounded transition-colors ${
                         selectedCategory === null
                           ? 'bg-primary/10 text-primary'
                           : 'hover:bg-muted'

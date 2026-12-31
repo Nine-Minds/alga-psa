@@ -48,11 +48,11 @@ const CSVIntegrationSettings: React.FC = () => {
         title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
         description={t('integrations.csv.settings.qbo.description', { defaultValue: 'Export invoices to CSV for manual import into QuickBooks, and import tax data from QuickBooks reports.' })}
       >
-        <div className="space-y-3 text-sm text-muted-foreground">
+        <div className="space-y-block text-sm text-muted-foreground">
           <p>
             {t('integrations.csv.settings.qbo.intro', { defaultValue: 'This integration provides an alternative to OAuth-based QuickBooks connectivity:' })}
           </p>
-          <ul className="list-disc pl-5 space-y-1">
+          <ul className="list-disc pl-indent space-y-fact">
             <li>
               <strong>{t('integrations.csv.settings.qbo.bullets.exportLabel', { defaultValue: 'Export' })}</strong>: {t('integrations.csv.settings.qbo.bullets.exportText', { defaultValue: "Generate CSV files compatible with QuickBooks' invoice import feature" })}
             </li>

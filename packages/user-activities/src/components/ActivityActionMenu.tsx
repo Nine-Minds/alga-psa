@@ -302,7 +302,7 @@ export function ActivityActionMenu({ activity, onActionComplete, onViewDetails }
             >
               {action.id === 'edit' ? t('drawer.menu.goToPage', { defaultValue: 'Go to page' }) : action.label}
               {action.disabledReason && action.disabled && (
-                <span className="text-xs text-gray-400 ml-2">{action.disabledReason}</span>
+                <span className="text-xs text-gray-400 ml-toolbar">{action.disabledReason}</span>
               )}
             </DropdownMenuItem>
           ))}

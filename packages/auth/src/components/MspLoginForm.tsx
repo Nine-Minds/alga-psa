@@ -222,7 +222,7 @@ export default function MspLoginForm({
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute inset-y-0 right-0 pr-3 flex items-center hover:bg-transparent"
+              className="absolute inset-y-0 right-0 pr-inset-x flex items-center hover:bg-transparent"
               onClick={() => setShowPassword(!showPassword)}
               id="msp-toggle-password-visibility"
             >

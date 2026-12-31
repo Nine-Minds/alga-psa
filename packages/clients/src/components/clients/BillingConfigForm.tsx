@@ -142,14 +142,14 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
         label: (
             <div className="flex items-center gap-toolbar">
                 {template.isStandard ? (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                         <FileText className="w-4 h-4" /> 
                         {template.name} 
                         <span className="text-[rgb(var(--color-text-500))]">{t('billingConfigForm.standardTemplateLabel', { defaultValue: '(Standard)' })}</span>
                         {template.isTenantDefault && <span className="text-blue-500">{t('billingConfigForm.defaultTemplateLabel', { defaultValue: '(Default)' })}</span>}
                     </div>
                 ) : (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                         <Settings className="w-4 h-4" /> 
                         {template.name}
                         {template.isTenantDefault && <span className="text-blue-500">{t('billingConfigForm.defaultTemplateLabel', { defaultValue: '(Default)' })}</span>}

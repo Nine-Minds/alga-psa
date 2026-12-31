@@ -196,7 +196,7 @@ function ChipListInput({
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {values.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 pt-1">
+        <div className="flex flex-wrap gap-toolbar pt-fact">
           {values.map((value, idx) => (
             <Badge key={`${value}-${idx}`} variant="secondary" size="sm">
               <span>{value}</span>
@@ -688,7 +688,7 @@ export function EntraSharedDirectoryEditorDialog({
             </div>
             <div className="flex items-center gap-toolbar">
               {loadingMetadata ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-toolbar text-xs text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                   {t('integrations.entra.tenantMapping.portal.groupLoading')}
                 </span>
@@ -935,7 +935,7 @@ export function EntraSharedDirectoryEditorDialog({
                           disabled={loadingMetadata || availablePartitionGroupOptions.length === 0}
                         />
                         {row.groupIds.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
+                          <div className="flex flex-wrap gap-toolbar pt-fact">
                             {row.groupIds.map((groupId, groupIdx) => {
                               const resolved = partitionGroupById.get(groupId.toLowerCase());
                               const label =
@@ -1250,7 +1250,7 @@ export function EntraSharedDirectoryEditorDialog({
           </div>
 
           {previewReport ? (
-            <div className="space-y-head pt-2" id="entra-shared-editor-preview-report">
+            <div className="space-y-head pt-head" id="entra-shared-editor-preview-report">
               {previewStale ? (
                 <p
                   id="entra-shared-editor-preview-stale"

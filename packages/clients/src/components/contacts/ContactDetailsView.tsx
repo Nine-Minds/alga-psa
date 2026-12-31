@@ -484,7 +484,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                   t('common.states.na', { defaultValue: 'N/A' })
                 ) : (
                   <div className="space-y-board-card">
-                    <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                    <div className="rounded-md border border-[rgb(var(--color-border-200))] p-inset">
                       <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{contact.email}</div>
                       <div className="text-xs text-[rgb(var(--color-text-500))]">
                         {getEmailTypeLabel({
@@ -497,7 +497,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                     {(contact.additional_email_addresses ?? []).map((emailAddress) => (
                       <div
                         key={emailAddress.contact_additional_email_address_id}
-                        className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2"
+                        className="rounded-md border border-[rgb(var(--color-border-200))] p-inset"
                       >
                         <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{emailAddress.email_address}</div>
                         <div className="text-xs text-[rgb(var(--color-text-500))]">
@@ -517,7 +517,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                 ) : (
                   <div className="space-y-board-card">
                     {contact.phone_numbers.map((phone) => (
-                      <div key={phone.contact_phone_number_id} className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                      <div key={phone.contact_phone_number_id} className="rounded-md border border-[rgb(var(--color-border-200))] p-inset">
                         <div className="text-sm font-medium text-[rgb(var(--color-text-900))]"><PhoneText value={phone.phone_number} extension={phone.extension} defaultCountry={contactClient?.clientId === contact.client_id ? contactClient?.countryCode : undefined} /></div>
                         <div className="text-xs text-[rgb(var(--color-text-500))]">
                           {getPhoneTypeLabel(phone)}
@@ -563,7 +563,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                         variant="ghost"
                         size="icon-xs"
                         onClick={() => setIsEditingClient(true)}
-                        className="ml-2"
+                        className="ml-toolbar"
                       >
                         <Pen className="h-3 w-3 text-[rgb(var(--color-text-600))]" />
                       </Button>
@@ -579,7 +579,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
               </td>
               <td className="py-list-row">
                 {(contact.locations ?? []).length > 0 ? (
-                  <div className="space-y-0.5">
+                  <div className="space-y-title">
                     {(contact.locations ?? []).map((location) => (
                       <div key={location.location_id} className="text-sm">
                         {location.location_name || location.address_line1 || '—'}

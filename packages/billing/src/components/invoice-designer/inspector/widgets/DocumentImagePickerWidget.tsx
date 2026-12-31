@@ -109,7 +109,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
 
   // ---- Render ----
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       {/* Browse button */}
       <Button
         id="designer-media-browse-documents"
@@ -124,9 +124,9 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
 
       {/* Visibility warning */}
       {visibility && !visibility.isClientVisible && (
-        <div className="rounded-md border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 space-y-fact">
+        <div className="rounded-md border border-amber-300 dark:border-amber-600 bg-amber-50 dark:bg-amber-950/40 p-inset space-y-fact">
           <div className="flex items-start gap-toolbar">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertTriangle className="mt-title h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             <p className="text-xs text-amber-800 dark:text-amber-300">
               {t('invoiceDesigner.imagePicker.hiddenFromClients', {
                 defaultValue:
@@ -153,7 +153,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
 
       {/* Visibility confirmed */}
       {visibility && visibility.isClientVisible && (
-        <p className="flex items-center gap-1.5 text-xs text-green-700 dark:text-green-400">
+        <p className="flex items-center gap-toolbar text-xs text-green-700 dark:text-green-400">
           <Eye className="h-3.5 w-3.5" />
           {t('invoiceDesigner.imagePicker.visibleInPortal', { defaultValue: 'Visible in client portal' })}
         </p>

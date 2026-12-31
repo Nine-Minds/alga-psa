@@ -349,7 +349,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s5', { defaultValue: 'Xero downloads a CSV file to your computer' })}</li>
                     <li>{t('integrations.csv.taxImport.unified.xeroHelp.s6', { defaultValue: 'Upload that CSV file here' })}</li>
                   </ol>
-                  <p className="text-xs text-gray-400 mt-2">
+                  <p className="text-xs text-gray-400 mt-head">
                     {t('integrations.csv.taxImport.unified.xeroHelp.note', { defaultValue: 'Note: Only invoices originally exported from AlgaPSA (with Source System = AlgaPSA tracking) will be matched.' })}
                   </p>
                 </>
@@ -476,7 +476,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                         .filter(p => p.status === 'not_pending')
                         .slice(0, 3)
                         .map((item, index) => (
-                          <div key={index} className="text-xs bg-warning/20 px-2 py-1 rounded">
+                          <div key={index} className="text-xs bg-warning/20 px-inset-x py-fact rounded">
                             {item.xeroInvoiceNumber} ({item.contactName}): {item.reason}
                           </div>
                         ))}
@@ -494,7 +494,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                     .filter(p => p.status === 'unmatched' && p.reason)
                     .slice(0, 5)
                     .map((item, index) => (
-                      <div key={index} className="text-destructive bg-destructive/10 px-3 py-1 rounded text-sm">
+                      <div key={index} className="text-destructive bg-destructive/10 px-inset-x py-fact rounded text-sm">
                         {item.reason}: {item.algaInvoiceId || item.xeroInvoiceNumber}
                       </div>
                     ))}
@@ -558,7 +558,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                 <h5 className="font-medium text-red-600 mb-head">{t('integrations.csv.taxImport.preview.errorsTitle', { defaultValue: 'Errors ({{count}})', count: qbValidationResult.errors.length })}</h5>
                 <div className="space-y-fact max-h-32 overflow-y-auto">
                   {qbValidationResult.errors.slice(0, 5).map((err, index) => (
-                    <div key={index} className="text-destructive bg-destructive/10 px-3 py-1 rounded text-sm">
+                    <div key={index} className="text-destructive bg-destructive/10 px-inset-x py-fact rounded text-sm">
                       {err.message}
                     </div>
                   ))}
@@ -571,7 +571,7 @@ export function UnifiedCsvTaxImportPanel({ onImportComplete }: UnifiedCsvTaxImpo
                 <h5 className="font-medium text-yellow-600 mb-head">{t('integrations.csv.taxImport.preview.warningsTitle', { defaultValue: 'Warnings ({{count}})', count: qbValidationResult.warnings.length })}</h5>
                 <div className="space-y-fact max-h-32 overflow-y-auto">
                   {qbValidationResult.warnings.slice(0, 5).map((warn, index) => (
-                    <div key={index} className="text-warning bg-warning/10 px-3 py-1 rounded text-sm">
+                    <div key={index} className="text-warning bg-warning/10 px-inset-x py-fact rounded text-sm">
                       {warn.message}
                     </div>
                   ))}

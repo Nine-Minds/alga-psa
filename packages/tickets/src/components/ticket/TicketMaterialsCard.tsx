@@ -439,7 +439,7 @@ export default function TicketMaterialsCard({
 
             {/* Price/Currency selection */}
             {selectedProductId && (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label htmlFor={`${id}-currency-select`}>{t('materials.price', 'Price')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
@@ -451,7 +451,7 @@ export default function TicketMaterialsCard({
                     {t('materials.noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                  <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                     {money(productPrices[0].rate, productPrices[0].currency_code)}
                   </div>
                 ) : (
@@ -469,7 +469,7 @@ export default function TicketMaterialsCard({
             {selectedProductId && (
               <div className="space-y-label">
                 <Label>{t('materials.catalogUnitCost', 'Catalog unit cost')}</Label>
-                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedCatalogCost
                     ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                     : t('materials.costNotConfigured', 'Not configured')}
@@ -493,7 +493,7 @@ export default function TicketMaterialsCard({
               </div>
               <div className="space-y-label">
                 <Label>{t('materials.total', 'Total')}</Label>
-                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+                <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
                   {selectedPrice
                     ? money(selectedPrice.rate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -531,7 +531,7 @@ export default function TicketMaterialsCard({
             </div>
 
             {availability?.track_stock && availability.locations.length > 0 && (
-              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-0.5">
+              <div id={`${id}-availability`} className="text-xs text-[rgb(var(--color-text-500))] space-y-title">
                 <div className="font-medium text-[rgb(var(--color-text-600))]">{t('materials.availableByLocation', 'Free stock by location')}</div>
                 {availability.locations.map((loc) => (
                   <div key={loc.location_id} className="flex justify-between">

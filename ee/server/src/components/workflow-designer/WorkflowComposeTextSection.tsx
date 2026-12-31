@@ -292,7 +292,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 key={output.id}
                 role="button"
                 tabIndex={0}
-                className={`w-full rounded-md border px-3 py-2 text-left transition ${
+                className={`w-full rounded-md border p-inset text-left transition ${
                   isSelected
                     ? 'border-primary-300 bg-primary-50'
                     : 'border-gray-200 bg-white hover:border-gray-300'
@@ -314,14 +314,14 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                       {output.stableKey || 'stable_key'}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-toolbar">
                     <button
                       type="button"
                       aria-label={t('composeText.moveUpAria', {
                         defaultValue: 'Move {{label}} up',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
                       disabled={disabled || index === 0}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -336,7 +336,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                         defaultValue: 'Move {{label}} down',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
                       disabled={disabled || index === outputs.length - 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -351,7 +351,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                         defaultValue: 'Delete {{label}}',
                         label: output.label || t('composeText.outputFallback', { defaultValue: 'output {{index}}', index: index + 1 }),
                       })}
-                      className="rounded p-1 text-gray-500 hover:bg-gray-100"
+                      className="rounded p-fact text-gray-500 hover:bg-gray-100"
                       disabled={disabled || outputs.length === 1}
                       onClick={(event) => {
                         event.stopPropagation();
@@ -391,7 +391,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                 }}
               />
 
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <Input
                   id={`${stepId}-compose-text-stable-key`}
                   label={t('composeText.stableKeyLabel', { defaultValue: 'Stable key' })}
@@ -413,7 +413,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   </span>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 font-medium text-primary-700 hover:text-primary-800"
+                    className="inline-flex items-center gap-toolbar font-medium text-primary-700 hover:text-primary-800"
                     disabled={disabled}
                     onClick={() => {
                       updateOutput(selectedOutput.id, (output) => ({

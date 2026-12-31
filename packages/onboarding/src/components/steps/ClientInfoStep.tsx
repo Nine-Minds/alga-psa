@@ -465,7 +465,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
         />
         <FieldWarnings warnings={fieldWarnings.email ?? []} />
         {fieldErrors.email && (
-          <p className="text-sm text-red-600 mt-1">{fieldErrors.email}</p>
+          <p className="text-sm text-red-600 mt-fact">{fieldErrors.email}</p>
         )}
         <p className="text-xs text-gray-500">
           {t('clientInfoStep.fields.email.help', {
@@ -536,7 +536,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
             aria-describedby="password-requirements"
           />
 
-          <div id="password-requirements" className="text-sm mt-1">
+          <div id="password-requirements" className="text-sm mt-help">
             <p className="text-gray-500">
               {t('clientInfoStep.password.requirements.title', {
                 defaultValue: 'Password must contain:'
@@ -570,7 +570,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
               </li>
             </ul>
             {passwordStrength && (
-              <p className={`mt-2 font-medium ${
+              <p className={`mt-head font-medium ${
                 passwordStrength === 'strong' ? 'text-green-600' :
                 passwordStrength === 'medium' ? 'text-yellow-600' :
                 'text-red-600'
@@ -605,10 +605,7 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
             })}
             required
             autoComplete="new-password"
-            className={`pr-10 ${
-              confirmPassword && password &&
-              confirmPassword !== password ? 'border-red-500' : ''
-            }`}
+            className={confirmPassword && password && confirmPassword !== password ? 'border-red-500' : ''}
             trailingAdornment={
               <button
                 type="button"

@@ -87,7 +87,7 @@ export default function ChecklistRuleMatchers({
     isPredicateGroup(node) ? (
       <div>
         {t(`${P}.${node.join}`)}
-        <ul className="list-disc pl-5">
+        <ul className="list-disc pl-indent">
           {node.clauses.map((child, i) => (
             <li key={i}>{describe(child)}</li>
           ))}
@@ -111,14 +111,14 @@ export default function ChecklistRuleMatchers({
 
   if (!editable)
     return (
-      <div id={`${id}-advanced`} className="space-y-2 text-sm">
+      <div id={`${id}-advanced`} className="space-y-head text-sm">
         <p>{t(`${P}.advanced`)}</p>
         {describe(where)}
       </div>
     );
 
   return (
-    <fieldset disabled={saving} className="space-y-3">
+    <fieldset disabled={saving} className="space-y-field">
       <legend className="sr-only">{t(`${P}.conditions`)}</legend>
       {ownerClientName != null && (
         <p className="text-sm text-muted-foreground">
@@ -164,7 +164,7 @@ export default function ChecklistRuleMatchers({
         return (
           <div
             key={row}
-            className="grid gap-2 rounded-md border border-[rgb(var(--color-border-200))] p-3 md:grid-cols-[1fr_1fr_2fr_auto] md:items-end"
+            className="grid gap-field rounded-md border border-[rgb(var(--color-border-200))] p-inset md:grid-cols-[1fr_1fr_2fr_auto] md:items-end"
           >
             <CustomSelect
               id={`${rowId}-path`}
@@ -207,7 +207,7 @@ export default function ChecklistRuleMatchers({
             ) : !operatorTakesValue(clause.operator) ? (
               <span />
             ) : descriptor.control === 'client' ? (
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <ClientPicker
                   id={`${rowId}-client`}
                   searchClients={searchClientsForPicker}
@@ -259,13 +259,13 @@ export default function ChecklistRuleMatchers({
                 onValueChange={(value) => setValue(value === 'true')}
               />
             ) : operatorTakesList(clause.operator) ? (
-              <label className="space-y-1 text-sm" htmlFor={`${rowId}-values`}>
+              <label className="space-y-fact text-sm" htmlFor={`${rowId}-values`}>
                 <span>{t(`${P}.value`)}</span>
                 <select
                   id={`${rowId}-values`}
                   multiple
                   value={values}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset"
                   onChange={(event) =>
                     setValue(Array.from(event.target.selectedOptions, (option) => option.value))
                   }
@@ -298,7 +298,7 @@ export default function ChecklistRuleMatchers({
           </div>
         );
       })}
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         <Button
           id={`${id}-add-condition`}
           variant="outline"

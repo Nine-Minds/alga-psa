@@ -225,7 +225,7 @@ export default function TicketFixedFeeServicesCard({
           </div>
           <div className="space-y-label">
             <Label>{t('fixedFeeServices.total')}</Label>
-            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 text-sm text-[rgb(var(--color-text-700))]">
+            <div className="flex h-control items-center rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x text-sm text-[rgb(var(--color-text-700))]">
               {price && validQuantity ? money(Number(price.rate) * quantity, currency) : '-'}
             </div>
           </div>
@@ -240,7 +240,7 @@ export default function TicketFixedFeeServicesCard({
           </div>
         </div>
       )}
-      {error && <p role="alert" className="rounded border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-2 text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
+      {error && <p role="alert" className="rounded border border-[rgb(var(--badge-error-border))] bg-[rgb(var(--badge-error-bg))] p-inset text-sm text-[rgb(var(--badge-error-text))]">{error}</p>}
       {loading ? <p role="status" className="animate-pulse rounded bg-[rgb(var(--color-border-100))] p-empty text-center text-sm">{t('fixedFeeServices.loading')}</p> : entries.length === 0 ? (
         <p className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">{t('fixedFeeServices.empty')}</p>
       ) : (

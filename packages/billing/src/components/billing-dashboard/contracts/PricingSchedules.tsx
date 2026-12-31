@@ -173,7 +173,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
       && schedule.custom_rate !== undefined && schedule.custom_rate !== null;
 
     return (
-      <span className="text-warning flex items-center gap-1">
+      <span className="text-warning flex items-center gap-toolbar">
         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         {statesEffect
           ? t('pricingSchedules.list.values.wholeContractEffect', {
@@ -336,7 +336,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                     {/* Timeline items */}
                     <div className="space-y-field">
                       {schedules.map((schedule, index) => (
-                        <div key={schedule.schedule_id} className="relative pl-8">
+                        <div key={schedule.schedule_id} className="relative pl-indent">
                           {/* Timeline dot */}
                           <div className="absolute w-5 h-5 rounded-full bg-blue-500 border-4 border-white" style={{ left: '1px', top: '1px' }}></div>
 
@@ -356,7 +356,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
                                   )}
                                 </div>
                                 <div className="text-sm text-muted-foreground mt-help flex items-center">
-                                  <Coins className="h-3 w-3 mr-1" />
+                                  <Coins className="h-3 w-3 mr-toolbar" />
                                   {schedule.custom_rate !== undefined && schedule.custom_rate !== null
                                     ? formatCustomRate(schedule.custom_rate)
                                     : t('pricingSchedules.list.values.defaultRate', { defaultValue: 'Default rate' })}

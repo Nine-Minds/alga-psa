@@ -229,7 +229,7 @@ export function AlgaPayCollectionsPanel({
                     <span>{summary.currencyCode}</span>
                     <span>{formatMinorAmount(summary.totalMinor, summary.currencyCode, locale)}</span>
                   </div>
-                  <div className="mt-title grid grid-cols-2 gap-1 text-[rgb(var(--color-text-600))]">
+                  <div className="mt-title grid grid-cols-2 gap-fact text-[rgb(var(--color-text-600))]">
                     <span>
                       {t('payments.feeLedger.processing', { defaultValue: 'Processing:' })}{' '}
                       {formatMinorAmount(summary.processingMinor, summary.currencyCode, locale)}
@@ -308,7 +308,7 @@ export function AlgaPayCollectionsPanel({
                       </TableCell>
                       <TableCell>
                         <div className="space-y-fact">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <Badge variant={statusBadgeVariant(item.status)} size="sm">
                               {translateStatus(item.status)}
                             </Badge>
@@ -398,7 +398,7 @@ export function AlgaPayCollectionsPanel({
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1.5">
+                        <div className="flex justify-end gap-toolbar">
                           {canRefund && item.canRefund ? (
                             <Button
                               id={`algapay-collection-refund-btn-${idx}`}

@@ -378,7 +378,7 @@ export function CredentialFormDialog({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Label htmlFor="credential-form-password">{t('credentials.form.password')}</Label>
             <div className="flex items-center gap-toolbar">
               <Input
@@ -450,8 +450,8 @@ export function CredentialFormDialog({
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpLeadIn')}</p>
             <p className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSecretHelp')}</p>
             {otpError && <p id="credential-form-otp-error" className="text-xs text-[rgb(var(--badge-error-text))]">{t(`credentials.form.${otpError === 'unsupportedParams' ? 'otpUnsupportedParams' : 'otpInvalid'}`)}</p>}
-            {otpPreview && <div className="pt-2"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
-            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-1"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
+            {otpPreview && <div className="pt-head"><p className="mb-label text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpPreviewHint')}</p><TotpCode {...otpPreview} idPrefix="credential-form-otp" onCopy={() => void navigator.clipboard?.writeText(otpPreview.code)} /></div>}
+            {editing?.hasOtp && !otpSecret.trim() && !otpCleared && <div className="flex items-center gap-toolbar pt-fact"><p id="credential-form-otp-saved" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpSaved')}</p><Button id="credential-form-otp-remove" type="button" variant="ghost" size="sm" onClick={() => setOtpCleared(true)}>{t('credentials.form.otpRemove')}</Button></div>}
             {otpCleared && <p id="credential-form-otp-removed" className="text-xs text-[rgb(var(--color-text-500))]">{t('credentials.form.otpRemoved')}</p>}
           </div>
 

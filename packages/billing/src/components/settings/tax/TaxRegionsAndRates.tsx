@@ -394,7 +394,7 @@ export function TaxRegionsAndRates() {
               }}
               disabled={!permissions.canCreate}
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="h-4 w-4 mr-toolbar" />
               {t('tax.regions.rates.actions.add', { defaultValue: 'Add rate' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -535,7 +535,7 @@ export function TaxRegionsAndRates() {
                 setViewingRate(rate);
               }}
             >
-              <Settings className="mr-2 h-4 w-4" />
+              <Settings className="mr-toolbar h-4 w-4" />
               {t('tax.regions.rates.actions.advanced', { defaultValue: 'Advanced settings' })}
             </DropdownMenuItem>
             <DropdownMenuSeparator />

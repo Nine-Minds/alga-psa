@@ -339,7 +339,7 @@ export function PricingScheduleDialog({
                 className="mt-label w-full"
               />
               {isWholeContract && (
-                <Alert variant="warning" className="mt-1">
+                <Alert variant="warning" className="mt-help">
                   <AlertDescription>{wholeContractRate && activeBundleFeeLineCount > 1
                     ? t('pricingSchedules.dialog.notices.wholeContractEffect', {
                       count: activeBundleFeeLineCount,
@@ -352,7 +352,7 @@ export function PricingScheduleDialog({
                 </Alert>
               )}
               {unitPricedLineCount > 0 && (
-                <p className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+                <p className="mt-fact text-xs text-[rgb(var(--color-text-600))]">
                   {t('pricingSchedules.dialog.notices.unitPricedExcluded', {
                     defaultValue: 'Lines that bill per unit are not listed: a pricing schedule never changes a per-unit price. Change the unit price on the line instead.',
                   })}
@@ -499,7 +499,7 @@ export function PricingScheduleDialog({
                 id="custom-rate"
                 currencyCode={currencyCode}
                 min={0}
-                containerClassName="mt-1"
+                containerClassName="mt-fact"
                 value={textToNumber(customRate)}
                 onChange={(rate) => {
                   userEditedRateRef.current = true;

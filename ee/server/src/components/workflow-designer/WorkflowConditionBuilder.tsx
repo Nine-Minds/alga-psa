@@ -392,7 +392,7 @@ const ConditionValueEditor: React.FC<{
   const values = Array.isArray(clause.value) ? clause.value : [];
   const rows = values.length > 0 ? values : [defaultValueForField(field)];
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       {rows.map((item, index) => (
         <div key={index} className="flex items-start gap-toolbar">
           <div className="min-w-0 flex-1">
@@ -551,7 +551,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
       </div>
 
       {effectiveMode === 'expression' ? (
-        <div className="space-y-2">
+        <div className="space-y-head">
           {!canUseBuilder && expression.trim().length > 0 && (
             <p className="text-xs text-[rgb(var(--color-text-500))]">
               {t('designer.conditionBuilder.expressionOnlyNotice', {
@@ -562,7 +562,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
           {renderExpressionEditor()}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-head">
           {parsed && parsed.clauses.length > 1 && (
             <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
               <span>{t('designer.conditionBuilder.matchPrefix', { defaultValue: 'Continue when' })}</span>
@@ -593,7 +593,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
               <div
                 key={index}
                 id={clauseId}
-                className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-2"
+                className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset"
               >
                 <div className="flex items-start gap-toolbar">
                   <div
@@ -643,7 +643,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
           {pendingClause && (
             <div
               id={`${idPrefix}-clause-new`}
-              className="flex items-start gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-2"
+              className="flex items-start gap-toolbar rounded-md border border-dashed border-[rgb(var(--color-border-300))] p-inset"
             >
               <div className="min-w-0 flex-1">
                 <WorkflowFieldPicker

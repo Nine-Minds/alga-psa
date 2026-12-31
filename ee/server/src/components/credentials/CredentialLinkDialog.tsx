@@ -133,8 +133,8 @@ export function CredentialLinkDialog({
         {visible.length > 0 && (
           <ul id="credential-link-list" className="divide-y divide-[rgb(var(--color-border-100))]">
             {visible.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-toolbar py-2">
-                <div className="flex min-w-0 flex-col gap-0.5">
+              <li key={item.id} className="flex items-center justify-between gap-toolbar py-list-row">
+                <div className="flex min-w-0 flex-col gap-title">
                   <span className="flex items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                     <span id={`credential-link-name-${item.id}`} className="min-w-0 truncate">
                       {item.name}

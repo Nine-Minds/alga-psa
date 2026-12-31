@@ -292,7 +292,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('teams.details.loading')}
@@ -344,7 +344,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       render: (_value: unknown, member: ITeamMember) => {
         const isPending = pendingAdditions.includes(member.user_id);
         return (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-toolbar">
             <UserAvatar
               userId={member.user_id}
               userName={`${member.first_name || ''} ${member.last_name || ''}`}
@@ -371,7 +371,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
           ? member.user_id === selectedManagerId
           : member.role === 'lead';
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {isLead && (
               <Badge variant="primary" size="sm">{t('teams.details.badge.lead')}</Badge>
             )}
@@ -407,7 +407,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
       {error && <p className="text-accent-500">{error}</p>}
 
       {/* Header: Avatar + Name + Metadata */}
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-block">
         <EntityImageUpload
           entityType="team"
           entityId={team.team_id}
@@ -420,8 +420,8 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
           }}
           size="lg"
         />
-        <div className="flex-1 min-w-0 pt-1">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="flex-1 min-w-0 pt-fact">
+          <div className="flex items-center gap-toolbar min-w-0">
             {isEditingName ? (
               <>
                 <Input
@@ -463,7 +463,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 </h2>
                 <button
                   onClick={() => setIsEditingName(true)}
-                  className="p-1 hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  className="p-fact hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
                   title={t('teams.details.actions.editName')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />
@@ -471,11 +471,11 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
               </>
             )}
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-fact">
             {t('teams.details.memberCount', { count: displayMembers.length })}
             {managerName && <> &middot; {t('teams.details.leadName', { name: managerName })}</>}
           </p>
-          <div className="flex items-start gap-2 mt-1 min-w-0">
+          <div className="flex items-start gap-toolbar mt-fact min-w-0">
             {isEditingDescription ? (
               <>
                 <TextArea
@@ -523,7 +523,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                 </p>
                 <button
                   onClick={() => setIsEditingDescription(true)}
-                  className="p-1 hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                  className="p-fact hover:bg-gray-100 rounded-full transition-colors duration-200 flex-shrink-0"
                   title={t('teams.details.actions.editDescription')}
                 >
                   <Pencil className="w-4 h-4 text-gray-500" />

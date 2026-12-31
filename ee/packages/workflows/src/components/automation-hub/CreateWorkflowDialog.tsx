@@ -134,7 +134,7 @@ export default function CreateWorkflowDialog({
           <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
             {t('automation.createWorkflow.fields.triggerType', { defaultValue: 'Trigger type' })}
           </label>
-          <div className="space-y-2">
+          <div className="space-y-board-card">
             {TRIGGER_OPTIONS.map((option) => (
               <button
                 key={option.type}
@@ -151,8 +151,8 @@ export default function CreateWorkflowDialog({
               >
                 <div className="flex items-start gap-block">
                   <div className={`
-                    flex-shrink-0 p-2 rounded-lg
-                    ${selectedType === option.type
+ flex-shrink-0 p-inset rounded-lg
+ ${selectedType === option.type
                       ? 'bg-[rgb(var(--color-primary-100))] text-[rgb(var(--color-primary-600))]'
                       : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]'
                     }

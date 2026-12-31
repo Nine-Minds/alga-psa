@@ -286,7 +286,7 @@ const ClientResults = memo(({
 
   if (isLoading) {
     return (
-      <div className="flex-1 flex items-center justify-center min-h-[400px]">
+      <div className="flex-1 flex items-center justify-center min-h-96">
         <LoadingIndicator
           text={t('clientsPage.loadingClients', { defaultValue: 'Loading clients...' })}
           spinnerProps={{ size: 'lg' }}
@@ -1655,10 +1655,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                       <table className="w-full text-sm">
                         <thead className="bg-[rgb(var(--color-border-50))] sticky top-0">
                           <tr>
-                            <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
+                            <th className="text-left px-cell-x py-list-row font-medium text-[rgb(var(--color-text-700))]">
                               {t('clientsPage.table.client', { defaultValue: 'Client' })}
                             </th>
-                            <th className="text-left p-2 font-medium text-[rgb(var(--color-text-700))]">
+                            <th className="text-left px-cell-x py-list-row font-medium text-[rgb(var(--color-text-700))]">
                               {t('clientsPage.associatedRecords', { defaultValue: 'Associated records' })}
                             </th>
                           </tr>
@@ -1666,8 +1666,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
                         <tbody className="divide-y">
                           {multiDeleteResults.failedClients.map((client) => (
                             <tr key={client.clientId} className="hover:bg-[rgb(var(--color-border-50))]">
-                              <td className="p-2 font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</td>
-                              <td className="p-2 text-[rgb(var(--color-text-600))]">{client.reason}</td>
+                              <td className="px-cell-x py-list-row font-medium text-[rgb(var(--color-text-900))]">{client.clientName}</td>
+                              <td className="px-cell-x py-list-row text-[rgb(var(--color-text-600))]">{client.reason}</td>
                             </tr>
                           ))}
                         </tbody>

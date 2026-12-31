@@ -181,7 +181,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
           <div className="grid grid-cols-2 gap-block">
             {/* OS Patches */}
             <div className="flex items-start gap-block">
-              <div className={`p-2 rounded-lg ${
+              <div className={`p-inset rounded-lg ${
                 patchData.pendingOsPatches > 0 ? 'bg-amber-500/15' : 'bg-emerald-500/15'
               }`}>
                 {patchData.pendingOsPatches > 0 ? (
@@ -199,7 +199,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
             {/* Software Patches */}
             <div className="flex items-start gap-block">
-              <div className={`p-2 rounded-lg ${
+              <div className={`p-inset rounded-lg ${
                 patchData.pendingSoftwarePatches > 0 ? 'bg-blue-500/15' : 'bg-emerald-500/15'
               }`}>
                 {patchData.pendingSoftwarePatches > 0 ? (
@@ -218,7 +218,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
             {/* Failed Patches */}
             {patchData.failedPatches > 0 && (
               <div className="flex items-start gap-block">
-                <div className="p-2 rounded-lg bg-red-500/15">
+                <div className="p-inset rounded-lg bg-red-500/15">
                   <AlertCircle className="h-4 w-4 text-red-600" />
                 </div>
                 <div>
@@ -231,7 +231,7 @@ export function AssetPatchStatusSection({ asset, className = '' }: AssetPatchSta
 
             {/* Last Scan */}
             <div className="flex items-start gap-block">
-              <div className="p-2 rounded-lg bg-gray-500/15">
+              <div className="p-inset rounded-lg bg-gray-500/15">
                 <Clock className="h-4 w-4 text-gray-600" />
               </div>
               <div>

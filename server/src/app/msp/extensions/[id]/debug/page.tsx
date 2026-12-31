@@ -373,7 +373,7 @@ export default function ExtensionDebugPage({
             {t('debug.extensionId', { defaultValue: 'Extension ID' })}
           </label>
           <input
-            className="px-2 py-1 text-xs rounded border border-slate-200 bg-slate-50 text-slate-700"
+            className="px-control-x h-control-xs text-xs rounded border border-slate-200 bg-slate-50 text-slate-700"
             value={extensionId}
             disabled
           />
@@ -384,7 +384,7 @@ export default function ExtensionDebugPage({
             {t('debug.installIdLabel', { defaultValue: 'Install ID (optional, client-side filter)' })}
           </label>
           <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
+            className="px-control-x h-control-xs text-xs rounded border border-slate-200"
             value={installId}
             onChange={(e) => setInstallId(e.target.value)}
             placeholder={t('debug.scopeToOneInstall')}
@@ -396,7 +396,7 @@ export default function ExtensionDebugPage({
             {t('debug.tenantIdLabel', { defaultValue: 'Tenant ID (optional, admin override)' })}
           </label>
           <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
+            className="px-control-x h-control-xs text-xs rounded border border-slate-200"
             value={tenantId}
             onChange={(e) => setTenantId(e.target.value)}
             placeholder={t('debug.overrideTenantContext')}
@@ -408,7 +408,7 @@ export default function ExtensionDebugPage({
             {t('debug.requestIdLabel', { defaultValue: 'Request ID (optional, client-side filter)' })}
           </label>
           <input
-            className="px-2 py-1 text-xs rounded border border-slate-200"
+            className="px-control-x h-control-xs text-xs rounded border border-slate-200"
             value={requestId}
             onChange={(e) => setRequestId(e.target.value)}
             placeholder={t('debug.matchRequestId')}
@@ -420,7 +420,7 @@ export default function ExtensionDebugPage({
             value={streamMode}
             onChange={(e) => setStreamMode(e.target.value as StreamMode)}
             disabled={connecting || connected}
-            className="px-2 py-1.5 text-xs rounded border border-slate-200 bg-white"
+            className="px-control-x h-control text-xs rounded border border-slate-200 bg-white"
             title={!sseAvailable
               ? t('debug.sseUnavailable', { defaultValue: 'SSE unavailable - using polling' })
               : t('debug.selectMode', { defaultValue: 'Select connection mode' })}
@@ -434,8 +434,8 @@ export default function ExtensionDebugPage({
             type="button"
             onClick={() => startStream()}
             disabled={connecting || connected}
-            className={`px-3 py-1.5 rounded text-xs font-medium text-white
-              ${
+            className={`px-inset-x py-list-row rounded text-xs font-medium text-white
+ ${
                 connecting
                   ? 'bg-slate-400 cursor-default'
                   : connected
@@ -452,7 +452,7 @@ export default function ExtensionDebugPage({
             type="button"
             onClick={stopStream}
             disabled={!connected && !connecting}
-            className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/30 transition-colors"
+            className="px-inset-x py-list-row rounded text-xs font-medium text-slate-600 bg-slate-500/10 hover:bg-slate-500/20 border border-slate-500/30 transition-colors"
           >
             {t('debug.stop', { defaultValue: 'Stop' })}
           </button>
@@ -462,7 +462,7 @@ export default function ExtensionDebugPage({
               setEvents([]);
               setError(null);
             }}
-            className="px-3 py-1.5 rounded text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 transition-colors"
+            className="px-inset-x py-list-row rounded text-xs font-medium text-slate-600 bg-white hover:bg-slate-50 border border-slate-200 transition-colors"
           >
             {t('debug.clear', { defaultValue: 'Clear' })}
           </button>
@@ -530,7 +530,7 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
+        className="mt-fact flex-1 min-h-64 max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
       >
         {filteredEvents.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">
@@ -561,7 +561,7 @@ export default function ExtensionDebugPage({
               return (
                 <li
                   key={e.__id}
-                  className={`px-2 py-1.5 flex flex-col gap-0.5 border-l-2 ${className}`}
+                  className={`px-inset-x py-list-row flex flex-col gap-title border-l-2 ${className}`}
                 >
                   <div className="flex items-center gap-toolbar text-[10px] text-slate-500">
                     {ts && <span className="tabular-nums">{ts}</span>}
@@ -593,7 +593,7 @@ export default function ExtensionDebugPage({
                       </span>
                     )}
                     {e.truncated && (
-                      <span className="ml-1 text-[8px] text-amber-700">
+                      <span className="ml-toolbar text-[8px] text-amber-700">
                         {t('debug.event.truncated', { defaultValue: '[truncated]' })}
                       </span>
                     )}
@@ -608,11 +608,11 @@ export default function ExtensionDebugPage({
         )}
       </div>
 
-      <div className="mt-2 text-[10px] text-slate-500 space-y-1">
+      <div className="mt-head text-[10px] text-slate-500 space-y-fact">
         <div className="font-semibold text-slate-600">
           {t('debug.help.title', { defaultValue: 'How to use this console' })}
         </div>
-        <ul className="list-disc list-inside space-y-0.5">
+        <ul className="list-disc list-inside space-y-title">
           <li>
             {t('debug.help.runner', { defaultValue: 'Start the extension runner with the debug stream enabled and service token configured so `/api/ext-debug/stream` can subscribe. If you see a connection error above, verify `RUNNER_BASE_URL` (or the configured runner endpoint) is reachable from this server.' })}
           </li>

@@ -271,17 +271,17 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                 <table className="min-w-full divide-y divide-border">
                   <thead className="bg-muted/50 sticky top-0">
                     <tr>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.status', { defaultValue: 'Status' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero invoice' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga invoice' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.contact', { defaultValue: 'Contact' })}</th>
-                      <th className="px-3 py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax amount' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.status', { defaultValue: 'Status' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.xeroInvoice', { defaultValue: 'Xero invoice' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.algaInvoice', { defaultValue: 'Alga invoice' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.contact', { defaultValue: 'Contact' })}</th>
+                      <th className="px-cell-x py-list-row text-left text-xs font-medium text-muted-foreground uppercase">{t('integrations.csv.taxImport.preview.columns.taxAmount', { defaultValue: 'Tax amount' })}</th>
                     </tr>
                   </thead>
                   <tbody className="bg-card divide-y divide-border">
                     {previewResult.preview.slice(0, 20).map((item, index) => (
                       <tr key={index} className={item.status === 'matched' ? '' : 'bg-muted/50'}>
-                        <td className="px-3 py-list-row">
+                        <td className="px-cell-x py-list-row">
                           {item.status === 'matched' ? (
                             <CheckCircle2 className="h-4 w-4 text-green-500" />
                           ) : item.status === 'already_imported' ? (
@@ -290,16 +290,16 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                             <XCircle className="h-4 w-4 text-red-500" />
                           )}
                         </td>
-                        <td className="px-3 py-list-row text-sm">{item.xeroInvoiceNumber}</td>
-                        <td className="px-3 py-list-row text-sm">{item.algaInvoiceNumber || '—'}</td>
-                        <td className="px-3 py-list-row text-sm">{item.contactName}</td>
-                        <td className="px-3 py-list-row text-sm">{formatCurrency(item.taxAmount * 100)}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.xeroInvoiceNumber}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.algaInvoiceNumber || '—'}</td>
+                        <td className="px-cell-x py-list-row text-sm">{item.contactName}</td>
+                        <td className="px-cell-x py-list-row text-sm">{formatCurrency(item.taxAmount * 100)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {previewResult.preview.length > 20 && (
-                  <div className="px-3 py-2 text-xs text-muted-foreground bg-muted/50">
+                  <div className="p-inset text-xs text-muted-foreground bg-muted/50">
                     {t('integrations.csv.taxImport.preview.showingFirst20', { defaultValue: 'Showing first 20 of {{count}} rows', count: previewResult.preview.length })}
                   </div>
                 )}
@@ -315,7 +315,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
                     .filter(p => p.status === 'unmatched' && p.reason)
                     .slice(0, 10)
                     .map((item, index) => (
-                      <div key={index} className="text-destructive bg-destructive/10 px-3 py-1 rounded text-sm">
+                      <div key={index} className="text-destructive bg-destructive/10 px-inset-x py-fact rounded text-sm">
                         {item.reason}: {item.algaInvoiceId || item.xeroInvoiceNumber}
                       </div>
                     ))}

@@ -242,7 +242,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
               })}
             </>
           ) : (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-toolbar">
               <Settings className="w-4 h-4 shrink-0" />
               {value}
             </div>

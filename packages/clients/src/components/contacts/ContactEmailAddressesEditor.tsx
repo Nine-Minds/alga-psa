@@ -518,7 +518,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
                 },
               ]}
               orientation="horizontal"
-              className="gap-2"
+              className="gap-toolbar"
               disabled={disabled}
             />
             <Button
@@ -601,7 +601,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
               },
             ]}
             orientation="horizontal"
-            className="gap-2"
+            className="gap-toolbar"
             disabled={disabled}
           />
           {compact && (
@@ -1133,7 +1133,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               },
             ]}
             orientation="horizontal"
-            className="gap-2"
+            className="gap-toolbar"
             disabled={disabled}
           />
         </div>
@@ -1154,7 +1154,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
             {offersKeepOldPrimaryEmail && (
               <Checkbox
                 id={`${id}-keep-old-primary-email`}
-                containerClassName="pt-1"
+                containerClassName="pt-fact"
                 checked={keepOldPrimaryEmail}
                 onChange={(event) => handleKeepOldPrimaryEmailChange(event.target.checked)}
                 disabled={disabled}
@@ -1234,7 +1234,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
       {displayedErrors.length > 0 && (
         <Alert variant="destructive">
           <AlertDescription>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-indent">
               {displayedErrors.map((errorMessage) => (
                 <li key={errorMessage}>{errorMessage}</li>
               ))}

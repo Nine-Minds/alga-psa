@@ -290,7 +290,7 @@ export function AssetAlertsSection({ asset, className = '' }: AssetAlertsSection
                         {formatRelativeTime(alert.triggered_at, t, formatDate)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-toolbar">
                       {alert.status !== 'acknowledged' && (
                         <Button
                           id={`acknowledge-alert-${alert.alert_id}`}

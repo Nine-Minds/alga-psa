@@ -16,7 +16,7 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
         <div className="flex-1">
           {/* Document header with icon and title */}
           <div className="flex items-start justify-between mb-head">
-            <div className="flex-1 min-w-0 mr-2">
+            <div className="flex-1 min-w-0 mr-toolbar">
               <div className="flex items-center space-x-toolbar">
                 {/* Icon skeleton */}
                 <div className="w-6 h-6 skeleton-fill rounded-md animate-pulse"></div>
@@ -24,9 +24,9 @@ export function DocumentSkeletonCard({ id }: { id: string }): React.JSX.Element 
                 <div className="h-5 skeleton-fill rounded-md w-3/4 animate-pulse"></div>
               </div>
               {/* Author and date skeleton */}
-              <div className="mt-1 h-3 skeleton-fill rounded-md w-2/3 animate-pulse"></div>
+              <div className="mt-fact h-3 skeleton-fill rounded-md w-2/3 animate-pulse"></div>
               {/* Type skeleton */}
-              <div className="mt-1 h-3 skeleton-fill rounded-md w-1/2 animate-pulse"></div>
+              <div className="mt-fact h-3 skeleton-fill rounded-md w-1/2 animate-pulse"></div>
             </div>
           </div>
 

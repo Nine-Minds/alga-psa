@@ -162,7 +162,7 @@ function TeamSetupContent() {
         <Card>
           <CardContent>
             <div className="animate-pulse space-y-block">
-              <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
+              <div className="h-control bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
               <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
             </div>
@@ -219,7 +219,7 @@ function TeamSetupContent() {
               {t('teamSetup.accountInformation', { defaultValue: 'Account information' })}
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-head text-sm">
               <div>
                 <span className="text-muted-foreground">{t('teamSetup.name', { defaultValue: 'Name:' })}</span>{' '}
                 {invitee.first_name} {invitee.last_name}
@@ -228,7 +228,7 @@ function TeamSetupContent() {
                 <span className="text-muted-foreground">{t('teamSetup.email', { defaultValue: 'Email:' })}</span> {invitee.email}
               </div>
               {invitee.role_name && (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <Briefcase className="h-3 w-3" />
                   <span className="text-muted-foreground">{t('teamSetup.role', { defaultValue: 'Role:' })}</span> {invitee.role_name}
                 </div>

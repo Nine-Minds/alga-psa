@@ -354,7 +354,7 @@ export const LineItem: React.FC<LineItemProps> = ({
       <div
         id={itemDomId}
         onClick={onToggleExpand}
-        className={`p-tile border rounded-lg mb-2 cursor-pointer hover:bg-muted flex justify-between items-center ${
+        className={`p-tile border rounded-lg mb-head cursor-pointer hover:bg-muted flex justify-between items-center ${
           editState.isRemoved ? 'opacity-50 bg-muted' : ''
         } ${editState.is_discount ? 'border-primary/30 bg-primary/10' : ''} ${
           isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
@@ -370,14 +370,14 @@ export const LineItem: React.FC<LineItemProps> = ({
                     ? t('lineItem.collapsed.itemDiscount', { defaultValue: 'Item discount' })
                     : t('lineItem.collapsed.invoiceDiscount', { defaultValue: 'Invoice discount' })}
               </span>
-              <span className="mx-2 text-muted-foreground">|</span>
+              <span className="mx-toolbar text-muted-foreground">|</span>
               <span className="text-muted-foreground">
                 {editState.discount_type === 'percentage'
                   ? `${editState.discount_percentage}%`
                   : `${currencySymbol}${toMajorText(Math.abs(subtotal))}`}
                 {editState.applies_to_item_id && (
                   <>
-                    <span className="mx-2 text-muted-foreground">|</span>
+                    <span className="mx-toolbar text-muted-foreground">|</span>
                     <span>
                       {t('lineItem.collapsed.appliedTo', {
                         defaultValue: 'Applied to: {{description}}',
@@ -397,13 +397,13 @@ export const LineItem: React.FC<LineItemProps> = ({
                   from the selected service's default (an explicit override or a
                   freeform line with its own chosen rate). */}
               {(!!editState.tax_rate_id || !delegatesTax || editState.tax_rate_id === null || editState.tax_treatment === 'non_taxable') && (
-                <span className="text-xs text-muted-foreground ml-1">
+                <span className="text-xs text-muted-foreground ml-toolbar">
                   {!!editState.tax_rate_id
                     ? t('lineItem.collapsed.taxable', { defaultValue: '(Taxable)' })
                     : t('lineItem.collapsed.nonTaxable', { defaultValue: '(Non-taxable)' })}
                 </span>
               )}
-              <span className="mx-2 text-muted-foreground">|</span>
+              <span className="mx-toolbar text-muted-foreground">|</span>
               <span className="text-muted-foreground">{editState.description}</span>
             </>
           )}
@@ -418,7 +418,7 @@ export const LineItem: React.FC<LineItemProps> = ({
               : `${currencySymbol}${toMajorText(Math.abs(subtotal))}`}
           </span>
           {editState.discount_type === 'percentage' && (
-            <span className="text-sm text-muted-foreground ml-1">
+            <span className="text-sm text-muted-foreground ml-toolbar">
               {t('lineItem.collapsed.calculatedOnSave', { defaultValue: '(calculated on save)' })}
             </span>
           )}
@@ -784,7 +784,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   ? t('lineItem.summary.percentageDiscount', { defaultValue: 'Percentage discount' })
                   : t('lineItem.summary.fixedDiscount', { defaultValue: 'Fixed discount' })}
             </span>
-            <span className="mx-2">|</span>
+            <span className="mx-toolbar">|</span>
             <span>
               {editState.discount_type === 'percentage'
                 ? editState.applies_to_item_id
@@ -803,7 +803,7 @@ export const LineItem: React.FC<LineItemProps> = ({
                   })}
               {editState.applies_to_item_id && (
                 <>
-                  <span className="mx-2">|</span>
+                  <span className="mx-toolbar">|</span>
                   <span className="text-muted-foreground">
                     {t('lineItem.summary.appliedTo', {
                       defaultValue: 'Applied to: {{description}}',

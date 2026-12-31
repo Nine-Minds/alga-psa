@@ -404,7 +404,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         keep: 2,
         id: 'policy-status',
         render: (_: unknown, row) => (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-toolbar">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
               {policyStatusLabel(t, row.policy.status)}
             </Badge>

@@ -140,10 +140,10 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-1">
-        <div className="h-7 w-7 animate-pulse skeleton-fill rounded" />
-        <span className="text-xs text-gray-400 px-1">...</span>
-        <div className="h-7 w-7 animate-pulse skeleton-fill rounded" />
+      <div className="flex items-center gap-toolbar">
+        <div className="h-control-xs w-control-xs animate-pulse skeleton-fill rounded" />
+        <span className="text-xs text-gray-400 px-fact">...</span>
+        <div className="h-control-xs w-control-xs animate-pulse skeleton-fill rounded" />
       </div>
     );
   }
@@ -151,7 +151,7 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
   if (!adjacentData || adjacentData.currentPosition === 0) return null;
 
   return (
-    <div id="ticket-prev-next-navigation" className="flex items-center gap-1">
+    <div id="ticket-prev-next-navigation" className="flex items-center gap-toolbar">
       <Button
         id="ticket-nav-prev"
         variant="outline"
@@ -163,7 +163,7 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
         <ChevronLeft className="h-3 w-3" />
       </Button>
 
-      <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap px-1">
+      <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap px-fact">
         {adjacentData.currentPosition} / {adjacentData.totalCount}
       </span>
 

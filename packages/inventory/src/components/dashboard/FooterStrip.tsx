@@ -65,8 +65,8 @@ export function FooterStrip({ footer, canOpenValueReport = false }: FooterStripP
           <span
             className={
               deltaPositive
-                ? 'inline-flex items-center gap-1 font-semibold text-green-600 dark:text-green-400'
-                : 'inline-flex items-center gap-1 font-semibold text-red-600 dark:text-red-400'
+                ? 'inline-flex items-center gap-toolbar font-semibold text-green-600 dark:text-green-400'
+                : 'inline-flex items-center gap-toolbar font-semibold text-red-600 dark:text-red-400'
             }
           >
             {deltaPositive ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}

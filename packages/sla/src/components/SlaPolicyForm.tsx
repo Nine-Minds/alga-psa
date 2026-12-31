@@ -248,7 +248,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
     >
       <div className="bg-white dark:bg-[rgb(var(--color-card))] rounded-md shadow-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
         {/* Search */}
-        <div className="p-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))]">
+        <div className="p-inset border-b border-gray-200 dark:border-[rgb(var(--color-border-200))]">
           <Input
             ref={searchInputRef}
             value={search}
@@ -261,7 +261,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
         </div>
 
         {/* Select all / Deselect all */}
-        <div className="flex items-center gap-toolbar px-3 py-1.5 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] text-xs text-gray-500">
+        <div className="flex items-center gap-toolbar px-inset-x py-list-row border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] text-xs text-gray-500">
           <button id={`${id}-select-all`} type="button" onClick={handleSelectAll} className="hover:text-gray-900 underline">
             {search
               ? t('sla.policyForm.multiSelect.selectAllVisible', { defaultValue: 'Select all visible' })
@@ -283,7 +283,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
 
         {/* Checkbox list */}
         <div
-          className="max-h-[280px] overflow-y-auto p-1"
+          className="max-h-[280px] overflow-y-auto p-fact"
           onWheel={(e) => {
             const el = e.currentTarget;
             const { scrollTop, scrollHeight, clientHeight } = el;
@@ -296,7 +296,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
           }}
         >
           {filtered.length === 0 ? (
-            <div className="px-3 py-empty text-sm text-gray-500 text-center">
+            <div className="px-inset-x py-empty text-sm text-gray-500 text-center">
               {search
                 ? t('sla.policyForm.multiSelect.noResults', { defaultValue: 'No results found' })
                 : t('sla.policyForm.multiSelect.noItems', { defaultValue: 'No items available' })}
@@ -306,7 +306,7 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
               <div
                 key={item.id}
                 id={`${id}-option-${item.id}`}
-                className={`flex items-center gap-toolbar px-3 py-1.5 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
+                className={`flex items-center gap-toolbar p-inset rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))] ${
                   selectedIds.includes(item.id) ? 'bg-gray-50 dark:bg-[rgb(var(--color-border-50))]' : ''
                 }`}
                 onClick={() => handleToggle(item.id)}

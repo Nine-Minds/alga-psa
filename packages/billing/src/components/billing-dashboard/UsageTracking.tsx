@@ -824,7 +824,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
               {showContractLineSelector && (
                 <div>
                   {eligibleContractLines.length > 1 && (
-                    <Alert variant="info" className="mb-2">
+                    <Alert variant="info" className="mb-head">
                       <Info className="h-4 w-4" />
                       <AlertDescription>
                         {t('usage.contractLineGuidance.multipleLines', { defaultValue: 'This service appears in multiple contract lines. Please select which contract line to bill against.' })}
@@ -832,7 +832,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                     </Alert>
                   )}
 
-                  <div className="flex items-center space-x-1">
+                  <div className="flex items-center space-x-toolbar">
                     <label className={`block text-sm font-medium ${eligibleContractLines.length > 1 ? 'text-blue-700' : 'text-[rgb(var(--color-text-700))]'}`}>
                       {t('usage.dialog.fields.contractLine', { defaultValue: 'Contract line' })} <span className="text-red-500">*</span>
                     </label>
@@ -874,7 +874,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   {eligibleContractLines.length > 1 && (
                     <div className="mt-help text-xs text-muted-foreground">
                       <span className="flex items-center">
-                        <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
+                        <AlertTriangle className="h-3 w-3 text-amber-500 mr-toolbar" />
                         {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
                       </span>
                     </div>

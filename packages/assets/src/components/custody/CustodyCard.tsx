@@ -211,11 +211,11 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
       )}
 
       {open || pastEpisodes.length > 0 ? (
-        <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
+        <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-line">
           <button
             id={`${id}-toggle-history`}
             type="button"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
             aria-expanded={showHistory}
             onClick={() => setShowHistory((v) => !v)}
           >
@@ -262,16 +262,16 @@ function CustodyEventList({ id, assetId, lang }: { id: string; assetId: string; 
     });
   }, [data, t]);
 
-  if (isLoading) return <div className="mt-2 h-8 animate-pulse rounded-md skeleton-fill" />;
+  if (isLoading) return <div className="mt-head h-control animate-pulse rounded-md skeleton-fill" />;
   if (rows.length === 0) {
     return (
-      <p id={id} className="mt-2 text-xs text-[rgb(var(--color-text-400))]">
+      <p id={id} className="mt-head text-xs text-[rgb(var(--color-text-400))]">
         {t('custody.card.noEvents', { defaultValue: 'No custody events recorded.' })}
       </p>
     );
   }
   return (
-    <ul id={id} className="mt-2 space-y-fact">
+    <ul id={id} className="mt-head space-y-fact">
       {rows.map(({ event, description, documentIds }) => (
         <li key={event.event_id} className="text-xs">
           <div className="font-medium text-[rgb(var(--color-text-800))]">{description?.title ?? event.event_type}</div>

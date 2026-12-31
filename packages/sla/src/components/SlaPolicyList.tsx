@@ -301,13 +301,13 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
               </Alert>
             )}
             {isLoadingUsage && (
-              <p className="mt-2 text-sm text-muted-foreground">{t('sla.policyList.delete.checkingUsage', { defaultValue: 'Checking usage...' })}</p>
+              <p className="mt-head text-sm text-muted-foreground">{t('sla.policyList.delete.checkingUsage', { defaultValue: 'Checking usage...' })}</p>
             )}
             {policyUsage && (policyUsage.boards.length > 0 || policyUsage.clients.length > 0 || policyUsage.ticketCount > 0) && (
               <Alert variant="warning" className="mt-block">
                 <AlertTitle>{t('sla.policyList.delete.inUseTitle', { defaultValue: 'This policy is currently in use' })}</AlertTitle>
                 <AlertDescription>
-                  <ul className="list-disc list-inside space-y-0.5 mt-1">
+                  <ul className="list-disc list-inside space-y-title mt-fact">
                     {policyUsage.boards.length > 0 && (
                       <li>
                         {t('sla.policyList.delete.usageBoards', {
@@ -338,7 +338,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
                       </li>
                     )}
                   </ul>
-                  <p className="mt-1.5">
+                  <p className="mt-fact">
                     {t('sla.policyList.delete.unlinkNote', { defaultValue: 'These references will be unlinked. Existing SLA tracking data on tickets will be preserved.' })}
                   </p>
                 </AlertDescription>

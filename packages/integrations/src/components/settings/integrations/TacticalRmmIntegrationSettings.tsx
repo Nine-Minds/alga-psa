@@ -639,7 +639,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             label={t('integrations.rmm.tactical.auth.apiKey', { defaultValue: 'API key' })}
             htmlFor="tacticalrmm-api-key"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="tacticalrmm-api-key"
                 type={showApiKey ? 'text' : 'password'}
@@ -682,7 +682,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
               label={t('integrations.rmm.tactical.auth.password', { defaultValue: 'Password' })}
               htmlFor="tacticalrmm-password"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="tacticalrmm-password"
                   type={showPassword ? 'text' : 'password'}
@@ -776,7 +776,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
         )}
 
         {loading && (
-          <div className="text-sm text-muted-foreground flex items-center gap-2">
+          <div className="text-sm text-muted-foreground flex items-center gap-toolbar">
             <RefreshCw className="h-4 w-4 animate-spin" />
             {t('integrations.rmm.tactical.loadingSettings', { defaultValue: 'Loading Tactical RMM settings...' })}
           </div>
@@ -930,7 +930,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
               label={t('integrations.rmm.tactical.webhook.url', { defaultValue: 'Webhook URL' })}
               htmlFor="tacticalrmm-webhook-url"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input id="tacticalrmm-webhook-url" value={webhookInfo.url} readOnly />
                 <Button
                   id="tacticalrmm-copy-webhook-url"
@@ -957,7 +957,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
               label={t('integrations.rmm.tactical.webhook.secret', { defaultValue: 'Header secret' })}
               htmlFor="tacticalrmm-webhook-secret"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Input
                   id="tacticalrmm-webhook-secret"
                   type={showWebhookSecret ? 'text' : 'password'}

@@ -215,7 +215,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
       render: (_value, row) => (
         <button
           type="button"
-          className="flex items-center gap-1 text-left font-medium hover:underline"
+          className="flex items-center gap-toolbar text-left font-medium hover:underline"
           onClick={() => void openDrillDown(row.billingProfileId)}
         >
           {expandedProfileId === row.billingProfileId ? (
@@ -493,7 +493,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           ) : (
             <ul className="divide-y divide-gray-100 text-sm">
               {charges.map((charge) => (
-                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-2">
+                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-list-row">
                   <div className="min-w-0">
                     <div className="truncate">{charge.description ?? charge.serviceName}</div>
                     <div className="text-xs text-gray-500">

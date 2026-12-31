@@ -262,7 +262,7 @@ const FieldEditor: React.FC<{
           <span>{t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}</span>
           <select
             aria-label={t('aiSchemaSection.answerType', { defaultValue: 'Answer type' })}
-            className="h-control rounded-md border border-gray-300 bg-white px-3 text-sm"
+            className="h-control rounded-md border border-gray-300 bg-white px-control-x text-sm"
             disabled={disabled}
             value={field.type}
             onChange={(event) => {
@@ -286,7 +286,7 @@ const FieldEditor: React.FC<{
             <span>{t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}</span>
             <select
               aria-label={t('aiSchemaSection.arrayItems', { defaultValue: 'Array items' })}
-              className="h-control rounded-md border border-gray-300 bg-white px-3 text-sm"
+              className="h-control rounded-md border border-gray-300 bg-white px-control-x text-sm"
               disabled={disabled}
               value={field.arrayItemType ?? 'string'}
               onChange={(event) => {
@@ -589,7 +589,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
 
       {validationErrors.length > 0 && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 p-tile text-xs text-destructive">
-          <div className="mb-label flex items-center gap-1 font-semibold">
+          <div className="mb-label flex items-center gap-toolbar font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t('aiSchemaSection.validationHeading', { defaultValue: 'Schema validation' })}
           </div>

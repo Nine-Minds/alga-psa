@@ -216,14 +216,14 @@ const TaskComment: React.FC<TaskCommentProps> = ({
     <div
       id={searchAnchorId}
       data-automation-id={commentId}
-      className={`group/comment rounded-lg p-2 mb-2 card-elevated border bg-[rgb(var(--color-card))] ${
+      className={`group/comment rounded-lg p-inset mb-head card-elevated border bg-[rgb(var(--color-card))] ${
         isSearchHighlighted
           ? 'search-highlight border-yellow-400 bg-yellow-50'
           : 'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
       }`}
     >
       <div className="flex items-start mb-fact">
-        <div className="mr-2">
+        <div className="mr-toolbar">
           {comment.userId ? <UserAvatar
             {...withDataAutomationId({ id: `${commentId}-avatar` })}
             userId={comment.userId}
@@ -324,7 +324,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                 searchMentions={searchUsersForMentions}
                 uploadFile={uploadSession.uploadFile}
               />
-              <div className="flex justify-end space-x-toolbar mt-1">
+              <div className="flex justify-end space-x-toolbar mt-fact">
                 <Button
                   id={`${commentId}-cancel-btn`}
                   variant="outline"
@@ -345,7 +345,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
           ) : (
             <div
               {...withDataAutomationId({ id: `${commentId}-content` })}
-              className="prose max-w-none mt-1"
+              className="prose max-w-none mt-fact"
             >
               <RichTextViewer
                 key={`${comment.taskCommentId}-${comment.updatedAt || comment.createdAt}`}

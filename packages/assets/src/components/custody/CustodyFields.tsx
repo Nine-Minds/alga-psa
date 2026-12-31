@@ -241,7 +241,7 @@ export function CustodyAccessoriesEditor({
   return (
     <div>
       <Label>{t('custody.fields.accessories', { defaultValue: 'Accessories received' })}</Label>
-      <div className="space-y-2">
+      <div className="space-y-head">
         {value.map((row, index) => (
           <div key={index} className="flex items-center gap-toolbar">
             <Input

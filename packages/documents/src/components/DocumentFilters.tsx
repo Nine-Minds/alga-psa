@@ -170,7 +170,7 @@ export default function DocumentFilters({
         
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-label">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-toolbar">
               <Eye className="w-3.5 h-3.5" />
               {t('documents.filters.clientVisibilityLabel', 'Client visibility')}
             </span>
@@ -252,7 +252,7 @@ export default function DocumentFilters({
                   sortOrder: newOrder
                 });
               }}
-              className="p-2 border border-gray-300 rounded-md hover:bg-gray-50"
+              className="p-inset border border-gray-300 rounded-md hover:bg-gray-50"
               title={sortTooltip(filters.sortBy, filters.sortOrder)}
             >
               {filters.sortOrder === 'asc' ? (

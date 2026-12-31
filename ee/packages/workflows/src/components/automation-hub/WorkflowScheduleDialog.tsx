@@ -814,7 +814,7 @@ export default function WorkflowScheduleDialog({
     if (type === 'array') {
       const items = Array.isArray(value) ? value : [];
       return (
-        <div className="space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
+        <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
           <div className="flex items-center justify-between">
             <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
               {label}{isRequired ? <span className="text-destructive"> *</span> : null}
@@ -836,7 +836,7 @@ export default function WorkflowScheduleDialog({
             </div>
           )}
           {items.map((item, index) => (
-            <div key={`${fieldPath}[${index}]`} className="rounded border border-[rgb(var(--color-border-100))] p-2">
+            <div key={`${fieldPath}[${index}]`} className="rounded border border-[rgb(var(--color-border-100))] p-inset">
               <div className="mb-head flex justify-end">
                 <Button
                   id={`schedule-form-array-remove-${fieldPath || 'root'}-${index}`}
@@ -956,7 +956,7 @@ export default function WorkflowScheduleDialog({
       };
 
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {fieldLabel}
           {dateFormat === 'date-time' ? (
             <DateTimePicker
@@ -983,7 +983,7 @@ export default function WorkflowScheduleDialog({
     }
 
     return (
-      <div className="space-y-1">
+      <div className="space-y-fact">
         {fieldLabel}
         {isNumeric ? (
           <NumericInput
@@ -1188,7 +1188,7 @@ export default function WorkflowScheduleDialog({
                 <label className="text-sm font-medium text-[rgb(var(--color-text-800))]">
                   {t('schedules.dialog.fields.enabled', { defaultValue: 'Enabled' })}
                 </label>
-                <div className="flex h-control items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] px-3">
+                <div className="flex h-control items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-200))] px-inset-x">
                   <Switch checked={enabled} onCheckedChange={setEnabled} />
                   <span className="text-sm text-[rgb(var(--color-text-600))]">
                     {enabled
@@ -1321,7 +1321,7 @@ export default function WorkflowScheduleDialog({
                 {dayTypeFilter !== 'any' ? (
                   <div className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
                     <div className="flex items-start gap-toolbar text-xs text-[rgb(var(--color-text-600))]">
-                      <Info className="mt-0.5 h-4 w-4 text-[rgb(var(--color-primary-500))]" />
+                      <Info className="mt-title h-4 w-4 text-[rgb(var(--color-primary-500))]" />
                       <span>
                         {t('schedules.dialog.calendarSource.holidaysNote', {
                           defaultValue: 'Holidays are always treated as non-business days.',
@@ -1451,7 +1451,7 @@ export default function WorkflowScheduleDialog({
                                 type="button"
                                 id={`schedule-dialog-recurring-weekday-${weekday.value}`}
                                 aria-pressed={isSelected}
-                                className={`rounded-md border px-3 py-1.5 text-sm ${isSelected
+                                className={`rounded-md border px-inset-x py-list-row text-sm ${isSelected
                                   ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-700))]'
                                   : 'border-[rgb(var(--color-border-200))] bg-white text-[rgb(var(--color-text-700))]'}`}
                                 onClick={() => {
@@ -1474,7 +1474,7 @@ export default function WorkflowScheduleDialog({
                     {recurringValidationMessage ? (
                       <div className="text-xs text-destructive">{recurringValidationMessage}</div>
                     ) : recurringSummary ? (
-                      <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-white px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
+                      <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-white p-inset text-sm text-[rgb(var(--color-text-700))]">
                         <div>{recurringSummary}</div>
                         <div className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
                           {t('schedules.dialog.recurring.cronPreview', {
@@ -1571,7 +1571,7 @@ export default function WorkflowScheduleDialog({
               ) : (
                 <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-white p-tile">
                   <div className="flex items-start gap-block">
-                    <div className="mt-0.5 rounded-full bg-[rgb(var(--color-background-100))] p-1.5 text-[rgb(var(--color-text-500))]">
+                    <div className="mt-title rounded-full bg-[rgb(var(--color-background-100))] p-fact text-[rgb(var(--color-text-500))]">
                       <Info className="h-4 w-4" />
                     </div>
                     <div className="space-y-fact">

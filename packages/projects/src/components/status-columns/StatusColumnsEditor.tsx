@@ -158,12 +158,12 @@ export function StatusColumnsEditor({
               </div>
 
               {/* Arrow buttons stay as the keyboard / assistive-tech path for reordering. */}
-              <div className="flex shrink-0 flex-col gap-0.5">
+              <div className="flex shrink-0 flex-col gap-title">
                 <button
                   type="button"
                   onClick={() => void handleArrowMove(index, index - 1)}
                   disabled={index === 0 || !editable}
-                  className="rounded p-0.5 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  className="rounded p-title hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
                   title={t('settings.statuses.move_up', 'Move up')}
                   aria-label={t('settings.statuses.move_up', 'Move up')}
                   id={`${idPrefix}-move-up-${item.id}`}
@@ -174,7 +174,7 @@ export function StatusColumnsEditor({
                   type="button"
                   onClick={() => void handleArrowMove(index, index + 1)}
                   disabled={index === items.length - 1 || !editable}
-                  className="rounded p-0.5 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
+                  className="rounded p-title hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-[rgb(var(--color-border-100))]"
                   title={t('settings.statuses.move_down', 'Move down')}
                   aria-label={t('settings.statuses.move_down', 'Move down')}
                   id={`${idPrefix}-move-down-${item.id}`}
@@ -204,7 +204,7 @@ export function StatusColumnsEditor({
                 <button
                   type="button"
                   onClick={() => onRequestDelete?.(item, index)}
-                  className="shrink-0 rounded p-1 text-destructive hover:bg-destructive/15"
+                  className="shrink-0 rounded p-fact text-destructive hover:bg-destructive/15"
                   title={t('settings.statuses.remove', 'Remove status')}
                   aria-label={t('settings.statuses.remove', 'Remove status')}
                   id={`${idPrefix}-delete-${item.id}`}

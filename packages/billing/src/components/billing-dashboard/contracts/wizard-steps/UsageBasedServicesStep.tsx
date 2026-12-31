@@ -331,7 +331,7 @@ export function UsageBasedServicesStep({ data, updateData }: UsageBasedServicesS
             <h4 className="text-sm font-semibold mb-head">
               {t('wizardUsage.summary.title', { defaultValue: 'Usage-based summary' })}
             </h4>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <p>
                 <strong>{t('wizardUsage.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.usage_services?.length ?? 0}

@@ -530,7 +530,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
             <div>
               <div className="text-center p-empty border-2 border-dashed border-gray-300 rounded-lg">
                 <Upload className="mx-auto h-12 w-12 text-gray-400" />
-                <p className="mt-2 text-sm text-gray-600">{t('contactsImportDialog.upload.help', { defaultValue: 'Upload a CSV file with contact data' })}</p>
+                <p className="mt-head text-sm text-gray-600">{t('contactsImportDialog.upload.help', { defaultValue: 'Upload a CSV file with contact data' })}</p>
                 <p className="mt-fact text-xs text-gray-500">
                   <strong>{t('contactsImportDialog.upload.requiredLabel', { defaultValue: 'Required:' })}</strong> full_name, email<br />
                   <strong>{t('contactsImportDialog.upload.emailFieldsLabel', { defaultValue: 'Email fields:' })}</strong>{' '}
@@ -602,7 +602,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                 hasUsableRows={contents.rows.length > 0}
                 textOf={csv.unevenRowText}
               />
-              <div className="max-h-[60vh] overflow-y-auto pr-2">
+              <div className="max-h-[60vh] overflow-y-auto pr-toolbar">
                 <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700">
                   <span className="w-1/3">{t('contactsImportDialog.mapping.contactFieldHeader', { defaultValue: 'Contact field' })}</span>
                   <span className="w-2/3">{t('contactsImportDialog.mapping.csvColumnHeader', { defaultValue: 'Select CSV column' })}</span>
@@ -680,8 +680,8 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
               <Alert variant="info" className="mb-block">
                 <AlertDescription>
                   <strong>{t('contactsImportDialog.preview.totalRecords', { defaultValue: 'Total records:' })}</strong> {validationResults.length} |
-                  <strong className="ml-2">{t('contactsImportDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
-                  <strong className="ml-2">{t('contactsImportDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
+                  <strong className="ml-toolbar">{t('contactsImportDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validationResults.filter(r => r.isValid).length} |
+                  <strong className="ml-toolbar">{t('contactsImportDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {validationResults.filter(r => !r.isValid).length}
                 </AlertDescription>
               </Alert>
               <ImportOptions
@@ -766,7 +766,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                         }
 
                         return (
-                          <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
+                          <div className="whitespace-normal break-words text-sm space-y-fact min-w-0">
                             {errors.length > 0 && (
                               <div className="text-red-600">
                                 {errors.map((error: string, i: number) => (

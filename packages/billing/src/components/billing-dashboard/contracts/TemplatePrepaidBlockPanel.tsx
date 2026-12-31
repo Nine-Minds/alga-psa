@@ -242,7 +242,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
               <dt className="text-muted-foreground">{isCadenceBlock(config)
                 ? t('prepaidBlock.fields.issueMode', { defaultValue: 'Issue blocks' })
                 : t('prepaidBlock.summary.triggers', { defaultValue: 'Next block is invoiced when' })}</dt>
-              <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-1 pt-1">
+              <dd id={`${idPrefix}-config-triggers`} className="flex flex-wrap gap-toolbar pt-fact">
                 {isCadenceBlock(config) && <Badge variant="default-muted">{t('prepaidBlock.fields.issueModeCadence', { defaultValue: 'Every billing period' })}</Badge>}
               {config.trigger_on_exhaustion && <Badge variant="default-muted">{t('prepaidBlock.summary.onExhaustion', { defaultValue: 'The block runs out' })}</Badge>}
                 {config.trigger_threshold_percent != null && (

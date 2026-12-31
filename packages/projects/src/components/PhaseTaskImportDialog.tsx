@@ -873,7 +873,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
         {!run.shown && step === 'upload' && (
           <div className="text-center p-empty border-2 border-dashed border-[rgb(var(--color-border-300))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-[rgb(var(--color-text-400))]" />
-            <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{importT('uploadIntro', 'Upload a CSV file with phase and task data')}</p>
+            <p className="mt-head text-sm text-[rgb(var(--color-text-600))]">{importT('uploadIntro', 'Upload a CSV file with phase and task data')}</p>
             <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
               <strong>{importT('requiredFields', 'Required:')}</strong> {importT('requiredFieldsList', 'task_name')}<br />
               <strong>{importT('optionalFields', 'Optional:')}</strong> {importT('optionalFieldsList', 'phase_name, task_description, assigned_to, estimated_hours, start_date, due_date, priority, service, task_type, status, tags')}<br />
@@ -933,7 +933,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
               hasUsableRows={contents.rows.length > 0}
               textOf={csv.unevenRowText}
             />
-            <div className="max-h-[60vh] overflow-y-auto pr-2">
+            <div className="max-h-[60vh] overflow-y-auto pr-toolbar">
               <div className="mb-head flex items-center gap-block text-sm font-semibold text-[rgb(var(--color-text-700))]">
                 <span className="w-1/3">{importT('fieldColumn', 'Field')}</span>
                 <span className="w-2/3">{importT('selectCsvColumn', 'Select CSV column')}</span>
@@ -1016,10 +1016,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
             <Alert variant="info" className="mb-block">
               <AlertDescription>
                 <strong>{importT('totalRows', 'Total rows:')}</strong> {validationResults.length} |
-                <strong className="ml-2">{importT('validRows', 'Valid:')}</strong> {validCount} |
-                <strong className="ml-2">{importT('invalidRows', 'Invalid:')}</strong> {invalidCount} |
-                <strong className="ml-2">{importT('phasesCount', 'Phases:')}</strong> {groupedPhases.length} |
-                <strong className="ml-2">{importT('tasksCount', 'Tasks:')}</strong> {totalTasks}
+                <strong className="ml-toolbar">{importT('validRows', 'Valid:')}</strong> {validCount} |
+                <strong className="ml-toolbar">{importT('invalidRows', 'Invalid:')}</strong> {invalidCount} |
+                <strong className="ml-toolbar">{importT('phasesCount', 'Phases:')}</strong> {groupedPhases.length} |
+                <strong className="ml-toolbar">{importT('tasksCount', 'Tasks:')}</strong> {totalTasks}
               </AlertDescription>
             </Alert>
 
@@ -1113,7 +1113,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     <button
                       type="button"
                       onClick={() => togglePhaseExpanded(phase.phase_name)}
-                      className="w-full flex items-center gap-toolbar px-3 py-2 hover:bg-[rgb(var(--color-border-50))] text-left"
+                      className="w-full flex items-center gap-toolbar px-inset-x py-list-row hover:bg-[rgb(var(--color-border-50))] text-left"
                     >
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
@@ -1124,9 +1124,9 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       <span className="text-sm text-[rgb(var(--color-text-500))]">{importT('phaseTaskCount', '({{count}} tasks)', { count: phase.tasks.length })}</span>
                     </button>
                     {isExpanded && (
-                      <div className="pl-9 pb-2">
+                      <div className="px-inset-x pb-head">
                         {phase.tasks.slice(0, MAX_LISTED_TASKS_PER_PHASE).map((task, index) => (
-                          <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-toolbar py-1 text-sm">
+                          <div key={`${phase.phase_name}-${index}`} className="flex items-center gap-toolbar py-fact pl-indent text-sm">
                             <span className="text-[rgb(var(--color-text-400))]">•</span>
                             <span>{task.task_name}</span>
                             {task.estimated_hours ? (
@@ -1136,7 +1136,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                           </div>
                         ))}
                         {unlisted > 0 && (
-                          <div className="py-1 text-sm text-[rgb(var(--color-text-500))]">{importT('andMore', ' and {{count}} more...', { count: unlisted })}</div>
+                          <div className="py-fact pl-indent text-sm text-[rgb(var(--color-text-500))]">{importT('andMore', ' and {{count}} more...', { count: unlisted })}</div>
                         )}
                       </div>
                     )}
@@ -1276,7 +1276,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       }
 
                       return (
-                        <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
+                        <div className="whitespace-normal break-words text-sm space-y-fact min-w-0">
                           {recordErrors.length > 0 && (
                             <div className="text-destructive">
                               {recordErrors.map((error: string, i: number) => (
@@ -1373,13 +1373,13 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     <div className="flex items-start justify-between mb-head">
                       <div>
                         <span className="font-medium text-[rgb(var(--color-text-900))]">&quot;{agentInfo.agentName}&quot;</span>
-                        <span className="ml-2 text-sm text-[rgb(var(--color-text-500))]">
+                        <span className="ml-toolbar text-sm text-[rgb(var(--color-text-500))]">
                           {importT('taskCountLabel', '({{count}} tasks)', {
                             count: agentInfo.taskCount,
                           })}
                         </span>
                         {agentInfo.isPrimaryAgent && (
-                          <Badge className="chip-primary ml-2 border-transparent">
+                          <Badge className="chip-primary ml-toolbar border-transparent">
                             {importT('primaryAgent', 'Primary agent')}
                           </Badge>
                         )}
@@ -1390,7 +1390,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="space-y-field">
                       <div>
                         <label className="flex items-center gap-toolbar cursor-pointer">
                           <Radio
@@ -1404,7 +1404,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                           </span>
                         </label>
                         {resolution?.action === 'skip' && (
-                          <p className="ml-6 text-xs text-[rgb(var(--color-text-500))] mt-help">
+                          <p className="ml-indent text-xs text-[rgb(var(--color-text-500))] mt-help">
                             {agentInfo.isPrimaryAgent
                               ? importT('skipPrimaryAgentHelp', 'Tasks where this is the primary agent will be imported without an assignee.')
                               : importT('skipAdditionalAgentHelp', 'This additional agent will not be added to the affected tasks.')}
@@ -1488,10 +1488,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     <div className="flex items-start justify-between mb-head">
                       <div>
                         <span className="font-medium text-[rgb(var(--color-text-900))]">&quot;{statusInfo.statusName}&quot;</span>
-                        <Badge variant="default-muted" size="sm" className="ml-2">
+                        <Badge variant="default-muted" size="sm" className="ml-toolbar">
                           {importT('inPhaseBadge', 'in {{phase}}', { phase: statusInfo.phaseName })}
                         </Badge>
-                        <span className="ml-2 text-sm text-[rgb(var(--color-text-500))]">
+                        <span className="ml-toolbar text-sm text-[rgb(var(--color-text-500))]">
                           {importT('taskCountLabel', '({{count}} tasks)', {
                             count: statusInfo.taskCount,
                           })}
@@ -1585,7 +1585,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   id="phase-task-import-repeat-confirm"
                   checked={repeatConfirmed}
                   onChange={(e) => setRepeatConfirmed(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-title"
                 />
                 <div>
                   <span className="font-medium">
@@ -1607,7 +1607,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   id="phase-task-import-large-confirm"
                   checked={importConfirmed}
                   onChange={(e) => setImportConfirmed(e.target.checked)}
-                  className="mt-0.5"
+                  className="mt-title"
                 />
                 <div>
                   <span className="font-medium">

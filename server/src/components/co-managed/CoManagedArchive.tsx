@@ -150,7 +150,7 @@ export default function CoManagedArchive() {
   const header = showingRecord && !open
     ? <div className="flex items-start gap-toolbar">
         {back}
-        <div aria-hidden className="space-y-2"><div className="h-8 w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
+        <div aria-hidden className="space-y-head"><div className="h-control w-64 animate-pulse rounded bg-[rgb(var(--color-border-200))]" />
           <div className="h-4 w-80 animate-pulse rounded bg-[rgb(var(--color-border-100))]" /></div>
       </div>
     : <ListPageHeading
@@ -229,9 +229,9 @@ export default function CoManagedArchive() {
           <a className="text-[rgb(var(--color-primary-500))] underline" href={`/api/co-management/archive-files/${file.archiveFileId}`}>
             {file.fileName ?? t('archive.fileUnnamed', { defaultValue: 'Download file' })}</a></p>)}
       </CardContent></Card>}
-      {notRetained.length > 0 && <div id="co-managed-archive-not-retained" className="space-y-1 rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile">
+      {notRetained.length > 0 && <div id="co-managed-archive-not-retained" className="space-y-fact rounded-lg border border-dashed border-[rgb(var(--color-border-300))] p-tile">
         <h2 className="text-sm font-medium text-[rgb(var(--color-text-700))]">{t('archive.notRetainedHeading', { defaultValue: 'Not included in this archive' })}</h2>
-        <ul className="list-disc space-y-0.5 pl-5 text-sm text-[rgb(var(--color-text-600))]">{notRetained.map(item => <li key={item.key}>{item.text}</li>)}</ul>
+        <ul className="list-disc space-y-title pl-indent text-sm text-[rgb(var(--color-text-600))]">{notRetained.map(item => <li key={item.key}>{item.text}</li>)}</ul>
       </div>}
     </>}
   </div>;

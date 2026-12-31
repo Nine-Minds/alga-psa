@@ -889,7 +889,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             id="ticket-import-repeat-confirm"
             checked={repeatConfirmed}
             onChange={(e) => setRepeatConfirmed(e.target.checked)}
-            className="mt-0.5"
+            className="mt-title"
           />
           <div>
             <span className="font-medium">
@@ -1018,7 +1018,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
         {!run.shown && step === 'upload' && (
           <div className="text-center p-empty border-2 border-dashed border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-gray-400 dark:text-[rgb(var(--color-text-500))]" />
-            <p className="mt-2 text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
+            <p className="mt-head text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {t('importDialog.upload.prompt', { defaultValue: 'Upload a CSV file with ticket data' })}
             </p>
             <p className="mt-fact text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
@@ -1109,7 +1109,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               hasUsableRows={contents.rows.length > 0}
               textOf={csv.unevenRowText}
             />
-            <div className="max-h-[60vh] overflow-y-auto pr-2">
+            <div className="max-h-[60vh] overflow-y-auto pr-toolbar">
               <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700 dark:text-[rgb(var(--color-text-200))]">
                 <span className="w-1/3">{t('importDialog.mapping.fieldColumn', { defaultValue: 'Field' })}</span>
                 <span className="w-2/3">{t('importDialog.mapping.csvColumn', { defaultValue: 'Select CSV column' })}</span>
@@ -1128,7 +1128,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
 
                   const isUnmapped = csvHeader === 'unassigned';
                   return (
-                    <div key={fieldKey} className={`flex items-center gap-block px-3 py-1.5 rounded-md ${isUnmapped && required ? 'bg-destructive/5 ring-1 ring-destructive/20' : ''}`}>
+                    <div key={fieldKey} className={`flex items-center gap-block p-inset rounded-md ${isUnmapped && required ? 'bg-destructive/5 ring-1 ring-destructive/20' : ''}`}>
                       <span className={`w-1/3 text-sm font-medium flex items-center gap-toolbar ${isUnmapped && required ? 'text-destructive' : 'text-gray-900 dark:text-[rgb(var(--color-text-100))]'}`}>
                         {isUnmapped && required && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
                         {!isUnmapped && <Check className="h-3.5 w-3.5 text-[rgb(var(--badge-success-text))] shrink-0" />}
@@ -1193,8 +1193,8 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             <Alert variant="info" className="mb-block">
               <AlertDescription>
                 <strong>{t('importDialog.preview.totalRows', { defaultValue: 'Total rows:' })}</strong> {validationResults.length} |
-                <strong className="ml-2">{t('importDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validCount} |
-                <strong className="ml-2">{t('importDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {invalidCount}
+                <strong className="ml-toolbar">{t('importDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validCount} |
+                <strong className="ml-toolbar">{t('importDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {invalidCount}
               </AlertDescription>
             </Alert>
 
@@ -1277,7 +1277,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         return <span className="text-gray-400">-</span>;
                       }
                       return (
-                        <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
+                        <div className="whitespace-normal break-words text-sm space-y-fact min-w-0">
                           {recordErrors.length > 0 && (
                             <div className="text-destructive">
                               {recordErrors.map((error: string, i: number) => (
@@ -1339,7 +1339,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       id="ticket-import-large-confirm"
                       checked={importConfirmed}
                       onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-0.5"
+                      className="mt-title"
                     />
                     <div>
                       <span className="font-medium">
@@ -1371,7 +1371,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               {' '}{t('importDialog.resolve.chooseHandling', { defaultValue: 'Choose how to handle each one below.' })}
             </p>
 
-            <div className="space-y-block max-h-[60vh] overflow-y-auto pr-2">
+            <div className="space-y-block max-h-[60vh] overflow-y-auto pr-toolbar">
               {/* --- Clients Section --- */}
               {unmatchedClients.length > 0 && (
                 <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
@@ -1404,12 +1404,12 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'create' && (
-                              <div className="ml-1 w-fit">
+                              <div className="ml-toolbar w-fit">
                                 <CustomSelect options={[{ value: 'company', label: t('importDialog.resolve.clientTypeCompany', { defaultValue: 'Company' }) }, { value: 'individual', label: t('importDialog.resolve.clientTypeIndividual', { defaultValue: 'Individual' }) }]} value={res.clientType || 'company'} onValueChange={(v) => handleClientResolutionChange(info.name, 'create', undefined, v as 'company' | 'individual')} placeholder={t('importDialog.resolve.clientTypePlaceholder', { defaultValue: 'Client type' })} />
                               </div>
                             )}
                             {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit">
+                              <div className="ml-toolbar w-fit">
                                 <ClientPicker id={`client-res-${info.name}`} searchClients={searchClientsForPicker} onSelect={(id) => handleClientResolutionChange(info.name, 'map_to_existing', id || undefined)} selectedClientId={res.mappedClientId || null} filterState="active" onFilterStateChange={() => {}} clientTypeFilter="all" onClientTypeFilterChange={() => {}} placeholder={t('importDialog.resolve.selectClient', { defaultValue: 'Select client...' })} fitContent />
                               </div>
                             )}
@@ -1454,7 +1454,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
+                              <div className="ml-toolbar w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
                             )}
                           </div>
                         );
@@ -1495,7 +1495,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit"><CustomSelect options={boardStatuses.map(s => ({ value: s.status_id, label: s.name + (s.is_closed ? ' (closed)' : '') }))} value={res.mappedStatusId || ''} onValueChange={(v) => handleStatusResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectStatus', { defaultValue: 'Select status...' })} /></div>
+                              <div className="ml-toolbar w-fit"><CustomSelect options={boardStatuses.map(s => ({ value: s.status_id, label: s.name + (s.is_closed ? ' (closed)' : '') }))} value={res.mappedStatusId || ''} onValueChange={(v) => handleStatusResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectStatus', { defaultValue: 'Select status...' })} /></div>
                             )}
                           </div>
                         );
@@ -1511,7 +1511,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                   <button type="button" onClick={() => toggleSection('categories')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
                     <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
                       {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
-                      {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-2">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
+                      {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-toolbar">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
                     </span>
                     <span className="flex items-center gap-toolbar">
                       {!isItilCategoryBoard && !canCreate?.ticketSettings && createNotPermittedBadge}
@@ -1539,7 +1539,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit"><CustomSelect options={boardCategories.filter(c => !c.parent_category).map(c => ({ value: c.category_id, label: c.category_name }))} value={res.mappedCategoryId || ''} onValueChange={(v) => handleCategoryResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectCategory', { defaultValue: 'Select category...' })} /></div>
+                              <div className="ml-toolbar w-fit"><CustomSelect options={boardCategories.filter(c => !c.parent_category).map(c => ({ value: c.category_id, label: c.category_name }))} value={res.mappedCategoryId || ''} onValueChange={(v) => handleCategoryResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectCategory', { defaultValue: 'Select category...' })} /></div>
                             )}
                           </div>
                         );
@@ -1576,7 +1576,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit">
+                              <div className="ml-toolbar w-fit">
                                 <UserPicker value={res.mappedUserId || ''} onValueChange={(v) => handleAgentResolutionChange(info.name, 'map_to_existing', v)} users={initialUsers || (referenceData?.users || []).map(u => ({ ...u, is_inactive: u.is_inactive ?? false })) as IUser[]} size="sm" getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction} />
                               </div>
                             )}
@@ -1615,7 +1615,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect options={referenceData.teams.map(t => ({ value: t.team_id, label: t.team_name }))} value={res.mappedTeamId || ''} onValueChange={(v) => handleTeamResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectTeam', { defaultValue: 'Select team...' })} /></div>
+                              <div className="ml-toolbar w-fit"><CustomSelect options={referenceData.teams.map(t => ({ value: t.team_id, label: t.team_name }))} value={res.mappedTeamId || ''} onValueChange={(v) => handleTeamResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectTeam', { defaultValue: 'Select team...' })} /></div>
                             )}
                           </div>
                         );
@@ -1654,7 +1654,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               <span className="font-medium text-sm">&quot;{info.name}&quot;</span>
                               <span className="text-xs text-gray-500"> {t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span>
                               {clientLabel && (
-                                <span className="text-xs text-[rgb(var(--color-text-500))] ml-1">
+                                <span className="text-xs text-[rgb(var(--color-text-500))] ml-toolbar">
                                   {t('importDialog.resolve.onClient', { defaultValue: '— on {{client}}', client: clientLabel })}
                                 </span>
                               )}
@@ -1672,7 +1672,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                               ]}
                             />
                             {res.action === 'map_to_existing' && referenceData && canMapToExisting && (
-                              <div className="ml-1 w-fit">
+                              <div className="ml-toolbar w-fit">
                                 <CustomSelect
                                   options={filteredContacts.map(c => {
                                     const cClient = c.client_id ? clientNameMap.get(c.client_id) : null;
@@ -1707,7 +1707,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                   </button>
                   {expandedSections.has('dates') && (
                     <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] pt-2">
+                      <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] pt-head">
                         {t('importDialog.resolve.dates.help', { defaultValue: "Some dates in your CSV couldn't be automatically read. Tell us how to interpret them." })}
                       </p>
                       {unparsableDateGroups.map(group => {
@@ -1716,11 +1716,11 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                           <div key={group.patternKey} className="pt-field space-y-head border-t dark:border-[rgb(var(--color-border-200))] first:border-t-0">
                             <div className="text-sm">
                               <span className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.resolve.dates.lookLike', { defaultValue: 'Your dates look like:' })}</span>
-                              <span className="ml-2 font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+                              <span className="ml-toolbar font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
                                 {group.sampleValues.slice(0, 3).join(', ')}
                               </span>
                               {group.sampleValues.length > 3 && <span className="text-gray-400"> ...</span>}
-                              <span className="text-xs text-gray-500 ml-2">{t('importDialog.resolve.dates.totalCount', { defaultValue: '({{count}} total)', count: group.totalCount })}</span>
+                              <span className="text-xs text-gray-500 ml-toolbar">{t('importDialog.resolve.dates.totalCount', { defaultValue: '({{count}} total)', count: group.totalCount })}</span>
                             </div>
                             <div className="flex items-center gap-toolbar">
                               <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] shrink-0">{t('importDialog.resolve.dates.thisMeans', { defaultValue: 'This means:' })}</span>
@@ -1764,7 +1764,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   <label className="flex items-start gap-toolbar cursor-pointer">
-                    <Checkbox id="ticket-import-large-confirm" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-0.5" />
+                    <Checkbox id="ticket-import-large-confirm" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-title" />
                     <div>
                       <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
                       <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>

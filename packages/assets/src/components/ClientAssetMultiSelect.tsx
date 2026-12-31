@@ -111,7 +111,7 @@ export function ClientAssetMultiSelect({ clientId, value, onChange, id = 'client
             return (
               <li
                 key={assetId}
-                className="flex items-center gap-1 rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] py-0.5 pl-2 pr-1 text-sm"
+                className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] py-title pl-toolbar pr-fact text-sm"
               >
                 <span>{asset ? asset.name : t('clientAssetMultiSelect.loading', { defaultValue: 'Loading...' })}</span>
                 {asset?.detail && <span className="text-xs text-[rgb(var(--color-text-500))]">{asset.detail}</span>}

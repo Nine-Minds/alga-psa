@@ -162,7 +162,7 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
                 id={`${id}-flag-${flag.kind}-${index}`}
                 type="button"
                 onClick={() => onFlagClick(flag)}
-                className="w-full flex items-center gap-toolbar rounded-lg px-2 py-1.5 text-left text-sm text-[rgb(var(--color-text-800))] hover:bg-[rgb(var(--color-card)/0.8)] transition-colors"
+                className="w-full flex items-center gap-toolbar rounded-lg px-inset-x py-list-row text-left text-sm text-[rgb(var(--color-text-800))] hover:bg-[rgb(var(--color-card)/0.8)] transition-colors"
               >
                 <span className={`w-2 h-2 rounded-full shrink-0 ${severityDot[flag.severity]}`} aria-hidden="true" />
                 {FlagIcon ? <FlagIcon className="w-3.5 h-3.5 shrink-0 text-[rgb(var(--color-text-500))]" aria-hidden="true" /> : null}

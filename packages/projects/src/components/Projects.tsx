@@ -710,7 +710,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
       keep: 2,
       kind: 'status',
       render: (_: string | null, record: IProject) => (
-        <div className="truncate px-2.5 py-0.5 text-sm text-gray-800">
+        <div className="truncate px-inset-x py-title text-sm text-gray-800">
           {record.status_name || projectListT('statusUnknown', 'Unknown')}
         </div>
       ),
@@ -784,7 +784,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
                 handleEditProject(record);
               }}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common:actions.edit', 'Edit')}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -794,7 +794,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
                 handleDelete(record);
               }}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('common:actions.delete', 'Delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -630,7 +630,7 @@ export function ContractDialog({
                       typeFilterId="contract-line-preset-type-filter"
                       resetFiltersId="clear-preset-filters-button"
                       filtersClassName="flex flex-wrap items-center gap-toolbar mb-head"
-                      listClassName="max-h-64 overflow-y-auto border rounded-md space-y-1"
+                      listClassName="max-h-64 overflow-y-auto border rounded-md space-y-fact"
                       labels={{
                         searchPlaceholder: t('contractDialog.presets.searchPlaceholder', {
                           defaultValue: 'Search contract line presets...',

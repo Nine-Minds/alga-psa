@@ -310,7 +310,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         }}
         topSlot={
           decisionError ? (
-            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 p-inset text-sm text-destructive">
               {decisionError}
             </div>
           ) : null
@@ -333,13 +333,13 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                   id="accept-quote-button"
                   onClick={() => setConfirmAction('accept')}
                   disabled={isSubmittingDecision}
-                  className="mt-2 sm:mt-0"
+                  className="mt-head sm:mt-0"
                 >
                   {t('quotes.detail.acceptQuote', { defaultValue: 'Accept quote' })}
                 </Button>
               </div>
 
-              <div className="space-y-2 rounded-md border bg-background/70 p-tile">
+              <div className="space-y-head rounded-md border bg-background/70 p-tile">
                 <p className="text-sm text-muted-foreground">
                   {t('quotes.detail.rejectPrompt', { defaultValue: "If this quote doesn't work for you, leave a comment so the MSP can revise it." })}
                 </p>

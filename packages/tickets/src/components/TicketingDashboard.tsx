@@ -1925,7 +1925,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="flex items-center p-0 ml-0.5 text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
+                className="flex items-center p-0 ml-toolbar text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] focus:outline-none"
                 onClick={(event) => event.stopPropagation()}
               >
                 <ChevronDown className="h-3 w-3" />
@@ -2521,7 +2521,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       {listCallout ? <React.Fragment key="list-callout">{listCallout}</React.Fragment> : null}
       <ListCard>
         {(changeCounts.newCount > 0 || changeCounts.updatedCount > 0) && (
-          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-3 py-1 text-sm font-medium"
+          <div id="ticket-list-changes" className="chip-primary mb-block flex w-full flex-wrap items-center gap-x-block gap-y-fact rounded-md px-inset-x py-fact text-sm font-medium"
             aria-live="polite">
             {changeCounts.newCount > 0 && (
               <Button id="ticket-list-changes-new" type="button" variant="link" size="xs" onClick={() => void focusChangedTickets('new')} disabled={isLoadingMore}>
@@ -2596,7 +2596,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                     size={densityClasses.tagSize}
                   />
                 </div>
-                <div className="h-6 w-px bg-gray-200 mx-1 shrink-0" />
+                <div className="h-6 w-px bg-gray-200 mx-fact shrink-0" />
                 {listViews && viewPresentation && onViewPresentationChange && (
                   <ListViewMenu
                     id="tickets-view-picker"
@@ -2931,15 +2931,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}
@@ -3020,15 +3020,15 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             {selectedTicketDetails.length > 0 ? (
               <ul>
                 {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-list-row last:border-b-0">
                     <span className="font-medium text-gray-700">
                       {detail.ticket_number || detail.title || detail.ticket_id}
                     </span>
                     {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                      <span className="ml-toolbar text-sm text-gray-500">{detail.title}</span>
                     )}
                     {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                      <span className="ml-toolbar text-sm text-gray-400">· {detail.client_name}</span>
                     )}
                   </li>
                 ))}

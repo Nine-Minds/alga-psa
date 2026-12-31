@@ -424,14 +424,14 @@ export const PaymentSettings: React.FC = () => {
               <SettingsField label={t('payment.stripe.webhook.label')}>
                 <Alert variant="success" showIcon={false}>
                   <AlertDescription>
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-toolbar mb-head">
                       <CheckCircle className="h-4 w-4 text-success" />
                       <span className="font-medium">{t('payment.stripe.webhook.configuredTitle')}</span>
                     </div>
-                    <p className="text-sm mb-2">
+                    <p className="text-sm mb-head">
                       {t('payment.stripe.webhook.configuredDescription')}
                     </p>
-                    <ul className="text-sm list-disc list-inside space-y-1">
+                    <ul className="text-sm list-disc list-inside space-y-fact">
                       {config.webhook_events?.map((event) => (
                         <li key={event}>{event}</li>
                       ))}
@@ -442,8 +442,8 @@ export const PaymentSettings: React.FC = () => {
             ) : (
               <Alert variant="warning" showIcon={false}>
                 <AlertDescription>
-                  <p className="font-medium mb-2">{t('payment.stripe.webhook.failedTitle')}</p>
-                  <p className="text-sm mb-3">
+                  <p className="font-medium mb-head">{t('payment.stripe.webhook.failedTitle')}</p>
+                  <p className="text-sm mb-block">
                     {t('payment.stripe.webhook.failedDescription')}
                   </p>
                   <Button

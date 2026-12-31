@@ -81,7 +81,7 @@ export function PipelineList({
       render: (_v, record) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{record.title}</div>
-          <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+          <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
             {clientDrawer ? (
               <Button
                 id={`opportunity-pipeline-client-${record.opportunity_id}`}

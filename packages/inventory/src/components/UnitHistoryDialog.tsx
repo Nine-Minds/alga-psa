@@ -145,7 +145,7 @@ export function UnitHistoryDialog({
                     id="unit-detail-print-suggested"
                     variant="link"
                     size="inline"
-                    className="ml-2"
+                    className="ml-toolbar"
                     onClick={() => printLabel(printError.suggestedTemplateCode)}
                   >
                     {t('stockUnits.printWithTemplate', 'Print with {{code}}', { code: printError.suggestedTemplateCode })}
@@ -213,7 +213,7 @@ export function UnitHistoryDialog({
           {detail.movements.length === 0 ? (
             <p className="text-sm text-gray-500">{t('stockUnits.noMovements', 'No movements yet')}</p>
           ) : (
-            <div className="space-y-block border-l border-gray-200 pl-4">
+            <div className="space-y-block border-l border-gray-200 pl-inset-x">
               {detail.movements.map((movement) => (
                 <div key={movement.movement_id} className="relative">
                   <div className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-gray-400" />
@@ -223,7 +223,7 @@ export function UnitHistoryDialog({
                       {fmtDateTime(movement.created_at) || t('common.emptyValue', '—')}
                     </div>
                   </div>
-                  <div className="mt-fact flex flex-wrap gap-x-toolbar gap-y-1 text-xs text-gray-600">
+                  <div className="mt-fact flex flex-wrap gap-x-toolbar gap-y-fact text-xs text-gray-600">
                     <span>
                       {t('stockUnits.qty', 'Qty')} <span className="tabular-nums">{movement.quantity}</span>
                     </span>

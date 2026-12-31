@@ -261,7 +261,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
 
             {/* Inline suggestions dropdown */}
             {suggestions.length > 0 && inputValue.trim() && (
-              <div className="mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-40 overflow-y-auto z-10">
+              <div className="mt-fact bg-white border border-gray-200 rounded-md shadow-lg max-h-40 overflow-y-auto z-10">
                 {suggestions.map((suggestion, index) => {
                   const colors = suggestion.background_color && suggestion.text_color
                     ? { background: suggestion.background_color, text: suggestion.text_color }
@@ -270,7 +270,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                     <button
                       key={index}
                       type="button"
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center"
+                      className="w-full text-left px-inset-x py-list-row text-sm hover:bg-gray-50 flex items-center"
                       onMouseDown={(e) => {
                         e.preventDefault();
                         handleAddTag(suggestion.tag_text);

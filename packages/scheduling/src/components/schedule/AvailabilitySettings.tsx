@@ -668,7 +668,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'actions',
       sortable: false,
       render: (_, user: Omit<IUser, 'tenant'>) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           {/* Every row's action reads "Edit" on its own, so the accessible name
               carries the technician: picking the wrong row edits the wrong
               person's booking hours. */}
@@ -738,7 +738,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
       kind: 'actions',
       sortable: false,
       render: (_, service: IService) => canManageSystemSettings ? (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           <Button
             id={`edit-service-${service.service_id}`}
             variant="ghost"
@@ -824,7 +824,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 </div>
 
               {autoApprovalEnabled && (
-                <div className="ml-8 space-y-field border-l-2 border-blue-300 pl-4">
+                <div className="ml-indent space-y-field border-l-2 border-blue-300 pl-inset-x">
                   <p className="text-sm font-medium text-gray-700">{t('availabilitySettings.general.autoApproval.criteriaTitle', { defaultValue: 'Auto-approval criteria:' })}</p>
 
                   <div className="flex items-center space-x-toolbar">
@@ -955,7 +955,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   dropdownMode="overlay"
                   disabled={isSavingUserHours}
                 />
-                <p className="text-xs text-gray-600 -mt-2">
+                <p className="text-xs text-gray-600 -mt-head">
                   {t('availabilitySettings.common.teamSelect.help', { defaultValue: 'This filters the technician list only; booking availability belongs to the technician across every team.' })}
                 </p>
               </div>
@@ -1062,7 +1062,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 </div>
 
                 <div className="border rounded-lg overflow-hidden">
-                  <div className="px-tile-x py-2 bg-gray-100 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 border-b dark:border-gray-700">
+                  <div className="px-tile-x py-list-row bg-gray-100 dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400 border-b dark:border-gray-700">
                     {t('availabilitySettings.userHours.schedule.timezoneNotice', { defaultValue: 'Times are in your local timezone ({{timeZone}})', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
                   </div>
                   <Table>
@@ -1291,7 +1291,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 "configured only" filter draw on the table above. */}
             <div className="space-y-field border-t pt-field mt-field">
               <h3 className="text-lg font-semibold">{t('availabilitySettings.serviceRules.portalBooking.title', { defaultValue: 'Client portal booking' })}</h3>
-              <p className="text-sm text-gray-600 -mt-2">{t('availabilitySettings.serviceRules.portalBooking.description', { defaultValue: 'What clients see when they request an appointment from the portal.' })}</p>
+              <p className="text-sm text-gray-600 -mt-head">{t('availabilitySettings.serviceRules.portalBooking.description', { defaultValue: 'What clients see when they request an appointment from the portal.' })}</p>
 
               <div className="flex items-start space-x-toolbar">
                 <Switch
@@ -1319,7 +1319,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   placeholder={t('availabilitySettings.serviceRules.portalDefaultService.none', { defaultValue: 'No default — client chooses' })}
                   dropdownMode="overlay"
                 />
-                <p className="text-xs text-gray-600 -mt-2">
+                <p className="text-xs text-gray-600 -mt-head">
                   {t('availabilitySettings.serviceRules.portalDefaultService.help', { defaultValue: 'Preselected for clients so they never have to choose a service. Pick one of your configured services — nothing is preselected until you do.' })}
                 </p>
               </div>
@@ -1442,7 +1442,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                             {exception.reason && (
                               <div className="text-sm text-gray-500 italic">{exception.reason}</div>
                             )}
-                            <Badge variant={exception.is_available ? 'success' : 'error'} className="mt-1">
+                            <Badge variant={exception.is_available ? 'success' : 'error'} className="mt-fact">
                               {exception.is_available ? t('availabilitySettings.exceptions.list.status.available', { defaultValue: 'Available' }) : t('availabilitySettings.exceptions.list.status.unavailable', { defaultValue: 'Unavailable' })}
                             </Badge>
                           </div>

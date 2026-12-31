@@ -53,7 +53,7 @@ function UnbilledTile({ data }: { data: InventoryDashboardData['unbilled'] }) {
       <div className="flex items-start justify-between gap-toolbar">
         <div className="min-w-0">
           <Eyebrow tone="red">{t('dashboard.money.unbilled.title', 'Unbilled but shipped')}</Eyebrow>
-          <div className="mt-2 tabular-nums text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">
+          <div className="mt-head tabular-nums text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">
             {money(data.total)}
           </div>
         </div>
@@ -62,7 +62,7 @@ function UnbilledTile({ data }: { data: InventoryDashboardData['unbilled'] }) {
         </IconChip>
       </div>
 
-      <div className="mt-block flex flex-col gap-2 border-t border-red-100 pt-block dark:border-red-900/50">
+      <div className="mt-block flex flex-col gap-head border-t border-red-100 pt-block dark:border-red-900/50">
         {top ? (
           <BreakdownRow
             id="inventory-dashboard-unbilled-top-so"
@@ -125,7 +125,7 @@ function MarginTile({ data }: { data: InventoryDashboardData['margin_mtd'] }) {
       <div className="flex items-start justify-between gap-toolbar">
         <div className="min-w-0">
           <Eyebrow>{t('dashboard.money.margin.title', 'Margin MTD')}</Eyebrow>
-          <div className="mt-2 flex flex-wrap items-baseline gap-toolbar">
+          <div className="mt-head flex flex-wrap items-baseline gap-toolbar">
             <span className="text-3xl font-bold leading-none text-[rgb(var(--color-text-900))]">{pct(data.margin_pct, 1)}</span>
             {delta != null ? (
               <span
@@ -155,7 +155,7 @@ function MarginTile({ data }: { data: InventoryDashboardData['margin_mtd'] }) {
       </p>
 
       {data.price_creep ? (
-        <div className="mt-block rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+        <div className="mt-block rounded-md border border-amber-200 bg-amber-50 p-inset text-xs leading-5 text-amber-900 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           {t('dashboard.money.margin.priceCreep', '{{count}} quote(s) and {{sos}} still at old cost — {{amount}} margin at risk.', {
             count: data.price_creep.quote_count,
             sos: data.price_creep.so_numbers.length
@@ -177,7 +177,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
       <div className="flex items-start justify-between gap-toolbar">
         <div className="min-w-0">
           <Eyebrow>{t('dashboard.money.rma.title', 'Vendor-owed (RMA credits)')}</Eyebrow>
-          <div className="mt-2 flex flex-wrap items-baseline gap-toolbar">
+          <div className="mt-head flex flex-wrap items-baseline gap-toolbar">
             <span className="tabular-nums text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">{money(data.total)}</span>
             {data.oldest_days != null ? (
               <span className="text-xs font-semibold text-red-600 dark:text-red-400">
@@ -201,7 +201,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
                 <a id={`inventory-dashboard-rma-${row.rma_id}`} href="/msp/inventory/rma" className="font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                   {row.vendor_name ?? t('dashboard.money.rma.vendorFallback', 'Vendor')}
                 </a>
-                <span className="ml-1 text-[rgb(var(--color-text-500))]">
+                <span className="ml-toolbar text-[rgb(var(--color-text-500))]">
                   {row.rma_reference ? t('dashboard.money.rma.creditRef', 'credit · {{ref}}', { ref: row.rma_reference }) : t('dashboard.money.rma.credit', 'credit')}
                 </span>
               </span>

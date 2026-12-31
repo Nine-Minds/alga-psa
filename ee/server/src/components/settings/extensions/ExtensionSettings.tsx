@@ -648,7 +648,7 @@ export default function ExtensionSettings() {
                           const label = (
                             <>
                               {setting.label || setting.key}
-                              {setting.required && <span className="text-destructive ml-1">*</span>}
+                              {setting.required && <span className="text-destructive ml-toolbar">*</span>}
                             </>
                           );
                           return setting.type === 'boolean' ? (
@@ -1002,7 +1002,7 @@ export default function ExtensionSettings() {
                   <>
                     {t('settings.secrets.descriptionPrefix')} {hasStoredSecrets ? t('settings.secrets.descriptionHasStored') : t('settings.secrets.descriptionNoStored')}
                     {secretsVersion && (
-                      <span className="ml-2 text-xs">{t('settings.secrets.version', { version: secretsVersion })}</span>
+                      <span className="ml-toolbar text-xs">{t('settings.secrets.version', { version: secretsVersion })}</span>
                     )}
                   </>
                 )}
@@ -1013,7 +1013,7 @@ export default function ExtensionSettings() {
                     label={(
                       <>
                         {secret.label || secret.key}
-                        {secret.required && <span className="text-destructive ml-1">*</span>}
+                        {secret.required && <span className="text-destructive ml-toolbar">*</span>}
                       </>
                     )}
                     htmlFor={`secret-${secret.key}`}

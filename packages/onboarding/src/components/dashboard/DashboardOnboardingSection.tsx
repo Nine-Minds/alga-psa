@@ -88,7 +88,7 @@ function ProgressRing({ value }: { value: number }) {
   const dashOffset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="relative h-[38px] w-[38px] shrink-0">
+    <div className="relative h-control-lg w-control-lg shrink-0">
       <svg width={size} height={size} className="rotate-[-90deg]">
         <circle
           cx={size / 2}
@@ -157,7 +157,7 @@ function ProgressSummaryCard({
           </p>
         </div>
         <Progress value={percent} max={100} size="sm" className="mt-head" />
-        <Badge variant={messageVariant} size="sm" className="mt-2 w-fit">
+        <Badge variant={messageVariant} size="sm" className="mt-head w-fit">
           {message}
         </Badge>
       </div>
@@ -204,24 +204,26 @@ const QuickStartCard = ({
 
   const cardBody = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-toolbar pr-20">
+      <div className="flex items-center justify-between gap-toolbar">
         <p className="text-[11px] font-semibold tracking-[0.2em] text-slate-500">
           {t('onboarding.stepLabel', { defaultValue: 'STEP {{index}}', index })}
         </p>
         <Badge variant={status.variant} size="sm" className="uppercase">
           {status.label}
         </Badge>
+        {/* The Hide button lies over this corner of the card. */}
+        <span aria-hidden className="w-16 shrink-0" />
       </div>
 
       <div className="mt-block flex items-start gap-toolbar">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 ring-1 ring-primary-100">
+        <div className="flex h-control-lg w-control-lg shrink-0 items-center justify-center rounded-full bg-primary-50 ring-1 ring-primary-100">
           <Icon className="h-5 w-5 text-primary-600" />
         </div>
         <div className="min-w-0">
           <h3 className="text-base font-semibold leading-6 text-slate-900">{step.title}</h3>
           <p className="mt-title text-sm leading-5 text-slate-600">{step.description}</p>
           {isImportStep ? (
-            <p className="mt-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+            <p className="mt-head text-xs font-medium uppercase tracking-wide text-slate-500">
               {t('onboarding.substeps.dataImport', {
                 defaultValue: 'Complete your first import OR create 5 contacts',
               })}
@@ -261,7 +263,7 @@ const QuickStartCard = ({
 
       <div
         className={cn(
-          'mt-block inline-flex w-fit items-center gap-1 text-sm font-semibold text-primary',
+          'mt-block inline-flex w-fit items-center gap-toolbar text-sm font-semibold text-primary',
           isDisabled && 'text-slate-400'
         )}
       >
@@ -282,7 +284,7 @@ const QuickStartCard = ({
   const dismissButton = (
     <button
       type="button"
-      className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+      className="absolute right-4 top-4 z-10 inline-flex items-center gap-toolbar rounded-md border border-slate-200 bg-white px-inset-x py-fact text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -506,7 +508,7 @@ export default function DashboardOnboardingSection({
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-fact text-sm text-slate-600">
             {isOnboardingComplete
               ? t('onboarding.completeDescription', {
                   defaultValue: "You're ready to use the full MSP dashboard experience.",
@@ -522,7 +524,7 @@ export default function DashboardOnboardingSection({
             className="flex h-full items-center gap-toolbar rounded-xl border border-[rgb(var(--color-border-200))] bg-white p-tile text-sm font-semibold shadow-[0_2px_10px_rgba(15,23,42,0.06)] transition hover:-translate-y-0.5 hover:shadow-md"
             style={{ color: 'rgb(var(--color-text-700))' }}
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
+            <div className="flex h-control w-control shrink-0 items-center justify-center rounded-full" style={{ background: 'rgb(var(--color-primary-50))' }}>
               <Sparkles className="h-4 w-4" style={{ color: 'rgb(var(--color-primary-500))' }} />
             </div>
             {t('msp/core:dashboard.onboardingWizard')}
@@ -556,7 +558,7 @@ export default function DashboardOnboardingSection({
       ) : null}
 
       {hiddenSteps.length > 0 || extraHiddenItems.length > 0 ? (
-        <div className={cn('mt-block', visibleSteps.length > 0 && !isOnboardingComplete && 'pt-2')}>
+        <div className={cn('mt-block', visibleSteps.length > 0 && !isOnboardingComplete && 'pt-head')}>
           <HiddenStepsPanel
             steps={translatedHiddenSteps}
             extras={extraHiddenItems}
@@ -613,7 +615,7 @@ function HiddenStepsPanel({
           <button
             key={step.id}
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-toolbar rounded-md border border-slate-200 bg-white px-inset-x py-list-row text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
             onClick={() => onRestore(step)}
             disabled={isPending}
             id={`restore-dashboard-onboarding-step-${step.id}`}

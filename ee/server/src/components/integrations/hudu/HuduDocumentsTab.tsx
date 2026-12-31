@@ -150,13 +150,13 @@ export function HuduDocumentsTab() {
               <table id="hudu-docs-table" className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase text-gray-500">
-                    <th className="py-list-row pr-4 font-medium">
+                    <th className="py-list-row pr-cell-x font-medium">
                       {t('integrations.hudu.documentsTab.articleColumn', { defaultValue: 'Article' })}
                     </th>
-                    <th className="py-list-row pr-4 font-medium">
+                    <th className="py-list-row pr-cell-x font-medium">
                       {t('integrations.hudu.documentsTab.clientColumn', { defaultValue: 'Client' })}
                     </th>
-                    <th className="py-list-row pr-4 font-medium">
+                    <th className="py-list-row pr-cell-x font-medium">
                       {t('integrations.hudu.documentsTab.companyColumn', {
                         defaultValue: 'Hudu company',
                       })}
@@ -169,14 +169,14 @@ export function HuduDocumentsTab() {
                 <tbody className="divide-y divide-gray-100">
                   {result.articles.map((article) => (
                     <tr key={article.id} id={`hudu-docs-row-${article.id}`}>
-                      <td className="py-list-row pr-4">
+                      <td className="py-list-row pr-cell-x">
                         {article.url ? (
                           <a
                             id={`hudu-docs-link-${article.id}`}
                             href={article.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                            className="inline-flex items-center gap-toolbar font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                           >
                             {article.name}
                             <ExternalLink className="h-3.5 w-3.5 shrink-0" />
@@ -193,7 +193,7 @@ export function HuduDocumentsTab() {
                           <Badge
                             id={`hudu-docs-imported-${article.id}`}
                             variant="success"
-                            className="ml-2"
+                            className="ml-toolbar"
                           >
                             {t('integrations.hudu.documentsTab.imported', {
                               defaultValue: 'Imported',
@@ -201,7 +201,7 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td className="py-list-row pr-4">
+                      <td className="py-list-row pr-cell-x">
                         {article.client_name ? (
                           <span id={`hudu-docs-client-${article.id}`}>{article.client_name}</span>
                         ) : (
@@ -212,7 +212,7 @@ export function HuduDocumentsTab() {
                           </Badge>
                         )}
                       </td>
-                      <td id={`hudu-docs-company-${article.id}`} className="py-list-row pr-4 text-gray-500">
+                      <td id={`hudu-docs-company-${article.id}`} className="py-list-row pr-cell-x text-gray-500">
                         {article.company_name ?? '—'}
                       </td>
                       <td id={`hudu-docs-updated-${article.id}`} className="py-list-row text-gray-500">

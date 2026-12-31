@@ -446,7 +446,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {previewState.sourceKind === 'existing' && previewState.isInvoiceDetailLoading && (
             <p
-              className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400"
+              className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400"
               data-automation-id="invoice-designer-preview-existing-detail-loading"
             >
               {t('designer.workspace.preview.loadingDetails', { defaultValue: 'Loading invoice details...' })}
@@ -455,7 +455,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {previewState.sourceKind === 'existing' && previewState.invoiceDetailError && (
             <p
-              className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive"
+              className="rounded border border-destructive/30 bg-destructive/10 px-inset-x py-fact text-xs text-destructive"
               data-automation-id="invoice-designer-preview-existing-detail-error"
             >
               {previewState.invoiceDetailError}
@@ -464,7 +464,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {previewState.sourceKind === 'existing' && !previewState.selectedInvoiceId && (
             <p
-              className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-2 py-1 text-xs text-slate-500 dark:text-slate-400"
+              className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-inset-x py-fact text-xs text-slate-500 dark:text-slate-400"
               data-automation-id="invoice-designer-preview-existing-detail-empty"
             >
               {t('designer.workspace.preview.selectInvoiceHint', { defaultValue: 'Select an invoice to preview data-bound output.' })}
@@ -473,7 +473,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         </div>
 
         <div
-          className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2"
+          className="rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head"
           data-automation-id="invoice-designer-preview-pipeline-status"
         >
           <div className="flex flex-wrap items-center justify-between gap-toolbar">
@@ -537,7 +537,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
 
           {authoritativePreview?.compile.status === 'error' && (
             <div
-              className="rounded border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs text-destructive space-y-fact"
+              className="rounded border border-destructive/30 bg-destructive/10 px-inset-x py-fact text-xs text-destructive space-y-fact"
               data-automation-id="invoice-designer-preview-shape-error"
             >
               <p>{authoritativePreview.compile.error ?? t('designer.workspace.preview.errors.shaping', {
@@ -557,7 +557,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
               {shapeDiagnostics.map((diagnostic, index) => (
                 <li
                   key={`${diagnostic.raw}-${index}`}
-                  className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-warning"
+                  className="rounded border border-warning/30 bg-warning/10 px-inset-x py-fact text-warning"
                   data-automation-id="invoice-designer-preview-shape-diagnostic-item"
                 >
                   <span className="font-semibold uppercase">{t(`designer.workspace.preview.severities.${diagnostic.severity}`, { defaultValue: diagnostic.severity })}</span>{' '}
@@ -573,7 +573,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
         </div>
 
         <div
-          className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-[320px]"
+          className="border dark:border-[rgb(var(--color-border-200))] rounded overflow-hidden bg-white dark:bg-[rgb(var(--color-card))] min-h-80"
           data-automation-id="invoice-designer-preview-render-output"
         >
           {!previewData && (
@@ -613,7 +613,7 @@ export const DesignerVisualWorkspace: React.FC<DesignerVisualWorkspaceProps> = (
           )}
 
           {previewData && previewTemplate && authoritativeDocumentHtml && (
-            <div className="p-2" data-automation-id="invoice-designer-preview-render-template">
+            <div className="p-inset" data-automation-id="invoice-designer-preview-render-template">
               <PreviewSheetFrame
                 title={t('designer.workspace.preview.frameTitle', { defaultValue: 'Invoice preview' })}
                 html={authoritativeDocumentHtml}

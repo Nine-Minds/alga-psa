@@ -4060,7 +4060,7 @@ const handleClose = () => {
     const bundleAndCloseBanners = (
         <>
                                 {bundle?.isBundleChild && bundle?.masterTicket ? (
-                                    <div className="mb-block rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-tile-x py-2 text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
+                                    <div className="mb-block rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-tile-x py-list-row text-sm text-amber-900 dark:text-amber-200" id="ticket-bundle-child-banner">
                                         {bundledUnderLead}
                                         <a className="font-medium underline" href={`/msp/tickets/${bundle.masterTicket.ticket_id}`}>
                                             {bundle.masterTicket.ticket_number}
@@ -4073,20 +4073,20 @@ const handleClose = () => {
                                 ) : null}
 
                                 {bundle?.isBundleMaster ? (
-                                    <div className="mb-block rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-tile-x py-2 text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
+                                    <div className="mb-block rounded-lg border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 px-tile-x py-list-row text-sm text-indigo-900 dark:text-indigo-200" id="ticket-bundle-master-banner">
                                         {t('details.bundle.masterBanner', 'This ticket is the master of a bundle ({{count}} children). Mode: {{mode}}.', {
                                             count: Array.isArray(bundle.children) ? bundle.children.length : 0,
                                             mode: bundleModeLabel,
                                         })}
                                         {bundleHasMultipleClients ? (
-                                            <Badge className="ml-2 bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent">
+                                            <Badge className="ml-toolbar bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent">
                                                 {t('details.bundle.multipleClients', 'Multiple clients')}
                                             </Badge>
                                         ) : null}
                                         {ticket.is_closed && (bundle?.openChildrenCount ?? 0) > 0 ? (
                                             <Badge
                                                 id="ticket-bundle-master-open-children-badge"
-                                                className="ml-2 bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent"
+                                                className="ml-toolbar bg-amber-100 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200 border-transparent"
                                             >
                                                 {t('details.bundle.openChildrenBadge', '{{count}} open children', { count: bundle?.openChildrenCount ?? 0 })}
                                             </Badge>
@@ -4139,9 +4139,9 @@ const handleClose = () => {
                                                     </div>
                                                 )}
                                                 {showSearchResults && (
-                                                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                                                    <div className="absolute z-50 w-full mt-fact bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
                                                         {searchResults.length > 0 ? (
-                                                            <ul className="py-1">
+                                                            <ul className="py-fact">
                                                                 {searchResults.map((result) => (
                                                                     <li
                                                                         key={result.ticket_id}
@@ -4160,7 +4160,7 @@ const handleClose = () => {
                                                                 ))}
                                                             </ul>
                                                         ) : addChildTicketNumber.trim().length > 0 && !isSearching ? (
-                                                            <div className="px-3 py-2 text-sm text-gray-500">
+                                                            <div className="px-inset-x py-list-row text-sm text-gray-500">
                                                                 {t('messages.noTickets', 'No tickets found')}
                                                             </div>
                                                         ) : null}
@@ -4180,13 +4180,13 @@ const handleClose = () => {
                                             {Array.isArray(bundle.children) && bundle.children.length > 0 ? (
                                                 <ul>
                                                     {bundle.children.map((child: any) => (
-                                                        <li key={child.ticket_id} className="flex items-center justify-between gap-toolbar px-3 py-2 border-b border-gray-100 last:border-b-0">
+                                                        <li key={child.ticket_id} className="flex items-center justify-between gap-toolbar px-inset-x py-list-row border-b border-gray-100 last:border-b-0">
                                                             <div className="min-w-0">
                                                                 <a className="text-sm text-blue-600 hover:underline" href={`/msp/tickets/${child.ticket_id}`}>
                                                                     {child.ticket_number}
                                                                 </a>
                                                                 <Badge size="sm"
-                                                                    className={`ml-2 ${
+                                                                    className={`ml-toolbar ${
                                                                         child.closed_at || child.is_closed
                                                                             ? 'bg-gray-100 text-gray-600'
                                                                             : 'bg-emerald-100 text-emerald-700 border-transparent'
@@ -4222,7 +4222,7 @@ const handleClose = () => {
                                                     ))}
                                                 </ul>
                                             ) : (
-                                                <div className="px-3 py-2 text-sm text-gray-500">{t('details.bundle.noChildren', 'No children in this bundle.')}</div>
+                                                <div className="px-inset-x py-list-row text-sm text-gray-500">{t('details.bundle.noChildren', 'No children in this bundle.')}</div>
                                             )}
                                         </div>
                                     </div>
@@ -4233,7 +4233,7 @@ const handleClose = () => {
                                         {autoCloseState && (
                                             <div
                                                 id={`${id}-auto-close-banner`}
-                                                className="flex-1 min-w-[260px] rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+                                                className="flex-1 min-w-[260px] rounded-md border border-amber-300 bg-amber-50 p-inset text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
                                             >
                                                 {t('details.autoClose', "Will close automatically on {{date}} unless there's new activity.", {
                                                     date: formatDate(new Date(autoCloseState.scheduled_close_at), { year: 'numeric', month: 'long', day: 'numeric' }),
@@ -4245,7 +4245,7 @@ const handleClose = () => {
                                             <button
                                                 type="button"
                                                 id={`${id}-checklist-progress-chip`}
-                                                className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
+                                                className={`inline-flex items-center gap-toolbar rounded-full border px-inset-x py-fact text-xs font-medium ${
                                                     checklistSummary.requiredDone === checklistSummary.requiredTotal
                                                         ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-500/40 dark:bg-green-500/10 dark:text-green-300'
                                                         : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200'
@@ -4780,7 +4780,7 @@ const handleClose = () => {
                             {closeBlockedDialog.failures.map((failure) => (
                                 <li
                                     key={failure.rule}
-                                    className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+                                    className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-inset-x py-list-row text-sm text-amber-900 dark:text-amber-200"
                                 >
                                     <span>{failure.message}</span>
                                     {failure.rule === 'checklist_incomplete' && (
@@ -4818,7 +4818,7 @@ const handleClose = () => {
                             ))}
                         </ul>
                         {closeBlockedDialog.canOverride && (
-                            <div className="mb-2">
+                            <div className="mb-head">
                                 <TextArea
                                     id={`${id}-close-override-reason`}
                                     value={closeOverrideReason}

@@ -120,7 +120,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
     <>
       <SettingsSection
         title={(
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-toolbar">
             {t('integrations.sso.keycloak.title', { defaultValue: 'Keycloak / OpenID Connect' })}
             <Badge variant={configured ? 'success' : 'secondary'} size="sm">
               {configured
@@ -144,7 +144,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
         )}
 
         <Alert variant="info">
-          <AlertDescription className="space-y-1">
+          <AlertDescription className="space-y-fact">
             <p>
               {t('integrations.sso.keycloak.setup.redirectUri', { defaultValue: 'Create a confidential OpenID Connect client in your realm and allow this redirect URI:' })}
             </p>

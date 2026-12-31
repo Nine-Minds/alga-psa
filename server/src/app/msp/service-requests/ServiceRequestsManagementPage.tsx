@@ -317,7 +317,7 @@ export default function ServiceRequestsManagementPage() {
                         })
                       }
                     >
-                      {template.templateName} <span className="ml-2 text-xs opacity-70">({template.providerDisplayName})</span>
+                      {template.templateName} <span className="ml-toolbar text-xs opacity-70">({template.providerDisplayName})</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

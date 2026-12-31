@@ -357,7 +357,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         // and "Add ticket" are longer they do not shrink, so "Add ticket" shows its plus alone.
         minWidth: '260px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
-          <div className="flex flex-wrap gap-1 [&>*]:shrink-0">
+          <div className="flex flex-wrap gap-toolbar [&>*]:shrink-0">
             {mayAct && row.result === 'expected' ? (
               <Button
                 id={`${id}-mark-present-button-${row.asset_id}`}
@@ -523,7 +523,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
               label={t('assetAudits.stats.unexpected', { defaultValue: 'unexpected' })}
             />
           </div>
-          <div className="grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-fact text-sm sm:grid-cols-2">
             {/* The client this run belongs to, opened in the quick-view drawer
                 over this page rather than navigated to, so a walk in progress is
                 never lost to a lookup. */}
@@ -627,7 +627,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           tabs={segments.map((key) => ({
             id: key,
             label: (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-toolbar">
                 {t(`assetAudits.segments.${key}`, {
                   defaultValue:
                     key === 'remaining'
@@ -640,7 +640,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
                             ? 'Unexpected'
                             : 'All',
                 })}
-                <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs">{counts[key]}</span>
+                <span className="rounded-full bg-[rgb(var(--color-border-100))] px-fact text-xs">{counts[key]}</span>
               </span>
             ),
             content: null,

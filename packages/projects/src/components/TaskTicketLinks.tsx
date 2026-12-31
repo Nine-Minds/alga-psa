@@ -684,9 +684,9 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
 
       <div className="space-y-board-card">
         {(taskTicketLinks || []).map((link): React.JSX.Element => (
-          <div key={link.link_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+          <div key={link.link_id} className="flex items-center justify-between p-inset bg-gray-50 rounded">
             <div className="flex flex-col">
-              <span className="flex items-center gap-1">
+              <span className="flex items-center gap-toolbar">
                 {link.restricted && (
                   <span
                     title={linkT('restrictedTooltip', 'Limited details — you are not assigned to this ticket')}
@@ -699,7 +699,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                 <span>{link.ticket_number} - {link.title}</span>
               </span>
               {!link.restricted && link.status_name && (
-                <span className="text-xs text-gray-500 mt-0.5">
+                <span className="text-xs text-gray-500 mt-title">
                   {link.status_name}
                 </span>
               )}
@@ -853,7 +853,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </div>
 
                     {/* Active Filters */}
-                    <div className="mt-block mb-2">
+                    <div className="mt-block mb-head">
                       {(searchTerm || selectedCategories.length > 0 || selectedUser || 
                         selectedBoard || selectedTicketStatus !== 'all' || 
                         (selectedPriority && selectedPriority !== 'all')) && (
@@ -980,7 +980,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             checked={shouldLinkNewTicket}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setShouldLinkNewTicket(e.target.checked)}
             label={linkT('linkToTaskLabel', 'Link this ticket to the task')}
-            containerClassName="mt-2"
+            containerClassName="mt-head"
           />
         ),
       })}

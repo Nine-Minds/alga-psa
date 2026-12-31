@@ -551,7 +551,7 @@ export default function KBArticleEditor({
             <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-head">
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-toolbar text-muted-foreground">
                   <Eye className="w-4 h-4" />
@@ -672,7 +672,7 @@ export default function KBArticleEditor({
                     }}
                   />
                   {clientScope === 'restricted' && (
-                    <div className="mt-2">
+                    <div className="mt-head">
                       <AsyncClientPicker
                         id="kb-editor-client-restriction"
                         selectedClientIds={restrictedClientIds}

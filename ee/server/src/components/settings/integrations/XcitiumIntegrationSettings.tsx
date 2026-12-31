@@ -160,7 +160,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
           htmlFor="xcitium-token"
           help={settings?.hasToken ? t('integrations.rmm.xcitium.keepToken', { defaultValue: 'A token is saved. Leave blank to keep it.' }) : undefined}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input id="xcitium-token" type={showToken ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
               value={token} onChange={event => setToken(event.target.value)} disabled={busy || !settings} className="font-code" />
             <Button id="xcitium-toggle-token-visibility" type="button" variant="outline" size="icon" className="shrink-0"

@@ -72,7 +72,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
         <label className="text-[10px] font-medium text-[rgb(var(--color-text-500))] block mb-label">
           {t('invoiceDesigner.tableEditor.columns.valueLabels', { defaultValue: 'Value wording' })}
         </label>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           {missingSuggestions.length > 0 && (
             <CreateButton
               id={`${domId}-add-suggested`}
@@ -100,10 +100,10 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
           defaultValue: 'Choose the words printed for a value, such as true → Included. An empty label prints nothing.',
         })}
       </p>
-      <div className="space-y-1.5">
+      <div className="space-y-board-card">
         {rows.map((row) => (
-          <div key={row.rowId} className="rounded border border-[rgb(var(--color-border-100))] p-1">
-            <div className="flex items-center gap-1">
+          <div key={row.rowId} className="rounded border border-[rgb(var(--color-border-100))] p-fact">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id={`${domId}-key-${row.rowId}`}
                 size="sm"

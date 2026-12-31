@@ -103,7 +103,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
             </Alert>
           </div>
         )}
-        <div className="min-h-[200px]">
+        <div className="min-h-48">
           <TextEditor
             id={`contact-${contactId}-notes-editor`}
             // Remount when the backing document changes (or first loads) so saved notes show up on open.
@@ -120,7 +120,7 @@ export const ContactNotesPanel: React.FC<ContactNotesPanelProps> = ({
         </div>
 
         {lastUpdated && (
-          <div className="flex justify-end mt-2">
+          <div className="flex justify-end mt-head">
             <span className="text-xs text-gray-500">
               {t('contactNotesPanel.lastUpdated', { defaultValue: 'Last updated: {{date}}', date: new Date(lastUpdated).toLocaleString() })}
             </span>

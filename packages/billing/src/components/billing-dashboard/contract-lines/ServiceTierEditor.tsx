@@ -126,9 +126,9 @@ export function ServiceTierEditor({
           </p>
         ) : null}
         {tiers.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-head">
             {/* Header Row */}
-            <div className="grid grid-cols-11 gap-2 items-center font-medium text-xs text-muted-foreground px-2">
+            <div className="grid grid-cols-11 gap-toolbar items-center font-medium text-xs text-muted-foreground px-inset-x">
               <div className="col-span-3">
                 {t('forms.tierEditor.columns.from', {
                   defaultValue: 'From ({{unit}})',
@@ -151,7 +151,7 @@ export function ServiceTierEditor({
             </div>
             {/* Tier Rows */}
             {sortedTiers.map((tier, index) => (
-              <div key={tier.id} className="grid grid-cols-11 gap-2 items-center border p-2 rounded bg-background">
+              <div key={tier.id} className="grid grid-cols-11 gap-toolbar items-center border p-inset rounded bg-background">
                 <div className="col-span-3">
                   <NumericInput
                     id={`tier-${serviceId}-${tier.id}-from`}
@@ -218,7 +218,7 @@ export function ServiceTierEditor({
             ))}
           </div>
         )}
-        <p className="text-xs text-muted-foreground pt-2">
+        <p className="text-xs text-muted-foreground pt-head">
           {t('forms.tierEditor.helperText', {
             defaultValue:
               "Define usage ranges and their corresponding rates. Leave 'To' blank for the last tier to represent unlimited usage. The first tier must start from 0. Tiers must be contiguous.",

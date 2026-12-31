@@ -182,7 +182,7 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
   }, []);
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-field ${className}`}>
       {/* Header with label and field picker */}
       {(label || showFieldPicker || canExpand) && (
         <div className="flex items-center justify-between gap-toolbar">

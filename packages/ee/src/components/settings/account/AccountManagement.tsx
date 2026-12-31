@@ -18,8 +18,8 @@ export default function AccountManagement(_props: AccountManagementProps) {
 
   return (
     <Card className="p-card text-center">
-      <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-      <p className="text-muted-foreground mb-4">
+      <AlertCircle className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+      <p className="text-muted-foreground mb-block">
         {t('communityEdition.hostedDescription', { defaultValue: 'Account management and billing features are available in Pro for hosted deployments.' })}
       </p>
       <p className="text-sm text-muted-foreground">

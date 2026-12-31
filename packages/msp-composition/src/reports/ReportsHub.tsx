@@ -320,7 +320,7 @@ export default function ReportsHub({
                         defaultValue: CATEGORY_LABELS[group.category].defaultValue,
                       })}
                     </p>
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-title">
                       {group.entries.map((report) => {
                         const Icon = ICONS[report.icon];
                         const isSelected = selected?.id === report.id;
@@ -331,7 +331,7 @@ export default function ReportsHub({
                             <Link
                               id={`reports-select-${report.id}`}
                               href={hrefFor(report.id)}
-                              className={`flex items-center gap-toolbar rounded-md px-2 py-2 text-sm ${
+                              className={`flex items-center gap-toolbar rounded-md px-inset-x py-list-row text-sm ${
                                 isSelected
                                   // A neutral alpha tint under the resting ink rung: the primary ramp
                                   // inverts between theme-modes, so a primary ink on a primary fill
@@ -373,7 +373,7 @@ export default function ReportsHub({
                     <Link
                       id={`reports-owning-screen-${selected.id}`}
                       href={selected.href}
-                      className="mt-fact inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
+                      className="mt-fact inline-flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))] underline-offset-2 hover:underline"
                     >
                       {t('reportsPage.actions.openOwningScreen', { defaultValue: 'Open on its own screen' })}
                       <ExternalLink className="h-3 w-3" />

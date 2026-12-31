@@ -115,7 +115,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       // says (D9). `is_from_itil_standard` is the priority flag's name and is set on rows that are
       // not standard copies at all.
       label: parent.standard_category_id ? (
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-toolbar">
           {parent.category_name}
           <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border-transparent">
             {t('categoryPicker.itilBadge', 'ITIL')}
@@ -128,7 +128,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps & AutomationProps> = (
       excluded: excludedCategories.includes(parent.category_id),
       children: childrenMap.get(parent.category_id)?.map((child: ITicketCategory): TreeSelectOption<CategoryType> => ({
         label: child.standard_category_id ? (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-toolbar">
             {child.category_name}
             <Badge className="bg-blue-500/15 text-blue-600 dark:text-blue-400 border-transparent">
               {t('categoryPicker.itilBadge', 'ITIL')}

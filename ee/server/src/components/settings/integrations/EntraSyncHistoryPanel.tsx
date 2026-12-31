@@ -127,8 +127,8 @@ export default function EntraSyncHistoryPanel() {
   }, [expandedRunId, loadDetails, t]);
 
   return (
-    <div className="rounded-lg border border-border/70 bg-background p-4" id="entra-sync-history-panel">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="rounded-lg border border-border/70 bg-background p-tile" id="entra-sync-history-panel">
+      <div className="mb-block flex items-center justify-between gap-toolbar">
         <p className="text-sm font-semibold">{t('integrations.entra.syncHistory.title')}</p>
         <Button id="entra-sync-history-refresh" type="button" size="sm" variant="ghost" onClick={loadHistory} disabled={loading}>
           {t('integrations.entra.syncHistory.actions.refresh')}
@@ -139,15 +139,15 @@ export default function EntraSyncHistoryPanel() {
       {!loading && runs.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('integrations.entra.syncHistory.empty')}</p>
       ) : null}
-      {error ? <p className="mt-2 text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="mt-head text-sm text-destructive">{error}</p> : null}
 
       {runs.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {runs.map((run) => {
             const details = detailsByRunId[run.runId];
             return (
-              <div key={run.runId} className="rounded-md border border-border/60 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div key={run.runId} className="rounded-md border border-border/60 p-inset">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <div className="text-sm">
                     <p className="font-medium">
                       {t('integrations.entra.syncHistory.run.header', {
@@ -184,7 +184,7 @@ export default function EntraSyncHistoryPanel() {
                 </div>
 
                 {expandedRunId === run.runId && details ? (
-                  <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+                  <div className="mt-block space-y-head border-t border-border/60 pt-block">
                     {typeof details.run?.summary?.skipped === 'number' ? (
                       <p className="text-xs text-muted-foreground">
                         {t('integrations.entra.syncHistory.details.summarySkipped', {
@@ -206,7 +206,7 @@ export default function EntraSyncHistoryPanel() {
                       details.tenantResults.map((tenant, index) => (
                         <div
                           key={`${run.runId}-${tenant.managedTenantId || index}`}
-                          className="rounded border border-border/50 p-2 text-xs"
+                          className="rounded border border-border/50 p-inset text-xs"
                         >
                           <p className="font-medium">
                             {t('integrations.entra.syncHistory.details.tenantHeader', {

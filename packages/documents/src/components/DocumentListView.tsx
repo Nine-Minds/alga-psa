@@ -116,7 +116,7 @@ export default function DocumentListView({
                     <img
                       src={`/api/documents/${doc.document_id}/thumbnail`}
                       alt={doc.document_name}
-                      className="w-8 h-8 object-cover rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))]"
+                      className="w-control h-control object-cover rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))]"
                       onError={(e) => {
                         // Fallback to icon if thumbnail fails to load
                         e.currentTarget.style.display = 'none';
@@ -170,10 +170,10 @@ export default function DocumentListView({
                 </TableCell>
               )}
               <TableCell onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-toolbar">
                   <button
                     id={`document-download-${doc.document_id}`}
-                    className="p-1 hover:bg-gray-100 rounded transition-colors"
+                    className="p-fact hover:bg-gray-100 rounded transition-colors"
                     title={t('documents.download', 'Download')}
                   >
                     <Download className="w-4 h-4 text-gray-500" />
@@ -181,7 +181,7 @@ export default function DocumentListView({
                   {showShareControls && onShare && (
                     <button
                       id={`document-share-${doc.document_id}`}
-                      className="p-1 hover:bg-blue-100 rounded transition-colors"
+                      className="p-fact hover:bg-blue-100 rounded transition-colors"
                       onClick={() => onShare(doc)}
                       title={t('documents.share', 'Share')}
                     >
@@ -191,7 +191,7 @@ export default function DocumentListView({
                   {onDelete && (
                     <button
                       id={`document-delete-${doc.document_id}`}
-                      className="p-1 hover:bg-red-100 rounded transition-colors"
+                      className="p-fact hover:bg-red-100 rounded transition-colors"
                       onClick={() => onDelete(doc)}
                       title={t('documents.delete', 'Delete')}
                     >

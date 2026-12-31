@@ -244,7 +244,7 @@ function CanvasElement({
           onStartRename();
         }
       }}
-      className={`relative rounded-md p-2 transition-colors focus:outline-none ${
+      className={`relative rounded-md p-inset transition-colors focus:outline-none ${
         isSelected
           ? 'ring-2 ring-[rgb(var(--color-primary-400))]'
           : 'ring-1 ring-transparent hover:ring-[rgb(var(--color-border-300))]'
@@ -264,7 +264,7 @@ function CanvasElement({
         <GripVertical className="h-4 w-4" />
       </span>
       {ruleCount > 0 || hasValidation ? (
-        <span className="absolute right-2 top-1 flex items-center gap-1">
+        <span className="absolute right-2 top-1 flex items-center gap-toolbar">
           {ruleCount > 0 ? (
             <Badge variant="default-muted" size="sm"
               title={t('formBuilder.canvas.ruleChip', { count: ruleCount })}

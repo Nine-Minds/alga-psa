@@ -201,7 +201,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
       if (activeStagingClaims > 0) {
         const projectId = project.project_id;
         toast((toastInstance) => (
-          <span className="flex flex-col gap-2" id="project-close-staging-claims">
+          <span className="flex flex-col gap-head" id="project-close-staging-claims">
             {t('staging.closeWarning', '{{count}} reserved or staged item(s) still hold stock for this project.', { count: activeStagingClaims })}
             <span className="flex gap-toolbar">
               <Button

@@ -294,7 +294,7 @@ export default function AssetStatusesManager() {
             defaultValue: 'Reorder {{label}} — drag, or press the up and down arrow keys',
             label: row.label,
           })}
-          className="cursor-grab rounded p-1 text-[rgb(var(--color-text-400))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-600))] active:cursor-grabbing"
+          className="cursor-grab rounded p-fact text-[rgb(var(--color-text-400))] hover:bg-[rgb(var(--color-border-100))] hover:text-[rgb(var(--color-text-600))] active:cursor-grabbing"
         >
           <GripVertical className="h-4 w-4" />
         </button>
@@ -342,7 +342,7 @@ export default function AssetStatusesManager() {
       kind: 'actions',
       sortable: false,
       render: (_value, row) => (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-toolbar">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button id={`asset-status-actions-menu-${row.status_id}`} variant="ghost" size="icon-xs">

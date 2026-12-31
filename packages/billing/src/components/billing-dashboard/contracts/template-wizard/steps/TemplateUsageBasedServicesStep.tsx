@@ -219,7 +219,7 @@ export function TemplateUsageBasedServicesStep({
                   </p>
                 </div>
 
-                <div className="space-y-field pt-2 border-t border-dashed border-blue-100">
+                <div className="space-y-field pt-line border-t border-dashed border-blue-100">
                   <SwitchWithLabel
                     label={t('templateUsage.fields.setBucketAllocation', {
                       defaultValue: 'Set bucket allocation',

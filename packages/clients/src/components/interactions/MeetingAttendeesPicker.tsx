@@ -220,7 +220,7 @@ export function MeetingAttendeesPicker({
       return <ContactAvatar contactId={row.contactId} contactName={row.name ?? row.emailAddress} avatarUrl={row.avatarUrl ?? null} size="sm" />;
     }
     return (
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800">
+      <span className="flex h-control w-control shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800">
         <Mail className="h-4 w-4" />
       </span>
     );
@@ -238,13 +238,13 @@ export function MeetingAttendeesPicker({
           <div className="space-y-field">
             <Tabs value={mode} onValueChange={(value) => { setMode(value as AddMode); setError(''); }}>
               <TabsList className="gap-0">
-                <TabsTrigger value="contact" className="px-3 py-1 text-sm">
+                <TabsTrigger value="contact" className=" text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.contacts', { defaultValue: 'Contacts' })}
                 </TabsTrigger>
-                <TabsTrigger value="internal-user" className="px-3 py-1 text-sm">
+                <TabsTrigger value="internal-user" className=" text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.users', { defaultValue: 'Users' })}
                 </TabsTrigger>
-                <TabsTrigger value="email" className="px-3 py-1 text-sm">
+                <TabsTrigger value="email" className=" text-sm">
                   {t('interactions.quickAdd.teams.attendees.tabs.email', { defaultValue: 'Email' })}
                 </TabsTrigger>
               </TabsList>
@@ -314,10 +314,10 @@ export function MeetingAttendeesPicker({
                 {displayRows.map((row) => {
                   const badge = badgeFor(row.source);
                   return (
-                    <div key={row.key} className="flex items-center gap-toolbar rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
+                    <div key={row.key} className="flex items-center gap-toolbar rounded-md p-inset hover:bg-[rgb(var(--color-border-50))]">
                       {renderAvatar(row)}
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-toolbar">
                           <span className="truncate text-sm text-[rgb(var(--color-text-900))]">
                             {row.name || row.emailAddress}
                           </span>

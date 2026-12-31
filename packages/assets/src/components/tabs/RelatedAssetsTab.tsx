@@ -190,7 +190,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
               ) : (
                 <TableRow>
                   <TableCell colSpan={4} className="h-32 text-center text-gray-500">
-                    <div className="flex flex-col items-center gap-2">
+                    <div className="flex flex-col items-center gap-head">
                       <Network size={32} className="opacity-20" />
                       <p className="text-sm">
                         {t('relatedAssetsTab.empty.linked', { defaultValue: 'No related assets linked.' })}

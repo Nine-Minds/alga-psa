@@ -224,7 +224,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           htmlFor="action1-client-secret"
           help={settings?.hasClientSecret ? t('integrations.rmm.action1.keepSecret', { defaultValue: 'A client secret is saved. Leave blank to keep it.' }) : undefined}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Input id="action1-client-secret" type={showSecret ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
               value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-code" />
             <Button id="action1-toggle-secret-visibility" type="button" variant="outline" size="icon" className="shrink-0"
@@ -305,7 +305,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
               label={t(`integrations.rmm.action1.signals.${signal.id}.label`, { defaultValue: signal.defaultLabel })}
               help={t(`integrations.rmm.action1.signals.${signal.id}.help`, { defaultValue: signal.defaultHelp })}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Label htmlFor={`action1-grace-${signal.id}`} className="whitespace-nowrap text-sm text-muted-foreground">
                 {t('integrations.rmm.action1.graceMinutes', { defaultValue: 'Grace (minutes)' })}
               </Label>

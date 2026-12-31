@@ -547,7 +547,7 @@ export function RequestAppointmentModal({
                   placeholder={t('step1.searchTickets', { defaultValue: 'Search tickets...' })}
                   value={ticketSearchQuery}
                   onChange={(e) => setTicketSearchQuery(e.target.value)}
-                  className="w-full px-3 h-control mb-field border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                  className="w-full px-control-x h-control mb-field border border-[rgb(var(--color-border-300))] rounded-md text-sm bg-[rgb(var(--color-card))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 />
               )}
 
@@ -642,7 +642,7 @@ export function RequestAppointmentModal({
                     })}</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-board-card">
                     {timeSlots.map((slot) => (
                       <button
                         key={slot.time}
@@ -655,8 +655,8 @@ export function RequestAppointmentModal({
                         }}
                         disabled={!slot.available}
                         className={`
-                          p-3 rounded-lg border-2 text-sm font-medium transition-all
-                          ${selectedTime === slot.time
+ p-inset rounded-lg border-2 text-sm font-medium transition-all
+ ${selectedTime === slot.time
                             ? 'chip-primary border-[rgb(var(--color-primary-500))]'
                             : slot.available
                               ? 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]'
@@ -664,7 +664,7 @@ export function RequestAppointmentModal({
                           }
                         `}
                       >
-                        <div className="flex items-center justify-center gap-1">
+                        <div className="flex items-center justify-center gap-toolbar">
                           <Clock className="h-3 w-3" />
                           {slot.time}
                         </div>
@@ -723,7 +723,7 @@ export function RequestAppointmentModal({
 
                 <div className="space-y-block">
                   <div className="flex items-start gap-toolbar">
-                    <FileText className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-0.5" />
+                    <FileText className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-title" />
                     <div>
                       <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                         {t('step4.service')}
@@ -733,7 +733,7 @@ export function RequestAppointmentModal({
                   </div>
 
                   <div className="flex items-start gap-toolbar">
-                    <CalendarIcon className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-0.5" />
+                    <CalendarIcon className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-title" />
                     <div>
                       <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                         {t('step4.dateTime')}
@@ -749,7 +749,7 @@ export function RequestAppointmentModal({
 
                   {selectedTechnician && (
                     <div className="flex items-start gap-toolbar">
-                      <User className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-0.5" />
+                      <User className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-title" />
                       <div>
                         <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                           {t('step4.technician')}
@@ -761,7 +761,7 @@ export function RequestAppointmentModal({
 
                   {selectedTicket && (
                     <div className="flex items-start gap-toolbar">
-                      <FileText className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-0.5" />
+                      <FileText className="h-5 w-5 text-[rgb(var(--color-text-500))] mt-title" />
                       <div>
                         <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                           {t('step4.linkedTicket')}

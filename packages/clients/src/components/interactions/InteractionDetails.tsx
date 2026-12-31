@@ -397,7 +397,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
       <div className="space-y-block">
         <div className="flex items-center">
           <span className="font-semibold">{t('interactions.details.fields.title', { defaultValue: 'Title:' })}</span>
-          <span className="ml-2 text-lg font-medium">{interaction.title || t('interactions.details.noTitle', { defaultValue: 'No title' })}</span>
+          <span className="ml-toolbar text-lg font-medium">{interaction.title || t('interactions.details.noTitle', { defaultValue: 'No title' })}</span>
         </div>
         
         {interaction.notes && (
@@ -493,7 +493,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     return (
                       <div
                         key={artifact.artifact_id}
-                        className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
+                        className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 p-inset dark:bg-gray-800"
                       >
                         <div className="flex min-w-0 items-center gap-toolbar text-sm">
                           {artifact.artifact_type === 'transcript' ? (
@@ -536,7 +536,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {(callArtifacts.length > 0 || callMediaWithheld) && (
           <div
             id="interaction-call-artifacts-section"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile"
+            className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] p-tile"
           >
             <span className="text-sm font-bold">
               {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
@@ -563,7 +563,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
               return (
                 <div
                   key={artifact.artifactId}
-                  className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 px-3 py-2 dark:bg-gray-800"
+                  className="flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-gray-50 p-inset dark:bg-gray-800"
                 >
                   <div className="flex min-w-0 items-center gap-toolbar text-sm">
                     {isTranscript ? (
@@ -612,14 +612,14 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {interaction.status_name && (
           <div className="flex items-center">
             <span className="font-semibold">{t('interactions.details.fields.status', { defaultValue: 'Status:' })}</span>
-            <span className="ml-2">{interaction.status_name}</span>
+            <span className="ml-toolbar">{interaction.status_name}</span>
           </div>
         )}
         
         {interaction.start_time && (
           <div className="flex items-center">
             <span className="font-semibold">{t('interactions.details.fields.startTime', { defaultValue: 'Start time:' })}</span>
-            <span className="ml-2">
+            <span className="ml-toolbar">
               {formatDate(interaction.start_time)}
             </span>
           </div>
@@ -628,7 +628,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {interaction.end_time && (
           <div className="flex items-center">
             <span className="font-semibold">{t('interactions.details.fields.endTime', { defaultValue: 'End time:' })}</span>
-            <span className="ml-2">
+            <span className="ml-toolbar">
               {formatDate(interaction.end_time)}
             </span>
           </div>
@@ -637,7 +637,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {interaction.duration && (
           <div className="flex items-center">
             <span className="font-semibold">{t('interactions.details.fields.duration', { defaultValue: 'Duration:' })}</span>
-            <span className="ml-2">
+            <span className="ml-toolbar">
               {formatDuration(interaction.duration)}
             </span>
           </div>
@@ -647,7 +647,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           <span className="font-semibold">{t('interactions.details.fields.user', { defaultValue: 'User:' })}</span>
           <button
             onClick={handleUserClick}
-            className="ml-2 text-blue-500 hover:underline"
+            className="ml-toolbar text-blue-500 hover:underline"
           >
             {userFullName || interaction.user_name || t('interactions.details.unknownUser', { defaultValue: 'Unknown' })}
           </button>
@@ -658,12 +658,12 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           {interaction.contact_name ? (
             <button
               onClick={handleContactClick}
-              className="ml-2 text-blue-500 hover:underline"
+              className="ml-toolbar text-blue-500 hover:underline"
             >
               {interaction.contact_name}
             </button>
           ) : (
-            <span className="ml-2">{t('interactions.details.noContact', { defaultValue: 'No contact associated' })}</span>
+            <span className="ml-toolbar">{t('interactions.details.noContact', { defaultValue: 'No contact associated' })}</span>
           )}
         </div>
         
@@ -672,12 +672,12 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           {interaction.client_name ? (
             <button
               onClick={handleClientClick}
-              className="ml-2 text-blue-500 hover:underline"
+              className="ml-toolbar text-blue-500 hover:underline"
             >
               {interaction.client_name}
             </button>
           ) : (
-            <span className="ml-2">{t('interactions.details.noClient', { defaultValue: 'No client associated' })}</span>
+            <span className="ml-toolbar">{t('interactions.details.noClient', { defaultValue: 'No client associated' })}</span>
           )}
         </div>
       </div>

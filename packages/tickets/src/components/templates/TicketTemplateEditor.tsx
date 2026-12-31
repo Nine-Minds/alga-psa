@@ -531,7 +531,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           <Alert id={`${ID}-reference-problems`} variant="warning">
             <AlertDescription>
               <p className="font-medium">{t('templates.editor.referenceProblems', 'Some fields in this template are not valid: they refer to something that no longer exists, or do not fit together (for example a priority that does not match the board). Fix them and save:')}</p>
-              <ul className="list-disc pl-5">{referenceProblems.map((problem) => <li key={problem.field}>{problem.message}</li>)}</ul>
+              <ul className="list-disc pl-indent">{referenceProblems.map((problem) => <li key={problem.field}>{problem.message}</li>)}</ul>
             </AlertDescription>
           </Alert>
         )}
@@ -539,7 +539,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
         {errors.length > 0 && (
           <Alert id={`${ID}-errors`} variant="destructive">
             <AlertDescription>
-              <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
+              <ul className="list-disc pl-indent">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
             </AlertDescription>
           </Alert>
         )}
@@ -598,10 +598,10 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
             </p>
           </div>
           {template && (
-            <div id={`${ID}-usage`} className="space-y-1 rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
+            <div id={`${ID}-usage`} className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-tile text-sm">
               <p className="font-medium">{t('templates.usage.schedules', 'Used by {{count}} schedules', { count: template.schedule_count })}</p>
               {schedules.length > 0 && (
-                <ul className="list-disc pl-5">
+                <ul className="list-disc pl-indent">
                   {schedules.map((schedule) => (
                     <li key={schedule.definition_id}>
                       <Link href={`/msp/tickets/recurring/${schedule.definition_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">

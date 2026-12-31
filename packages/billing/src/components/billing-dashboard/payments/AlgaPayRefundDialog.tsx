@@ -217,7 +217,7 @@ export function AlgaPayRefundDialog({
               ) : null}
             </div>
             {selectedPayment ? (
-              <div className="mt-1 flex flex-wrap gap-x-block gap-y-1">
+              <div className="mt-fact flex flex-wrap gap-x-block gap-y-fact">
                 <span>
                   {t('payments.refund.originalGross', { defaultValue: 'Original payment:' })}{' '}
                   {formatMinorAmount(

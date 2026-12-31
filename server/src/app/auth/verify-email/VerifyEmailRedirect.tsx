@@ -36,7 +36,7 @@ export default function VerifyEmailRedirect() {
       </p>
       <button
         onClick={() => router.push(SIGNIN_HREF)}
-        className="mt-block px-4 py-2 bg-[rgb(var(--color-primary-600))] text-white rounded-md shadow hover:bg-[rgb(var(--color-primary-700))] transition"
+        className="mt-block px-tile-x py-list-row bg-[rgb(var(--color-primary-600))] text-white rounded-md shadow hover:bg-[rgb(var(--color-primary-700))] transition"
       >
         {t('verifyEmail.goToSignIn', 'Go to Sign in')}
       </button>

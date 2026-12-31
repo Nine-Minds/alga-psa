@@ -430,7 +430,7 @@ export default function ConnectSsoClient({
                     "rgb(var(--color-primary-500) / 0.05)"
                 }}
               >
-                <div className="flex flex-col items-center text-center space-y-4">
+                <div className="flex flex-col items-center text-center space-y-block">
                   <div className={clsx(
                     "w-32 h-32 rounded-full flex items-center justify-center flex-shrink-0",
                     branding.iconBg,
@@ -440,11 +440,11 @@ export default function ConnectSsoClient({
                   </div>
                   <div>
                     <div className={clsx(!provider.configured && "opacity-50")}>
-                      <h3 className="font-semibold text-lg mb-2">{provider.name}</h3>
+                      <h3 className="font-semibold text-lg mb-head">{provider.name}</h3>
                       <p className="text-sm text-muted-foreground">{provider.description}</p>
                     </div>
                     {!provider.configured && (
-                      <div id={`provider-${provider.id}-not-configured`} className="mt-2 space-y-1 text-xs">
+                      <div id={`provider-${provider.id}-not-configured`} className="mt-head space-y-fact text-xs">
                         <p className="text-destructive font-medium">
                           {t("connectSso.providers.notConfigured")}
                         </p>
@@ -478,7 +478,7 @@ export default function ConnectSsoClient({
                     id={`provider-${provider.id}`}
                     type="button"
                     className={clsx(
-                      "w-full mt-4",
+                      "w-full mt-block",
                       branding.buttonClass
                     )}
                     variant={branding.buttonVariant ?? "secondary"}
@@ -515,10 +515,10 @@ export default function ConnectSsoClient({
             {linkedAccounts.map((account) => (
               <div
                 key={`${account.provider}-${account.provider_account_id}`}
-                className="flex flex-col gap-2 rounded-md border p-tile md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-head rounded-md border p-tile md:flex-row md:items-center md:justify-between"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <Badge variant="secondary" className="capitalize">
                       {account.provider}
                     </Badge>

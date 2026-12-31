@@ -139,7 +139,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => setIsOpen((previous) => !previous)}
-        className="inline-flex items-center gap-1 rounded text-xs text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        className="inline-flex items-center gap-toolbar rounded text-xs text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
       >
         {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         <HelpCircle className="h-3 w-3" />
@@ -150,7 +150,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
           id={panelId}
           role="region"
           aria-labelledby={headingId}
-          className="mt-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+          className="mt-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
         >
           <p id={headingId} className="mb-head text-xs text-[rgb(var(--color-text-600))]">
             {t('expressionEditor.syntaxHelp.intro', {

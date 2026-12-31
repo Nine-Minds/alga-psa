@@ -234,7 +234,7 @@ export function HourlyServiceConfigPanel({
               
               {userTypeRates.length > 0 && (
                 <div className="mb-block">
-                  <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
+                  <div className="grid grid-cols-3 gap-toolbar font-medium text-sm mb-fact">
                     <div>
                       {t('hourlyConfig.userTypeRates.headers.userType', {
                         defaultValue: 'User type',
@@ -248,7 +248,7 @@ export function HourlyServiceConfigPanel({
                     <div></div>
                   </div>
                   {userTypeRates.map((item, index) => (
-                    <div key={index} className="grid grid-cols-3 gap-2 items-center mb-1">
+                    <div key={index} className="grid grid-cols-3 gap-toolbar items-center mb-fact">
                       <div>{userTypeOptions.find(opt => opt.value === item.user_type)?.label || item.user_type}</div>
                       <div>{money(Number(item.rate))}</div>
                       <Button

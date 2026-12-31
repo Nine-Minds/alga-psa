@@ -196,7 +196,7 @@ export function CommentEmailRecipientsControl({
         {!expanded && count > 0 && (
           <span
             id={`${idPrefix}-${COMMENT_EMAIL_RECIPIENTS_TOGGLE_ID}-count`}
-            className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs text-[rgb(var(--color-text-700))]"
+            className="rounded-full bg-[rgb(var(--color-border-100))] px-fact text-xs text-[rgb(var(--color-text-700))]"
           >
             {count}
           </span>

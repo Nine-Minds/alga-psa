@@ -641,7 +641,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         title={t('properties.contactInfo', 'Contact info')}
         headerIcon={<Building className="w-5 h-5" />}
       >
-        <div className="space-y-2">
+        <div className="space-y-head">
           <div
             className={getFieldContainerClassName('contact_name_id')}
             data-live-field="contact_name_id"
@@ -689,7 +689,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 )}
               </div>
               {showContactPicker && (
-                <div className="space-y-2">
+                <div className="space-y-head">
                   <div className="flex items-center group">
                     <ContactPicker
                       {...withDataAutomationId({ id: `${id}-contact-picker` })}
@@ -732,7 +732,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             </div>
             {/* Where this person works, the same line the grid layout's contact tile shows. */}
             {requesterLocation ? (
-              <p id={`${id}-contact-location`} className="mt-1 text-sm text-gray-600">
+              <p id={`${id}-contact-location`} className="mt-fact text-sm text-gray-600">
                 {requesterLocation.name}
               </p>
             ) : null}
@@ -740,7 +740,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               <button
                 {...withDataAutomationId({ id: `${id}-contact-use-location` })}
                 type="button"
-                className="mt-1 text-xs text-[rgb(var(--color-primary-600))] hover:underline text-left"
+                className="mt-fact text-xs text-[rgb(var(--color-primary-600))] hover:underline text-left"
                 onClick={() => onChangeLocation?.(suggestedContactLocationId)}
               >
                 {t('bento.tiles.useContactLocation', 'Use contact\'s location')}
@@ -830,7 +830,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 </Button>
               </div>
               {showClientPicker && (
-                <div className="space-y-2">
+                <div className="space-y-head">
                   <div className="flex items-center group relative">
                     <div className="w-full">
                       <ClientPicker
@@ -878,7 +878,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               )}
             </div>
             {getEditingCaption('client_id') ? (
-              <p className="mt-2 text-xs text-slate-500">{getEditingCaption('client_id')}</p>
+              <p className="mt-head text-xs text-slate-500">{getEditingCaption('client_id')}</p>
             ) : null}
             {liveFieldConflicts.client_id ? (
               <FieldConflictBanner
@@ -981,7 +981,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 )}
               </div>
               {getEditingCaption('location_id') ? (
-                <p className="mt-2 text-xs text-slate-500">{getEditingCaption('location_id')}</p>
+                <p className="mt-head text-xs text-slate-500">{getEditingCaption('location_id')}</p>
               ) : null}
               {liveFieldConflicts.location_id ? (
                 <FieldConflictBanner
@@ -1087,10 +1087,10 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAppointmentTooltip(prev => !prev)}
-                className="flex items-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                className="flex items-center text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 p-fact rounded hover:bg-blue-50 dark:hover:bg-blue-900/30"
                 title={t('properties.appointmentRequests', 'Appointment requests')}
               >
-                <CalendarCheck className="h-4 w-4 mr-1" />
+                <CalendarCheck className="h-4 w-4 mr-toolbar" />
                 <span>{appointmentRequests.length}</span>
               </button>
 
@@ -1098,8 +1098,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 <>
                   {/* Backdrop to close dropdown */}
                   <div className="fixed inset-0 z-40" onClick={() => setShowAppointmentTooltip(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-tile max-h-48 overflow-y-auto">
-                    <div className="space-y-1">
+                  <div className="absolute right-0 top-full mt-head w-72 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-tile max-h-48 overflow-y-auto">
+                    <div className="space-y-fact">
                       {appointmentRequests.map((request: any, index: number) => {
                         // Normalize PG DATE/TIME values
                         const dateVal = request.requested_date;
@@ -1185,7 +1185,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                                 </div>
                               );
                             }}
-                            className={`block w-full text-left p-2 rounded hover:bg-gray-50 cursor-pointer ${index > 0 ? 'border-t border-gray-100' : ''}`}
+                            className={`block w-full text-left p-inset rounded hover:bg-gray-50 cursor-pointer ${index > 0 ? 'border-t border-gray-100' : ''}`}
                           >
                             <div className="flex items-center justify-between mb-fact">
                               <span className="text-xs font-medium text-gray-900 truncate">
@@ -1197,11 +1197,11 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                             </div>
                             <div className="text-xs text-gray-500 flex items-center gap-toolbar">
                               <span className="flex items-center">
-                                <CalendarIcon className="h-3 w-3 mr-0.5" />
+                                <CalendarIcon className="h-3 w-3 mr-toolbar" />
                                 {displayDateTime}
                               </span>
                               <span className="flex items-center">
-                                <Clock className="h-3 w-3 mr-0.5" />
+                                <Clock className="h-3 w-3 mr-toolbar" />
                                 {request.requested_duration}m
                               </span>
                             </div>
@@ -1218,7 +1218,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
         {ticket.assigned_team_id && (
           <div className="mb-block">
             <div className="flex items-center gap-toolbar">
-              <div className="flex items-center gap-1 bg-gray-100 rounded-full pl-1 pr-2 py-1">
+              <div className="flex items-center gap-toolbar bg-gray-100 rounded-full pl-fact pr-toolbar py-fact">
                 <TeamAvatar
                   teamId={ticket.assigned_team_id!}
                   teamName={team?.team_name || t('properties.team', 'Team')}
@@ -1236,7 +1236,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                       setIsRemoveTeamDialogOpen(true);
                     }
                   }}
-                  className="ml-1 p-1 hover:bg-gray-200 rounded-full cursor-pointer"
+                  className="ml-toolbar p-fact hover:bg-gray-200 rounded-full cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </div>
@@ -1255,7 +1255,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             <h5 className="font-bold mb-head">{t('properties.primaryAgent', 'Primary agent')}</h5>
             {ticket.assigned_to ? (
               <div
-                className={`flex items-center space-x-toolbar p-2 rounded ${disableAgentSchedule ? '' : 'cursor-pointer hover:bg-gray-50'}`}
+                className={`flex items-center space-x-toolbar p-inset rounded ${disableAgentSchedule ? '' : 'cursor-pointer hover:bg-gray-50'}`}
                 onClick={disableAgentSchedule ? undefined : () => onAgentClick(ticket.assigned_to!)}
               >
                 <UserAvatar
@@ -1279,7 +1279,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   </span>
                   {getAgentScheduledHours(ticket.assigned_to!) > 0 && (
                     <div className="flex items-center text-xs text-gray-500 mt-fact">
-                      <Clock className="w-3 h-3 mr-1" />
+                      <Clock className="w-3 h-3 mr-toolbar" />
                       <span>
                         {t('properties.scheduled', 'Scheduled: {{time}}', {
                           time: formatMinutesAsHoursAndMinutes(getAgentScheduledHours(ticket.assigned_to!)),

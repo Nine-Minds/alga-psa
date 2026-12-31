@@ -19,7 +19,7 @@ interface RmmVitalsPanelProps {
 }
 
 const VitalRow = ({ label, value }: { label: string, value: React.ReactNode }) => (
-  <div className="flex items-start gap-toolbar min-h-[24px]">
+  <div className="flex items-start gap-toolbar min-h-6">
     <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
     <div className="flex-1">
       {typeof value === 'string' ? <span className="text-sm text-gray-900">{value}</span> : value}
@@ -107,7 +107,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
-            <WifiOff size={48} className="mb-2" />
+            <WifiOff size={48} className="mb-head" />
             <span className="text-sm">
               {t('rmmVitalsPanel.empty.notConnected', { defaultValue: 'Not connected to RMM' })}
             </span>
@@ -142,7 +142,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-head">
           <VitalRow 
             label={t('rmmVitalsPanel.fields.agentStatus', { defaultValue: 'Agent status' })}
             value={

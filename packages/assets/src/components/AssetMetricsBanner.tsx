@@ -49,9 +49,9 @@ const StatusText = ({
   color: string; 
   icon?: LucideIcon;
 }) => (
-  <div className="flex items-center gap-1">
+  <div className="flex items-center gap-toolbar">
     <span className={cn(
-      "text-sm font-semibold flex items-center gap-1",
+      "text-sm font-semibold flex items-center gap-toolbar",
       color === 'green' && 'text-emerald-600',
       color === 'yellow' && 'text-amber-600',
       color === 'red' && 'text-red-600',

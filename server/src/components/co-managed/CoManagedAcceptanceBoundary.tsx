@@ -59,7 +59,7 @@ export default function CoManagedAcceptanceBoundary({ children }: { children: Re
           <p>{t('coManaged.acceptance.description', { sponsor: state.scope.sponsorName })}</p>
           <p>{t(state.scope.visibilityMode === 'board_scope'
             ? 'coManaged.acceptance.boardScope' : 'coManaged.acceptance.escalationOnly')}</p>
-          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-6">
+          {state.scope.boards.length > 0 && <ul className="list-disc space-y-fact pl-indent">
             {state.scope.boards.map(board => <li key={board.id}>{board.name} — {t(board.canCollaborate
               ? 'coManaged.acceptance.collaborate' : 'coManaged.acceptance.readOnly')}</li>)}
           </ul>}

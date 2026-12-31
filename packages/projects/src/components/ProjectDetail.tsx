@@ -3633,7 +3633,7 @@ export default function ProjectDetail({
               id={`kanban-phase-status-scope-${selectedPhase.phase_id}`}
             />
             {selectedPhase.description && (
-              <p className="text-sm text-gray-600 mt-0.5">{selectedPhase.description}</p>
+              <p className="text-sm text-gray-600 mt-title">{selectedPhase.description}</p>
             )}
           </div>
         )}

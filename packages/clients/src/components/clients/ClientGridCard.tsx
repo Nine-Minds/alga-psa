@@ -126,7 +126,7 @@ const ClientGridCard = ({
                     {/* Badges are exception-only. In production 'active' covers
                         99.8% of clients and tax exemption 0.2%, so a permanent slot
                         for either would be noise on nearly every card. */}
-                    <div className="flex flex-wrap items-center gap-1 mt-1 empty:hidden">
+                    <div className="flex flex-wrap items-center gap-toolbar mt-title empty:hidden">
                         {isDefault && (
                             <Badge size="sm" className="chip-primary uppercase tracking-wide border-transparent">
                                 {t('clientGridCard.default', { defaultValue: 'Default' })}
@@ -248,7 +248,7 @@ const ClientGridCard = ({
             )}
 
             {accountManager && (
-                <div className={`mt-card-head flex items-center gap-1.5 min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
+                <div className={`mt-card-head flex items-center gap-toolbar min-w-0 text-xs text-[rgb(var(--color-text-500))] ${lastLineClass}`}>
                     <UserCircle2 className="h-3.5 w-3.5 flex-shrink-0 text-[rgb(var(--color-text-400))]" />
                     <span className="truncate">{accountManager}</span>
                 </div>

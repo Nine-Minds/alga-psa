@@ -40,7 +40,7 @@ interface ColumnRowProps {
 function columnName({ color }: ListColumn, label: string) {
   if (!color) return label;
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-toolbar">
       <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
       {label}
     </span>
@@ -88,7 +88,7 @@ function ShownColumnRow({ id, column, label, canMove, onToggle, onStep }: Column
         <Checkbox id={id} label={columnName(column, label)} checked disabled={column.required} onChange={onToggle} skipRegistration />
       </div>
       {column.required && (
-        <span className={`shrink-0 pr-2 text-xs ${MENU_MUTED}`}>
+        <span className={`shrink-0 pr-toolbar text-xs ${MENU_MUTED}`}>
           {t('listViews.columns.alwaysShown', 'Always shown')}
         </span>
       )}
@@ -168,7 +168,7 @@ export function ListViewColumns({ id, columns }: { id: string; columns: ListColu
       {hidden.length > 0 && (
         <>
           <ListViewMenuHeading>{t('listViews.columns.hidden', 'Hidden')}</ListViewMenuHeading>
-          <ul className={`${listClass} pb-1`} data-automation-id={`${id}-columns-hidden`}>
+          <ul className={`${listClass} pb-fact`} data-automation-id={`${id}-columns-hidden`}>
             {hidden.map((column) => (
               <li key={column.id} data-column-id={column.id} className={MENU_ROW}>
                 {canMove && <span className="w-7 shrink-0" />}

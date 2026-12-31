@@ -259,7 +259,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 {t('quickAdd.validationTitle', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
+                <ul className="list-disc pl-indent mt-fact text-sm">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -412,7 +412,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 disabled={isSubmitting}
               />
               {/* Client Portal Visibility - Expandable Section */}
-              <div className="border-t pt-field mt-2">
+              <div className="border-t pt-field mt-head">
                 <button
                   type="button"
                   onClick={() => setShowClientPortalConfig(!showClientPortalConfig)}

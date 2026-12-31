@@ -471,7 +471,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
             ) : (
               <>
                 <div className="mb-block">
-                  <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
+                  <div className="grid grid-cols-1 gap-toolbar max-h-60 overflow-y-auto border rounded p-inset">
                     {servicesAvailableToAdd.map(service => {
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
                       const billingMethodOption = BILLING_METHOD_OPTIONS.find(opt => opt.value === service.billing_method);
@@ -481,7 +481,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                       return (
                         <div
                           key={service.service_id}
-                          className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
+                          className="flex items-center space-x-toolbar p-fact hover:bg-muted/50 rounded"
                         >
                           <div>
                             <Checkbox

@@ -57,7 +57,7 @@ export function RmmStatusIndicator({
   if (isUnknown) {
     return (
       <span
-        className={`inline-flex items-center gap-1.5 ${sizeClasses[size]} text-gray-400 ${className}`}
+        className={`inline-flex items-center gap-toolbar ${sizeClasses[size]} text-gray-400 ${className}`}
         title={t('rmmStatusIndicator.titles.unknown', { defaultValue: 'Agent status unknown' })}
       >
         <Cloud className={iconSizes[size]} />
@@ -74,7 +74,7 @@ export function RmmStatusIndicator({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 ${sizeClasses[size]} ${
+      className={`inline-flex items-center gap-toolbar ${sizeClasses[size]} ${
         isOnline ? 'text-emerald-600' : isOverdue ? 'text-amber-600' : 'text-gray-500'
       } ${className}`}
       title={t('rmmStatusIndicator.titles.status', {
@@ -157,7 +157,7 @@ export function RmmBadge({
             : formatAgentStatus('offline')}
       </Badge>
       {showLastSeen && asset.last_seen_at && (
-        <span className="text-[10px] text-gray-400 mt-0.5 text-center">
+        <span className="text-[10px] text-gray-400 mt-title text-center">
           {formatRelativeTime(asset.last_seen_at, t)}
         </span>
       )}

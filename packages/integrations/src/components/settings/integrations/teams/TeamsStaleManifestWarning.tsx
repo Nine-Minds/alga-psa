@@ -25,7 +25,7 @@ export function TeamsStaleManifestWarning({
       <AlertTitle>
         {t('integrations.teams.settings.staleManifest.title', { defaultValue: 'Teams app package is out of date' })}
       </AlertTitle>
-      <AlertDescription className="space-y-3">
+      <AlertDescription className="space-y-block">
         <p>
           {reason === 'branding'
             ? t('integrations.teams.settings.staleManifest.brandingWarning', {

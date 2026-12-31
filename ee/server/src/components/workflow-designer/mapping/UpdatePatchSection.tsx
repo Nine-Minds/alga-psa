@@ -262,7 +262,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
 
   return (
     <>
-      <Card className="p-tile space-y-2" data-automation-id={`${idPrefix}-summary`}>
+      <Card className="p-tile space-y-head" data-automation-id={`${idPrefix}-summary`}>
         <div className="flex items-start justify-between gap-toolbar">
           <div className="min-w-0 space-y-fact">
             <div className="flex flex-wrap items-center gap-toolbar">
@@ -354,12 +354,12 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
             <div className="grid grid-cols-[240px,1fr] gap-block">
               {/* Left: grouped field catalog */}
               <div
-                className="max-h-[420px] space-y-block overflow-y-auto rounded-md border border-gray-200 bg-gray-50 p-2"
+                className="max-h-[420px] space-y-block overflow-y-auto rounded-md border border-gray-200 bg-gray-50 p-inset"
                 data-automation-id={`${idPrefix}-catalog`}
               >
                 {catalogGroups.map(({ key, fields }) => (
-                  <div key={key} className="space-y-1">
-                    <div className="px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  <div key={key} className="space-y-fact">
+                    <div className="px-fact text-[11px] font-semibold uppercase tracking-wide text-gray-500">
                       {getCatalogGroupLabel(t, key)}
                     </div>
                     {fields.map((child) => {
@@ -371,7 +371,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                           type="button"
                           disabled={disabled || isAdded}
                           onClick={() => handleAddChange(child)}
-                          className={`flex w-full items-center justify-between gap-toolbar rounded px-2 py-1.5 text-left text-sm transition-colors ${
+                          className={`flex w-full items-center justify-between gap-toolbar rounded px-inset-x py-list-row text-left text-sm transition-colors ${
                             isAdded
                               ? 'cursor-default bg-primary-50 text-primary-700'
                               : 'text-gray-700 hover:bg-white hover:text-gray-900'
@@ -395,7 +395,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
 
               {/* Right: authored change rows */}
               <div
-                className="max-h-[420px] space-y-head overflow-y-auto pr-1"
+                className="max-h-[420px] space-y-head overflow-y-auto pr-fact"
                 data-automation-id={`${idPrefix}-changes`}
               >
                 {configuredNames.length === 0 && (
@@ -413,7 +413,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                       className="rounded-md border border-gray-200"
                       data-automation-id={`${idPrefix}-change-${name}`}
                     >
-                      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 px-3 py-2">
+                      <div className="flex items-center justify-between gap-toolbar border-b border-gray-200 bg-gray-50 p-inset">
                         <span className="text-xs font-medium text-gray-700">
                           {t('inputMappingEditor.updatePatch.setFieldTo', {
                             defaultValue: 'Set {{field}} to',
@@ -435,7 +435,7 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
-                      <div className="p-2">
+                      <div className="p-inset">
                         <MappingFieldEditor
                           field={child}
                           fieldPath={`patch.${name}`}

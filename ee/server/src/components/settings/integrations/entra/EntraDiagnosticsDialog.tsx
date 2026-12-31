@@ -510,7 +510,7 @@ export function EntraDiagnosticsDialog({
             <div className="text-sm font-medium">
               {t('integrations.entra.diagnostics.labels.readiness', { defaultValue: 'Access readiness' })}
             </div>
-            <ul className="mt-fact space-y-0.5 text-xs text-muted-foreground">
+            <ul className="mt-fact space-y-title text-xs text-muted-foreground">
               {readiness.checks.map((check) => (
                 <li key={check.key}>
                   {check.ok ? '✓' : '✗'}{' '}
@@ -637,7 +637,7 @@ export function EntraDiagnosticsDialog({
                       })}
                     </Badge>
                   </summary>
-                  <div className="mt-head space-y-2 text-sm">
+                  <div className="mt-head space-y-head text-sm">
                     {step.blockedBy && (
                       <div className="text-xs text-muted-foreground">
                         {t('integrations.entra.diagnostics.labels.blockedBy', { defaultValue: 'Blocked by' })}:{' '}
@@ -653,7 +653,7 @@ export function EntraDiagnosticsDialog({
                       </div>
                     )}
                     {step.error && (
-                      <div className="rounded border border-destructive/30 bg-destructive/10 p-2">
+                      <div className="rounded border border-destructive/30 bg-destructive/10 p-inset">
                         <div className="font-medium">
                           {t('integrations.entra.diagnostics.labels.error', { defaultValue: 'Error' })}
                         </div>
@@ -703,7 +703,7 @@ export function EntraDiagnosticsDialog({
               ))}
             </div>
 
-            <Card className="space-y-2 p-tile" id="entra-diag-clients">
+            <Card className="space-y-head p-tile" id="entra-diag-clients">
               <div className="flex items-center justify-between">
                 <div className="text-sm font-medium">
                   {t('integrations.entra.diagnostics.clients.title', {
@@ -780,14 +780,14 @@ export function EntraDiagnosticsDialog({
 
               {mappings.length > 0 && (
                 <div
-                  className="max-h-40 overflow-auto rounded border p-2 text-sm"
+                  className="max-h-40 overflow-auto rounded border p-inset text-sm"
                   id="entra-diag-client-picker"
                 >
                   {mappings.map((mapping) => (
                     <Checkbox
                       key={mapping.clientId}
                       id={`entra-diag-client-${mapping.clientId}`}
-                      containerClassName="py-0.5"
+                      containerClassName="py-title"
                       checked={selectedClients.includes(mapping.clientId)}
                       onChange={(event) =>
                         setSelectedClients((prev) =>
@@ -829,12 +829,12 @@ export function EntraDiagnosticsDialog({
               )}
 
               {clientRecommendations.length > 0 && (
-                <ul className="list-disc space-y-fact pl-5 text-xs text-muted-foreground" id="entra-diag-client-recommendations">
+                <ul className="list-disc space-y-fact pl-indent text-xs text-muted-foreground" id="entra-diag-client-recommendations">
                   {clientRecommendations.map((rec, index) => (
                     <li key={`${rec.code}-${index}`}>
                       {remedyText(rec)}{' '}
                       {rec.action && canShowAction(rec.action) && (
-                        <span className="inline-flex gap-1">
+                        <span className="inline-flex gap-toolbar">
                         <Button id={`entra-diag-client-rec-${index}`} size="sm" variant="outline"
                           onClick={() => {
                             if (rec.action!.kind === 'copy') void navigator.clipboard.writeText(rec.action!.payload);
@@ -860,14 +860,14 @@ export function EntraDiagnosticsDialog({
                   data={clientResults}
                   columns={columns}
                   expandedRowRender={(record) => expandedClients.has(record.clientId) ? (
-                    <div className="space-y-2 p-2 text-xs">
+                    <div className="space-y-head p-inset text-xs">
                       <div className="text-muted-foreground">
                         {record.isComplete
                           ? t('integrations.entra.diagnostics.clients.details.completeYes', { defaultValue: 'Complete: yes' })
                           : t('integrations.entra.diagnostics.clients.details.completeNo', { defaultValue: 'Complete: no' })}
                       </div>
                       {latestFailuresByClient.get(record.clientId) && (
-                        <div className="rounded bg-muted p-2">
+                        <div className="rounded bg-muted p-inset">
                           <div className="font-medium">
                             {t('integrations.entra.diagnostics.clients.details.latestSyncFailure', {
                               defaultValue: 'Latest sync failure',
@@ -880,10 +880,10 @@ export function EntraDiagnosticsDialog({
                         </div>
                       )}
                       {record.steps.map(step => (
-                        <details key={step.id} className="rounded border p-2">
+                        <details key={step.id} className="rounded border p-inset">
                           <summary className="cursor-pointer">{stepTitle(step)} <Badge variant={statusVariant(step.status)}>{t(`integrations.entra.diagnostics.statuses.${step.status}`, { defaultValue: step.status })}</Badge></summary>
-                          {step.error?.message && <p className="my-2">{step.error.message}</p>}
-                          {step.recommendations?.map((rec, index) => <p key={index} className="my-2">{remedyText(rec)}</p>)}
+                          {step.error?.message && <p className="my-head">{step.error.message}</p>}
+                          {step.recommendations?.map((rec, index) => <p key={index} className="my-head">{remedyText(rec)}</p>)}
                           <CodeBlock>{JSON.stringify({ data: step.data, http: step.http, error: step.error }, null, 2)}</CodeBlock>
                         </details>
                       ))}

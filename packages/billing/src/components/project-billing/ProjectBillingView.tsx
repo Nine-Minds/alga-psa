@@ -325,7 +325,7 @@ function TermsDialog({
             />
           </div>
           {frozenEntryCount > 0 && (
-            <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] px-3 py-2 text-xs text-[rgb(var(--badge-info-text))]">
+            <div className="rounded-md border border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] p-inset text-xs text-[rgb(var(--badge-info-text))]">
               {t(
                 'billing.terms.lockedSummary',
                 '{{count}} entries totaling {{amount}} are locked and will not change.',

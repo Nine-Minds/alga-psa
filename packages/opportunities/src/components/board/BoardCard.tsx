@@ -56,7 +56,7 @@ export function BoardCard({
           </Badge>
         ) : null}
       </div>
-      <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
+      <div className="flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
         {clientDrawer ? (
           <Button
             id={`opportunity-board-client-${item.opportunity_id}`}

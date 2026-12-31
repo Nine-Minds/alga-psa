@@ -328,7 +328,7 @@ export function GmailProviderForm({
       {!googleConfigReady && (
         <Alert variant="destructive">
           <AlertDescription>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="font-medium">{t('forms.gmail.oauth.notConfigured', { defaultValue: 'Google integration is not configured for this tenant.' })}</div>
               <div className="text-sm">
                 {t('forms.gmail.oauth.setupHelp', { defaultValue: 'Configure tenant-owned Google OAuth + Pub/Sub first: Settings → Integrations → Providers.' })}

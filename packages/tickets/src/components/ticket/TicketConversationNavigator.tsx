@@ -730,7 +730,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
         return (
           <li key={message.commentId} id={ticketConversationMessageAnchorId(id, message.commentId, isInDrawer)} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
-            className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
+            className={`space-y-line py-list-row ${focused ? '-mx-fact rounded px-fact ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>
             <time className="text-xs text-muted-foreground" dateTime={message.createdAt}>
               {formatDate(message.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}

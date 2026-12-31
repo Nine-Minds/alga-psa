@@ -329,7 +329,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                 searchPlaceholder={t('bulk.bundle.addTicketSearchPlaceholder', 'Search tickets by number or title')}
                 emptyMessage={t('bulk.bundle.addTicketEmpty', 'Search for tickets to add')}
               />
-              <ul id={`${id}-bundle-members`} className="mt-2 max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
+              <ul id={`${id}-bundle-members`} className="mt-head max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {memberRows.map(member => (
                   <li key={member.ticket_id} className="flex items-center gap-toolbar px-tile-x py-list-row text-sm">
                     <span className="min-w-0 flex-1 truncate">
@@ -348,7 +348,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                 ))}
               </ul>
               {members.length < 2 && (
-                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+                <p className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                   {t('bulk.bundle.needMoreTickets', 'Add at least one more ticket to bundle.')}
                 </p>
               )}

@@ -88,12 +88,12 @@ export function SalesbuildrWebhookCard({ webhook, describeError, formatTime, onC
             </p>
           )}
           <p className="text-sm">{t('integrations.salesbuildr.webhook.help')}</p>
-          <div className="max-w-3xl space-y-3">
+          <div className="max-w-3xl space-y-field">
             {fields.map(({ field, label, value }) => (
-              <div key={field} className="space-y-1">
+              <div key={field} className="space-y-fact">
                 <Label>{label}</Label>
-                <div className="flex items-center gap-2">
-                  <Code id={`salesbuildr-webhook-${field}`} className="min-w-0 flex-1 break-all rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2 text-sm">{value}</Code>
+                <div className="flex items-center gap-toolbar">
+                  <Code id={`salesbuildr-webhook-${field}`} className="min-w-0 flex-1 break-all rounded-md border border-[rgb(var(--color-border-200))] p-inset text-sm">{value}</Code>
                   <Button
                     id={`salesbuildr-webhook-copy-${field}`}
                     variant="outline"
@@ -108,7 +108,7 @@ export function SalesbuildrWebhookCard({ webhook, describeError, formatTime, onC
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-toolbar">
             {!secret && (
               <Button id="salesbuildr-webhook-show-secret" variant="outline" disabled={busy} onClick={() => void reveal(false)}>
                 {t('integrations.salesbuildr.webhook.showSecret')}

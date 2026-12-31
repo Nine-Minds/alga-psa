@@ -6,6 +6,7 @@ import { PhoneText } from '@alga-psa/ui/components/PhoneText';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -519,7 +520,7 @@ export default function AppointmentRequestsPanel({
             <ListFilterToolbar controller={list} className="mb-block" />
 
             {/* Request List */}
-            <div className="flex-1 overflow-y-auto space-y-2">
+            <div className="flex-1 overflow-y-auto space-y-board-card">
               {isLoading ? (
                 <div className="text-center py-empty text-gray-500">{t('requests.list.loading', { defaultValue: 'Loading requests...' })}</div>
               ) : filteredRequests.length === 0 ? (
@@ -895,22 +896,18 @@ export default function AppointmentRequestsPanel({
                       )}
 
                       {meetingCreationFailed && (
-                        <div
-                          id="teams-meeting-failure-alert"
-                          className="rounded-md border border-red-300 bg-red-50 p-tile space-y-2"
-                          role="alert"
-                        >
-                          <div className="text-sm font-medium text-red-800">
+                        <Alert id="teams-meeting-failure-alert" variant="destructive">
+                          <AlertTitle>
                             {t('requests.approval.teamsMeetingFailure.title', {
                               defaultValue: 'The Microsoft Teams meeting could not be created',
                             })}
-                          </div>
-                          <div className="text-sm text-red-700">
+                          </AlertTitle>
+                          <AlertDescription>
                             {t('requests.approval.teamsMeetingFailure.description', {
                               defaultValue: 'The appointment was not approved. Retry meeting creation, or approve without a meeting and generate one later.',
                             })}
-                          </div>
-                          <div className="flex gap-toolbar">
+                          </AlertDescription>
+                          <div className="mt-field flex gap-toolbar">
                             <Button
                               id="retry-teams-meeting"
                               size="sm"
@@ -931,7 +928,7 @@ export default function AppointmentRequestsPanel({
                               })}
                             </Button>
                           </div>
-                        </div>
+                        </Alert>
                       )}
 
                       <div className="flex gap-toolbar">

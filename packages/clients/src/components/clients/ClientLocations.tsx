@@ -237,7 +237,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 value={location.phone}
                 helperText={t('clients.locations.card.phoneHelper', 'Phone number for this location')}
               >
-                <div className="mt-1">
+                <div className="mt-fact">
                   <><span>{t('clients.locations.card.phoneLabel', 'Phone')}: </span><PhoneText value={location.phone} extension={location.phone_extension} defaultCountry={location.country_code} /></>
                 </div>
               </LocationDetailField>
@@ -255,7 +255,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
             )}
             
             {contacts.length > 0 && (
-              <div className="mt-2">
+              <div className="mt-head">
                 <button
                   type="button"
                   id={`client-location-contact-count-${location.location_id}`}
@@ -270,7 +270,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   })}
                 </button>
                 {areContactsExpanded && (
-                  <ul className="mt-1 space-y-0.5">
+                  <ul className="mt-fact space-y-title">
                     {contacts.map((contact) => (
                       <li key={contact.contact_name_id} className="text-xs">
                         <Link
@@ -289,7 +289,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
               </div>
             )}
 
-            <div className="flex gap-toolbar mt-2">
+            <div className="flex gap-toolbar mt-head">
               {location.is_billing_address && (
                 <Badge variant="info" size="sm">
                   {t('clients.locations.card.billingTag', 'Billing')}
@@ -309,20 +309,20 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 value={location.notes}
                 helperText={t('clients.locations.card.notesHelper', 'Additional notes for this location')}
               >
-                <div className="mt-2 text-xs text-gray-500">
+                <div className="mt-head text-xs text-gray-500">
                   {location.notes}
                 </div>
               </LocationDetailField>
             )}
 
             {renderEquipment && (
-              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-2">
+              <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-line">
                 <button
                   type="button"
                   id={`client-location-equipment-toggle-${location.location_id}`}
                   data-automation-id={`client-location-equipment-toggle-${location.location_id}`}
                   aria-expanded={isEquipmentExpanded}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                  className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                   onClick={() => setIsEquipmentExpanded((previous) => !previous)}
                 >
                   {isEquipmentExpanded ? (

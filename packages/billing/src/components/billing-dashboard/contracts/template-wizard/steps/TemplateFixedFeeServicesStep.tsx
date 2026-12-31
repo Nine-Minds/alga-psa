@@ -309,7 +309,7 @@ export function TemplateFixedFeeServicesStep({
           </div>
         </div>
 
-        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
+        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-head text-sm">
           <p>
             <strong>{t('templateFixed.preview.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}</strong>{' '}
             {recurringPreview.cadenceOwnerLabel}
@@ -325,7 +325,7 @@ export function TemplateFixedFeeServicesStep({
             <strong>{recurringPreview.materializedPeriodsHeading}:</strong>
           </p>
           <p>{recurringPreview.materializedPeriodsSummary}</p>
-          <ul className="list-disc pl-5 space-y-fact">
+          <ul className="list-disc pl-indent space-y-fact">
             {recurringPreview.materializedPeriods.map((period) => (
               <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                 <span>

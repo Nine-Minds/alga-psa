@@ -208,12 +208,12 @@ const Sidebar: React.FC<SidebarProps> = ({
         // under the last bottom item, so its sub-items read as one marked group.
         <li
           key={item.name}
-          className={isExpanded ? 'my-1 py-1 border-y border-sidebar-text/20' : undefined}
+          className={isExpanded ? 'my-fact py-fact border-y border-sidebar-text/20' : undefined}
           data-automation-id={isExpanded ? `sidebar-section-open-${itemId}` : undefined}
         >
           {menuItem}
           {item.subItems && openSubmenu === item.name && (
-            <ul className={`ml-4 mt-2 ${sideMenu.list}`}>
+            <ul className={`ml-indent mt-head ${sideMenu.list}`}>
               {item.subItems.map((subItem: MenuItem): React.JSX.Element => (
                 <li key={subItem.name}>
                   <SidebarSubMenuItem
@@ -257,7 +257,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </Tooltip.Trigger>
           <Tooltip.Portal>
             <Tooltip.Content
-              className="bg-subMenu-bg text-subMenu-text px-2 py-1 rounded-md text-sm"
+              className="bg-subMenu-bg text-subMenu-text px-inset-x py-fact rounded-md text-sm"
               side="right"
               sideOffset={5}
             >
@@ -341,7 +341,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         ) : (
           <>
             {tenantLogoUrl && failedTenantLogoUrl !== tenantLogoUrl ? (
-              <div className="w-8 h-8 bg-sidebar-text/5 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
+              <div className="w-control h-control bg-sidebar-text/5 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                 <img
                   src={tenantLogoUrl}
                   alt={brandDisplayName}
@@ -350,7 +350,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 />
               </div>
             ) : (
-              <div className="w-8 h-8 bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
+              <div className="w-control h-control bg-[rgb(var(--color-primary-600))] rounded-full flex items-center justify-center overflow-hidden flex-shrink-0">
                 <Image
                   src="/images/avatar-purple-background.png"
                   alt={appLogoAlt ?? t('sidebar.logoAlt', { defaultValue: 'AlgaPSA logo' })}
@@ -375,7 +375,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       {/* Swapped-nav header: the mode's own name, then the way back out. */}
       {isSubMode && (
         <div
-          className={`px-2 pb-2 transition-all duration-200 ease-out ${
+          className={`px-inset-x pb-head transition-all duration-200 ease-out ${
             isTransitioning
               ? transitionDirection === 'out'
                 ? 'opacity-0 translate-x-[-10px]'
@@ -387,7 +387,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             <h2
               id="sidebar-mode-title"
               data-automation-id="sidebar-mode-title"
-              className="px-2 pt-1 pb-2 text-base font-semibold text-sidebar-text truncate"
+              className="px-inset-x pt-fact pb-head text-base font-semibold text-sidebar-text truncate"
             >
               {modeTitle}
             </h2>
@@ -415,7 +415,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 </Tooltip.Trigger>
                 <Tooltip.Portal>
                   <Tooltip.Content
-                    className="bg-subMenu-bg text-subMenu-text px-2 py-1 rounded-md text-sm z-50"
+                    className="bg-subMenu-bg text-subMenu-text px-inset-x py-fact rounded-md text-sm z-50"
                     side="right"
                     sideOffset={5}
                   >
@@ -459,7 +459,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         ))}
         {/* Extension navigation items - shown in extensions mode as installed extensions */}
         {isExtensionsMode && (
-          <div className="mt-4 border-t border-sidebar-text/20 pt-4 px-2">
+          <div className="mt-block border-t border-sidebar-text/20 pt-block px-inset-x">
             <DynamicNavigationSlot collapsed={!sidebarOpen} />
           </div>
         )}
@@ -493,7 +493,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             href="https://github.com/Nine-Minds/alga-psa/releases"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-sidebar-text/60 hover:text-sidebar-text transition-colors flex items-center gap-1"
+            className="text-xs text-sidebar-text/60 hover:text-sidebar-text transition-colors flex items-center gap-toolbar"
             title={sidebarOpen ? undefined : t('sidebar.version', { defaultValue: 'Version {{version}}', version: appVersion })}
           >
             {sidebarOpen ? (
@@ -514,7 +514,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             title={t('sidebar.poweredByVersion', { defaultValue: 'Powered by AlgaPSA v{{version}}', version: appVersion })}
-            className={`mt-1.5 flex items-center gap-1.5 text-[11px] text-sidebar-text/60 hover:text-sidebar-text transition-colors ${
+            className={`mt-fact flex items-center gap-toolbar text-[11px] text-sidebar-text/60 hover:text-sidebar-text transition-colors ${
               sidebarOpen ? '' : 'justify-center'
             }`}
           >

@@ -217,7 +217,7 @@ export default function ShareLinkDialog({
                     {existingLinks.map((link) => (
                       <div
                         key={link.share_id}
-                        className="flex items-center justify-between p-2 rounded-md border bg-muted/30"
+                        className="flex items-center justify-between p-inset rounded-md border bg-muted/30"
                       >
                         <div className="flex items-center gap-toolbar min-w-0">
                           {getShareTypeIcon(link.share_type as ShareType)}
@@ -247,7 +247,7 @@ export default function ShareLinkDialog({
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-toolbar">
                           <Button
                             id={`share-copy-${link.share_id}`}
                             variant="ghost"

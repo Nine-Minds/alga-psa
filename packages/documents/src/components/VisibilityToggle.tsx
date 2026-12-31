@@ -33,7 +33,7 @@ export default function VisibilityToggle({
       aria-pressed={isClientVisible}
       title={label}
       onClick={() => onToggle(!isClientVisible)}
-      className={`p-1 rounded transition-colors ${
+      className={`p-fact rounded transition-colors ${
         disabled
           ? 'opacity-50 cursor-not-allowed'
           : 'hover:bg-gray-100 dark:hover:bg-[rgb(var(--color-border-100))]'

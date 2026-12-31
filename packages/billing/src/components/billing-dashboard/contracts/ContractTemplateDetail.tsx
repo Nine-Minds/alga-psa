@@ -1176,7 +1176,7 @@ const ContractTemplateDetail: React.FC = () => {
                   mode="edit"
                   isSaving={isSavingBasics}
                   onCancel={handleCancelBasics}
-                  className="pt-2"
+                  className="pt-head"
                 />
               </form>
             </CardContent>
@@ -1292,7 +1292,7 @@ const ContractTemplateDetail: React.FC = () => {
                   mode="edit"
                   isSaving={isSavingGuidance}
                   onCancel={handleCancelGuidance}
-                  className="pt-2"
+                  className="pt-head"
                 />
               </form>
             </CardContent>
@@ -1385,7 +1385,7 @@ const ContractTemplateDetail: React.FC = () => {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-block text-sm text-[rgb(var(--color-text-700))]">
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <div className="flex items-center justify-between">
                   <span>
                     {t("templateDetail.clientAssignments.totalAssignments", {
@@ -1530,7 +1530,7 @@ const ContractTemplateDetail: React.FC = () => {
                       defaultValue: "Tags",
                     })}
                   </span>
-                  <div className="flex flex-wrap gap-toolbar mt-1">
+                  <div className="flex flex-wrap gap-toolbar mt-fact">
                     {templateTags.map((tag) => (
                       <Badge key={tag} variant="default-muted">
                         {tag}
@@ -2099,7 +2099,7 @@ const ContractTemplateDetail: React.FC = () => {
                                   </span>
                                 )}
                                 {service.bucket_overlay && (
-                                  <span className="flex items-center gap-1">
+                                  <span className="flex items-center gap-toolbar">
                                     <Package className="h-3 w-3 text-[rgb(var(--color-primary-500))]" />
                                     {t(
                                       "templateDetail.composition.bucketSummary",

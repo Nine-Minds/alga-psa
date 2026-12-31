@@ -83,8 +83,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             <p className="mt-fact text-lg text-muted-foreground">{tCommon('common.noData')}</p>
           ) : (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           )}
         </div>
@@ -170,8 +170,8 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             <p className="mt-fact text-lg text-gray-500">{t('invoice.allPaid')}</p>
           ) : (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           )}
         </div>
@@ -204,12 +204,12 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
           <p className="text-sm font-medium text-gray-500">{t('quotes.pendingQuotes', 'Pending quotes')}</p>
           {isLoading ? (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           ) : pendingQuotes.length > 0 ? (
             <>
-              <p className="mt-2 text-3xl font-semibold">{pendingQuotes.length}</p>
+              <p className="mt-head text-3xl font-semibold">{pendingQuotes.length}</p>
               <p className="mt-title text-sm text-gray-500">
                 {t('quotes.awaitingResponse', {
                   count: pendingQuotes.length,
@@ -269,7 +269,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
                   <Skeleton className="h-6 w-1/2 mb-head" />
                   <Skeleton className="h-4 w-1/3 mb-head" />
                   <Skeleton className="h-4 w-full mb-head" />
-                  <Skeleton className="h-2 w-full mb-1" />
+                  <Skeleton className="h-2 w-full mb-fact" />
                   <div className="flex justify-between">
                     <Skeleton className="h-3 w-1/4" />
                     <Skeleton className="h-3 w-1/4" />
@@ -282,7 +282,7 @@ const BillingOverviewTab: React.FC<BillingOverviewTabProps> = React.memo(({
             <div className="flex items-center justify-center py-empty">
               <div className="text-center">
                 <AlertCircle className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-2 text-lg font-medium text-gray-900">{t('bucket.noContractLineTitle')}</h3>
+                <h3 className="mt-head text-lg font-medium text-gray-900">{t('bucket.noContractLineTitle')}</h3>
                 <p className="mt-title text-sm text-gray-500">
                   {t('bucket.noContractLineDescription')}
                 </p>

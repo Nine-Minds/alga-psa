@@ -657,7 +657,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
   if (loading && !queue) {
     return (
       <Card id="marketplace-billing-issues-loading" className="p-empty">
-        <div className="flex flex-col items-center justify-center gap-2">
+        <div className="flex flex-col items-center justify-center gap-head">
           <Spinner size="md" />
           <span className="text-sm text-muted-foreground">
             {t('marketplaceIssues.loading', {
@@ -1625,7 +1625,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       setMapTargetId(queue?.lookupOptions.products[0]?.serviceId ?? '');
                     }
                   }}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x h-control text-sm"
                 >
                   {mapDialog?.review?.subjectKind === 'account' ? (
                     <>
@@ -1672,7 +1672,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                   id="marketplace-map-target-select"
                   value={mapTargetId}
                   onChange={(e) => setMapTargetId(e.target.value)}
-                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 h-control text-sm"
+                  className="w-full rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-control-x h-control text-sm"
                   required
                 >
                   <option value="">

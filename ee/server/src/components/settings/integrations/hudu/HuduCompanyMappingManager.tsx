@@ -364,20 +364,20 @@ const HuduCompanyMappingManager: React.FC = () => {
       )}
 
       {/* Summary */}
-      <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-        <span id="hudu-mapping-count-mapped" className="flex items-center gap-1">
+      <div className="flex flex-wrap gap-block text-sm text-muted-foreground">
+        <span id="hudu-mapping-count-mapped" className="flex items-center gap-toolbar">
           <Link2 className="h-4 w-4 text-green-500" />
           {mappedCount} {t('integrations.hudu.mapping.counters.mapped', { defaultValue: 'mapped' })}
         </span>
-        <span id="hudu-mapping-count-suggested" className="flex items-center gap-1">
+        <span id="hudu-mapping-count-suggested" className="flex items-center gap-toolbar">
           <Sparkles className="h-4 w-4 text-blue-500" />
           {suggestedCount} {t('integrations.hudu.mapping.counters.suggested', { defaultValue: 'suggested' })}
         </span>
-        <span id="hudu-mapping-count-unmapped" className="flex items-center gap-1">
+        <span id="hudu-mapping-count-unmapped" className="flex items-center gap-toolbar">
           <Link2Off className="h-4 w-4 text-amber-500" />
           {unmappedCount} {t('integrations.hudu.mapping.counters.unmapped', { defaultValue: 'unmapped' })}
         </span>
-        <span id="hudu-mapping-count-total" className="flex items-center gap-1">
+        <span id="hudu-mapping-count-total" className="flex items-center gap-toolbar">
           {rows.length} {t('integrations.hudu.mapping.counters.total', { defaultValue: 'total' })}
         </span>
       </div>
@@ -398,13 +398,13 @@ const HuduCompanyMappingManager: React.FC = () => {
           <table className="w-full">
             <thead>
               <tr className="border-b bg-muted/50">
-                <th className="px-4 py-3 text-left text-sm font-medium">
+                <th className="px-cell-x py-list-row text-left text-sm font-medium">
                   {t('integrations.hudu.mapping.table.huduCompany', { defaultValue: 'Hudu company' })}
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-medium">
+                <th className="px-cell-x py-list-row text-left text-sm font-medium">
                   {t('integrations.hudu.mapping.table.algaClient', { defaultValue: 'AlgaPSA client' })}
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-medium w-28">
+                <th className="px-cell-x py-list-row text-center text-sm font-medium w-28">
                   {t('integrations.hudu.mapping.table.status', { defaultValue: 'Status' })}
                 </th>
               </tr>
@@ -424,7 +424,7 @@ const HuduCompanyMappingManager: React.FC = () => {
                     key={row.hudu_company_id}
                     className="border-b last:border-b-0 hover:bg-muted/30"
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-cell-x py-list-row">
                       <div className="font-medium">{row.hudu_company_name}</div>
                       <div className="text-xs text-muted-foreground">
                         {t('integrations.hudu.mapping.companyId', { defaultValue: 'ID' })}: {row.hudu_company_id}
@@ -437,8 +437,8 @@ const HuduCompanyMappingManager: React.FC = () => {
                         ) : null}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className={`flex items-center gap-1 ${isSaving ? 'pointer-events-none opacity-60' : ''}`}>
+                    <td className="px-cell-x py-list-row">
+                      <div className={`flex items-center gap-toolbar ${isSaving ? 'pointer-events-none opacity-60' : ''}`}>
                         <ClientPicker
                           id={`hudu-client-picker-${row.hudu_company_id}`}
                           searchClients={searchClientsForPicker}
@@ -487,7 +487,7 @@ const HuduCompanyMappingManager: React.FC = () => {
                       {status === 'suggested' && row.suggestion && (
                         <div
                           id={`hudu-mapping-suggestion-${row.hudu_company_id}`}
-                          className="mt-1 text-xs text-muted-foreground"
+                          className="mt-fact text-xs text-muted-foreground"
                         >
                           {t('integrations.hudu.mapping.suggestion.label', { defaultValue: 'Suggested' })}:{' '}
                           {suggestionSourceLabel(row.suggestion.source)} (
@@ -495,7 +495,7 @@ const HuduCompanyMappingManager: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-cell-x py-list-row text-center">
                       {status === 'pending' ? (
                         <Badge id={`hudu-mapping-status-${row.hudu_company_id}`} variant="secondary">
                           {t('integrations.hudu.mapping.status.pending', { defaultValue: 'Pending' })}

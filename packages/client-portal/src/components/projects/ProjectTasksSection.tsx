@@ -91,10 +91,10 @@ export default function ProjectTasksSection({
       <div className="bg-gray-50 p-tile rounded-lg">
         <div className="animate-pulse">
           <div className="h-5 bg-gray-200 rounded w-1/4 mb-block"></div>
-          <div className="space-y-2">
-            <div className="h-12 bg-gray-200 rounded"></div>
-            <div className="h-12 bg-gray-200 rounded"></div>
-            <div className="h-12 bg-gray-200 rounded"></div>
+          <div className="space-y-head">
+            <div className="h-control-lg bg-gray-200 rounded"></div>
+            <div className="h-control-lg bg-gray-200 rounded"></div>
+            <div className="h-control-lg bg-gray-200 rounded"></div>
           </div>
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function ProjectTasksSection({
                 <div className="border-t border-gray-200">
                   {phaseTasks.map((task) => (
                     <div key={task.task_id} className="p-tile border-b border-gray-100 last:border-b-0">
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         {/* Task Name */}
                         {visibleFields.includes('task_name') && task.task_name && (
                           <h4 className="font-medium text-gray-900">{task.task_name}</h4>
@@ -175,7 +175,7 @@ export default function ProjectTasksSection({
                         )}
 
                         {/* Task Details Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-toolbar text-sm">
                           {/* Status */}
                           {visibleFields.includes('status') && task.status_name && (
                             <div>

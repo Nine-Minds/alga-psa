@@ -83,7 +83,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
                       </TableCell>
                       <TableCell>
                         {ticket.priority_name && (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-toolbar">
                             <div className="w-2 h-2 rounded-full bg-primary-500" />
                             <span className="text-xs font-medium text-[rgb(var(--color-text-700))]">{ticket.priority_name}</span>
                           </div>

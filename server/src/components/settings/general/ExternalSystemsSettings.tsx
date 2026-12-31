@@ -249,7 +249,7 @@ const ExternalSystemsSettings: React.FC = () => {
         title={t('ticketing.externalSystems.builtInTitle')}
         description={t('ticketing.externalSystems.builtInSubtitle')}
       >
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-toolbar">
           {builtInSystems.map((system) => (
             <Badge
               key={system.key}

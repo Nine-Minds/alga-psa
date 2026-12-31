@@ -132,7 +132,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                 ))}
               </ul>
               {remaining > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-head text-xs text-muted-foreground">
                   {t('importExport.export.dialog.estimateMore', { defaultValue: 'and {{types}} more record types', types: remaining })}
                 </p>
               )}
@@ -148,7 +148,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                   ))}
                 </ul>
                 {estimate.fitsRecordsOnly && (
-                  <p className="mt-2">
+                  <p className="mt-head">
                     {t('importExport.export.dialog.recordsOnlyOffer', { defaultValue: 'Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.' })}
                   </p>
                 )}

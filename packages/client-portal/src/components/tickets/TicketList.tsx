@@ -393,7 +393,7 @@ export function TicketList() {
         const hasCategory = !!(record.category_id || record.subcategory_id);
         const categoryLabel = hasCategory ? formatCategoryLabel(record, categories, categoryAliases) : null;
         return (
-          <div className="flex flex-col gap-0.5 overflow-hidden">
+          <div className="flex flex-col gap-title overflow-hidden">
             <Link
               href={`/client-portal/tickets/${record.ticket_id}`}
               className="block truncate font-semibold text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-secondary-600))]"
@@ -401,7 +401,7 @@ export function TicketList() {
             >
               {value}
             </Link>
-            <div className="flex items-center gap-1.5 overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
+            <div className="flex items-center gap-toolbar overflow-hidden text-[11px] leading-tight text-[rgb(var(--color-text-500))]">
               <Link
                 href={`/client-portal/tickets/${record.ticket_id}`}
                 className="shrink-0 font-identifier text-[11px] text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-secondary-600))]"
@@ -447,7 +447,7 @@ export function TicketList() {
                 <button
                   id="change-ticket-status-button"
                   type="button"
-                  className="inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-[rgb(var(--color-text-700))] cursor-pointer"
+                  className="inline-flex min-w-0 items-center gap-toolbar rounded-full border px-inset-x py-fact text-xs font-medium text-[rgb(var(--color-text-700))] cursor-pointer"
                   style={{ backgroundColor: `rgb(${hue} / 0.14)`, borderColor: `rgb(${hue} / 0.30)` }}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -464,7 +464,7 @@ export function TicketList() {
                   .map((status) => (
                     <DropdownMenu.Item
                       key={status.value}
-                      className="px-4 py-2 text-sm hover:bg-gray-100 cursor-pointer outline-none"
+                      className="px-tile-x py-list-row text-sm hover:bg-gray-100 cursor-pointer outline-none"
                       onSelect={() => {
                         if (record.status_id !== status.value) {
                           setTicketToUpdateStatus({

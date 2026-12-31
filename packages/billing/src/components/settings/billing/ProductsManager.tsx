@@ -465,7 +465,7 @@ const ProductsManager: React.FC = () => {
               }}
               className="flex items-center"
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('products.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -476,7 +476,7 @@ const ProductsManager: React.FC = () => {
               }}
               className="flex items-center"
             >
-              <Tag size={14} className="mr-2" />
+              <Tag size={14} className="mr-toolbar" />
               {t('products.actions.printLabel', { defaultValue: 'Print label' })}
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -499,12 +499,12 @@ const ProductsManager: React.FC = () => {
             >
               {record.is_active === false ? (
                 <>
-                  <RotateCcw size={14} className="mr-2" />
+                  <RotateCcw size={14} className="mr-toolbar" />
                   {t('products.actions.restore', { defaultValue: 'Restore' })}
                 </>
               ) : (
                 <>
-                  <Archive size={14} className="mr-2" />
+                  <Archive size={14} className="mr-toolbar" />
                   {t('products.actions.archive', { defaultValue: 'Archive' })}
                 </>
               )}
@@ -517,7 +517,7 @@ const ProductsManager: React.FC = () => {
                 handlePermanentDeleteClick(record);
               }}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('products.actions.delete', { defaultValue: 'Delete' })}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -934,7 +934,7 @@ const ProductsManager: React.FC = () => {
               })}
             </span>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p>
                 {t('products.permanentDelete.blocked', {
                   name:
@@ -949,7 +949,7 @@ const ProductsManager: React.FC = () => {
                   <li key={i}>{a.description}</li>
                 ))}
               </ul>
-              <p className="text-sm mt-2">
+              <p className="text-sm mt-head">
                 {t('products.permanentDelete.archiveInstead', {
                   defaultValue:
                     'To remove this product, first remove it from all associated records, or use Archive instead.'

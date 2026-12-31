@@ -654,7 +654,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const formDisabled = isUploading || isReadingColumns;
 
   const uploadProgress = progress.length > 0 && (
-    <div className="space-y-2" data-testid="amp-upload-progress">
+    <div className="space-y-head" data-testid="amp-upload-progress">
       <p className="text-xs font-medium text-foreground">
         {t('importExport.migration.upload.progressOverall', {
           defaultValue: 'Uploaded {{uploaded}} of {{total}} MB',
@@ -662,9 +662,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           total: megabytes(totals.total),
         })}
       </p>
-      <ul className="space-y-1 text-xs text-muted-foreground">
+      <ul className="space-y-fact text-xs text-muted-foreground">
         {progress.map((item) => (
-          <li key={item.name} className="flex items-center justify-between gap-2">
+          <li key={item.name} className="flex items-center justify-between gap-toolbar">
             <span className="truncate">{item.name}</span>
             <span className="shrink-0 tabular-nums">
               {item.total === 0 ? 100 : Math.floor((item.committed / item.total) * 100)}%
@@ -677,7 +677,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   /** One error line for both halves of the dialog, and for the step after them. */
   const errorLine = uploadError && (
-    <Alert variant="destructive" className="mt-4">
+    <Alert variant="destructive" className="mt-block">
       <AlertDescription>
         {uploadError.file ? `${uploadError.file}: ` : ''}
         {migrationDisplayErrorMessage(uploadError, t)}
@@ -708,7 +708,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           {t(sourceUpload.omissions)}
         </p>
       </>}
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
             <Input
               id="amp-package-file-input"
@@ -731,7 +731,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             </p>
           </div>
           {spreadsheetSelected && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <Label htmlFor="amp-spreadsheet-entity">{t('importExport.migration.upload.entityLabel', { defaultValue: 'Spreadsheet records represent' })}</Label>
               <CustomSelect id="amp-spreadsheet-entity" value={entityType} onValueChange={(value) => { if (isSpreadsheetEntityType(value)) { setEntityType(value); forgetColumns(); } }} disabled={formDisabled} options={[
                 { value: 'assets', label: t('importExport.migration.spreadsheet.entities.assets', { defaultValue: 'Assets (legacy asset import)' }) }, { value: 'organizations', label: t('importExport.migration.spreadsheet.entities.organizations', { defaultValue: 'Organizations' }) }, { value: 'locations', label: t('importExport.migration.spreadsheet.entities.locations', { defaultValue: 'Locations' }) }, { value: 'contacts', label: t('importExport.migration.spreadsheet.entities.contacts', { defaultValue: 'Contacts' }) }, { value: 'tickets', label: t('importExport.migration.spreadsheet.entities.tickets', { defaultValue: 'Tickets' }) }, { value: 'ticket_comments', label: t('importExport.migration.spreadsheet.entities.ticketComments', { defaultValue: 'Ticket comments' }) },

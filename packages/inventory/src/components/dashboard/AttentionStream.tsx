@@ -367,7 +367,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <Dot tone={item.band === 'red' ? 'red' : item.band === 'amber' ? 'amber' : 'info'} />
       </div>
       <div className="min-w-0">
-        <div className="mb-1.5 flex min-w-0 items-center gap-toolbar">
+        <div className="mb-head flex min-w-0 items-center gap-toolbar">
           <Badge size="sm" className={cn('flex-shrink-0 lowercase border-transparent', chipTone[item.category])}>
             <RowIcon item={item} />
             {kindLabel(item, t)}
@@ -399,13 +399,13 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <div className={cn('tabular-nums text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
           {rowMetric.main}
         </div>
-        {rowMetric.sub ? <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
+        {rowMetric.sub ? <div className="mt-title text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}
       </div>
       <a
         id={`inventory-dashboard-attention-action-${item.id}`}
         href={item.action.href}
         className={cn(
-          'col-span-2 inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors md:col-span-1',
+          'col-span-2 inline-flex h-control items-center justify-center gap-toolbar rounded-md border px-inset-x text-xs font-semibold transition-colors md:col-span-1',
           item.action.primary
             ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-500))] text-white hover:bg-[rgb(var(--color-primary-600))]'
             : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-primary-600))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]',
@@ -442,7 +442,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
             ) : null}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5 pb-2">
+        <div className="flex flex-wrap gap-toolbar pb-head">
           {FILTERS.map((next) => (
             <button
               key={next}
@@ -450,7 +450,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
               type="button"
               onClick={() => setFilter(next)}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                'rounded-full border px-inset-x py-fact text-xs font-medium transition-colors',
                 filter === next
                   ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-500))] text-white'
                   : 'border-[rgb(var(--color-border-300))] text-[rgb(var(--color-text-600))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))]',
@@ -471,7 +471,7 @@ export function AttentionStream({ items, urgentCount }: AttentionStreamProps) {
             if (rows.length === 0) return null;
             return (
               <section key={band} id={`inventory-dashboard-attention-band-${band}`}>
-                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-2">
+                <div className="flex items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] px-tile-x py-list-row">
                   <Dot tone={band === 'red' ? 'red' : band === 'amber' ? 'amber' : 'info'} />
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))]">
                     {bandLabel(band, t)}

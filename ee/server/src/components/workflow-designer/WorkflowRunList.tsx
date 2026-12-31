@@ -810,7 +810,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                       ) : (
                         <span>{run.workflow_name ?? run.workflow_id}</span>
                       )}
-                      <div className="flex flex-wrap items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-toolbar">
                         <Badge className="bg-gray-100 text-gray-700 border-gray-200 text-[10px]">
                           {/* How this run started; runs without a trigger type were started by hand. */}
                           {formatWorkflowRunTrigger(run.trigger_type ?? null, run.trigger_type ? null : (run as { event_type?: string | null }).event_type ?? null)}
@@ -837,7 +837,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                         <div className="font-identifier text-[11px] text-gray-700 break-all">
                           {run.source_payload_schema_ref}
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-toolbar">
                           {run.trigger_mapping_applied ? (
                             <Badge variant="info" className="text-[10px]">
                               {t('runList.table.trigger.mapped', { defaultValue: 'Mapped' })}

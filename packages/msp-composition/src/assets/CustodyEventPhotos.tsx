@@ -30,7 +30,7 @@ function CustodyEventPhoto({ documentId, id }: { documentId: string; id: string 
   if (!photo || failed) return null;
   return (
     <>
-      <button className="mr-2 mt-2" type="button" id={id} hidden={!loaded} onClick={() => setOpen(true)}>
+      <button className="mr-toolbar mt-head" type="button" id={id} hidden={!loaded} onClick={() => setOpen(true)}>
         <img src={photo.url} alt={loaded ? photo.document.document_name : ''} className="h-16 w-16 rounded object-cover" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
       </button>
       {open ? <Documents id={`${id}-viewer`} documents={[]} userId="" readOnly drawerOnly documentToOpen={photo.document} onDocumentClosed={() => setOpen(false)} /> : null}

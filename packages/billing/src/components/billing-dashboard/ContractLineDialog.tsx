@@ -1405,7 +1405,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     }`}
                   >
                     <div className="flex items-start gap-toolbar">
-                      <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
+                      <Icon className={`h-8 w-8 mt-title flex-shrink-0 ${accent}`} />
                       <div>
                         <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                         <p className="text-sm text-muted-foreground">{description}</p>

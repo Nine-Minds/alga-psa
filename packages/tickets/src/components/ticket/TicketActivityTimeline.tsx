@@ -726,11 +726,11 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-toolbar">
-            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
+            <span className="mt-title flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
               {record.icon}
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 font-medium text-[rgb(var(--color-text-900))]">
+              <div className="flex flex-wrap items-center gap-toolbar font-medium text-[rgb(var(--color-text-900))]">
                 <span>{record.title}</span>
                 {record.annotation ? (
                   <Badge variant="default-muted">
@@ -767,7 +767,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         kind: 'person',
         keep: 2,
         render: (value: unknown, record: FormattedEntry) => (
-          <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
+          <span className="inline-flex items-center gap-toolbar text-xs text-[rgb(var(--color-text-700))]">
             <User2 className="h-3 w-3" />
             {String(value ?? '')}
             <ViaPrincipalLabel principalName={record.rawActivity?.via_principal_name} />
@@ -852,7 +852,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   return (
     <div className="flex h-full flex-col">
       {filterBar}
-      <div className="flex-1 overflow-auto p-2">
+      <div className="flex-1 overflow-auto p-inset">
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
@@ -874,7 +874,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {selectedEntry?.rawActivity ? (
           <div
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
-            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset"
           >
             <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">

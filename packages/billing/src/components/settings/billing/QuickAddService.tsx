@@ -473,7 +473,7 @@ if (isActionMessageError(createdService)) {
                 {t('quickAddService.validation.summary', {
                   defaultValue: 'Please fix the following errors:'
                 })}
-                <ul className="list-disc pl-5 mt-1 text-sm">
+                <ul className="list-disc pl-indent mt-fact text-sm">
                   {validationErrors.map((err, index) => (
                     <li key={index}>{err}</li>
                   ))}
@@ -575,7 +575,7 @@ if (isActionMessageError(createdService)) {
               <div className="flex justify-between items-center mb-field">
                 <label className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
                   {t('quickAddService.fields.pricing.label', { defaultValue: 'Pricing *' })}
-                  <span className="text-xs font-normal text-muted-foreground ml-2">
+                  <span className="text-xs font-normal text-muted-foreground ml-toolbar">
                     (
                     {serviceData.billing_method === 'fixed'
                       ? t('quickAddService.fields.pricing.rateType.monthly', { defaultValue: 'Monthly' })
@@ -664,7 +664,7 @@ if (isActionMessageError(createdService)) {
                   </div>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-head">
                 {t('quickAddService.fields.pricing.help', {
                   defaultValue: 'Add prices in multiple currencies. The first currency is the primary rate.'
                 })}

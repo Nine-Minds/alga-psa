@@ -455,7 +455,7 @@ export default function EntraReconciliationQueue() {
       {successMessage ? <p className="text-sm text-success">{successMessage}</p> : null}
 
       {activeCategoryCount > 1 ? (
-        <div className="flex flex-wrap gap-1.5" id="entra-reconciliation-queue-filters">
+        <div className="flex flex-wrap gap-toolbar" id="entra-reconciliation-queue-filters">
           <Button
             id="entra-queue-filter-all"
             type="button"
@@ -520,10 +520,10 @@ export default function EntraReconciliationQueue() {
         </div>
       ) : null}
 
-      <div className="space-y-4">
+      <div className="space-y-block">
         {showConflicts ? (
-          <div className="space-y-2" id="entra-queue-section-ownership-conflicts">
-            <div className="flex items-center gap-2">
+          <div className="space-y-head" id="entra-queue-section-ownership-conflicts">
+            <div className="flex items-center gap-toolbar">
               <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
               <h4 className="text-sm font-semibold">
                 {t('integrations.entra.reconciliation.sections.ownershipConflicts.title', {
@@ -543,10 +543,10 @@ export default function EntraReconciliationQueue() {
               return (
                 <div
                   key={item.queueItemId}
-                  className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"
+                  className="rounded-md border border-warning/40 bg-warning/5 p-inset text-sm"
                   id={`entra-queue-item-${item.queueItemId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">{person}</p>
                     <Badge variant="warning" size="sm">
                       {t('integrations.entra.reconciliation.ownershipConflict.badge')}
@@ -564,7 +564,7 @@ export default function EntraReconciliationQueue() {
                   </p>
 
                   {item.priorOwner ? (
-                    <p className="mt-1.5 text-xs text-muted-foreground">
+                    <p className="mt-fact text-xs text-muted-foreground">
                       {t('integrations.entra.reconciliation.ownershipConflict.priorOwnerHeld', {
                         client: readableClient(item.priorOwner.clientName, clientFallback),
                       })}
@@ -572,17 +572,17 @@ export default function EntraReconciliationQueue() {
                   ) : null}
 
                   {item.competingOwners && item.competingOwners.length > 0 ? (
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-head space-y-fact">
                       <p className="text-xs font-medium">
                         {t('integrations.entra.reconciliation.ownershipConflict.competingClients')}
                       </p>
-                      <ul className="space-y-1">
+                      <ul className="space-y-fact">
                         {item.competingOwners.map((owner, idx) => {
                           const criteriaLabels = readableCriteriaLabels(owner.matchedCriteria, t);
                           return (
                             <li
                               key={`${item.queueItemId}-competing-${idx}`}
-                              className="flex flex-wrap items-center gap-1.5 text-xs"
+                              className="flex flex-wrap items-center gap-toolbar text-xs"
                             >
                               <span className="font-medium">
                                 {readableClient(owner.clientName, clientFallback)}
@@ -599,7 +599,7 @@ export default function EntraReconciliationQueue() {
                     </div>
                   ) : null}
 
-                  <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-muted-foreground">
+                  <p className="mt-head rounded-md bg-muted/40 p-inset text-xs text-muted-foreground">
                     {t('integrations.entra.reconciliation.ownershipConflict.correction')}
                   </p>
                 </div>
@@ -609,8 +609,8 @@ export default function EntraReconciliationQueue() {
         ) : null}
 
         {showAccess ? (
-          <div className="space-y-2" id="entra-queue-section-unresolved-access">
-            <div className="flex items-center gap-2">
+          <div className="space-y-head" id="entra-queue-section-unresolved-access">
+            <div className="flex items-center gap-toolbar">
               <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
               <h4 className="text-sm font-semibold">
                 {t('integrations.entra.reconciliation.sections.unresolvedAccess.title', {
@@ -643,17 +643,17 @@ export default function EntraReconciliationQueue() {
               return (
                 <div
                   key={review.effectId}
-                  className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"
+                  className="rounded-md border border-warning/40 bg-warning/5 p-inset text-sm"
                   id={`entra-queue-legacy-seat-${review.effectId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">
                       {person}
                       {matchedEmail && matchedEmail !== person ? (
                         <span className="font-normal text-muted-foreground"> · {matchedEmail}</span>
                       ) : null}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge variant="warning" size="sm">
                         {t('integrations.entra.reconciliation.legacySeats.badge')}
                       </Badge>
@@ -667,9 +667,9 @@ export default function EntraReconciliationQueue() {
                       </Badge>
                     </div>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="mt-fact flex flex-wrap items-center gap-toolbar text-xs text-muted-foreground">
                     {hasMoveClients ? (
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-toolbar">
                         <span>{review.sourceClientName}</span>
                         <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         <span>{review.destinationClientName}</span>
@@ -680,10 +680,10 @@ export default function EntraReconciliationQueue() {
                     <span>·</span>
                     <span>{formatDateTime(review.updatedAt || review.createdAt)}</span>
                   </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
+                  <p className="mt-fact text-xs text-muted-foreground">
                     {t('integrations.entra.reconciliation.legacySeats.untouchedReason')}
                   </p>
-                  <p className="mt-1.5 rounded-md bg-muted/40 p-2 text-xs text-muted-foreground">
+                  <p className="mt-fact rounded-md bg-muted/40 p-inset text-xs text-muted-foreground">
                     {t('integrations.entra.reconciliation.legacySeats.correction')}
                   </p>
                 </div>
@@ -702,12 +702,12 @@ export default function EntraReconciliationQueue() {
               return (
                 <div
                   key={item.queueItemId}
-                  className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"
+                  className="rounded-md border border-warning/40 bg-warning/5 p-inset text-sm"
                   id={`entra-queue-item-${item.queueItemId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">{person}</p>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge variant="warning" size="sm">
                         {t('integrations.entra.reconciliation.portalConflicts.badge')}
                       </Badge>
@@ -726,10 +726,10 @@ export default function EntraReconciliationQueue() {
                       time: formatDateTime(item.createdAt),
                     })}
                   </p>
-                  <p className="mt-1.5 text-xs font-medium">
+                  <p className="mt-fact text-xs font-medium">
                     {readablePortalConflictReason(conflictType, t)}
                   </p>
-                  <p className="mt-1.5 rounded-md bg-muted/40 p-2 text-xs text-muted-foreground">
+                  <p className="mt-fact rounded-md bg-muted/40 p-inset text-xs text-muted-foreground">
                     {t('integrations.entra.reconciliation.portalConflicts.correction')}
                   </p>
                 </div>
@@ -746,12 +746,12 @@ export default function EntraReconciliationQueue() {
               return (
                 <div
                   key={item.queueItemId}
-                  className="rounded-md border border-border/60 p-3 text-sm"
+                  className="rounded-md border border-border/60 p-inset text-sm"
                   id={`entra-queue-item-${item.queueItemId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">{person}</p>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge variant="warning" size="sm">
                         {t('integrations.entra.reconciliation.retainedExclusion.badge')}
                       </Badge>
@@ -770,10 +770,10 @@ export default function EntraReconciliationQueue() {
                       time: formatDateTime(item.createdAt),
                     })}
                   </p>
-                  <p className="mt-1.5 text-xs text-muted-foreground">
+                  <p className="mt-fact text-xs text-muted-foreground">
                     {t('integrations.entra.reconciliation.retainedExclusion.explanation')}
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 p-2">
+                  <div className="mt-head flex flex-wrap items-center justify-between gap-toolbar rounded-md bg-muted/40 p-inset">
                     <span className="text-xs text-muted-foreground">
                       {t('integrations.entra.reconciliation.retainedExclusion.correction')}
                     </span>
@@ -795,8 +795,8 @@ export default function EntraReconciliationQueue() {
         ) : null}
 
         {showIncomplete ? (
-          <div className="space-y-2" id="entra-queue-section-incomplete-reconciliations">
-            <div className="flex items-center gap-2">
+          <div className="space-y-head" id="entra-queue-section-incomplete-reconciliations">
+            <div className="flex items-center gap-toolbar">
               <Clock className="h-4 w-4 text-warning" aria-hidden="true" />
               <h4 className="text-sm font-semibold">
                 {t('integrations.entra.reconciliation.sections.incomplete.title', {
@@ -818,10 +818,10 @@ export default function EntraReconciliationQueue() {
               return (
                 <div
                   key={effect.effectId}
-                  className="rounded-md border border-border/60 p-3 text-sm"
+                  className="rounded-md border border-border/60 p-inset text-sm"
                   id={`entra-queue-incomplete-${effect.effectId}`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <p className="font-medium">
                       {person}
                       {effect.personEmail && effect.personEmail !== person ? (
@@ -831,7 +831,7 @@ export default function EntraReconciliationQueue() {
                         </span>
                       ) : null}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-toolbar">
                       <Badge variant={needsManual ? 'error' : 'warning'} size="sm">
                         {needsManual
                           ? t('integrations.entra.reconciliation.incomplete.manualReviewBadge')
@@ -852,13 +852,13 @@ export default function EntraReconciliationQueue() {
                     </div>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="mt-fact flex flex-wrap items-center gap-toolbar text-xs text-muted-foreground">
                     <span>{readableTriggerKind(effect.transitionKind, t)}</span>
                     {effect.sourceClientName || effect.destinationClientName ? (
                       <>
                         <span>·</span>
                         {effect.sourceClientName && effect.destinationClientName ? (
-                          <span className="inline-flex items-center gap-1">
+                          <span className="inline-flex items-center gap-toolbar">
                             <span>{effect.sourceClientName}</span>
                             <ArrowRight className="h-3 w-3" aria-hidden="true" />
                             <span>{effect.destinationClientName}</span>
@@ -882,16 +882,16 @@ export default function EntraReconciliationQueue() {
                   </div>
 
                   {effect.blockedByIncompleteBlockPhase ? (
-                    <p className="mt-1.5 text-xs text-warning">
+                    <p className="mt-fact text-xs text-warning">
                       {t('integrations.entra.reconciliation.incomplete.waitingOnBlockPhase')}
                     </p>
                   ) : null}
 
                   {effect.lastError ? (
-                    <p className="mt-1.5 text-xs text-destructive">{effect.lastError}</p>
+                    <p className="mt-fact text-xs text-destructive">{effect.lastError}</p>
                   ) : null}
 
-                  <p className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-muted-foreground">
+                  <p className="mt-head rounded-md bg-muted/40 p-inset text-xs text-muted-foreground">
                     {needsManual
                       ? t('integrations.entra.reconciliation.incomplete.nextActionManual')
                       : t('integrations.entra.reconciliation.incomplete.nextActionAutomatic')}
@@ -903,7 +903,7 @@ export default function EntraReconciliationQueue() {
         ) : null}
 
         {showMatches ? (
-          <div className="space-y-2" id="entra-queue-section-ambiguous-matches">
+          <div className="space-y-head" id="entra-queue-section-ambiguous-matches">
             {activeCategoryCount > 1 ? (
               <h4 className="text-sm font-semibold">
                 {t('integrations.entra.reconciliation.sections.ambiguousMatches.title', {
@@ -914,10 +914,10 @@ export default function EntraReconciliationQueue() {
             {ambiguousMatches.map((item) => (
               <div
                 key={item.queueItemId}
-                className="rounded-md border border-border/60 p-3 text-sm"
+                className="rounded-md border border-border/60 p-inset text-sm"
                 id={`entra-queue-item-${item.queueItemId}`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <p className="font-medium">{readablePersonName(item, personFallback)}</p>
                   {item.clientName ? (
                     <Badge variant="default-muted" size="sm">
@@ -934,13 +934,13 @@ export default function EntraReconciliationQueue() {
                     time: formatDateTime(item.createdAt),
                   })}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-fact text-xs text-muted-foreground">
                   {t('integrations.entra.reconciliation.candidate.label', {
                     count: item.candidateContacts.length,
                   })}
                 </p>
                 {item.candidateContacts.length > 0 ? (
-                  <ul className="mt-1 list-disc pl-4 text-xs text-muted-foreground">
+                  <ul className="mt-fact list-disc pl-indent text-xs text-muted-foreground">
                     {item.candidateContacts.slice(0, 3).map((candidate, index) => (
                       <li key={`${item.queueItemId}-candidate-${index}`}>
                         {String(
@@ -952,7 +952,7 @@ export default function EntraReconciliationQueue() {
                     ))}
                   </ul>
                 ) : null}
-                <div className="mt-3 space-y-2">
+                <div className="mt-block space-y-head">
                   {item.clientId ? (
                     <p className="text-xs text-muted-foreground">
                       {item.clientName

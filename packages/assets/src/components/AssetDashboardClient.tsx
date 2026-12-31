@@ -1118,7 +1118,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
         <div className="flex items-center gap-toolbar">
-          <div className="p-1.5 bg-gray-50 rounded-lg border border-gray-100">
+          <div className="p-fact bg-gray-50 rounded-lg border border-gray-100">
             {getAssetTypeIcon(value)}
           </div>
           <span className="text-sm font-medium text-gray-700">
@@ -1221,7 +1221,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         const acceptanceState = record.open_checkout?.acceptance_state;
         const acceptanceVariant = acceptanceState ? acceptanceBadgeVariant(acceptanceState) : null;
         return (
-          <div className="flex min-w-0 flex-col gap-0.5" data-testid={`asset-held-by-${record.asset_id}`}>
+          <div className="flex min-w-0 flex-col gap-title" data-testid={`asset-held-by-${record.asset_id}`}>
             <CheckoutHolderChip
               id={`asset-held-by-chip-${record.asset_id}`}
               holderKind={record.holder_kind}
@@ -1259,7 +1259,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
           return <span className="text-sm text-[rgb(var(--color-text-500))]">{t('assetDashboardClient.table.noDueDate', { defaultValue: '—' })}</span>;
         }
         return (
-          <div className="flex flex-wrap items-center gap-1.5" data-testid={`asset-due-${record.asset_id}`}>
+          <div className="flex flex-wrap items-center gap-toolbar" data-testid={`asset-due-${record.asset_id}`}>
             <span className={`text-sm ${checkout?.is_overdue ? 'font-medium text-[rgb(var(--badge-error-text))]' : 'text-[rgb(var(--color-text-700))]'}`}>{due}</span>
             {checkout?.is_overdue ? (
               <Badge variant="error" id={`asset-overdue-badge-${record.asset_id}`}>
@@ -1301,8 +1301,8 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
         const systemLabel = primary.source_system_label
           || formatImportSourceSystem(primary.source_system, primary.namespace);
         return (
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <div className="flex items-baseline gap-1.5 min-w-0">
+          <div className="flex flex-col gap-title min-w-0">
+            <div className="flex items-baseline gap-toolbar min-w-0">
               {systemLabel ? (
                 <span className="text-sm font-medium text-[rgb(var(--color-text-700))] truncate">
                   {systemLabel}
@@ -2175,13 +2175,13 @@ function SummaryTile({ id, title, helper, value, icon, isLoading }: SummaryTileP
   return (
     <Card className="p-tile" {...withDataAutomationId({ id })}>
       <div className="flex items-center gap-block">
-        <div className="rounded-lg bg-gray-100 p-2 text-gray-700">
+        <div className="rounded-lg bg-gray-100 p-inset text-gray-700">
           {icon}
         </div>
         <div>
           <p className="text-sm font-medium text-gray-600">{title}</p>
           {isLoading ? (
-            <div className="mt-1 h-6 w-20 animate-pulse rounded skeleton-fill" />
+            <div className="mt-fact h-6 w-20 animate-pulse rounded skeleton-fill" />
           ) : (
             <p className="text-2xl font-semibold text-gray-900">{value}</p>
           )}

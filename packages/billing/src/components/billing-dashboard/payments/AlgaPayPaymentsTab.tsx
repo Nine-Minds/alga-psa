@@ -1347,7 +1347,7 @@ export default function AlgaPayPaymentsTab({
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-pending-requirements-list"
-                          className="list-disc space-y-label pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`req-${index}`}>{translateRequirement(requirement)}</li>
@@ -1388,7 +1388,7 @@ export default function AlgaPayPaymentsTab({
                       {connection.pendingRequirements.length > 0 && (
                         <ul
                           id="algapay-restricted-requirements-list"
-                          className="list-disc space-y-label pl-5 text-sm text-[rgb(var(--color-text-800))]"
+                          className="list-disc space-y-label pl-indent text-sm text-[rgb(var(--color-text-800))]"
                         >
                           {connection.pendingRequirements.map((requirement, index) => (
                             <li key={`restricted-req-${index}`}>{translateRequirement(requirement)}</li>

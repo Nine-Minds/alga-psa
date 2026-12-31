@@ -133,7 +133,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
         const total = Number(record.total_minutes);
         const pct = total > 0 ? Math.max(0, Math.min(100, (remaining / total) * 100)) : 0;
         return (
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-col items-end gap-fact">
             <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('columns.remainingOfTotal', { remaining: formatNumber(remaining / 60, HOURS_FORMAT), total: formatNumber(total / 60, HOURS_FORMAT), defaultValue: '{{remaining}} / {{total}} hrs' })}
             </span>
@@ -166,7 +166,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
       kind: 'status',
       keep: 2,
       render: (_value: string, record) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-toolbar">
           {getStatusBadge(t, record)}
           {record.contract_coverage && record.contract_coverage.length > 0 && (
             <HourBlockCoverageNotice

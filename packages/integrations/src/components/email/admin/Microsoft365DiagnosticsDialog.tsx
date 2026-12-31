@@ -208,7 +208,7 @@ export function Microsoft365DiagnosticsDialog({
                   <div className="font-medium mb-label">
                     {t('microsoft365.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {report.recommendations.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -228,7 +228,7 @@ export function Microsoft365DiagnosticsDialog({
                     </div>
                     <div className="shrink-0">{renderStatusBadge(step.status)}</div>
                   </summary>
-                  <div className="mt-head text-sm space-y-2">
+                  <div className="mt-head text-sm space-y-head">
                     {step.http && (
                       <div className="text-xs text-muted-foreground">
                         {step.http.method} {step.http.path || step.http.url || ''}{' '}
@@ -238,7 +238,7 @@ export function Microsoft365DiagnosticsDialog({
                       </div>
                     )}
                     {step.error && (
-                      <div className="text-destructive bg-destructive/10 border border-destructive/30 rounded p-2">
+                      <div className="text-destructive bg-destructive/10 border border-destructive/30 rounded p-inset">
                         <div className="font-medium">
                           {t('microsoft365.labels.error', { defaultValue: 'Error' })}
                         </div>

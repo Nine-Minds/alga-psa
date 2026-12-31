@@ -431,7 +431,7 @@ describe('the columns, density and defaults in ListViewMenu', () => {
     act(() => screen.getByLabelText('Pin header').focus());
     await user.keyboard(' ');
     expect(look.display[0].onChange).toHaveBeenCalledWith(true);
-    expect(screen.getByLabelText('Pin header').getAttribute('aria-describedby')).toBe('project-view-menu-pin-header-hint');
+    expect(screen.getByLabelText('Pin header').getAttribute('aria-describedby')).toBe('project-view-menu-pin-header-help');
   });
 
   it('puts display beside the columns without saved views, and marks a hidden column', () => {

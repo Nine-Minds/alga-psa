@@ -405,7 +405,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
 
   return (
     <div className="border-t pt-block space-y-field">
-      <div className="flex items-center gap-toolbar mb-1">
+      <div className="flex items-center gap-toolbar mb-fact">
         <Link2 className="h-5 w-5 text-gray-500" />
         <h3 className="font-semibold">{depsT('title', 'Dependencies')}</h3>
         <CreateButton
@@ -427,7 +427,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             const isEditing = editingId === dep.dependency_id;
             const effectiveType = getEffectiveType(dep, true);
             return isEditing ? (
-              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
+              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-inset bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -463,14 +463,14 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             ) : (
               <div
                 key={dep.dependency_id}
-                className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                className="flex items-center justify-between p-inset bg-gray-50 rounded-lg"
               >
                 <div className="flex items-center gap-toolbar">
                   {displayInfo.icon}
                   <span className="text-sm text-gray-600">{displayInfo.label}</span>
                   {renderTaskName(dep.predecessor_task)}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Button
                     id={`edit-dep-${dep.dependency_id}`}
                     variant="icon"
@@ -501,7 +501,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             const isEditing = editingId === dep.dependency_id;
             const effectiveType = getEffectiveType(dep, false);
             return isEditing ? (
-              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
+              <div key={dep.dependency_id} className="flex items-center gap-toolbar p-inset bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -537,14 +537,14 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             ) : (
               <div
                 key={dep.dependency_id}
-                className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                className="flex items-center justify-between p-inset bg-gray-50 rounded-lg"
               >
                 <div className="flex items-center gap-toolbar">
                   {displayInfo.icon}
                   <span className="text-sm text-gray-600">{displayInfo.label}</span>
                   {renderTaskName(dep.successor_task)}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Button
                     id={`edit-dep-${dep.dependency_id}`}
                     variant="icon"
@@ -581,7 +581,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             const taskTypeInfo = getTaskTypeInfo(dep.targetTaskTypeKey);
             const isEditing = editingId === dep.tempId;
             return isEditing ? (
-              <div key={dep.tempId} className="flex items-center gap-toolbar p-2 bg-gray-50 rounded-lg">
+              <div key={dep.tempId} className="flex items-center gap-toolbar p-inset bg-gray-50 rounded-lg">
                 <CustomSelect
                   value={editingType}
                   onValueChange={(v) => setEditingType(v as DependencyType)}
@@ -623,7 +623,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
             ) : (
               <div
                 key={dep.tempId}
-                className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                className="flex items-center justify-between p-inset bg-gray-50 rounded-lg"
               >
                 <div className="flex items-center gap-toolbar">
                   {typeInfo.icon}
@@ -639,7 +639,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                     <span className="text-sm font-medium">{dep.targetTaskName}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Button
                     id={`edit-pending-dep-${index}`}
                     variant="icon"

@@ -197,8 +197,8 @@ export const PipelineStart: React.FC<{
   const { t } = useTranslation('msp/workflows');
   return (
     <div className="flex flex-col items-center">
-      <div className="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/15 border-2 border-green-500">
-        <Play className="h-4 w-4 text-green-600 ml-0.5" />
+      <div className="flex items-center justify-center w-control h-control rounded-full bg-green-500/15 border-2 border-green-500">
+        <Play className="h-4 w-4 text-green-600 ml-toolbar" />
       </div>
       <div className="text-xs text-gray-500 mt-fact">
         {t('pipeline.start', { defaultValue: 'Start' })}
@@ -249,7 +249,7 @@ export const PipelineConnector: React.FC<{
 
   return (
     <div
-      className="relative flex flex-col items-center py-1"
+      className="relative flex flex-col items-center py-fact"
       data-position={position}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -288,7 +288,7 @@ export const PipelineConnector: React.FC<{
       )}
       {showButton && isActive && (
         <span
-          className="absolute top-1/2 left-1/2 ml-4 -translate-y-1/2 whitespace-nowrap rounded bg-primary-50 px-1.5 py-0.5 text-[11px] font-medium text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
+          className="absolute top-1/2 left-1/2 ml-indent -translate-y-1/2 whitespace-nowrap rounded bg-primary-50 px-fact py-title text-[11px] font-medium text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
           data-testid="pipeline-insertion-point-label"
         >
           {t('pipeline.insertionPointLabel', { defaultValue: 'New steps go here' })}
@@ -322,7 +322,7 @@ export const EmptyPipeline: React.FC<{
   } ${canAdd ? 'hover:border-primary-400 cursor-pointer' : ''}`;
   const content = (
     <>
-      <div className={`${isActive ? 'text-primary-500' : 'text-gray-400'} ${compact ? 'mb-1' : 'mb-block'}`}>
+      <div className={`${isActive ? 'text-primary-500' : 'text-gray-400'} ${compact ? 'mb-fact' : 'mb-block'}`}>
         <Plus className={compact ? 'h-4 w-4' : 'h-8 w-8'} />
       </div>
       <p className={`text-center ${compact ? 'text-xs' : 'text-sm'} ${isActive ? 'text-primary-700 dark:text-primary-300' : 'text-gray-500'}`}>
@@ -377,7 +377,7 @@ export const StepCardSummary: React.FC<{
       config?.inputMapping?.patch as Parameters<typeof summarizeWorkflowPatchChanges>[0]
     );
     return (
-      <div className="space-y-0.5">
+      <div className="space-y-title">
         <div className="flex items-center gap-toolbar flex-wrap">
           {config?.actionId && (
             <Badge variant="default-muted" className="font-identifier">
@@ -503,11 +503,11 @@ export const CollapsibleBlock: React.FC<{
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
   return (
-    <div className="mt-2">
+    <div className="mt-head">
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="flex items-center gap-toolbar mb-head hover:bg-gray-50 rounded px-1 py-0.5 -ml-1"
+        className="flex items-center gap-toolbar mb-head hover:bg-gray-50 rounded px-fact py-title -ml-fact"
       >
         {isExpanded ? (
           <ChevronDown className="h-3 w-3 text-gray-400" />
@@ -523,7 +523,7 @@ export const CollapsibleBlock: React.FC<{
       </button>
 
       {isExpanded && (
-        <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-200">
+        <div className="ml-indent pl-inset-x border-l-2 border-dashed border-gray-200">
           {children}
         </div>
       )}

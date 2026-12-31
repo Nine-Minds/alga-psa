@@ -127,7 +127,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
   if (!status) {
     return error
       ? <Alert variant="destructive" id="salesbuildr-load-error"><AlertDescription>{error}</AlertDescription></Alert>
-      : <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
+      : <p className="py-empty text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
   }
 
   const phaseRows: PhaseRow[] = SALESBUILDR_PHASES.flatMap((phase) => {
@@ -245,7 +245,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
             {!status.setupCompleted && (
               <Alert variant="warning" id="salesbuildr-setup-notice">
                 <AlertDescription>
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <p>{t('integrations.salesbuildr.setup.help')}</p>
                     <Button
                       id="salesbuildr-finish-setup"
@@ -266,7 +266,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
             {status.stuckOpportunities.total > 0 && (
               <Alert variant="warning" id="salesbuildr-stuck-opportunities">
                 <AlertDescription>
-                  <div className="space-y-3">
+                  <div className="space-y-block">
                     <p>{t('integrations.salesbuildr.status.opportunitiesStuck', { opportunities: status.stuckOpportunities.total })}</p>
                     {status.stuckOpportunities.names.length > 0 && <p>{status.stuckOpportunities.names.join(' · ')}</p>}
                     <Button

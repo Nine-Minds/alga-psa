@@ -202,7 +202,7 @@ export default function RoleManagement() {
       dataIndex: 'role_name',
       kind: 'name',
       render: (_: unknown, record: IRole) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {record.role_name}
           <ManagedRoleBadge role={record} />
         </span>

@@ -453,7 +453,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     return (
       <div className="min-w-0 max-w-full">
         {/* Toggle switches above the editor - same pattern as TicketConversation */}
-        <div className="flex items-center space-x-field mt-2 mb-field">
+        <div className="flex items-center space-x-field mt-head mb-field">
           {!hideInternalTab && (
             <div className="flex items-center space-x-toolbar">
               <Switch
@@ -489,7 +489,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           uploadFile={uploadFile}
         />
 
-        <div className="flex justify-end space-x-toolbar mt-1 min-w-0 max-w-full">
+        <div className="flex justify-end space-x-toolbar mt-fact min-w-0 max-w-full">
           <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
@@ -628,7 +628,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       tabIndex={linked ? -1 : undefined}
       className={`group/comment w-full max-w-full min-w-0 ${
         // Compact (timeline) entries are a left accent rule, not a boxed card.
-        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-field shadow-sm'
+        isCompact ? 'border-l-2 rounded-r-md pl-inset-x pr-toolbar py-line hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-inset mb-field shadow-sm'
       } ${
         accentBorderClassName ??
         'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
@@ -637,7 +637,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       }`}
     >
       <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-fact'}`}>
-        <div className={isCompact ? 'mr-2' : 'mr-2'}>
+        <div className={isCompact ? 'mr-toolbar' : 'mr-toolbar'}>
           {/* Conditionally render SystemAvatar, UserAvatar or ContactAvatar */}
           {isSystemAuthor ? (
             <SystemAvatar
@@ -696,7 +696,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     <a
                       {...withDataAutomationId({ id: `${commentId}-bundled-update-badge` })}
                       href={`/msp/tickets/${conversation.bundle_mirror_source.master_ticket_id}`}
-                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))] hover:underline"
+                      className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-inset-x py-title text-xs font-medium text-[rgb(var(--color-text-600))] hover:underline"
                     >
                       {conversation.bundle_mirror_source.master_ticket_number
                         ? t('conversation.bundledUpdateFrom', { number: conversation.bundle_mirror_source.master_ticket_number })
@@ -915,7 +915,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               )}
             </div>
             {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
-              <div className={`c-actions ${isCompact ? 'flex space-x-0.5' : 'space-x-toolbar'}`}>
+              <div className={`c-actions ${isCompact ? 'flex space-x-toolbar' : 'space-x-toolbar'}`}>
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
                   <EmojiPickerPopover
@@ -1016,10 +1016,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   className={`prose max-w-none w-full min-w-0 overflow-hidden break-words ${
                     isCompact
                       ? // Compact: shrink the editor's side-menu horizontal padding to the 4px
-                        // node-selection ring width (offset by -mx-1 so text keeps its x),
-                        // and count the 3px the editor puts above its first line.
-                        'prose-sm mt-[calc(var(--ui-space-comment-name)-3px)] -mx-1 text-sm leading-snug [&_.bn-editor]:!px-1'
-                      : 'mt-1'
+                        // node-selection ring width (offset by -mx-fact so text keeps its x),
+                        // and drop the 3px the editor puts above its first and below its last line.
+                        'prose-sm mt-comment-name -mx-fact text-sm leading-snug [&_.bn-editor]:!px-fact [&_.bn-editor>.bn-block-group>.bn-block-outer:first-child>.bn-block>.bn-block-content]:pt-0 [&_.bn-editor>.bn-block-group>.bn-block-outer:last-child>.bn-block>.bn-block-content]:pb-0'
+                      : 'mt-fact'
                   }`}
                   style={{ overflowWrap: 'anywhere' }}
                 >

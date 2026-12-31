@@ -111,7 +111,7 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
               ) : (
                 <ul className="divide-y">
                   {result.articles.map((article) => (
-                    <li key={article.id} className="flex items-center justify-between gap-toolbar py-2">
+                    <li key={article.id} className="flex items-center justify-between gap-toolbar py-list-row">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{article.name}</p>
                         {(article.company_name || article.client_name) && (

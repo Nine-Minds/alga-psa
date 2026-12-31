@@ -456,7 +456,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             {isVoidedInvoice(record) ? (
               <div
                 id={`voided-invoice-${record.invoice_number}-note`}
-                className="px-2 py-1.5 text-sm text-muted-foreground"
+                className="px-inset-x py-list-row text-sm text-muted-foreground"
               >
                 {t('invoice.voidedNotPayable', 'Voided – not payable')}
               </div>

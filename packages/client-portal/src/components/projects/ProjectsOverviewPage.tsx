@@ -127,7 +127,7 @@ export default function ProjectsOverviewPage() {
           <Link
             id={`view-project-${record.project_id}`}
             href={`/client-portal/projects/${record.project_id}`}
-            className="inline-flex items-center justify-center h-8 w-8 rounded-md hover:bg-gray-100"
+            className="inline-flex items-center justify-center h-control w-control rounded-md hover:bg-gray-100"
             onClick={(e) => e.stopPropagation()}
           >
             <ExternalLink className="h-4 w-4" />

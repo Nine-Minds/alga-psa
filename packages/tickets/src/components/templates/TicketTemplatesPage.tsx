@@ -128,7 +128,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
         kind: 'status',
         keep: 1,
         render: (value: boolean, record: TicketTemplateListItem) => (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-toolbar">
             <Badge variant={value ? 'success' : 'default-muted'}>
               {value ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
             </Badge>

@@ -433,10 +433,10 @@ export function ApplyEmailBrandingDialog({
                     <div className="flex items-center justify-between border-b bg-gray-50 px-tile-x py-list-row">
                       <div>
                         <span className="text-sm font-medium">{groupTitle(state)}</span>
-                        <span className="ml-2 text-xs text-gray-500">{groupAction(state)}</span>
+                        <span className="ml-toolbar text-xs text-gray-500">{groupAction(state)}</span>
                         {/* Stated in words, not only in a tooltip: it discards edits. */}
                         {overwritable && (
-                          <p className="mt-0.5 text-xs text-gray-500">
+                          <p className="mt-title text-xs text-gray-500">
                             {t(
                               'notifications.emailBranding.apply.overwriteHint',
                               'Overwrite rebuilds a template from the standard one in your palette and discards your edits.',

@@ -114,7 +114,7 @@ export function WorkQueue({
       {empty ? (
         <div
           id="opportunities-queue-clear"
-          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
+          className="flex flex-col items-center gap-head rounded-xl border border-dashed border-[rgb(var(--color-border-300))] p-empty text-center"
         >
           <CheckCircle2 className="h-6 w-6 text-[rgb(var(--badge-success-text))]" aria-hidden />
           <p className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -203,7 +203,7 @@ export function WorkQueue({
       {queue.lesson ? <LessonStrip lesson={queue.lesson} /> : null}
 
       {!empty ? (
-        <p className="pb-2 pt-1 text-center text-[13px] text-[rgb(var(--color-text-400))]">
+        <p className="pb-head pt-fact text-center text-[13px] text-[rgb(var(--color-text-400))]">
           {t('opportunities.queue.bottom', "That's everything. Nothing else needs you today.")}
         </p>
       ) : null}

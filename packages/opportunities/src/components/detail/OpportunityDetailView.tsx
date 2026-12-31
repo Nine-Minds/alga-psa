@@ -114,7 +114,7 @@ export function OpportunityDetailView({
           ) : undefined
         }
       >
-        <p className="mb-1.5 text-[11px] uppercase tracking-wide text-[rgb(var(--color-text-400))]">
+        <p className="mb-head text-[11px] uppercase tracking-wide text-[rgb(var(--color-text-400))]">
           {detail.currency_code}
         </p>
         <dl className="space-y-fact text-sm">
@@ -137,7 +137,7 @@ export function OpportunityDetailView({
               {fmt(detail.hardware_cents)}
             </dd>
           </div>
-          <div className="flex justify-between border-t border-[rgb(var(--color-border-100))] pt-1.5">
+          <div className="flex justify-between border-t border-[rgb(var(--color-border-100))] pt-line">
             <dt className="text-[rgb(var(--color-text-500))]">{t('opportunities.detail.oneTime', 'One-time')}</dt>
             <dd className="font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
               {fmt(oneTimeCents(detail))}
@@ -223,7 +223,7 @@ export function OpportunityDetailView({
         ) : (
           <ul className="divide-y divide-[rgb(var(--color-border-100,241_245_249))]">
             {detail.linked_quotes.map((q) => (
-              <li key={q.quote_id} className="flex flex-wrap items-center justify-between gap-toolbar py-2 text-sm">
+              <li key={q.quote_id} className="flex flex-wrap items-center justify-between gap-toolbar py-list-row text-sm">
                 <Button
                   id={`opportunity-detail-quote-${q.quote_id}`}
                   variant="link"
@@ -390,7 +390,7 @@ export function OpportunityDetailView({
           icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
           surfaceClassName="border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20"
         >
-          <ul className="list-disc space-y-fact pl-5 text-[13px] text-[rgb(var(--color-text-700))]">
+          <ul className="list-disc space-y-fact pl-indent text-[13px] text-[rgb(var(--color-text-700))]">
             <li>
               {detail.converted_contract_id
                 ? t('opportunities.detail.whatNextAgreementDone', 'The accepted quote is now a draft agreement. Review and activate it.')

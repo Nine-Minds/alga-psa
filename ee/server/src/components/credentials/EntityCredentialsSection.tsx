@@ -118,7 +118,7 @@ function CredentialTileRow({
             aria-label={t('credentials.table.restrictedOn')}
           />
         )}
-        <span className="ml-auto flex items-center gap-1 flex-shrink-0">
+        <span className="ml-auto flex items-center gap-toolbar flex-shrink-0">
           {item.externalUrl && (
             <a
               id={`${rowId}-open`}
@@ -265,7 +265,7 @@ function CredentialsTile({
             id={`${tileId}-view-all`}
             type="button"
             onClick={() => setManagerOpen(true)}
-            className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-2"
+            className="text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-head"
           >
             {t('credentials.section.viewAllCount', { count: rows.length })}
           </button>

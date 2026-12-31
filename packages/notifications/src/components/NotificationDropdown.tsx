@@ -103,7 +103,7 @@ export function NotificationDropdown({
         <div className="flex items-center gap-toolbar">
           <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{t('notifications.title', { defaultValue: 'Notifications' })}</h3>
           {!isConnected && (
-            <span className="flex items-center gap-1 text-xs text-yellow-600" title={t('notifications.reconnectingToServer', { defaultValue: 'Reconnecting to server...' })}>
+            <span className="flex items-center gap-toolbar text-xs text-yellow-600" title={t('notifications.reconnectingToServer', { defaultValue: 'Reconnecting to server...' })}>
               <WifiOff className="w-3 h-3" />
             </span>
           )}
@@ -112,7 +112,7 @@ export function NotificationDropdown({
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="p-1 text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))] disabled:opacity-50"
+            className="p-fact text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))] disabled:opacity-50"
             title={t('notifications.refresh', { defaultValue: 'Refresh' })}
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -121,7 +121,7 @@ export function NotificationDropdown({
             <button
               onClick={handleMarkAllAsRead}
               disabled={isMarkingAllAsRead}
-              className="flex items-center gap-1 px-2 py-1 text-xs text-main-600 hover:text-main-700 disabled:opacity-50"
+              className="flex items-center gap-toolbar px-inset-x py-fact text-xs text-main-600 hover:text-main-700 disabled:opacity-50"
               title={t('notifications.markAllAsRead', { defaultValue: 'Mark all as read' })}
             >
               {isMarkingAllAsRead ? (
@@ -137,7 +137,7 @@ export function NotificationDropdown({
 
       {/* Status bar */}
       {(error || unreadCount > 0) && (
-        <div className="px-tile-x py-2 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
+        <div className="px-tile-x py-list-row bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
           {error ? (
             <div className="flex items-center gap-toolbar text-sm text-red-600">
               <AlertCircle className="w-4 h-4" />
@@ -187,7 +187,7 @@ export function NotificationDropdown({
                 {/* "Needs attention" (high) pinned on top */}
                 {high.length > 0 && (
                   <div>
-                    <div className="px-tile-x py-1.5 bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
+                    <div className="px-tile-x py-list-row bg-[rgb(var(--color-border-50))] border-b border-[rgb(var(--color-border-200))]">
                       <span className="text-xs font-semibold uppercase tracking-wide text-rose-700">
                         {t('notifications.needsAttention', { defaultValue: 'Needs attention ({{count}})', count: high.length })}
                       </span>
@@ -205,7 +205,7 @@ export function NotificationDropdown({
                     <button
                       type="button"
                       onClick={() => setLowExpanded((v) => !v)}
-                      className="flex items-center gap-1 w-full px-tile-x py-list-row text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
+                      className="flex items-center gap-toolbar w-full px-tile-x py-list-row text-xs font-medium text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-700))]"
                     >
                       {lowExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                       <span>{t('notifications.lowPriority', { defaultValue: 'Low priority ({{count}})', count: low.length })}</span>

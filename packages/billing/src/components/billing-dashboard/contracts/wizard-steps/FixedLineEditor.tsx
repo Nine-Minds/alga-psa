@@ -525,7 +525,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       )}
 
       {(line.services.length > 0 || servicelessWarning) && (
-        <div className="space-y-2">
+        <div className="space-y-head">
           <Label htmlFor={`${idPrefix}-billing-timing`} className="text-sm">
             {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}
           </Label>
@@ -553,12 +553,12 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       />
 
       {line.services.length > 0 && (
-        <Alert variant="info" className="mt-2">
+        <Alert variant="info" className="mt-head">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-head">
               {t('wizardFixed.preview.title', { defaultValue: 'Recurring preview before save' })}
             </h4>
-            <div className="text-sm space-y-1">
+            <div className="text-sm space-y-fact">
               <p>
                 <strong>{t('wizardFixed.preview.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {line.services.length}
@@ -574,7 +574,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   <strong>
                     {t('wizardFixed.preview.labels.recurringUnits', { defaultValue: 'Recurring seats/units:' })}
                   </strong>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {unitServices.map((service) => (
                       <li key={service.service_id}>
                         {t('wizardFixed.preview.unitRow', {
@@ -616,8 +616,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   {formatBillingFrequency(line.billing_frequency)}
                 </p>
               )}
-              <div className="pt-2">
-                <p className="flex items-center gap-1">
+              <div className="pt-head">
+                <p className="flex items-center gap-toolbar">
                   <strong>{recurringPreview.materializedPeriodsHeading}:</strong>
                   <Tooltip
                     content={t('wizardFixed.preview.materializedPeriods.tooltip', {
@@ -629,7 +629,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                   </Tooltip>
                 </p>
                 <p>{recurringPreview.materializedPeriodsSummary}</p>
-                <ul className="list-disc pl-5 space-y-fact">
+                <ul className="list-disc pl-indent space-y-fact">
                   {recurringPreview.materializedPeriods.map((period) => (
                     <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                       <span>

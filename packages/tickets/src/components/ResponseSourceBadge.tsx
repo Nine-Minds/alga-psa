@@ -63,8 +63,8 @@ export default function ResponseSourceBadge({
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]',
-        size === 'md' ? 'px-2 py-1 text-sm' : 'px-1.5 py-0.5 text-xs',
+        'inline-flex items-center gap-toolbar rounded-full border border-[rgb(var(--badge-default-border))] bg-[rgb(var(--badge-default-bg))] text-[rgb(var(--badge-default-text))]',
+        size === 'md' ? 'px-inset-x py-fact text-sm' : 'px-fact py-title text-xs',
         className
       )}
       data-testid="ticket-response-source-indicator"

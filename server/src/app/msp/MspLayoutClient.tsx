@@ -104,7 +104,7 @@ function OnboardingRedirectFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-background))] px-tile-x">
       <div className="max-w-md text-center" role="status" aria-live="polite">
-        <div className="mx-auto mb-block h-10 w-10 animate-spin rounded-full border-2 border-[rgb(var(--color-border-300))] border-t-[rgb(var(--color-primary-500))]" />
+        <div className="mx-auto mb-block h-control-lg w-control-lg animate-spin rounded-full border-2 border-[rgb(var(--color-border-300))] border-t-[rgb(var(--color-primary-500))]" />
         <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {t('onboardingRedirect.title')}
         </h1>

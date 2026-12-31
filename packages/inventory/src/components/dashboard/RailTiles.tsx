@@ -97,7 +97,7 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
       </div>
       <p className="mt-fact text-xs text-[rgb(var(--color-text-600))]">{scope}</p>
       {deployment.feeder && deployment.status === 'at_risk' ? (
-        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 px-2.5 py-2 text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+        <div className="mt-head rounded-md border border-dashed border-amber-300 bg-amber-50 p-inset text-xs leading-5 text-amber-800 dark:border-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
           {t('dashboard.deployments.feeder', 'Fed by {{po}} {{vendor}}, ETA {{eta}} — {{slack}}d slack.', {
             po: deployment.feeder.po_number,
             vendor: deployment.feeder.vendor_name ?? t('dashboard.deployments.vendorFallback', 'vendor'),
@@ -161,10 +161,10 @@ function FunnelRow({
   }[tone];
   const width = max > 0 ? Math.max(12, Math.round((amount / max) * 100)) : 12;
   return (
-    <div id={id} className="grid grid-cols-[70px_1fr_auto] items-center gap-2 text-xs">
+    <div id={id} className="grid grid-cols-[70px_1fr_auto] items-center gap-board-card text-xs">
       <span className="truncate text-[rgb(var(--color-text-500))]">{label}</span>
       <div className="h-6 rounded-md bg-[rgb(var(--color-border-100))]">
-        <div className={cn('flex h-full items-center rounded-md px-2 text-[10px] font-semibold text-white', toneClass)} style={{ width: `${Math.min(width, 100)}%` }}>
+        <div className={cn('flex h-full items-center rounded-md px-inset-x text-[10px] font-semibold text-white', toneClass)} style={{ width: `${Math.min(width, 100)}%` }}>
           <span className="truncate">{value}</span>
         </div>
       </div>
@@ -186,7 +186,7 @@ export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
             {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: pipeline.booked.count })}
           </span>
         </div>
-        <div className="mt-block space-y-2">
+        <div className="mt-block space-y-head">
           <FunnelRow
             id="inventory-dashboard-pipeline-quotes"
             label={t('dashboard.pipeline.quotes', 'Quote')}
@@ -258,12 +258,12 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
             <SectionEmpty id="inventory-dashboard-receiving-empty">{t('dashboard.receivingToday.empty', 'No purchase orders land today.')}</SectionEmpty>
           ) : (
             receiving.pos.map((po) => (
-              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-block py-2 text-xs first:pt-0 last:pb-0">
+              <div key={po.po_id} className="flex min-w-0 items-center justify-between gap-block py-list-row text-xs first:pt-0 last:pb-0">
                 <span className="min-w-0 truncate">
                   <a id={`inventory-dashboard-receiving-po-${po.po_id}`} href="/msp/inventory/purchase-orders" className="font-medium text-[rgb(var(--color-primary-600))] hover:underline">
                     {po.po_number}
                   </a>
-                  <span className="ml-1 text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
+                  <span className="ml-toolbar text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
                 </span>
                 <span className="flex-shrink-0 tabular-nums font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
               </div>
@@ -271,7 +271,7 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
           )}
         </div>
         {receiving.flag ? (
-          <div className="mt-block rounded-md bg-red-50 px-3 py-2 text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
+          <div className="mt-block rounded-md bg-red-50 p-inset text-xs leading-5 text-red-800 dark:bg-red-500/15 dark:text-red-300">
             {t('dashboard.receivingToday.flag', 'Flag: {{po}} lands with {{slack}}d slack before {{client}} cutover.', {
               po: receiving.flag.po_number,
               slack: receiving.flag.slack_days,
@@ -306,7 +306,7 @@ export function GhostUsageTile({ ghost }: { ghost: Ghost }) {
         <p className="mt-block text-sm leading-5 text-[rgb(var(--color-text-600))]">
           {t('dashboard.ghostWeek.explainer', 'Hardware tickets closed with no material posted — unbilled labor-only closes by tech.')}
         </p>
-        <div className="mt-block flex flex-wrap gap-1.5 border-t border-[rgb(var(--color-border-100))] pt-block">
+        <div className="mt-block flex flex-wrap gap-toolbar border-t border-[rgb(var(--color-border-100))] pt-block">
           {ghost.techs.length === 0 ? (
             <span className="text-sm text-[rgb(var(--color-text-400))]">{t('dashboard.ghostWeek.empty', 'No ghost usage candidates this week.')}</span>
           ) : (

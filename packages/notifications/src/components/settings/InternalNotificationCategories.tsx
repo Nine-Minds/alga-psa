@@ -104,7 +104,7 @@ function InternalNotificationCategoriesLoader() {
 
   if (!categories) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('notifications.internalCategoriesUi.loading', 'Loading internal notification categories...')}
@@ -414,7 +414,7 @@ function InternalNotificationCategoriesContent({
               className="flex items-center"
               id={`expand-internal-category-${record.id}`}
             >
-              <div className="p-1 mr-2">
+              <div className="p-fact mr-toolbar">
                 {isLoading ? (
                   <LoadingIndicator spinnerProps={{ size: 'sm' }} />
                 ) : isExpanded ? (
@@ -425,17 +425,17 @@ function InternalNotificationCategoriesContent({
               </div>
               <span className={`font-semibold ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
                 {value}
-                {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
+                {rowHasChanges(record) && <span className="ml-toolbar text-xs">*</span>}
               </span>
             </div>
           );
         } else {
           return (
-            <div className="flex items-center pl-8">
-              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-2" />
+            <div className="flex items-center pl-indent">
+              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-toolbar" />
               <span className={`font-medium ${rowHasChanges(record) ? 'text-blue-600' : 'text-gray-700'}`}>
                 {value}
-                {rowHasChanges(record) && <span className="ml-1 text-xs">*</span>}
+                {rowHasChanges(record) && <span className="ml-toolbar text-xs">*</span>}
               </span>
             </div>
           );
@@ -632,7 +632,7 @@ function InternalNotificationCategoriesContent({
       const hasOverride = subtype.tenant_priority != null;
 
       return (
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
           <CustomSelect
             id={`internal-subtype-priority-${record.id}`}
             size="sm"
@@ -668,7 +668,7 @@ function InternalNotificationCategoriesContent({
         <p>
           {t('notifications.internalCategoriesUi.intro', 'Control which internal notification types are available and set defaults for new users.')}
         </p>
-        <ul className="mt-fact ml-4 list-disc space-y-fact">
+        <ul className="mt-fact ml-indent list-disc space-y-fact">
           <li><strong>{t('notifications.internalCategoriesUi.enabledLabel', 'Enabled:')}</strong> {t('notifications.internalCategoriesUi.enabledDescription', 'Controls whether this notification type is active in the system')}</li>
           <li><strong>{t('notifications.internalCategoriesUi.defaultForUsersLabel', 'Default for users:')}</strong> {t('notifications.internalCategoriesUi.defaultForUsersDescription', 'Sets whether new users have this notification enabled by default')}</li>
         </ul>

@@ -157,12 +157,12 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
           </p>
           {loading ? (
             <>
-              <Skeleton className="mt-2 h-8 w-3/4" />
-              <Skeleton className="mt-1 h-4 w-1/2" />
+              <Skeleton className="mt-head h-control w-3/4" />
+              <Skeleton className="mt-fact h-4 w-1/2" />
             </>
           ) : (
             <>
-              <p className="mt-2 text-3xl font-semibold">
+              <p className="mt-head text-3xl font-semibold">
                 {formatCurrency(summary?.available_credit ?? 0, activeCredits[0]?.currency_code ?? undefined)}
               </p>
               <p className="mt-title text-sm text-gray-500">
@@ -210,7 +210,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
         data-automation-id="credit-history-dialog"
       >
         <DialogContent>
-          <div className="space-y-1" data-automation-id="credit-history-content">
+          <div className="space-y-fact" data-automation-id="credit-history-content">
             {isHistoryLoading ? (
               <div className="space-y-block">
                 {[...Array(4)].map((_, i) => (
@@ -229,7 +229,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
             ) : !history || history.length === 0 ? (
               <div className="py-empty text-center">
                 <History className="mx-auto h-8 w-8 text-gray-400" />
-                <p className="mt-2 text-sm text-gray-500">
+                <p className="mt-head text-sm text-gray-500">
                   {t('credits.history.empty', 'No credit activity yet')}
                 </p>
               </div>
@@ -241,7 +241,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
                       <p className="text-sm font-medium text-gray-900">
                         {getCreditHistoryLabel(t, entry)}
                       </p>
-                      <p className="mt-0.5 text-xs text-gray-500">
+                      <p className="mt-title text-xs text-gray-500">
                         {formatDate(entry.created_at)}
                       </p>
                     </div>

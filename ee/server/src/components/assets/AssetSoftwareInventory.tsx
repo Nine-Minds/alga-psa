@@ -162,7 +162,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
       {/* Collapsed Preview */}
       {!isExpanded && (
         <div className="border-t border-gray-200 p-tile">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-toolbar">
             {allSoftware.slice(0, 3).map((sw) => (
               <Badge variant="default-muted"
                 key={`preview-${sw.software_id}`}
@@ -171,7 +171,7 @@ export function AssetSoftwareInventory({ asset, className = '' }: AssetSoftwareI
               </Badge>
             ))}
             {inventory.total > 3 && (
-              <span className="inline-flex items-center px-2 py-0.5 text-xs text-gray-500">
+              <span className="inline-flex items-center px-inset-x py-title text-xs text-gray-500">
                 {t('assetSoftwareInventory.more', { count: inventory.total - 3 })}
               </span>
             )}

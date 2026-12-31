@@ -270,9 +270,9 @@ export function CustodyQueue() {
   const tabs = CUSTODY_QUEUE_TABS.map((id) => ({
     id,
     label: (
-      <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-center gap-toolbar">
         {tabLabels[id]}
-        <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs">{data?.tabCounts?.[id] ?? 0}</span>
+        <span className="rounded-full bg-[rgb(var(--color-border-100))] px-fact text-xs">{data?.tabCounts?.[id] ?? 0}</span>
       </span>
     ),
     content: null,

@@ -294,7 +294,7 @@ export function SlaIndicator({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 text-xs',
+        'inline-flex items-center gap-toolbar text-xs',
         isPaused || status === 'paused' ? 'text-[rgb(var(--badge-secondary-text))]' :
         status === 'on_track' ? 'text-[rgb(var(--badge-success-text))]' :
         status === 'at_risk' ? 'text-[rgb(var(--badge-warning-text))]' :

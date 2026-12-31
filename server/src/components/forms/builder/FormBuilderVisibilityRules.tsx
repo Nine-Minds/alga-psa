@@ -113,9 +113,9 @@ export function FormBuilderVisibilityRules({
         return (
           <div
             key={idBase}
-            className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-2"
+            className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-inset"
           >
-            <div className="flex items-start gap-1.5">
+            <div className="flex items-start gap-toolbar">
               <div className="min-w-0 flex-1 space-y-field">
                 <CustomSelect
                   id={`${idBase}-source`}

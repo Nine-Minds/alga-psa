@@ -364,7 +364,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                       variant="ghost"
                       size="icon"
                       onClick={() => guardActiveDismiss(goBack)}
-                      className="mr-2"
+                      className="mr-toolbar"
                       aria-label="Go back"
                     >
                       <ChevronLeft className="h-4 w-4" />
@@ -379,7 +379,7 @@ export const DrawerProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                       variant="ghost"
                       size="icon"
                       onClick={() => guardActiveDismiss(goForward)}
-                      className="mr-2"
+                      className="mr-toolbar"
                       aria-label="Go forward"
                     >
                       <ChevronRight className="h-4 w-4" />
@@ -435,7 +435,7 @@ const DrawerContent: React.FC<DrawerContentProps> = ({ content, onMount }) => {
 
   if (isLoading) {
     return <div className="flex justify-center items-center">
-      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+      <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500"></div>
     </div>;
   }
 

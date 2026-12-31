@@ -196,8 +196,8 @@ const TreeNode: React.FC<{
       <div
         onClick={handleClick}
         className={`
-          flex items-center gap-1 py-1 px-2 rounded cursor-pointer group
-          ${isSelected ? 'bg-primary-100 text-primary-800' : 'hover:bg-gray-100'}
+ flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
+ ${isSelected ? 'bg-primary-100 text-primary-800' : 'hover:bg-gray-100'}
           ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
           ${isDimmed ? 'opacity-40' : ''}
         `}
@@ -208,7 +208,7 @@ const TreeNode: React.FC<{
         {hasChildren ? (
           <button
             onClick={handleToggle}
-            className="p-0.5 hover:bg-gray-200 rounded"
+            className="p-title hover:bg-gray-200 rounded"
             disabled={disabled}
           >
             {expanded ? (
@@ -291,7 +291,7 @@ const SectionHeader: React.FC<{
 }> = ({ title, icon, count, expanded, onToggle }) => (
   <button
     onClick={onToggle}
-    className="flex items-center gap-toolbar w-full py-2 px-3 bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
+    className="flex items-center gap-toolbar w-full py-list-row px-inset-x bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
   >
     {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
     {icon}
@@ -341,7 +341,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
       style={height ? { height } : undefined}
     >
       {/* Search input */}
-      <div className={`p-2 border-b border-gray-200 ${compact ? 'bg-gray-50/70' : ''}`}>
+      <div className={`p-inset border-b border-gray-200 ${compact ? 'bg-gray-50/70' : ''}`}>
         <div className="relative">
           <SearchInput
             id="source-data-tree-search"
@@ -360,7 +360,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
         className="overflow-y-auto flex-1"
         style={height ? undefined : { maxHeight }}
       >
-        <div className="p-2 space-y-2">
+        <div className="p-inset space-y-head">
           {/* Payload section */}
           {context.payload.length > 0 && (
             <div>
@@ -372,7 +372,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                 onToggle={() => toggleSection('payload')}
               />
               {expandedSections.payload && (
-                <div className="mt-1">
+                <div className="mt-fact">
                   {context.payload.map(field => (
                     <TreeNode
                       key={field.path}
@@ -400,9 +400,9 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
               onToggle={() => toggleSection('vars')}
             />
             {expandedSections.vars && (
-              <div className="mt-1 space-y-1">
+              <div className="mt-fact space-y-fact">
                 {context.vars.length === 0 ? (
-                  <div className="text-xs text-gray-500 px-2 py-2 ml-4">
+                  <div className="text-xs text-gray-500 px-inset-x py-list-row ml-indent">
                     {t('sourceDataTree.vars.emptyPrefix', { defaultValue: 'No vars yet. Use' })}{' '}
                     <span className="font-medium">{t('sourceDataTree.vars.saveOutput', { defaultValue: 'Save output' })}</span>{' '}
                     {t('sourceDataTree.vars.emptyConjunction', { defaultValue: 'or an' })}{' '}
@@ -414,12 +414,12 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   context.vars.map(stepVar => {
                     const stepVarPath = `vars.${stepVar.saveAs}`;
                     return (
-                      <div key={stepVar.stepId} className="border-l-2 border-success/30 ml-2">
+                      <div key={stepVar.stepId} className="border-l-2 border-success/30 ml-toolbar">
                         <div
                           onClick={() => !disabled && onSelectField(stepVarPath)}
                           className={`
-                            flex items-center gap-toolbar py-1 px-2 rounded cursor-pointer group
-                            ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
+ flex items-center gap-toolbar py-fact px-inset-x rounded cursor-pointer group
+ ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
                             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
                           `}
                         >
@@ -462,12 +462,12 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                 onToggle={() => toggleSection('forEach')}
               />
               {expandedSections.forEach && (
-                <div className="mt-1">
+                <div className="mt-fact">
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.itemVar)}
                     className={`
-                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
-                      ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
+ flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
+ ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
                     {getTypeIcon(context.forEach.itemType || 'any')}
@@ -481,8 +481,8 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.indexVar)}
                     className={`
-                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
-                      ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
+ flex items-center gap-toolbar py-fact px-inset-x ml-indent rounded cursor-pointer
+ ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
                     <Hash className="w-3.5 h-3.5 text-blue-600" />
@@ -509,7 +509,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                 onToggle={() => toggleSection('meta')}
               />
               {expandedSections.meta && (
-                <div className="mt-1">
+                <div className="mt-fact">
                   {context.meta.map(field => (
                     <TreeNode
                       key={field.path}
@@ -538,7 +538,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                 onToggle={() => toggleSection('error')}
               />
               {expandedSections.error && (
-                <div className="mt-1">
+                <div className="mt-fact">
                   {context.error.map(field => (
                     <TreeNode
                       key={field.path}

@@ -402,7 +402,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
               <p className="font-medium">
                 {t('tax.thresholds.issuesTitle', { defaultValue: 'Bracket configuration issues:' })}
               </p>
-              <ul className="list-disc list-inside mt-1">
+              <ul className="list-disc list-inside mt-fact">
                 {bracketIssues.map((issue, index) => (
                   <li key={index}>{issue}</li>
                 ))}

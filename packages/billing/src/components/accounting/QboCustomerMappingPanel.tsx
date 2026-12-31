@@ -215,7 +215,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
   // Fuzzy suggestion
   if (row.suggestion && !row.suggestion.exact) {
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-head">
         <div className="flex items-center gap-toolbar">
           <span className="text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.suggestion', { defaultValue: 'Suggestion: {{name}}', name: row.suggestion.externalName })}</span>
           <Button
@@ -255,7 +255,7 @@ function RowAction({ row, qboCustomers, onLinked }: RowActionProps) {
 
   // No suggestion — picker + create
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-head">
       <div className="flex items-center gap-toolbar">
         <Button
           id={`qbo-customer-link-${row.billingProfileId ?? row.clientId}`}
@@ -310,7 +310,7 @@ function PickerInline({
 }) {
   const { t } = useTranslation('msp/integrations');
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-fact">
       <SearchInput
         placeholder={t('integrations.accounting.customerMapping.searchPlaceholder', { defaultValue: 'Search QBO customers…' })}
         value={searchQuery}
@@ -320,14 +320,14 @@ function PickerInline({
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (
-          <p className="p-2 text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.noCustomers', { defaultValue: 'No customers found.' })}</p>
+          <p className="p-inset text-xs text-muted-foreground">{t('integrations.accounting.customerMapping.noCustomers', { defaultValue: 'No customers found.' })}</p>
         ) : (
           filtered.map((c) => (
             <button
               key={c.id}
               type="button"
               disabled={working}
-              className="w-full px-3 py-1.5 text-left text-sm hover:bg-muted/50"
+              className="w-full px-inset-x py-list-row text-left text-sm hover:bg-muted/50"
               onClick={() => onSelect(c)}
             >
               {c.name}
@@ -451,26 +451,26 @@ export function QboCustomerMappingPanel() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.client', { defaultValue: 'Client' })}</th>
-                <th className="pb-2 pr-4 font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO customer' })}</th>
-                <th className="pb-2 font-medium">{t('integrations.accounting.customerMapping.columns.action', { defaultValue: 'Action' })}</th>
+                <th className="pb-list-row pr-cell-x font-medium">{t('integrations.accounting.customerMapping.columns.client', { defaultValue: 'Client' })}</th>
+                <th className="pb-list-row pr-cell-x font-medium">{t('integrations.accounting.customerMapping.columns.customer', { defaultValue: 'QBO customer' })}</th>
+                <th className="pb-list-row font-medium">{t('integrations.accounting.customerMapping.columns.action', { defaultValue: 'Action' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((row) => (
-                <tr key={row.billingProfileId ?? row.clientId} className="py-2">
-                  <td className="py-list-row pr-4 font-medium">
+                <tr key={row.billingProfileId ?? row.clientId} className="py-list-row">
+                  <td className="py-list-row pr-cell-x font-medium">
                     {row.clientName}
                     {/* Says plainly what a sub-customer is, because "Acme:Site
                         B" in a customer list is otherwise easy to mistake for a
                         second, unrelated customer. */}
                     {row.billingProfileId && (
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                      <span className="ml-toolbar text-xs font-normal text-muted-foreground">
                         {t('integrations.accounting.customerMapping.subCustomer', { defaultValue: 'sub-customer' })}
                       </span>
                     )}
                   </td>
-                  <td className="py-list-row pr-4">
+                  <td className="py-list-row pr-cell-x">
                     {row.mappedExternalId ? (
                       <Badge variant="success" className="text-xs">
                         {row.mappedExternalName}

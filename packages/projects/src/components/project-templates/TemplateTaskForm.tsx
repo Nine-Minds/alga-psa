@@ -863,7 +863,7 @@ export function TemplateTaskForm({
                 />
               </div>
             </div>
-            <p className="-mt-2 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="-mt-head text-xs text-[rgb(var(--color-text-500))]">
               {t('templates.taskForm.phaseRelativeHint', 'Start offset and duration count days from the phase start: the task starts after the offset and is due after the duration.')}
             </p>
 
@@ -947,7 +947,7 @@ export function TemplateTaskForm({
               {assignedTeamId && (() => {
                 const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                 return assignedTeam ? (
-                  <div className="flex items-center gap-1.5 mt-1.5">
+                  <div className="flex items-center gap-toolbar mt-fact">
                     <TeamAvatar
                       teamId={assignedTeam.team_id}
                       teamName={assignedTeam.team_name}
@@ -958,7 +958,7 @@ export function TemplateTaskForm({
                   </div>
                 ) : null;
               })()}
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-help">
                 {t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}
               </p>
             </div>
@@ -1024,7 +1024,7 @@ export function TemplateTaskForm({
                 />
               </div>
 
-              <div className="flex flex-col space-y-2">
+              <div className="flex flex-col space-y-head">
                 {[...localChecklistItems]
                   .sort((a, b) => a.order_number - b.order_number)
                   .map((item, index) => {
@@ -1121,7 +1121,7 @@ export function TemplateTaskForm({
                             {item.item_name}
                           </span>
                         )}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-toolbar shrink-0">
                           {!isItemEditing && (
                             <Tooltip content={t('templates.taskForm.editChecklistItem', 'Edit checklist item')}>
                               <Button
@@ -1197,7 +1197,7 @@ export function TemplateTaskForm({
                       return (
                         <div
                           key={dep.id}
-                          className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                          className="flex items-center justify-between p-inset bg-gray-50 rounded-lg"
                         >
                           <div className="flex items-center gap-toolbar">
                             {typeInfo.icon}
@@ -1212,7 +1212,7 @@ export function TemplateTaskForm({
                           <button
                             type="button"
                             onClick={() => removeDependency(dep)}
-                            className="text-destructive hover:text-destructive p-1"
+                            className="text-destructive hover:text-destructive p-fact"
                             title={t('templates.taskForm.removeDependency', 'Remove dependency')}
                           >
                             <Trash2 className="h-4 w-4" />

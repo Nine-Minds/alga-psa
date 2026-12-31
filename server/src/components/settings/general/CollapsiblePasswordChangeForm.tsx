@@ -69,7 +69,7 @@ export default function CollapsiblePasswordChangeForm({ onSuccess, className }: 
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+          className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-inset rounded-md transition-colors"
         >
           <span className="text-base font-medium">{t('password.changePassword')}</span>
           {isExpanded ? (

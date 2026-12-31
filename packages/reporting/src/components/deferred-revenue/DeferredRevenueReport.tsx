@@ -157,7 +157,7 @@ function MovementCells({
       {cells.map((value, index) => (
         <td
           key={index}
-          className={`whitespace-nowrap px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))] ${className ?? ''}`}
+          className={`whitespace-nowrap px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))] ${className ?? ''}`}
         >
           {formatCents(value, currency, money)}
         </td>
@@ -182,30 +182,30 @@ function CreditDetailList({ details, currency, money }: { details: CreditDetailR
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.date', { defaultValue: 'Issued' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.description', { defaultValue: 'Description' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expires', { defaultValue: 'Expires' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.qbo', { defaultValue: 'QBO' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.date', { defaultValue: 'Issued' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.description', { defaultValue: 'Description' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expires', { defaultValue: 'Expires' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.qbo', { defaultValue: 'QBO' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.creditId}>
-                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.issuedDate ? new Date(detail.issuedDate).toLocaleDateString() : '—'}
                   </td>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.description || detail.sourceKind}
-                    {detail.invoiceNumber ? <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.invoiceNumber}</span> : null}
+                    {detail.invoiceNumber ? <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{detail.invoiceNumber}</span> : null}
                   </td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                     {formatCents(detail.remainingAmount, currency, money)}
                   </td>
-                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.expirationDate ? new Date(detail.expirationDate).toLocaleDateString() : '—'}
                   </td>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.qboReachable ? (
                       <span className="text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.reachable', { defaultValue: 'Synced' })}</span>
                     ) : (
@@ -240,35 +240,35 @@ function BucketDetailList({ details, currency, money }: { details: BucketDetailR
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.line', { defaultValue: 'Line' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.period', { defaultValue: 'Period' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.feeSource', { defaultValue: 'Fee' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.line', { defaultValue: 'Line' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.period', { defaultValue: 'Period' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.feeSource', { defaultValue: 'Fee' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.usageId}>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.contractLineName}
-                    <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.serviceName}</span>
+                    <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{detail.serviceName}</span>
                   </td>
-                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.periodStart} → {detail.periodEnd}
                     {detail.allowRollover ? (
-                      <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">{t('deferredRevenue.detail.rollover', { defaultValue: 'rollover' })}</span>
+                      <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{t('deferredRevenue.detail.rollover', { defaultValue: 'rollover' })}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.totalMinutes}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.minutesUsed}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.remainingMinutes}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.totalMinutes}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.minutesUsed}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{detail.remainingMinutes}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                     {formatCents(detail.valueRemaining, currency, money)}
                   </td>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.notYetBilled ? (
                       <span className="text-[rgb(var(--color-text-500))]">{t('deferredRevenue.detail.notBilled', { defaultValue: 'Not yet billed' })}</span>
                     ) : (
@@ -306,36 +306,36 @@ function HourBlockDetailList({ details, currency, money }: { details: HourBlockD
           <table id="dr-hour-block-table" className="min-w-full divide-y divide-[rgb(var(--color-border-200))] text-sm">
             <thead className="bg-[rgb(var(--color-border-100))]">
               <tr>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.service', { defaultValue: 'Service' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.purchased', { defaultValue: 'Purchased' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expiration', { defaultValue: 'Expiration' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
-                <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
-                <th className="px-3 py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.status', { defaultValue: 'Status' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.service', { defaultValue: 'Service' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.purchased', { defaultValue: 'Purchased' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.expiration', { defaultValue: 'Expiration' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.included', { defaultValue: 'Included' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.used', { defaultValue: 'Used' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.remaining', { defaultValue: 'Remaining' })}</th>
+                <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.value', { defaultValue: 'Value' })}</th>
+                <th className="px-cell-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">{t('deferredRevenue.detail.status', { defaultValue: 'Status' })}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
               {details.map((detail) => (
                 <tr key={detail.blockId}>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">
                     {detail.serviceName}
                     {detail.contractName ? (
-                      <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{detail.contractName}</span>
+                      <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">{detail.contractName}</span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ? formatDate(detail.purchasedAt) : '—'}</td>
-                  <td className="px-3 py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">{detail.purchasedAt ? formatDate(detail.purchasedAt) : '—'}</td>
+                  <td className="px-cell-x py-list-row whitespace-nowrap text-[rgb(var(--color-text-700))]">
                     {detail.expirationDate ? formatDate(detail.expirationDate) : t('deferredRevenue.detail.never', { defaultValue: 'Never' })}
                   </td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.totalMinutes)}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
-                  <td className="px-3 py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.totalMinutes)}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.minutesBurned)}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">{formatHours(detail.remainingMinutes)}</td>
+                  <td className="px-cell-x py-list-row text-right tabular-nums text-[rgb(var(--color-text-700))]">
                     {formatCents(detail.valueRemaining, currency, money)}
                   </td>
-                  <td className="px-3 py-list-row text-[rgb(var(--color-text-700))]">{hourBlockStatusLabel(detail.status, t)}</td>
+                  <td className="px-cell-x py-list-row text-[rgb(var(--color-text-700))]">{hourBlockStatusLabel(detail.status, t)}</td>
                 </tr>
               ))}
             </tbody>
@@ -405,28 +405,28 @@ function DeferredRevenueTable({
             <th rowSpan={2} className="px-tile-x py-list-row text-left font-medium text-[rgb(var(--color-text-600))]">
               {t('deferredRevenue.table.client', { defaultValue: 'Client' })}
             </th>
-            <th colSpan={6} className="border-b border-[rgb(var(--color-border-200))] px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
+            <th colSpan={6} className="border-b border-[rgb(var(--color-border-200))] px-cell-x py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.table.credits', { defaultValue: 'Credits' })}
             </th>
-            <th colSpan={5} className="border-b border-[rgb(var(--color-border-200))] px-3 py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
+            <th colSpan={5} className="border-b border-[rgb(var(--color-border-200))] px-cell-x py-list-row text-center font-medium text-[rgb(var(--color-text-500))]">
               {t('deferredRevenue.table.hours', { defaultValue: 'Prepaid hours' })}
             </th>
-            <th rowSpan={2} className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
+            <th rowSpan={2} className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-600))]">
               {t('deferredRevenue.table.total', { defaultValue: 'Total closing' })}
             </th>
           </tr>
           <tr>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.adjustments', { defaultValue: 'Adj.' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
-            <th className="px-3 py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.adjustments', { defaultValue: 'Adj.' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.opening', { defaultValue: 'Opening' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.issued', { defaultValue: 'Issued' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.applied', { defaultValue: 'Applied' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.expired', { defaultValue: 'Expired' })}</th>
+            <th className="px-cell-x py-list-row text-right font-medium text-[rgb(var(--color-text-500))]">{t('deferredRevenue.table.closing', { defaultValue: 'Closing' })}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[rgb(var(--color-border-200))]">
@@ -458,7 +458,7 @@ function DeferredRevenueTable({
             </td>
             <MovementCells movement={section.totals.credits} currency={currency} showAdjustments money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
             <MovementCells movement={section.totals.hours} currency={currency} showAdjustments={false} money={money} className="font-medium text-[rgb(var(--color-text-900))]" />
-            <td className="px-3 py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
+            <td className="px-cell-x py-list-row text-right font-semibold tabular-nums text-[rgb(var(--color-text-900))]">
               {formatCents(section.totals.total.closing, currency, money)}
             </td>
           </tr>
@@ -496,7 +496,7 @@ function ClientRow({
         </td>
         <MovementCells movement={client.credits} currency={currency} showAdjustments money={money} />
         <MovementCells movement={client.hours} currency={currency} showAdjustments={false} money={money} />
-        <td className="whitespace-nowrap px-3 py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
+        <td className="whitespace-nowrap px-cell-x py-list-row text-right font-medium tabular-nums text-[rgb(var(--color-text-900))]">
           {formatCents(client.total.closing, currency, money)}
         </td>
       </tr>

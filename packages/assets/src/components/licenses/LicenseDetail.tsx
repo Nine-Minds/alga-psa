@@ -293,7 +293,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
             ) : null}
           </div>
           {!checkInAllowed ? (
-            <p id="license-nonreassignable-note" className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-2 text-sm text-[rgb(var(--color-text-600))]">
+            <p id="license-nonreassignable-note" className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-sm text-[rgb(var(--color-text-600))]">
               {t('licenses.seatTable.consumedNote', {
                 defaultValue: 'This license is not reassignable: a seat is consumed when it is checked out and cannot be checked in.',
               })}

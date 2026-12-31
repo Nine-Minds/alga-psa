@@ -42,7 +42,7 @@ function FunnelStrip({ funnel }: { funnel: IMarketingCampaignFunnel }): React.Re
       {stats.map((stat) => (
         <div
           key={stat.key}
-          className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-2 text-center"
+          className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-inset text-center"
         >
           <div className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{stat.value}</div>
           <div className="text-[10px] font-medium uppercase tracking-wide text-[rgb(var(--color-text-400))]">
@@ -135,7 +135,7 @@ export function CampaignsList({ items }: { items: IMarketingCampaign[] }): React
       minWidth: '190px',
       sortable: false,
       render: (_value: string, record: IMarketingCampaign) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-toolbar">
           <Button
             id={`marketing-campaigns-view-${record.campaign_id}`}
             type="button"

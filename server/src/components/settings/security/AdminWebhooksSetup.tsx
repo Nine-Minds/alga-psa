@@ -755,9 +755,9 @@ function InboundWebhooksListView() {
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
-          <div className="mt-1 break-all text-xs text-gray-500">{buildInboundWebhookUrl(webhook)}</div>
+          <div className="mt-title break-all text-xs text-gray-500">{buildInboundWebhookUrl(webhook)}</div>
           {webhook.description ? (
-            <div className="mt-1 text-xs text-gray-500">{webhook.description}</div>
+            <div className="mt-fact text-xs text-gray-500">{webhook.description}</div>
           ) : null}
         </div>
       ),
@@ -771,7 +771,7 @@ function InboundWebhooksListView() {
         <div>
           <div className="text-sm text-gray-900">{formatInboundHandlerLabel(webhook, t)}</div>
           {webhook.handlerConfig.type === 'direct_action' ? (
-            <div className="mt-1 text-xs text-gray-500">{webhook.handlerConfig.action}</div>
+            <div className="mt-fact text-xs text-gray-500">{webhook.handlerConfig.action}</div>
           ) : null}
         </div>
       ),
@@ -1277,7 +1277,7 @@ function InboundWebhooksListView() {
         <SettingsSection
           wide
           title={(
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-toolbar">
               <BackNav id="inbound-webhook-deliveries-back" onBack={handleBackToInboundList} backTo="inboundWebhooks" />
               {t('security.webhooks.inbound.deliveryLog.title')}
             </span>
@@ -1329,7 +1329,7 @@ function InboundWebhooksListView() {
             <div className="rounded-md bg-gray-50 p-tile">
               <Code className="break-all text-sm">{revealedInboundSecret?.secret ?? ''}</Code>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-toolbar sm:grid-cols-2">
               <Button
                 id="inbound-webhook-secret-copy"
                 className="w-full"
@@ -1756,7 +1756,7 @@ function InboundWebhooksListView() {
                             >
                               {field.name}
                               {field.required ? (
-                                <span aria-hidden="true" className="ml-1 text-red-600">*</span>
+                                <span aria-hidden="true" className="ml-toolbar text-red-600">*</span>
                               ) : null}
                             </label>
                             <Badge variant="default-muted">
@@ -1813,13 +1813,13 @@ function InboundWebhooksListView() {
                           {t('security.webhooks.inbound.sampleTree.empty')}
                         </div>
                       ) : (
-                        <div className="mt-block max-h-80 space-y-fact overflow-y-auto pr-1">
+                        <div className="mt-block max-h-80 space-y-fact overflow-y-auto pr-fact">
                           {samplePathOptions.map((option) => (
                             <button
                               key={option.path}
                               id={`inbound-webhook-sample-path-${option.path.replace(/[^a-zA-Z0-9_-]+/g, '-')}`}
                               type="button"
-                              className="block w-full rounded px-2 py-1 text-left font-code text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
+                              className="block w-full rounded px-inset-x py-fact text-left font-code text-xs text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:text-gray-400"
                               style={{ paddingLeft: `${Math.max(0, option.path.split('.').length - 1) * 12 + 8}px` }}
                               disabled={!focusedMappingField}
                               onClick={() => handleInsertSamplePath(option.path)}
@@ -2517,8 +2517,8 @@ function OutboundWebhooksSetup() {
       render: (_value, webhook) => (
         <div>
           <div className="font-medium text-gray-900">{webhook.name}</div>
-          <div className="mt-1 break-all text-xs text-gray-500">{webhook.url}</div>
-          <div className="mt-1 text-xs text-gray-500">
+          <div className="mt-title break-all text-xs text-gray-500">{webhook.url}</div>
+          <div className="mt-fact text-xs text-gray-500">
             {webhook.eventTypes.map((eventType) => (eventOptions.includes(eventType)
               ? eventType
               : `${eventType} (${t('security.webhooks.form.legacyEventLabel', { defaultValue: 'unsupported' })})`)).join(', ')}
@@ -2769,7 +2769,7 @@ function OutboundWebhooksSetup() {
             <div className="rounded-md bg-gray-50 p-tile">
               <Code className="break-all text-sm">{revealedSecret ?? ''}</Code>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-toolbar sm:grid-cols-2">
               <Button
                 id="webhook-secret-copy"
                 className="w-full"
@@ -2915,11 +2915,11 @@ export function PayloadFieldSelector(props: {
   }
 
   return (
-    <div className="rounded-md border border-gray-200 p-3">
-      <div className="mb-2 text-sm font-medium text-gray-700">
+    <div className="rounded-md border border-gray-200 p-inset">
+      <div className="mb-head text-sm font-medium text-gray-700">
         {t('security.webhooks.form.payloadFields', { defaultValue: 'Delivered fields' })}
       </div>
-      <div className="mb-3 text-xs text-gray-500">
+      <div className="mb-block text-xs text-gray-500">
         {t('security.webhooks.form.payloadFieldsHelp', {
           defaultValue:
             'All fields are sent by default. Uncheck to exclude a field from delivery. The entity correlation key (e.g. ticket_id) is always included.',
@@ -2934,14 +2934,14 @@ export function PayloadFieldSelector(props: {
         const localized = LOCALIZED_PAYLOAD_ENTITY_KEYS[entity];
 
         return (
-          <div key={entity} className="mb-4 last:mb-0">
-            <div className="mb-2 flex items-center justify-between">
+          <div key={entity} className="mb-block last:mb-0">
+            <div className="mb-head flex items-center justify-between">
               <div className="text-xs font-semibold uppercase tracking-wide text-gray-600">
                 {localized
                   ? t(`security.webhooks.${localized.nsKey}.entity`, { defaultValue: localized.defaultEntity })
                   : entity}
               </div>
-              <div className="flex gap-3 text-xs">
+              <div className="flex gap-toolbar text-xs">
                 <button
                   id={`webhook-fields-${entity}-select-all`}
                   type="button"
@@ -2962,7 +2962,7 @@ export function PayloadFieldSelector(props: {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-1 md:grid-cols-3">
+            <div className="grid grid-cols-2 gap-fact md:grid-cols-3">
               {all.map((field) => (
                 <Checkbox
                   key={`${entity}-${field}`}
@@ -3001,13 +3001,13 @@ function ConfigurationTabBody(props: {
   );
   return (
     <>
-      <p className="text-sm text-gray-600 mb-4">
+      <p className="text-sm text-gray-600 mb-block">
         {t('security.webhooks.form.helper')}
       </p>
 
-      <div className="space-y-4">
+      <div className="space-y-field">
         <div>
-          <label htmlFor="webhook-name" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="webhook-name" className="mb-label block text-sm font-medium text-gray-700">
             {t('security.webhooks.form.name')}
           </label>
           <Input
@@ -3019,7 +3019,7 @@ function ConfigurationTabBody(props: {
         </div>
 
         <div>
-          <label htmlFor="webhook-url" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="webhook-url" className="mb-label block text-sm font-medium text-gray-700">
             {t('security.webhooks.form.url')}
           </label>
           <Input
@@ -3031,8 +3031,8 @@ function ConfigurationTabBody(props: {
         </div>
 
         <div>
-          <div className="mb-2 text-sm font-medium text-gray-700">{t('security.webhooks.form.events')}</div>
-          <div className="grid gap-1 md:grid-cols-2">
+          <div className="mb-head text-sm font-medium text-gray-700">{t('security.webhooks.form.events')}</div>
+          <div className="grid gap-fact md:grid-cols-2">
             {eventOptions.map((eventType) => (
               <Checkbox
                 key={eventType}
@@ -3044,14 +3044,14 @@ function ConfigurationTabBody(props: {
             ))}
           </div>
           {legacyEventTypes.length > 0 && (
-            <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3" data-testid="webhook-legacy-events">
+            <div className="mt-block rounded-md border border-amber-200 bg-amber-50 p-inset" data-testid="webhook-legacy-events">
               <div className="text-xs text-amber-800">
                 {t('security.webhooks.form.legacyEventsHelp', {
                   defaultValue:
                     'These event types are no longer supported. They are kept on this webhook but never deliver. Uncheck one to remove it.',
                 })}
               </div>
-              <div className="mt-2 grid gap-1 md:grid-cols-2">
+              <div className="mt-head grid gap-fact md:grid-cols-2">
                 {legacyEventTypes.map((eventType) => (
                   <Checkbox
                     key={eventType}
@@ -3067,12 +3067,12 @@ function ConfigurationTabBody(props: {
         </div>
 
         <div>
-          <label htmlFor="webhook-custom-headers" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="webhook-custom-headers" className="mb-label block text-sm font-medium text-gray-700">
             {t('security.webhooks.form.customHeaders')}
           </label>
           <textarea
             id="webhook-custom-headers"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            className="min-h-24 w-full rounded-md border border-gray-300 px-control-x py-fact text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             value={formState.customHeadersText}
             onChange={(event) => handleFieldChange('customHeadersText', event.target.value)}
             placeholder={t('security.webhooks.form.customHeadersPlaceholder')}
@@ -3080,12 +3080,12 @@ function ConfigurationTabBody(props: {
         </div>
 
         <div>
-          <label htmlFor="webhook-entity-ids" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="webhook-entity-ids" className="mb-label block text-sm font-medium text-gray-700">
             {t('security.webhooks.form.ticketFilter')}
           </label>
           <textarea
             id="webhook-entity-ids"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            className="min-h-24 w-full rounded-md border border-gray-300 px-control-x py-fact text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             value={formState.entityIdsText}
             onChange={(event) => handleFieldChange('entityIdsText', event.target.value)}
             placeholder={t('security.webhooks.form.ticketFilterPlaceholder')}
@@ -3093,12 +3093,12 @@ function ConfigurationTabBody(props: {
         </div>
 
         <div>
-          <label htmlFor="webhook-retry-config" className="mb-1 block text-sm font-medium text-gray-700">
+          <label htmlFor="webhook-retry-config" className="mb-label block text-sm font-medium text-gray-700">
             {t('security.webhooks.form.retryConfig')}
           </label>
           <textarea
             id="webhook-retry-config"
-            className="min-h-[96px] w-full rounded-md border border-gray-300 px-3 py-2 font-code text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+            className="min-h-24 w-full rounded-md border border-gray-300 px-control-x py-fact font-code text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
             value={formState.retryConfigText}
             onChange={(event) => handleFieldChange('retryConfigText', event.target.value)}
             placeholder={`{\n  "max_attempts": 5,\n  "timeout": 10000\n}`}
@@ -3112,7 +3112,7 @@ function ConfigurationTabBody(props: {
           translate={t}
         />
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-head">
           <Checkbox
             id="webhook-verify-ssl"
             label={t('security.webhooks.form.verifySsl')}
@@ -3180,7 +3180,7 @@ function DeliveriesTabBody(props: {
   return (
     <SettingsSection
       title={(
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {back}
           <span className="min-w-0 break-words">{selectedWebhook.name}</span>
         </span>
@@ -3282,16 +3282,16 @@ function DeliveriesTabBody(props: {
                     <TableRow key={delivery.deliveryId}>
                       <TableCell className="align-top">
                         <div className="font-medium text-gray-900">{delivery.eventType}</div>
-                        <div className="mt-1 break-all text-xs text-gray-500">{delivery.eventId}</div>
+                        <div className="mt-title break-all text-xs text-gray-500">{delivery.eventId}</div>
                         {delivery.isTest ? (
-                          <div className="mt-1 text-xs text-blue-600">{t('security.webhooks.deliveries.testBadge')}</div>
+                          <div className="mt-fact text-xs text-blue-600">{t('security.webhooks.deliveries.testBadge')}</div>
                         ) : null}
                       </TableCell>
                       <TableCell className="align-top">
                         <Badge className={`border-transparent ${getDeliveryBadgeClasses(delivery.status)}`}>
                           {t(`security.webhooks.deliveryStatus.${delivery.status}`, { defaultValue: delivery.status })}
                         </Badge>
-                        <div className="mt-1 text-xs text-gray-500">
+                        <div className="mt-fact text-xs text-gray-500">
                           {t('security.webhooks.deliveries.attempt', { number: delivery.attemptNumber })}
                         </div>
                       </TableCell>
@@ -3303,7 +3303,7 @@ function DeliveriesTabBody(props: {
                           {delivery.responseStatusCode ?? noResponseCodeLabel}
                           {delivery.durationMs !== null ? ` • ${delivery.durationMs} ms` : ''}
                         </div>
-                        <div className="mt-1 max-w-md whitespace-pre-wrap break-words text-xs text-gray-500">
+                        <div className="mt-fact max-w-md whitespace-pre-wrap break-words text-xs text-gray-500">
                           {deliveryMessage(delivery, t) ?? delivery.responseBody ?? t('security.webhooks.deliveries.noResponseBody')}
                         </div>
                       </TableCell>

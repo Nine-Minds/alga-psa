@@ -157,11 +157,11 @@ const XeroCsvIntegrationSettings: React.FC = () => {
         title={t('integrations.setup.overview', { defaultValue: 'Overview' })}
         description={t('integrations.xero.csv.settings.overview.description', { defaultValue: 'Export invoices to CSV for manual import into Xero, and import tax data from Xero reports.' })}
       >
-        <div className="space-y-3 text-sm text-muted-foreground">
+        <div className="space-y-block text-sm text-muted-foreground">
           <p>
             {t('integrations.xero.csv.settings.overview.intro', { defaultValue: 'This integration provides an alternative to OAuth-based Xero connectivity:' })}
           </p>
-          <ul className="list-disc pl-5 space-y-1">
+          <ul className="list-disc pl-indent space-y-fact">
             <li>
               <strong>{t('integrations.xero.csv.settings.overview.exportLabel', { defaultValue: 'Export' })}</strong>: {t('integrations.xero.csv.settings.overview.exportText', { defaultValue: "Generate CSV files compatible with Xero's invoice import feature" })}
             </li>
@@ -183,13 +183,13 @@ const XeroCsvIntegrationSettings: React.FC = () => {
           title={t('integrations.xero.csv.settings.setup.title', { defaultValue: 'Xero setup required' })}
           description={t('integrations.xero.csv.settings.setup.description', { defaultValue: 'Complete these steps in Xero before using CSV import/export.' })}
         >
-          <div className="space-y-4 text-sm">
+          <div className="space-y-block text-sm">
             <div>
               <h4 className="font-medium text-foreground">{t('integrations.xero.csv.settings.setup.step1Title', { defaultValue: 'Step 1: Create Tracking Categories' })}</h4>
-              <p className="text-muted-foreground mt-1">
+              <p className="text-muted-foreground mt-title">
                 {t('integrations.xero.csv.settings.setup.step1Description', { defaultValue: 'In Xero, go to Settings → Tracking Categories and create these two categories:' })}
               </p>
-              <ul className="list-disc pl-5 mt-2 text-muted-foreground">
+              <ul className="list-disc pl-indent mt-head text-muted-foreground">
                 <li>
                   <strong>{t('integrations.xero.csv.settings.setup.sourceSystem', { defaultValue: 'Source System' })}</strong> - {t('integrations.xero.csv.settings.setup.sourceSystemHelp', { defaultValue: 'Add an option called' })} <Code boxed className="text-xs">AlgaPSA</Code>
                 </li>
@@ -201,14 +201,14 @@ const XeroCsvIntegrationSettings: React.FC = () => {
 
             <div>
               <h4 className="font-medium text-foreground">{t('integrations.xero.csv.settings.setup.step2Title', { defaultValue: 'Step 2: Configure Tax Rates' })}</h4>
-              <p className="text-muted-foreground mt-1">
+              <p className="text-muted-foreground mt-title">
                 {t('integrations.xero.csv.settings.setup.step2Description', { defaultValue: 'Ensure your Xero organisation has the tax rates you need configured under Settings → Tax Rates.' })}
               </p>
             </div>
 
             <div>
               <h4 className="font-medium text-foreground">{t('integrations.xero.csv.settings.setup.step3Title', { defaultValue: 'Step 3: Map services and tax regions' })}</h4>
-              <p className="text-muted-foreground mt-1">
+              <p className="text-muted-foreground mt-title">
                 {t('integrations.xero.csv.settings.setup.step3Description', { defaultValue: 'Use the mapping section below to link your Alga services to Xero item codes, and your tax regions to Xero tax rates.' })}
               </p>
             </div>
@@ -284,7 +284,7 @@ const XeroCsvIntegrationSettings: React.FC = () => {
         description={t('integrations.xero.csv.settings.workflow.description', { defaultValue: 'How to export invoices and import tax calculations.' })}
       >
         <SettingsPart title={t('integrations.xero.csv.settings.workflow.exportInvoices', { defaultValue: 'Export invoices' })}>
-          <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
+          <ol className="list-decimal pl-indent text-sm text-muted-foreground space-y-fact">
             <li>{t('integrations.xero.csv.settings.workflow.export.s1', { defaultValue: 'Go to Billing → Accounting exports' })}</li>
             <li>{t('integrations.xero.csv.settings.workflow.export.s2', { defaultValue: 'Select invoices and choose "Xero CSV" as the adapter' })}</li>
             <li>{t('integrations.xero.csv.settings.workflow.export.s3', { defaultValue: 'Download the generated CSV file' })}</li>
@@ -295,7 +295,7 @@ const XeroCsvIntegrationSettings: React.FC = () => {
         </SettingsPart>
 
         <SettingsPart title={t('integrations.xero.csv.settings.workflow.importTax', { defaultValue: 'Import tax calculations' })}>
-          <ol className="list-decimal pl-5 text-sm text-muted-foreground space-y-1">
+          <ol className="list-decimal pl-indent text-sm text-muted-foreground space-y-fact">
             <li>{t('integrations.xero.csv.settings.workflow.import.s1', { defaultValue: 'In Xero: Reports → All Reports → Invoice Details' })}</li>
             <li>{t('integrations.xero.csv.settings.workflow.import.s2', { defaultValue: 'Set date range and export as CSV' })}</li>
             <li>{t('integrations.xero.csv.settings.workflow.import.s3', { defaultValue: 'In Alga: Billing → Accounting exports → Import tax' })}</li>

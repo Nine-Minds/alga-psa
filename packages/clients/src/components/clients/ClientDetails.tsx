@@ -2358,7 +2358,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </Button>
               <div
                 aria-hidden="true"
-                className="hidden sm:block h-5 w-px bg-[rgb(var(--color-border-200))] mx-0.5"
+                className="hidden sm:block h-5 w-px bg-[rgb(var(--color-border-200))] mx-fact"
               />
               <Button
                 id={`${id}-delete-client-button`}
@@ -2428,7 +2428,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         ) : (
           // Full-page client screen: command center replaces the tab bar (D1);
           // legacy tab contents stay reachable as focus views via the registry (D2).
-          <React.Suspense fallback={<div id={`${id}-cc-loading`} className="min-h-[200px]" aria-busy="true" />}>
+          <React.Suspense fallback={<div id={`${id}-cc-loading`} className="min-h-48" aria-busy="true" />}>
           <ClientCommandCenter
             initialPulse={initialPulse}
             initialTimeline={initialTimeline}
@@ -2553,7 +2553,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </ul>
                 </div>
               )}
-              <p className="text-sm text-[rgb(var(--color-text-500))] mt-2">
+              <p className="text-sm text-[rgb(var(--color-text-500))] mt-head">
                 {t('clientDetails.deactivatePortalWarning', {
                   defaultValue: 'Deactivated users will not be able to log into the client portal.',
                 })}

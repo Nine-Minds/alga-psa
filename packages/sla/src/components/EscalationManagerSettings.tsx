@@ -231,7 +231,7 @@ export const EscalationManagerSettings: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-empty">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
+        <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary-500" />
       </div>
     );
   }
@@ -263,7 +263,7 @@ export const EscalationManagerSettings: React.FC = () => {
             <li><strong>{t('escalationManager.levels.label', { defaultValue: 'Level {{level}}:', level: 2 })}</strong> {t('escalationManager.levels.trigger', { defaultValue: 'Typically triggered at {{percent}}% of SLA time elapsed', percent: 90 })}</li>
             <li><strong>{t('escalationManager.levels.label', { defaultValue: 'Level {{level}}:', level: 3 })}</strong> {t('escalationManager.levels.triggerBreach', { defaultValue: 'Typically triggered at {{percent}}% of SLA time elapsed (breach)', percent: 110 })}</li>
           </ul>
-          <p className="mt-2">
+          <p className="mt-head">
             {t('escalationManager.levels.thresholdsHint', { defaultValue: "Escalation thresholds can be configured per priority in each SLA policy's targets." })}
           </p>
         </AlertDescription>

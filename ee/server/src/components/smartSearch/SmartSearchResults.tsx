@@ -165,7 +165,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
         }
         return (
           <span
-            className={`inline-flex h-[20px] min-w-[40px] items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold tabular-nums ${relevanceChipClass(bucket)}`}
+            className={`inline-flex h-5 min-w-[40px] items-center justify-center rounded-full border px-fact text-[11px] font-semibold tabular-nums ${relevanceChipClass(bucket)}`}
             title={t('smartSearch.relevance', '{{percent}}% relevant', { percent: Math.round(value * 100) })}
           >
             {Math.round(value * 100)}%
@@ -244,7 +244,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
     };
     const collapsed = bucket === 'unlikely' && !showUnlikely;
     return (
-      <section key={bucket} {...withDataAutomationId({ id: `${id}-smart-search-${bucket}` })} className="space-y-2">
+      <section key={bucket} {...withDataAutomationId({ id: `${id}-smart-search-${bucket}` })} className="space-y-head">
         <div className="flex items-center gap-toolbar">
           {bucket === 'unlikely' ? (
             <Button
@@ -260,12 +260,12 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           ) : (
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-700))]">{labels[bucket]}</h3>
           )}
-          <span className="chip-primary inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
+          <span className="chip-primary inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-fact text-[11px] font-semibold">
             {rows.length}
           </span>
         </div>
         {collapsed ? null : rows.length === 0 ? (
-          <p className="px-2 py-list-row text-sm text-[rgb(var(--color-text-500))]">
+          <p className="px-inset-x py-list-row text-sm text-[rgb(var(--color-text-500))]">
             {isRunning ? t('smartSearch.emptyBucketRunning', 'None yet') : t('smartSearch.emptyBucket', 'None')}
           </p>
         ) : (
@@ -277,7 +277,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
 
   return (
     <div {...withDataAutomationId({ id: `${id}-smart-search` })} className="space-y-block">
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset">
         <div className="flex flex-wrap items-center gap-toolbar">
           <Sparkles className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -296,7 +296,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
                     : t('smartSearch.starting', 'Starting smart search…')}
           </span>
           {isRunning && <Spinner size="xs" />}
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-toolbar">
             {scopeStale && !isRunning && (
               <Button id={`${id}-smart-search-rerun`} variant="soft" size="sm" onClick={onRerun} className="flex items-center">
                 <RefreshCw className="h-3.5 w-3.5" />
@@ -323,10 +323,10 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           </div>
         </div>
         {(isRunning || state.status === 'cancelled') && state.total > 0 && (
-          <Progress value={percent} className="mt-2 h-1.5" />
+          <Progress value={percent} className="mt-head h-1.5" />
         )}
         {state.error && (
-          <Alert variant="destructive" className="mt-2">
+          <Alert variant="destructive" className="mt-head">
             <AlertDescription>
               {state.error.code === 'SMART_SEARCH_NOT_CONFIGURED'
                 ? t('smartSearch.notConfigured', 'Smart search is not configured on this server')
@@ -342,7 +342,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           </Alert>
         )}
         {state.failed > 0 && (
-          <p className="mt-2 flex items-center gap-1 text-xs text-[rgb(var(--badge-warning-text))]">
+          <p className="mt-head flex items-center gap-toolbar text-xs text-[rgb(var(--badge-warning-text))]">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t('smartSearch.failedCount', '{{count}} could not be scored', { count: state.failed })}
           </p>
@@ -354,12 +354,12 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
       )}
 
       {unscoredWithIds.length > 0 && (
-        <section {...withDataAutomationId({ id: `${id}-smart-search-unscored` })} className="space-y-2">
+        <section {...withDataAutomationId({ id: `${id}-smart-search-unscored` })} className="space-y-head">
           <div className="flex items-center gap-toolbar">
             <h3 className="text-sm font-semibold text-[rgb(var(--color-text-700))]">
               {t('smartSearch.unscored', 'Could not be scored')}
             </h3>
-            <span className="chip-primary inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
+            <span className="chip-primary inline-flex h-4 min-w-[18px] items-center justify-center rounded-full px-fact text-[11px] font-semibold">
               {unscoredWithIds.length}
             </span>
           </div>

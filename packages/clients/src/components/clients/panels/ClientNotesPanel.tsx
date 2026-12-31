@@ -117,7 +117,7 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
         </div>
 
         {lastUpdated && (
-          <div className="flex justify-end mt-2">
+          <div className="flex justify-end mt-head">
             <span className="text-xs text-gray-500">
               {t('clientNotesPanel.lastUpdated', { defaultValue: 'Last updated: {{value}}', value: new Date(lastUpdated).toLocaleString() })}
             </span>

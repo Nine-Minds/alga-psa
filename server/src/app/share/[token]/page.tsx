@@ -159,7 +159,7 @@ function ShareLandingContent() {
     return (
       <PublicPage className="bg-gray-50">
         <Card className="p-empty text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <div className="animate-spin rounded-full h-control w-control border-b-2 border-primary mx-auto"></div>
           <p className="mt-block text-muted-foreground">{t('status.loading', 'Loading...')}</p>
         </Card>
       </PublicPage>

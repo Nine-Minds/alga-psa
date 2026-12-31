@@ -1521,7 +1521,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                   id="contract-line-conflict-reload"
                   variant="outline"
                   size="sm"
-                  className="ml-3"
+                  className="ml-toolbar"
                   onClick={() => { void handleReloadAfterConflict(); }}
                 >
                   {t('contractLines.errors.reloadLatest', { defaultValue: 'Reload latest' })}
@@ -1651,7 +1651,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                     <button
                       type="button"
                       onClick={() => toggleExpand(line.contract_line_id)}
-                      className="p-1 hover:bg-muted rounded transition-colors"
+                      className="p-fact hover:bg-muted rounded transition-colors"
                       aria-label={isExpanded
                         ? t('contractLines.actions.collapseLine', { defaultValue: 'Collapse contract line' })
                         : t('contractLines.actions.expandLine', { defaultValue: 'Expand contract line' })}

@@ -442,28 +442,17 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                   ]}
                 />
               </div>
-              <div className="space-y-fact">
-                <label
-                  htmlFor="invoice-email-resend-checkbox"
-                  className="flex items-center gap-toolbar text-sm font-medium cursor-pointer"
-                >
-                  <Checkbox
-                    id="invoice-email-resend-checkbox"
-                    checked={isResend}
-                    onChange={(event) => setIsResend(event.target.checked)}
-                  />
-                  <span>
-                    {t('sendEmail.resend.label', {
-                      defaultValue: 'Send as intentional resend (issues a new delivery)',
-                    })}
-                  </span>
-                </label>
-                <p className="text-xs text-muted-foreground pl-6">
-                  {t('sendEmail.resend.hint', {
-                    defaultValue: 'Leave unchecked to safely retry without duplicating an already-sent invoice.',
-                  })}
-                </p>
-              </div>
+              <Checkbox
+                id="invoice-email-resend-checkbox"
+                checked={isResend}
+                onChange={(event) => setIsResend(event.target.checked)}
+                label={t('sendEmail.resend.label', {
+                  defaultValue: 'Send as intentional resend (issues a new delivery)',
+                })}
+                help={t('sendEmail.resend.hint', {
+                  defaultValue: 'Leave unchecked to safely retry without duplicating an already-sent invoice.',
+                })}
+              />
             </div>
           )}
           {/* Summary */}
@@ -604,7 +593,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                       ) : null}
 
                       {recipient.invoiceStatus === 'paid' ? (
-                        <div className="flex items-center gap-toolbar text-sm text-muted-foreground mt-1">
+                        <div className="flex items-center gap-toolbar text-sm text-muted-foreground mt-fact">
                           <CheckCircle className="h-4 w-4" />
                           <span>
                             {t('sendEmail.paidReceiptNotice', {
@@ -667,7 +656,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
               placeholder={t('sendEmail.fields.additionalMessagePlaceholder', {
                 defaultValue: 'Add a personal note to include in the email...',
               })}
-              className="w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-control-x py-fact border border-[rgb(var(--color-border-300))] rounded-md text-sm focus:ring-primary-500 focus:border-primary-500"
               rows={3}
             />
           </div>
@@ -675,7 +664,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           {/* Email Preview Info */}
           <div className="text-sm text-muted-foreground bg-blue-50 border border-blue-100 rounded-lg p-tile">
             <p className="flex items-start gap-toolbar">
-              <Mail className="h-4 w-4 mt-0.5 text-blue-500" />
+              <Mail className="h-4 w-4 mt-title text-blue-500" />
               <span>
                 {t('sendEmail.preview', {
                   fromEmail: resolvedFromEmail || t('sendEmail.values.defaultFromEmail', { defaultValue: 'noreply@example.com' }),

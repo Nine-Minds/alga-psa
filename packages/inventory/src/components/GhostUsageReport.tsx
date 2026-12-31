@@ -301,7 +301,7 @@ export function GhostUsageReport({
         <Badge variant="secondary" size="sm">{t('ghostUsage.verdict.unclear', 'Unclear')}{pct}</Badge>
       );
     return (
-      <div className="space-y-0.5">
+      <div className="space-y-title">
         {badge}
         {rec.ai_reason && (
           <div className="text-xs text-gray-500 truncate" title={rec.ai_reason}>
@@ -317,7 +317,7 @@ export function GhostUsageReport({
     if (rid && rec.disposition === 'pending') {
       const busy = busyRows.has(rid);
       return (
-        <div className="flex gap-1">
+        <div className="flex gap-toolbar">
           <Button
             id={`ghost-usage-confirm-${rid}`}
             variant="default"

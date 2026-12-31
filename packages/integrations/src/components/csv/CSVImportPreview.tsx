@@ -143,15 +143,15 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
           </div>
           <div className="bg-destructive/10 border border-destructive/30 rounded-lg divide-y divide-destructive/20 max-h-48 overflow-y-auto">
             {validation.errors.slice(0, 10).map((error, index) => (
-              <div key={index} className="p-2 text-sm">
+              <div key={index} className="p-inset text-sm">
                 {error.rowNumber && (
-                  <span className="text-destructive mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: error.rowNumber })}</span>
+                  <span className="text-destructive mr-toolbar">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: error.rowNumber })}</span>
                 )}
                 <span className="text-destructive">{error.message}</span>
               </div>
             ))}
             {validation.errors.length > 10 && (
-              <div className="p-2 text-sm text-destructive">
+              <div className="p-inset text-sm text-destructive">
                 {t('integrations.csv.preview.errors.more', { defaultValue: '... and {{count}} more errors', count: validation.errors.length - 10 })}
               </div>
             )}
@@ -168,15 +168,15 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
           </div>
           <div className="bg-warning/10 border border-warning/30 rounded-lg divide-y divide-warning/20 max-h-48 overflow-y-auto">
             {validation.warnings.slice(0, 10).map((warning, index) => (
-              <div key={index} className="p-2 text-sm">
+              <div key={index} className="p-inset text-sm">
                 {warning.rowNumber && (
-                  <span className="text-warning mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: warning.rowNumber })}</span>
+                  <span className="text-warning mr-toolbar">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: warning.rowNumber })}</span>
                 )}
                 <span className="text-warning">{warning.message}</span>
               </div>
             ))}
             {validation.warnings.length > 10 && (
-              <div className="p-2 text-sm text-warning">
+              <div className="p-inset text-sm text-warning">
                 {t('integrations.csv.preview.warnings.more', { defaultValue: '... and {{count}} more warnings', count: validation.warnings.length - 10 })}
               </div>
             )}

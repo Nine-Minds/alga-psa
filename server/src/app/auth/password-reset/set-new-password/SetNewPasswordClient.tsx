@@ -179,14 +179,14 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain dark:hidden"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain dark:hidden"
               />
               <img
                 src={branding.logoDarkUrl}
                 alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
                 width={60}
                 height={60}
-                className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain hidden dark:block"
+                className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain hidden dark:block"
               />
             </>
           ) : branding?.logoUrl ? (
@@ -195,7 +195,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
               alt={branding.clientName || t('passwordReset.confirmation.logoAlt', 'Logo')}
               width={60}
               height={60}
-              className="mx-auto mb-block h-[60px] w-[60px] rounded-full object-contain"
+              className="mx-auto mb-block h-14 w-[60px] rounded-full object-contain"
             />
           ) : null}
 
@@ -212,7 +212,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
               <User className="h-4 w-4" />
               <AlertDescription>
                 <h3 className="font-semibold mb-head">{t('passwordReset.setNew.accountInformation', 'Account information')}</h3>
-                <div className="space-y-2 text-sm">
+                <div className="space-y-head text-sm">
                   <div className="flex">
                     <span className="text-[rgb(var(--color-text-500))] w-28">{t('passwordReset.setNew.nameLabel', 'Name:')}</span>
                     <span className="font-medium">{accountInfo.name}</span>
@@ -259,7 +259,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                     id="toggle-new-password-visibility-button"
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
+                    className="absolute inset-y-0 right-0 pr-inset-x flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-5 w-5" />
@@ -295,7 +295,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                     id="toggle-confirm-password-visibility-button"
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
+                    className="absolute inset-y-0 right-0 pr-inset-x flex items-center text-[rgb(var(--color-text-400))] hover:text-[rgb(var(--color-text-600))]"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="h-5 w-5" />

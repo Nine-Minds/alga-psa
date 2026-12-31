@@ -97,7 +97,7 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
         type="button"
         onClick={() => !disabled && setIsEditing(true)}
         disabled={disabled}
-        className={`group flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-sm font-medium transition-colors hover:border-border hover:bg-muted/40 disabled:pointer-events-none ${highlight ? 'border-amber-400 bg-amber-50/60 text-amber-700 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-400' : 'border-transparent text-foreground'}`}
+        className={`group flex w-full items-center gap-toolbar rounded-md border px-inset-x py-list-row text-left text-sm font-medium transition-colors hover:border-border hover:bg-muted/40 disabled:pointer-events-none ${highlight ? 'border-amber-400 bg-amber-50/60 text-amber-700 dark:border-amber-600 dark:bg-amber-950/30 dark:text-amber-400' : 'border-transparent text-foreground'}`}
       >
         <span>{displayValue}</span>
         {!disabled && <Pencil className="h-3 w-3 shrink-0 text-muted-foreground" />}
@@ -425,7 +425,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     if (!item.service_id) {
       if (!item.catalog_description) return null;
       return (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
           </div>
@@ -467,7 +467,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
     );
 
     return (
-      <div className="space-y-1">
+      <div className="space-y-fact">
         <TextArea
           id={`quote-line-product-description-${item.local_id}`}
           label={t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
@@ -486,7 +486,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         )}
         {!disabled && (
           // A disabled button swallows pointer events, so the tooltip hangs off a wrapper.
-          <div className="flex flex-wrap pt-1">
+          <div className="flex flex-wrap pt-fact">
             {disabledReason ? (
               <Tooltip content={disabledReason}>
                 <span className="inline-block">{refreshButton}</span>
@@ -687,7 +687,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         }}
         className={`${dragClass} ${discountRowClass}`.trim() || undefined}
       >
-        <td className="px-3 py-list-row align-top text-lg text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-lg text-muted-foreground">
           {/* Only the handle drags: a draggable row swallows click-drag text
               selection inside the row's inputs. */}
           <span
@@ -707,7 +707,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             ⋮⋮
           </span>
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           <div className="space-y-toolbar">
             {isDiscount && (
               <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-transparent">
@@ -771,7 +771,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             )}
           </div>
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount ? (
             <span className="text-xs text-amber-600 dark:text-amber-400">
               {item.discount_type === 'percentage'
@@ -789,7 +789,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </>
           )}
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           {isDiscount ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
@@ -861,7 +861,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">—</span>
           ) : (
@@ -873,7 +873,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             />
           )}
         </td>
-        <td className="px-3 py-list-row align-top text-muted-foreground">
+        <td className="px-cell-x py-list-row align-top text-muted-foreground">
           {isDiscount && item.discount_type === 'percentage' ? (
             <span className="text-xs text-muted-foreground">{item.discount_percentage}%</span>
           ) : (
@@ -939,10 +939,10 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
             </div>
           )}
         </td>
-        <td className={`px-3 py-list-row align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
+        <td className={`px-cell-x py-list-row align-top font-medium ${isDiscount ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'}`}>
           {isDiscount ? `- ${formatMoney(resolvedTotal)}` : formatMoney(resolvedTotal)}
         </td>
-        <td className="px-3 py-list-row align-top">
+        <td className="px-cell-x py-list-row align-top">
           <Button
             id={`quote-line-remove-${item.local_id}`}
             type="button"
@@ -995,14 +995,14 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 <table className="min-w-full divide-y divide-border text-sm">
                   <thead className="bg-background text-left">
                     <tr>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
-                      <th className="px-3 py-list-row font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.move', { defaultValue: 'Move' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.item', { defaultValue: 'Item' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.billing', { defaultValue: 'Billing' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.flags', { defaultValue: 'Flags' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.unitPrice', { defaultValue: 'Unit price' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.total', { defaultValue: 'Total' })}</th>
+                      <th className="px-cell-x py-list-row font-medium">{t('quoteLineItems.columns.actions', { defaultValue: 'Actions' })}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
@@ -1266,7 +1266,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               options={serviceTargetOptions}
             />
           ) : (
-            <div className="flex min-h-control items-center rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-3 text-sm text-muted-foreground">
+            <div className="flex min-h-control items-center rounded-md border border-dashed border-amber-300 dark:border-amber-700 px-inset-x text-sm text-muted-foreground">
               {t('quoteLineItems.discounts.fullQuoteSubtotal', {
                 defaultValue: 'Applies to the full quote subtotal',
               })}

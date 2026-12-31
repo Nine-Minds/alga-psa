@@ -234,7 +234,7 @@ function SortableActivityRow({ activity, onActionComplete, onOpenDrawer, readOnl
       data-activity-key={`${activity.type}:${activity.id}`}
       data-highlighted={highlighted ? 'true' : undefined}
       className={cn(
-        'relative flex items-center gap-block px-3 py-2 border-b border-border/50 bg-background',
+        'relative flex items-center gap-block p-inset border-b border-border/50 bg-background',
         'hover:bg-muted/30 transition-colors group'
       )}
     >
@@ -253,7 +253,7 @@ function SortableActivityRow({ activity, onActionComplete, onOpenDrawer, readOnl
       ) : (
         <button
           type="button"
-          className="cursor-grab active:cursor-grabbing flex-shrink-0 w-5 p-0.5 text-muted-foreground hover:text-foreground opacity-40 group-hover:opacity-100 transition-opacity"
+          className="cursor-grab active:cursor-grabbing flex-shrink-0 w-5 p-title text-muted-foreground hover:text-foreground opacity-40 group-hover:opacity-100 transition-opacity"
           {...attributes}
           {...listeners}
           aria-label={t('groupedView.ariaLabels.dragToReorder', { defaultValue: 'Drag to reorder' })}
@@ -334,7 +334,7 @@ function GroupedViewColumnHeader({
         className={cn(
           className,
           'cursor-pointer hover:text-foreground transition-colors select-none',
-          'flex items-center gap-1',
+          'flex items-center gap-toolbar',
           isActive && 'text-foreground'
         )}
         onClick={() => onSortChange(column)}
@@ -348,7 +348,7 @@ function GroupedViewColumnHeader({
   };
 
   return (
-    <div className="flex items-center gap-block px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
+    <div className="flex items-center gap-block p-inset text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
       <div className="flex-shrink-0 w-5" aria-hidden="true" />
       <div className="flex-shrink-0 w-6" aria-hidden="true" />
       {renderHeader('title', t('groupedView.columns.title', { defaultValue: 'Title' }), 'flex-1 min-w-0')}
@@ -899,13 +899,13 @@ export function GroupedActivitiesView({
 
       <DragOverlay>
         {activeActivity && (
-          <div className="bg-background shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
+          <div className="bg-background shadow-lg border border-border rounded-md p-inset flex items-center gap-toolbar max-w-md">
             {getTypeIcon(activeActivity.type)}
             <span className="text-sm font-medium truncate">{activeActivity.title}</span>
           </div>
         )}
         {activeGroup && (
-          <div className="bg-card shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
+          <div className="bg-card shadow-lg border border-border rounded-md p-inset flex items-center gap-toolbar max-w-md">
             <GripVertical className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-semibold truncate">{activeGroup.groupName}</span>
             <Badge variant="default" className="text-xs">
@@ -995,12 +995,12 @@ function GroupSection({
       className="border border-border rounded-md bg-card"
     >
       {/* Group header */}
-      <div className="flex items-center gap-toolbar px-3 py-2 bg-muted/30 border-b border-border">
+      <div className="flex items-center gap-toolbar p-inset bg-muted/30 border-b border-border">
         {/* Group drag handle (hidden in read-only mode) */}
         {!readOnly && (
           <button
             type="button"
-            className="cursor-grab active:cursor-grabbing flex-shrink-0 p-0.5 text-muted-foreground hover:text-foreground opacity-40 hover:opacity-100 transition-opacity"
+            className="cursor-grab active:cursor-grabbing flex-shrink-0 p-title text-muted-foreground hover:text-foreground opacity-40 hover:opacity-100 transition-opacity"
             {...attributes}
             {...listeners}
             aria-label={t('groupedView.ariaLabels.dragToReorderGroup', { defaultValue: 'Drag to reorder group' })}
@@ -1122,9 +1122,9 @@ function GroupSection({
       {/* Group items */}
       {!group.isCollapsed && (
         <SortableContext id={group.groupId} items={itemIds} strategy={verticalListSortingStrategy}>
-          <DroppableContainer id={group.groupId} className="min-h-[48px]">
+          <DroppableContainer id={group.groupId} className="min-h-control-lg">
             {group.activities.length === 0 ? (
-              <div className="py-empty px-3 text-center text-xs text-muted-foreground">
+              <div className="py-empty px-inset-x text-center text-xs text-muted-foreground">
                 {group.isDefault
                   ? t('groupedView.defaultGroupEmpty', { defaultValue: 'New work assigned to you will appear here' })
                   : t('groupedView.dropActivitiesHere', { defaultValue: 'Drop activities here' })}
@@ -1186,7 +1186,7 @@ function UngroupedSection({
   return (
     <div className="border border-dashed border-border rounded-md bg-background">
       <div
-        className="flex items-center gap-toolbar px-3 py-2 bg-muted/10 border-b border-dashed border-border cursor-pointer"
+        className="flex items-center gap-toolbar p-inset bg-muted/10 border-b border-dashed border-border cursor-pointer"
         onClick={() => {
           // Toggling while force-expanded only drops the local override (the saved preference
           // is still "collapsed", so the section collapses without a write).
@@ -1210,9 +1210,9 @@ function UngroupedSection({
       </div>
       {!collapsed && (
       <SortableContext id={UNGROUPED_ID} items={itemIds} strategy={verticalListSortingStrategy}>
-        <DroppableContainer id={UNGROUPED_ID} className="min-h-[48px]">
+        <DroppableContainer id={UNGROUPED_ID} className="min-h-control-lg">
           {activities.length === 0 ? (
-            <div className="py-empty px-3 text-center text-xs text-muted-foreground">
+            <div className="py-empty px-inset-x text-center text-xs text-muted-foreground">
               {t('groupedView.allInGroups', { defaultValue: 'All activities are in groups' })}
             </div>
           ) : (

@@ -291,7 +291,7 @@ export function QuoteSendRecipientsField({
       }}
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-3 py-2">
+      <div className="flex items-center border-b border-[rgb(var(--color-border-200))] px-inset-x py-list-row">
         <Search className="mr-toolbar h-4 w-4 shrink-0 opacity-50" />
         <Input
           ref={searchInputRef}
@@ -310,7 +310,7 @@ export function QuoteSendRecipientsField({
           }}
         />
       </div>
-      <div className="max-h-60 overflow-y-auto p-1">
+      <div className="max-h-60 overflow-y-auto p-fact">
         {filteredRows.length === 0 ? (
           <div className="py-empty text-center text-sm text-muted-foreground">
             {rows.length === 0
@@ -326,7 +326,7 @@ export function QuoteSendRecipientsField({
                 addRecipient(row);
                 setSearch('');
               }}
-              className="flex w-full items-center gap-toolbar rounded-sm px-2 py-1.5 text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
+              className="flex w-full items-center gap-toolbar rounded-sm px-inset-x py-list-row text-left text-sm text-foreground hover:bg-[rgb(var(--color-border-100))] dark:hover:bg-[rgb(var(--color-border-200))] focus:bg-[rgb(var(--color-border-100))] dark:focus:bg-[rgb(var(--color-border-200))] focus:outline-none"
             >
               {row.kind === 'internal' ? (
                 <UserAvatar
@@ -360,7 +360,7 @@ export function QuoteSendRecipientsField({
   ) : null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-head">
       <Button
         id={id}
         ref={triggerRef}
@@ -383,11 +383,11 @@ export function QuoteSendRecipientsField({
       )}
 
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-toolbar">
           {value.map((r) => (
             <span
               key={r.key}
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted py-0.5 pl-0.5 pr-2 text-xs text-foreground"
+              className="inline-flex items-center gap-toolbar rounded-full bg-muted py-title pl-fact pr-toolbar text-xs text-foreground"
               title={r.email}
             >
               {r.kind === 'internal' ? (
@@ -414,7 +414,7 @@ export function QuoteSendRecipientsField({
                 })}
                 onClick={() => removeRecipient(r.key)}
                 disabled={disabled}
-                className="ml-0.5 text-muted-foreground hover:text-foreground disabled:pointer-events-none"
+                className="ml-toolbar text-muted-foreground hover:text-foreground disabled:pointer-events-none"
               >
                 <X className="h-3 w-3" />
               </button>

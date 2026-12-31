@@ -35,7 +35,7 @@ export function ClientExtensionsMenu() {
       <DropdownMenu.Trigger asChild>
         <button
           id="client-extensions-menu-trigger"
-          className="px-3 py-2 text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))] flex items-center gap-1 outline-none"
+          className="px-inset-x py-list-row text-sm font-medium text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))] flex items-center gap-toolbar outline-none"
         >
           <span>{t('nav.sections.apps', { defaultValue: 'Apps' })}</span>
           <ChevronDown className="h-4 w-4 opacity-50" />
@@ -44,14 +44,14 @@ export function ClientExtensionsMenu() {
 
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="min-w-[180px] bg-subMenu-bg rounded-md p-1 shadow-md z-50"
+          className="min-w-[180px] bg-subMenu-bg rounded-md p-fact shadow-md z-50"
           sideOffset={5}
           align="start"
         >
           {items.map((item) => (
              <DropdownMenu.Item
                 key={item.id}
-                className="text-[13px] leading-none text-subMenu-text rounded-[3px] flex items-center h-[25px] px-[5px] relative pl-[25px] select-none outline-none cursor-pointer hover:bg-gray-100 focus:bg-gray-100"
+                className="text-[13px] leading-none text-subMenu-text rounded-[3px] flex items-center h-6 px-fact relative pl-indent select-none outline-none cursor-pointer hover:bg-gray-100 focus:bg-gray-100"
                 asChild
               >
                 <Link

@@ -114,7 +114,7 @@ export function IconChip({
     green: 'bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-400',
   };
   return (
-    <span className={`inline-flex h-[30px] w-[30px] flex-shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
+    <span className={`inline-flex h-control w-control flex-shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}>
       {children}
     </span>
   );
@@ -122,7 +122,7 @@ export function IconChip({
 
 export function SectionEmpty({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <p id={id} className="py-3 text-sm text-[rgb(var(--color-text-400))]">
+    <p id={id} className="py-tile-y text-sm text-[rgb(var(--color-text-400))]">
       {children}
     </p>
   );
@@ -141,7 +141,7 @@ export function Dot({ tone }: { tone: 'red' | 'amber' | 'info' | 'primary' }) {
 /** Footer "Do the thing →" link used across tiles. */
 export function TileLink({ id, href, children }: { id: string; href: string; children: React.ReactNode }) {
   return (
-    <a id={id} href={href} className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
+    <a id={id} href={href} className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline">
       {children} <ArrowRight className="h-3 w-3" />
     </a>
   );

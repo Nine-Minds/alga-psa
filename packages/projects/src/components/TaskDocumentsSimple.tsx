@@ -620,7 +620,7 @@ export default function TaskDocumentsSimple({
             {(pendingDocuments || []).map(pd => (
               <div
                 key={pd.document_id}
-                className="flex items-center justify-between p-2 hover:bg-gray-50 rounded cursor-pointer group"
+                className="flex items-center justify-between p-inset hover:bg-gray-50 rounded cursor-pointer group"
               >
                 <div className="flex items-center gap-toolbar flex-1 min-w-0">
                   {pd.file_id ? <File className="h-4 w-4 flex-shrink-0" /> : <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />}
@@ -799,7 +799,7 @@ export default function TaskDocumentsSimple({
               </div>
             ) : isLoadingContent ? (
               <div className="flex justify-center items-center h-full">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
+                <div className="animate-spin rounded-full h-control w-control border-b-2 border-gray-900"></div>
               </div>
             ) : (isCreatingNew || isEditMode) && !isClosing ? (
               <TextEditor

@@ -569,7 +569,7 @@ export function ContactBentoLayout({
               }}
               disabled={isSavingField === 'role'}
               placeholder={t('contactBento.role.add', { defaultValue: 'Add role' })}
-              className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-1 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
+              className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-fact py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
             />
           ) : (
             contact.role ? (
@@ -1020,7 +1020,7 @@ export function ContactBentoLayout({
         }
       >
         {contact.notes_document_id ? (
-          <Link className="inline-flex items-center gap-1 text-sm font-medium text-[rgb(var(--color-primary-600))]" href={`/msp/documents/${contact.notes_document_id}`}>
+          <Link className="inline-flex items-center gap-toolbar text-sm font-medium text-[rgb(var(--color-primary-600))]" href={`/msp/documents/${contact.notes_document_id}`}>
             {t('contactBento.notes.openDocument', { defaultValue: 'Open note document' })} <ExternalLink className="h-3 w-3" />
           </Link>
         ) : canUpdateContact && isEditingNotes ? (

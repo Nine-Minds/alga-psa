@@ -53,7 +53,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
           title={t('assetNotesPanel.title', { defaultValue: 'Notes' })}
           icon={<StickyNote className="h-4 w-4" />}
         >
-          <div className="min-h-[100px] animate-pulse skeleton-fill" />
+          <div className="min-h-24 animate-pulse skeleton-fill" />
         </BentoTile>
       );
     }
@@ -109,7 +109,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
         className={
           variant === 'bento'
             ? '[&_.editor-paper]:p-0 [&_.bn-editor]:!px-0'
-            : 'min-h-[200px]'
+            : 'min-h-48'
         }
       >
         <TextEditor
@@ -127,7 +127,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       </div>
 
       {lastUpdated && (
-        <div className="flex justify-end mt-2">
+        <div className="flex justify-end mt-head">
           <span className="text-xs text-gray-500">
             {t('assetNotesPanel.lastUpdated', {
               defaultValue: 'Last updated: {{value}}',

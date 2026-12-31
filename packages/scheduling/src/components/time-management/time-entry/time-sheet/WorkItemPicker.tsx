@@ -305,7 +305,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
   }, [onSelect]);
 
   return (
-    <div className="flex flex-col h-auto max-h-[70vh] min-h-[200px] transition-all duration-300 ease-in-out">
+    <div className="flex flex-col h-auto max-h-[70vh] min-h-48 transition-all duration-300 ease-in-out">
       <div className="flex-none bg-white pb-block overflow-visible">
         <div className="flex justify-between items-center mb-field">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
@@ -318,7 +318,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             />
           ) : (
             <div className="flex items-center gap-toolbar">
-              <div className="flex flex-col gap-2 w-full">
+              <div className="flex flex-col gap-head w-full">
                 <Input
                   value={adHocTitle}
                   onChange={(e) => setAdHocTitle(e.target.value)}
@@ -328,7 +328,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                   className="flex-1"
                   autoFocus
                 />
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-toolbar">
                   <div className="flex flex-col gap-fact">
                     <DateTimePicker
                       value={startTime}

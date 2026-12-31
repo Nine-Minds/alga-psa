@@ -245,14 +245,14 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               defaultValue: 'Service type *'
             })}
             {(!data.serviceTypeId && attemptedToProceed) && (
-              <span className="text-xs text-red-600 ml-2">
+              <span className="text-xs text-red-600 ml-toolbar">
                 {t('billingSetupStep.fields.serviceType.required', {
                   defaultValue: '(Required)'
                 })}
               </span>
             )}
           </Label>
-          <div className="grid grid-cols-[1fr_auto] gap-2">
+          <div className="grid grid-cols-[1fr_auto] gap-toolbar">
             <CustomSelect
               id="service-type-select"
               value={data.serviceTypeId || ''}
@@ -631,17 +631,17 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b">
                       <tr>
-                        <th className="px-2 py-1 text-left text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-left text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.name', {
                             defaultValue: 'Name'
                           })}
                         </th>
-                        <th className="px-2 py-1 text-center text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-center text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.order', {
                             defaultValue: 'Order'
                           })}
                         </th>
-                        <th className="px-2 py-1 text-center text-xs font-medium text-gray-700">
+                        <th className="px-cell-x py-list-row text-center text-xs font-medium text-gray-700">
                           {t('billingSetupStep.serviceTypes.table.headers.actions', {
                             defaultValue: 'Actions'
                           })}
@@ -651,11 +651,11 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                     <tbody className="bg-white">
                       {tenantTypes.map((type, idx) => (
                         <tr key={type.id}>
-                          <td className="px-2 py-1 text-xs">{type.name}</td>
-                          <td className="px-2 py-1 text-center text-xs text-gray-600">
+                          <td className="px-cell-x py-list-row text-xs">{type.name}</td>
+                          <td className="px-cell-x py-list-row text-center text-xs text-gray-600">
                             {(type as any).order_number || (type as any).display_order || '-'}
                           </td>
-                          <td className="px-2 py-1 text-center">
+                          <td className="px-cell-x py-list-row text-center">
                             <Button
                               id={`service-type-remove-${idx}`}
                               data-type-id={type.id}

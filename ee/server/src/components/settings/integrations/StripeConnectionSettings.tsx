@@ -261,18 +261,18 @@ export const StripeConnectionSettings: React.FC = () => {
                 <Alert variant="success" showIcon={false}>
                   <AlertDescription>
                     {config.webhook_events_out_of_date && (
-                      <p className="text-sm text-warning mb-2" role="status">
+                      <p className="text-sm text-warning mb-head" role="status">
                         {t('integrations.stripe.webhook.eventsOutOfDate', { defaultValue: 'Webhook events are out of date. Retry webhook configuration to update them.' })}
                       </p>
                     )}
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-toolbar mb-head">
                       <CheckCircle className="h-4 w-4 text-success" />
                       <span className="font-medium">{t('integrations.stripe.webhook.configuredAutomatically', { defaultValue: 'Webhooks configured automatically' })}</span>
                     </div>
-                    <p className="text-sm mb-2">
+                    <p className="text-sm mb-head">
                       {t('integrations.stripe.webhook.receiveNotifications', { defaultValue: 'AlgaPSA will receive payment notifications for:' })}
                     </p>
-                    <ul className="text-sm list-disc list-inside space-y-1">
+                    <ul className="text-sm list-disc list-inside space-y-fact">
                       {config.webhook_events?.map((event) => (
                         <li key={event}>{event}</li>
                       ))}
@@ -283,8 +283,8 @@ export const StripeConnectionSettings: React.FC = () => {
             ) : (
               <Alert variant="warning" showIcon={false}>
                 <AlertDescription>
-                  <p className="font-medium mb-2">{t('integrations.stripe.webhook.failedTitle', { defaultValue: 'Webhook configuration failed' })}</p>
-                  <p className="text-sm mb-3">
+                  <p className="font-medium mb-head">{t('integrations.stripe.webhook.failedTitle', { defaultValue: 'Webhook configuration failed' })}</p>
+                  <p className="text-sm mb-block">
                     {t('integrations.stripe.webhook.failedBody', { defaultValue: 'Automatic webhook configuration failed. Click retry to attempt configuration again.' })}
                   </p>
                   <Button

@@ -87,7 +87,7 @@ export function TimeSheetComments({
                                 })}
                             </p>
                         </div>
-                        <p className="mt-1 whitespace-pre-wrap">{comment.comment}</p>
+                        <p className="mt-fact whitespace-pre-wrap">{comment.comment}</p>
                     </div>
                 );
             })}
@@ -117,7 +117,7 @@ export function TimeSheetComments({
                         id="add-comment-button"
                         onClick={handleAddComment}
                         busy={isAddingComment}
-                        className="mt-2"
+                        className="mt-head"
                         label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
                     />
                 )}

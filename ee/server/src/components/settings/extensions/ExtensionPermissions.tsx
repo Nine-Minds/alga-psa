@@ -128,13 +128,13 @@ const getSeverityColor = (severity: 'low' | 'medium' | 'high') => {
 const getSeverityIcon = (severity: 'low' | 'medium' | 'high') => {
   switch (severity) {
     case 'low':
-      return <CheckCircleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <CheckCircleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     case 'medium':
-      return <AlertTriangleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <AlertTriangleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     case 'high':
-      return <XCircleIcon className="h-3.5 w-3.5 mr-1" />;
+      return <XCircleIcon className="h-3.5 w-3.5 mr-toolbar" />;
     default:
-      return <InfoIcon className="h-3.5 w-3.5 mr-1" />;
+      return <InfoIcon className="h-3.5 w-3.5 mr-toolbar" />;
   }
 };
 
@@ -155,13 +155,13 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
   // If compact mode, just show pills
   if (compact) {
     return (
-      <ul className="flex flex-wrap gap-1.5">
+      <ul className="flex flex-wrap gap-toolbar">
         {permissions.map((permission) => {
           const severity = getPermissionSeverity(permission);
           return (
             <li
               key={permission}
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getSeverityColor(severity)}`}
+              className={`inline-flex items-center px-inset-x py-title rounded-full text-xs font-medium ${getSeverityColor(severity)}`}
               title={permission}
             >
               {getSeverityIcon(severity)}
@@ -192,7 +192,7 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
                     {getSeverityIcon(severity)}
                     {permission}
                   </Badge>
-                  <span className="ml-2 text-xs text-muted-foreground">
+                  <span className="ml-toolbar text-xs text-muted-foreground">
                     {severity === 'low' &&
                       t('permissions.access.low', { defaultValue: 'Read-only access' })}
                     {severity === 'medium' &&
@@ -209,7 +209,7 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
       
       <div className="text-xs text-muted-foreground">
         <p>
-          <Badge className="bg-success/15 text-success mr-1 border-transparent">
+          <Badge className="bg-success/15 text-success mr-toolbar border-transparent">
             <CheckCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.low', { defaultValue: 'Low' })}
           </Badge>{' '}
@@ -217,8 +217,8 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
             defaultValue: 'Read-only permissions allow the extension to view data but not modify it.',
           })}
         </p>
-        <p className="mt-1">
-          <Badge className="bg-warning/15 text-warning-foreground mr-1 border-transparent">
+        <p className="mt-fact">
+          <Badge className="bg-warning/15 text-warning-foreground mr-toolbar border-transparent">
             <AlertTriangleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.medium', { defaultValue: 'Medium' })}
           </Badge>{' '}
@@ -226,8 +226,8 @@ export function ExtensionPermissions({ permissions, compact = false }: Extension
             defaultValue: 'Modification permissions allow the extension to update existing data.',
           })}
         </p>
-        <p className="mt-1">
-          <Badge className="bg-destructive/15 text-destructive mr-1 border-transparent">
+        <p className="mt-fact">
+          <Badge className="bg-destructive/15 text-destructive mr-toolbar border-transparent">
             <XCircleIcon className="h-3 w-3" />{' '}
             {t('permissions.severity.high', { defaultValue: 'High' })}
           </Badge>{' '}

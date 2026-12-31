@@ -138,7 +138,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <Label className="text-sm font-medium">
         {title ?? t('settings.assetTypes.editor.title', { defaultValue: 'Fields' })}
       </Label>
@@ -155,10 +155,10 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
           <div
             key={index}
             id={`asset-type-field-${index}-row`}
-            className="border rounded-md p-3 space-y-2"
+            className="border rounded-md p-inset space-y-field"
           >
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-label`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldLabel', { defaultValue: 'Label' })}
                 </Label>
@@ -176,7 +176,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                   })}
                 />
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-key`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldKey', { defaultValue: 'Key' })}
                 </Label>
@@ -190,8 +190,8 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
             </div>
-            <div className="flex items-end gap-3">
-              <div className="w-40 space-y-1">
+            <div className="flex items-end gap-toolbar">
+              <div className="w-40 space-y-label">
                 <Label className="text-xs">
                   {t('settings.assetTypes.editor.fieldKind', { defaultValue: 'Kind' })}
                 </Label>
@@ -202,7 +202,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                   onValueChange={(value) => updateField(index, { kind: value as AssetTypeFieldKind })}
                 />
               </div>
-              <div className="flex h-control items-center gap-2">
+              <div className="flex h-control items-center gap-toolbar">
                 <Switch
                   id={`asset-type-field-${index}-required`}
                   checked={field.required}
@@ -211,7 +211,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 />
               </div>
               <div className="flex-1" />
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-toolbar">
                 <Button
                   id={`asset-type-field-${index}-move-up`}
                   variant="ghost"
@@ -247,7 +247,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
               </div>
             </div>
             {field.kind === 'select' && (
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <Label htmlFor={`asset-type-field-${index}-options`} className="text-xs">
                   {t('settings.assetTypes.editor.fieldOptions', { defaultValue: 'Options (comma-separated)' })}
                 </Label>
@@ -262,7 +262,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
               </div>
             )}
             {fieldIssues.length > 0 && (
-              <div id={`asset-type-field-${index}-errors`} className="space-y-1">
+              <div id={`asset-type-field-${index}-errors`} className="space-y-fact">
                 {fieldIssues.map((issue, issueIndex) => (
                   <p key={issueIndex} className="text-sm text-destructive">
                     {fieldIssueMessage(issue, t)}

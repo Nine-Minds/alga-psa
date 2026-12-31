@@ -111,7 +111,7 @@ export function ScheduledWorkTile({
               id={`${id}-schedule-link`}
               type="button"
               onClick={onSchedule}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
+              className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-fact"
             >
               <Plus className="h-3 w-3" /> {t('bento.tiles.scheduleTime', 'Schedule time')}
             </button>
@@ -119,14 +119,14 @@ export function ScheduledWorkTile({
             <a
               id={`${id}-schedule-link`}
               href="/msp/technician-dispatch"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-1"
+              className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline mt-fact"
             >
               <Plus className="h-3 w-3" /> {t('bento.tiles.scheduleTime', 'Schedule time')}
             </a>
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {[...upcoming.slice(0, 2), ...(upcoming.length === 0 ? past : [])].map((entry) => (
             <ScheduleRow
               key={entry.entryId}
@@ -180,7 +180,7 @@ function ScheduleRow({
       type="button"
       onClick={onOpen}
       title={t('bento.tiles.openScheduleEntry', 'Open schedule entry')}
-      className={`${rowClass} w-full rounded-md -mx-1 px-1 py-0.5 hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]`}
+      className={`${rowClass} w-full rounded-md -mx-fact px-fact py-title hover:bg-[rgb(var(--color-border-100))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))]`}
     >
       {body}
     </button>
@@ -351,7 +351,7 @@ export function CallsEmailsTile({
                 id={`${id}-call`}
                 phoneNumber={callPhoneNumber}
                 callIntent={{ ticketId }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
               >
                 <Phone className="h-3 w-3" />
                 {t('bento.tiles.call', 'Call')}
@@ -362,7 +362,7 @@ export function CallsEmailsTile({
                 id={`${id}-call-zoom-phone`}
                 phoneNumber={callPhoneNumber}
                 callIntent={{ ticketId }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                className="inline-flex items-center gap-toolbar text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
               >
                 <Phone className="h-3 w-3" />
                 {teamsPhoneConnected ? 'Zoom Phone' : t('bento.tiles.call', 'Call')}
@@ -515,7 +515,7 @@ export function BillingSummary({
           ) : null}
         </div>
       )}
-      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-1">{footer}</div> : null}
+      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-fact">{footer}</div> : null}
     </div>
   );
 }

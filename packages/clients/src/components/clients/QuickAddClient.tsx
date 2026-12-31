@@ -744,7 +744,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <form onSubmit={handleSubmit} id="quick-add-client-form" noValidate>
-          <div className="-mx-1 px-1 space-y-field">
+          <div className="-mx-fact px-fact space-y-field">
             
             {/* Validation Errors */}
             {hasAttemptedSubmit && validationErrors.length > 0 && (
@@ -1009,7 +1009,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                   />
                   <FieldWarnings warnings={fieldWarnings.location_phone ?? []} />
                   {fieldErrors.location_phone && (
-                    <p className="text-sm text-red-600 mt-1">{fieldErrors.location_phone}</p>
+                    <p className="text-sm text-red-600 mt-fact">{fieldErrors.location_phone}</p>
                   )}
                 </div>
 

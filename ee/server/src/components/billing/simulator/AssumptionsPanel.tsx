@@ -238,7 +238,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
           })}
         </div>
       ) : (
-        <div className="p-2">
+        <div className="p-inset">
           {rows.map((row) => {
             const assumption = scenario.assumptions[row.key];
             const flat = assumption?.flat ?? 0;
@@ -249,7 +249,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
               <div
                 key={row.key}
                 className={cn(
-                  "border-b border-[rgb(var(--color-border-200))] px-1 py-2.5 last:border-b-0",
+                  "border-b border-[rgb(var(--color-border-200))] px-fact py-list-row last:border-b-0",
                   prefillChange && "bg-emerald-50/70 dark:bg-emerald-500/10",
                 )}
               >
@@ -266,7 +266,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                         service: row.serviceName,
                       })}
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-[rgb(var(--color-text-400))]">
+                    <span className="mt-title block text-[11px] text-[rgb(var(--color-text-400))]">
                       {row.lineName}
                       {` · ${
                         row.billingTiming === "arrears"
@@ -336,7 +336,7 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                   id={`vary-by-period-${row.lineKey}-${row.serviceId}`}
                   type="button"
                   onClick={() => toggleRow(row.key)}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+                  className="mt-fact inline-flex items-center gap-toolbar rounded px-fact py-title text-[11px] text-[rgb(var(--color-text-500))] hover:bg-[rgb(var(--color-primary-50))] hover:text-[rgb(var(--color-primary-700))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
                 >
                   <ChevronRight
                     className={cn(
@@ -350,14 +350,14 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                 </button>
 
                 {open && (
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
+                  <div className="mt-head grid grid-cols-3 gap-fact">
                     {Array.from({ length: periodCount }, (_, periodIndex) => {
                       const override = overrides[periodIndex];
                       const hasOverride = override !== undefined;
                       return (
                         <label
                           key={periodIndex}
-                          className="flex flex-col gap-0.5"
+                          className="flex flex-col gap-title"
                         >
                           <span className="text-[10px] text-[rgb(var(--color-text-400))]">
                             {t(

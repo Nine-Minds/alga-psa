@@ -297,7 +297,7 @@ export function OutboundEmailDiagnosticsDialog({
                   <div className="font-medium mb-label">
                     {t('outboundDiagnostics.nextSteps', { defaultValue: 'Next steps' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {report.recommendations.map((recommendation) => (
                       <li key={recommendation}>{recommendation}</li>
                     ))}

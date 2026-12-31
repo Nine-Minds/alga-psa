@@ -316,7 +316,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                 </div>
 
                 {canUpdate && selected.size > 0 && (
-                  <div className="flex flex-wrap items-center gap-toolbar rounded border bg-muted/40 p-2" id="staging-selection-bar">
+                  <div className="flex flex-wrap items-center gap-toolbar rounded border bg-muted/40 p-inset" id="staging-selection-bar">
                     <span className="text-sm">{st('selected', '{{count}} selected', { count: selected.size })}</span>
                     <Button
                       id="staging-stage-selected"
@@ -368,13 +368,13 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                     <table className="w-full text-sm" id="staging-lines-table">
                       <thead>
                         <tr className="border-b text-left bg-muted/40">
-                          <th className="p-2 w-8" />
-                          <th className="p-2 font-medium">{st('col.item', 'Item')}</th>
-                          <th className="p-2 font-medium text-right">{st('col.qty', 'Qty')}</th>
-                          <th className="p-2 font-medium text-right">{st('col.packed', 'Packed')}</th>
-                          <th className="p-2 font-medium">{st('col.where', 'From / task')}</th>
-                          <th className="p-2 font-medium">{st('col.status', 'Status')}</th>
-                          <th className="p-2 w-24" />
+                          <th className="px-cell-x py-list-row w-8" />
+                          <th className="px-cell-x py-list-row font-medium">{st('col.item', 'Item')}</th>
+                          <th className="px-cell-x py-list-row font-medium text-right">{st('col.qty', 'Qty')}</th>
+                          <th className="px-cell-x py-list-row font-medium text-right">{st('col.packed', 'Packed')}</th>
+                          <th className="px-cell-x py-list-row font-medium">{st('col.where', 'From / task')}</th>
+                          <th className="px-cell-x py-list-row font-medium">{st('col.status', 'Status')}</th>
+                          <th className="px-cell-x py-list-row w-24" />
                         </tr>
                       </thead>
                       <tbody>
@@ -382,7 +382,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           const selectable = canUpdate && isActiveLine(line);
                           return (
                             <tr key={line.staging_line_id} className="border-b last:border-0 align-top" id={`staging-line-${line.staging_line_id}`}>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 {selectable && (
                                   <Checkbox
                                     id={`staging-select-${line.staging_line_id}`}
@@ -392,7 +392,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   />
                                 )}
                               </td>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 <div className="font-medium">{stagingLineTitle(line)}</div>
                                 <div className="text-xs text-muted-foreground space-x-toolbar">
                                   <span>{kindLabel(line)}</span>
@@ -406,16 +406,16 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   </div>
                                 )}
                               </td>
-                              <td className="p-2 text-right">{line.quantity}</td>
-                              <td className="p-2 text-right">{line.packed_quantity}</td>
-                              <td className="p-2 text-xs">
+                              <td className="px-cell-x py-list-row text-right">{line.quantity}</td>
+                              <td className="px-cell-x py-list-row text-right">{line.packed_quantity}</td>
+                              <td className="px-cell-x py-list-row text-xs">
                                 {line.location_name && <div>{line.location_name}</div>}
                                 {line.task_name && <div className="text-muted-foreground">{line.task_name}</div>}
                               </td>
-                              <td className="p-2">
+                              <td className="px-cell-x py-list-row">
                                 <Badge variant={STATUS_VARIANT[line.status]}>{statusLabel(line.status)}</Badge>
                               </td>
-                              <td className="p-2 text-right whitespace-nowrap">
+                              <td className="px-cell-x py-list-row text-right whitespace-nowrap">
                                 {canUpdate && isActiveLine(line) && !isSingletonLine(line) && (
                                   <Button
                                     id={`staging-edit-qty-${line.staging_line_id}`}
@@ -468,7 +468,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                         if (el) boxRefs.current.set(box.container_id, el);
                         else boxRefs.current.delete(box.container_id);
                       }}
-                      className={`rounded border p-tile space-y-2 ${highlighted ? 'ring-2 ring-primary' : ''}`}
+                      className={`rounded border p-tile space-y-head ${highlighted ? 'ring-2 ring-primary' : ''}`}
                     >
                       <div className="flex items-start justify-between gap-toolbar">
                         <div>
@@ -494,7 +494,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                       ) : (
                         <ul className="text-sm divide-y">
                           {box.members.map((member) => (
-                            <li key={member.member_id} className="flex items-center justify-between gap-toolbar py-1">
+                            <li key={member.member_id} className="flex items-center justify-between gap-toolbar py-fact">
                               <span className="min-w-0 truncate">
                                 <span className="font-medium">{member.quantity} ×</span>{' '}
                                 {member.service_name ?? member.asset_name ?? member.description}
@@ -517,7 +517,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                         </ul>
                       )}
 
-                      <div className="flex flex-wrap gap-1 pt-1">
+                      <div className="flex flex-wrap gap-toolbar pt-fact">
                         {canUpdate && !sealed && (
                           <Button id={`staging-pack-${box.container_id}`} size="sm" variant="outline" onClick={() => setPackBox(box)}>
                             <Plus className="w-3 h-3" />

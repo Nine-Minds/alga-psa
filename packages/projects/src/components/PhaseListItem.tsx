@@ -309,8 +309,8 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
       draggable={!isBillingView && !effectiveIsEditing && !phaseMovesLocked}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      className={`relative flex items-center justify-between px-3 py-2.5 rounded-md cursor-pointer group
-        ${isSelected ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-500)/0.1)]' : 'hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]'}
+      className={`relative flex items-center justify-between px-inset-x py-list-row rounded-md cursor-pointer group
+ ${isSelected ? 'bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-500)/0.1)]' : 'hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]'}
         ${isDragging ? styles.dragging + ' opacity-50 scale-95' : ''}
         ${isAnimating ? styles.entering : ''}
         ${taskDraggingOverPhaseId === phase.phase_id ? styles.taskDragOver : ''}
@@ -394,7 +394,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-help">{t('phases.serviceHelp')}</p>
             </div>
             {/* Status columns indicator */}
-            <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between mt-head pt-line border-t border-gray-100 dark:border-gray-700">
               <PhaseStatusScopeChip
                 customStatusCount={customStatusCount}
                 id={`phase-status-scope-edit-${phase.phase_id}`}
@@ -456,7 +456,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               >
                 {phase.phase_name}
               </span>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-toolbar">
                 {isBillingView && billingBadge && (
                   <Tooltip content={billingBadge.overdue ? (
                     <div className="space-y-fact">
@@ -488,7 +488,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             </div>
             {/* Own row: the 250px phase panel has no width to spare beside the name */}
             {showStatusScopeChip && (
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+              <div className="mt-fact flex min-w-0 flex-wrap items-center gap-toolbar">
                 <PhaseStatusScopeChip
                   customStatusCount={customStatusCount}
                   id={`phase-status-scope-${phase.phase_id}`}
@@ -501,7 +501,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 id={`phase-complete-nudge-${phase.phase_id}`}
                 onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
                 disabled={!canCompletePhase || phaseStructureLocked}
-                className="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:cursor-default disabled:hover:bg-amber-50 dark:bg-amber-500/10 dark:text-amber-300"
+                className="mt-fact inline-flex w-fit items-center gap-toolbar rounded-full bg-amber-50 px-inset-x py-title text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:cursor-default disabled:hover:bg-amber-50 dark:bg-amber-500/10 dark:text-amber-300"
               >
                 <CheckCircle2 className="h-3 w-3" />
                 {t('phases.allTasksClosedNudge', 'All tasks done — mark complete?')}
@@ -530,12 +530,12 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           </div>
           {/* Hover Action Buttons — absolutely positioned so they don't consume layout space */}
           {!isBillingView && !phaseStructureLocked && (
-            <div className="absolute right-2 bottom-2 flex gap-1 opacity-0 group-hover:opacity-100 bg-inherit rounded">
+            <div className="absolute right-2 bottom-2 flex gap-toolbar opacity-0 group-hover:opacity-100 bg-inherit rounded">
               {canCompletePhase && (isCompleted ? (
                 <button
                   id={`reopen-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onReopen?.(phase); }}
-                  className="p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
+                  className="p-fact rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
                   title={t('phases.reopenPhase', 'Reopen phase')}
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -544,7 +544,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 <button
                   id={`complete-phase-${phase.phase_id}`}
                   onClick={(e) => { e.stopPropagation(); onMarkComplete?.(phase); }}
-                  className="p-1 rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
+                  className="p-fact rounded text-green-600 hover:bg-green-50 dark:hover:bg-green-500/10"
                   title={t('phases.markComplete', 'Mark complete')}
                 >
                   <CheckCircle2 className="w-3 h-3" />
@@ -555,7 +555,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   e.stopPropagation();
                   onEdit(phase);
                 }}
-                className="p-1 rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
+                className="p-fact rounded hover:bg-gray-200 dark:hover:bg-[rgb(var(--color-border-200))]"
                 title={t('phases.editPhase')}
               >
                 <Pencil className="w-3 h-3" />
@@ -565,7 +565,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                   e.stopPropagation();
                   onDelete(phase);
                 }}
-                className="p-1 rounded hover:bg-destructive/15 text-destructive"
+                className="p-fact rounded hover:bg-destructive/15 text-destructive"
                 title={t('phases.deletePhase')}
               >
                 <Trash2 className="w-3 h-3" />

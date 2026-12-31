@@ -356,7 +356,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
         }>
           <span className="flex items-center cursor-help">
             {t('presetServices.table.defaultRate', { defaultValue: 'Default rate' })}
-            <HelpCircle className="h-4 w-4 ml-1 text-muted-foreground" />
+            <HelpCircle className="h-4 w-4 ml-toolbar text-muted-foreground" />
           </span>
         </Tooltip>
       ),
@@ -439,7 +439,7 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
               pagination={false}
             />
             {presetServices.length === 0 && (
-              <p className="text-sm text-muted-foreground mt-2">
+              <p className="text-sm text-muted-foreground mt-head">
                 {t('presetServices.states.emptyAssociated', {
                   defaultValue: 'No services currently associated with this contract line.',
                 })}
@@ -460,13 +460,13 @@ const FixedContractLinePresetServicesList: React.FC<FixedContractLinePresetServi
             ) : (
               <>
                 <div className="mb-block">
-                  <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
+                  <div className="grid grid-cols-1 gap-toolbar max-h-60 overflow-y-auto border rounded p-inset">
                     {servicesAvailableToAdd.map(service => {
                       const serviceTypeName = service.service_type_name || t('common.notAvailable', { defaultValue: 'N/A' });
                       return (
                         <div
                           key={service.service_id}
-                          className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
+                          className="flex items-center space-x-toolbar p-fact hover:bg-muted/50 rounded"
                         >
                           <div>
                             <Checkbox

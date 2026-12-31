@@ -303,7 +303,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
                     : t('runStudio.pipeline.states.noSteps', { defaultValue: 'No steps to display.' })}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {orderedSteps.map((step) => (
                     <button
                       id={`workflow-run-studio-step-${step.id}`}
@@ -331,7 +331,7 @@ const RunStudioShell: React.FC<RunStudioShellProps> = ({ runId }) => {
           )}
         </Card>
 
-        <div className="min-h-0 min-w-0 overflow-y-auto pr-2">
+        <div className="min-h-0 min-w-0 overflow-y-auto pr-toolbar">
           <WorkflowRunDetailsPanel
             runId={runId}
             workflowName={workflowName}

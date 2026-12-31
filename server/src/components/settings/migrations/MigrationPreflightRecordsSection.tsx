@@ -558,7 +558,7 @@ const MigrationPreflightRecordsSection = ({
                                 variant="outline"
                                 onClick={() => toggleExpandedDiffs(recordId)}
                               >
-                                <span className="flex items-center gap-1">
+                                <span className="flex items-center gap-toolbar">
                                   {isDiffsExpanded ? (
                                     <ChevronDown className="h-3.5 w-3.5" />
                                   ) : (
@@ -747,7 +747,7 @@ const MigrationPreflightRecordsSection = ({
               onClick={handleLoadMore}
             >
               {isLoadingMore ? (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-toolbar">
                   <Spinner size="sm" />
                   {t('importExport.migration.preflight.records.loadingMore', {
                     defaultValue: 'Loading…',

@@ -475,7 +475,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                         })}
                     </div>
                 ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-head">
                         {visibleAssets.map((association): React.JSX.Element => (
                             <div
                                 key={`${association.asset_id}-${association.entity_id}`}
@@ -528,7 +528,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 {/* Meta row: status badge, custody chip and remote-access icon wrap together beneath the name so the
                                     name keeps the full row-1 width. The panel is ~230px wide at every desktop viewport, so viewport
                                     breakpoints cannot decide what fits; wrapping does. Collapses when it has no content. */}
-                                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden" data-testid={`associated-asset-custody-row-${association.asset_id}`}>
+                                <div className="mt-fact flex min-w-0 flex-wrap items-center gap-toolbar empty:hidden" data-testid={`associated-asset-custody-row-${association.asset_id}`}>
                                     {association.asset && (
                                         <Badge variant={
                                             association.asset.status === 'active' ? 'success' :

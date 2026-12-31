@@ -667,7 +667,7 @@ export function FormBuilder({
       role="tab"
       aria-selected={leftTab === tab}
       onClick={() => switchTab(tab)}
-      className={`flex-1 border-b-2 px-3 py-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))] ${
+      className={`flex-1 border-b-2 px-inset-x py-list-row text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-400))] ${
         leftTab === tab
           ? 'border-[rgb(var(--color-primary-500))] text-[rgb(var(--color-text-900))]'
           : 'border-transparent text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'
@@ -793,11 +793,11 @@ export function FormBuilder({
   const canvas =
     mode === 'try' ? (
       <div className="p-card">
-        <div className="mx-auto mb-block flex max-w-2xl items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2">
+        <div className="mx-auto mb-block flex max-w-2xl items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset">
           <p className="text-xs text-[rgb(var(--color-text-600))]">
             {t('formBuilder.tryIt.banner')}
           </p>
-          <div className="flex shrink-0 gap-1.5">
+          <div className="flex shrink-0 gap-toolbar">
             <Button
               id="service-request-form-builder-try-check"
               variant="outline"
@@ -985,9 +985,9 @@ export function FormBuilder({
             <Alert
               id="service-request-form-builder-notice"
               variant={notice.tone === 'success' ? 'success' : 'destructive'}
-              className="shrink-0 rounded-none border-x-0 border-t-0 py-2 pr-2 shadow-none"
+              className="shrink-0 rounded-none border-x-0 border-t-0 py-list-row pr-toolbar shadow-none"
             >
-              <AlertDescription className="flex items-center gap-toolbar pl-7">
+              <AlertDescription className="flex items-center gap-toolbar pl-indent">
                 <span className="min-w-0 flex-1">
                   {notice.message}
                   {notice.detail ? (
@@ -1016,12 +1016,12 @@ export function FormBuilder({
         {backup ? (
           <div
             id="service-request-form-builder-restore"
-            className="mx-card-x mt-block flex items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2"
+            className="mx-card-x mt-block flex items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-inset"
           >
             <p className="text-xs text-[rgb(var(--color-text-700))]">
               {t('formBuilder.messages.restoreBackup')}
             </p>
-            <div className="flex shrink-0 gap-1.5">
+            <div className="flex shrink-0 gap-toolbar">
               <Button
                 id="service-request-form-builder-restore-apply"
                 variant="outline"

@@ -415,6 +415,8 @@ const DESIGNER_CENTER_RIGHT_EXTRA_PADDING = 24;
 const DESIGNER_CENTER_MIN_WIDTH = 480;
 const DESIGNER_CENTER_MAX_WIDTH = 896;
 const DESIGNER_SIDEBAR_FLOATING_MIN_WIDTH = 252;
+// Room for the floating palette and sidebar until their widths are measured.
+const DESIGNER_CENTER_UNMEASURED_STYLE: React.CSSProperties = { paddingLeft: 288, paddingRight: 460 };
 const DESIGNER_FLOAT_MIN_WIDTH = 1100;
 
 const workflowPickerActions: WorkflowPickerActions = {
@@ -4187,7 +4189,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           {/* Floating Properties (right) */}
           <aside
             id="workflow-designer-sidebar-scroll"
-            className={`pointer-events-auto relative bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-card space-y-block z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-block flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
+            className={`pointer-events-auto relative bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-card space-y-block z-40 ${isDesignerStacked ? 'order-3 mx-tile-x mb-block flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
             style={designerFloatingLayout?.sidebarStyle}
           >
             <div
@@ -4266,7 +4268,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   <div
                     id="workflow-settings-auto-paused-notice"
                     role="status"
-                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1.5 text-xs text-[rgb(var(--badge-warning-text))]"
+                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-inset text-xs text-[rgb(var(--badge-warning-text))]"
                   >
                     {autoPausedWording.notice}
                   </div>
@@ -4403,19 +4405,19 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
 	        <div
             id="workflow-designer-center-scroll"
-            className={isDesignerStacked ? 'order-2 flex-none min-h-0 overflow-visible p-4' : 'flex-1 min-h-0 overflow-y-auto p-6 pl-72 pr-[460px]'}
-            style={designerFloatingLayout?.centerScrollStyle}
+            className={isDesignerStacked ? 'order-2 flex-none min-h-0 overflow-visible p-tile' : 'flex-1 min-h-0 overflow-y-auto p-card'}
+            style={designerFloatingLayout?.centerScrollStyle ?? (isDesignerStacked ? undefined : DESIGNER_CENTER_UNMEASURED_STYLE)}
           >
           <div className="max-w-4xl mx-auto space-y-block" style={designerFloatingLayout?.centerPaneStyle}>
                 {showInitialDesignerSkeleton ? (
                   <>
                     <Card className="p-card space-y-block">
                       <div className="grid grid-cols-2 gap-block">
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <Skeleton className="h-3 w-24" />
                           <Skeleton className="h-control w-full" />
                         </div>
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <Skeleton className="h-3 w-16" />
                           <Skeleton className="h-control w-full" />
                         </div>
@@ -4423,15 +4425,15 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <Skeleton className="h-3 w-48" />
                         </div>
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <Skeleton className="h-3 w-20" />
                         <Skeleton className="h-20 w-full" />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <Skeleton className="h-3 w-28" />
                         <Skeleton className="h-control w-full" />
                       </div>
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <Skeleton className="h-3 w-32" />
                         <Skeleton className="h-control w-full" />
                       </div>
@@ -4439,7 +4441,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                     <div>
                       <div className="flex items-center justify-between mb-head">
-                        <div className="space-y-2">
+                        <div className="space-y-head">
                           <Skeleton className="h-5 w-40" />
                           <Skeleton className="h-4 w-80" />
                         </div>
@@ -4448,7 +4450,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <Skeleton className="h-control w-16 rounded-md" />
                         </div>
                       </div>
-                      <Skeleton className="h-[650px] w-full rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))]" />
+                      <Skeleton className="h-[40.625rem] w-full rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))]" />
                     </div>
                   </>
                 ) : (
@@ -4561,7 +4563,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                           <div className="space-y-field">
                             {currentTriggerSelection === 'manual' && (
-                              <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-tile-y text-xs text-gray-600">
+                              <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-inset-x py-tile-y text-xs text-gray-600">
                                 {t('designer.form.manualTriggerNote', {
                                   defaultValue: 'This workflow has no trigger. It can still be run manually and scheduled from the Workflow control panel once it has a pinned payload schema and a published version.',
                                 })}
@@ -4569,7 +4571,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             )}
 
                             {showEventConfiguration && (
-                              <div className="space-y-2">
+                              <div className="space-y-field">
                                 <div>
                                   <label htmlFor="workflow-designer-trigger-event-category" className="block text-sm font-medium text-gray-700 mb-label">
                                     {t('designer.form.eventCategoryLabel', { defaultValue: 'Event category' })}
@@ -4697,7 +4699,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 </div>
 
                                 {!selectedEventName && eventCatalogStatus !== 'loading' && (
-                                  <div className="rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                                  <div className="rounded border border-gray-200 bg-gray-50 p-inset text-xs text-gray-600">
                                     {selectedTriggerEventCategory
                                       ? t('designer.form.selectEventToFinish', { defaultValue: 'Select an event to finish configuring this trigger.' })
                                       : t('designer.form.searchOrPickCategory', { defaultValue: 'Search all events, or pick a category to narrow the list.' })}
@@ -4705,7 +4707,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 )}
 
                                 {eventCatalogStatus === 'loading' && (
-                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
+                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-head">
                                     <div className="flex flex-wrap items-center gap-toolbar">
                                       <Skeleton className="h-5 w-16 rounded-full" />
                                       <Skeleton className="h-5 w-16 rounded-full" />
@@ -4716,7 +4718,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 )}
 
                                 {selectedOption && (
-                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-fact">
+                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset space-y-fact">
                                     {selectedOption.description && (
                                       <div className="text-xs text-gray-600">{selectedOption.description}</div>
                                     )}
@@ -4759,7 +4761,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       </div>
                                     )}
                                     {eventCatalogStatus === 'loaded' && selectedOption.payload_schema_ref_status !== 'known' && (
-                                      <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                      <div className="mt-head rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive">
                                         {t('designer.trigger.eventMissingSchemaRef', { defaultValue: 'This event is missing a valid schema reference. Publishing and running are disabled until it is fixed.' })}
                                       </div>
                                     )}
@@ -4767,7 +4769,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 )}
 
                                 {eventCatalogStatus === 'loaded' && !selectedOption && selectedEventName && (
-                                  <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                  <div className="rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive">
                                     {t('designer.trigger.eventNotInCatalogPrefix', { defaultValue: 'Trigger event' })} <span className="font-identifier">{selectedEventName}</span> {t('designer.trigger.eventNotInCatalogSuffix', { defaultValue: 'is not present in the event catalog. Publishing and running are disabled until it is fixed.' })}
                                   </div>
                                 )}
@@ -4899,7 +4901,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         : t('designer.trigger.usingTriggerPayload', { defaultValue: 'Using trigger payload as workflow input.' }));
 
                     return (
-                      <div className="mt-block rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2">
+                      <div className="mt-block rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] p-inset">
                         <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.trigger.summary')}</div>
 
                         <div className="mt-head space-y-fact text-[11px] text-gray-600">
@@ -4918,13 +4920,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         </div>
 
                         {!triggerSourceSchemaRef && (
-                          <div className="mt-2 text-xs text-destructive">
+                          <div className="mt-head text-xs text-destructive">
                             {t('designer.trigger.noSourceSchemaPrefix', { defaultValue: 'No source schema available for this event yet. Add' })} <Code boxed className="bg-destructive/10">payload_schema_ref</Code> {t('designer.trigger.noSourceSchemaSuffix', { defaultValue: 'in the event catalog or set an override.' })}
                           </div>
                         )}
 
                         {mappingRequired && !mappingProvided && (
-                          <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          <div className="mt-head rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive">
                             <div className="flex flex-wrap items-center justify-between gap-toolbar">
                               <div>
                                 {t('designer.trigger.mappingRequiredMismatch', { defaultValue: 'Mapping is required because trigger schema and workflow input schema do not match.' })}
@@ -5021,30 +5023,30 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               {(mappingErrors.length > 0 || mappingWarnings.length > 0) && (
                                 <div className="mt-block space-y-board-card">
                                   {mappingErrors.length > 0 && (
-                                    <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                    <div className="rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive">
                                       <div className="font-semibold mb-label">{t('designer.trigger.mappingErrors')}</div>
-                                      <ul className="list-disc pl-4 space-y-fact">
+                                      <ul className="list-disc pl-indent space-y-fact">
                                         {mappingErrors.slice(0, 5).map((err, idx) => (
                                           <li key={`${err.code}-${idx}`}>{err.message}</li>
                                         ))}
                                       </ul>
                                       {mappingErrors.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">
+                                        <div className="mt-fact text-[11px] opacity-80">
                                           {t('designer.trigger.moreIssues', { count: mappingErrors.length - 5, defaultValue: '+{{count}} more' })}
                                         </div>
                                       )}
                                     </div>
                                   )}
                                   {mappingWarnings.length > 0 && (
-                                    <div className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
+                                    <div className="rounded border border-warning/30 bg-warning/10 p-inset text-xs text-warning-foreground">
                                       <div className="font-semibold mb-label">{t('designer.trigger.mappingWarnings')}</div>
-                                      <ul className="list-disc pl-4 space-y-fact">
+                                      <ul className="list-disc pl-indent space-y-fact">
                                         {mappingWarnings.slice(0, 5).map((warn, idx) => (
                                           <li key={`${warn.code}-${idx}`}>{warn.message}</li>
                                         ))}
                                       </ul>
                                       {mappingWarnings.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">
+                                        <div className="mt-fact text-[11px] opacity-80">
                                           {t('designer.trigger.moreIssues', { count: mappingWarnings.length - 5, defaultValue: '+{{count}} more' })}
                                         </div>
                                       )}
@@ -5116,7 +5118,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         )}
                       </div>
                       {activeDefinition?.trigger?.type === 'event' && triggerPayloadMappingInfo.mappingRequired && !contractSettingsExpanded && (
-                        <div className="mt-1 flex flex-wrap items-center gap-toolbar text-xs text-warning-foreground">
+                        <div className="mt-fact flex flex-wrap items-center gap-toolbar text-xs text-warning-foreground">
                           <span>
                             {t('designer.form.triggerMappingRequired', {
                               defaultValue: 'Trigger mapping is required. Open Advanced schema settings to configure it.',
@@ -5138,7 +5140,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       )}
                     </div>
 
-                    <div className="mt-2 text-xs text-gray-700">
+                    <div className="mt-head text-xs text-gray-700">
                       <span className="font-semibold text-gray-800">
                         {payloadSchemaModeDraft === 'pinned'
                           ? t('designer.form.schemaLocked', { defaultValue: 'Schema version locked' })
@@ -5165,7 +5167,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       )}
 
                       {inferredSchemaStatus === 'error' && activeDefinition?.trigger?.type === 'event' && (
-                        <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        <div className="mt-head rounded border border-destructive/30 bg-destructive/10 p-inset text-xs text-destructive">
                           {t('designer.form.schemaLoadErrorPrefix', { defaultValue: 'We could not load schema information for' })}{' '}
                           <span className="font-identifier">{activeDefinition.trigger.eventName}</span>.{' '}
                           {t('designer.form.schemaLoadErrorSuffix', { defaultValue: 'Check the event catalog entry.' })}
@@ -5176,7 +5178,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         activeWorkflowRecord?.payload_schema_ref &&
                         effectivePayloadSchemaRef &&
                         activeWorkflowRecord.payload_schema_ref !== effectivePayloadSchemaRef && (
-                        <div className="mt-2 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
+                        <div className="mt-head rounded border border-warning/30 bg-warning/10 p-inset text-xs text-warning-foreground">
                           <div className="font-semibold">
                             {t('designer.form.draftDifferent', { defaultValue: 'Draft contract differs from published' })}
                           </div>
@@ -5213,7 +5215,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     </div>
 
                     {!contractSettingsExpanded && (
-                      <div className="mt-2 flex justify-end">
+                      <div className="mt-head flex justify-end">
                         <Button
                           id="workflow-designer-contract-advanced-toggle"
                           variant="ghost"
@@ -5331,7 +5333,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               )}
                             </div>
 
-                            <div className="mt-2 flex items-center justify-between">
+                            <div className="mt-head flex items-center justify-between">
                               <div className="text-xs text-gray-600">{t('designer.schemaSettings.manualRef')}</div>
                               {isTimeTrigger(activeDefinition?.trigger) ? (
                                 <span className="text-[11px] text-gray-500">{t('designer.schemaSettings.fixedForTimeTriggers')}</span>
@@ -5370,7 +5372,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             {effectivePayloadSchemaRef ? (
                               <>
                                 {t('designer.form.inferredSchemaPrefix', { defaultValue: 'Current inferred schema:' })}
-                                <span className="ml-1 font-identifier break-all">{effectivePayloadSchemaRef}</span>
+                                <span className="ml-toolbar font-identifier break-all">{effectivePayloadSchemaRef}</span>
                               </>
                             ) : (
                               t('designer.form.noSchemaInferred', { defaultValue: 'No schema inferred yet.' })
@@ -5383,7 +5385,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     {effectivePayloadSchemaRef &&
                       schemaRefs.length > 0 &&
                       !schemaRefs.includes(effectivePayloadSchemaRef) && (
-                      <div className="mt-2 flex items-center justify-between gap-toolbar text-xs text-destructive">
+                      <div className="mt-head flex items-center justify-between gap-toolbar text-xs text-destructive">
                         <div>
                           {t('designer.form.unknownSchemaRef', {
                             defaultValue: 'Unknown schema ref. Open Advanced schema settings and choose a valid schema version.',
@@ -5472,9 +5474,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               if (keys.length === 0) return t('designer.schemaSettings.noTopLevelProperties', { defaultValue: 'No top-level properties.' });
                               const shown = keys.slice(0, 8);
                               return (
-                                <div className="flex flex-wrap gap-1">
+                                <div className="flex flex-wrap gap-toolbar">
                                   {shown.map((k) => (
-                                    <span key={k} className="rounded bg-white dark:bg-gray-800 px-2 py-0.5 border border-gray-200 dark:border-[rgb(var(--color-border-200))]">
+                                    <span key={k} className="rounded bg-white dark:bg-gray-800 px-inset-x py-title border border-gray-200 dark:border-[rgb(var(--color-border-200))]">
                                       {k}
                                     </span>
                                   ))}
@@ -5492,7 +5494,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     )}
 
                     {contractSettingsExpanded && (
-                      <div className="mt-2 flex justify-end">
+                      <div className="mt-head flex justify-end">
                         <Button
                           id="workflow-designer-contract-advanced-toggle"
                           variant="ghost"
@@ -5635,7 +5637,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   {stepsViewMode === 'graph' ? (
                     <div
                       id="workflow-designer-graph-container"
-                      className={`${isDesignerFocusMode ? 'h-[calc(100vh-17rem)] min-h-[650px]' : 'h-[650px]'} rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden`}
+                      className={`${isDesignerFocusMode ? 'h-[calc(100vh-17rem)] min-h-[40.625rem]' : 'h-[40.625rem]'} rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden`}
                     >
                       <WorkflowGraph
                         key={activeWorkflowId ?? 'none'}
@@ -5920,7 +5922,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       title={workflowIsPaused
                         ? (autoPausedWording && savedIsPaused ? autoPausedWording.title : pauseWording.resumeTitle)
                         : pauseWording.pauseTitle}
-                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-medium transition-colors disabled:opacity-60 ${
+                      className={`inline-flex items-center gap-toolbar px-inset-x py-fact rounded-full border text-xs font-medium transition-colors disabled:opacity-60 ${
                         workflowIsPaused
                           ? 'border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]'
                           : 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
@@ -6228,9 +6230,9 @@ const Pipe: React.FC<{
         >
           {/* Pipeline Start (only for root) */}
           {isRoot && steps.length > 0 && (
-            <div className="flex flex-col items-center mb-2">
-              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-success/15 border-2 border-success" data-testid="pipeline-start">
-                <Play className="h-4 w-4 text-green-600 ml-0.5" />
+            <div className="flex flex-col items-center mb-head">
+              <div className="flex items-center justify-center w-control h-control rounded-full bg-success/15 border-2 border-success" data-testid="pipeline-start">
+                <Play className="h-4 w-4 text-green-600 ml-toolbar" />
               </div>
               <div className="text-xs text-gray-500 mt-fact">
                 {t('pipeline.start', { defaultValue: 'Start' })}
@@ -6472,19 +6474,19 @@ const StepCard: React.FC<{
             )}
           </div>
           {/* Step summary content */}
-          <div className="mt-1">
+          <div className="mt-fact">
             <StepCardSummary step={step} />
           </div>
         </button>
 
         {/* Actions */}
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex items-center gap-toolbar flex-shrink-0">
           {!disabled && (
             <>
               <div
                 id={`workflow-step-drag-${step.id}`}
                 {...dragHandleProps}
-                className="cursor-grab text-gray-400 hover:text-gray-600 p-1"
+                className="cursor-grab text-gray-400 hover:text-gray-600 p-fact"
                 data-testid={`step-drag-handle-${step.id}`}
               >
                 <GripVertical className="h-4 w-4" />
@@ -6665,7 +6667,7 @@ const BlockSection: React.FC<{ title: string; idPrefix: string; children: React.
     <div className="border border-gray-200 rounded-md">
       <button
         id={`workflow-designer-block-${idPrefix}`}
-        className="flex items-center gap-toolbar px-3 py-2 text-xs font-semibold uppercase text-gray-600 w-full"
+        className="flex items-center gap-toolbar px-inset-x py-list-row text-xs font-semibold uppercase text-gray-600 w-full"
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
       >
@@ -7327,7 +7329,7 @@ export const StepConfigPanel: React.FC<{
         <div className="space-y-board-card">
           {expressionErrors.length > 0 && (
             <Card className="border border-destructive/30 bg-destructive/10 p-tile">
-              <div className="text-xs font-semibold text-destructive mb-label flex items-center gap-1">
+              <div className="text-xs font-semibold text-destructive mb-label flex items-center gap-toolbar">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.errorsHeading', { defaultValue: 'Expression errors' })}
               </div>
@@ -7342,7 +7344,7 @@ export const StepConfigPanel: React.FC<{
           )}
           {expressionWarnings.length > 0 && (
             <Card className="border border-warning/30 bg-warning/10 p-tile">
-              <div className="text-xs font-semibold text-warning-foreground mb-label flex items-center gap-1">
+              <div className="text-xs font-semibold text-warning-foreground mb-label flex items-center gap-toolbar">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.warningsHeading', { defaultValue: 'Warnings' })}
               </div>
@@ -7357,7 +7359,7 @@ export const StepConfigPanel: React.FC<{
           )}
           {expressionInfo.length > 0 && (
             <Card className="border border-muted/50 bg-muted/20 p-tile">
-              <div className="text-xs font-semibold text-muted-foreground mb-label flex items-center gap-1">
+              <div className="text-xs font-semibold text-muted-foreground mb-label flex items-center gap-toolbar">
                 <Info className="w-3.5 h-3.5" />
                 {t('designer.expression.infoHeading', { defaultValue: 'Expression info' })}
               </div>
@@ -7593,7 +7595,7 @@ export const StepConfigPanel: React.FC<{
             disabled={!editable}
           />
 
-          <div className="space-y-2">
+          <div className="space-y-field">
             <div className="flex items-center justify-between">
               <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload filters' })}</Label>
               <CreateButton
@@ -7808,7 +7810,7 @@ export const StepConfigPanel: React.FC<{
               disabled={!editable}
             />
             {timeWaitConfig.mode !== 'until' ? (
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <Label>{t('designer.stepConfig.duration', { defaultValue: 'Duration' })}</Label>
                 <div className="grid grid-cols-2 gap-field md:grid-cols-4">
                   <NumericInput
@@ -7952,7 +7954,7 @@ export const StepConfigPanel: React.FC<{
       {nonFailingNotFoundInputs.length > 0 && (
         <div
           id={`workflow-step-not-found-hint-${step.id}`}
-          className="space-y-head rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]"
+          className="space-y-head rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-inset text-xs text-[rgb(var(--color-text-700))]"
           role="note"
         >
           <p>
@@ -8277,7 +8279,7 @@ const SchemaForm: React.FC<{
       }
 
       return (
-        <div key={key} className="border border-gray-200 rounded-md p-tile space-y-2">
+        <div key={key} className="border border-gray-200 rounded-md p-tile space-y-head">
           <div className="text-xs font-semibold text-gray-500 uppercase">{meta.label}</div>
           {fieldDescription && <div className="text-xs text-gray-500 mb-head">{fieldDescription}</div>}
           <SchemaForm
@@ -8410,7 +8412,7 @@ const ExpressionField: React.FC<{
   );
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <div className="flex items-center justify-between">
         <Label htmlFor={`${idPrefix}-expr`}>{label}</Label>
         <div className="w-56">
@@ -8554,7 +8556,7 @@ export const MappingExprEditor: React.FC<{
       )}
       <div className="space-y-block">
         {rows.map((row, index) => (
-          <Card key={row.id} className="p-tile space-y-2">
+          <Card key={row.id} className="p-tile space-y-head">
             <div className="flex items-center gap-toolbar">
               <Input
                 id={`${idPrefix}-key-${index}`}
@@ -8731,13 +8733,13 @@ const SchemaFieldRow: React.FC<{
   return (
     <div className="text-xs">
       <div
-        className={`flex items-center gap-1 py-1 px-1 rounded hover:bg-gray-50 group ${depth > 0 ? 'ml-3' : ''}`}
+        className={`flex items-center gap-toolbar py-fact px-fact rounded hover:bg-gray-50 group ${depth > 0 ? 'ml-toolbar' : ''}`}
         style={{ paddingLeft: depth > 0 ? `${depth * 12}px` : undefined }}
       >
         {hasChildren ? (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="p-0.5 hover:bg-gray-200 rounded"
+            className="p-title hover:bg-gray-200 rounded"
           >
             {expanded ? (
               <ChevronDown className="w-3 h-3 text-gray-500" />
@@ -8760,7 +8762,7 @@ const SchemaFieldRow: React.FC<{
         >
           <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
-            <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
+            <div className="absolute left-0 top-full mt-fact z-50 bg-gray-900 text-white text-[10px] p-inset rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, i) => (
                 <div key={i}>{line}</div>
               ))}
@@ -8771,7 +8773,7 @@ const SchemaFieldRow: React.FC<{
 
         <button
           onClick={handleCopy}
-          className="ml-auto opacity-0 group-hover:opacity-100 p-0.5 hover:bg-gray-200 rounded transition-opacity"
+          className="ml-auto opacity-0 group-hover:opacity-100 p-title hover:bg-gray-200 rounded transition-opacity"
           title={t('designer.dataContext.copyPath', { defaultValue: 'Copy {{path}}', path: fullPath })}
         >
           {copied ? (
@@ -8783,13 +8785,13 @@ const SchemaFieldRow: React.FC<{
       </div>
 
       {field.description && (
-        <div className="text-gray-500 text-[10px] ml-6 pl-1" style={{ paddingLeft: depth > 0 ? `${depth * 12 + 12}px` : undefined }}>
+        <div className="text-gray-500 text-[10px] ml-indent pl-fact" style={{ paddingLeft: depth > 0 ? `${depth * 12 + 12}px` : undefined }}>
           {field.description}
         </div>
       )}
 
       {hasChildren && expanded && (
-        <div className="border-l border-gray-200 ml-2">
+        <div className="border-l border-gray-200 ml-toolbar">
           {field.children!.map((child) => (
             <SchemaFieldRow
               key={child.name}
@@ -8852,7 +8854,7 @@ const SchemaReferenceSection: React.FC<{
     <div className="border border-gray-200 rounded-md overflow-hidden">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-toolbar px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+        className="w-full flex items-center gap-toolbar px-inset-x py-list-row bg-gray-50 hover:bg-gray-100 transition-colors text-left"
       >
         {expanded ? (
           <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -8868,16 +8870,16 @@ const SchemaReferenceSection: React.FC<{
       </button>
 
       {expanded && (
-        <div className="px-2 py-2 bg-white dark:bg-[rgb(var(--color-card))] max-h-64 overflow-y-auto">
+        <div className="p-inset bg-white dark:bg-[rgb(var(--color-card))] max-h-64 overflow-y-auto">
           {fields.length === 0 ? (
-            <div className="text-xs text-gray-400 text-center py-2">{resolvedEmptyMessage}</div>
+            <div className="text-xs text-gray-400 text-center py-list-row">{resolvedEmptyMessage}</div>
           ) : (
             <>
               {/* §16.7 - Copy all paths button */}
               <div className="flex justify-end mb-fact">
                 <button
                   onClick={handleCopyAllPaths}
-                  className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-1"
+                  className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-toolbar"
                   title={t('designer.dataContext.copyAllFieldPaths')}
                 >
                   {copiedAll ? (
@@ -8933,7 +8935,7 @@ const DataContextPanel: React.FC<{
       />
 
       {/* Previous step outputs */}
-      <div className="space-y-2">
+      <div className="space-y-head">
         <div className="text-[10px] font-semibold text-gray-500 uppercase">{t('designer.dataContext.stepOutputs')}</div>
         {context.steps.length > 0 ? (
           context.steps.map((stepOutput) => (
@@ -8953,14 +8955,14 @@ const DataContextPanel: React.FC<{
             />
           ))
         ) : (
-          <div className="text-xs text-gray-400 p-2 border border-dashed border-gray-200 rounded-md text-center">
+          <div className="text-xs text-gray-400 p-inset border border-dashed border-gray-200 rounded-md text-center">
             {t('designer.dataContext.noPreviousSteps', { defaultValue: 'No previous steps with "Save output as" configured' })}
           </div>
         )}
       </div>
 
       {/* Globals */}
-      <div className="space-y-2">
+      <div className="space-y-head">
         <div className="text-[10px] font-semibold text-gray-500 uppercase">{t('designer.dataContext.globals', { defaultValue: 'Globals' })}</div>
         <SchemaReferenceSection
           title="meta"

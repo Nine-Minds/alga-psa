@@ -205,7 +205,7 @@ export function GmailDiagnosticsDialog({
                   <div className="font-medium mb-label">
                     {t('gmailDiagnostics.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-fact">
+                  <ul className="list-disc pl-indent space-y-fact">
                     {report.recommendations.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -225,10 +225,10 @@ export function GmailDiagnosticsDialog({
                     </div>
                     <div className="shrink-0">{renderStatusBadge(step.status)}</div>
                   </summary>
-                  <div className="mt-head text-sm space-y-2">
+                  <div className="mt-head text-sm space-y-head">
                     {step.remediation && <div>{step.remediation}</div>}
                     {step.error && (
-                      <div className="text-destructive bg-destructive/10 border border-destructive/30 rounded p-2">
+                      <div className="text-destructive bg-destructive/10 border border-destructive/30 rounded p-inset">
                         <div className="font-medium">
                           {t('gmailDiagnostics.labels.error', { defaultValue: 'Error' })}
                         </div>

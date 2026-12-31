@@ -315,7 +315,7 @@ export default function OpportunitiesSettingsBody() {
                       {summary ? (
                         <div
                           id={`opportunities-settings-generator-${generator.key}-summary`}
-                          className="mt-1 text-xs font-medium text-[rgb(var(--color-primary-600))]"
+                          className="mt-fact text-xs font-medium text-[rgb(var(--color-primary-600))]"
                         >
                           {t(
                             'opportunities.settings.generatorSummary',

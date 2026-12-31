@@ -36,7 +36,7 @@ function ProgressBar({ current, total }: { current: number; total: number }): Re
   const percent = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
   const complete = total > 0 && current >= total;
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-toolbar">
       <div className="h-1.5 flex-1 rounded-full bg-[rgb(var(--color-border-100))]">
         <div
           className={`h-1.5 rounded-full ${complete ? 'bg-emerald-500' : 'bg-[rgb(var(--color-primary-500))]'}`}
@@ -291,7 +291,7 @@ export function SequencesView({
                     {t('marketing.sequences.noSteps', 'No steps yet — edit the sequence to add steps.')}
                   </p>
                 ) : (
-                  <div className="flex items-stretch gap-0 overflow-x-auto pb-1">
+                  <div className="flex items-stretch gap-0 overflow-x-auto pb-fact">
                     {detail.steps.map((step, index) => {
                       const stats = statsByStep.get(step.step_id);
                       const openPercent =
@@ -299,7 +299,7 @@ export function SequencesView({
                       return (
                         <React.Fragment key={step.step_id}>
                           {index > 0 && (
-                            <div className="flex flex-shrink-0 flex-col items-center justify-center px-1.5">
+                            <div className="flex flex-shrink-0 flex-col items-center justify-center px-fact">
                               <span className="whitespace-nowrap text-[9px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">
                                 {delayLabel(step.delay_minutes)}
                               </span>

@@ -366,7 +366,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
             {!isConnected && (
               <>
                 <SettingsPart title={t('integrations.rmm.ninjaOne.setup.title', { defaultValue: 'Setup instructions' })}>
-                  <ol className="list-decimal list-inside space-y-1 text-sm text-muted-foreground">
+                  <ol className="list-decimal list-inside space-y-fact text-sm text-muted-foreground">
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.login', { defaultValue: 'Log into your NinjaOne dashboard' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.navigate', { defaultValue: 'Navigate to Administration → Apps → API' })}</li>
                     <li>{t('integrations.rmm.ninjaOne.setup.steps.addClient', { defaultValue: 'Click "+ Add client app" to create a new API application' })}</li>
@@ -411,11 +411,11 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   {credentialsStatus.hasCredentials && (
                     <Alert variant="success" showIcon={false}>
                       <AlertDescription>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-toolbar">
                           <CheckCircle className="h-4 w-4" />
                           <span>{t('integrations.rmm.ninjaOne.credentials.saved', { defaultValue: 'Credentials saved' })}</span>
                         </div>
-                        <p className="mt-1 text-xs">
+                        <p className="mt-fact text-xs">
                           {t('integrations.rmm.ninjaOne.credentials.clientIdLabel', { defaultValue: 'Client ID' })}: {credentialsStatus.clientId}
                           {credentialsStatus.clientSecretMasked && (
                             <> • {t('integrations.rmm.ninjaOne.credentials.secretMaskedLabel', { defaultValue: 'Secret' })}: ****{credentialsStatus.clientSecretMasked}</>

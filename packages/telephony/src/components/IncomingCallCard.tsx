@@ -209,7 +209,7 @@ export function IncomingCallCard({
       </p>
       <div className="flex items-start gap-toolbar">
         <span
-          className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white ${
+          className={`mt-title flex h-control w-control shrink-0 items-center justify-center rounded-full text-white ${
             finished
               ? 'bg-[rgb(var(--color-text-400))]'
               : 'bg-[rgb(var(--color-primary-500))]'
@@ -299,7 +299,7 @@ export function IncomingCallCard({
                 <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.openTickets', { defaultValue: 'Open tickets' })}
                 </p>
-                <ul id={`${idPrefix}-tickets`} className="space-y-1">
+                <ul id={`${idPrefix}-tickets`} className="space-y-fact">
                   {tickets.map((ticket) => (
                     <li key={ticket.id} className="truncate">
                       <Link
@@ -310,7 +310,7 @@ export function IncomingCallCard({
                         #{ticket.number} {ticket.title}
                       </Link>
                       {ticket.status && (
-                        <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">({ticket.status})</span>
+                        <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">({ticket.status})</span>
                       )}
                       {onLinkTicket && (
                         <Button
@@ -333,7 +333,7 @@ export function IncomingCallCard({
                 <p className="mb-label text-xs font-medium text-[rgb(var(--color-text-500))]">
                   {t('telephony.incomingCall.recentInteractions', { defaultValue: 'Recent interactions' })}
                 </p>
-                <ul id={`${idPrefix}-interactions`} className="space-y-1">
+                <ul id={`${idPrefix}-interactions`} className="space-y-fact">
                   {interactions.map((interaction) => (
                     <li key={interaction.id} className="truncate text-[rgb(var(--color-text-700))]">
                       <button
@@ -345,7 +345,7 @@ export function IncomingCallCard({
                       >
                         {interaction.type ? `${interaction.isSystemType ? t(`telephony.incomingCall.types.${interaction.type.replace(/[: ]/g, '')}`, { defaultValue: interaction.type }) : interaction.type}: ` : ''}
                         {interaction.title}
-                        <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
+                        <span className="ml-toolbar text-xs text-[rgb(var(--color-text-500))]">
                           {formatDate(interaction.date, { dateStyle: 'medium' })}
                         </span>
                       </button>
@@ -364,7 +364,7 @@ export function IncomingCallCard({
                 defaultValue: 'This number belongs to more than one record. Who is calling?',
               })}
             </p>
-            <ul id={`${idPrefix}-candidates`} className="space-y-1">
+            <ul id={`${idPrefix}-candidates`} className="space-y-fact">
               {candidates.map((candidate, index) => (
                 <li key={`${candidate.contactId ?? candidate.clientId ?? index}`}>
                   <Button
@@ -401,7 +401,7 @@ export function IncomingCallCard({
         )}
 
         {showSearch && (
-          <div id={`${idPrefix}-search`} className="mt-2 border-t border-[rgb(var(--color-border-200))] pt-block">
+          <div id={`${idPrefix}-search`} className="mt-head border-t border-[rgb(var(--color-border-200))] pt-block">
             <label
               htmlFor={`${idPrefix}-search-input`}
               className="mb-label block text-xs font-medium text-[rgb(var(--color-text-500))]"
@@ -424,7 +424,7 @@ export function IncomingCallCard({
                   })}
             </p>
             {hits.length > 0 && (
-              <ul id={`${idPrefix}-search-results`} className="mt-fact space-y-1">
+              <ul id={`${idPrefix}-search-results`} className="mt-fact space-y-fact">
                 {hits.map((hit) => (
                   <li key={`${hit.type}-${hit.id}`}>
                     <Button

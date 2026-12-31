@@ -84,7 +84,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
           </div>
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.status')}</p>
-            <Badge variant={contractLine.is_active ? 'success' : 'error'} className="mt-1">
+            <Badge variant={contractLine.is_active ? 'success' : 'error'} className="mt-fact">
               {contractLine.is_active ? tCommon('common.active') : tCommon('common.inactive')}
             </Badge>
           </div>
@@ -131,7 +131,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       <div className="grid grid-cols-2 gap-block">
         {[...Array(6)].map((_, i) => (
           <div key={i}>
-            <Skeleton className="h-4 w-24 mb-1" />
+            <Skeleton className="h-4 w-24 mb-fact" />
             <Skeleton className="h-6 w-32" />
           </div>
         ))}

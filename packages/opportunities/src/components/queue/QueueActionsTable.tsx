@@ -89,7 +89,7 @@ export function QueueActionsTable({
       render: (_value, item) => {
         const id = `opportunity-queue-table-${item.opportunity_id}`;
         return (
-          <div className="flex items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-end gap-toolbar" onClick={(event) => event.stopPropagation()}>
             <Button
               id={`${id}-complete`}
               size="icon-xs"

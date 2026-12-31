@@ -1391,7 +1391,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
       <span
         key={type}
         title={chargeTagFullNames[type]}
-        className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wide ${meta.className}`}
+        className={`inline-flex items-center rounded-md border px-fact py-title text-2xs font-medium uppercase tracking-wide ${meta.className}`}
       >
         {t(meta.labelKey, { defaultValue: meta.default })}{count > 1 ? ` ×${count}` : ''}
       </span>
@@ -1435,7 +1435,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     const showCount = key === 'separate' && typeof separateCount === 'number' && separateCount > 1;
     return (
       <span
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-2xs font-medium ${meta.className}`}
+        className={`inline-flex items-center gap-toolbar whitespace-nowrap rounded-full border px-inset-x py-title text-2xs font-medium ${meta.className}`}
       >
         {statusPillIcon(key)}
         {t(meta.labelKey, { defaultValue: meta.default })}{showCount ? ` ×${separateCount}` : ''}
@@ -1448,7 +1448,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     const groupCurrency = group.candidate.currencyCode?.trim() || undefined;
     if (summary.allKnown) {
       return (
-        <div className="flex items-center justify-end gap-1 font-semibold tabular-nums text-foreground">
+        <div className="flex items-center justify-end gap-toolbar font-semibold tabular-nums text-foreground">
           <Check className="h-3.5 w-3.5 text-success" />
           {money(summary.knownCents, groupCurrency)}
         </div>
@@ -2397,7 +2397,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
 
           {/* Data-first: the saved views and one filter row, the grid sits immediately below. */}
           <div className="mb-block space-y-head">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">
+            <div className="inline-flex flex-wrap items-center gap-toolbar rounded-lg border border-border bg-card p-fact">
               {([
                 { key: 'all', labelKey: 'automaticInvoices.views.all', default: 'All' },
                 { key: 'ready', labelKey: 'automaticInvoices.views.ready', default: 'Ready' },
@@ -2412,7 +2412,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     id={`automatic-invoices-view-${tab.key}`}
                     type="button"
                     onClick={() => setActiveView(tab.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`inline-flex items-center gap-toolbar rounded-md px-inset-x py-list-row text-sm font-medium transition-colors ${
                       isActive ? 'bg-primary-500 text-white shadow-sm' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -2433,7 +2433,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               <AlertDescription>
                 <button
                   onClick={() => setErrors({})}
-                  className="absolute top-2 right-2 p-1 hover:bg-destructive/20 rounded-full transition-colors"
+                  className="absolute top-2 right-2 p-fact hover:bg-destructive/20 rounded-full transition-colors"
                   aria-label={t('common.actions.close', { defaultValue: 'Close' })}
                 >
                   <X className="h-5 w-5" />
@@ -2448,7 +2448,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           : 'Errors occurred while finalizing invoices:',
                   })}
                 </h4>
-                <ul className="list-disc pl-5">
+                <ul className="list-disc pl-indent">
                   {Object.entries(errors).map(([client, errorMessage]): React.JSX.Element => (
                     <li key={client}>
                       <span className="font-medium">{client}:</span> {errorMessage}
@@ -2470,9 +2470,9 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             <Alert className="mb-block border-warning/40 bg-warning/5" data-testid="recurring-materialization-gap-panel">
               <AlertDescription>
                 <div className="flex items-start gap-toolbar">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                  <AlertTriangle className="mt-title h-4 w-4 shrink-0 text-warning" />
                   <div className="space-y-block">
-                    <div className="space-y-2">
+                    <div className="space-y-head">
                       <h4 className="font-semibold">
                         {t('automaticInvoices.materializationGap.title', {
                           defaultValue: 'These billing schedules need to be rebuilt',
@@ -2506,7 +2506,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       {materializationGaps.map((gap) => (
                         <li
                           key={gap.selectionKey}
-                          className="rounded-md border border-warning/30 bg-background/80 px-3 py-list-row"
+                          className="rounded-md border border-warning/30 bg-background/80 px-inset-x py-list-row"
                           data-testid={`recurring-materialization-gap-${gap.selectionKey}`}
                         >
                           <div className="flex flex-col gap-toolbar md:flex-row md:items-start md:justify-between">
@@ -2535,7 +2535,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 })}: {gap.scheduleKey}
                               </div>
                             </div>
-                            <div className="flex flex-col items-start gap-2">
+                            <div className="flex flex-col items-start gap-head">
                               <a
                                 href={buildServicePeriodRepairHref(gap.scheduleKey)}
                                 className="inline-flex items-center rounded-md border px-tile-x py-list-row text-sm font-medium hover:bg-muted"
@@ -2604,7 +2604,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     })}
                     unassignedLabel={t('automaticInvoices.billingProfile.automatic', { defaultValue: 'Use the profile assigned to the selected work' })}
                     disabled={isGenerating || isPreviewLoading || isGeneratingFromPreview}
-                    className="w-64 max-w-full shrink-0 [&>div]:mb-0 [&_label]:mb-0.5 [&_label]:truncate [&_label]:text-xs [&_label]:text-primary-foreground/90 [&_button]:bg-card [&_button]:text-card-foreground [&_button]:hover:bg-muted"
+                    className="w-64 max-w-full shrink-0 [&>div]:mb-0 [&_label]:mb-title [&_label]:truncate [&_label]:text-xs [&_label]:text-primary-foreground/90 [&_button]:bg-card [&_button]:text-card-foreground [&_button]:hover:bg-muted"
                   />
                 ))}
                 <div className="ml-auto text-right leading-tight">
@@ -2776,7 +2776,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       ? t('recurringServicePeriods.values.advance', { defaultValue: 'Advance' })
                       : t('recurringServicePeriods.values.arrears', { defaultValue: 'Arrears' });
                     return (
-                      <div className="min-w-0 space-y-0.5 pl-8">
+                      <div className="min-w-0 space-y-title pl-indent">
                         <div className="flex items-center gap-toolbar font-medium leading-snug">
                           <span className="min-w-0 truncate">{childTitle}</span>
                           {distinctChargeTags([member]).map(({ type }) => renderChargeTag(type, 1))}
@@ -2848,7 +2848,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         id={`toggle-group-${group.parentSummary.parentGroupKey}`}
                         variant="ghost"
                         size="icon-xs"
-                        className="mt-0.5"
+                        className="mt-title"
                         onClick={(event) => {
                           event.stopPropagation();
                           toggleParentGroupExpansion(group.parentSummary.parentGroupKey);
@@ -2865,13 +2865,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           {(() => {
                             const tags = distinctChargeTags(group.childExecutionRows);
                             return tags.length > 0 ? (
-                              <span className="ml-2 inline-flex gap-1 align-middle">
+                              <span className="ml-toolbar inline-flex gap-toolbar align-middle">
                                 {tags.map(({ type, count }) => renderChargeTag(type, count))}
                               </span>
                             ) : null;
                           })()}
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-toolbar gap-y-fact text-xs text-muted-foreground">
                           {/* A single charge names its line; multiple charges show a count.
                               Currency only when the page mixes currencies. Items joined by "·". */}
                           {(() => {
@@ -2951,7 +2951,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   const summary = record.group.parentSummary;
                   const monthEndCloseEligible = record.group.candidate.monthEndCloseEligible === true;
                   return (
-                    <div className="space-y-0.5">
+                    <div className="space-y-title">
                       {renderStatusPill(summary, countSeparateInvoices(record.group.childExecutionRows))}
                       {summary.notYetDue && summary.availableOnDate ? (
                         <div className="text-xs text-muted-foreground">
@@ -2966,7 +2966,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           id={`month-end-close-${record.group.parentSummary.parentGroupKey}`}
                           variant="outline"
                           size="xs"
-                          className="mt-1 font-medium"
+                          className="mt-fact font-medium"
                           onClick={(event) => {
                             event.stopPropagation();
                             setMonthEndCloseGroup(record.group);
@@ -3263,7 +3263,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
               })}
             </span>
           </div>
-          <div className="text-sm space-y-2">
+          <div className="text-sm space-y-head">
             <p className="font-semibold">
               {t('automaticInvoices.dialogs.reverse.description', {
                 defaultValue: 'You are about to reverse the recurring invoice for:',
@@ -3285,13 +3285,13 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           </div>
 
           <Alert variant="warning" className="mt-block">
-            <AlertDescription className="text-sm space-y-2">
+            <AlertDescription className="text-sm space-y-head">
               <p className="font-semibold">
                 {t('automaticInvoices.dialogs.reverse.impactTitle', {
                   defaultValue: 'This action will:',
                 })}
               </p>
-              <ul className="list-disc pl-5">
+              <ul className="list-disc pl-indent">
                 <li>{t('automaticInvoices.dialogs.reverse.effects.deleteDraft', { defaultValue: 'Delete the generated recurring invoice draft' })}</li>
                 <li>{t('automaticInvoices.dialogs.reverse.effects.reissueCredits', { defaultValue: 'Reissue any credits that were applied to that invoice' })}</li>
                 <li>{t('automaticInvoices.dialogs.reverse.effects.unmarkRecords', { defaultValue: 'Unmark linked time entries and usage records as invoiced' })}</li>
@@ -3412,7 +3412,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <>
                     {previewFailureUsageRoute.clientId && failurePeriodTotalStatuses.length > 0 && (
                       <ul
-                        className="mx-auto max-w-xl space-y-2 text-left text-sm"
+                        className="mx-auto max-w-xl space-y-board-card text-left text-sm"
                         data-testid="preview-failure-period-total-entries"
                       >
                         {failurePeriodTotalStatuses.map((status) => (
@@ -3442,7 +3442,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
             </div>
           ) : previewState.previews.length > 0 && (
             <div className="space-y-field">
-              <div className="rounded-md border border-border/70 bg-muted/10 px-3 py-2 text-sm" data-testid="preview-invoice-count-summary">
+              <div className="rounded-md border border-border/70 bg-muted/10 p-inset text-sm" data-testid="preview-invoice-count-summary">
                 {previewState.invoiceCount === 1
                   ? t('automaticInvoices.dialogs.preview.summaryCombined', {
                     defaultValue: 'This selection will generate one combined invoice.',
@@ -3524,7 +3524,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           // zero. Period-total services report a whole-period
                           // count inline; additive services route to Usage Tracking.
                           <div
-                            className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-3 py-2 text-sm text-[rgb(var(--badge-warning-text))]"
+                            className="rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] p-inset text-sm text-[rgb(var(--badge-warning-text))]"
                             data-testid={`preview-missing-usage-${previewEntry.previewGroupKey}`}
                           >
                             <p className="font-medium">
@@ -3532,7 +3532,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                                 defaultValue: 'Usage not recorded for this period',
                               })}
                             </p>
-                            <ul className="mt-fact list-disc pl-5 space-y-fact">
+                            <ul className="mt-fact list-disc pl-indent space-y-fact">
                               {additiveStatuses.map((status) => (
                                 <li key={`${status.client_contract_line_id}:${status.service_id}`}>
                                   {t('automaticInvoices.dialogs.preview.missingUsageService', {
@@ -3559,7 +3559,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                             </ul>
                             {actionableStatuses.map((status, index) => (
                               <Button key={`${status.client_contract_line_id}:${status.service_id}`} id={`preview-record-usage-${previewIndex}-${index}-button`}
-                                variant="outline" className="mt-2" onClick={() => navigateToUsage(previewClientId, status)}>
+                                variant="outline" className="mt-head" onClick={() => navigateToUsage(previewClientId, status)}>
                                 {t('automaticInvoices.dialogs.preview.recordScopedUsage', {service: status.service_name ?? status.service_id, line: status.contract_line_name ?? status.client_contract_line_id, defaultValue: `Record usage: ${status.service_name ?? status.service_id} — ${status.contract_line_name ?? status.client_contract_line_id}`})}
                               </Button>
                             ))}
@@ -3570,7 +3570,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           // corrections re-preview the same selection so the
                           // operator confirms the new amount in place.
                           <div
-                            className="rounded-md border border-border/70 bg-[rgb(var(--color-card))] px-3 py-2 text-sm"
+                            className="rounded-md border border-border/70 bg-[rgb(var(--color-card))] p-inset text-sm"
                             data-testid={`preview-reported-period-totals-${previewEntry.previewGroupKey}`}
                           >
                             <p className="font-medium">
@@ -3601,10 +3601,10 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         )}
                         {evidenceStatuses.length > 0 && (
                           <div
-                            className="rounded-md border border-border/70 bg-[rgb(var(--color-card))] px-3 py-2 text-sm text-muted-foreground"
+                            className="rounded-md border border-border/70 bg-[rgb(var(--color-card))] p-inset text-sm text-muted-foreground"
                             data-testid={`preview-usage-evidence-${previewEntry.previewGroupKey}`}
                           >
-                            <ul className="list-disc pl-5">
+                            <ul className="list-disc pl-indent">
                               {evidenceStatuses.map((status) => {
                                 const label = status.status === 'already_invoiced'
                                   ? t('automaticInvoices.dialogs.preview.usageAlreadyInvoiced', {
@@ -3706,26 +3706,26 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                           if (isContractHeader) {
                             return (
                               <tr key={item.id} className="border-b bg-muted/50 font-semibold">
-                                <td className="py-list-row px-2" colSpan={4}>{item.description}</td>
+                                <td className="py-list-row px-cell-x" colSpan={4}>{item.description}</td>
                               </tr>
                             );
                           }
                           if (isDetailLine) {
                             return (
                               <tr key={item.id} className="border-b">
-                                <td className="py-list-row px-2">{item.description}</td>
-                                <td className="text-right py-list-row px-2"></td>
-                                <td className="text-right py-list-row px-2"></td>
-                                <td className="text-right py-list-row px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
+                                <td className="py-list-row px-cell-x">{item.description}</td>
+                                <td className="text-right py-list-row px-cell-x"></td>
+                                <td className="text-right py-list-row px-cell-x"></td>
+                                <td className="text-right py-list-row px-cell-x">{money(item.total, previewEntry.data.currencyCode)}</td>
                               </tr>
                             );
                           }
                           return (
                             <tr key={item.id} className="border-b">
-                              <td className="py-list-row px-2">{item.description}</td>
-                              <td className="text-right py-list-row px-2">{item.quantity}</td>
-                              <td className="text-right py-list-row px-2">{money(item.unitPrice, previewEntry.data.currencyCode)}</td>
-                              <td className="text-right py-list-row px-2">{money(item.total, previewEntry.data.currencyCode)}</td>
+                              <td className="py-list-row px-cell-x">{item.description}</td>
+                              <td className="text-right py-list-row px-cell-x">{item.quantity}</td>
+                              <td className="text-right py-list-row px-cell-x">{money(item.unitPrice, previewEntry.data.currencyCode)}</td>
+                              <td className="text-right py-list-row px-cell-x">{money(item.total, previewEntry.data.currencyCode)}</td>
                             </tr>
                           );
                         })}
@@ -3802,14 +3802,14 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
           defaultValue: 'Usage not reported for this period',
         })}
         message={
-          <div className="space-y-2">
+          <div className="space-y-head">
             <p>
               {t('automaticInvoices.dialogs.unreportedUsage.description', {
                 defaultValue:
                   'These usage services have no report for the invoice window. Generating now leaves them off the invoice; they stay billable once their usage is reported.',
               })}
             </p>
-            <ul className="list-disc pl-5" data-testid="unreported-usage-omission-list">
+            <ul className="list-disc pl-indent" data-testid="unreported-usage-omission-list">
               {unreportedUsageAckState.failures.map((failure, index) => (
                 <li key={failure.executionIdentityKey ?? `ack-${index}`}>
                   {t('automaticInvoices.dialogs.unreportedUsage.omittedItem', {
@@ -3851,7 +3851,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                 defaultValue: 'One or more invoices would exceed a purchase order authorized amount. What do you want to do?',
               })}
             </p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-indent">
               {Object.entries(poOverageDialogState.overageByExecutionIdentityKey).map(([id, info]) => (
                 <li key={id}>
                   {t('automaticInvoices.dialogs.poOverage.batchItem', {

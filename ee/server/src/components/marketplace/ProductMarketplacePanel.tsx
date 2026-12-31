@@ -804,7 +804,7 @@ export default function ProductMarketplacePanel({
         {catalogPreview && (
           <div
             id="product-marketplace-publish-preview"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
+            className="space-y-head rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-[rgb(var(--color-text-900))]">
@@ -824,7 +824,7 @@ export default function ProductMarketplacePanel({
             </div>
 
             {catalogPreview.sellUnitRateMinorUnits !== null && catalogPreview.currencyCode && (
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="grid grid-cols-2 gap-toolbar text-xs">
                 <div>
                   <span className="text-[rgb(var(--color-text-600))]">
                     {t('marketplace.product.preview.proposedPrice', { defaultValue: 'Proposed sell price:' })}{' '}
@@ -860,7 +860,7 @@ export default function ProductMarketplacePanel({
             {catalogPreview.issues.length > 0 && (
               <Alert id="product-marketplace-preview-issues" variant="destructive">
                 <AlertDescription>
-                  <ul className="list-disc pl-4 text-xs">
+                  <ul className="list-disc pl-indent text-xs">
                     {catalogPreview.issues.map((issue, idx) => (
                       <li key={`${issue.issueCode}-${idx}`}>
                         <strong>{reviewIssueLabel(t, issue.issueCode)}:</strong> {issue.summary} — {issue.remediationGuidance}

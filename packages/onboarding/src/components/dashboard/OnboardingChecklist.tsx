@@ -139,16 +139,16 @@ function StepItem({ step, onCtaClick }: StepItemProps) {
   return (
     <div className="rounded-lg border border-border bg-[rgb(var(--color-card))] p-card card-elevated">
       <div className="flex items-start gap-block">
-        <div className="rounded-full bg-primary-50 p-2">
+        <div className="rounded-full bg-primary-50 p-inset">
           <Icon className="h-5 w-5 text-primary-700" />
         </div>
-        <div className="flex-1 space-y-2">
+        <div className="flex-1 space-y-head">
           <div className="flex items-start justify-between gap-toolbar">
             <div>
               <p className="text-sm font-semibold text-foreground">{step.title}</p>
               <p className="text-xs text-muted-foreground">{step.description}</p>
               {isImportStep ? (
-                <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <p className="mt-fact text-[11px] font-medium uppercase tracking-wide text-slate-500">
                   {t('onboarding.substeps.createContacts', {
                     defaultValue: 'Create your first 5 contacts',
                   })}
@@ -198,7 +198,7 @@ function SubstepList({
   parentStatus: OnboardingStep['status'];
 }) {
   return (
-    <ul className="space-y-fact pt-1">
+    <ul className="space-y-fact pt-fact">
       {substeps.map((substep) => {
         const showOnlyCompletion = parentStatus === 'in_progress' || parentStatus === 'not_started';
         const isComplete = substep.status === 'complete';
@@ -230,7 +230,7 @@ function ChecklistSkeleton() {
         <div key={`checklist-skeleton-${key}`} className="rounded-lg border p-tile space-y-block">
           <Skeleton className="h-4 w-1/3" />
           <Skeleton className="h-3 w-2/3" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-control w-full" />
         </div>
       ))}
     </div>
