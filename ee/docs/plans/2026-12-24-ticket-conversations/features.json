@@ -588,7 +588,7 @@
     "id": "F066",
     "area": "Held replies",
     "description": "Pro: a quarantined conversation reply keeps its source so an administrator can read and release it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]

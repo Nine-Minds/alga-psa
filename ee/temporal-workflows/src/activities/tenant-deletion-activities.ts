@@ -118,6 +118,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'email_sender_routes',
   'email_conversation_correspondents',
   'email_conversation_inbound_receipts',
+  'email_conversation_held_sources',
   'email_conversation_outbound_routes',
   'email_conversation_send_operations',
   'email_conversation_channels',
@@ -847,7 +848,11 @@ async function removeTenantConversationFiles(knex: Knex, tenantId: string): Prom
   const held = async (table: string) =>
     (await resolveTenantDeletionTableBoundary(knex, table, tenantDeletionBoundaryReason(table))) !== null;
   return removeConversationFileObjects(knex, tenantId,
-    { files: await held('conversation_files'), pending: await held('file_upload_session_files') });
+    {
+      files: await held('conversation_files'),
+      pending: await held('file_upload_session_files'),
+      heldReplies: await held('email_conversation_held_sources'),
+    });
 }
 
 /**

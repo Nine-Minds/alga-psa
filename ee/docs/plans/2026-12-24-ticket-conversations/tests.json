@@ -249,6 +249,9 @@
     "id": "T025",
     "description": "An administrator releases a held reply once; a second release returns the first result; a non-administrator cannot see it; an unauthenticated one can only be dismissed",
     "implemented": false,
+    "coverage": {
+      "S28": "S28 covers only the source and its reading: PostgreSQL tests keep each matcher refusal with its original bytes on legacy and durable delivery, refuse non-administrators, client users and other tenants, record whether the sender authenticated, and purge after 30 days. Release, repeat release and dismiss are S29."
+    },
     "featureIds": [
       "F066",
       "F067",

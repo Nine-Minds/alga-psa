@@ -52,7 +52,7 @@ import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type InboundQuarantineHold, type QuarantineReason } from './inboundQuarantine';
 import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
@@ -122,8 +122,8 @@ async function logInboundSenderAuthFailure(input: {
 
 export interface ProcessInboundEmailInAppOptions {
   collectDiagnostics?: boolean;
-  /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
-  loadSourceSha256?: () => Promise<string>;
+  /** Legacy Gmail downloads raw MIME only when conversation admission needs it. */
+  loadSourceMime?: () => Promise<Buffer>;
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -1297,6 +1297,8 @@ async function processInboundEmail(
   const quarantined = async (params: {
     reason: QuarantineReason;
     conversationAdmission?: boolean;
+    /** Commits with a conversation-admission record; see InboundQuarantineHold. */
+    hold?: InboundQuarantineHold;
     ticketId?: string | null;
     matchedBy?: 'thread_headers' | 'reply_token' | null;
     /** Overrides the generic security log line for sites that already had a specific one. */
@@ -1323,7 +1325,7 @@ async function processInboundEmail(
       ticketId: params.ticketId ?? null,
     };
     if (params.conversationAdmission) {
-      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx).catch(() => {
+      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx, params.hold).catch(() => {
         throw new InboundRetryLaterError('could not record conversation quarantine');
       });
     } else {
@@ -1342,7 +1344,7 @@ async function processInboundEmail(
   });
   if (admission.outcome !== 'not_ours') {
     return admission.outcome === 'quarantined'
-      ? quarantined({ reason: admission.reason, conversationAdmission: true })
+      ? quarantined({ reason: admission.reason, conversationAdmission: true, hold: admission.hold })
       : admission;
   }
 

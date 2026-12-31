@@ -6,6 +6,7 @@ import type {
 } from './processInboundEmailInApp';
 import { normalizeRfc822MessageId, TICKET_CONVERSATION_MESSAGE_ID_PREFIX } from './inboundEmailIdentity';
 import type { QuarantineReason } from './inboundQuarantineConstants';
+import type { InboundQuarantineHold } from './inboundQuarantine';
 
 type AdmissionInput = ProcessInboundEmailInAppInput & {
   replyToken?: string;
@@ -16,7 +17,7 @@ type AdmissionInput = ProcessInboundEmailInAppInput & {
 type AdmissionResult =
   | { outcome: 'not_ours' }
   | { outcome: 'conversation_accepted' }
-  | { outcome: 'quarantined'; reason: QuarantineReason };
+  | { outcome: 'quarantined'; reason: QuarantineReason; hold?: InboundQuarantineHold };
 
 /** Register in the inbound process, alongside the S5 participation resolver. */
 export interface TicketConversationInboundMatcher {

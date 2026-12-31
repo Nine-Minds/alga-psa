@@ -24,6 +24,7 @@ const EMAIL_CONVERSATION_MIGRATIONS = [
   '20261230002000_create_email_conversation_outbound_routes.cjs',
   '20261230100300_create_email_conversation_inbound_receipts.cjs',
   '20261230002100_add_email_conversation_resend_correlation.cjs',
+  '20261231120000_create_email_conversation_held_sources.cjs',
 ];
 const CONTRIBUTED = [
   'mcp_event:subscribe',
