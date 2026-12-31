@@ -23,7 +23,8 @@ export type ProjectWebhookPhasePayload = {
   description: string | null;
   start_date: string | null;
   end_date: string | null;
-  status_id: string | null;
+  /** Always null: a phase stores the name of its status only. */
+  status_id: null;
   status_name: string | null;
   order_key: string | null;
   order_number: number | null;
@@ -618,11 +619,9 @@ export async function fetchProjectPhasesForWebhook(
   projectId: string
 ): Promise<ProjectWebhookPhasePayload[]> {
   const db = tenantDb(knex, tenantId);
-  const query = db.table('project_phases as pp');
-  db.tenantJoin(query, 'statuses as s', 'pp.status', 's.status_id', { type: 'left' });
-
-  const rows = await query
-    .select({ phase_id: 'pp.phase_id', phase_name: 'pp.phase_name', description: 'pp.description', start_date: 'pp.start_date', end_date: 'pp.end_date', status_id: 'pp.status', status_name: 's.name', order_key: 'pp.order_key', order_number: 'pp.order_number', wbs_code: 'pp.wbs_code' })
+  // project_phases.status holds the status name itself, not the id of a row in statuses.
+  const rows = await db.table('project_phases as pp')
+    .select({ phase_id: 'pp.phase_id', phase_name: 'pp.phase_name', description: 'pp.description', start_date: 'pp.start_date', end_date: 'pp.end_date', status_name: 'pp.status', order_key: 'pp.order_key', order_number: 'pp.order_number', wbs_code: 'pp.wbs_code' })
     .where({
       'pp.project_id': projectId,
     })
@@ -634,7 +633,7 @@ export async function fetchProjectPhasesForWebhook(
     description: row.description ?? null,
     start_date: toIsoStringOrNull(row.start_date),
     end_date: toIsoStringOrNull(row.end_date),
-    status_id: row.status_id ?? null,
+    status_id: null,
     status_name: row.status_name ?? null,
     order_key: row.order_key ?? null,
     order_number: numberOrNull(row.order_number),

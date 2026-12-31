@@ -1,4 +1,5 @@
-/** From the real link publisher to the webhook queue: only the Redis bus and the rows behind the payload are stand-ins. */
+/** From the real link publisher to the webhook queue: only the Redis bus and the rows behind the payload are stand-ins.
+ * projectWebhookDelivery.integration.test.ts runs the queries behind the payload against Postgres. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -13,7 +14,11 @@ vi.mock('../../../../../../packages/event-bus/src/index', () => ({ getEventBus: 
 vi.mock('@/lib/db/db', () => ({
   getConnection: async () => Object.assign(
     () => {
-      const chain: any = { leftJoin: () => chain, join: () => chain, select: () => chain, where: () => chain, first: async () => state.row };
+      const chain: any = {
+        leftJoin: () => chain, join: () => chain, select: () => chain, where: () => chain, orderByRaw: () => chain,
+        first: async () => state.row,
+        then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+      };
       return chain;
     },
     { raw: (sql: string) => sql },
@@ -63,18 +68,16 @@ describe('project and task external link events', () => {
       { webhookId: 'ids', eventFilter: null, payloadFields: null, payloadMode: 'ids_only' },
       { webhookId: 'other', eventFilter: { entity_ids: [USER] }, payloadFields: null },
     ];
-    // The opt-in project sections are read from tables this suite does not stand in for.
-    if (!isTask) state.subscribers.shift();
 
     await publishExternalLinkChange(change, TENANT, link.row, { type: 'user', userId: USER });
 
     const jobs = Object.fromEntries(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job]));
-    expect(Object.keys(jobs).sort()).toEqual(isTask ? ['full', 'ids', 'link-only'] : ['ids', 'link-only']);
+    expect(Object.keys(jobs).sort()).toEqual(['full', 'ids', 'link-only']);
     expect(jobs['link-only'].eventType).toBe(`${kind}.external_link.${change.toLowerCase()}`);
     expect(jobs['link-only'].payload).toEqual({
       ...requiredIds, external_link: link.delivered, ...(isTask ? { origin: null } : {}),
     });
-    if (isTask) expect(jobs.full.payload).toMatchObject({ task_name: 'Rack the switch', external_link: link.delivered });
+    expect(jobs.full.payload).toMatchObject({ ...(isTask ? { task_name: 'Rack the switch' } : { project_name: 'Office move' }), external_link: link.delivered });
     expect(jobs.ids.payload).toEqual({ ...own, link_id: link.delivered.link_id, ...(isTask ? { origin: null } : {}) });
 
     expect(workflowEvents).toEqual([expect.objectContaining({

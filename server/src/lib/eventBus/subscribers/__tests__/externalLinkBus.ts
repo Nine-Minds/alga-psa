@@ -11,7 +11,9 @@ export function createExternalLinkBus() {
   const bus = {
     subscribe: async (eventType: string, handler: (event: unknown) => Promise<void>) => { handlers.set(eventType, handler); },
     unsubscribe: async (eventType: string) => { handlers.delete(eventType); },
-    publish: async (event: { eventType: string; payload: Record<string, unknown> }) => {
+    publish: async (event: { eventType: string; payload: Record<string, unknown> }, options?: { channel?: string }) => {
+      // Copies for the email and notification channels never reach a webhook subscriber or a trigger.
+      if (options?.channel) return;
       const full = { ...event, id: '44444444-4444-4444-8444-444444444444', timestamp: '2026-12-31T09:00:00.000Z' };
       const wire = convertToWorkflowEvent(full as never);
       enforceWorkflowEventContract(wire.event_type, wire.payload, 'enforce');

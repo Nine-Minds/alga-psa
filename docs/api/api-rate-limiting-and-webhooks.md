@@ -605,6 +605,8 @@ These keys are always retained regardless of the allowlist:
 
 Comment events also carry `comment` and `comment_id`, and checklist events carry `checklist` and `checklist_items`, and [external link events](#external-link-events) carry `external_link`; all of them can be left out through the allowlist.
 
+Project-level events also carry `phases` and `task_counts` unless the allowlist leaves them out. In each phase, `status_name` is the phase's status as it is stored, for example `In Progress` or `not_started`; `status_id` is always `null`, because a phase status has no id.
+
 The supported allowlist values are documented inline in `payload_fields` on the `POST /api/v1/webhooks` request schema (and in the source of truth at `server/src/lib/webhooks/payloadFields.ts`).
 
 ### Delivery Envelope

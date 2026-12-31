@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — Project-level webhooks are delivered with the full payload
+
+**Affected:** outbound webhook events `project.created`, `project.updated`, `project.status_changed`, `project.assigned`, `project.closed` and `project.completed`
+
+These events were lost whenever a webhook subscribed to them received the full payload or had `phases` in its `payload_fields`, and then no other webhook subscribed to the same event received it either. They are delivered now. Task events were not affected.
+
+**Changes:**
+
+- **Phase status.** In `phases`, `status_name` is the phase's status as it is stored, for example `In Progress`, and `status_id` is always `null`.
+
+**Migration note:** Webhooks subscribed to these events will start to receive them. Events that were missed before are not sent again.
+
 ## 2026-12-31 — External links on projects and project tasks
 
 **Affected endpoints:** new `/api/v1/projects/{id}/external-links`, `/api/v1/projects/tasks/{taskId}/external-links` (each with `/{linkId}`), `GET /api/v1/projects/by-external-link` and `GET /api/v1/projects/tasks/by-external-link`; `GET /api/v1/projects`, `GET /api/v1/projects/{id}/tasks`, `GET`, `POST /api/v1/projects/{id}/phases/{phaseId}/tasks`; `/api/v1/tickets/{id}/external-links`, `GET /api/v1/tickets/by-external-link`; `POST`, `PUT /api/v1/webhooks`; `POST /api/inbound/{tenantSlug}/{webhookSlug}`; `GET /api/v1/search`
