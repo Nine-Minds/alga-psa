@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { X } from 'lucide-react';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import { FocusViewNavigationContext, type FocusViewNavigation } from './FocusViewNavigation';
 
@@ -79,26 +78,15 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
       isOpen={!!activeTab}
       onClose={onClose}
       width="min(1200px, 88vw)"
-      hideCloseButton
+      closeButtonId={`${idPrefix}-focus-close`}
     >
       {activeTab && (
         <div className="flex flex-col h-full min-w-0">
-          <div className="flex items-center justify-between pb-3 mb-0 border-b border-[rgb(var(--color-border-200))]">
-            <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">{activeTab.label}</h2>
-            <button
-              id={`${idPrefix}-focus-close`}
-              type="button"
-              onClick={onClose}
-              aria-label={t('clientCommandCenter.rail.close', { defaultValue: 'Close' })}
-              className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-text-800))] px-2 py-1 rounded"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <DrawerHeader title={activeTab.label} />
           <div className="flex flex-1 min-h-0 min-w-0">
             <nav
               id={`${idPrefix}-focus-rail`}
-              className="w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-3 pr-2"
+              className="w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-2"
               aria-label={t('clientCommandCenter.rail.label', { defaultValue: 'Client views' })}
             >
               {groups.map((group) => (
@@ -131,7 +119,7 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
                 bubble inputs, hidden native selects). Without it they resolve
                 against the fixed panel, escape this clip and grow the panel's
                 own scroll height — a second scrollbar over the first. */}
-            <div className="relative flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-4">
+            <div className="relative flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-block">
               <FocusViewNavigationContext.Provider value={navigation}>
                 {activeTab.content}
               </FocusViewNavigationContext.Provider>

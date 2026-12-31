@@ -31,6 +31,7 @@ import { ClientAssetMultiSelect } from '../ClientAssetMultiSelect';
 import { useAssetTypeLabel } from '../shared/useAssetTypeOptions';
 import { formatClientLocation } from '../../lib/formatClientLocation';
 import { matchAssetCacheKeys } from '../../lib/assetCacheKeys';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 /**
  * FR-E12: the group drawer — name, kind, location, members and people.
@@ -196,14 +197,17 @@ export function AssetGroupDrawer({
   return (
     <div id="asset-group-drawer" className="space-y-field">
       <div className="space-y-field">
-        <div className="flex items-center gap-toolbar">
-          <Badge variant={isBundle ? 'default' : 'info'}>
-            {isBundle
-              ? t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' })
-              : t('assetGroups.kinds.shared_workspace', { defaultValue: 'Shared workspace' })}
-          </Badge>
-          <span className="text-xs text-[rgb(var(--color-text-500))]">{group.client_name ?? ''}</span>
-        </div>
+        <DrawerHeader
+          title={group.name}
+          badges={(
+            <Badge variant={isBundle ? 'default' : 'info'}>
+              {isBundle
+                ? t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' })
+                : t('assetGroups.kinds.shared_workspace', { defaultValue: 'Shared workspace' })}
+            </Badge>
+          )}
+        />
+        {group.client_name ? <p className="text-xs text-[rgb(var(--color-text-500))]">{group.client_name}</p> : null}
         <label className="block text-sm font-medium" htmlFor="asset-group-name-input">
           {t('assetGroups.fields.name', { defaultValue: 'Name' })}
           <Input

@@ -225,8 +225,8 @@ export function MeetingAttendeesPicker({
   };
 
   return (
-    <div className="space-y-3" id={id}>
-      <div className="space-y-1">
+    <div className="space-y-field" id={id}>
+      <div className="space-y-label">
         <label className="text-sm font-medium">
           {label ?? t('interactions.quickAdd.teams.attendees.label', { defaultValue: 'Attendees' })}
         </label>
@@ -274,7 +274,7 @@ export function MeetingAttendeesPicker({
           )}
 
           {mode === 'email' && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id={`${id}-custom-email-input`}
                 type="email"
@@ -311,11 +311,11 @@ export function MeetingAttendeesPicker({
           {t('interactions.quickAdd.teams.attendees.empty', { defaultValue: 'No attendees added yet.' })}
         </p>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-fact">
           {displayRows.map((row) => {
             const badge = badgeFor(row.source);
             return (
-              <div key={row.key} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
+              <div key={row.key} className="flex items-center gap-toolbar rounded-md px-2 py-1.5 hover:bg-[rgb(var(--color-border-50))]">
                 {renderAvatar(row)}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">

@@ -28,7 +28,7 @@ import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSe
 import { CustomTabs } from '@alga-psa/ui/components/CustomTabs';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -407,9 +407,9 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
 
   if (error) {
     return (
-      <div id={`${id}-error`} role="alert" className="p-6">
+      <div id={`${id}-error`} role="alert">
         <p className="text-sm text-[rgb(var(--color-accent-700))]">{auditErrorText(t, error)}</p>
-        <Button id={`${id}-retry-button`} variant="outline" className="mt-3" onClick={() => void mutate()}>
+        <Button id={`${id}-retry-button`} variant="outline" className="mt-block" onClick={() => void mutate()}>
           {t('common.actions.retry', { defaultValue: 'Retry' })}
         </Button>
       </div>
@@ -418,7 +418,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
 
   if (isLoading && !audit) {
     return (
-      <div id={`${id}-loading`} className="space-y-3 p-6">
+      <div id={`${id}-loading`} className="space-y-block">
         <div className="h-24 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />
         <div className="h-64 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" />
       </div>
@@ -430,8 +430,8 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const scopeStatuses = Array.isArray(audit.statuses) ? audit.statuses : [];
 
   return (
-    <div id={id} className="space-y-4 p-6">
-      <PageHeader
+    <RecordPage id={id}>
+      <RecordHeading
         // Back goes where the run was opened from: the audits list. The client
         // is one click away in the tile below, in its own drawer, so leaving this
         // page is never the price of looking the client up.
@@ -449,7 +449,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         }
         actions={
           <>
-            <Button id={`${id}-export-button`} variant="outline" size="sm" onClick={exportCsv}>
+            <Button id={`${id}-export-button`} variant="outline" onClick={exportCsv}>
               <Download className="mr-1 h-4 w-4" />
               {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
             </Button>
@@ -457,7 +457,6 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
               <Button
                 id={`${id}-portal-share-button`}
                 variant="outline"
-                size="sm"
                 disabled={sharing}
                 onClick={async () => {
                   setSharing(true);
@@ -478,19 +477,17 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
                 <CreateButton
                   id={`${id}-add-unexpected-button`}
                   variant="outline"
-                  size="sm"
                   onClick={() => setAddOpen(true)}
                   label={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
                 />
                 <Button
                   id={`${id}-cancel-button`}
                   variant="ghost"
-                  size="sm"
                   onClick={() => setConfirmCancel(true)}
                 >
                   {t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
                 </Button>
-                <Button id={`${id}-complete-button`} size="sm" onClick={() => setConfirmComplete(true)}>
+                <Button id={`${id}-complete-button`} onClick={() => setConfirmComplete(true)}>
                   {t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
                 </Button>
               </>
@@ -498,329 +495,330 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
           </>
         }
       />
-
-      <BentoTile id={`${id}-header`}>
-        <div className="mb-4 flex flex-wrap gap-6">
-          <BentoStat
-            id={`${id}-stat-expected`}
-            value={audit.expected_count}
-            label={t('assetAudits.stats.expected', { defaultValue: 'expected' })}
-          />
-          <BentoStat
-            id={`${id}-stat-present`}
-            value={counts.present}
-            label={t('assetAudits.stats.present', { defaultValue: 'present' })}
-          />
-          <BentoStat
-            id={`${id}-stat-missing`}
-            value={isOpenRun ? counts.remaining : counts.missing}
-            label={
-              isOpenRun
-                ? t('assetAudits.stats.remaining', { defaultValue: 'remaining' })
-                : t('assetAudits.stats.missing', { defaultValue: 'missing' })
-            }
-          />
-          <BentoStat
-            id={`${id}-stat-unexpected`}
-            value={counts.unexpected}
-            label={t('assetAudits.stats.unexpected', { defaultValue: 'unexpected' })}
-          />
-        </div>
-        <div className="grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
-          {/* The client this run belongs to, opened in the quick-view drawer
-              over this page rather than navigated to, so a walk in progress is
-              never lost to a lookup. */}
-          <BentoLabelValue
-            id={`${id}-client`}
-            label={t('assetAudits.columns.client', { defaultValue: 'Client' })}
-            value={
-              clientDrawer ? (
-                <button
-                  id={`${id}-client-link`}
-                  type="button"
-                  className="text-[rgb(var(--color-primary-600))] hover:underline"
-                  onClick={() => clientDrawer.openClientDrawer(audit.client_id)}
-                >
-                  {audit.client_name || audit.client_id}
-                </button>
-              ) : (
-                audit.client_name || audit.client_id
-              )
-            }
-          />
-          {/* The same handle the list shows in its first column, so a row and
-              the page it opens can be told to be the same run. */}
-          <BentoLabelValue
-            id={`${id}-reference`}
-            label={t('assetAudits.detail.reference', { defaultValue: 'Audit' })}
-            value={formatAuditRef(audit.audit_id)}
-          />
-          <BentoLabelValue
-            id={`${id}-location`}
-            label={t('assetAudits.detail.location', { defaultValue: 'Location' })}
-            value={
-              audit.location_id
-                ? audit.location_name || audit.location_id
-                : t('assetAudits.noLocation', { defaultValue: 'No location' })
-            }
-          />
-          <BentoLabelValue
-            id={`${id}-started-by`}
-            label={t('assetAudits.detail.startedBy', { defaultValue: 'Started by' })}
-            value={audit.started_by_name || '—'}
-          />
-          <BentoLabelValue
-            id={`${id}-started-at`}
-            label={t('assetAudits.detail.started', { defaultValue: 'Started' })}
-            value={formatAuditDateTime(audit.started_at, i18n?.language)}
-          />
-          <BentoLabelValue
-            id={`${id}-completed-at`}
-            label={t('assetAudits.detail.completed', { defaultValue: 'Completed' })}
-            value={audit.completed_at ? formatAuditDateTime(audit.completed_at, i18n?.language) : '—'}
-          />
-          <BentoLabelValue
-            id={`${id}-portal-shared-at`}
-            label={t('assetAudits.portalShare.label', { defaultValue: 'Client portal' })}
-            value={
-              audit.portal_shared_at
-                ? t('assetAudits.portalShare.sharedOn', {
-                    defaultValue: 'Shared on {{date}}',
-                    date: formatAuditDateTime(audit.portal_shared_at, i18n?.language),
-                  })
-                : t('assetAudits.portalShare.notShared', { defaultValue: 'Not shared' })
-            }
-          />
-          <BentoLabelValue
-            id={`${id}-scope-statuses`}
-            label={t('assetAudits.detail.scopeStatuses', { defaultValue: 'Statuses in scope' })}
-            value={
-              scopeStatuses.length > 0
-                ? scopeStatuses.map((slug) => statusLabel(slug)).join(', ')
-                : t('assetAudits.detail.allStatuses', { defaultValue: 'Every status' })
-            }
-          />
-          {audit.notes ? (
-            <BentoLabelValue
-              id={`${id}-notes`}
-              label={t('assetAudits.detail.notes', { defaultValue: 'Notes' })}
-              value={audit.notes}
+      <div className="space-y-block">
+        <BentoTile id={`${id}-header`}>
+          <div className="mb-head flex flex-wrap gap-block">
+            <BentoStat
+              id={`${id}-stat-expected`}
+              value={audit.expected_count}
+              label={t('assetAudits.stats.expected', { defaultValue: 'expected' })}
             />
-          ) : null}
-        </div>
-      </BentoTile>
+            <BentoStat
+              id={`${id}-stat-present`}
+              value={counts.present}
+              label={t('assetAudits.stats.present', { defaultValue: 'present' })}
+            />
+            <BentoStat
+              id={`${id}-stat-missing`}
+              value={isOpenRun ? counts.remaining : counts.missing}
+              label={
+                isOpenRun
+                  ? t('assetAudits.stats.remaining', { defaultValue: 'remaining' })
+                  : t('assetAudits.stats.missing', { defaultValue: 'missing' })
+              }
+            />
+            <BentoStat
+              id={`${id}-stat-unexpected`}
+              value={counts.unexpected}
+              label={t('assetAudits.stats.unexpected', { defaultValue: 'unexpected' })}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
+            {/* The client this run belongs to, opened in the quick-view drawer
+                over this page rather than navigated to, so a walk in progress is
+                never lost to a lookup. */}
+            <BentoLabelValue
+              id={`${id}-client`}
+              label={t('assetAudits.columns.client', { defaultValue: 'Client' })}
+              value={
+                clientDrawer ? (
+                  <button
+                    id={`${id}-client-link`}
+                    type="button"
+                    className="text-[rgb(var(--color-primary-600))] hover:underline"
+                    onClick={() => clientDrawer.openClientDrawer(audit.client_id)}
+                  >
+                    {audit.client_name || audit.client_id}
+                  </button>
+                ) : (
+                  audit.client_name || audit.client_id
+                )
+              }
+            />
+            {/* The same handle the list shows in its first column, so a row and
+                the page it opens can be told to be the same run. */}
+            <BentoLabelValue
+              id={`${id}-reference`}
+              label={t('assetAudits.detail.reference', { defaultValue: 'Audit' })}
+              value={formatAuditRef(audit.audit_id)}
+            />
+            <BentoLabelValue
+              id={`${id}-location`}
+              label={t('assetAudits.detail.location', { defaultValue: 'Location' })}
+              value={
+                audit.location_id
+                  ? audit.location_name || audit.location_id
+                  : t('assetAudits.noLocation', { defaultValue: 'No location' })
+              }
+            />
+            <BentoLabelValue
+              id={`${id}-started-by`}
+              label={t('assetAudits.detail.startedBy', { defaultValue: 'Started by' })}
+              value={audit.started_by_name || '—'}
+            />
+            <BentoLabelValue
+              id={`${id}-started-at`}
+              label={t('assetAudits.detail.started', { defaultValue: 'Started' })}
+              value={formatAuditDateTime(audit.started_at, i18n?.language)}
+            />
+            <BentoLabelValue
+              id={`${id}-completed-at`}
+              label={t('assetAudits.detail.completed', { defaultValue: 'Completed' })}
+              value={audit.completed_at ? formatAuditDateTime(audit.completed_at, i18n?.language) : '—'}
+            />
+            <BentoLabelValue
+              id={`${id}-portal-shared-at`}
+              label={t('assetAudits.portalShare.label', { defaultValue: 'Client portal' })}
+              value={
+                audit.portal_shared_at
+                  ? t('assetAudits.portalShare.sharedOn', {
+                      defaultValue: 'Shared on {{date}}',
+                      date: formatAuditDateTime(audit.portal_shared_at, i18n?.language),
+                    })
+                  : t('assetAudits.portalShare.notShared', { defaultValue: 'Not shared' })
+              }
+            />
+            <BentoLabelValue
+              id={`${id}-scope-statuses`}
+              label={t('assetAudits.detail.scopeStatuses', { defaultValue: 'Statuses in scope' })}
+              value={
+                scopeStatuses.length > 0
+                  ? scopeStatuses.map((slug) => statusLabel(slug)).join(', ')
+                  : t('assetAudits.detail.allStatuses', { defaultValue: 'Every status' })
+              }
+            />
+            {audit.notes ? (
+              <BentoLabelValue
+                id={`${id}-notes`}
+                label={t('assetAudits.detail.notes', { defaultValue: 'Notes' })}
+                value={audit.notes}
+              />
+            ) : null}
+          </div>
+        </BentoTile>
 
-      {actionError ? (
-        <div
-          id={`${id}-action-error`}
-          role="alert"
-          className="rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-3 text-sm text-[rgb(var(--color-accent-900))]"
-        >
-          {actionError}
-        </div>
-      ) : null}
+        {actionError ? (
+          <div
+            id={`${id}-action-error`}
+            role="alert"
+            className="rounded-md border border-[rgb(var(--color-accent-300))] bg-[rgb(var(--color-accent-50))] p-tile text-sm text-[rgb(var(--color-accent-900))]"
+          >
+            {actionError}
+          </div>
+        ) : null}
 
-      <CustomTabs
-        idPrefix={`${id}-segments`}
-        value={segment}
-        onTabChange={(value) => {
-          setSegmentChoice(value as Segment);
-          list.setPage(1);
-        }}
-        tabs={segments.map((key) => ({
-          id: key,
-          label: (
-            <span className="inline-flex items-center gap-1.5">
-              {t(`assetAudits.segments.${key}`, {
-                defaultValue:
-                  key === 'remaining'
-                    ? 'Remaining'
-                    : key === 'present'
-                      ? 'Present'
-                      : key === 'missing'
-                        ? 'Missing'
-                        : key === 'unexpected'
-                          ? 'Unexpected'
-                          : 'All',
-              })}
-              <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs">{counts[key]}</span>
-            </span>
-          ),
-          content: null,
-        }))}
-      />
-
-      <ListFilterToolbar controller={list} />
-
-      {visibleItems.length === 0 ? (
-        <BentoTileEmpty id={`${id}-items-empty`}>
-          {t('assetAudits.items.empty', { defaultValue: 'No assets in this view.' })}
-        </BentoTileEmpty>
-      ) : (
-        // Every item of the run is already in hand, so the table pages over
-        // them client-side. It has to be asked for: the table slices to its
-        // page size whether or not the pager is shown, so `pagination={false}`
-        // would quietly hide every asset past the first page.
-        <DataTable
-          id={`${id}-items-table`}
-          data={visibleItems}
-          columns={columns}
-          pagination
-          {...list.paging}
+        <CustomTabs
+          idPrefix={`${id}-segments`}
+          value={segment}
+          onTabChange={(value) => {
+            setSegmentChoice(value as Segment);
+            list.setPage(1);
+          }}
+          tabs={segments.map((key) => ({
+            id: key,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                {t(`assetAudits.segments.${key}`, {
+                  defaultValue:
+                    key === 'remaining'
+                      ? 'Remaining'
+                      : key === 'present'
+                        ? 'Present'
+                        : key === 'missing'
+                          ? 'Missing'
+                          : key === 'unexpected'
+                            ? 'Unexpected'
+                            : 'All',
+                })}
+                <span className="rounded-full bg-[rgb(var(--color-border-100))] px-1.5 text-xs">{counts[key]}</span>
+              </span>
+            ),
+            content: null,
+          }))}
         />
-      )}
 
-      <Dialog
-        id={`${id}-complete-dialog`}
-        isOpen={confirmComplete}
-        onClose={() => setConfirmComplete(false)}
-        title={t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
-        className="max-w-md"
-      >
-        <DialogContent>
-          <p className="text-sm text-[rgb(var(--color-text-700))]">
-            {t('assetAudits.detail.completeConfirm', {
-              defaultValue_one: '1 unmarked device will be recorded as missing.',
-              defaultValue_other: '{{count}} unmarked devices will be recorded as missing.',
-              count: counts.remaining,
-            })}
-          </p>
-          <DialogFooter>
-            <Button
-              id={`${id}-complete-cancel-button`}
-              variant="outline"
-              onClick={() => setConfirmComplete(false)}
-            >
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`${id}-complete-confirm-button`}
-              disabled={closing}
-              onClick={async () => {
-                setClosing(true);
-                try {
-                  const ok = await runAction(null, () => completeAssetAudit(auditId));
-                  if (ok) setConfirmComplete(false);
-                } finally {
-                  // The confirm button must never latch: a failure has to leave
-                  // the run closable again.
-                  setClosing(false);
-                }
-              }}
-            >
-              {t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <ListFilterToolbar controller={list} />
 
-      <Dialog
-        id={`${id}-cancel-dialog`}
-        isOpen={confirmCancel}
-        onClose={() => setConfirmCancel(false)}
-        title={t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
-        className="max-w-md"
-      >
-        <DialogContent>
-          <p className="text-sm text-[rgb(var(--color-text-700))]">
-            {t('assetAudits.detail.cancelConfirm', {
-              defaultValue: 'The run is abandoned and nothing is written to the assets. This cannot be undone.',
-            })}
-          </p>
-          <DialogFooter>
-            <Button id={`${id}-cancel-dismiss-button`} variant="outline" onClick={() => setConfirmCancel(false)}>
-              {t('assetAudits.detail.keepAudit', { defaultValue: 'Keep auditing' })}
-            </Button>
-            <Button
-              id={`${id}-cancel-confirm-button`}
-              disabled={closing}
-              onClick={async () => {
-                setClosing(true);
-                try {
-                  const ok = await runAction(null, () => cancelAssetAudit(auditId));
-                  if (ok) setConfirmCancel(false);
-                } finally {
-                  setClosing(false);
-                }
-              }}
-            >
-              {t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* `allowOverflow` keeps the dialog body from scrolling the asset list out
-          of sight: the picker is the whole point of this dialog, so its list has
-          to be allowed to stand outside the body it is anchored in. */}
-      <Dialog
-        id={`${id}-add-unexpected-dialog`}
-        isOpen={addOpen}
-        onClose={() => setAddOpen(false)}
-        title={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
-        className="max-w-xl"
-        allowOverflow
-      >
-        <DialogContent>
-          <p className="mb-2 text-sm text-[rgb(var(--color-text-600))]">
-            {t('assetAudits.detail.addUnexpectedHint', {
-              defaultValue:
-                'A device found on site but outside this audit scope is recorded as unexpected, never as expected.',
-            })}
-          </p>
-          <AsyncSearchableSelect
-            id={`${id}-add-unexpected-select`}
-            value=""
-            onChange={async (assetId: string) => {
-              const ok = await runAction(assetId, () => addUnexpectedAuditAsset(auditId, assetId));
-              if (ok) setAddOpen(false);
-            }}
-            loadOptions={loadAssetOptions}
-            limit={10}
-            // Anchored to the dialog itself rather than to the scrollable body,
-            // so the candidates are on screen the moment the list opens.
-            dropdownMode="overlay"
-            maxListHeight="16rem"
-            placeholder={t('assetAudits.detail.addUnexpectedPlaceholder', { defaultValue: 'Find an asset…' })}
-            searchPlaceholder={t('assetAudits.items.searchPlaceholder', {
-              defaultValue: 'Search by name, tag or serial',
-            })}
-            emptyMessage={t('assetAudits.detail.addUnexpectedEmpty', {
-              defaultValue: 'No other assets for this client.',
-            })}
+        {visibleItems.length === 0 ? (
+          <BentoTileEmpty id={`${id}-items-empty`}>
+            {t('assetAudits.items.empty', { defaultValue: 'No assets in this view.' })}
+          </BentoTileEmpty>
+        ) : (
+          // Every item of the run is already in hand, so the table pages over
+          // them client-side. It has to be asked for: the table slices to its
+          // page size whether or not the pager is shown, so `pagination={false}`
+          // would quietly hide every asset past the first page.
+          <DataTable
+            id={`${id}-items-table`}
+            data={visibleItems}
+            columns={columns}
+            pagination
+            {...list.paging}
           />
-          <DialogFooter>
-            <Button id={`${id}-add-unexpected-cancel-button`} variant="outline" onClick={() => setAddOpen(false)}>
-              {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        )}
 
-      {/* Audit items carry an id, a name, a tag and a serial — not a full Asset
-          — so the ticket comes from the cross-feature quick-add path, which
-          takes exactly those. */}
-      {ticketFor
-        ? crossFeature.renderQuickAddTicket({
-            open: true,
-            onOpenChange: (open: boolean) => {
-              if (!open) setTicketFor(null);
-            },
-            onTicketAdded: (_ticket?: ITicket) => setTicketFor(null),
-            assetId: ticketFor.asset_id,
-            assetName: ticketFor.asset_name ?? undefined,
-            prefilledClient: { id: audit.client_id, name: audit.client_name ?? '' },
-            prefilledTitle: t('assetAudits.items.ticketTitle', {
-              defaultValue: 'Missing at site audit: {{asset}}',
-              asset: ticketFor.asset_name ?? ticketFor.asset_id,
-            }),
-            prefilledDescription: t('assetAudits.items.ticketDescription', {
-              defaultValue: 'Not found during the site audit started on {{date}}.',
-              date: formatAuditDate(audit.started_at, i18n?.language),
-            }),
-          })
-        : null}
-    </div>
+        <Dialog
+          id={`${id}-complete-dialog`}
+          isOpen={confirmComplete}
+          onClose={() => setConfirmComplete(false)}
+          title={t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
+          className="max-w-md"
+        >
+          <DialogContent>
+            <p className="text-sm text-[rgb(var(--color-text-700))]">
+              {t('assetAudits.detail.completeConfirm', {
+                defaultValue_one: '1 unmarked device will be recorded as missing.',
+                defaultValue_other: '{{count}} unmarked devices will be recorded as missing.',
+                count: counts.remaining,
+              })}
+            </p>
+            <DialogFooter>
+              <Button
+                id={`${id}-complete-cancel-button`}
+                variant="outline"
+                onClick={() => setConfirmComplete(false)}
+              >
+                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+              <Button
+                id={`${id}-complete-confirm-button`}
+                disabled={closing}
+                onClick={async () => {
+                  setClosing(true);
+                  try {
+                    const ok = await runAction(null, () => completeAssetAudit(auditId));
+                    if (ok) setConfirmComplete(false);
+                  } finally {
+                    // The confirm button must never latch: a failure has to leave
+                    // the run closable again.
+                    setClosing(false);
+                  }
+                }}
+              >
+                {t('assetAudits.detail.complete', { defaultValue: 'Complete audit' })}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          id={`${id}-cancel-dialog`}
+          isOpen={confirmCancel}
+          onClose={() => setConfirmCancel(false)}
+          title={t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
+          className="max-w-md"
+        >
+          <DialogContent>
+            <p className="text-sm text-[rgb(var(--color-text-700))]">
+              {t('assetAudits.detail.cancelConfirm', {
+                defaultValue: 'The run is abandoned and nothing is written to the assets. This cannot be undone.',
+              })}
+            </p>
+            <DialogFooter>
+              <Button id={`${id}-cancel-dismiss-button`} variant="outline" onClick={() => setConfirmCancel(false)}>
+                {t('assetAudits.detail.keepAudit', { defaultValue: 'Keep auditing' })}
+              </Button>
+              <Button
+                id={`${id}-cancel-confirm-button`}
+                disabled={closing}
+                onClick={async () => {
+                  setClosing(true);
+                  try {
+                    const ok = await runAction(null, () => cancelAssetAudit(auditId));
+                    if (ok) setConfirmCancel(false);
+                  } finally {
+                    setClosing(false);
+                  }
+                }}
+              >
+                {t('assetAudits.detail.cancelAudit', { defaultValue: 'Cancel audit' })}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* `allowOverflow` keeps the dialog body from scrolling the asset list out
+            of sight: the picker is the whole point of this dialog, so its list has
+            to be allowed to stand outside the body it is anchored in. */}
+        <Dialog
+          id={`${id}-add-unexpected-dialog`}
+          isOpen={addOpen}
+          onClose={() => setAddOpen(false)}
+          title={t('assetAudits.detail.addUnexpected', { defaultValue: 'Add unexpected asset' })}
+          className="max-w-xl"
+          allowOverflow
+        >
+          <DialogContent>
+            <p className="mb-head text-sm text-[rgb(var(--color-text-600))]">
+              {t('assetAudits.detail.addUnexpectedHint', {
+                defaultValue:
+                  'A device found on site but outside this audit scope is recorded as unexpected, never as expected.',
+              })}
+            </p>
+            <AsyncSearchableSelect
+              id={`${id}-add-unexpected-select`}
+              value=""
+              onChange={async (assetId: string) => {
+                const ok = await runAction(assetId, () => addUnexpectedAuditAsset(auditId, assetId));
+                if (ok) setAddOpen(false);
+              }}
+              loadOptions={loadAssetOptions}
+              limit={10}
+              // Anchored to the dialog itself rather than to the scrollable body,
+              // so the candidates are on screen the moment the list opens.
+              dropdownMode="overlay"
+              maxListHeight="16rem"
+              placeholder={t('assetAudits.detail.addUnexpectedPlaceholder', { defaultValue: 'Find an asset…' })}
+              searchPlaceholder={t('assetAudits.items.searchPlaceholder', {
+                defaultValue: 'Search by name, tag or serial',
+              })}
+              emptyMessage={t('assetAudits.detail.addUnexpectedEmpty', {
+                defaultValue: 'No other assets for this client.',
+              })}
+            />
+            <DialogFooter>
+              <Button id={`${id}-add-unexpected-cancel-button`} variant="outline" onClick={() => setAddOpen(false)}>
+                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Audit items carry an id, a name, a tag and a serial — not a full Asset
+            — so the ticket comes from the cross-feature quick-add path, which
+            takes exactly those. */}
+        {ticketFor
+          ? crossFeature.renderQuickAddTicket({
+              open: true,
+              onOpenChange: (open: boolean) => {
+                if (!open) setTicketFor(null);
+              },
+              onTicketAdded: (_ticket?: ITicket) => setTicketFor(null),
+              assetId: ticketFor.asset_id,
+              assetName: ticketFor.asset_name ?? undefined,
+              prefilledClient: { id: audit.client_id, name: audit.client_name ?? '' },
+              prefilledTitle: t('assetAudits.items.ticketTitle', {
+                defaultValue: 'Missing at site audit: {{asset}}',
+                asset: ticketFor.asset_name ?? ticketFor.asset_id,
+              }),
+              prefilledDescription: t('assetAudits.items.ticketDescription', {
+                defaultValue: 'Not found during the site audit started on {{date}}.',
+                date: formatAuditDate(audit.started_at, i18n?.language),
+              }),
+            })
+          : null}
+      </div>
+    </RecordPage>
   );
 }
 

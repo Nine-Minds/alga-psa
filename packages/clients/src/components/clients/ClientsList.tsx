@@ -104,7 +104,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
    });
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-toolbar">
       <a
         data-automation-id={linkId}
         href={href}
@@ -348,7 +348,7 @@ const ClientsList = ({
                                 variant="ghost"
                                 id="clients-actions-menu"
                                 size="sm"
-                                className="h-8 w-8 p-0"
+                                className="h-control w-control p-0"
                             >
                                 <span className="sr-only">{t('clientsList.openMenu', { defaultValue: 'Open menu' })}</span>
                                 <MoreVertical className="h-4 w-4" />

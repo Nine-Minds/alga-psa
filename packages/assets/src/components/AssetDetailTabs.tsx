@@ -102,7 +102,7 @@ export const AssetDetailTabs: React.FC<AssetDetailTabsProps> = ({ asset }) => {
   ];
 
   return (
-    <div className="mt-8">
+    <div className="mt-block">
       <CustomTabs
         defaultTab={activeTab}
         tabs={tabs}

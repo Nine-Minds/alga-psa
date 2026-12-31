@@ -347,7 +347,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     onClose={() => setErrorMessage(null)}
                     draggable={false}
                     footer={
-                        <div className="flex justify-end space-x-2">
+                        <div className="flex justify-end space-x-toolbar">
                             <Button
                                 id="close-error-dialog-btn"
                                 onClick={() => setErrorMessage(null)}
@@ -358,14 +358,14 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         </div>
                     }
                 >
-                    <div className="space-y-4">
+                    <div className="space-y-block">
                         <p className="text-sm text-red-600">{errorMessage}</p>
                     </div>
                 </Dialog>
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="mb-4">
+                <TabsList className="mb-head">
                     <TabsTrigger value="general">{t('billingConfiguration.general', { defaultValue: 'General' })}</TabsTrigger>
                     <TabsTrigger value="contracts">{t('billingConfiguration.contracts', { defaultValue: 'Contracts' })}</TabsTrigger>
                     <TabsTrigger value="taxRates">{t('billingConfiguration.taxRates', { defaultValue: 'Tax rates' })}</TabsTrigger>
@@ -376,7 +376,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
                     {bundleState === 'loading' ? (
-                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                        <div className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
                             {t('common.states.loading', { defaultValue: 'Loading...' })}
                         </div>
                     ) : (
@@ -466,7 +466,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                     )}
                 </TabsContent>
 
-                <TabsContent value="contracts" className="space-y-6">
+                <TabsContent value="contracts" className="space-y-block">
                     <ClientContractAssignment clientId={client.client_id} />
                 </TabsContent>
 

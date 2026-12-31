@@ -43,12 +43,12 @@ export function SeatEffortCard({ effort }: { effort: SeatEffortCardData }) {
   ];
 
   return (
-    <Card id="seat-effort-card" className="mt-4">
+    <Card id="seat-effort-card" className="mt-block">
       <CardHeader>
         <CardTitle>{t('seatEffort.title', { defaultValue: 'Effort' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <dl className="space-y-1 text-sm">
+        <dl className="space-y-fact text-sm">
           {rows.map((row) => (
             <div key={row.id} className="flex justify-between" id={`seat-effort-${row.id}`}>
               <dt className="text-[rgb(var(--color-text-600))]">{row.label}</dt>
@@ -57,7 +57,7 @@ export function SeatEffortCard({ effort }: { effort: SeatEffortCardData }) {
           ))}
         </dl>
         {effort.viewer === 'client_it' && (
-          <div className="mt-4">
+          <div className="mt-block">
             <p className="mb-2 text-sm font-medium">
               {t('seatEffort.yours', { defaultValue: 'Your time' })}: {duration(effort.ownMinutes ?? 0)}
             </p>

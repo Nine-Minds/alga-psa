@@ -15,7 +15,7 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 // Card
 import { CardColumns } from '@alga-psa/ui/components/CardColumns';
-import { Drawer, DrawerFooter } from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@alga-psa/ui/components/Card';
 // Input
 import { Input } from '@alga-psa/ui/components/Input';
@@ -1284,7 +1284,7 @@ export default function ComponentShowcasePage() {
               <p className="text-sm text-[rgb(var(--color-text-700))]">
                 This is a dialog / modal. It overlays the page content and requires user interaction before returning.
               </p>
-              <div className="mt-4 space-y-3">
+              <div className="mt-field space-y-field">
                 <div>
                   <Label htmlFor="dialog-input">Name</Label>
                   <Input id="dialog-input" placeholder="Enter a name" />

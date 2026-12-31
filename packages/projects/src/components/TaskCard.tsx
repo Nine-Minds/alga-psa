@@ -375,8 +375,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </DropdownMenu>
       </div>
 
-      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1 ${zoomLevel <= 15 ? 'mt-3' : zoomLevel <= 30 ? 'mt-4' : 'mt-6'}`}>
-        <div className="flex items-center gap-2">
+      <div className={`${isCompact ? '' : 'mb-1'} w-full px-1 ${zoomLevel <= 15 ? 'mt-block' : zoomLevel <= 30 ? 'mt-block' : 'mt-block'}`}>
+        <div className="flex items-center gap-toolbar">
           <div
             ref={titleRef}
             className={`font-semibold ${zoomScales.titleSize} flex-1 ${!isTitleExpanded ? 'line-clamp-4' : ''}`}
@@ -441,7 +441,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           )}
         </div>
       )}
-      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-2'}`}>
+      <div className={`flex items-center ${zoomLevel <= 30 ? 'gap-1' : 'gap-toolbar'}`}>
         {cardLocked ? (() => {
           const assignee = task.assigned_to ? users.find(u => u.user_id === task.assigned_to) : null;
           const assigneeName = assignee ? `${assignee.first_name} ${assignee.last_name}` : '';
@@ -484,13 +484,13 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         {displayResources.length > 0 && (
           <Tooltip
             content={
-              <div className="text-xs space-y-1.5">
+              <div className="text-xs space-y-fact">
                 <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                 {displayResources.map((resource, i) => {
                   const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                   const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
                   return (
-                    <div key={i} className="flex items-center gap-2">
+                    <div key={i} className="flex items-center gap-toolbar">
                       <UserAvatar
                         userId={resource.additional_user_id}
                         userName={userName}
@@ -520,7 +520,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         )}
       </div>
       <div className={`flex items-center justify-between ${zoomScales.metaSize} text-gray-500`}>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {task.start_date && task.due_date ? (
             // A dated span reads as a range; the "Due" label would mislabel its start.
             <span className='bg-primary-100 p-1 rounded-md'>
@@ -536,11 +536,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             zoomLevel > 30 && <>{t('projectDetail.noDueDate', 'No due date')}</>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {hasChecklist && (
             <Tooltip
               content={
-                <div className="text-xs space-y-1 max-w-xs">
+                <div className="text-xs space-y-fact max-w-xs">
                   <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
                     <div key={i} className="flex items-center gap-1.5">
@@ -658,7 +658,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   <span>{taskTagsList.length}</span>
                 </Button>
               ) : (
-                <div className="space-y-1">
+                <div className="space-y-fact">
                   <Button
                     id={`hide-tags-${task.task_id}`}
                     variant="ghost"

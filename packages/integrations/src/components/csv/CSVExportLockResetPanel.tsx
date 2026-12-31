@@ -75,7 +75,7 @@ export function CSVExportLockResetPanel() {
   return (
     <Card id="qbcsv-export-lock-reset-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-toolbar">
           <RotateCcw className="h-5 w-5" />
           {t('integrations.csv.export.lockReset.title', { defaultValue: 'Re-export an invoice' })}
         </CardTitle>
@@ -83,7 +83,7 @@ export function CSVExportLockResetPanel() {
           {t('integrations.csv.export.lockReset.description', { defaultValue: 'Clear export locks to allow re-exporting invoices via CSV.' })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         <ViewSwitcher
           currentView={mode}
           onChange={(value) => {
@@ -116,7 +116,7 @@ export function CSVExportLockResetPanel() {
           />
         )}
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-toolbar">
           <div className="text-sm text-muted-foreground">
             {t('integrations.csv.export.lockReset.warnings.duplicates', { defaultValue: 'This may cause duplicates in QuickBooks if the invoice still exists there.' })}
           </div>
@@ -142,7 +142,7 @@ export function CSVExportLockResetPanel() {
           onClose={() => setConfirmOpen(false)}
           title={t('integrations.csv.export.lockReset.dialog.title', { defaultValue: 'Reset export lock?' })}
         >
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-foreground">
               {mode === 'batch'
                 ? t('integrations.csv.export.lockReset.dialog.confirmBatch', { defaultValue: 'This will allow AlgaPSA to export invoices from batch {{batchId}} again. If any of these invoices still exist in QuickBooks, importing the CSV may create duplicates.', batchId: batchId.trim() })
@@ -153,7 +153,7 @@ export function CSVExportLockResetPanel() {
                 {t('integrations.csv.export.lockReset.dialog.warning', { defaultValue: 'Only proceed if you are sure the invoice was not imported, or you deleted/voided it in QuickBooks.' })}
               </AlertDescription>
             </Alert>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button
                 id="qbcsv-reset-export-lock-cancel"
                 variant="outline"

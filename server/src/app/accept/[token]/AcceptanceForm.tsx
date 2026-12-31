@@ -80,7 +80,7 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
           <h2 id="public-acceptance-items-heading" className="mb-head text-sm font-semibold">{labels.items}</h2>
           <ul className="divide-y rounded border" id="public-acceptance-items">
             {view.items.map((item, index) => (
-              <li key={index} className="flex justify-between px-3 py-2 text-sm">
+              <li key={index} className="flex justify-between px-tile-x py-list-row text-sm">
                 <span>{item.name}</span>
                 {item.tag ? <span className="text-muted-foreground">{labels.tag}: {item.tag}</span> : null}
               </li>

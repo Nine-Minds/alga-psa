@@ -532,7 +532,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               variant="ghost"
               id="client-contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -599,7 +599,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={<>

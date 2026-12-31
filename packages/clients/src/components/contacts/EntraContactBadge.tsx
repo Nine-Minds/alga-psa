@@ -53,7 +53,7 @@ export function EntraContactBadge({
 
   return (
     <div
-      className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3"
+      className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
       id="entra-contact-provenance"
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))]">

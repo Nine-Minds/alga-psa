@@ -172,11 +172,11 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     if (expandedId !== row.software_id) return null;
     const hidden = row.asset_count - row.assets.length;
     return (
-      <div id={`${id}-assets-${row.software_id}`} className="px-4 py-3 bg-[rgb(var(--color-border-50))]">
-        <div className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] mb-2">
+      <div id={`${id}-assets-${row.software_id}`} className="px-tile-x py-tile-y bg-[rgb(var(--color-border-50))]">
+        <div className="text-xs font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] mb-head">
           {t('clientSoftware.installedOn', { defaultValue: 'Installed on' })}
         </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <ul className="flex flex-wrap gap-x-toolbar gap-y-1 text-sm">
           {row.assets.map((asset) => (
             <li key={asset.asset_id}>
               <Link
@@ -205,7 +205,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
   const isEmpty = !loading && !error && data !== null && data.total === 0 && !search;
 
   return (
-    <Card id={id} className="p-6 space-y-4">
+    <Card id={id} className="p-card space-y-block">
       <ListFilterToolbar
         controller={list}
         end={
@@ -225,7 +225,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
       {error && <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {isEmpty ? (
-        <div id={`${id}-empty`} className="py-10 text-center text-sm text-[rgb(var(--color-text-600))]">
+        <div id={`${id}-empty`} className="py-empty text-center text-sm text-[rgb(var(--color-text-600))]">
           <p>{t('clientSoftware.empty', { defaultValue: 'No software inventory yet — inventory is collected per device' })}</p>
           {openAssets ? (
             <button

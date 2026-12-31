@@ -2531,7 +2531,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onConfirm={() => handleDeactivateClient(true)}
           title={t('clientDetails.deactivateClient', { defaultValue: 'Deactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.deactivatePrompt', {
                   defaultValue: 'This client has {{count}} active contact(s). Would you like to deactivate them as well?',
@@ -2539,11 +2539,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 })}
               </p>
               {activeContactsToDeactivate.length > 0 && (
-                <div className="mt-3">
+                <div className="mt-block">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}
@@ -2575,7 +2575,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onConfirm={() => handleReactivateClient(true)}
           title={t('clientDetails.reactivateClient', { defaultValue: 'Reactivate client' })}
           message={
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {t('clientDetails.reactivatePrompt', {
                   defaultValue: 'This client has {{count}} inactive contact(s). Would you like to reactivate them as well?',
@@ -2583,11 +2583,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 })}
               </p>
               {inactiveContactsToReactivate.length > 0 && (
-                <div className="mt-3">
+                <div className="mt-block">
                   <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}

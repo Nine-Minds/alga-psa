@@ -44,9 +44,9 @@ const InfoRow = ({
   };
 
   const content = (
-    <div className="flex items-start gap-2 min-h-[24px]">
+    <div className="flex items-start gap-toolbar min-h-[24px]">
       <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
-      <div className="flex-1 flex items-center gap-2">
+      <div className="flex-1 flex items-center gap-toolbar">
         {onClick ? (
           <button 
             type="button"

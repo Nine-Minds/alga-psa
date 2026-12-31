@@ -140,7 +140,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     const templateOptions = templates.map(template => ({
         value: template.template_id,
         label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
                 {template.isStandard ? (
                     <div className="flex items-center gap-1">
                         <FileText className="w-4 h-4" /> 
@@ -193,14 +193,14 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
         || Boolean(copyRecipients?.hasOtherMainRecipient);
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
             <div className="col-span-2">
-                <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
+                <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing contact information' })}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <label className="block text-sm font-medium mb-1 text-[rgb(var(--color-text-700))]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
+                    <div className="space-y-label">
+                        <label className="block text-sm font-medium mb-label text-[rgb(var(--color-text-700))]">
                             {t('billingConfigForm.billingContact', { defaultValue: 'Billing contact' })}
                         </label>
                         <ContactPicker
@@ -257,7 +257,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     </div>
                 </div>
                 {copyRecipients && onCopyRecipientsChange && (
-                    <div className="mt-4">
+                    <div className="mt-block">
                         <InvoiceCopyRecipientsField
                             id="client-invoice-copies"
                             clientId={clientId}
@@ -333,7 +333,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                    disabled={isLoadingTaxRegions}
                    allowClear={true} // Allow clearing the selection
                />
-               {errorTaxRegions && <p className="text-red-500 text-sm mt-1">{errorTaxRegions}</p>}
+               {errorTaxRegions && <p className="text-red-500 text-sm mt-help">{errorTaxRegions}</p>}
            </div>
         </div>
     );

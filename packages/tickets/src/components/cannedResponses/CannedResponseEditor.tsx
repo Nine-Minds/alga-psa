@@ -17,7 +17,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -200,7 +200,7 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
 
   if (loading) return <FormCardsSkeleton id={`${ID}-loading`} label={t('cannedResponses.loading', 'Loading…')} />;
   if (loadError) {
-    return <div className="p-6"><Alert id={`${ID}-load-error`} variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert></div>;
+    return <div><Alert id={`${ID}-load-error`} variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert></div>;
   }
 
   const scopeOptions = SCOPES.map((scope) => ({
@@ -220,8 +220,8 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
   }[form.scope];
 
   return (
-    <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <PageHeader
+    <RecordPage id={`${ID}-editor`}>
+      <RecordHeading
         back={<BackNav id={`${ID}-back`} href="/msp/tickets/canned-responses" backTo="cannedResponses" />}
         title={isNew ? t('cannedResponses.editor.newTitle', 'New canned response') : form.name}
         badges={record && (
@@ -238,123 +238,124 @@ function CannedResponseEditorBody({ cannedResponseId }: CannedResponseEditorProp
           />
         )}
       />
-
-      {permissions.loaded && !canEdit && (
-        <Alert id={`${ID}-view-only-alert`}><AlertDescription>{t('cannedResponses.editor.viewOnly', 'You can view this canned response but not change it.')}</AlertDescription></Alert>
-      )}
-      {errors.length > 0 && (
-        <Alert id={`${ID}-errors`} variant="destructive">
-          <AlertDescription>
-            <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <SectionCard id={`${ID}-details`} title={t('cannedResponses.sections.details', 'Details')}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <Label htmlFor={`${ID}-name`}>{t('cannedResponses.fields.name', 'Name')}</Label>
-            <Input id={`${ID}-name`} value={form.name} disabled={readOnly} onChange={(event) => patch({ name: event.target.value })} />
-          </div>
-          <div>
-            <Label htmlFor={`${ID}-category`}>{t('cannedResponses.fields.category', 'Category')}</Label>
-            <Input
-              id={`${ID}-category`}
-              list={`${ID}-category-options`}
-              value={form.category}
-              disabled={readOnly}
-              onChange={(event) => patch({ category: event.target.value })}
-            />
-            <datalist id={`${ID}-category-options`}>
-              {categories.map((name) => <option key={name} value={name} />)}
-            </datalist>
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('cannedResponses.fields.categoryHelp', 'Groups responses in the picker. Optional.')}</p>
-          </div>
-          <div>
-            <Label htmlFor={`${ID}-scope`}>{t('cannedResponses.fields.scope', 'Available to')}</Label>
-            <CustomSelect
-              id={`${ID}-scope`}
-              value={form.scope}
-              disabled={readOnly}
-              onValueChange={(value) => patch({ scope: value as CannedResponseScope })}
-              options={scopeOptions}
-            />
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{scopeHelp}</p>
-          </div>
-          {form.scope === 'team' && (
-            <div>
-              <Label htmlFor={`${ID}-team`}>{t('cannedResponses.fields.team', 'Team')}</Label>
-              <CustomSelect
-                id={`${ID}-team`}
-                value={form.team_id}
-                disabled={readOnly}
-                placeholder={t('cannedResponses.fields.teamPlaceholder', 'Select a team')}
-                onValueChange={(value) => patch({ team_id: value })}
-                options={teams.map((team) => ({ value: team.team_id, label: team.team_name }))}
-              />
-            </div>
-          )}
-          {form.scope === 'board' && (
-            <div>
-              <Label htmlFor={`${ID}-board`}>{t('cannedResponses.fields.board', 'Board')}</Label>
-              <CustomSelect
-                id={`${ID}-board`}
-                value={form.board_id}
-                disabled={readOnly}
-                placeholder={t('cannedResponses.fields.boardPlaceholder', 'Select a board')}
-                onValueChange={(value) => patch({ board_id: value })}
-                options={boards.filter((board) => board.board_id).map((board) => ({ value: board.board_id as string, label: board.board_name ?? '' }))}
-              />
-            </div>
-          )}
-        </div>
-      </SectionCard>
-
-      <SectionCard id={`${ID}-body-card`} title={t('cannedResponses.sections.body', 'Response')}>
-        {!readOnly && (
-          <div id={`${ID}-merge-fields`} className="space-y-1">
-            <p className="text-sm font-medium">{t('cannedResponses.mergeFields.title', 'Merge fields')}</p>
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('cannedResponses.mergeFields.help', 'Filled in when the response is inserted into a reply. A field with no value becomes empty; an unrecognized field is left as written.')}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              {MERGE_FIELD_KEYS.map((key) => (
-                <Button
-                  key={key}
-                  id={`${ID}-merge-field-${key.replace('.', '-').replace('_', '-')}`}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  title={t(`cannedResponses.mergeFields.descriptions.${key.replace('.', '_')}`, key)}
-                  onClick={() => insertMergeField(key)}
-                >
-                  {mergeFieldToken(key)}
-                </Button>
-              ))}
-            </div>
-          </div>
+      <div className="space-y-block">
+        {permissions.loaded && !canEdit && (
+          <Alert id={`${ID}-view-only-alert`}><AlertDescription>{t('cannedResponses.editor.viewOnly', 'You can view this canned response but not change it.')}</AlertDescription></Alert>
         )}
-        <div className="min-w-0 w-full">
-          <Label htmlFor={`${ID}-body`}>{t('cannedResponses.fields.body', 'Response text')}</Label>
-          {readOnly ? (
-            isBlankDocument(form.body as Record<string, unknown>[] | null) ? (
-              <p id={`${ID}-body`} className="text-sm text-[rgb(var(--color-text-500))]">—</p>
-            ) : (
-              <RichTextViewer id={`${ID}-body`} content={form.body as PartialBlock[]} />
-            )
-          ) : (
-            <TextEditor
-              key={`${ID}-body-${editorKey}`}
-              id={`${ID}-body`}
-              editorRef={bodyEditorRef}
-              initialContent={form.body ?? undefined}
-              onContentChange={(content) => patch({ body: content })}
-              placeholder={t('cannedResponses.fields.bodyPlaceholder', 'Write the reply…')}
-            />
+        {errors.length > 0 && (
+          <Alert id={`${ID}-errors`} variant="destructive">
+            <AlertDescription>
+              <ul className="list-disc pl-5">{errors.map((message, index) => <li key={`${message}-${index}`}>{message}</li>)}</ul>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <SectionCard id={`${ID}-details`} title={t('cannedResponses.sections.details', 'Details')}>
+          <div className="grid grid-cols-1 gap-field md:grid-cols-2">
+            <div>
+              <Label htmlFor={`${ID}-name`}>{t('cannedResponses.fields.name', 'Name')}</Label>
+              <Input id={`${ID}-name`} value={form.name} disabled={readOnly} onChange={(event) => patch({ name: event.target.value })} />
+            </div>
+            <div>
+              <Label htmlFor={`${ID}-category`}>{t('cannedResponses.fields.category', 'Category')}</Label>
+              <Input
+                id={`${ID}-category`}
+                list={`${ID}-category-options`}
+                value={form.category}
+                disabled={readOnly}
+                onChange={(event) => patch({ category: event.target.value })}
+              />
+              <datalist id={`${ID}-category-options`}>
+                {categories.map((name) => <option key={name} value={name} />)}
+              </datalist>
+              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{t('cannedResponses.fields.categoryHelp', 'Groups responses in the picker. Optional.')}</p>
+            </div>
+            <div>
+              <Label htmlFor={`${ID}-scope`}>{t('cannedResponses.fields.scope', 'Available to')}</Label>
+              <CustomSelect
+                id={`${ID}-scope`}
+                value={form.scope}
+                disabled={readOnly}
+                onValueChange={(value) => patch({ scope: value as CannedResponseScope })}
+                options={scopeOptions}
+              />
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">{scopeHelp}</p>
+            </div>
+            {form.scope === 'team' && (
+              <div>
+                <Label htmlFor={`${ID}-team`}>{t('cannedResponses.fields.team', 'Team')}</Label>
+                <CustomSelect
+                  id={`${ID}-team`}
+                  value={form.team_id}
+                  disabled={readOnly}
+                  placeholder={t('cannedResponses.fields.teamPlaceholder', 'Select a team')}
+                  onValueChange={(value) => patch({ team_id: value })}
+                  options={teams.map((team) => ({ value: team.team_id, label: team.team_name }))}
+                />
+              </div>
+            )}
+            {form.scope === 'board' && (
+              <div>
+                <Label htmlFor={`${ID}-board`}>{t('cannedResponses.fields.board', 'Board')}</Label>
+                <CustomSelect
+                  id={`${ID}-board`}
+                  value={form.board_id}
+                  disabled={readOnly}
+                  placeholder={t('cannedResponses.fields.boardPlaceholder', 'Select a board')}
+                  onValueChange={(value) => patch({ board_id: value })}
+                  options={boards.filter((board) => board.board_id).map((board) => ({ value: board.board_id as string, label: board.board_name ?? '' }))}
+                />
+              </div>
+            )}
+          </div>
+        </SectionCard>
+
+        <SectionCard id={`${ID}-body-card`} title={t('cannedResponses.sections.body', 'Response')}>
+          {!readOnly && (
+            <div id={`${ID}-merge-fields`} className="space-y-fact">
+              <p className="text-sm font-medium">{t('cannedResponses.mergeFields.title', 'Merge fields')}</p>
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t('cannedResponses.mergeFields.help', 'Filled in when the response is inserted into a reply. A field with no value becomes empty; an unrecognized field is left as written.')}
+              </p>
+              <div className="flex flex-wrap gap-toolbar pt-1">
+                {MERGE_FIELD_KEYS.map((key) => (
+                  <Button
+                    key={key}
+                    id={`${ID}-merge-field-${key.replace('.', '-').replace('_', '-')}`}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title={t(`cannedResponses.mergeFields.descriptions.${key.replace('.', '_')}`, key)}
+                    onClick={() => insertMergeField(key)}
+                  >
+                    {mergeFieldToken(key)}
+                  </Button>
+                ))}
+              </div>
+            </div>
           )}
-        </div>
-      </SectionCard>
-    </div>
+          <div className="min-w-0 w-full">
+            <Label htmlFor={`${ID}-body`}>{t('cannedResponses.fields.body', 'Response text')}</Label>
+            {readOnly ? (
+              isBlankDocument(form.body as Record<string, unknown>[] | null) ? (
+                <p id={`${ID}-body`} className="text-sm text-[rgb(var(--color-text-500))]">—</p>
+              ) : (
+                <RichTextViewer id={`${ID}-body`} content={form.body as PartialBlock[]} />
+              )
+            ) : (
+              <TextEditor
+                key={`${ID}-body-${editorKey}`}
+                id={`${ID}-body`}
+                editorRef={bodyEditorRef}
+                initialContent={form.body ?? undefined}
+                onContentChange={(content) => patch({ body: content })}
+                placeholder={t('cannedResponses.fields.bodyPlaceholder', 'Write the reply…')}
+              />
+            )}
+          </div>
+        </SectionCard>
+      </div>
+    </RecordPage>
   );
 }
 

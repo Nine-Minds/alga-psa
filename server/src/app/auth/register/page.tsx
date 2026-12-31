@@ -152,7 +152,7 @@ function Register() {
 
       {/* Right side with sign up form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center">
-        <div className="max-w-md w-full space-y-block px-page-edge py-20">
+        <div className="max-w-md w-full space-y-block px-page-edge py-empty">
           <div>
             <h2 className="text-3xl font-extrabold text-[rgb(var(--color-text-900))] text-center">{t('register.title', 'Sign up')}</h2>
             <p className="mt-title text-sm text-[rgb(var(--color-text-600))] text-center">{t('register.subtitle', 'Start to use Alga MSP.')}</p>

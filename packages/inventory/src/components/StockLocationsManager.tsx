@@ -534,7 +534,7 @@ export function StockLocationsManager({
         title={editing ? t('locations.editLocation', 'Edit location') : t('locations.addLocation', 'Add location')}
         id="stock-location-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="stock-location-name"
             label={t('common.name', 'Name')}
@@ -559,7 +559,7 @@ export function StockLocationsManager({
             }}
           />
           {form.location_type === 'client_site' && (
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label
                 htmlFor="stock-location-client"
                 className="block text-sm font-medium text-[rgb(var(--color-text-700))]"
@@ -606,7 +606,7 @@ export function StockLocationsManager({
             value={form.address_line2}
             onChange={(e) => setForm({ ...form, address_line2: e.target.value })}
           />
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <div className="flex-1">
               <Input
                 id="stock-location-city"
@@ -640,7 +640,7 @@ export function StockLocationsManager({
               onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
             />
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="stock-location-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -677,15 +677,15 @@ export function StockLocationsManager({
         title={stockTarget ? t('locations.stockAt', 'Stock at {{name}}', { name: stockTarget.name }) : t('locations.stockTitle', 'Stock')}
         id="location-stock-dialog"
       >
-        <div className="space-y-3 p-1" style={{ minWidth: 560 }}>
+        <div className="space-y-block" style={{ minWidth: 560 }}>
           {stockTarget && <p className="text-sm text-gray-500">{formatStockSummary(stockTarget)}</p>}
           {!stockLoading && stockRows.length > 0 && (
             <ListFilterToolbar controller={stock} />
           )}
           {stockLoading ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('common.loading', 'Loading…')}</p>
           ) : stockRows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
+            <p className="py-empty text-center text-sm text-gray-500">{t('locations.nothingOnHand', 'Nothing on hand at this location.')}</p>
           ) : (
             <DataTable id="location-stock-table" data={stock.rows} columns={stockColumns} {...stock.paging} />
           )}

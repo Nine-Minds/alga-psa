@@ -132,7 +132,7 @@ export function AssetCustodyTimelinePanel({ assetId, entriesOverride }: AssetCus
                 data-source={entry.source}
                 className="border-b border-[rgb(var(--color-border-100))] pb-2 text-xs last:border-b-0"
               >
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                   <span className="font-medium text-[rgb(var(--color-text-800))]">{title}</span>
                   <BentoChip tone={SOURCE_TONE[entry.source]}>
                     {t(`assetCustodyHistory.sources.${entry.source}`, { defaultValue: SOURCE_DEFAULTS[entry.source] })}

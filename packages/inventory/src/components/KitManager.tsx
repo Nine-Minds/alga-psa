@@ -839,7 +839,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
         onClose={closeCreateDialog}
         title={t('kits.create.title', { defaultValue: 'Create kit' })}
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="kit-create-cancel" variant="outline" onClick={closeCreateDialog}>
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -849,7 +849,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
           </div>
         )}
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           {createError && (
             <Alert variant="destructive">
               <AlertDescription>{createError}</AlertDescription>
@@ -862,7 +862,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               </AlertDescription>
             </Alert>
           )}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-field md:grid-cols-2">
             <Input
               id="kit-create-name"
               label={t('kits.create.fields.name', { defaultValue: 'Kit name' })}
@@ -885,7 +885,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
               required
             />
             <div>
-              <label className="mb-1 block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
+              <label className="mb-label block text-sm font-medium">{t('kits.fields.unit', { defaultValue: 'Unit' })}</label>
               <UnitOfMeasureInput
                 id="kit-create-unit-of-measure"
                 value={{ code: createDraft.unit_code, label: createDraft.unit_of_measure }}
@@ -923,7 +923,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 onChange={(value) => setCreateDraft((prev) => ({ ...prev, fixed_price: numberToText(value) }))}
               />
             ) : (
-              <div className="rounded-md bg-[rgb(var(--color-border-50))] p-3 text-sm text-[rgb(var(--color-text-600))]">
+              <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile text-sm text-[rgb(var(--color-text-600))]">
                 {t('kits.pricing.createSumHint', { defaultValue: 'Price will be calculated after components are added.' })}
               </div>
             )}

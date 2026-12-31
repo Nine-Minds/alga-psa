@@ -94,9 +94,9 @@ export interface QuickAddAssetPickerProps {
 /** Renders a <form> normally, or a plain <div> when embedded to avoid nested form tags. */
 function FormOrDiv({ isEmbedded, onSubmit, children }: { isEmbedded: boolean; onSubmit: (e: React.FormEvent) => void; children: React.ReactNode }) {
   if (isEmbedded) {
-    return <div className="space-y-4">{children}</div>;
+    return <div className="space-y-block">{children}</div>;
   }
-  return <form onSubmit={onSubmit} className="space-y-4" noValidate>{children}</form>;
+  return <form onSubmit={onSubmit} className="space-y-block" noValidate>{children}</form>;
 }
 
 const isReturnedActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
@@ -1572,7 +1572,7 @@ export function QuickAddTicket({
         .map((priority): SelectOption => ({
           value: priority.priority_id,
           label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <div
                 className="w-3 h-3 rounded-full border border-gray-300"
                 style={{ backgroundColor: priority.color || '#6B7280' }}
@@ -1586,7 +1586,7 @@ export function QuickAddTicket({
   );
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id={`${id}-cancel-btn`}
         type="button"
@@ -1644,16 +1644,16 @@ export function QuickAddTicket({
       >
         <DialogContent>
           {isLoading ? (
-            <div className="p-6">
+            <div>
               <Spinner size="sm" />
             </div>
           ) : (
             <>
               {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                   <AlertDescription>
                     <p className="font-medium mb-2">{t('quickAdd.requiredFieldsHeading', 'Please fill in the required fields:')}</p>
-                    <ul className="list-disc list-inside space-y-1">
+                    <ul className="list-disc list-inside space-y-fact">
                       {validationErrors.map((err, index) => (
                         <li key={index}>{err}</li>
                       ))}
@@ -1663,19 +1663,19 @@ export function QuickAddTicket({
               )}
 
               {hasAttemptedSubmit && error && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-error">
+                <Alert variant="destructive" className="mb-block" data-testid="quick-add-ticket-error">
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
               )}
 
               {duplicateLoadError && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-duplicate-error">
+                <Alert variant="destructive" className="mb-block" data-testid="quick-add-ticket-duplicate-error">
                   <AlertDescription>{duplicateLoadError}</AlertDescription>
                 </Alert>
               )}
 
               {duplicateSource && (
-                <div className="mb-4 flex pb-2">
+                <div className="mb-head flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1691,13 +1691,13 @@ export function QuickAddTicket({
               )}
 
               {templateLoadError && (
-                <Alert variant="destructive" className="mb-4" data-testid="quick-add-ticket-template-error">
+                <Alert variant="destructive" className="mb-block" data-testid="quick-add-ticket-template-error">
                   <AlertDescription>{templateLoadError}</AlertDescription>
                 </Alert>
               )}
 
               {templateSource && (
-                <div className="mb-4 flex pb-2">
+                <div className="mb-head flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1713,9 +1713,9 @@ export function QuickAddTicket({
               )}
 
               {templateSource && templateSource.warnings.length > 0 && (
-                <Alert className="mb-4" data-testid="quick-add-ticket-template-warnings">
+                <Alert className="mb-block" data-testid="quick-add-ticket-template-warnings">
                   <AlertDescription>
-                    <ul className="list-disc list-inside space-y-1">
+                    <ul className="list-disc list-inside space-y-fact">
                       {templateSource.warnings.map((warning, index) => (
                         <li key={`${index}-${warning}`}>{warning}</li>
                       ))}
@@ -1725,8 +1725,8 @@ export function QuickAddTicket({
               )}
 
               {!duplicateSource && availableTemplateOptions.length > 0 && (
-                <div className="mb-4">
-                  <label htmlFor={`${id}-template-select`} className="block text-sm font-medium text-gray-700 mb-1">
+                <div className="mb-field">
+                  <label htmlFor={`${id}-template-select`} className="block text-sm font-medium text-gray-700 mb-label">
                     {t('quickAdd.templateLabel', 'Template')}
                   </label>
                   <CustomSelect
@@ -1740,7 +1740,7 @@ export function QuickAddTicket({
                     ]}
                   />
                   {templateSource && titleHasTokens(templateSource.title) && (
-                    <p className="mt-1 text-xs text-gray-500" data-testid="quick-add-ticket-template-token-hint">
+                    <p className="mt-help text-xs text-gray-500" data-testid="quick-add-ticket-template-token-hint">
                       {t('quickAdd.templateTokenHint', 'The title fills in the client, contact and due date you pick, until you edit it.')}
                     </p>
                   )}
@@ -1748,7 +1748,7 @@ export function QuickAddTicket({
               )}
 
               {effectiveAssetId && (
-                <div className="mb-4 flex pb-2">
+                <div className="mb-head flex">
                   <Badge
                     variant="secondary"
                     className="inline-flex items-center gap-1.5 rounded-full"
@@ -1876,9 +1876,9 @@ export function QuickAddTicket({
                     />
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-field">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.assignedTo', 'Assigned to')}</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.assignedTo', 'Assigned to')}</label>
                       <UserAndTeamPicker
                         value={assignedTo}
                         onValueChange={(value) => {
@@ -1938,7 +1938,7 @@ export function QuickAddTicket({
                       })()}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.additionalAgents', 'Additional agents')}</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.additionalAgents', 'Additional agents')}</label>
                       <MultiUserAndTeamPicker
                         id={`${id}-additional-agents`}
                         values={tempAdditionalAgents.map(a => a.user_id)}
@@ -2047,7 +2047,7 @@ export function QuickAddTicket({
                       {boardConfig.priority_type === 'itil' && (
                         <>
                           <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('itil.impact', 'Impact')} *</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-label">{t('itil.impact', 'Impact')} *</label>
                             <CustomSelect
                               options={itilImpactOptions}
                               value={itilImpact?.toString() || null}
@@ -2061,7 +2061,7 @@ export function QuickAddTicket({
                           </div>
 
                           <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('itil.urgency', 'Urgency')} *</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-label">{t('itil.urgency', 'Urgency')} *</label>
                             <CustomSelect
                               options={itilUrgencyOptions}
                               value={itilUrgency?.toString() || null}
@@ -2076,7 +2076,7 @@ export function QuickAddTicket({
 
                           {/* Read-only Priority field showing calculated value */}
                           <div>
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-toolbar mb-1">
                               <label className="block text-sm font-medium text-gray-700">{t('quickAdd.priorityCalculated', 'Priority (calculated)')}</label>
                               <button
                                 type="button"
@@ -2091,7 +2091,7 @@ export function QuickAddTicket({
                               hasAttemptedSubmit && (!itilImpact || !itilUrgency) ? 'border-red-500' : 'border-gray-300'
                             }`}>
                               {calculatedItilPriority ? (
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-toolbar">
                                   <div
                                     className="w-3 h-3 rounded-full border border-gray-300"
                                     style={{ backgroundColor:
@@ -2111,7 +2111,7 @@ export function QuickAddTicket({
                                 </div>
                               ) : priorityId ? (
                                 /* A prefill can carry an ITIL priority with no assessment (D5). */
-                                <div className="flex items-center gap-2" id="quick-add-itil-not-assessed">
+                                <div className="flex items-center gap-toolbar" id="quick-add-itil-not-assessed">
                                   <div
                                     className="w-3 h-3 rounded-full border border-border"
                                     style={{ backgroundColor: priorities.find((priority) => priority.priority_id === priorityId)?.color || '#6B7280' }}
@@ -2129,8 +2129,8 @@ export function QuickAddTicket({
 
                             {/* ITIL Priority Matrix - Show when help icon is clicked */}
                             {showPriorityMatrix && (
-                              <div className="mt-3 p-4 bg-gray-500/10 border rounded-lg">
-                                <h4 className="text-sm font-medium mb-3">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
+                              <div className="mt-block p-tile bg-gray-500/10 border rounded-lg">
+                                <h4 className="text-sm font-medium mb-head">{t('itil.matrixTitle', 'ITIL priority matrix (impact × urgency)')}</h4>
                                 <div className="overflow-x-auto">
                                   <table className="min-w-full text-xs">
                                     <thead>
@@ -2203,7 +2203,7 @@ export function QuickAddTicket({
 
                   {/* Due Date */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('quickAdd.dueDate', 'Due date')}</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.dueDate', 'Due date')}</label>
                     <div className="w-72">
                       <DateTimePicker
                         id={`${id}-due-date`}
@@ -2291,7 +2291,7 @@ export function QuickAddTicket({
                     </p>
                   )}
 
-                  <div className="space-y-4" data-testid="quick-add-ticket-extras">
+                  <div className="space-y-field" data-testid="quick-add-ticket-extras">
                     {!isAlgaDeskMode && (
                       <div id={`${id}-assets-section`} className="space-y-2" data-testid="quick-add-ticket-assets">
                         <div className="text-sm font-medium text-gray-700">{t('quickAdd.assets.heading', 'Assets')}</div>
@@ -2314,7 +2314,7 @@ export function QuickAddTicket({
                       </div>
                     )}
 
-                    <div id={`${id}-attachments-section`} className="space-y-2" data-testid="quick-add-ticket-attachments">
+                    <div id={`${id}-attachments-section`} className="space-y-field" data-testid="quick-add-ticket-attachments">
                       <div className="text-sm font-medium text-gray-700">{t('quickAdd.attachments.heading', 'Attachments')}</div>
                       <input
                         ref={attachmentInputRef}
@@ -2338,9 +2338,9 @@ export function QuickAddTicket({
                         label={t('quickAdd.attachments.add', 'Add files')}
                       />
                       {attachments.length > 0 && (
-                        <ul className="space-y-1" id={`${id}-attachments-list`}>
+                        <ul className="space-y-fact" id={`${id}-attachments-list`}>
                           {attachments.map((file, index) => (
-                            <li key={`${index}-${file.name}-${file.size}`} className="flex items-center gap-2 text-sm text-gray-700">
+                            <li key={`${index}-${file.name}-${file.size}`} className="flex items-center gap-toolbar text-sm text-gray-700">
                               <span className="truncate">{file.name}</span>
                               <Button
                                 id={`${id}-attachment-remove-${index}`}

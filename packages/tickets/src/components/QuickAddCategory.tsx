@@ -202,7 +202,7 @@ export default function QuickAddCategory({
   const shouldShowBoardSelector = !preselectedBoardId && !formData.parent_category;
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="quick-add-category-cancel" type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>
         {t('actions.cancel', 'Cancel')}
       </Button>
@@ -217,7 +217,7 @@ export default function QuickAddCategory({
   return (
     <Dialog isOpen={isOpen} onClose={handleClose} title={t('settings.categories.addCategory', 'Add category')} footer={footer}>
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -266,7 +266,7 @@ export default function QuickAddCategory({
                   : t('settings.categories.selectBoard', 'Select a board')}
                 className="w-full"
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('settings.categories.boardRequiredHelp', 'Required for top-level categories')}
               </p>
             </div>
@@ -291,7 +291,7 @@ export default function QuickAddCategory({
               placeholder={t('settings.categories.selectParentCategory', 'Select parent category')}
               className="w-full"
             />
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-help">
               {resolvedBoardId
                 ? t(
                     'settings.categories.parentHelpWithBoard',

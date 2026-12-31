@@ -40,7 +40,7 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
   return <>
     <Dialog id="label-first-asset-intake-dialog" isOpen={isOpen} onClose={close} title={t('labelFirstIntake.start', { defaultValue: 'Label-first intake' })}>
       <DialogContent>
-        <div className="mb-4 flex gap-2" role="group">
+        <div className="mb-head flex gap-toolbar" role="group">
           <Button id="label-first-intake-mode-print" variant={mode === 'print' ? 'default' : 'outline'} aria-pressed={mode === 'print'} onClick={() => setMode('print')}>
             {t('labelFirstIntake.modePrint', { defaultValue: 'Print new labels' })}
           </Button>
@@ -48,15 +48,15 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
             {t('labelFirstIntake.modeResume', { defaultValue: 'Resume from label' })}
           </Button>
         </div>
-        {mode === 'resume' ? <AssetTagScanLookup onOpened={close} /> : <div className="space-y-4">
+        {mode === 'resume' ? <AssetTagScanLookup onOpened={close} /> : <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('labelFirstIntake.help', { defaultValue: 'Create a minimal durable asset record, then print two copies of its tag. Scan either copy later to finish this same record.' })}</p>
           {error && <p role="alert" className="text-sm text-[rgb(var(--badge-danger-text))]">{error}</p>}
           <div>
-            <label className="mb-1 block text-sm font-medium">{t('labelFirstIntake.client', { defaultValue: 'Client' })}</label>
+            <label className="mb-label block text-sm font-medium">{t('labelFirstIntake.client', { defaultValue: 'Client' })}</label>
             <ClientPicker id="label-first-intake-client" selectedClientId={clientId} onSelect={setClientId} filterState="active" onFilterStateChange={() => undefined} clientTypeFilter="all" onClientTypeFilterChange={() => undefined} />
           </div>
           <Input id="label-first-intake-name" label={t('labelFirstIntake.name', { defaultValue: 'Short description (optional)' })} value={name} onChange={(event) => setName(event.target.value)} />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="label-first-intake-cancel" variant="outline" onClick={close}>{t('common.actions.cancel', { defaultValue: 'Cancel' })}</Button>
             <Button id="label-first-intake-create-print" onClick={() => void createAndPrint()} disabled={saving || !clientId}>
               {saving ? t('labelFirstIntake.creating', { defaultValue: 'Creating…' }) : t('labelFirstIntake.createPrint', { defaultValue: 'Create and print pair' })}

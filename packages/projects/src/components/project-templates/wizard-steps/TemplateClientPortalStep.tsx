@@ -19,15 +19,15 @@ export function TemplateClientPortalStep({
 }: TemplateClientPortalStepProps) {
   const { t } = useTranslation(['features/projects']);
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-2 mb-4">
+    <div className="space-y-field">
+      <div className="flex items-center gap-toolbar mb-head">
         <Eye className="w-5 h-5 text-[rgb(var(--color-primary-600))]" />
         <h3 className="text-lg font-medium">
           {t('templates.wizard.clientPortal.title', 'Client portal visibility')}
         </h3>
       </div>
 
-      <p className="text-sm text-gray-600 mb-4">
+      <p className="text-sm text-gray-600 mb-block">
         {t('templates.wizard.clientPortal.description', 'Configure what information clients can see when viewing projects created from this template in the client portal.')}
       </p>
 

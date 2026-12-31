@@ -227,7 +227,7 @@ export function VendorsManager({
         title={editing ? t('vendors.editVendor', 'Edit vendor') : t('vendors.addVendor', 'Add vendor')}
         id="vendor-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="vendor-name"
             label={t('vendors.fields.name', 'Vendor name')}

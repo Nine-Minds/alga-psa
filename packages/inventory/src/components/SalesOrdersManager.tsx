@@ -799,10 +799,10 @@ export function SalesOrdersManager({
         title={t('salesOrders.addSalesOrder', 'Add sales order')}
         id="sales-order-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           {/* Order details — who it's for (currency follows from that) and their reference. */}
-          <div className="grid grid-cols-2 gap-3 items-start">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-field items-start">
+            <div className="space-y-label">
               <label className="block text-sm font-medium">{t('salesOrders.columns.client', 'Client')}</label>
               <ClientPicker
                 id="sales-order-client"
@@ -815,7 +815,7 @@ export function SalesOrdersManager({
                 onAddNew={() => setIsQuickAddClientOpen(true)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-label">
               <label className="block text-sm font-medium">{t('salesOrders.columns.currency', 'Currency')}</label>
               {/* Read-only: currency is a property of who you bill, derived on client select. */}
               <div
@@ -827,7 +827,7 @@ export function SalesOrdersManager({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <Input
               id="sales-order-client-po"
               label={t('salesOrders.fields.clientPoNumber', 'Client PO number')}
@@ -835,7 +835,7 @@ export function SalesOrdersManager({
               onChange={(e) => setForm({ ...form, client_po_number: e.target.value })}
             />
             <div>
-              <Label className="block mb-1" htmlFor="sales-order-expected-ship-date">
+              <Label className="block mb-label" htmlFor="sales-order-expected-ship-date">
                 {t('salesOrders.fields.expectedShipDate', 'Expected ship date')}
               </Label>
               <DatePicker
@@ -857,7 +857,7 @@ export function SalesOrdersManager({
               <CreateButton id="sales-order-add-line" variant="outline" size="sm" onClick={addLine} label={t('salesOrders.actions.addLine', 'Add line')} />
             </div>
             {/* Column headers once, so each row carries inputs only. */}
-            <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
+            <div className="flex gap-toolbar items-center text-xs font-medium text-gray-600">
               <div className="flex-1">{t('salesOrders.fields.service', 'Service')}</div>
               <div className="w-32">{t('salesOrders.fields.fulfillment', 'Fulfillment')}</div>
               <div className="w-20 text-right">{t('salesOrders.fields.qty', 'Qty')}</div>
@@ -872,7 +872,7 @@ export function SalesOrdersManager({
                 const missingService = !line.service_id && Number(line.quantity_ordered) > 0;
                 const badQty = Boolean(line.service_id) && !(Number(line.quantity_ordered) > 0);
                 return (
-                  <div key={idx} className="flex gap-2 items-start" id={`sales-order-line-${idx}`}>
+                  <div key={idx} className="flex gap-toolbar items-start" id={`sales-order-line-${idx}`}>
                     <div className="flex-1">
                       <SearchableSelect
                         id={`sales-order-line-service-${idx}`}
@@ -886,7 +886,7 @@ export function SalesOrdersManager({
                         maxListHeight="250px"
                       />
                       {missingService && (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
+                        <p className="mt-help text-xs text-[rgb(var(--color-accent-500))]">
                           {t('salesOrders.pickServiceForLine', 'Pick a service for this line.')}
                         </p>
                       )}
@@ -911,7 +911,7 @@ export function SalesOrdersManager({
                         onChange={(value) => setLine(idx, { quantity_ordered: numberToText(value) })}
                       />
                       {badQty && (
-                        <p className="mt-1 text-xs text-[rgb(var(--color-accent-500))]">
+                        <p className="mt-help text-xs text-[rgb(var(--color-accent-500))]">
                           {t('salesOrders.qtyPositive', 'Must be > 0.')}
                         </p>
                       )}
@@ -929,7 +929,7 @@ export function SalesOrdersManager({
                         })}
                       />
                       {line.is_kit && (
-                        <div className="mt-1 flex items-start justify-between gap-2 text-xs">
+                        <div className="mt-1 flex items-start justify-between gap-toolbar text-xs">
                           <span className={line.price_overridden ? 'text-[rgb(var(--color-accent-600))]' : 'text-[rgb(var(--color-text-500))]'}>
                             {line.kit_currency && line.kit_currency.toUpperCase() !== currency.toUpperCase() && !line.price_overridden
                               ? t('salesOrders.kitPrice.currencyMismatch', 'Kit price is configured in {{kitCurrency}}. Enter a {{orderCurrency}} price for this sales order.', {
@@ -986,12 +986,12 @@ export function SalesOrdersManager({
           </div>
 
           {/* Billing & allocation — kept visible; helper text spells out the consequence. */}
-          <div className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+          <div className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
             <label className="block text-sm font-medium">
               {t('salesOrders.billingAllocation', 'Billing & allocation')}
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-field">
+              <div className="space-y-fact">
                 <CustomSelect
                   id="sales-order-invoice-mode"
                   label={t('salesOrders.fields.invoiceMode', 'When to invoice')}
@@ -1008,7 +1008,7 @@ export function SalesOrdersManager({
                   )}
                 </p>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <CustomSelect
                   id="sales-order-allocation-mode"
                   label={t('salesOrders.fields.allocationMode', 'How to allocate stock')}
@@ -1036,7 +1036,7 @@ export function SalesOrdersManager({
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
           />
 
-          <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-200))] pt-3">
+          <div className="flex items-center justify-between border-t border-[rgb(var(--color-border-200))] pt-field">
             <span className="text-sm text-gray-600">{t('salesOrders.total', 'Total')}</span>
             <span id="sales-order-total" className="text-base font-semibold tabular-nums">
               {money(totalMinor, currency)}

@@ -55,7 +55,7 @@ export function ListColumnChooser({ id, namespace, catalog, columns, onChange }:
             const label = translateColumn(column.labelKey, { defaultValue: column.label });
             const shown = columnVisibility[key];
             return (
-              <li key={key} className="flex min-h-8 items-center justify-between gap-2">
+              <li key={key} className="flex min-h-8 items-center justify-between gap-field">
                 <Checkbox
                   id={controlId}
                   label={label}
@@ -73,7 +73,7 @@ export function ListColumnChooser({ id, namespace, catalog, columns, onChange }:
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-control w-control"
                       disabled={index === 0}
                       aria-label={t('listViews.columnChooser.moveUp', { column: label, defaultValue: 'Move {{column}} up' })}
                       onClick={() => move(index, -1)}
@@ -85,7 +85,7 @@ export function ListColumnChooser({ id, namespace, catalog, columns, onChange }:
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-control w-control"
                       disabled={index === visible.length - 1}
                       aria-label={t('listViews.columnChooser.moveDown', { column: label, defaultValue: 'Move {{column}} down' })}
                       onClick={() => move(index, 1)}

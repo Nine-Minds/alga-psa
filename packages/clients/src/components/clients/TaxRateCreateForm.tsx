@@ -167,12 +167,12 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
     };
 
     return (
-        <form onSubmit={handleSubmit} className="px-4 space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-                <Alert variant="destructive" className="mb-4">
+                <Alert variant="destructive" className="mb-block">
                     <AlertDescription>
                         <p className="font-medium mb-2">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
-                        <ul className="list-disc list-inside space-y-1">
+                        <ul className="list-disc list-inside space-y-fact">
                             {validationErrors.map((err, index) => (
                                 <li key={index}>{err}</li>
                             ))}
@@ -250,7 +250,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 />
             </div>
             {/* Footer using standard div */}
-            <div className="flex justify-end gap-2 pt-4">
+            <div className="flex justify-end gap-toolbar pt-block">
                 {/* Cancel delegates closing to the parent, which owns the Drawer open state */}
                 <Button id="cancel-create-tax-rate-button" type="button" variant="ghost" onClick={() => {
                     setHasAttemptedSubmit(false);

@@ -439,7 +439,7 @@ export function VendorBillsManager({
 
       {/* ---- Create dialog ---- */}
       <Dialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('vendorBills.dialog.createTitle', 'Add vendor bill')} id="vendor-bill-create-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <Input
             id="vendor-bill-number"
             label={t('vendorBills.fields.billNumber', "Vendor's bill number")}
@@ -468,7 +468,7 @@ export function VendorBillsManager({
           <p className="text-xs text-gray-500">
             {t('vendorBills.createHint', "The due date defaults from the vendor's payment terms. Bills prefilled from a PO copy the received quantities and costs.")}
           </p>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="vendor-bill-create-cancel" variant="outline" onClick={() => setCreateOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -488,8 +488,8 @@ export function VendorBillsManager({
         className="max-w-2xl"
       >
         {detail && (
-          <div className="space-y-3 p-1">
-            <div className="flex items-center gap-3 text-sm text-gray-600">
+          <div className="space-y-block">
+            <div className="flex items-center gap-toolbar text-sm text-gray-600">
               <Badge variant={(STATUS_BADGES[detail.status] ?? { variant: 'secondary' }).variant as BadgeVariant} size="sm">
                 {(STATUS_BADGES[detail.status] ?? { label: detail.status }).label}
               </Badge>

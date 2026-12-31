@@ -49,6 +49,7 @@ import {
 import { isMicrosoftConsumerEnterpriseEdition } from '../../lib/microsoftConsumerVisibility';
 import { getMicrosoftConsumerSetupStatus } from '@alga-psa/integrations/actions';
 import type { MicrosoftEmailSetupReadiness } from '../../actions/integrations/providerReadiness';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 const IMAP_RESYNC_FAST_POLL_INTERVAL_MS = 5_000;
 const IMAP_RESYNC_FAST_POLL_DURATION_MS = 120_000;
@@ -440,16 +441,16 @@ function EmailProviderConfigurationContent({
   const openEditDrawer = (provider: PublicEmailProvider) => {
     openDrawer(
       (
-        <div className="space-y-4">
-          <div>
-            <h2 className="text-xl font-semibold">{t('configuration.editDrawer.title', {
+        <div className="space-y-block">
+          <DrawerHeader
+            title={t('configuration.editDrawer.title', {
               defaultValue: 'Edit email provider',
-            })}</h2>
-            <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
-              defaultValue: 'Update configuration for {{providerName}}',
-              providerName: provider.providerName,
-            })}</p>
-          </div>
+            })}
+          />
+          <p className="text-sm text-muted-foreground">{t('configuration.editDrawer.description', {
+            defaultValue: 'Update configuration for {{providerName}}',
+            providerName: provider.providerName,
+          })}</p>
           {provider.providerType === 'microsoft' && (
             <MicrosoftProviderForm
               tenant={tenant}

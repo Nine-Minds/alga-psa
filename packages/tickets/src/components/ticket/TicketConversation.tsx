@@ -869,8 +869,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
     const commentsToRender = reverseOrder ? [...externalComments].reverse() : externalComments;
     return (
-      <div className="mt-4" id={`${compId}-external-comments`}>
-        <div className="text-xs text-gray-500 mb-2">
+      <div className="mt-block" id={`${compId}-external-comments`}>
+        <div className="text-xs text-gray-500 mb-head">
           {t('conversation.inboundChildReplies')}
         </div>
         {commentsToRender.map((conversation) => {
@@ -938,7 +938,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       label: `${t('conversation.internal', 'Internal')} (${threadTabState.counts.internal})`,
       content: (
         <ReflectionContainer id={`${id}-internal-comments`} label={t('conversation.internalComments', 'Internal comments')}>
-          <h3 className="text-lg font-medium mb-4">{t('conversation.internalComments', 'Internal comments')}</h3>
+          <h3 className="text-lg font-medium mb-head">{t('conversation.internalComments', 'Internal comments')}</h3>
           {renderComments(threadTabState.internalTabComments)}
         </ReflectionContainer>
       )
@@ -948,7 +948,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       label: `${t('conversation.resolution', 'Resolution')} (${threadTabState.counts.resolution})`,
       content: (
         <ReflectionContainer id={`${id}-resolution-comments`} label={t('conversation.resolutionComments', 'Resolution comments')}>
-          <h3 className="text-lg font-medium mb-4">{t('conversation.resolutionComments', 'Resolution comments')}</h3>
+          <h3 className="text-lg font-medium mb-head">{t('conversation.resolutionComments', 'Resolution comments')}</h3>
           {renderComments(threadTabState.resolutionTabComments)}
         </ReflectionContainer>
       )
@@ -1001,7 +1001,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       </div>
       <div className='flex-grow min-w-0 max-w-full'>
         {/* Toggle switches above the editor */}
-        <div className="flex flex-wrap items-center gap-4 mb-2 ml-2">
+        <div className="flex flex-wrap items-center gap-field mb-field ml-2">
           {useAudienceComposer && (
             <CommentAudienceSelect
               id={`${compId}-audience-select`}
@@ -1012,7 +1012,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             />
           )}
           {!hideInternalTab && !useAudienceComposer && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Switch
                 id={`${compId}-internal-toggle`}
                 checked={isInternalToggle}
@@ -1024,7 +1024,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             </div>
           )}
           {!hideInternalTab && !isInternalToggle && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Switch
                 id={`${compId}-schedule-toggle`}
                 checked={isScheduleToggle}
@@ -1036,7 +1036,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             </div>
           )}
           {!hideInternalTab && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Switch
                 id={`${compId}-resolution-toggle`}
                 checked={isResolutionToggle}
@@ -1050,8 +1050,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
           {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
           {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (
-            <div className="flex flex-wrap items-start gap-3">
-              <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
+            <div className="flex flex-wrap items-start gap-field">
+              <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-toolbar">
                 <Label htmlFor={`${compId}-status-after-posting-select`}>
                   {t('tickets.conversation.statusAfterPosting', 'Status after posting')}
                 </Label>
@@ -1084,7 +1084,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           {(timeLog.isActive || !dataSource.capabilities.commentStatusChange) && timeLogControl}
         </div>
         {!hideInternalTab && !isInternalToggle && isScheduleToggle && (
-          <div className="mb-3 ml-2 flex flex-wrap items-center gap-2">
+          <div className="mb-field ml-2 flex flex-wrap items-center gap-toolbar">
             <DateTimePicker
               id={`${compId}-scheduled-publish-at`}
               label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
@@ -1145,7 +1145,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
             autoFocus
           />
         </Suspense>
-        <div className="flex justify-end space-x-2 mt-1">
+        <div className="flex justify-end space-x-toolbar mt-1">
           {isScheduleToggle ? (
             <Button
               id={`${compId}-add-comment-btn`}
@@ -1178,8 +1178,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
 
   return (
     <div {...withDataAutomationId({ id })} ref={conversationRef} className={`${styles['card']}`}>
-      <div className="p-6">
-        <div ref={headerAnchorRef} className="flex justify-between items-center mb-4">
+      <div className="p-card">
+        <div ref={headerAnchorRef} className="flex justify-between items-center mb-head">
           <h2 className="text-xl font-bold">{t('conversation.comments', 'Comments')}</h2>
           {!showEditor && !readOnly && (
             <CreateButton

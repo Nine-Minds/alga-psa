@@ -1096,7 +1096,7 @@ export function BentoTimelineTile({
         ) : undefined}
         autoFocus
       />
-      <div className="flex items-center gap-2 mt-2">
+      <div className="flex items-center gap-toolbar mt-2">
         {configuredAudiences != null ? (
           <CommentAudienceSelect
             id={`${id}-composer-audience`}
@@ -1134,7 +1134,7 @@ export function BentoTimelineTile({
           ))}
         </div>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id={`${id}-composer-resolution-toggle`}
             checked={isResolutionToggle}
@@ -1147,7 +1147,7 @@ export function BentoTimelineTile({
           </Label>
         </div>
         {isClientComposer ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id={`${id}-composer-schedule-toggle`}
               checked={isScheduleToggle}
@@ -1191,7 +1191,7 @@ export function BentoTimelineTile({
         </Button>
       </div>
       {isClientComposer && isScheduleToggle ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
+        <div className="mt-field flex flex-wrap items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] pt-block">
           <DateTimePicker
             id={`${id}-composer-scheduled-publish-at`}
             label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
@@ -1216,9 +1216,9 @@ export function BentoTimelineTile({
       {dataSource.capabilities.commentStatusChange ? (
       <div
         id={`${id}-composer-status-after-posting-options`}
-        className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
+        className="mt-field flex flex-wrap items-start gap-field border-t border-[rgb(var(--color-border-100))] pt-block"
       >
-        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
+        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-toolbar">
           <Label htmlFor={`${id}-composer-status-after-posting-select`}>
             {t('bento.timeline.statusAfterPosting', 'Status after posting')}
           </Label>
@@ -1248,7 +1248,7 @@ export function BentoTimelineTile({
         ) : null}
       </div>
       ) : null}
-      {timeLog.isActive ? <div className="mt-3">{timeLogControl}</div> : null}
+      {timeLog.isActive ? <div className="mt-block">{timeLogControl}</div> : null}
     </div>
   );
 
@@ -1310,7 +1310,7 @@ export function BentoTimelineTile({
           id={`${id}-add-comment-btn`}
           type="button"
           onClick={() => openComposer('top')}
-          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
+          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
         >
           <MessageSquarePlus className="h-4 w-4 flex-shrink-0" />
           {contactFirstName
@@ -1367,14 +1367,14 @@ export function BentoTimelineTile({
             return (
               <li key={node.key}>
                 {showBreak ? (
-                  <div className="relative flex items-center gap-2 pl-9 pt-3 pb-1 first:pt-0">
+                  <div className="relative flex items-center gap-toolbar pl-9 pt-block pb-1 first:pt-0">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] bg-[rgb(var(--color-border-100))] rounded-full px-2.5 py-0.5">
                       {day}
                     </span>
                     <div className="flex-1 h-px bg-[rgb(var(--color-border-100))]" />
                   </div>
                 ) : null}
-                <div className="flex gap-3">
+                <div className="flex gap-toolbar">
                   <div className="flex-shrink-0 w-6 flex justify-center pt-1">
                     {/* Replies carry their author's avatar; the spine pin marks only
                         avatar-less entries (time, system, alerts). */}
@@ -1507,7 +1507,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
     // Worked duration is elapsed time; billability is the separate billing value.
     const isBillable = timeEntry.billable_duration > 0;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {timeEntry.user_display_name || t('bento.timeline.someone', 'Someone')}
@@ -1535,7 +1535,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
   if (node.lane === 'alert' && node.entry?.alert) {
     const alert = node.entry.alert;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {alert.device_name || t('bento.timeline.monitoringActor', 'Monitoring')}
@@ -1554,7 +1554,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
 
   // System lane (activity rows).
   return (
-    <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
+    <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1.5">
       <p className="text-xs text-[rgb(var(--color-text-500))] min-w-0 truncate">
         {node.entry ? describeSystemEntry(node.entry, t) : t('bento.timeline.ticketUpdated', 'Ticket updated')}
       </p>

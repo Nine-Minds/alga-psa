@@ -404,7 +404,7 @@ export function EmailProviderCard({
           role="alert"
         >
           <AlertDescription>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <strong id={`provider-auth-failure-title-${provider.id}`}>
                   {t('providerCard.authFailure.title')}
@@ -443,7 +443,7 @@ export function EmailProviderCard({
           role="alert"
         >
           <AlertDescription>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-toolbar sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <strong>
                   {gmailWatchLapsed

@@ -22,6 +22,7 @@ import {
   formatCheckoutInstant,
   formatExpectedCheckinDate,
 } from '../checkouts/checkoutUiUtils';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 export interface HolderEquipmentSheetProps {
   equipment: HolderEquipmentResult;
@@ -250,34 +251,28 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
   ], [t]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl min-w-0 p-6 space-y-6">
-      <div
-        data-print-hide
-        className="flex flex-wrap items-center justify-between gap-3 border-b border-[rgb(var(--color-border-200))] pb-4"
-      >
-        <div className="flex items-center gap-3">
-          {backHref && (
-            <BackNav id="equipment-sheet-back-link" href={backHref} backTo="previous" />
+    <RecordPage>
+      <div data-print-hide>
+        <RecordHeading
+          back={backHref ? <BackNav id="equipment-sheet-back-link" href={backHref} backTo="previous" /> : undefined}
+          title={holder.holder_name}
+          subtitle={t('holderEquipment.sheet.previewCaption', {
+            defaultValue: 'Printable equipment-held summary',
+          })}
+          actions={(
+            <PrintButton
+              id="print-equipment-sheet-button"
+              variant="default"
+              label={t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
+            />
           )}
-          <span className="text-sm text-[rgb(var(--color-text-500))]">
-            {t('holderEquipment.sheet.previewCaption', {
-              defaultValue: 'Printable equipment-held summary',
-            })}
-          </span>
-        </div>
-
-        <PrintButton
-          id="print-equipment-sheet-button"
-          variant="default"
-          size="sm"
-          label={t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
         />
       </div>
 
       <div
         id="holder-equipment-sheet-region"
         data-print-region
-        className="min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-6 space-y-6 text-[rgb(var(--color-text-800))] [&_header]:!bg-transparent dark:[&_header]:!bg-transparent [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-[rgb(var(--color-text-900))] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[rgb(var(--color-text-900))] [&_.app-print-table-section]:overflow-x-auto print:[&_.app-print-table-section]:overflow-visible [&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-500))] dark:[&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-400))] [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-[rgb(var(--color-border-200))] [&_th]:py-2 [&_th]:px-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-[rgb(var(--color-text-500))] [&_td]:border-b [&_td]:border-[rgb(var(--color-border-100))] [&_td]:py-2 [&_td]:px-2 [&_td]:text-sm [&_td]:align-top [&_.app-print-detail-header]:border-b [&_.app-print-detail-header]:border-[rgb(var(--color-border-200))] [&_.app-print-detail-header]:pb-4 [&_.app-print-detail-fields]:mt-3 [&_.app-print-detail-fields]:grid [&_.app-print-detail-fields]:grid-cols-1 [&_.app-print-detail-fields]:sm:grid-cols-2 [&_.app-print-detail-fields]:gap-x-6 [&_.app-print-detail-fields]:gap-y-2 [&_.app-print-detail-field_dt]:text-xs [&_.app-print-detail-field_dt]:font-semibold [&_.app-print-detail-field_dt]:uppercase [&_.app-print-detail-field_dt]:text-[rgb(var(--color-text-500))] [&_.app-print-detail-field_dd]:text-sm [&_.app-print-detail-field_dd]:text-[rgb(var(--color-text-800))] [&_.app-print-table-header]:mb-2 [&_.app-print-table-empty]:py-3 [&_.app-print-table-empty]:italic [&_.app-print-table-empty]:text-[rgb(var(--color-text-400))]"
+        className="w-full max-w-5xl min-w-0 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card space-y-block text-[rgb(var(--color-text-800))] [&_header]:!bg-transparent dark:[&_header]:!bg-transparent [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-[rgb(var(--color-text-900))] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-[rgb(var(--color-text-900))] [&_.app-print-table-section]:overflow-x-auto print:[&_.app-print-table-section]:overflow-visible [&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-500))] dark:[&_.app-print-summary_td_div:first-child]:!text-[rgb(var(--color-text-400))] [&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:border-[rgb(var(--color-border-200))] [&_th]:py-2 [&_th]:px-2 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wider [&_th]:text-[rgb(var(--color-text-500))] [&_td]:border-b [&_td]:border-[rgb(var(--color-border-100))] [&_td]:py-2 [&_td]:px-2 [&_td]:text-sm [&_td]:align-top [&_.app-print-detail-header]:border-b [&_.app-print-detail-header]:border-[rgb(var(--color-border-200))] [&_.app-print-detail-header]:pb-block [&_.app-print-detail-fields]:mt-block [&_.app-print-detail-fields]:grid [&_.app-print-detail-fields]:grid-cols-1 [&_.app-print-detail-fields]:sm:grid-cols-2 [&_.app-print-detail-fields]:gap-x-block [&_.app-print-detail-fields]:gap-y-2 [&_.app-print-detail-field_dt]:text-xs [&_.app-print-detail-field_dt]:font-semibold [&_.app-print-detail-field_dt]:uppercase [&_.app-print-detail-field_dt]:text-[rgb(var(--color-text-500))] [&_.app-print-detail-field_dd]:text-sm [&_.app-print-detail-field_dd]:text-[rgb(var(--color-text-800))] [&_.app-print-table-header]:mb-2 [&_.app-print-table-empty]:py-tile-y [&_.app-print-table-empty]:italic [&_.app-print-table-empty]:text-[rgb(var(--color-text-400))]"
       >
         <PrintableDetailHeader
           title={t('holderEquipment.sheet.title', {
@@ -332,7 +327,7 @@ export function HolderEquipmentSheet({ equipment, backHref }: HolderEquipmentShe
           })}
         />
       </div>
-    </div>
+    </RecordPage>
   );
 }
 

@@ -51,12 +51,12 @@ function DeadlineFilter({ id, name, value, onChange }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button id={id} variant="outline" className="w-full justify-start gap-2 px-3" title={text ? `${name}: ${text}` : undefined}>
+        <Button id={id} variant="outline" className="w-full justify-start gap-toolbar px-3" title={text ? `${name}: ${text}` : undefined}>
           <CalendarIcon className="h-4 w-4 shrink-0" />
           <span className="min-w-0 truncate">{text || name}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto space-y-4" aria-label={name}>
+      <PopoverContent align="start" className="w-auto space-y-field" aria-label={name}>
         <CustomSelect
           id={`${id}-type`}
           label={t('filters.deadline.filterTypeLabel', 'Filter type')}

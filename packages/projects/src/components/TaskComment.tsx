@@ -235,7 +235,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
         <div className="flex-grow">
           <div className="flex justify-between items-start">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <p
                   {...withDataAutomationId({ id: `${commentId}-author-name` })}
                   className="font-semibold text-gray-800 dark:text-[rgb(var(--color-text-900))]"
@@ -270,7 +270,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
               </div>
             </div>
             {((onReply && comment.canReply !== false && !comment.deletedAt) || (canEdit && !isEditing)) && (
-              <div className="c-actions space-x-2">
+              <div className="c-actions space-x-toolbar">
                 {onReply && comment.canReply !== false && !comment.deletedAt && (
                   <Button
                     id={`reply-comment-${comment.taskCommentId}-button`}
@@ -310,7 +310,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
           {comment.deletedAt ? (
             <div
               {...withDataAutomationId({ id: `${commentId}-content` })}
-              className="mt-1 text-sm text-gray-500 opacity-70"
+              className="mt-help text-sm text-gray-500 opacity-70"
             >
               {taskT('comments.deletedPlaceholder', '[deleted]')}
             </div>
@@ -324,7 +324,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
                 searchMentions={searchUsersForMentions}
                 uploadFile={uploadSession.uploadFile}
               />
-              <div className="flex justify-end space-x-2 mt-1">
+              <div className="flex justify-end space-x-toolbar mt-1">
                 <Button
                   id={`${commentId}-cancel-btn`}
                   variant="outline"

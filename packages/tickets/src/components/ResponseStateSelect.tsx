@@ -88,7 +88,7 @@ export function ResponseStateDisplay({
   if (!editable) {
     return (
       <div className={className}>
-        {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response state')}</h5>}
+        {showLabel && <h5 className="font-bold mb-head">{t('responseState.label', 'Response state')}</h5>}
         {value ? (
           <ResponseStateBadge responseState={value} size="md" />
         ) : (
@@ -100,7 +100,7 @@ export function ResponseStateDisplay({
 
   return (
     <div className={className}>
-      {showLabel && <h5 className="font-bold mb-2">{t('responseState.label', 'Response state')}</h5>}
+      {showLabel && <h5 className="font-bold mb-head">{t('responseState.label', 'Response state')}</h5>}
       {onValueChange && (
         <ResponseStateSelect
           value={value}

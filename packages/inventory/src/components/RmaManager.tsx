@@ -631,7 +631,7 @@ export function RmaManager({
       </div>
 
       <Dialog isOpen={dialogOpen} onClose={() => setDialogOpen(false)} title={t('rma.openRma', 'Open RMA')} id="rma-open-dialog">
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-type"
             label={t('rma.fields.rmaType', 'RMA type')}
@@ -652,7 +652,7 @@ export function RmaManager({
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="rma-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -669,7 +669,7 @@ export function RmaManager({
         title={t('rma.receiveReturn', 'Receive return')}
         id="rma-receive-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-receive-location"
             label={t('rma.fields.location', 'Location')}
@@ -679,7 +679,7 @@ export function RmaManager({
             options={locations.map((l) => ({ value: l.location_id, label: l.name }))}
             onValueChange={(v: string) => setReceiveLocation(v)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="rma-receive-cancel" variant="outline" onClick={() => setReceiveCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -696,7 +696,7 @@ export function RmaManager({
         title={t('rma.sendToVendor', 'Send to vendor')}
         id="rma-vendor-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="rma-vendor"
             label={t('rma.fields.vendor', 'Vendor')}
@@ -712,7 +712,7 @@ export function RmaManager({
             value={vendorRef}
             onChange={(e) => setVendorRef(e.target.value)}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="rma-vendor-cancel" variant="outline" onClick={() => setVendorCase(null)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -744,8 +744,8 @@ export function RmaManager({
       >
         {rmaUnavailable && <RecordUnavailable id="rma-dialog-unavailable" />}
         {!rmaUnavailable && rmaDetail && isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               <div>
                 <div className="text-xs text-gray-500">{t('rma.columns.type', 'Type')}</div>
                 <div>{typeLabel(rmaDetail.rma_type)}</div>
@@ -776,8 +776,8 @@ export function RmaManager({
           </div>
         )}
         {!rmaUnavailable && rmaDetail && !isAssetTracked(rmaDetail) && (
-          <div className="space-y-4 p-1">
-            <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="space-y-block">
+            <div className="grid gap-block text-sm sm:grid-cols-2">
               {([
                 [t('rma.columns.type', 'Type'), typeLabel(rmaDetail.rma_type)],
                 [t('common.status', 'Status'), caseStatusLabel(rmaDetail)],
@@ -802,7 +802,7 @@ export function RmaManager({
                 <div>{rmaDetail.reason}</div>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-toolbar">
               {rmaDetail.returned_unit_id && (
                 <Button id="rma-detail-view-unit" variant="outline" size="sm" onClick={() => router.push(recordPath('stock_unit', rmaDetail.returned_unit_id as string))}>
                   {t('rma.detail.viewUnit', 'View unit')}

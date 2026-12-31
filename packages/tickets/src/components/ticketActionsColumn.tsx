@@ -49,7 +49,7 @@ export function createTicketActionsColumn({
               <Button
                 id={`ticket-actions-menu-${ticketId}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>

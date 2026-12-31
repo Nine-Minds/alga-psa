@@ -78,7 +78,7 @@ export default function TicketAppointmentRequests({
   // Don't render anything if loading
   if (isLoading) {
     return (
-      <div className="mt-4 flex items-center justify-center py-4 text-muted-foreground">
+      <div className="mt-block flex items-center justify-center py-empty text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin mr-2" />
         {tCore('common.loading')}
       </div>
@@ -91,18 +91,18 @@ export default function TicketAppointmentRequests({
   }
 
   return (
-    <div className="mt-4">
-      <h3 className="text-sm font-medium mb-3">{t('ticketSection.title')}</h3>
-      <div className="space-y-3">
+    <div className="mt-block">
+      <h3 className="text-sm font-medium mb-head">{t('ticketSection.title')}</h3>
+      <div className="space-y-block">
         {appointments.map((appointment) => (
           <div
             key={appointment.appointment_request_id}
-            className="border rounded-lg p-3 bg-card"
+            className="border rounded-lg p-tile bg-card"
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-toolbar">
               <div className="flex-1 min-w-0">
                 {/* Service name */}
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-toolbar mb-head">
                   <span className="font-medium text-sm truncate">
                     {appointment.service_name || t('ticketSection.service')}
                   </span>

@@ -336,7 +336,7 @@ export function CallsEmailsTile({
       error={error}
       action={
         showViewAll || showCall || onLogInteraction ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {showViewAll ? (
               <a
                 id={`${id}-view-all`}
@@ -426,7 +426,7 @@ function InteractionRow({
           id={`${id}-open`}
           type="button"
           onClick={onClick}
-          className="flex w-full items-baseline gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))] rounded-sm"
+          className="flex w-full items-baseline gap-toolbar text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--color-primary-500))] rounded-sm"
         >
           <span className="min-w-0 truncate text-[rgb(var(--color-text-700))]">{label}</span>
           <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))] whitespace-nowrap">{date}</span>
@@ -503,7 +503,7 @@ export function BillingSummary({
             </span>
           </div>
           {rollup.contractName ? (
-            <div className="flex justify-between gap-2">
+            <div className="flex justify-between gap-toolbar">
               <span className="text-[rgb(var(--color-text-500))] flex-shrink-0">{t('bento.tiles.contract', 'Contract')}</span>
               <span className="font-medium text-[rgb(var(--color-text-800))] truncate" title={rollup.contractName}>
                 {rollup.contractName}
@@ -515,7 +515,7 @@ export function BillingSummary({
           ) : null}
         </div>
       )}
-      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-3 gap-y-1">{footer}</div> : null}
+      {footer ? <div className="mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-1">{footer}</div> : null}
     </div>
   );
 }

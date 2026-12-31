@@ -136,7 +136,7 @@ export function BillingProfileContacts({ billingProfileId }: BillingProfileConta
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       <div>
         <h4 className="text-sm font-medium">
           {t('billingProfileContacts.title', { defaultValue: 'Profile contacts' })}

@@ -124,7 +124,7 @@ export function IntegrationHealthBanner({ initialAlerts }: {
             variant={alert.severity === 'error' ? 'destructive' : 'warning'}
           >
             <AlertDescription>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-toolbar">
                 <div className="flex-1 text-sm">
                   {t(message.key, {
                     defaultValue: message.defaultValue,

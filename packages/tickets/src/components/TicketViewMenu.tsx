@@ -137,7 +137,7 @@ export const TicketViewMenu: React.FC<TicketViewMenuProps> = ({
                 if (dragKey) moveColumn(dragKey, column.key);
                 setDragKey(null);
               }}
-              className={`flex items-center gap-2 px-3 py-1.5 text-sm cursor-grab hover:bg-[rgb(var(--color-border-50))] ${
+              className={`flex items-center gap-toolbar px-3 py-1.5 text-sm cursor-grab hover:bg-[rgb(var(--color-border-50))] ${
                 dragKey === column.key ? 'opacity-50' : ''
               }`}
               data-automation-id={`${id}-column-${column.key}`}
@@ -181,7 +181,7 @@ export const TicketViewMenu: React.FC<TicketViewMenuProps> = ({
               id={`${id}-save-default`}
               disabled={isSaving}
               onClick={() => void onSaveDefault()}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))] disabled:opacity-50"
+              className="flex w-full items-center gap-toolbar px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))] disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5 shrink-0" />
               {scope === 'board'
@@ -197,7 +197,7 @@ export const TicketViewMenu: React.FC<TicketViewMenuProps> = ({
                 id={`${id}-reset-default`}
                 disabled={isSaving || !hasStoredDefault}
                 onClick={() => void onResetDefault()}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))] disabled:opacity-50"
+                className="flex w-full items-center gap-toolbar px-3 py-2 text-left text-sm hover:bg-[rgb(var(--color-border-50))] disabled:opacity-50"
               >
                 <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                 {t('dashboard.viewMenu.resetToTenant', 'Reset to tenant default')}

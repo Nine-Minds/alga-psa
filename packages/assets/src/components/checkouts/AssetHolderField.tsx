@@ -52,7 +52,7 @@ export function AssetHolderField({
         valueClientId={valueClientId}
         disabled={disabled}
       />
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-toolbar">
         <p className="text-sm text-[rgb(var(--color-text-600))]">
           {t('assetForm.help.heldBy', {
             defaultValue: 'Saving checks the asset out to this holder. Clear it to check the asset in.',

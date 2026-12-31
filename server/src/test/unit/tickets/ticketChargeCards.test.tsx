@@ -166,8 +166,8 @@ describe('ticket fixed-fee service card', () => {
     const edit = within(row).getByRole('button', { name: 'chargeEdit.edit' });
     const remove = within(row).getByRole('button', { name: 'fixedFeeServices.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(screen.getAllByText('USD 50')).toHaveLength(2);
     expect(screen.getAllByText('EUR 10')).toHaveLength(3);
     const billedRow = screen.getByRole('row', { name: /Billed setup/ });
@@ -302,8 +302,8 @@ describe('ticket material editing controls', () => {
     const remove = within(row).getByRole('button', { name: 'common:actions.remove' });
     expect(edit.parentElement).toBe(remove.parentElement);
     expect(edit.parentElement).toHaveClass('flex', 'items-center', 'gap-1');
-    expect(edit).toHaveClass('h-8', 'w-8', 'p-0');
-    expect(remove).toHaveClass('h-8', 'w-8', 'p-0');
+    expect(edit).toHaveClass('h-control', 'w-control', 'p-0');
+    expect(remove).toHaveClass('h-control', 'w-control', 'p-0');
     expect(edit.id).not.toBe(remove.id);
   });
 

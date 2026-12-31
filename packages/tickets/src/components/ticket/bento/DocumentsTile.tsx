@@ -77,7 +77,7 @@ function DocumentRow({
         {...(doc.file_id
           ? { href: documentViewUrl(doc, resolveDocumentViewUrl), target: '_blank', rel: 'noreferrer' }
           : { type: 'button' as const, onClick: () => onView(doc) })}
-        className="group flex items-center gap-2 min-w-0 text-sm w-full text-left"
+        className="group flex items-center gap-toolbar min-w-0 text-sm w-full text-left"
         title={doc.document_name}
       >
         <BentoMicroBadge>{documentExtension(doc)}</BentoMicroBadge>

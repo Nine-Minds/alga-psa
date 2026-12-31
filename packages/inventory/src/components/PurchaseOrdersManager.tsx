@@ -726,7 +726,7 @@ export function PurchaseOrdersManager({
         title={t('purchaseOrders.addPurchaseOrder', 'Add purchase order')}
         id="purchase-order-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <CustomSelect
             id="purchase-order-vendor"
             label={t('purchaseOrders.fields.vendor', 'Vendor')}
@@ -737,7 +737,7 @@ export function PurchaseOrdersManager({
             options={vendors.map((v) => ({ value: v.vendor_id, label: v.vendor_name }))}
           />
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-field">
             <CurrencyPicker
               id="purchase-order-currency"
               label={t('purchaseOrders.fields.currency', 'Currency')}
@@ -746,7 +746,7 @@ export function PurchaseOrdersManager({
               onValueChange={(value) => setForm({ ...form, currency_code: value })}
             />
             <div>
-              <Label className="block mb-1" htmlFor="purchase-order-expected-date">
+              <Label className="block mb-label" htmlFor="purchase-order-expected-date">
                 {t('purchaseOrders.fields.expectedDate', 'Expected date')}
               </Label>
               <DatePicker
@@ -768,14 +768,14 @@ export function PurchaseOrdersManager({
             </div>
             {/* Column headers once, so each line row carries inputs only — not a hand-rolled
                 label per field repeated down the list. */}
-            <div className="flex gap-2 items-center text-xs font-medium text-gray-600">
+            <div className="flex gap-toolbar items-center text-xs font-medium text-gray-600">
               <div className="flex-1">{t('purchaseOrders.columns.product', 'Product')}</div>
               <div className="w-24 text-right">{t('purchaseOrders.columns.qty', 'Qty')}</div>
               <div className="w-32 text-right">{t('purchaseOrders.columns.unitCost', 'Unit cost')}</div>
               <div className="w-20" />
             </div>
             {form.lines.map((line, idx) => (
-              <div key={idx} className="flex gap-2 items-center" id={`purchase-order-line-${idx}`}>
+              <div key={idx} className="flex gap-toolbar items-center" id={`purchase-order-line-${idx}`}>
                 <div className="flex-1">
                   <CustomSelect
                     id={`purchase-order-line-service-${idx}`}
@@ -817,7 +817,7 @@ export function PurchaseOrdersManager({
             ))}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="purchase-order-cancel" variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -834,11 +834,11 @@ export function PurchaseOrdersManager({
         title={receivePo ? t('purchaseOrders.receiveTitle', 'Receive {{poNumber}}', { poNumber: receivePo.po_number }) : t('purchaseOrders.receiveTitleDefault', 'Receive purchase order')}
         id="receive-po-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           {received && (
             <div
               id="receive-print-labels-offer"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-primary-200))] bg-[rgb(var(--color-primary-50))] px-3 py-2"
             >
               <p className="text-sm text-[rgb(var(--color-primary-900))]">
                 {t('purchaseOrders.labels.offer', 'Received {{quantity}} × {{product}}. Print labels for it?', {
@@ -846,7 +846,7 @@ export function PurchaseOrdersManager({
                   product: received.productName,
                 })}
               </p>
-              <div className="flex gap-2">
+              <div className="flex gap-toolbar">
                 <Button
                   id="receive-print-product-labels"
                   variant="outline"
@@ -881,7 +881,7 @@ export function PurchaseOrdersManager({
               return (
                 <div
                   key={line.po_line_id}
-                  className="border rounded p-3 space-y-2"
+                  className="border rounded p-tile space-y-field"
                   id={`receive-line-${line.po_line_id}`}
                 >
                   <div className="flex items-center justify-between">
@@ -896,7 +896,7 @@ export function PurchaseOrdersManager({
                       {t('purchaseOrders.receivedOf', '{{received}} of {{ordered}} received', { received: Number(line.quantity_received), ordered: Number(line.quantity_ordered) })}
                     </span>
                   </div>
-                  <div className="flex gap-2 items-end">
+                  <div className="flex gap-field items-end">
                     <div className="flex-1">
                       <CustomSelect
                         id={`receive-line-location-${line.po_line_id}`}
@@ -945,7 +945,7 @@ export function PurchaseOrdersManager({
               );
             })
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             <Button id="receive-po-close" variant="outline" onClick={() => setReceiveOpen(false)}>
               {t('common.close', 'Close')}
             </Button>

@@ -451,9 +451,9 @@ const CommentItem: React.FC<CommentItemProps> = ({
     return (
       <div className="min-w-0 max-w-full">
         {/* Toggle switches above the editor - same pattern as TicketConversation */}
-        <div className="flex items-center space-x-4 mt-2 mb-4">
+        <div className="flex items-center space-x-field mt-2 mb-field">
           {!hideInternalTab && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Switch
                 id={`${commentId}-edit-internal-toggle`}
                 checked={isInternalToggle}
@@ -465,7 +465,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
             </div>
           )}
           {!hideInternalTab && (
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-toolbar">
               <Switch
                 id={`${commentId}-edit-resolution-toggle`}
                 checked={isResolutionToggle}
@@ -487,7 +487,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
           uploadFile={uploadFile}
         />
 
-        <div className="flex justify-end space-x-2 mt-1 min-w-0 max-w-full">
+        <div className="flex justify-end space-x-toolbar mt-1 min-w-0 max-w-full">
           <Button
             id={`${commentId}-cancel-btn`}
             variant="outline"
@@ -612,7 +612,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
       tabIndex={linked ? -1 : undefined}
       className={`group/comment w-full max-w-full min-w-0 ${
         // Compact (timeline) entries are a left accent rule, not a boxed card.
-        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-2 shadow-sm'
+        isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-field shadow-sm'
       } ${
         accentBorderClassName ??
         'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
@@ -665,11 +665,11 @@ const CommentItem: React.FC<CommentItemProps> = ({
           )}
         </div>
         <div className="flex-grow min-w-0 max-w-full">
-          <div className="flex justify-between items-start gap-2 min-w-0 max-w-full">
+          <div className="flex justify-between items-start gap-toolbar min-w-0 max-w-full">
             <div className="min-w-0 flex-1">
               {/* Compact rows keep one header line at every width: name truncates,
                   the timestamp stays right-aligned. */}
-              <div className={`flex items-center gap-2 min-w-0 ${isCompact ? 'text-sm flex-nowrap' : 'flex-wrap'}`}>
+              <div className={`flex items-center gap-toolbar min-w-0 ${isCompact ? 'text-sm flex-nowrap' : 'flex-wrap'}`}>
                 <p {...withDataAutomationId({ id: `${commentId}-author-name` })} className={`font-semibold text-gray-800 dark:text-[rgb(var(--color-text-900))] min-w-0 ${isCompact ? 'truncate' : 'break-words'}`}>
                   {getAuthorName()}
                 </p>
@@ -898,7 +898,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               )}
             </div>
             {(canCopy || (onReply && !isDeleted) || canEdit || canDelete || (isCompact && onToggleReaction)) && (
-              <div className={`c-actions ${isCompact ? 'flex space-x-0.5' : 'space-x-2'}`}>
+              <div className={`c-actions ${isCompact ? 'flex space-x-0.5' : 'space-x-toolbar'}`}>
                 {/* Compact: with no reactions yet, React lives in the hover toolbar. */}
                 {isCompact && onToggleReaction && conversation.comment_id && (reactions?.length ?? 0) === 0 ? (
                   <EmojiPickerPopover
@@ -987,7 +987,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
             {isDeleted ? (
               <div
                 {...withDataAutomationId({ id: `${commentId}-content` })}
-                className="mt-1 text-sm text-gray-500 opacity-70"
+                className="mt-help text-sm text-gray-500 opacity-70"
               >
                 {t('conversation.deletedPlaceholder', '[deleted]')}
               </div>
@@ -1039,7 +1039,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         onClose={() => setIsRescheduleOpen(false)}
         title={t('conversation.rescheduleComment', 'Reschedule comment')}
         className="max-w-md"
-        footer={<div className="flex justify-end gap-2"><Button id={`reschedule-comment-${commentId}-close`} variant="ghost" onClick={() => setIsRescheduleOpen(false)}>{t('common.cancel', 'Cancel')}</Button><Button id={`reschedule-comment-${commentId}-save`} disabled={isScheduleMutating} onClick={() => void handleReschedule()}>{t('conversation.reschedule', 'Reschedule')}</Button></div>}
+        footer={<div className="flex justify-end gap-toolbar"><Button id={`reschedule-comment-${commentId}-close`} variant="ghost" onClick={() => setIsRescheduleOpen(false)}>{t('common.cancel', 'Cancel')}</Button><Button id={`reschedule-comment-${commentId}-save`} disabled={isScheduleMutating} onClick={() => void handleReschedule()}>{t('conversation.reschedule', 'Reschedule')}</Button></div>}
       >
         <DialogContent>
           <div className="space-y-2">

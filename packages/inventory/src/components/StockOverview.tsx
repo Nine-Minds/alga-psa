@@ -656,7 +656,7 @@ export function StockOverview({
         title={t('stock.receiveStock', 'Receive stock')}
         id="receive-stock-dialog"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button id="receive-stock-cancel" variant="outline" onClick={() => setReceiveOpen(false)}>
               {t('common.cancel', 'Cancel')}
             </Button>
@@ -666,7 +666,7 @@ export function StockOverview({
           </div>
         }
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-field">
           <SearchableSelect
             id="receive-stock-product"
             label={t('stock.fields.product', 'Product')}
@@ -701,7 +701,7 @@ export function StockOverview({
                 value={receiveForm.serials}
                 onChange={(e) => setReceiveForm({ ...receiveForm, serials: e.target.value })}
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {serialNumbers.length === 1
                   ? t('stock.receive.serialCountOne', 'Receiving 1 unit.')
                   : t('stock.receive.serialCount', 'Receiving {{n}} units.', { n: serialNumbers.length })}
@@ -734,11 +734,11 @@ export function StockOverview({
         title={t('stock.levels.title', 'Stock levels — {{name}}', { name: levelsProduct?.service_name || '' })}
         id="stock-levels-dialog"
       >
-        <div className="space-y-4 p-1">
+        <div className="space-y-block">
           {levelsLoading ? (
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('stock.levels.loading', 'Loading stock…')}</p>
           ) : levelsError ? (
-            <div className="flex items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2">
+            <div className="flex items-center justify-between gap-toolbar rounded-md border border-red-200 bg-red-50 px-3 py-2">
               <p className="text-sm text-red-700">{levelsError}</p>
               {levelsProduct && (
                 <Button id="stock-levels-retry" variant="outline" size="sm" onClick={() => loadLevels(levelsProduct)}>
@@ -760,7 +760,7 @@ export function StockOverview({
               }
             />
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-toolbar pt-2">
             {levelsProduct && (
               <Button
                 id="stock-levels-print-label"

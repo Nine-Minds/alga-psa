@@ -677,9 +677,9 @@ export function OnboardingWizard({
 
   if (fullPage) {
     return (
-      <div className="min-h-screen bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-8">
-          <div className="mb-block">
+      <div className="min-h-screen bg-white p-page-edge">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-page-head">
             <h1 className="text-3xl font-bold text-gray-900">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskTitle' : 'onboardingWizard.shell.title', {
                 defaultValue: isAlgaDesk ? 'Set up AlgaDesk' : 'Setup your system'
@@ -695,7 +695,7 @@ export function OnboardingWizard({
           </div>
           <div className="bg-[rgb(var(--color-card))] rounded-lg card-elevated border border-gray-200 p-card">
             {wizardBody}
-            <div className="mt-block pt-block border-t">{wizardNavigation}</div>
+            <div className="mt-block border-t pt-block">{wizardNavigation}</div>
           </div>
         </div>
       </div>

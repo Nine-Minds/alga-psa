@@ -24,7 +24,7 @@ export function WhereModeSwitch({ id, selection, onChange, className }: WhereMod
   if (!selection) return null;
   const label = t('filters.matchMode', 'Match');
   return (
-    <div className={`flex items-center gap-2 ${className ?? ''}`}>
+    <div className={`flex items-center gap-toolbar ${className ?? ''}`}>
       <span className="text-xs text-[rgb(var(--color-text-500))]">{label}</span>
       <ViewSwitcher<WhereTagMode>
         size="sm"

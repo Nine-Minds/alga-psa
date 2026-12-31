@@ -10,7 +10,7 @@ interface SecurityPatchingPanelProps {
 }
 
 const SecurityRow = ({ label, value }: { label: string, value: React.ReactNode }) => (
-  <div className="flex items-start gap-2 min-h-[24px]">
+  <div className="flex items-start gap-toolbar min-h-[24px]">
     <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{label}:</span>
     <div className="flex-1">
       {typeof value === 'string' ? <span className="text-sm text-gray-900">{value}</span> : value}
@@ -54,7 +54,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
           <SecurityRow 
             label={t('securityPatchingPanel.fields.antivirus', { defaultValue: 'Antivirus' })}
             value={
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-toolbar">
                 <span className="text-sm text-gray-900">{antivirusProduct}</span>
                 <span className={`text-sm font-semibold ${isAvActive ? 'text-emerald-600' : 'text-red-600'}`}>
                   [{isAvActive
@@ -74,7 +74,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
             label={t('securityPatchingPanel.fields.patchStatus', { defaultValue: 'Patch status' })}
             value={
               metrics?.security_issues && metrics.security_issues.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-toolbar">
                    <span className={`text-sm font-semibold ${metrics.security_status === 'critical' ? 'text-red-600' : 'text-amber-600'}`}>
                      [{metrics.security_status === 'critical'
                        ? t('securityPatchingPanel.patchStatus.critical', { defaultValue: 'Critical' })

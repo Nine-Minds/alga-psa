@@ -32,7 +32,7 @@ export function AssetTagScanLookup({ onOpened }: { onOpened?: () => void }) {
       setMessage(t('scanLookup.failed'));
     } finally { setBusy(false); }
   };
-  return <form onSubmit={(event) => void find(event)} className="space-y-4" aria-label={t('scanLookup.title')}>
+  return <form onSubmit={(event) => void find(event)} className="space-y-field" aria-label={t('scanLookup.title')}>
     <p className="text-sm text-[rgb(var(--color-text-600))]">{t('scanLookup.help')}</p>
     <Input id="asset-tag-scan-input" label={t('scanLookup.input')} value={tag} onChange={(event) => setTag(event.target.value)} autoComplete="off" autoFocus />
     {message && <p role="status" className="text-sm text-[rgb(var(--color-text-600))]">{message}</p>}

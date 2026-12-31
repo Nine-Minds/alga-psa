@@ -225,10 +225,10 @@ export function AlgaPayBillingProfileAutopay({
 
   return (
     <>
-      <Card className="mt-3 border-border">
+      <Card className="mt-block border-border">
         <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
+          <div className="flex flex-wrap items-center justify-between gap-toolbar">
+            <CardTitle className="flex items-center gap-toolbar text-base">
               <ShieldCheck className="h-4 w-4 text-primary" />
               <span>
                 {t('clientAlgaPayAutopay.title', {
@@ -240,8 +240,8 @@ export function AlgaPayBillingProfileAutopay({
             <Badge variant={statusBadgeVariant(overview.consentStatus)}>{statusLabel}</Badge>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <dl className="grid grid-cols-1 gap-2 rounded-md border border-border bg-muted/30 p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="space-y-field">
+          <dl className="grid grid-cols-1 gap-field rounded-md border border-border bg-muted/30 p-tile text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-xs text-muted-foreground">
                 {t('clientAlgaPayAutopay.fields.method', { defaultValue: 'Saved method' })}
@@ -289,7 +289,7 @@ export function AlgaPayBillingProfileAutopay({
             </div>
           </dl>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-3">
             <CurrencyInput
               id={`msp-algapay-cap-${billingProfileId}`}
               label={t('clientAlgaPayAutopay.controls.cap', { defaultValue: 'Approval cap (optional)' })}
@@ -338,7 +338,7 @@ export function AlgaPayBillingProfileAutopay({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-toolbar">
             {overview.canManage && (
               <Button
                 id={`msp-algapay-copy-setup-${billingProfileId}`}
@@ -389,7 +389,7 @@ export function AlgaPayBillingProfileAutopay({
         })}
         className="max-w-lg"
       >
-        <DialogContent className="space-y-3">
+        <DialogContent className="space-y-field">
           <p className="text-sm text-muted-foreground">
             {t('clientAlgaPayAutopay.setupDialog.body', {
               defaultValue:

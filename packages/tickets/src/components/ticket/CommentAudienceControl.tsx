@@ -97,7 +97,7 @@ export function CommentAudienceSelect({ id, audiences, value, onChange, disabled
   const { t } = useTranslation('features/tickets');
   const labelOf = useAudienceLabels();
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-fact">
       <CustomSelect
         id={id}
         value={value ?? ''}

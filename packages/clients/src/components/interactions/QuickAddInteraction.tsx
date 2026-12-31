@@ -958,7 +958,7 @@ export function QuickAddInteraction({
 
   const getTypeLabel = (type: IInteractionType) => {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <InteractionIcon icon={type.icon} typeName={type.type_name} />
         <span>{type.type_name}</span>
       </div>
@@ -982,7 +982,7 @@ export function QuickAddInteraction({
         options.unshift({
           value: currentTypeId,
           label: (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <InteractionIcon icon={editingInteraction?.icon} typeName={typeName} />
               <span className="capitalize">{typeName}</span>
             </div>
@@ -997,7 +997,7 @@ export function QuickAddInteraction({
   );
 
   const footer = (
-          <div className="flex gap-2 w-full">
+          <div className="flex gap-toolbar w-full">
       <Button
         id="cancel-interaction-button"
         type="button"
@@ -1034,7 +1034,7 @@ export function QuickAddInteraction({
         footer={footer}
       >
         <DialogContent>
-            <form id="quick-add-interaction-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form id="quick-add-interaction-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
               {loadErrors.length > 0 && (
                 <Alert variant="destructive">
                   <AlertDescription>
@@ -1078,7 +1078,7 @@ export function QuickAddInteraction({
                 />
 
                 {isOnlineMeetingType && !isEditMode && (
-                  <div className="space-y-3">
+                  <div className="space-y-field">
                     {canCreateTeamsMeeting ? (
                       <>
                         <Switch
@@ -1146,8 +1146,8 @@ export function QuickAddInteraction({
                 )}
 
                 {isStandaloneCreate && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
+                  <div className="grid gap-field sm:grid-cols-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">
                         {t('interactions.overall.columns.client', { defaultValue: 'Client' })}
                       </label>
@@ -1164,7 +1164,7 @@ export function QuickAddInteraction({
                         onAddNew={() => setIsQuickAddClientOpen(true)}
                       />
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">
                         {t('interactions.overall.columns.contact', { defaultValue: 'Contact' })}
                       </label>
@@ -1186,7 +1186,7 @@ export function QuickAddInteraction({
                 )}
               
                 {/* Notes right under title */}
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <label className="text-sm font-medium">{t('interactions.quickAdd.fields.notesShort', { defaultValue: 'Notes' })}</label>
                   <div>
                     {/* Only render TextEditor when content is ready */}
@@ -1209,10 +1209,10 @@ export function QuickAddInteraction({
 
               {/* Edit mode fields in 2-column layout */}
               {isEditMode && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-field">
                     {/* Status - fit content */}
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">{t('interactions.overall.columns.status', { defaultValue: 'Status' })}</label>
                       <CustomSelect
                         options={statuses.map((status) => ({ 
@@ -1227,7 +1227,7 @@ export function QuickAddInteraction({
                     </div>
                     
                     {/* User under status */}
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">{t('interactions.quickAdd.fields.userShort', { defaultValue: 'User' })}</label>
                       <UserPicker
                         users={users}
@@ -1240,9 +1240,9 @@ export function QuickAddInteraction({
                     </div>
                   </div>
                   
-                  <div className="space-y-4">
+                  <div className="space-y-field">
                     {/* Client in right column */}
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">{t('interactions.quickAdd.fields.clientShort', { defaultValue: 'Client' })}</label>
                       <ClientPicker
                         id={`${id}-client-picker`}
@@ -1259,7 +1259,7 @@ export function QuickAddInteraction({
                     </div>
                     
                     {/* Contact in right column */}
-                    <div className="space-y-2">
+                    <div className="space-y-label">
                       <label className="text-sm font-medium">{t('interactions.quickAdd.fields.contactShort', { defaultValue: 'Contact' })}</label>
                       <ContactPicker
                         id={`${id}-contact-picker`}
@@ -1307,8 +1307,8 @@ export function QuickAddInteraction({
               
               {/* Status and owner for non-edit mode - shown for create mode */}
               {!isEditMode && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
                     <label className="text-sm font-medium">
                       {t('interactions.overall.columns.status', { defaultValue: 'Status' })}
                     </label>
@@ -1325,7 +1325,7 @@ export function QuickAddInteraction({
                   </div>
                   {/* Whose interaction this is, on every create path — a plain field on the
                       record, so logging a call for a colleague needs no schedule permission. */}
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <label className="text-sm font-medium">
                       {t('interactions.quickAdd.assignedTo.label', { defaultValue: 'Assigned to' })}
                     </label>
@@ -1343,8 +1343,8 @@ export function QuickAddInteraction({
                   </div>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-field">
+                <div className="space-y-label">
                   <label className="text-sm font-medium">{t('interactions.quickAdd.fields.startTime.label', { defaultValue: 'Start time' })}</label>
                   <DateTimePicker
                     id={`${id}-start-time`}
@@ -1363,7 +1363,7 @@ export function QuickAddInteraction({
                     clearable
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <label className="text-sm font-medium">{t('interactions.quickAdd.fields.endTime.label', { defaultValue: 'End time' })}</label>
                   <DateTimePicker
                     id={`${id}-end-time`}
@@ -1388,10 +1388,10 @@ export function QuickAddInteraction({
                   )}
                 </div>
               </div>
-              <div className="space-y-1">
+              <div className="space-y-label">
                 <label className="text-sm font-medium">{t('interactions.quickAdd.fields.duration', { defaultValue: 'Duration' })}</label>
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
+                  <div className="flex items-center gap-toolbar">
                     <NumericInput
                       {...durationHoursProps}
                       className="w-20"
@@ -1403,7 +1403,7 @@ export function QuickAddInteraction({
                     />
                     <span className="text-sm text-muted-foreground">{t('interactions.quickAdd.fields.hours', { defaultValue: 'hours' })}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     <NumericInput
                       {...durationMinutesProps}
                       className="w-20"
@@ -1418,7 +1418,7 @@ export function QuickAddInteraction({
                 </div>
               </div>
               {(canAddToSchedule || canPickScheduleAssignees) && (
-                <div className="space-y-2">
+                <div className="space-y-field">
                   {canAddToSchedule && (
                     <Switch
                       id={`${id}-add-to-schedule-toggle`}
