@@ -27,6 +27,8 @@ import { generateInvoiceNumber } from './invoiceGeneration';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import { isTaxProviderInvoice } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
 
@@ -226,6 +228,7 @@ export const generateInvoiceForSalesOrder = withAuth(
     let session: Awaited<ReturnType<typeof invoiceService.validateSessionAndTenant>>['session'];
     let client: any;
     let taxSource: any;
+    let taxProviderStamp: { tax_provider?: string } = {};
     try {
       ({ session } = await invoiceService.validateSessionAndTenant());
       client = await invoiceService.getClientDetails(db, tenant, header.client_id);
@@ -249,6 +252,7 @@ export const generateInvoiceForSalesOrder = withAuth(
         return { success: false, invoiced: 0, error: getErrorMessage(source) };
       }
       taxSource = source;
+      taxProviderStamp = await resolveTaxProviderStamp(db, tenant, header.client_id, source as string);
     } catch (error) {
       const expected = expectedSalesOrderInvoiceErrorMessage(error);
       if (expected) {
@@ -347,10 +351,17 @@ export const generateInvoiceForSalesOrder = withAuth(
         const taxService = new TaxService();
         let invoiceId: string;
 
+        // The sales order screen has no tax control, so a line without a rate
+        // carries no choice. A tax provider invoice saves non-taxable only when
+        // someone chose it; other invoices keep reading the null as before.
+        const chargeItems = isTaxProviderInvoice(existingDraft ?? { ...taxProviderStamp, tax_source: taxSource })
+          ? items.map((item) => ({ ...item, tax_rate_id: item.tax_rate_id ?? undefined }))
+          : items;
+
         if (existingDraft) {
           invoiceId = existingDraft.invoice_id;
           const totalBefore = Math.round(Number(existingDraft.total_amount ?? 0));
-          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, items as any, client, session, tenant);
+          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, chargeItems as any, client, session, tenant);
           await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, taxService, tenant);
 
           // Totals like updateInvoiceTotalsAndRecordTransaction, but the transaction row
@@ -404,8 +415,9 @@ export const generateInvoiceForSalesOrder = withAuth(
             is_manual: true,
             is_prepayment: false,
             tax_source: taxSource,
+            ...taxProviderStamp,
           });
-          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, items as any, client, session, tenant);
+          await invoiceService.persistManualInvoiceCharges(trx, invoiceId, chargeItems as any, client, session, tenant);
           await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, taxService, tenant);
           await invoiceService.updateInvoiceTotalsAndRecordTransaction(
             trx,

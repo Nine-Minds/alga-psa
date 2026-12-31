@@ -1,6 +1,7 @@
 // @ts-nocheck
 'use server'
 
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { tenantDb, withTransaction, resolveTenantToday } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { requireTenantId } from '@alga-psa/db';
@@ -3699,6 +3700,8 @@ export async function createInvoiceFromBillingResultImpl(
   const useTaxDelegation = effectiveTaxSource.taxSource === 'external';
   const taxSource: TaxSource = useTaxDelegation ? 'pending_external' : 'internal';
 
+  const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, clientId, taxSource);
+
   const clientContractId = getSingleClientContractIdFromCharges(billingResult.charges);
 
   // Which profile this invoice bills (F094–F096). For a cycle created before
@@ -3765,7 +3768,8 @@ export async function createInvoiceFromBillingResultImpl(
     billing_period_start: toPlainDate(cycleStart),
     billing_period_end: toPlainDate(cycleEnd),
     // Tax source: 'internal', 'pending_external', or 'external'
-    tax_source: taxSource
+    tax_source: taxSource,
+    ...taxProviderStamp,
   };
 
   const persistInvoice = async (trx: Knex.Transaction) => {

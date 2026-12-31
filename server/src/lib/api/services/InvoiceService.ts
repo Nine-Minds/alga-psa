@@ -4,6 +4,9 @@
  * Integrates with existing invoice server actions and database operations
  */
 
+import { markInvoiceTaxPending } from '@alga-psa/shared/billingClients/taxProvider/invoiceTaxPending';
+import { remarkProviderInvoiceTax } from '@alga-psa/billing/lib/tax-provider/remarkInvoiceTax';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { v4 as uuidv4 } from 'uuid';
@@ -766,6 +769,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
     const { knex } = await this.getKnex();
     const deferredEvents: DeferredEvent[] = [];
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, context.tenant, data.client_id);
     
     const invoiceId = await withTransaction(knex, async (trx) => {
       // Generate invoice number
@@ -821,7 +825,9 @@ export class InvoiceService extends BaseService<IInvoice> {
       }, 'invoices');
 
       // Insert invoice
-      const [invoice] = await tenantDb(trx, context.tenant).table('invoices').insert(invoiceData).returning('*');
+      const [invoice] = await tenantDb(trx, context.tenant).table('invoices')
+        .insert({ ...invoiceData, ...taxProviderStamp })
+        .returning('*');
 
       // Create line items if provided
       if (data.items?.length) {
@@ -836,6 +842,12 @@ export class InvoiceService extends BaseService<IInvoice> {
         const client = await getClientDetails(trx, context.tenant, invoice.client_id);
         await calculateAndDistributeTax(trx, invoice.invoice_id, client, this.taxService, context.tenant);
         await recomputeInvoiceHeaderTotals(trx, invoice.invoice_id, context.tenant);
+      } else if (taxProviderStamp.tax_provider) {
+        // A provider invoice always has its document, even before it has lines.
+        await markInvoiceTaxPending(trx, context.tenant, {
+          invoiceId: invoice.invoice_id,
+          provider: taxProviderStamp.tax_provider,
+        });
       }
 
       // Audit log
@@ -1149,6 +1161,13 @@ export class InvoiceService extends BaseService<IInvoice> {
       const client = await getClientDetails(trx, context.tenant, existing.client_id);
       await calculateAndDistributeTax(trx, id, client, this.taxService, context.tenant);
       await recomputeInvoiceHeaderTotals(trx, id, context.tenant);
+      } else if (
+        existing.tax_provider
+        && ((data.invoice_date !== undefined && data.invoice_date !== toIsoDateString(existing.invoice_date))
+          || (updateData.billing_profile_id !== undefined && updateData.billing_profile_id !== existing.billing_profile_id))
+      ) {
+        // The date and the billing profile are inputs to a tax provider's answer.
+        await remarkProviderInvoiceTax(trx, context.tenant, id);
       }
 
       const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, id);
@@ -2632,6 +2651,7 @@ export class InvoiceService extends BaseService<IInvoice> {
     const sessionLike = { user: { id: context.userId } } as { user: { id: string } };
 
     let createdInvoice: InvoiceViewModel | null = null;
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, data.clientId);
 
     try {
       await withTransaction(knex, async (trx) => {
@@ -2664,6 +2684,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         });
 
         await tenantDb(trx, tenant).table('invoices').insert({
+          ...taxProviderStamp,
           invoice_id: invoiceId,
           tenant,
           client_id: data.clientId,

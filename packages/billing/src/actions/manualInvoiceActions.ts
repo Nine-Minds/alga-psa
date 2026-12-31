@@ -14,6 +14,7 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { enqueueInvoiceAutoExport } from '../services/accountingSync/syncProducers';
 import { z } from 'zod';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
@@ -215,6 +216,8 @@ export const generateManualInvoice = withAuth(async (
       throw new Error(getErrorMessage(taxSource));
     }
 
+    const taxProviderStamp = await resolveTaxProviderStamp(knex, tenant, clientId, taxSource);
+
     const invoice = {
       invoice_id: invoiceId,
       tenant,
@@ -235,6 +238,7 @@ export const generateManualInvoice = withAuth(async (
         ? new Date(expirationDate).toISOString()
         : null,
       tax_source: taxSource,
+      ...taxProviderStamp,
       ticket_id: request.ticket_id ?? null,
     };
 

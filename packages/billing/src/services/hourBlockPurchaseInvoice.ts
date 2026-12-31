@@ -1,3 +1,4 @@
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
@@ -102,6 +103,7 @@ export async function createHourBlockPurchaseInvoiceInternal(
     is_prepayment: false,
     credit_expiration_date: null,
     tax_source: taxSource,
+    ...(await resolveTaxProviderStamp(trx, tenant, clientId, taxSource as string)),
   };
   await tenantDb(trx, tenant).table('invoices').insert(invoice);
 
