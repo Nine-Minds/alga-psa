@@ -2181,6 +2181,107 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     }
   }, 45_000);
 
+  it.runIf(Boolean(redisUrl))('completes a scheduled batch when recording a PDF filing failure also fails', async () => {
+    const { options, jobId } = await invoiceDeliveryFixture('BATCH-FIRST');
+    const invoiceIds = [options.invoiceId, randomUUID(), randomUUID()];
+    const invoiceNumbers = [options.invoiceNumber, 'BATCH-FILING-FAILURE', 'BATCH-LAST'];
+    const failedInvoiceId = invoiceIds[1];
+    await db('invoices').insert(invoiceIds.slice(1).map((invoice_id, index) => ({
+      tenant: TENANT, invoice_id, invoice_number: invoiceNumbers[index + 1],
+      client_id: CLIENT, status: 'sent', currency_code: 'USD', total_amount: 10000,
+    })));
+    mockInvoiceDeliveryRender(() => 'Scheduled invoice PDF');
+
+    const filingError = new Error('fixture: scheduled PDF filing refused');
+    const recordAssociation = DocumentAssociation.create;
+    const filing = vi.spyOn(DocumentAssociation, 'create').mockImplementation(async (trx, association) => {
+      if (association.entity_type === 'invoice' && association.entity_id === failedInvoiceId) throw filingError;
+      return recordAssociation(trx, association);
+    });
+    onTestFinished(() => { filing.mockRestore(); });
+
+    const jobModule = await import('server/src/services/job.service');
+    const { JobService } = await vi.importActual<typeof jobModule>('server/src/services/job.service');
+    const service = await JobService.create();
+    const create = vi.spyOn(jobModule.JobService, 'create').mockResolvedValue(service);
+    const recordDetail = service.updateJobDetailRecord.bind(service);
+    const progressError = new Error('fixture: failed PDF detail write refused');
+    let rejectedDetail = false;
+    const progress = vi.spyOn(service, 'updateJobDetailRecord').mockImplementation(async (detailId, status, metadata) => {
+      if (!rejectedDetail && status === 'failed' && metadata?.invoiceId === failedInvoiceId) {
+        const detail = await db('job_details').where({ tenant: TENANT, job_id: jobId, detail_id: detailId }).first();
+        if (detail?.step_name === 'pdf') {
+          rejectedDetail = true;
+          throw progressError;
+        }
+      }
+      await recordDetail(detailId, status, metadata);
+    });
+    onTestFinished(() => { create.mockRestore(); progress.mockRestore(); });
+
+    const providerSend = vi.fn(async (_message: { attachments?: { filename: string }[] }) => ({
+      success: true, providerId: 'fixture', providerType: 'smtp', sentAt: new Date(),
+    }));
+    class ScheduledBatchEmail extends BaseEmailService {
+      protected getServiceName() { return 'ScheduledBatchEmail'; }
+      protected getFromAddress() { return 'sender@example.test'; }
+      protected async getEmailProvider() {
+        return { providerId: 'fixture', providerType: 'smtp', sendEmail: providerSend } as import('@alga-psa/types').IEmailProvider;
+      }
+      protected override async logEmailSendResult() {}
+    }
+    const email = new ScheduledBatchEmail();
+    sendEmail.mockImplementation(email.sendEmail.bind(email));
+    const deliveredAttachments = () => providerSend.mock.calls.map(([message]) => message.attachments?.[0]?.filename);
+
+    const runBatch = async (id: string, ids: string[]) => {
+      await db('jobs').insert({ tenant: TENANT, job_id: id, type: 'invoice-email', status: 'pending' });
+      return InvoiceEmailHandler.handle(randomUUID(), {
+        jobServiceId: id, tenantId: TENANT, invoiceIds: ids, includeCopies: false,
+        metadata: { tenantId: TENANT, user_id: USER },
+        steps: ids.flatMap((invoiceId) => ['pdf', 'email'].map((type) => ({
+          stepName: type, type, metadata: { invoiceId },
+        }))),
+      });
+    };
+    const summary = await runBatch(jobId, invoiceIds);
+    expect(rejectedDetail).toBe(true);
+    expect(summary).toMatchObject({
+      successCount: 2, failureCount: 1, pendingCount: 0, uncertainCount: 0,
+      results: [
+        { invoiceId: invoiceIds[0], invoiceNumber: invoiceNumbers[0], status: 'sent' },
+        {
+          invoiceId: failedInvoiceId, invoiceNumber: invoiceNumbers[1], status: 'failed',
+          error: `Failed to process Invoice #${invoiceNumbers[1]} for Race fixture: ${filingError.message}`,
+          progressRecordingFailed: true,
+        },
+        { invoiceId: invoiceIds[2], invoiceNumber: invoiceNumbers[2], status: 'sent' },
+      ],
+    });
+    await expect(getJobProgressAction(jobId)).resolves.toMatchObject({ header: { status: 'completed' } });
+    const originalJob = await db('jobs').where({ tenant: TENANT, job_id: jobId }).first();
+    expect(originalJob.metadata.deliverySummary).toEqual({
+      ...summary,
+      results: summary.results.map((result) => result.status === 'sent'
+        ? { ...result, guidance: 'deliveryRecorded', settledByWorker: true }
+        : result),
+    });
+    expect(deliveredAttachments()).toEqual([invoiceNumbers[0], invoiceNumbers[2]].map((number) => `invoice_${number}.pdf`));
+
+    filing.mockRestore();
+    progress.mockRestore();
+    const retryJobId = randomUUID();
+    const retry = await runBatch(retryJobId, [failedInvoiceId]);
+    expect(retry).toMatchObject({
+      successCount: 1, failureCount: 0,
+      results: [{ invoiceId: failedInvoiceId, invoiceNumber: invoiceNumbers[1], status: 'sent' }],
+    });
+    expect(deliveredAttachments()).toEqual([invoiceNumbers[0], invoiceNumbers[2], invoiceNumbers[1]].map((number) => `invoice_${number}.pdf`));
+    expect(await db('jobs').where({ tenant: TENANT, job_id: jobId }).first()).toMatchObject({
+      status: 'completed', metadata: { deliverySummary: originalJob.metadata.deliverySummary },
+    });
+  }, 45_000);
+
   it.runIf(Boolean(redisUrl)).each(['immediate', 'background'] as const)('retains the exact %s invoice attachment during refresh', async (path) => {
     const { options, doc, deliver } = await invoiceDeliveryFixture(path === 'immediate' ? 'RACE-101' : 'RACE-102');
     const { invoiceId, invoiceNumber } = options;

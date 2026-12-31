@@ -785,7 +785,7 @@ export class InvoiceEmailHandler {
             ...(error instanceof PendingPdfDeliveryError ? { guidance: 'previousDeliveryPending' } : {}),
             ...(transportOutcome?.deliveryAttemptId ? { deliveryAttemptId: transportOutcome.deliveryAttemptId, guidance: 'providerRefused' } : {}),
           };
-          // A failed progress write must not replace a confirmed transport failure.
+          // Preserve the invoice failure even if recording its progress fails.
           try {
             if (pdfDetailId && !pdfCompleted) {
               await jobService.updateJobDetailRecord(
@@ -812,9 +812,10 @@ export class InvoiceEmailHandler {
               );
             }
           } catch (progressError) {
-            if (!transportOutcome) throw progressError;
             failure.progressRecordingFailed = true;
-            logger.warn('[InvoiceEmailHandler] Failed to record job progress after dispatch', { tenantId, invoiceId, error: progressError });
+            logger.warn('[InvoiceEmailHandler] Failed to record invoice failure in job details', {
+              tenantId, jobServiceId, invoiceId, invoiceNumber, error: progressError,
+            });
           }
           results.push(failure);
           firstFailure ??= { error, message: contextualError };
