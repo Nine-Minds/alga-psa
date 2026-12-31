@@ -97,12 +97,14 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({
-  default: ({ values, onValuesChange }: MultiPickerProps) => (
-    <select multiple aria-label={useFieldLabel()} value={values}
-      onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
-      <option value="creator">Creator</option><option value="colleague">Colleague</option>
-    </select>
-  ),
+  default: function MultiUserPicker({ values, onValuesChange }: MultiPickerProps) {
+    return (
+      <select multiple aria-label={useFieldLabel()} value={values}
+        onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
+        <option value="creator">Creator</option><option value="colleague">Colleague</option>
+      </select>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
   Switch: ({ checked, onCheckedChange }: SwitchProps) => (
