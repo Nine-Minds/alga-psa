@@ -1509,6 +1509,8 @@
       "reset": "Börja om",
       "default": "standard",
       "done": "Importen är klar",
+      "doneWithFailures": "Importen är klar med fel. Lyckades: {{succeeded}}. Misslyckades: {{failed}}.",
+      "noneImported": "Importen misslyckades. Inga kunder importerades. Misslyckades: {{failed}}.",
       "methodAttest": "Kunden har godkänt återkommande betalningar med den här betalningsmetoden",
       "alreadyEnrolled": "Redan anmäld",
       "scaRisk": "SCA-risk: inget bevis för att kortet sparats för användning utan kundmedverkan",
