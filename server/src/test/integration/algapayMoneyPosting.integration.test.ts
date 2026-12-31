@@ -2439,6 +2439,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       } } },
     });
     expect(await exceptions().where({ status: 'completed' })).toMatchObject([{ task_id: original.task_id }]);
+
+    economics.openReceivablesMinor['next-invoice'] = 44999;
+    await f.run(db, provider);
+    expect(await f.state(credit)).toMatchObject({
+      state: 'review', reason: 'accounting_economics_mismatch',
+      evidence: { differences: [{ field: 'openReceivablesMinor.next-invoice', deltaMinor: '-1' }] },
+    });
+    expect(write).toHaveBeenCalledTimes(1);
   }, 60_000);
 
   it('T025 recovers an accepted application even when the provider credit has already been consumed', async () => {
@@ -2467,6 +2475,111 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.ledger.findByAlgaId('algapay_credit_application', accepted.effectId, f.scope.targetRealm))
       .toMatchObject({ external_entity_id: accepted.remoteId });
     expect(await f.state(credit)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+  }, 60_000);
+
+  it.each(['verified', 'conflicting', 'mixed-reference'] as const)('T025 recovers an accepted cash note after an early %s echo', async echoKind => {
+    const f = await reconciliationFixture('split', 'xero');
+    const cash = f.operations.find(op => op.operation === 'algapay_cash_correction')!;
+    await db('accounting_sync_operations').where({ tenant: f.tenant, op_id: cash.op_id })
+      .update({ created_at: db.raw("clock_timestamp() - interval '1 minute'") });
+    const cashRef = cash.algapay_effect_id!;
+    const refundRef = `cash-note-refund:${cashRef}`;
+    const snapshot = async () => ({
+      invoice: await f.invoice(), payments: await f.payments(), credits: await f.credits(), commands: await f.cashCommands(),
+      allocations: await db('credit_allocations').where({ tenant: f.tenant }).orderBy('allocation_id'),
+    });
+    const before = await snapshot();
+    const worker = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
+    await expect(f.run(worker, {
+      ...f.provider,
+      write: async request => {
+        await f.provider.write(request);
+        await worker.destroy();
+      },
+    })).rejects.toThrow();
+    const note = f.remote.get(cashRef)!;
+    expect(f.writes).toEqual([cashRef]);
+    expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm)).toBeUndefined();
+    const echo = {
+      entityType: note.entityType, externalId: echoKind === 'conflicting' ? 'conflicting-cash-note' : note.remoteId,
+      deleted: false, syncToken: note.version, adjustmentReference: note.reference,
+    } satisfies AccountingExternalChange;
+    const wrongReference = { ...echo, adjustmentReference: refundRef };
+    const inbound = echoKind === 'mixed-reference' ? [echo, wrongReference] : [echo];
+    expect(await filterAdjustmentEchoes(f.scope, inbound)).toEqual([]);
+    const cashRow = () => f.rows().where({ op_id: cash.op_id }).first();
+    expect(await cashRow()).toMatchObject({ state: 'review', pending_inbound: inbound.map(change => ({ id: change.externalId })) });
+    await f.rows().update({ lease_until: db.raw("clock_timestamp() - interval '1 second'") });
+
+    const beforeRefund: unknown[] = [];
+    const provider: AdjustmentAccountingProvider = {
+      ...f.provider,
+      write: async request => {
+        if (request.step === 'cash_note_refund') {
+          beforeRefund.push({
+            mapping: await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm),
+            row: await cashRow(),
+            verifiedEcho: await db('algapay_accounting_evidence').where({
+              tenant: f.tenant, op_id: cash.op_id, kind: 'inbound_identity_verified',
+            }).first('evidence'),
+          });
+        }
+        await f.provider.write(request);
+      },
+    };
+    f.setUnavailable(true);
+    const restarted = await createTestDbConnection({ databaseName, recreate: false, runSeeds: false });
+    try {
+      await Promise.all([f.run(restarted, provider), f.run(db, provider)]);
+    } finally {
+      await restarted.destroy();
+    }
+    expect(f.writes.filter(ref => ref === cashRef)).toHaveLength(1);
+    expect(f.lookups.filter(ref => ref === cashRef)).toHaveLength(echoKind === 'conflicting' ? 2 : 3);
+    expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', cashRef, f.scope.targetRealm))
+      .toMatchObject({ external_entity_id: note.remoteId });
+    expect(await snapshot()).toEqual(before);
+    const totalPaid = before.payments.reduce((total, row) => total + Number(row.amount), 0);
+    expect(totalPaid).toBe(40000);
+    expect(computeBalanceDue({ totalPaid, totalAmount: Number(before.invoice.total_amount),
+      creditApplied: Number(before.invoice.credit_applied) })).toBe(0);
+    expect(before.commands).toHaveLength(1);
+    expect(before.payments).toHaveLength(2);
+    expect(before.credits).toHaveLength(2);
+    expect(before.allocations).toHaveLength(1);
+    expect(before.credits.map(row => Number(row.remaining_amount)).sort((a, b) => a - b)).toEqual([1234, 5000]);
+
+    if (echoKind !== 'verified') {
+      expect(beforeRefund).toEqual([]);
+      expect(f.writes).not.toContain(refundRef);
+      expect(f.remote.has(refundRef)).toBe(false);
+      expect(await cashRow()).toMatchObject({ state: 'review', reason: 'unverified_inbound_blocks_accounting_write',
+        pending_inbound: [{ id: echo.externalId,
+          reference: echoKind === 'mixed-reference' ? wrongReference.adjustmentReference : echo.adjustmentReference }] });
+    } else {
+      expect(beforeRefund).toMatchObject([{
+        mapping: { external_entity_id: note.remoteId, metadata: { organisationId: note.binding.organisationId,
+          adjustmentReference: cashRef, syncToken: note.version } },
+        row: { state: 'syncing', pending_inbound: [] },
+        verifiedEcho: { evidence: { inbound: [{ id: note.remoteId, reference: cashRef }], records: [note] } },
+      }]);
+      expect(f.writes.filter(ref => ref === refundRef)).toHaveLength(1);
+      expect(f.remote.get(refundRef)).toMatchObject({ step: 'cash_note_refund', entityType: 'Payment' });
+      expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'provider_evidence_unavailable_or_conflicting' });
+    }
+    f.setUnavailable(false);
+    const writes = [...f.writes];
+    await f.run(db, provider);
+    expect(f.writes).toEqual(writes);
+    expect(await snapshot()).toEqual(before);
+    if (echoKind === 'verified') {
+      expect(await f.state(cash)).toMatchObject({ state: 'synced', evidence: { differences: [],
+        observed: { records: expect.arrayContaining([note, expect.objectContaining({ reference: refundRef })]) },
+        expected: { economics: { cashMovementMinor: -10000, taxReductionMinor: 1001, revenueReductionMinor: 8999,
+          remainingCreditMinor: 0, openReceivablesMinor: { 'original-invoice': 0 } } } } });
+    } else {
+      expect(await cashRow()).toMatchObject({ state: 'review', pending_inbound: [{ id: echo.externalId }] });
+    }
   }, 60_000);
 
   it('T025 resumes only the second cash step and requires definitive lookup and destination identity', async () => {
@@ -2534,31 +2647,76 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const before = await snapshot();
     const write = vi.fn(f.provider.write);
     const provider = { ...f.provider, write };
-    await f.run(db, provider);
-    await f.run(db, provider);
-    expect(write.mock.calls.map(([request]) => request.step)).toEqual(['correction', 'correction']);
-    expect(await snapshot()).toEqual(before);
-    for (const operation of [cash, credit]) {
-      expect(await f.state(operation)).toMatchObject({ state: 'review', reason: 'adjustment_credit_note_mapping_conflict' });
-      expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
-        .whereRaw("context_data->>'entity_id' = ?", [operation.op_id]))
-        .toMatchObject([{ context_data: { reason: 'adjustment_credit_note_mapping_conflict' } }]);
-    }
+    const links = [[cash, cashNote], [credit, creditNote]] as const;
+    const expectReviewWithoutWrites = async (reason: string) => {
+      expect(write).not.toHaveBeenCalled();
+      expect(await snapshot()).toEqual(before);
+      for (const operation of [cash, credit]) {
+        expect(await f.state(operation)).toMatchObject({ state: 'review', reason });
+        expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+          .whereRaw("context_data->>'entity_id' = ?", [operation.op_id]))
+          .toMatchObject([{ context_data: { reason } }]);
+      }
+    };
 
-    for (const [operation, mapping] of [[cash, cashNote], [credit, creditNote]] as const) {
+    await f.run(db, provider);
+    await expectReviewWithoutWrites('mapped_remote_record_missing');
+
+    // The provider already has a record under each stable reference. Neither
+    // that lookup nor a conflicting adjustment mapping can override the invoice link.
+    for (const [operation] of links) {
+      const effectId = operation.algapay_effect_id!;
+      const accepted = f.recordFor({
+        binding: { tenantId: f.tenant, adapterType: f.scope.adapterType, targetRealm: f.scope.targetRealm,
+          organisationId: operation.target_organisation_id!, operationId: operation.op_id, sourceEffectId: effectId },
+        step: 'correction', reference: effectId, effectId, source: operation.payload!, prerequisiteIds: {},
+      });
+      f.remote.set(effectId, accepted);
+    }
+    await f.run(db, provider);
+    await expectReviewWithoutWrites('accounting_mapping_conflict');
+    for (const [operation] of links) {
+      const accepted = f.remote.get(operation.algapay_effect_id!)!;
+      await f.ledger.insert({
+        algaEntityType: 'algapay_adjustment_effect', algaEntityId: accepted.effectId,
+        externalEntityId: accepted.remoteId, targetRealm: f.scope.targetRealm,
+        metadata: { entityType: accepted.entityType, organisationId: operation.target_organisation_id,
+          adjustmentReference: accepted.reference },
+      });
+    }
+    await f.run(db, provider);
+    await expectReviewWithoutWrites('adjustment_credit_note_mapping_conflict');
+    await db('tenant_external_entity_mappings').where({ tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect' }).delete();
+
+    for (const [operation, mapping] of links) {
       const remote = f.remote.get(operation.algapay_effect_id!)!;
       await db('tenant_external_entity_mappings').where({ tenant: f.tenant, id: mapping.id })
         .update({ external_entity_id: remote.remoteId });
     }
+    await f.run(db, {
+      ...provider,
+      lookup: async request => {
+        const result = await f.provider.lookup(request);
+        return result.kind === 'found' ? { kind: 'found', record: {
+          ...result.record, binding: { ...result.record.binding, organisationId: 'foreign-organisation' },
+        } } : result;
+      },
+    });
+    await expectReviewWithoutWrites('provider_record_identity_conflict');
     await f.run(db, provider);
-    const dependents = write.mock.calls.slice(2).map(([request]) => request)
+    await f.run(db, provider);
+    const dependents = write.mock.calls.map(([request]) => request)
       .sort((left, right) => left.step.localeCompare(right.step));
     expect(dependents).toMatchObject([
       { step: 'cash_note_refund', prerequisiteIds: { cashNote: f.remote.get(cash.algapay_effect_id!)!.remoteId } },
       { step: 'credit_application', prerequisiteIds: { creditNote: f.remote.get(credit.algapay_effect_id!)!.remoteId } },
     ]);
-    expect(await f.state(cash)).toMatchObject({ state: 'synced' });
-    expect(await f.state(credit)).toMatchObject({ state: 'synced' });
+    for (const [operation] of links) {
+      const note = f.remote.get(operation.algapay_effect_id!)!;
+      expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', note.effectId, f.scope.targetRealm))
+        .toMatchObject({ external_entity_id: note.remoteId });
+      expect(await f.state(operation)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+    }
     expect(await snapshot()).toEqual(before);
 
     // A later relink cannot let already-completed dependent work hide drift.
@@ -2567,7 +2725,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.state(cash)).toMatchObject({ state: 'review' });
     await f.run(db, provider);
     expect(await f.state(cash)).toMatchObject({ state: 'review', reason: 'adjustment_credit_note_mapping_conflict' });
-    expect(write).toHaveBeenCalledTimes(4);
+    expect(write).toHaveBeenCalledTimes(2);
     expect(await snapshot()).toEqual(before);
   }, 60_000);
 
@@ -2696,13 +2854,14 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     }
     expect(await f.state(op)).toMatchObject({ state: 'manually_reconciled', manual_resolution: {
       operator: f.user.user_id, reason: request.reason, reference: request.reference, at: expect.any(String),
+      verification: { observed: { records: [remote] },
+        differences: [{ field: 'openReceivablesMinor.original-invoice', deltaMinor: '-1' }] },
     } });
     await f.run();
     expect(await f.state(op)).toMatchObject({ state: 'manually_reconciled' });
     const echo = { entityType: remote.entityType, externalId: remote.remoteId, deleted: false, syncToken: '1' };
     expect(await filterAdjustmentEchoes(f.scope, [echo])).toEqual([]);
-    expect(await filterAdjustmentEchoes(f.scope, [{ ...echo, syncToken: '2' }, { ...echo, deleted: true },
-      { ...echo, adjustmentReference: randomUUID() }])).toEqual([]);
+    expect(await filterAdjustmentEchoes(f.scope, [{ ...echo, syncToken: '2' }, { ...echo, deleted: true }])).toEqual([]);
     expect(await f.state(op)).toMatchObject({ state: 'review' });
     await f.run();
     expect(await f.state(op)).toMatchObject({ state: 'review', reason: 'provider_observation_not_confirmed' });

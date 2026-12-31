@@ -26,6 +26,8 @@ const STEP_MAPPING_TYPES = [
 
 export type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
 type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
+export type DeliveryWork = AdjustmentSyncWork & { linkedCreditNoteId?: string };
+type DeliveryPlan = Omit<AdjustmentSyncPlan, 'work'> & { work: DeliveryWork[] };
 
 const waiting = (reason: string): Readiness => ({ state: 'waiting', reason });
 const blocked = (reason: string): Readiness => ({ state: 'blocked', reason });
@@ -68,6 +70,7 @@ function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms:
     return {
       id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
       entityTypes: new Set(compatible.flatMap(row => row.metadata?.entityType ? [row.metadata.entityType] : [])),
+      references: new Set(compatible.flatMap(row => row.metadata?.adjustmentReference ? [row.metadata.adjustmentReference] : [])),
       // Existing incompatible links are historical ownership evidence.
       conflict: rows.length > 0 && remoteIds.size !== 1,
     };
@@ -199,19 +202,20 @@ async function originalReadiness(
 }
 
 async function noteMapping(
-  findMapping: FindMapping | undefined, noteId: string, effectId: string,
+  findMapping: FindMapping | undefined, noteId: string, effectId: string, usesCreditNote: boolean,
 ): Promise<{ id?: string; conflict: boolean } | undefined> {
   if (!findMapping) return;
   const [note, correction] = await Promise.all([
-    findMapping('invoice', noteId), findMapping('algapay_adjustment_effect', effectId),
+    findMapping('invoice', noteId), usesCreditNote ? findMapping('algapay_adjustment_effect', effectId) : undefined,
   ]);
-  if (note.conflict || correction.conflict ||
-    (note.id && [...note.entityTypes].some(type => type !== 'CreditMemo')) ||
-    (correction.id && (correction.entityTypes.size !== 1 || !correction.entityTypes.has('CreditMemo'))) ||
-    (note.id && correction.id && note.id !== correction.id)) {
+  if (note.conflict || correction?.conflict ||
+    (note.id && (!usesCreditNote || [...note.entityTypes].some(type => type !== 'CreditMemo'))) ||
+    (correction?.id && (correction.entityTypes.size !== 1 || !correction.entityTypes.has('CreditMemo'))) ||
+    [...note.references, ...(correction?.references ?? [])].some(reference => reference !== effectId) ||
+    (note.id && correction?.id && note.id !== correction.id)) {
     return { conflict: true };
   }
-  return note.id ? note : correction;
+  return { id: note.id ?? correction?.id, conflict: false };
 }
 
 async function creditWork(
@@ -291,7 +295,7 @@ async function creditWork(
 
 export async function planDelivery(
   scope: AdjustmentSyncScope, readConnections: ConnectionReader, schedule: boolean, includeCashNoteRefund: boolean, reconciliationOperationId?: string,
-): Promise<AdjustmentSyncPlan> {
+): Promise<DeliveryPlan> {
   const db = tenantDb(scope.knex, scope.tenantId);
   const query = db.table<AccountingSyncOperation>('accounting_sync_operations')
     .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]);
@@ -309,7 +313,7 @@ export async function planDelivery(
     op.adapter_type === scope.adapterType && op.target_realm === scope.targetRealm;
   const holds = collectAdjustmentOriginalHolds(operations
     .filter(op => op.status === 'pending' && inScope(op)).map(op => op.payload));
-  const plan: AdjustmentSyncPlan = { ...holds, work: [], allowedOriginals: new Set() };
+  const plan: DeliveryPlan = { ...holds, work: [], allowedOriginals: new Set() };
   if (!operations.length) return plan;
   const [settings, connections] = await Promise.all([
     getAccountingSyncSettings(scope.knex, scope.tenantId), readConnections(scope.tenantId),
@@ -343,11 +347,12 @@ export async function planDelivery(
     const noteId = operation.payload?.creditNoteInvoiceId;
     const spendable = operation.operation === 'algapay_spendable_credit';
     const cashNoteRefund = includeCashNoteRefund && operation.operation === 'algapay_cash_correction';
-    const note = (spendable || cashNoteRefund) && typeof noteId === 'string'
-      ? await noteMapping(findMapping, noteId, operation.alga_entity_id) : undefined;
-    const parent: AdjustmentSyncWork = {
+    const note = typeof noteId === 'string' && (reconciliationOperationId || spendable || cashNoteRefund)
+      ? await noteMapping(findMapping, noteId, operation.alga_entity_id, spendable || cashNoteRefund) : undefined;
+    const parent: DeliveryWork = {
       operationId: operation.op_id, effectId: operation.alga_entity_id,
       step: 'correction', reference: operation.alga_entity_id,
+      ...(reconciliationOperationId && note?.id ? { linkedCreditNoteId: note.id } : {}),
       ...(note?.conflict ? reviewRequired('adjustment_credit_note_mapping_conflict') : prerequisite),
     };
     if (operation.status === 'pending' || reconciliationOperationId) {
@@ -378,6 +383,7 @@ export interface InboundAdjustmentReview {
   operation?: AccountingSyncOperation;
   organisation?: string;
   previousVersion?: string | null;
+  ambiguous?: boolean;
   reason: string;
 }
 
@@ -463,7 +469,7 @@ export async function filterEchoes(
         match.metadata?.syncToken === change.syncToken &&
         (change.adjustmentReference === undefined || change.adjustmentReference === match.metadata?.adjustmentReference);
       if (!verified) await review(change, {
-        organisation, operation, previousVersion: match.metadata?.syncToken ?? null,
+        organisation, operation, previousVersion: match.metadata?.syncToken ?? null, ambiguous: matches.length > 1,
         reason: scopeConflict ? 'inbound_adjustment_destination_conflict'
           : change.deleted ? 'provider_record_deleted' : 'provider_record_changed_or_unverified',
       });
