@@ -1191,7 +1191,7 @@ export function TemplateTaskForm({
 
                 {/* Existing dependencies list */}
                 {localDependencies.length > 0 && (
-                  <div className="space-y-2 mb-block">
+                  <div className="space-y-board-card mb-block">
                     {localDependencies.map(dep => {
                       const typeInfo = getDependencyTypeInfo(dep.dependencyType);
                       return (
@@ -1267,7 +1267,7 @@ export function TemplateTaskForm({
                   </p>
                 )}
 
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-xs text-gray-500 mt-fact">
                   {t('templates.taskForm.dependenciesHelp', 'Define task dependencies to control execution order when project is created')}
                 </p>
               </div>

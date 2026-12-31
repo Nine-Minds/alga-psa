@@ -750,7 +750,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('quickAddClient.validationHeader', { defaultValue: 'Please correct the following errors:' })}
                   </p>
                   <ul className="list-disc list-inside space-y-fact">

@@ -238,7 +238,7 @@ export function ProjectTaskStatusSelector({
 
           {/* Available statuses dropdown */}
           {showAvailableList && unselectedStatuses.length > 0 && (
-            <div className="border rounded-lg p-tile bg-gray-50 space-y-2">
+            <div className="border rounded-lg p-tile bg-gray-50 space-y-head">
               <div className="text-xs font-medium text-gray-600 mb-head">
                 {t('settings.statuses.available_statuses_click_add', 'Available statuses (click to add):')}
               </div>
@@ -257,7 +257,7 @@ export function ProjectTaskStatusSelector({
                 >
                   {status.color && (
                     <Circle
-                      className="w-4 h-4 mr-2"
+                      className="w-4 h-4 mr-toolbar"
                       fill={status.color}
                       stroke={status.color}
                     />
@@ -283,7 +283,7 @@ export function ProjectTaskStatusSelector({
                 return (
                   <div
                     key={selected.status_id}
-                    className="flex items-center gap-toolbar p-3 bg-white hover:bg-gray-50"
+                    className="flex items-center gap-toolbar px-tile-x py-list-row bg-white hover:bg-gray-50"
                   >
                     {/* Reorder buttons */}
                     <div className="flex flex-col gap-0.5">
@@ -349,7 +349,7 @@ export function ProjectTaskStatusSelector({
             </div>
           ) : (
             <div className="text-sm text-gray-500 p-tile bg-gray-50 rounded-lg border-2 border-dashed">
-              <p className="font-medium mb-1">
+              <p className="font-medium mb-fact">
                 {t('settings.statuses.none_selected', 'No statuses selected')}
               </p>
               <p className="text-xs">
@@ -366,7 +366,7 @@ export function ProjectTaskStatusSelector({
 
       {/* Error message */}
       {error && (
-        <p className="text-xs text-destructive mt-1">{error}</p>
+        <p className="text-xs text-destructive mt-fact">{error}</p>
       )}
 
       {/* Quick Add Status Dialog */}

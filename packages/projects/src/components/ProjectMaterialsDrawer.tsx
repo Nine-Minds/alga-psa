@@ -579,7 +579,7 @@ export default function ProjectMaterialsDrawer({
                 <Label htmlFor="project-materials-currency-select">{materialsT('priceCurrency', 'Price currency')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-gray-500">
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <Loader2 className="w-4 h-4 mr-toolbar animate-spin" />
                     {materialsT('loadingPrices', 'Loading prices...')}
                   </div>
                 ) : productPrices.length === 0 ? (
@@ -747,7 +747,7 @@ export default function ProjectMaterialsDrawer({
 
         {isLoading ? (
           <div className="flex items-center justify-center py-empty text-gray-500">
-            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+            <Loader2 className="w-5 h-5 mr-toolbar animate-spin" />
             {materialsT('loadingMaterials', 'Loading materials...')}
           </div>
         ) : materials.length === 0 ? (
@@ -965,7 +965,7 @@ export default function ProjectMaterialsDrawer({
                   id={`${id}-created-invoice-${invoice.currency_code}`}
                   key={invoice.invoice_id}
                   href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${invoice.invoice_id}`}
-                  className="flex items-center justify-between rounded border p-3 text-primary-600 hover:bg-gray-50"
+                  className="flex items-center justify-between rounded border p-tile text-primary-600 hover:bg-gray-50"
                 >
                   <span>{materialsT('currencyDraftLink', '{{currency}} draft invoice', { currency: invoice.currency_code })}</span>
                   <span className="text-xs text-gray-500">{materialsT('productCount', '{{count}} products', { count: invoice.product_count })}</span>
@@ -977,7 +977,7 @@ export default function ProjectMaterialsDrawer({
             <p className="text-sm text-gray-600">
               {materialsT('invoiceReviewHelp', 'Eligible products are preselected. One draft invoice will be created per currency.')}
             </p>
-            <div className="space-y-2">
+            <div className="space-y-field">
               {(invoiceReview?.rows ?? []).map((row) => (
                 <label key={row.project_material_id} className="flex items-center gap-toolbar rounded border p-tile">
                   <input

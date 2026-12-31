@@ -817,7 +817,7 @@ export default function TaskListView({
       <div className="text-xs space-y-2 min-w-[220px]">
         {deps.predecessors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
+            <div className="font-medium text-gray-300 mb-label">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
             {deps.predecessors.map((d, i) => {
               const info = getDependencyTypeInfo(d.dependency_type);
               return (
@@ -832,7 +832,7 @@ export default function TaskListView({
         )}
         {deps.successors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
+            <div className="font-medium text-gray-300 mb-label">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
             {deps.successors.map((d, i) => {
               const info = getDependencyTypeInfo(d.dependency_type);
               return (
@@ -1362,7 +1362,7 @@ export default function TaskListView({
           <div className="flex items-center justify-center h-full text-[rgb(var(--color-text-500))]">
             <div className="text-center">
               <p className="text-base font-medium">{t('phases.noPhases', 'No phases to display')}</p>
-              <p className="text-sm mt-1">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
+              <p className="text-sm mt-fact">{t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}</p>
               {onAddPhase && (
                 <CreateButton
                   id="add-phase-empty-state"
@@ -1442,7 +1442,7 @@ export default function TaskListView({
 
                               {/* Phase dates */}
                               {(phaseGroup.phase.start_date || phaseGroup.phase.end_date) && (
-                                <div className="flex items-center gap-block mt-2 text-sm text-[rgb(var(--color-text-500))]">
+                                <div className="flex items-center gap-block mt-fact text-sm text-[rgb(var(--color-text-500))]">
                                   {phaseGroup.phase.start_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar className="w-3.5 h-3.5" />
@@ -1875,7 +1875,7 @@ export default function TaskListView({
                                               <Tooltip
                                                 content={
                                                   <div className="text-xs space-y-fact">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                                                     {resources.map((resource, i) => {
                                                       const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                                                       const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -2008,7 +2008,7 @@ export default function TaskListView({
                                               content={
                                                 checklist.items && checklist.items.length > 0 ? (
                                                   <div className="text-xs space-y-fact max-w-xs">
-                                                    <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
+                                                    <div className="font-medium text-gray-300 mb-label">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                                                     {checklist.items.map((item, i) => (
                                                       <div key={i} className="flex items-center gap-1.5">
                                                         {item.completed ? (
@@ -2107,7 +2107,7 @@ export default function TaskListView({
 
         {/* Add Phase button */}
         {onAddPhase && (
-          <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-3">
+          <div className="border-t border-[rgb(var(--color-border-100)/0.72)] p-tile">
             <CreateButton
               id="add-phase-list-view"
               variant="default"

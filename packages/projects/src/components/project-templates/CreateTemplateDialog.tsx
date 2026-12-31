@@ -245,7 +245,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
               </datalist>
             </div>
 
-            <div className="border-t pt-field mt-2">
+            <div className="border-t pt-field mt-field">
               <label className="block text-sm font-medium text-gray-700 mb-label">
                 {t('templates.create.whatToInclude', 'What to include from the project:')}
               </label>

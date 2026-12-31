@@ -117,7 +117,7 @@ export default function BulkAssignTicketsDialog({
               <p className="font-medium">
                 {t('bulk.assign.failedHeading', 'The following tickets could not be reassigned:')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}

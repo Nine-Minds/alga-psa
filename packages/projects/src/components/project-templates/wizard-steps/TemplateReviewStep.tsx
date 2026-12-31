@@ -257,7 +257,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                 </div>
 
                                 {/* Tasks in this status */}
-                                <div className="p-2 space-y-2 bg-[rgb(var(--color-border-50))] min-h-[60px]">
+                                <div className="p-2 space-y-board-card bg-[rgb(var(--color-border-50))] min-h-[60px]">
                                   {statusTasks
                                     .sort((a, b) => a.order_number - b.order_number)
                                     .map((task) => {
@@ -269,7 +269,7 @@ export function TemplateReviewStep({ data, availableStatuses }: TemplateReviewSt
                                           key={task.temp_id}
                                           className="bg-[rgb(var(--color-card))] p-2 rounded border border-[rgb(var(--color-border-200))] text-xs"
                                         >
-                                          <div className="font-medium text-gray-900 mb-1">
+                                          <div className="font-medium text-gray-900 mb-fact">
                                             {task.task_name}
                                           </div>
                                           {(task.estimated_hours || taskChecklists.length > 0) && (

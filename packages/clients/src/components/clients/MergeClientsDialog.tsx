@@ -665,7 +665,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           {preview?.contracts.map((contract) => {
             const choice = contractChoices[contract.clientContractId];
             return (
-              <li key={contract.clientContractId} className="space-y-2 px-3 py-2">
+              <li key={contract.clientContractId} className="space-y-2 px-tile-x py-list-row">
                 <div className="flex items-center justify-between gap-block">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
@@ -742,7 +742,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             })}
           </p>
           {(preview?.unrestrictedPortalUserIds.length ?? 0) > 0 && (
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-fact text-xs text-gray-500">
               {t('mergeClients.pinGrantsCount', {
                 defaultValue: '{{count}} portal user(s) affected',
                 count: preview?.unrestrictedPortalUserIds.length ?? 0,
@@ -757,7 +757,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
           <p className="text-sm font-medium">
             {t('mergeClients.groupRenames', { defaultValue: 'Contact groups renamed to avoid a clash' })}
           </p>
-          <ul className="mt-1 space-y-fact text-xs text-gray-600">
+          <ul className="mt-fact space-y-fact text-xs text-gray-600">
             {preview?.visibilityGroupRenames.map((rename) => (
               <li key={rename.groupId} className="flex items-center gap-1">
                 <span>{rename.from}</span>
@@ -858,7 +858,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         <p className="text-sm font-medium">
           {t('mergeClients.previewHeading', { defaultValue: 'What will move' })}
         </p>
-        <ul className="mt-2 grid grid-cols-2 gap-x-block gap-y-fact text-xs text-gray-600">
+        <ul className="mt-head grid grid-cols-2 gap-x-block gap-y-fact text-xs text-gray-600">
           {Object.entries(preview?.counts ?? {})
             .filter(([, count]) => count > 0)
             .map(([label, count]) => (
@@ -890,7 +890,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         <p className="text-sm font-medium">
           {t('mergeClients.profilesHeading', { defaultValue: 'Billing profiles after the merge' })}
         </p>
-        <ul className="mt-1 space-y-fact text-xs text-gray-600">
+        <ul className="mt-fact space-y-fact text-xs text-gray-600">
           {preview?.profiles.map((profile) => (
             <li key={profile.billingProfileId} className="flex items-center gap-1">
               <span>{profile.currentName}</span>
@@ -923,7 +923,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       </p>
       <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
         {mergedPreview?.externalMappings.map((mapping) => (
-          <li key={mapping.mappingId} className="flex items-start gap-toolbar px-3 py-2">
+          <li key={mapping.mappingId} className="flex items-start gap-toolbar px-tile-x py-list-row">
             <Checkbox
               id={`merge-remap-${mapping.mappingId}`}
               checked={Boolean(remapChoices[mapping.mappingId])}
@@ -954,7 +954,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   const body = () => {
     if (isLoadingPreview) {
       return (
-        <div className="flex items-center gap-toolbar py-8 text-sm text-gray-600">
+        <div className="flex items-center gap-toolbar py-empty text-sm text-gray-600">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('mergeClients.loadingPreview', { defaultValue: 'Working out what would move…' })}
         </div>

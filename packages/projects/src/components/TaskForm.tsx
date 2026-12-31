@@ -2018,7 +2018,7 @@ export default function TaskForm({
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
-              <p className="font-medium mb-2">{taskFormT('validationTitle', 'Please fill in the required fields:')}</p>
+              <p className="font-medium mb-head">{taskFormT('validationTitle', 'Please fill in the required fields:')}</p>
               <ul className="list-disc list-inside space-y-fact">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>
@@ -2037,7 +2037,7 @@ export default function TaskForm({
         {refusedFields && (
           <Alert id="task-form-refused-fields" variant="destructive" className="mb-block">
             <AlertDescription>
-              <p className="font-medium mb-2">
+              <p className="font-medium mb-head">
                 {taskFormT('refusedTitle', 'These changes could not be saved. Nothing was changed.')}
               </p>
               <ul className="list-disc list-inside space-y-fact">
@@ -2051,7 +2051,7 @@ export default function TaskForm({
         {conflictTask !== undefined && (
           <Alert id="task-form-conflict" variant="destructive" className="mb-block">
             <AlertDescription>
-              <p className="mb-2">
+              <p className="mb-head">
                 {taskFormT('conflictMessage', 'This task was changed by someone else while you were editing.')}
               </p>
               <Button
@@ -2188,7 +2188,7 @@ export default function TaskForm({
               {taskFormT('serviceHelp', 'When set, this service will be automatically selected when creating time entries from this task.')}
             </p>
             {!selectedServiceId && applicableInheritedService && (
-              <p className="text-xs text-gray-500 mt-1" id="task-service-inherited-hint">
+              <p className="text-xs text-gray-500 mt-fact" id="task-service-inherited-hint">
                 {applicableInheritedService.source === 'phase'
                   ? taskFormT('serviceInheritedFromPhase', 'Inherits {{service}} from the phase.', {
                       service: applicableInheritedService.serviceName ?? '',
@@ -2850,7 +2850,7 @@ export default function TaskForm({
                 count: docsToShow.length,
                 cleanupType,
               })}</p>
-              <ul className="list-disc list-inside mt-2 text-sm">
+              <ul className="list-disc list-inside mt-head text-sm">
                 {docsToShow.slice(0, 5).map(doc => (
                   <li key={doc.document_id} className="truncate">
                     {doc.document_name}
@@ -2890,7 +2890,7 @@ export default function TaskForm({
               <p>{taskFormT('createdTicketsIntro', 'You created {{count}} tickets during this session:', {
                 count: sessionCreatedTickets.length,
               })}</p>
-              <ul className="list-disc list-inside mt-2 text-sm">
+              <ul className="list-disc list-inside mt-head text-sm">
                 {sessionCreatedTickets.slice(0, 5).map(ticket => (
                   <li key={ticket.ticket_id} className="truncate">
                     {ticket.ticket_number} - {ticket.title}

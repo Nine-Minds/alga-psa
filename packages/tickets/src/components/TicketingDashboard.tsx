@@ -2545,7 +2545,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                 </Button>
               )}
               end={<>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-toolbar shrink-0">
                   <Label htmlFor={`${id}-bundle-view-toggle`} className={`${densityClasses.tagSize === 'sm' ? 'text-xs' : 'text-sm'} text-gray-600`}>
                     {t('dashboard.bundledToggle', 'Bundled')}
                   </Label>
@@ -2777,7 +2777,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
       {(() => {
         const bulkMoveFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${id}-bulk-move-cancel`}
               variant="outline"
@@ -2813,7 +2813,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.move.failedItemsHeading', 'The following tickets could not be moved:')}</p>
-                <ul className="mt-2 space-y-fact">
+                <ul className="mt-head space-y-fact">
                   {bulkMoveErrors.map(error => {
                     const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
                     const label = detail?.ticket_number || detail?.title || error.ticketId;
@@ -2841,7 +2841,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
           </div>
           <div className="mb-block space-y-block">
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationBoard', 'Destination board')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationBoard', 'Destination board')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-board`}
                 value={selectedDestinationBoardId}
@@ -2857,7 +2857,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               />
             </div>
             <div>
-              <div className="text-sm font-medium text-gray-700 mb-1">{t('bulk.move.destinationStatus', 'Destination status')}</div>
+              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationStatus', 'Destination status')}</div>
               <CustomSelect
                 id={`${id}-bulk-move-status`}
                 value={selectedDestinationStatusId}
@@ -2906,7 +2906,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
 
       {(() => {
         const bulkDeleteFooter = (
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id={`${id}-bulk-delete-cancel`}
               variant="outline"
@@ -2943,7 +2943,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.delete.failedItemsHeading', 'The following tickets could not be deleted:')}</p>
-                <ul className="mt-2 space-y-fact">
+                <ul className="mt-head space-y-fact">
                   {bulkDeleteErrors.map(error => {
                     const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
                     const label = detail?.ticket_number || detail?.title || error.ticketId;

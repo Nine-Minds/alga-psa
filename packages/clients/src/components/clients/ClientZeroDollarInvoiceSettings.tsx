@@ -141,7 +141,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="space-y-2">
+            <div className="space-y-help">
               <CustomSelect
                 id="zero-dollar-invoice-handling"
                 options={handlingOptions}

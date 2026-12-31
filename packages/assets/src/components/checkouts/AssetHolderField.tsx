@@ -38,7 +38,7 @@ export function AssetHolderField({
   const heading = t('assetForm.fields.heldBy', { defaultValue: 'Held by' });
 
   return (
-    <div id={id} className="space-y-2">
+    <div id={id} className="space-y-toolbar">
       <HolderPicker
         id={id}
         value={value}

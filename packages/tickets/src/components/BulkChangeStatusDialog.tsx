@@ -167,7 +167,7 @@ export default function BulkChangeStatusDialog({
               <p className="font-medium">
                 {t('bulk.status.failedHeading', 'Status could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -249,7 +249,7 @@ export default function BulkChangeStatusDialog({
                   { masters: bundleMasterIds.length, children: affectedChildCount },
                 )}
               </p>
-              <div className="mt-2 space-y-1">
+              <div className="mt-head space-y-fact">
                 {bundleMasterIds.map((masterId) => {
                   const preview = bundlePreviews[masterId];
                   return (
@@ -259,7 +259,7 @@ export default function BulkChangeStatusDialog({
                           children: preview.affectedChildren.length,
                         })}
                       </summary>
-                      <ul className="mt-1 ml-4 list-disc">
+                      <ul className="mt-fact ml-4 list-disc">
                         {preview.affectedChildren.map((child) => (
                           <li key={child.ticket_id}>
                             {child.ticket_number ?? child.ticket_id}

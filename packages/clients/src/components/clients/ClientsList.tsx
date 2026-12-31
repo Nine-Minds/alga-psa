@@ -222,7 +222,7 @@ const ClientsList = ({
                         clientName={record.client_name}
                         logoUrl={record.logoUrl ?? null}
                         size="sm"
-                        className="mr-2 flex-shrink-0"
+                        className="mr-toolbar flex-shrink-0"
                     />
                     <ClientLink
                       client={record}
@@ -363,7 +363,7 @@ const ClientsList = ({
                                     className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                     onSelect={() => onQuickView(record)}
                                 >
-                                    <ExternalLink size={14} className="mr-2" />
+                                    <ExternalLink size={14} className="mr-toolbar" />
                                     {t('clientsList.quickView', { defaultValue: 'Quick view' })}
                                 </DropdownMenu.Item>
                             )}
@@ -371,7 +371,7 @@ const ClientsList = ({
                                 className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                 onSelect={() => handleEditClient(record.client_id)}
                             >
-                                <Pencil size={14} className="mr-2" />
+                                <Pencil size={14} className="mr-toolbar" />
                                 {t('common.actions.edit', { defaultValue: 'Edit' })}
                             </DropdownMenu.Item>
                             {!(record as any).is_default && (
@@ -379,7 +379,7 @@ const ClientsList = ({
                                     className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
                                     onSelect={() => handleDeleteClient(record)}
                                 >
-                                    <Trash2 size={14} className="mr-2" />
+                                    <Trash2 size={14} className="mr-toolbar" />
                                     {t('common.actions.delete', { defaultValue: 'Delete' })}
                                 </DropdownMenu.Item>
                             )}

@@ -421,7 +421,7 @@ export function ClientDetailsTabContent({
               </div>
 
               {inboundEmailDomains.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {inboundEmailDomains.map((d) => (
                     <div key={d.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
                       <div className="flex flex-col">
@@ -490,7 +490,7 @@ export function ClientDetailsTabContent({
               </div>
 
               {clientNameAliases.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {clientNameAliases.map((a) => (
                     <div key={a.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
                       <span className="text-sm text-[rgb(var(--color-text-800))]">{a.alias}</span>

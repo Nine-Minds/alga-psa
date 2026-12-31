@@ -356,19 +356,19 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             {!cardLocked && <DropdownMenuItem onSelect={handleMoveClick}>
-              <Move className="mr-2 h-4 w-4" />
+              <Move className="mr-toolbar h-4 w-4" />
               <span>{t('projectDetail.moveTaskTitle', 'Move task')}</span>
             </DropdownMenuItem>}
             {!cardLocked && <DropdownMenuItem onSelect={handleDuplicateClick}>
-              <Copy className="mr-2 h-4 w-4" />
+              <Copy className="mr-toolbar h-4 w-4" />
               <span>{t('dialogs.duplicateTask.title', 'Duplicate task')}</span>
             </DropdownMenuItem>}
             <DropdownMenuItem onSelect={handleEditClick}>
-              <Edit className="mr-2 h-4 w-4" />
+              <Edit className="mr-toolbar h-4 w-4" />
               <span>{t('taskForm.editTitle', 'Edit task')}</span>
             </DropdownMenuItem>
             {!cardLocked && <DropdownMenuItem onSelect={handleDeleteClick} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-toolbar h-4 w-4" />
               <span>{t('projectDetail.deleteTaskTitle', 'Delete task')}</span>
             </DropdownMenuItem>}
           </DropdownMenuContent>
@@ -485,7 +485,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <Tooltip
             content={
               <div className="text-xs space-y-fact">
-                <div className="font-medium text-gray-300 mb-1">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
+                <div className="font-medium text-gray-300 mb-label">{t('taskForm.additionalAgentsLabel', 'Additional agents')}:</div>
                 {displayResources.map((resource, i) => {
                   const resourceUser = users.find(u => u.user_id === resource.additional_user_id);
                   const userName = resourceUser ? `${resourceUser.first_name} ${resourceUser.last_name}` : t('projectDetail.unknownUser', 'Unknown');
@@ -541,7 +541,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <Tooltip
               content={
                 <div className="text-xs space-y-fact max-w-xs">
-                  <div className="font-medium text-gray-300 mb-1">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
+                  <div className="font-medium text-gray-300 mb-label">{t('projectDetail.checklistItems', 'Checklist items:')}</div>
                   {checklistItems.map((item, i) => (
                     <div key={i} className="flex items-center gap-1.5">
                       <CheckSquare className={`h-3 w-3 ${item.completed ? 'text-green-400' : 'text-gray-400'}`} />
@@ -586,7 +586,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <div className="text-xs space-y-2 min-w-[220px]">
                   {taskDependencies.predecessors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('taskDependencies.dependsOn', 'Depends on:')}</div>
                       {taskDependencies.predecessors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
@@ -602,7 +602,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   )}
                   {taskDependencies.successors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('projectDetail.blocksLabel', 'Blocks:')}</div>
                       {taskDependencies.successors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         return (
@@ -638,7 +638,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       </div>
       
       {/* Tags at the very bottom */}
-      <div className={isCompact ? '' : 'mt-2'} onClick={(e) => e.stopPropagation()}>
+      <div className={isCompact ? '' : 'mt-head'} onClick={(e) => e.stopPropagation()}>
         {useCollapsibleTags ? (
           // Compact/small mode: show toggle if there are tags
           hasAnyTags && (

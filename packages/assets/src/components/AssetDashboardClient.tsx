@@ -1173,7 +1173,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       keep: 7,
       title: t('assetDashboardClient.table.type', { defaultValue: 'Type' }),
       render: (value: string) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <div className="p-1.5 bg-gray-50 rounded-lg border border-gray-100">
             {getAssetTypeIcon(value)}
           </div>
@@ -1419,7 +1419,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
               id={`asset-${record.asset_id}-actions-menu`}
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-control w-control"
               aria-label={t('assetDashboardClient.actions.openActionsForAsset', {
                 defaultValue: 'Open actions for asset {{name}}',
                 name: record.name

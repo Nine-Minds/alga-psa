@@ -982,7 +982,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
-                  <p className="font-medium mb-2">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
+                  <p className="font-medium mb-head">{t('clients.locations.validation.title', 'Please fill in the required fields:')}</p>
                   <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, index) => (
                       <li key={index}>{err}</li>

@@ -681,7 +681,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
       </div>
 
 
-      <div className="space-y-2">
+      <div className="space-y-board-card">
         {(taskTicketLinks || []).map((link): React.JSX.Element => (
           <div key={link.link_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
             <div className="flex flex-col">
@@ -932,7 +932,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                       checked={billUnderProject}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBillUnderProject(e.target.checked)}
                       label={linkT('billUnderProjectLabel', "Bill this ticket's time as project time")}
-                      containerClassName="mt-4"
+                      containerClassName="mt-field"
                     />
 
                     {/* Tickets Dropdown */}

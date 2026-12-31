@@ -169,7 +169,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
               <div className="space-y-2">
                 <Label>{t('clientDetails.contactGroups.boardsLabel')}</Label>
                 {selectableBoards.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border p-tile max-h-56 overflow-y-auto">
+                  <div className="space-y-fact rounded-lg border p-tile max-h-56 overflow-y-auto">
                     {selectableBoards.map((board) => (
                       <Checkbox
                         key={board.board_id}

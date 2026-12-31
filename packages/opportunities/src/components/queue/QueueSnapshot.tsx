@@ -76,7 +76,7 @@ export function QueueSnapshot({
                 {t('opportunities.snapshot.empty', 'No open opportunities yet.')}
               </p>
             ) : (
-              <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+              <div className="mt-head grid grid-cols-1 gap-2 md:grid-cols-2">
                 {snapshot.pipeline_by_stage.map((row) => (
                   <div
                     key={`${row.stage}:${row.currency_code}`}

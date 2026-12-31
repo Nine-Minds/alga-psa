@@ -2232,7 +2232,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             secondary={secondary}
             primary={canUpdateClient ? (
               <Button id={`${id}-edit-details-button`} type="button" onClick={handleOpenDetails}>
-                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
                 {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
               </Button>
             ) : null}
@@ -2250,9 +2250,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     const body = (
     <>
       {commandCenterMode ? renderRecordHeading() : (
-      <div className="mb-4 pt-1 flex flex-col gap-2.5">
+      <div className="mb-block flex flex-col gap-head">
         {isInDrawer && (
-          <div className="mr-8 flex justify-end" data-print-hide>
+          <div className="flex justify-end" data-print-hide>
             <Button
               id={`${id}-open-in-new-tab-button`}
               onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
@@ -2266,9 +2266,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-block gap-y-head">
           {/* Logo Display and Edit Container */}
-          <div className="flex items-center gap-3 min-w-[min(100%,18rem)] flex-1">
+          <div className="flex items-center gap-toolbar min-w-[min(100%,18rem)] flex-1">
             {!quickView && (
               <div className="shrink-0" data-print-hide>
                 <BackNav href="/msp/clients" backTo={isInDrawer ? 'previous' : 'clients'} />
@@ -2283,7 +2283,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               className="h-control w-px shrink-0 bg-[rgb(var(--color-border-200))]"
             />
 
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-toolbar min-w-0">
               <h2 title={editedClient.client_name} tabIndex={quickView ? 0 : undefined} autoFocus={quickView} className="text-2xl font-semibold truncate min-w-0">
                 {editedClient.client_name}
               </h2>
@@ -2304,9 +2304,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-1 max-w-full" data-print-hide>
+          <div className="flex flex-col items-start gap-fact max-w-full" data-print-hide>
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-toolbar"
               data-client-header-actions
             >
               {showEntraSyncAction && (
@@ -2540,7 +2540,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-block">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
                   <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
@@ -2584,7 +2584,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-block">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
                   <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">

@@ -126,7 +126,7 @@ export const BoardHeader: React.FC<BoardHeaderProps> = ({
 
         {hasOwnership && (
           <div
-            className={`${compact ? 'text-[11px]' : 'text-xs'} mt-1.5 flex flex-wrap items-center gap-x-toolbar gap-y-1 text-[rgb(var(--color-text-500))]`}
+            className={`${compact ? 'text-[11px]' : 'text-xs'} mt-fact flex flex-wrap items-center gap-x-toolbar gap-y-1 text-[rgb(var(--color-text-500))]`}
           >
             {managerName && (
               <span className="inline-flex items-center gap-1.5">

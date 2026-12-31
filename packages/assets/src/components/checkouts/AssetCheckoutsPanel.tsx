@@ -230,7 +230,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride
                       {row.state === 'rejected' && row.rejection_note ? (
                         <div
                           id={`asset-checkout-row-rejection-note-${row.checkout_id}`}
-                          className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]"
+                          className="mt-fact text-[11px] text-[rgb(var(--color-text-500))]"
                         >
                           {t('assetCheckouts.requests.rejectionReason', {
                             defaultValue: 'Reason: {{note}}',
@@ -239,7 +239,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride
                         </div>
                       ) : null}
                       {row.state === 'requested' ? (
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <div className="mt-fact flex flex-wrap items-center gap-1.5">
                           {row.requested_by_name ? (
                             <span className="text-[11px] text-[rgb(var(--color-text-500))]">
                               {t('assetCheckouts.requests.requestedBy', {
@@ -258,7 +258,7 @@ export function AssetCheckoutsPanel({ assetId, checkoutsOverride, viewerOverride
                         </div>
                       ) : null}
                       {row.checkout_note ? (
-                        <p className="mt-1 text-[11px] text-[rgb(var(--color-text-700))] break-words">
+                        <p className="mt-fact text-[11px] text-[rgb(var(--color-text-700))] break-words">
                           <span className="font-medium text-[rgb(var(--color-text-500))]">
                             {t('assetCheckouts.panel.outNotePrefix', { defaultValue: 'Out:' })}{' '}
                           </span>

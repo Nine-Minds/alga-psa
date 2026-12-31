@@ -673,7 +673,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
             disabled={disabled}
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label htmlFor={`${id}-type-${index}`} className="block text-gray-700">
             {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
           </Label>
@@ -1164,7 +1164,7 @@ const ContactEmailAddressesEditor: React.FC<ContactEmailAddressesEditorProps> = 
               />
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor={`${id}-primary-type`} className="block text-gray-700">
               {t('contactEmailAddressesEditor.fields.emailLabel', { defaultValue: 'Email label' })}
             </Label>

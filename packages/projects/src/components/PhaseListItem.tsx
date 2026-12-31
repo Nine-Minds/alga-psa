@@ -509,7 +509,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             {phase.description && (
               <span className="text-sm text-gray-600 dark:text-gray-400 mt-help">{phase.description}</span>
             )}
-            <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 space-y-fact">
+            <div className="mt-fact text-xs text-gray-500 dark:text-gray-400 space-y-fact">
               <div>
                 {t('phases.startLabel')}: {phase.start_date
                   ? formatDate(new Date(phase.start_date), { dateStyle: 'medium' })

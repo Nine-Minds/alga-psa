@@ -16,7 +16,7 @@ interface AssetInventoryProvenanceSectionProps {
 const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div>
     <div className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">{label}</div>
-    <div className="mt-1 text-sm text-[rgb(var(--color-text-900))]">{children}</div>
+    <div className="mt-label text-sm text-[rgb(var(--color-text-900))]">{children}</div>
   </div>
 );
 
@@ -84,7 +84,7 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
           <div className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
             {t('inventoryProvenance.rmaHistory.title')}
           </div>
-          <ul className="mt-2 space-y-fact" id="asset-provenance-rma-history">
+          <ul className="mt-head space-y-fact" id="asset-provenance-rma-history">
             {data.rma_history.map((rma) => (
               <li key={rma.rma_id} className="flex items-center gap-block text-sm text-[rgb(var(--color-text-700))]">
                 <span className="font-medium">{rma.rma_number || t('inventoryProvenance.rmaLabel')}</span>

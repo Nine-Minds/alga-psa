@@ -107,7 +107,7 @@ export function AssetCustodyTimelinePanel({ assetId, entriesOverride }: AssetCus
           {t('assetCustodyHistory.empty', { defaultValue: 'No custody activity recorded for this asset yet.' })}
         </BentoTileEmpty>
       ) : (
-        <ol id="asset-custody-timeline-list" className="space-y-2.5">
+        <ol id="asset-custody-timeline-list" className="space-y-fact">
           {visible.map((entry) => {
             const title = t(`assetCustodyHistory.kinds.${entry.kind}`, {
               defaultValue: CUSTODY_HISTORY_KIND_TEXT[entry.kind as CustodyHistoryKind] ?? entry.summary,

@@ -264,7 +264,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive">
             <AlertDescription>
-              <p className="font-medium mb-2">{t('projectEdit.validationTitle', 'Please fill in the required fields:')}</p>
+              <p className="font-medium mb-head">{t('projectEdit.validationTitle', 'Please fill in the required fields:')}</p>
               <ul className="list-disc list-inside space-y-fact">
                 {validationErrors.map((err, index) => (
                   <li key={index}>{err}</li>

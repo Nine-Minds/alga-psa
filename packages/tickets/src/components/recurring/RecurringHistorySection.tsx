@@ -145,7 +145,7 @@ export function RecurringHistorySection({ definitionId, clients, timeZone, refre
   ], [t, i18n.language, timeZone]);
 
   return (
-    <SectionCard id="recurring-history-section" title={t('recurring.sections.history', 'History')} bodyClassName="space-y-3">
+    <SectionCard id="recurring-history-section" title={t('recurring.sections.history', 'History')} bodyClassName="space-y-field">
       <ListFilterToolbar controller={list} />
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {!loading && items.length === 0 && !error ? (

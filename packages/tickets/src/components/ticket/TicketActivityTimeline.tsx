@@ -820,7 +820,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
-            className="p-3 text-sm text-[rgb(var(--color-text-500))]"
+            className="p-tile text-sm text-[rgb(var(--color-text-500))]"
           >
             {tTickets('activityTimeline.empty.noMatches', { defaultValue: 'No entries match the current filters.' })}
           </div>
@@ -840,7 +840,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
             className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
           >
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                 {selectedEntry.rawActivity.event_type}
               </span>
@@ -860,7 +860,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             {selectedEntry.annotation ? (
               <div
                 id={`ticket-activity-entry-annotation-${selectedEntry.key}`}
-                className="mb-1 text-xs text-[rgb(var(--color-text-700))]"
+                className="mb-fact text-xs text-[rgb(var(--color-text-700))]"
               >
                 {selectedEntry.annotation}
               </div>

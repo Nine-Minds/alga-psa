@@ -649,7 +649,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             {...createEditingFieldHandlers('contact_name_id')}
           >
             <h5 className="font-bold">{t('properties.contact', 'Contact')}</h5>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className={`flex items-center justify-between transition-opacity ${isFieldRemotelyEdited('contact_name_id') ? 'opacity-60' : ''}`}>
                 <div className="flex items-center space-x-toolbar">
                   <EntityChip
@@ -805,7 +805,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             {...createEditingFieldHandlers('client_id')}
           >
             <h5 className="font-bold">{t('fields.client', 'Client')}</h5>
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className={`flex items-center space-x-toolbar transition-opacity ${isFieldRemotelyEdited('client_id') ? 'opacity-60' : ''}`}>
                 <EntityChip
                   kind="client"
@@ -900,7 +900,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
               {...createEditingFieldHandlers('location_id')}
             >
               <h5 className="font-bold">{t('properties.location', 'Location')}</h5>
-              <div className="space-y-2">
+              <div className="space-y-head">
                 <div className={`flex items-center space-x-toolbar transition-opacity ${isFieldRemotelyEdited('location_id') ? 'opacity-60' : ''}`}>
                   <p className="text-sm">
                     {(() => {
@@ -931,7 +931,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   </Button>
                 </div>
                 {showLocationPicker && (
-                  <div className="space-y-2">
+                  <div className="space-y-toolbar">
                     <CustomSelect
                       {...withDataAutomationId({ id: `${id}-location-select` })}
                       value={selectedLocationId || ticket.location?.location_id || 'none'}
@@ -1028,7 +1028,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 "Only used when no contract assigns this work to a profile.",
               )}
               disabled={isFieldFrozen('billing_profile_id')}
-              className="mt-2"
+              className="mt-field"
             />
           )}
           {(() => {
@@ -1188,7 +1188,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                             }}
                             className={`block w-full text-left p-2 rounded hover:bg-gray-50 cursor-pointer ${index > 0 ? 'border-t border-gray-100' : ''}`}
                           >
-                            <div className="flex items-center justify-between mb-1">
+                            <div className="flex items-center justify-between mb-fact">
                               <span className="text-xs font-medium text-gray-900 truncate">
                                 {request.service_name || t('properties.appointmentFallback', 'Appointment')}
                               </span>
@@ -1279,7 +1279,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                     })()}
                   </span>
                   {getAgentScheduledHours(ticket.assigned_to!) > 0 && (
-                    <div className="flex items-center text-xs text-gray-500 mt-1">
+                    <div className="flex items-center text-xs text-gray-500 mt-fact">
                       <Clock className="w-3 h-3 mr-1" />
                       <span>
                         {t('properties.scheduled', 'Scheduled: {{time}}', {
@@ -1489,7 +1489,7 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             </label>
           </div>
           {removeTeamMode === 'selective' && (
-            <div className="space-y-2 border border-gray-100 rounded p-tile">
+            <div className="space-y-head border border-gray-100 rounded p-tile">
               {teamMembersOnTicket.length === 0 ? (
                 <div className="text-sm text-gray-500">{t('properties.noTeamMembersFound', 'No team members found on this ticket.')}</div>
               ) : (

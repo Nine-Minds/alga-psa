@@ -58,7 +58,7 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetR
   };
 
   const row = (key: string, label: string, enabled: boolean, onToggle: (enabled: boolean) => void, body: React.ReactNode) => (
-    <div key={key} className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+    <div key={key} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <Checkbox
         id={`${idPrefix}-${key}`}
         checked={enabled}

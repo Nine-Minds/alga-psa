@@ -53,7 +53,7 @@ import { buildAssetTypeOptions, useAssetTypeRegistry } from './shared/useAssetTy
 import { buildAssetStatusOptions, useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { CustomTypeFieldsPanel } from './shared/CustomTypeFieldsPanel';
 import { AssetSpecSelect } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import {
   getClientBillingProfilesForAssets,
   getClientContactsForAssets,
@@ -1571,9 +1571,8 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   return (
     <div id="asset-form-container">
       {!createMode && (
-        <PageHeader
+        <RecordHeading
           id="asset-form-header"
-          className="mb-page-head"
           back={<BackNav id="asset-form-back" href={`/msp/assets/${asset.asset_id}`} backTo="previous" />}
           title={asset.name}
           subtitle={t('assetForm.heading', { defaultValue: 'Edit asset' })}
@@ -1652,7 +1651,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     </p>
                   )}
                   {formData.client_id && (
-                    <div className="mt-2 text-sm text-[rgb(var(--color-text-600))] flex flex-wrap items-center gap-toolbar">
+                    <div className="mt-head text-sm text-[rgb(var(--color-text-600))] flex flex-wrap items-center gap-toolbar">
                       <MapPin className="h-4 w-4 text-primary-500" />
                       <button
                         type="button"
@@ -1693,10 +1692,10 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     </p>
                   )}
                   {locationsError && (
-                    <p className="mt-2 text-sm text-red-600">{locationsError}</p>
+                    <p className="mt-fact text-sm text-red-600">{locationsError}</p>
                   )}
                   {!locationsLoading && formData.client_id && clientLocations.length === 0 && !locationsError && (
-                    <Alert variant="info" className="mt-2">
+                    <Alert variant="info" className="mt-head">
                       <AlertDescription>
                         {t('assetForm.alerts.noLocationsSaved', {
                           defaultValue: 'This client doesn’t have any saved locations yet. Use custom entry or create one from the client record.'
@@ -1783,7 +1782,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     {contactsError && (
                       <p className="mt-help text-sm text-red-600">{contactsError}</p>
                     )}
-                    <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">
+                    <p className="mt-fact text-sm text-[rgb(var(--color-text-600))]">
                       {t('assetForm.help.assignedTo', {
                         defaultValue: 'In the client portal, people with limited visibility see this device only if it is assigned to them or to someone who reports to them.'
                       })}
@@ -1985,7 +1984,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     id="asset-form-create-vendor"
                     variant="link"
                     href="/msp/inventory?tab=vendors"
-                    className="mt-2"
+                    className="mt-field"
                     label={t('assetForm.actions.createVendor', { defaultValue: 'New vendor' })}
                   />
                 </div>
@@ -2126,7 +2125,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
           <div ref={saveErrorRef} id="form-error" className="mt-2 rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-700">
             <div className="font-medium">{saveError}</div>
             {Object.keys(fieldErrors).length > 0 && (
-              <ul id="form-field-errors" className="mt-1 list-disc pl-5">
+              <ul id="form-field-errors" className="mt-fact list-disc pl-5">
                 {Object.entries(fieldErrors).map(([path, message]) => (
                   <li key={path}>
                     <span className="font-mono">{path}</span>: {message}

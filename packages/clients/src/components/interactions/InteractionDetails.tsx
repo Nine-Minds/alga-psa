@@ -378,7 +378,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
               variant="ghost"
               size="sm"
             >
-              <Pen className="mr-2 h-4 w-4" />
+              <Pen className="mr-toolbar h-4 w-4" />
               {t('interactions.details.actions.editShort', { defaultValue: 'Edit' })}
             </Button>
             <Button
@@ -388,7 +388,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
               size="sm"
               className="text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-950/50"
             >
-              <Trash2 className="mr-2 h-4 w-4" />
+              <Trash2 className="mr-toolbar h-4 w-4" />
               {t('interactions.details.actions.deleteShort', { defaultValue: 'Delete' })}
             </Button>
           </>
@@ -455,7 +455,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     size="sm"
                   >
                     <a href={onlineMeeting.join_url} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="mr-2 h-4 w-4" />
+                      <ExternalLink className="mr-toolbar h-4 w-4" />
                       {t('interactions.onlineMeeting.join', { defaultValue: 'Join' })}
                     </a>
                   </Button>
@@ -468,7 +468,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     variant="outline"
                     size="sm"
                   >
-                    <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshingRecordings ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshingRecordings ? 'animate-spin' : ''}`} />
                     {t('interactions.onlineMeeting.refreshRecordings', { defaultValue: 'Refresh recordings' })}
                   </Button>
                 )}
@@ -477,7 +477,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
 
             {showOnlineMeetingRecordingControls && (
               onlineMeeting.artifacts?.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-toolbar">
                   {onlineMeeting.artifacts.map((artifact) => {
                     const createdAt = artifact.created_date_time
                       ? new Date(artifact.created_date_time).toLocaleString(locale)

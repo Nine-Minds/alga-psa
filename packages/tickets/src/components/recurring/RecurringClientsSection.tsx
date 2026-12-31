@@ -165,7 +165,7 @@ export function RecurringClientsSection({
     <SectionCard
       id="recurring-clients-section"
       title={t('recurring.sections.clients', 'Clients')}
-      bodyClassName="space-y-3"
+      bodyClassName="space-y-field"
       actions={!readOnly && (
         <CreateButton id="recurring-add-clients" type="button" onClick={() => setAdding(true)} label={t('recurring.clients.add', 'Add clients')} />
       )}

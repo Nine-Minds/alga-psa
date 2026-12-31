@@ -492,7 +492,7 @@ export function ClientBillingSchedule(props: {
       <div className="mt-help text-sm text-gray-600">
         {loading ? t('clientBillingSchedule.currentScheduleLoading', { defaultValue: 'Loading current schedule...' }) : scheduleSummary}
       </div>
-      <div className="mt-1 text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
+      <div className="mt-fact text-sm text-gray-500" data-automation-id="client-billing-schedule-description">
         {profileCycleNote ?? cadenceContext.scheduleDescription}
       </div>
 
@@ -546,7 +546,7 @@ export function ClientBillingSchedule(props: {
               <div className="font-medium">
                 {t('clientBillingSchedule.impact.title', { defaultValue: 'Review before you apply' })}
               </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-gray-700">
+              <ul className="mt-fact list-disc space-y-0.5 pl-5 text-gray-700">
                 <li>
                   {t('clientBillingSchedule.impact.periods', {
                     count: cadenceImpact.unbilledPeriodsToRegenerate,
@@ -605,7 +605,7 @@ export function ClientBillingSchedule(props: {
             </div>
           )}
 
-          <div className="space-y-2">
+          <div className="space-y-label">
             <div className="text-sm font-medium">{t('clientBillingSchedule.cycleType', { defaultValue: 'Cycle type' })}</div>
             <CustomSelect
               id="client-billing-cycle-type"
@@ -617,7 +617,7 @@ export function ClientBillingSchedule(props: {
           </div>
 
           {(billingCycle === 'monthly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
               <CustomSelect
                 id="client-billing-anchor-day-of-month"
@@ -630,7 +630,7 @@ export function ClientBillingSchedule(props: {
           )}
 
           {(billingCycle === 'weekly') && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <div className="text-sm font-medium">{t('clientBillingSchedule.weekday', { defaultValue: 'Weekday' })}</div>
               <CustomSelect
                 id="client-billing-anchor-weekday"
@@ -660,7 +660,7 @@ export function ClientBillingSchedule(props: {
 
           {(billingCycle === 'quarterly' || billingCycle === 'semi-annually' || billingCycle === 'annually') && (
             <div className="space-y-block">
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.startMonth', { defaultValue: 'Start month' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-start-month"
@@ -670,7 +670,7 @@ export function ClientBillingSchedule(props: {
                   placeholder={t('clientBillingSchedule.selectMonth', { defaultValue: 'Select month...' })}
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <div className="text-sm font-medium">{t('clientBillingSchedule.dayOfMonth', { defaultValue: 'Day of month (1–28)' })}</div>
                 <CustomSelect
                   id="client-billing-anchor-day-of-month"
@@ -730,7 +730,7 @@ export function ClientBillingSchedule(props: {
           </div>
 
           <div className="pt-2 border-t">
-            <div className="text-sm font-medium mb-2">{cadenceContext.previewHeading}</div>
+            <div className="text-sm font-medium mb-fact">{cadenceContext.previewHeading}</div>
             {profileCycleNote ? (
               <div className="mb-head text-sm text-[rgb(var(--color-text-600))]" data-automation-id="client-billing-preview-profile-cycles">
                 {profileCycleNote}

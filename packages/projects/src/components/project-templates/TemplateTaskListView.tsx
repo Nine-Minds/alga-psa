@@ -307,7 +307,7 @@ export default function TemplateTaskListView({
       <div className="text-xs space-y-2 min-w-[220px]">
         {deps.predecessors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">
+            <div className="font-medium text-gray-300 mb-label">
               {t('taskDependencies.dependsOn', 'Depends on:')}
             </div>
             {deps.predecessors.map((d, i) => {
@@ -326,7 +326,7 @@ export default function TemplateTaskListView({
         )}
         {deps.successors.length > 0 && (
           <div>
-            <div className="font-medium text-gray-300 mb-1">
+            <div className="font-medium text-gray-300 mb-label">
               {t('templates.editor.blocks', 'Blocks:')}
             </div>
             {deps.successors.map((d, i) => {
@@ -520,7 +520,7 @@ export default function TemplateTaskListView({
               <p className="text-base font-medium">
                 {t('templates.editor.noPhasesFound', 'No phases found')}
               </p>
-              <p className="text-sm mt-1">
+              <p className="text-sm mt-fact">
                 {t('projectDetail.listViewEmptyMessage', 'Create phases and add tasks to see them here')}
               </p>
               <CreateButton
@@ -585,7 +585,7 @@ export default function TemplateTaskListView({
                               {/* Phase timing info */}
                               {(phaseGroup.phase.duration_days !== undefined ||
                                 phaseGroup.phase.start_offset_days !== undefined) && (
-                                <div className="flex items-center gap-block mt-2 text-sm text-gray-500">
+                                <div className="flex items-center gap-block mt-fact text-sm text-gray-500">
                                   {phaseGroup.phase.duration_days !== undefined && (
                                     <span className="flex items-center gap-1">
                                       <Clock className="w-3.5 h-3.5" />
@@ -785,7 +785,7 @@ export default function TemplateTaskListView({
                                           <Tooltip
                                             content={
                                               <div className="text-xs space-y-fact max-w-xs">
-                                                <div className="font-medium text-gray-300 mb-1">
+                                                <div className="font-medium text-gray-300 mb-label">
                                                   {t('projectDetail.checklistItems', 'Checklist items:')}
                                                 </div>
                                                 {taskChecklistItems.map((item, i) => (
@@ -869,7 +869,7 @@ export default function TemplateTaskListView({
                                             <Tooltip
                                               content={
                                                 <div className="text-xs space-y-fact">
-                                                  <div className="font-medium text-gray-300 mb-1">
+                                                  <div className="font-medium text-gray-300 mb-label">
                                                     {t('templates.editor.additionalAgents', 'Additional agents:')}
                                                   </div>
                                                   {additionalAssignments.map((assignment, i) => {
@@ -969,7 +969,7 @@ export default function TemplateTaskListView({
         })}
 
         {/* Add Phase button */}
-        <div className="border-t border-gray-200 p-3">
+        <div className="border-t border-gray-200 p-tile">
           <CreateButton
             id="add-phase-list-view"
             variant="default"

@@ -493,7 +493,7 @@ const ContactPhoneRow: React.FC<ContactPhoneRowProps> = ({
           />
           <FieldWarnings warnings={phoneWarnings} />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-label">
           <Label
             htmlFor={`${id}-type-${index}`}
             className="block text-gray-700"

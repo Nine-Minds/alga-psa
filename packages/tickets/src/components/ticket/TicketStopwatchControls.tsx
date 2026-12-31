@@ -224,7 +224,7 @@ export function TicketStopwatchControls({
               {formatStopwatchClock(onThisTicket ? elapsedMs : 0)}
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-3 font-sans">
+          <PopoverContent align="end" className="w-80 p-tile font-sans">
             <Label htmlFor={`${id}-stopwatch-description`}>{t('stopwatch.workDescription', 'Work description')}</Label>
             <Input
               id={`${id}-stopwatch-description`}

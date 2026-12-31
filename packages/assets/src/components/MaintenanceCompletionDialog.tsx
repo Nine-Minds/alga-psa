@@ -196,7 +196,7 @@ export function MaintenanceCompletionDialog({
             )}
           </p>
           {items.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                 {t("maintenanceCompletionDialog.checklist", { defaultValue: "Checklist" })}
               </div>

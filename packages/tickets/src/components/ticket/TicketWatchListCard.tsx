@@ -342,7 +342,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-toolbar mt-2">
+          <div className="flex items-center gap-toolbar mt-head">
               {watcherAddMode === 'client-contact' ? (
                 <ContactPicker
                   id={contactScope === 'all' ? `${id}-all-contacts-picker` : `${id}-contact-picker`}

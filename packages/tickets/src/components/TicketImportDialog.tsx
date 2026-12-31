@@ -895,7 +895,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             <span className="font-medium">
               {t('importDialog.repeatedFile.title', { defaultValue: 'This looks like the file you imported last' })}
             </span>
-            <p className="text-sm mt-1">
+            <p className="text-sm mt-fact">
               {t('importDialog.repeatedFile.help', { defaultValue: 'It has the same name and the same number of tickets. I understand that every ticket will be created again.' })}
             </p>
           </div>
@@ -1021,7 +1021,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
             <p className="mt-2 text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {t('importDialog.upload.prompt', { defaultValue: 'Upload a CSV file with ticket data' })}
             </p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+            <p className="mt-fact text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
               <strong>{t('importDialog.upload.requiredLabel', { defaultValue: 'Required:' })}</strong> title, client<br />
               <strong>{t('importDialog.upload.optionalLabel', { defaultValue: 'Optional:' })}</strong> description, status, priority, category, contact, assigned_to, assigned_team, due_date, entered_at, closed_at, is_closed, tags<br />
               <strong>{t('importDialog.upload.tipLabel', { defaultValue: 'Tip:' })}</strong> {t('importDialog.upload.tip', { defaultValue: 'Column names from other PSAs (ConnectWise, Autotask, HaloPSA, Zendesk, Freshdesk) are auto-detected' })}
@@ -1052,7 +1052,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 }}
                 className="w-full"
               >
-                <Download className="h-4 w-4 mr-2" />
+                <Download className="h-4 w-4 mr-toolbar" />
                 {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV template' })}
               </Button>
               <PreviousRecordsImportButton idPrefix="tickets" run={run} />
@@ -1345,7 +1345,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       <span className="font-medium">
                         {t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}
                       </span>
-                      <p className="text-sm mt-1">
+                      <p className="text-sm mt-fact">
                         {t('importDialog.confirmLargeImportHelp', { defaultValue: 'I understand this will create {{count}} ticket(s). This may take a while.', count: totalTickets })}
                       </p>
                     </div>
@@ -1389,7 +1389,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         const res = clientResolutions.find(r => r.originalClientName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`client-${info.name}`}
@@ -1439,7 +1439,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         if (!res) return null;
                         const createRefused = importBoardPriorityKind === 'itil' || !canCreate?.priorities;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`prio-${info.name}`}
@@ -1480,7 +1480,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         const res = statusResolutions.find(r => r.originalStatusName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`status-${info.name}`}
@@ -1524,7 +1524,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         const res = categoryResolutions.find(r => r.originalCategoryName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`cat-${info.name}`}
@@ -1562,7 +1562,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         const res = agentResolutions.find(r => r.originalAgentName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`agent-${info.name}`}
@@ -1601,7 +1601,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                         const res = teamResolutions.find(r => r.originalTeamName.toLowerCase() === info.name.toLowerCase());
                         if (!res) return null;
                         return (
-                          <div key={info.name} className="pt-block space-y-2">
+                          <div key={info.name} className="pt-block space-y-label">
                             <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
                             <RadioGroup
                               name={`team-${info.name}`}
@@ -1649,7 +1649,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                           : [];
                         const canMapToExisting = filteredContacts.length > 0;
                         return (
-                          <div key={info.resolutionKey} className="pt-block space-y-2">
+                          <div key={info.resolutionKey} className="pt-block space-y-label">
                             <div>
                               <span className="font-medium text-sm">&quot;{info.name}&quot;</span>
                               <span className="text-xs text-gray-500"> {t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span>
@@ -1713,7 +1713,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                       {unparsableDateGroups.map(group => {
                         const res = dateFormatResolutions.find(r => r.patternKey === group.patternKey);
                         return (
-                          <div key={group.patternKey} className="pt-field space-y-2 border-t dark:border-[rgb(var(--color-border-200))] first:border-t-0">
+                          <div key={group.patternKey} className="pt-field space-y-head border-t dark:border-[rgb(var(--color-border-200))] first:border-t-0">
                             <div className="text-sm">
                               <span className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.resolve.dates.lookLike', { defaultValue: 'Your dates look like:' })}</span>
                               <span className="ml-2 font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
@@ -1767,7 +1767,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                     <input type="checkbox" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-1 text-primary-500" />
                     <div>
                       <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
-                      <p className="text-sm mt-1">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>
+                      <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>
                     </div>
                   </label>
                 </AlertDescription>

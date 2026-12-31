@@ -401,7 +401,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   {line.asset_tag && <span className="font-mono">{line.asset_tag}</span>}
                                 </div>
                                 {line.stock_shortfall > 0 && (
-                                  <div className="text-xs text-red-600 mt-1" id={`staging-shortfall-${line.staging_line_id}`}>
+                                  <div className="text-xs text-red-600 mt-fact" id={`staging-shortfall-${line.staging_line_id}`}>
                                     {st('shortfall', '{{count}} short: claims at this location exceed what is on hand (stock was taken by an override).', { count: line.stock_shortfall })}
                                   </div>
                                 )}
@@ -688,7 +688,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             onClose={() => setEditLine(null)}
             title={st('changeQuantity', 'Change quantity')}
           >
-            <DialogContent className="space-y-2">
+            <DialogContent className="space-y-label">
               <p className="text-sm">{editLine ? stagingLineTitle(editLine.line) : ''}</p>
               <NumericInput
                 id="staging-edit-quantity-input"

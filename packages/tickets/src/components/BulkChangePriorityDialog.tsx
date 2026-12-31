@@ -68,7 +68,7 @@ export default function BulkChangePriorityDialog({
               <p className="font-medium">
                 {t('bulk.priority.failedHeading', 'Priority could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}

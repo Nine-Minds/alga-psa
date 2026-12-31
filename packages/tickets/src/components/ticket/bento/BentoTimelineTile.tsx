@@ -1046,7 +1046,7 @@ export function BentoTimelineTile({
   ) : null;
 
   const composer = (
-    <div id={`${id}-composer`} ref={composerRef} className="p-3">
+    <div id={`${id}-composer`} ref={composerRef} className="p-tile">
       {isClientComposer ? (
         <p className="text-xs font-medium text-[rgb(var(--color-text-500))] mb-1.5">
           {contactFirstName
@@ -1096,7 +1096,7 @@ export function BentoTimelineTile({
         ) : undefined}
         autoFocus
       />
-      <div className="flex items-center gap-toolbar mt-2">
+      <div className="flex items-center gap-toolbar mt-field">
         {configuredAudiences != null ? (
           <CommentAudienceSelect
             id={`${id}-composer-audience`}

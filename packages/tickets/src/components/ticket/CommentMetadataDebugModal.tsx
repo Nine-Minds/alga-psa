@@ -91,7 +91,7 @@ export function CommentMetadataDebugModal({
               </Button>
             </div>
             <pre
-              className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-3 text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
+              className="max-h-64 overflow-auto rounded-md border border-[rgb(var(--color-border-200))] bg-gray-50 p-tile text-xs font-mono whitespace-pre-wrap break-words dark:bg-[rgb(var(--color-border-100))]"
               tabIndex={0}
             >
               {jsonText}

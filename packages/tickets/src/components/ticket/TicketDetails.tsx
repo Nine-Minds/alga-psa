@@ -1927,7 +1927,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/clients/${fullClient.client_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-toolbar h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -1976,7 +1976,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-2 h-4 w-4" />
+                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-toolbar h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -4275,7 +4275,7 @@ const handleClose = () => {
                     id={`${id}-print-work-tag-button`}
                     onSelect={() => setIsPrintWorkTagOpen(true)}
                 >
-                    <Printer className="h-4 w-4 mr-2" />
+                    <Printer className="h-4 w-4 mr-toolbar" />
                     {t('actions.printWorkTag', 'Print work tag')}
                 </DropdownMenuItem>
                 {capabilities.duplicate ? <DropdownMenuItem
@@ -4285,7 +4285,7 @@ const handleClose = () => {
                         isAlgaDeskMode,
                     }))}
                 >
-                    <Copy className="h-4 w-4 mr-2" />
+                    <Copy className="h-4 w-4 mr-toolbar" />
                     {t('actions.duplicate', { defaultValue: 'Duplicate' })}
                 </DropdownMenuItem> : null}
                 {capabilities.duplicate ? (
@@ -4293,7 +4293,7 @@ const handleClose = () => {
                         id={`${id}-batch-duplicate-menu-item`}
                         onSelect={() => setBatchDuplicateOpen(true)}
                     >
-                        <Users className="h-4 w-4 mr-2" />
+                        <Users className="h-4 w-4 mr-toolbar" />
                         {t('actions.duplicateMultiple', { defaultValue: 'Duplicate multiple…' })}
                     </DropdownMenuItem>
                 ) : null}
@@ -4304,7 +4304,7 @@ const handleClose = () => {
                             `/msp/tickets/templates/new?fromTicket=${encodeURIComponent(ticket.ticket_id ?? "")}`
                         )}
                     >
-                        <Plus className="h-4 w-4 mr-2" />
+                        <Plus className="h-4 w-4 mr-toolbar" />
                         {t('actions.createTemplate', { defaultValue: 'New template from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
@@ -4313,7 +4313,7 @@ const handleClose = () => {
                         id="create-workflow-from-ticket-menu-item"
                         onSelect={() => setCreateWorkflowOpen(true)}
                     >
-                        <Plus className="mr-2 h-4 w-4" />
+                        <Plus className="mr-toolbar h-4 w-4" />
                         {t('actions.createWorkflowFromTicket', { defaultValue: 'New workflow from ticket' })}
                     </DropdownMenuItem>
                 ) : null}
@@ -4325,7 +4325,7 @@ const handleClose = () => {
                             onSelect={handleDeleteTicket}
                             className="text-red-600 focus:text-red-700"
                         >
-                            <Trash2 className="h-4 w-4 mr-2" />
+                            <Trash2 className="h-4 w-4 mr-toolbar" />
                             {t('actions.delete', { defaultValue: 'Delete' })}
                         </DropdownMenuItem>
                     </>
@@ -4754,7 +4754,7 @@ const handleClose = () => {
                         <p className="text-sm text-gray-600 dark:text-gray-300 mb-block">
                             {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
                         </p>
-                        <ul className="space-y-2 mb-block">
+                        <ul className="space-y-board-card mb-block">
                             {closeBlockedDialog.failures.map((failure) => (
                                 <li
                                     key={failure.rule}

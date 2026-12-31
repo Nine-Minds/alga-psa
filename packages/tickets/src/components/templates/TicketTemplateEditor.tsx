@@ -708,7 +708,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           />
         </SectionCard>
 
-        <SectionCard id={`${ID}-checklist`} title={t('templates.sections.checklist', 'Checklist')} bodyClassName="space-y-3 md:max-w-3xl">
+        <SectionCard id={`${ID}-checklist`} title={t('templates.sections.checklist', 'Checklist')} bodyClassName="space-y-field md:max-w-3xl">
           {/* LEVERAGE: pattern checklist-item-list-editor — an add/reorder/remove list of checklist items is also written by the checklist template editor; both should share one editor component */}
           {form.checklist.length === 0 && (
             <p id={`${ID}-checklist-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
@@ -755,7 +755,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           )}
         </SectionCard>
 
-        <SectionCard id={`${ID}-links`} title={t('templates.sections.links', 'Documentation links')} bodyClassName="space-y-3 md:max-w-3xl">
+        <SectionCard id={`${ID}-links`} title={t('templates.sections.links', 'Documentation links')} bodyClassName="space-y-field md:max-w-3xl">
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {t('templates.links.help', 'Copied onto every ticket created from this template, as references. Later changes to the template do not change existing tickets.')}
           </p>
@@ -842,7 +842,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </DialogContent>
         </Dialog>
 
-        <SectionCard id={`${ID}-custom-fields`} title={t('templates.sections.customFields', 'Custom fields')} bodyClassName="space-y-3 md:max-w-3xl">
+        <SectionCard id={`${ID}-custom-fields`} title={t('templates.sections.customFields', 'Custom fields')} bodyClassName="space-y-field md:max-w-3xl">
           {form.customFields.length === 0 && (
             <p id={`${ID}-custom-fields-empty`} className="text-sm text-[rgb(var(--color-text-500))]">
               {t('templates.customFields.empty', 'No custom field values.')}

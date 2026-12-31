@@ -1416,7 +1416,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </p>
               ) : null}
               {requiresDestinationStatusSelection && (
-                <p className="mt-2 text-sm text-amber-700">
+                <p className="mt-fact text-sm text-amber-700">
                   {t('info.selectStatusForNewBoard', 'Select a status for the new board before saving.')}
                 </p>
               )}
@@ -1503,7 +1503,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 {(additionalAgents?.length ?? 0) > 0 && (
                   <Tooltip content={
                     <div className="text-xs space-y-fact">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents!.map((agent, i) => (
                         <div key={i} className="flex items-center gap-toolbar">
                           <UserAvatar
@@ -2185,7 +2185,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-2 h-4 w-4" />}
+              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
             </Button>
             </>)}
           </div>

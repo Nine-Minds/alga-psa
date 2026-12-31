@@ -657,7 +657,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         <div className="text-lg font-medium mb-block">
           {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related assets' })}
         </div>
-        <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-2">
+        <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-board-card">
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
             <div {...withDataAutomationId({ id: `related-asset-${rel.parent_asset_id}-${rel.child_asset_id}` })}
                  key={`${rel.parent_asset_id}-${rel.child_asset_id}`}

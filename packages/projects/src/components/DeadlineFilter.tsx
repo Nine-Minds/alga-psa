@@ -73,14 +73,14 @@ function DeadlineFilter({ id, name, value, onChange }: {
           }}
         />
         <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700">
+          <span className="mb-label block text-sm font-medium text-gray-700">
             {type === 'between' ? t('filters.deadline.startDate', 'Start date') : t('filters.deadline.date', 'Date')}
           </span>
           <Calendar mode="single" selected={dateFromString(value.date)} onSelect={setDate} defaultMonth={dateFromString(value.date)} />
         </div>
         {type === 'between' && (
           <div>
-            <span className="mb-1 block text-sm font-medium text-gray-700">{t('filters.deadline.endDate', 'End date')}</span>
+            <span className="mb-label block text-sm font-medium text-gray-700">{t('filters.deadline.endDate', 'End date')}</span>
             <Calendar
               mode="single"
               selected={dateFromString(value.endDate)}

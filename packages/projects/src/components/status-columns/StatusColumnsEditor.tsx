@@ -127,7 +127,7 @@ export function StatusColumnsEditor({
   }
 
   return (
-    <div className={className ?? 'space-y-2'} role="list">
+    <div className={className ?? 'space-y-board-card'} role="list">
       {items.map((item, index) => {
         const deletable = editable && Boolean(onRequestDelete) && (canDelete ? canDelete(item, index) : true);
 

@@ -3946,7 +3946,7 @@ export default function ProjectDetail({
               <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                 {t('projectDetail.allColumnsHidden', 'All columns are hidden')}
               </p>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-fact text-sm text-gray-500">
                 {t('projectDetail.allColumnsHiddenHint', 'Show one or more columns to see your tasks.')}
               </p>
             </div>

@@ -798,7 +798,7 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive" className="mb-block">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('quickAddAsset.validation.requiredFields', {
                     defaultValue: 'Please fill in the required fields:'
                   })}

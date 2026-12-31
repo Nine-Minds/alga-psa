@@ -271,7 +271,7 @@ function CustodyEventList({ id, assetId, lang }: { id: string; assetId: string; 
     );
   }
   return (
-    <ul id={id} className="mt-2 space-y-1.5">
+    <ul id={id} className="mt-2 space-y-fact">
       {rows.map(({ event, description, documentIds }) => (
         <li key={event.event_id} className="text-xs">
           <div className="font-medium text-[rgb(var(--color-text-800))]">{description?.title ?? event.event_type}</div>

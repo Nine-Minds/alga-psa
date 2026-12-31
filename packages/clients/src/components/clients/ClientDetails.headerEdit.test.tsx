@@ -436,7 +436,6 @@ describe('ClientDetails header edit button and client:update gating', () => {
     expect(backLink.closest('[data-print-hide]')!.parentElement).toContainElement(
       screen.getByRole('heading', { name: 'Acme Corp' }),
     );
-    expect(topStrip?.className).toContain('mr-8');
 
     const toolbar = container.querySelector('[data-client-header-actions]');
     expect(toolbar).not.toContainElement(openInNewTabButton);

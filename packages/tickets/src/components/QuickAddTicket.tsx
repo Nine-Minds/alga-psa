@@ -1652,7 +1652,7 @@ export function QuickAddTicket({
               {hasAttemptedSubmit && validationErrors.length > 0 && (
                 <Alert variant="destructive" className="mb-block">
                   <AlertDescription>
-                    <p className="font-medium mb-2">{t('quickAdd.requiredFieldsHeading', 'Please fill in the required fields:')}</p>
+                    <p className="font-medium mb-head">{t('quickAdd.requiredFieldsHeading', 'Please fill in the required fields:')}</p>
                     <ul className="list-disc list-inside space-y-fact">
                       {validationErrors.map((err, index) => (
                         <li key={index}>{err}</li>
@@ -1783,7 +1783,7 @@ export function QuickAddTicket({
                     className={hasAttemptedSubmit && !title.trim() ? 'border-red-500' : ''}
                     autoFocus
                   />
-                  <div className="space-y-2">
+                  <div className="space-y-head">
                     <div className="text-sm font-medium text-gray-700">{t('quickAdd.descriptionLabel', 'Description')}</div>
                     <div className="min-w-0 w-full">
                       <TextEditor
@@ -2360,7 +2360,7 @@ export function QuickAddTicket({
                     </div>
 
                     {(
-                      <div id={`${id}-watchers-section`} className="space-y-2" data-testid="quick-add-ticket-watchers">
+                      <div id={`${id}-watchers-section`} className="space-y-label" data-testid="quick-add-ticket-watchers">
                         <div className="text-sm font-medium text-gray-700">{t('quickAdd.watchers.heading', 'Watchers')}</div>
                         <MultiUserPicker
                           id={`${id}-watchers`}

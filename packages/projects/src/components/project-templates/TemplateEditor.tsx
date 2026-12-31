@@ -1211,11 +1211,11 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setShowStatusManager(true)}>
-                    <Settings className="h-4 w-4 mr-2" />
+                    <Settings className="h-4 w-4 mr-toolbar" />
                     {t('templates.editor.statusColumnsLabel', 'Status columns')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setShowClientPortalConfig(true)}>
-                    <Users className="h-4 w-4 mr-2" />
+                    <Users className="h-4 w-4 mr-toolbar" />
                     {t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
                   </DropdownMenuItem>
                   <DropdownMenuItem
@@ -1223,7 +1223,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                     disabled={isDeleting}
                     className="text-destructive focus:text-destructive focus:bg-destructive/10"
                   >
-                    <Trash className="h-4 w-4 mr-2" />
+                    <Trash className="h-4 w-4 mr-toolbar" />
                     {t('templates.editor.deleteTemplateTitle', 'Delete template')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -1245,7 +1245,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 </div>
               ) : (
                 <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
-                  <Rocket className="h-4 w-4 mr-2" />
+                  <Rocket className="h-4 w-4 mr-toolbar" />
                   {t('templates.editor.useTemplate', 'Use template')}
                 </Button>
               )}
@@ -1510,7 +1510,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                     {phase.description}
                                   </div>
                                 )}
-                                <div className="mt-1 text-xs text-gray-500 dark:text-gray-400 space-y-fact">
+                                <div className="mt-fact text-xs text-gray-500 dark:text-gray-400 space-y-fact">
                                   <div>
                                     {t('templates.editor.durationSummary', 'Duration: {{value}}', {
                                       value: phase.duration_days !== undefined && phase.duration_days !== null
@@ -1578,7 +1578,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                         {selectedPhase.description && (
                           <p className="text-sm text-gray-600">{selectedPhase.description}</p>
                         )}
-                        <div className="text-sm text-gray-500 mt-1">
+                        <div className="text-sm text-gray-500 mt-fact">
                           {selectedPhase.duration_days && t('templates.editor.phaseDurationDays', 'Duration: {{days}} days', {
                             days: selectedPhase.duration_days,
                           })}
@@ -2175,14 +2175,14 @@ function TaskCard({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
             <DropdownMenuItem onSelect={() => onEdit(task)}>
-              <Pencil className="mr-2 h-4 w-4" />
+              <Pencil className="mr-toolbar h-4 w-4" />
               <span>{t('templates.editor.editTask', 'Edit task')}</span>
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={() => onDelete(task)}
               className="text-destructive focus:text-destructive focus:bg-destructive/10"
             >
-              <Trash className="mr-2 h-4 w-4" />
+              <Trash className="mr-toolbar h-4 w-4" />
               <span>{t('templates.editor.deleteTask', 'Delete task')}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -2288,7 +2288,7 @@ function TaskCard({
           <Tooltip
             content={
               <div className="text-xs space-y-fact">
-                <div className="font-medium text-gray-300 mb-1">{t('templates.editor.additionalAgents', 'Additional agents:')}</div>
+                <div className="font-medium text-gray-300 mb-label">{t('templates.editor.additionalAgents', 'Additional agents:')}</div>
                 {taskAssignments.map((assignment, i) => {
                   const assignmentUser = users.find(u => u.user_id === assignment.user_id);
                   const userName = assignmentUser ? `${assignmentUser.first_name} ${assignmentUser.last_name}` : t('templates.editor.unknownUser', 'Unknown');
@@ -2321,7 +2321,7 @@ function TaskCard({
       </div>
 
       {/* Bottom row: estimated hours, duration, checklist, dependencies */}
-      <div className={`flex items-center justify-between px-1 ${zoomScales.metaSize} text-gray-500 dark:text-gray-400 ${isCompact ? 'mt-0.5' : 'mt-1'}`}>
+      <div className={`flex items-center justify-between px-1 ${zoomScales.metaSize} text-gray-500 dark:text-gray-400 ${isCompact ? 'mt-0.5' : 'mt-fact'}`}>
         <div className="flex items-center gap-toolbar">
           {task.estimated_hours && (
             <span className="flex items-center gap-1 bg-gray-50 dark:bg-[rgb(var(--color-border-100))] px-2 py-1 rounded">
@@ -2352,7 +2352,7 @@ function TaskCard({
                 <div className="text-xs space-y-2 min-w-[220px]">
                   {taskDependencies.predecessors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('templates.editor.dependsOn', 'Depends on:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('templates.editor.dependsOn', 'Depends on:')}</div>
                       {taskDependencies.predecessors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         const predecessorTask = allTasks.find(t => t.template_task_id === d.predecessor_task_id);
@@ -2369,7 +2369,7 @@ function TaskCard({
                   )}
                   {taskDependencies.successors.length > 0 && (
                     <div>
-                      <div className="font-medium text-gray-300 mb-1">{t('templates.editor.blocks', 'Blocks:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('templates.editor.blocks', 'Blocks:')}</div>
                       {taskDependencies.successors.map((d, i) => {
                         const isBlocking = d.dependency_type === 'blocks' || d.dependency_type === 'blocked_by';
                         const successorTask = allTasks.find(t => t.template_task_id === d.successor_task_id);

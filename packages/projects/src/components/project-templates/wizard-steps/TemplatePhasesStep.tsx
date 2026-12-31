@@ -219,7 +219,7 @@ export function TemplatePhasesStep({
 
                       <div>
                         {!phase.phase_name.trim() && saveAttempted.has(phase.temp_id) && (
-                          <p className="text-sm text-destructive mb-2">
+                          <p className="text-sm text-destructive mb-head">
                             {t('templates.wizard.phases.phaseNameRequired', 'Phase name is required')}
                           </p>
                         )}

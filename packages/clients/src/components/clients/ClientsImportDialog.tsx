@@ -532,7 +532,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               <p className="mt-2 text-sm text-gray-600">
                 {t('clientsImportDialog.uploadDescription', { defaultValue: 'Upload a CSV file with client data' })}
               </p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-fact text-xs text-gray-500">
                 <strong>{t('clientsImportDialog.required', { defaultValue: 'Required:' })}</strong> client_name<br />
                 <strong>{t('clientsImportDialog.clientFields', { defaultValue: 'Client fields:' })}</strong> website, client_type, is_inactive, notes, client_since (YYYY-MM-DD), tags<br />
                 <strong>{t('clientsImportDialog.locationFields', { defaultValue: 'Location fields:' })}</strong> location_name, email, phone_number, phone_extension, address_line1, address_line2, city, state_province, postal_code, country<br />
@@ -654,7 +654,7 @@ const ClientsImportDialog: React.FC<ClientsImportDialogProps> = ({
               </div>
               <div className="mt-block text-xs text-gray-500">
                 <p>{t('clientsImportDialog.requiredHelp', { defaultValue: '* Required fields must be mapped for import to proceed' })}</p>
-                <p className="mt-1">
+                <p className="mt-fact">
                   {t('clientsImportDialog.note', { defaultValue: 'Note:' })}{' '}
                   {t('clientsImportDialog.isInactiveNote', {
                     defaultValue: "is_inactive should be 'true' or 'false' (case-insensitive)",

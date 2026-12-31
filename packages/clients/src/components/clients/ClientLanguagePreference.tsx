@@ -123,7 +123,7 @@ export function ClientLanguagePreference({
         })}
       </p>
       {isChanging && (
-        <p className="mt-2 text-sm text-gray-500">{t('clientLanguagePreference.updating', { defaultValue: 'Updating language preference...' })}</p>
+        <p className="mt-fact text-sm text-gray-500">{t('clientLanguagePreference.updating', { defaultValue: 'Updating language preference...' })}</p>
       )}
     </div>
   );

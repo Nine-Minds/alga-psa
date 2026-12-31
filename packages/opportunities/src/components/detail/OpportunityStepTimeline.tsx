@@ -495,7 +495,7 @@ function StepRow({
         ) : null}
       </div>
       {isOpen && !done ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-head flex flex-wrap items-center gap-1.5">
           <Button id={`${idBase}-schedule`} size="xs" variant="ghost" onClick={() => onEdit(step, 'schedule')}>
             <CalendarClock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.schedule', 'Schedule')}

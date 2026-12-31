@@ -577,7 +577,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 id="expand-assets-button"
                                 variant="outline"
                                 onClick={() => setIsExpanded(!isExpanded)}
-                                className="flex items-center gap-1 px-4 py-3 w-full text-left text-primary-600 hover:text-primary-700 justify-start"
+                                className="flex items-center gap-1 px-tile-x py-list-row w-full text-left text-primary-600 hover:text-primary-700 justify-start"
                             >
                                 <span className="text-lg">+</span>
                                 <span className="underline">

@@ -273,7 +273,7 @@ export function AssetDetailDrawerClient({
           </Alert>
         ) : (
           <Tabs value={desiredTab} onValueChange={handleTabChange} className="space-y-block">
-            <TabsList className="w-full gap-2 border-b border-gray-200 text-sm font-medium text-gray-500">
+            <TabsList className="w-full gap-fact border-b border-gray-200 text-sm font-medium text-gray-500">
               {TAB_ORDER.map(tab => (
                 <TabsTrigger key={tab} value={tab} className="text-sm">
                   {tabLabels[tab]}
@@ -469,7 +469,7 @@ function renderMaintenanceTab({ maintenanceReport, maintenanceHistory, t }: Main
                       name: entry.performed_by || t('assetDetailDrawer.maintenance.system', { defaultValue: 'system' })
                     })}
                   </p>
-                  {entry.notes && <p className="mt-1 text-sm text-gray-600">{entry.notes}</p>}
+                  {entry.notes && <p className="mt-fact text-sm text-gray-600">{entry.notes}</p>}
                 </div>
               </li>
             ))}

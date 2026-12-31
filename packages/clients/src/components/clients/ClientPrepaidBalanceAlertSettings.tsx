@@ -479,7 +479,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
                   </p>
                 )}
               </div>
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <CurrencyPicker
                   id="prepaid-credit-currency"
                   label={t('clientPrepaidBalanceAlertSettings.creditCurrency', { defaultValue: 'Currency' })}

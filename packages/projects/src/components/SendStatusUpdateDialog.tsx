@@ -147,12 +147,12 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
                 {t('statusUpdate.sending', 'Sending status update...')}
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-2" />
+                <Mail className="h-4 w-4 mr-toolbar" />
                 {t('statusUpdate.send', 'Send update')}
               </>
             )}
@@ -187,7 +187,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                     : 'border-warning/30 bg-warning/10'
                 }`}
               >
-                <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-1">
+                <div className="flex items-center gap-toolbar text-sm text-muted-foreground mb-label">
                   <Building className="h-4 w-4 text-muted-foreground" />
                   <span>{recipient.clientName}</span>
                 </div>
@@ -224,7 +224,7 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
                 </ul>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-field">
                 <TextArea
                   id="send-status-update-message"
                   label={t('statusUpdate.additionalMessage', 'Additional message')}

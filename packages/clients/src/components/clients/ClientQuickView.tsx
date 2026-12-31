@@ -1050,7 +1050,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 variant="soft"
                 size="sm"
               >
-                <ExternalLink className="h-4 w-4 mr-2" />
+                <ExternalLink className="h-4 w-4 mr-toolbar" />
                 {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
               </Button>
             )}
@@ -1066,9 +1066,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                     disabled={isSyncingEntra}
                   >
                     {isSyncingEntra ? (
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      <RefreshCw className="h-4 w-4 mr-toolbar animate-spin" />
                     ) : (
-                      <RefreshCw className="h-4 w-4 mr-2" />
+                      <RefreshCw className="h-4 w-4 mr-toolbar" />
                     )}
                     {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                   </Button>
@@ -1091,7 +1091,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 size="sm"
                 className="flex items-center"
               >
-                <Trash2 className="h-4 w-4 mr-2" />
+                <Trash2 className="h-4 w-4 mr-toolbar" />
                 {t('common.actions.delete', { defaultValue: 'Delete' })}
               </Button>
             </div>
@@ -1218,7 +1218,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-block">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
                   <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
@@ -1253,7 +1253,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-block">
-                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-head">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
                   <ul className="list-disc list-inside space-y-fact text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">

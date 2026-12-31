@@ -172,7 +172,7 @@ const ClientTaxRates: React.FC<ClientTaxRatesProps> = ({
                         </div>
                     ) : (
                         // Display Mode
-                        <div className="space-y-2">
+                        <div className="space-y-fact">
                             <div>
                                 <span className="font-semibold text-sm text-gray-600">{t('clientTaxRates.region', { defaultValue: 'Region:' })}</span>
                                 <span className="ml-2 text-sm">{regionName}</span>

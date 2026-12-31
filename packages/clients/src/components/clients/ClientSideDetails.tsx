@@ -51,7 +51,7 @@ const ClientSideDetails = ({ client }: ClientSideDetailsProps) => {
 
             {/* Client details */}
             <div className="bg-white p-tile rounded-md border-2 border-gray-300 pb-block">
-                <h3 className="text-md font-bold mb-1">{client.client_name}</h3>
+                <h3 className="text-md font-bold mb-label">{client.client_name}</h3>
                 <div className="space-y-block text-sm">
                     <div>
                         <p className="font-semibold text-gray-700">{t('clientSideDetails.phone', { defaultValue: 'Phone:' })}</p>

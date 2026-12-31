@@ -79,7 +79,7 @@ export default function TicketAppointmentRequests({
   if (isLoading) {
     return (
       <div className="mt-block flex items-center justify-center py-empty text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
+        <Loader2 className="h-4 w-4 animate-spin mr-toolbar" />
         {tCore('common.loading')}
       </div>
     );
@@ -112,7 +112,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Date/Time */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                   <Calendar className="h-3 w-3" />
                   <span>
                     {formatDateTime(appointment.requested_date, appointment.requested_time, appointment.requester_timezone)}
@@ -120,7 +120,7 @@ export default function TicketAppointmentRequests({
                 </div>
 
                 {/* Duration */}
-                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                   <Clock className="h-3 w-3" />
                   <span>
                     {appointment.requested_duration} {t('ticketSection.minutes')}
@@ -129,7 +129,7 @@ export default function TicketAppointmentRequests({
 
                 {/* Preferred technician if set */}
                 {appointment.preferred_assigned_user_name && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-1">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mb-fact">
                     <User className="h-3 w-3" />
                     <span>
                       {t('ticketSection.preferred')} {appointment.preferred_assigned_user_name}
@@ -139,7 +139,7 @@ export default function TicketAppointmentRequests({
 
                 {/* Approval info for approved */}
                 {appointment.status === 'approved' && appointment.approved_at && (
-                  <div className="text-xs text-muted-foreground mt-1">
+                  <div className="text-xs text-muted-foreground mt-fact">
                     {appointment.approver_first_name && (() => {
                       try {
                         const approvedDate = new Date(appointment.approved_at!);
@@ -159,14 +159,14 @@ export default function TicketAppointmentRequests({
 
                 {/* Declined reason */}
                 {appointment.status === 'declined' && appointment.declined_reason && (
-                  <div className="text-xs text-destructive mt-1">
+                  <div className="text-xs text-destructive mt-fact">
                     {t('ticketSection.declined')} {appointment.declined_reason}
                   </div>
                 )}
 
                 {/* Public request indicator */}
                 {!appointment.is_authenticated && (
-                  <div className="text-xs text-muted-foreground mt-1 italic">
+                  <div className="text-xs text-muted-foreground mt-fact italic">
                     {t('ticketSection.publicRequest')}
                   </div>
                 )}

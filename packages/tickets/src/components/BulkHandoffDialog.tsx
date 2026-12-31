@@ -163,7 +163,7 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
             <Alert variant="destructive">
               <AlertDescription>
                 <p className="font-medium">{t('bulk.handoff.failedItemsHeading', 'The following tickets could not be handed over:')}</p>
-                <ul className="mt-2 space-y-fact">
+                <ul className="mt-head space-y-fact">
                   {failures.map((failure) => (
                     <li key={failure.ticketId}>
                       <span className="font-medium">{labelOf(failure.ticketId)}</span>: {failure.message}

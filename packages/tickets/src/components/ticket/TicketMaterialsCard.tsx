@@ -443,7 +443,7 @@ export default function TicketMaterialsCard({
                 <Label htmlFor={`${id}-currency-select`}>{t('materials.price', 'Price')}</Label>
                 {isLoadingPrices ? (
                   <div className="flex items-center text-sm text-[rgb(var(--color-text-500))]">
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    <Loader2 className="w-4 h-4 mr-toolbar animate-spin" />
                     {t('materials.loadingPrices', 'Loading prices...')}
                   </div>
                 ) : productPrices.length === 0 ? (
@@ -591,7 +591,7 @@ export default function TicketMaterialsCard({
         {/* Materials List */}
         {isLoading ? (
           <div className="flex items-center justify-center py-empty text-[rgb(var(--color-text-500))]">
-            <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+            <Loader2 className="w-5 h-5 mr-toolbar animate-spin" />
             {t('materials.loading', 'Loading materials...')}
           </div>
         ) : materials.length === 0 ? (

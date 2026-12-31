@@ -76,7 +76,7 @@ export function WarrantyCard({ id, assetId }: { id: string; assetId: string }) {
       </div>
 
       <div className="mt-block border-t border-[rgb(var(--color-border-100))] pt-block">
-        <div className="mb-1 text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
+        <div className="mb-label text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
           {t('warranty.card.claims', { defaultValue: 'Warranty claims' })}
         </div>
         {data.claims.length === 0 ? (

@@ -394,7 +394,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
               </div>
             </div>
 
-            <div className="space-y-2 mb-field">
+            <div className="space-y-help mb-field">
               <CustomSelect
                 id="client-credit-application-order"
                 options={orderOptions}

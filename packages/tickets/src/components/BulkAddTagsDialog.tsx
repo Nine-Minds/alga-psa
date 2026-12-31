@@ -59,7 +59,7 @@ export default function BulkAddTagsDialog({
               <p className="font-medium">
                 {t('bulk.tags.failedHeading', 'Tags could not be added to the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}

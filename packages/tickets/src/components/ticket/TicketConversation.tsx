@@ -877,7 +877,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           const key = `ext-${conversation.child_ticket_id || 'unknown'}-${conversation.comment_id || conversation.created_at || ''}`;
           return (
             <div key={key} className="mb-2">
-              <div className="text-xs text-gray-600 mb-1">
+              <div className="text-xs text-gray-600 mb-label">
                 {conversation.child_client_name ? `${conversation.child_client_name} • ` : ''}
                 {conversation.child_ticket_number ? t('conversation.ticketPrefix', { number: conversation.child_ticket_number }) : t('conversation.childTicket')}
                 {conversation.child_ticket_title ? ` • ${conversation.child_ticket_title}` : ''}
@@ -1195,7 +1195,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           visible={!readOnly && showEditor && editorPlacement === 'top'}
           expanded
         >
-          <div className="p-3">{composerBlock}</div>
+          <div className="p-tile">{composerBlock}</div>
         </StickyComposerDock>
         <CustomTabs
           tabs={tabContent}
@@ -1222,7 +1222,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
           placeholder={t('conversation.typeComment', 'Type your comment here...')}
           onExpand={() => handleAddCommentClick('bottom')}
         >
-          <div className="p-3">{composerBlock}</div>
+          <div className="p-tile">{composerBlock}</div>
         </StickyComposerDock>
       </div>
       <ConfirmationDialog

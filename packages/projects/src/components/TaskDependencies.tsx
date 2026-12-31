@@ -421,7 +421,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
 
       {/* Existing dependencies list (edit mode) */}
       {hasDependencies && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {predecessors.map(dep => {
             const displayInfo = getDependencyDisplayInfo(dep, true);
             const isEditing = editingId === dep.dependency_id;
@@ -575,7 +575,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
 
       {/* Pending dependencies list (create mode) */}
       {pendingMode && hasPendingDeps && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {pendingDeps.map((dep, index) => {
             const typeInfo = getDependencyTypeInfo(dep.dependencyType);
             const taskTypeInfo = getTaskTypeInfo(dep.targetTaskTypeKey);

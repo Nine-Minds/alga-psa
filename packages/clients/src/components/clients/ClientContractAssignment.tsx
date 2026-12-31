@@ -439,7 +439,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
                 handleEditContract(record);
               }}
             >
-              <Calendar className="h-4 w-4 mr-2" />
+              <Calendar className="h-4 w-4 mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenuItem>
             {record.is_active && (

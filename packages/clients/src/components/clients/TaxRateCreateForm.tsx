@@ -171,7 +171,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
             {hasAttemptedSubmit && validationErrors.length > 0 && (
                 <Alert variant="destructive" className="mb-block">
                     <AlertDescription>
-                        <p className="font-medium mb-2">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
+                        <p className="font-medium mb-head">{t('taxRateCreateForm.validationHeader', { defaultValue: 'Please fill in the required fields:' })}</p>
                         <ul className="list-disc list-inside space-y-fact">
                             {validationErrors.map((err, index) => (
                                 <li key={index}>{err}</li>

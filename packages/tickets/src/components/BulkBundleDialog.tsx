@@ -313,7 +313,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             )}
 
             <section aria-labelledby={`${id}-bundle-members-label`}>
-              <div id={`${id}-bundle-members-label`} className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
+              <div id={`${id}-bundle-members-label`} className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
                 {t('bulk.bundle.membersLabel', 'Tickets in this bundle')}
               </div>
               <AsyncSearchableSelect
@@ -331,7 +331,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               />
               <ul id={`${id}-bundle-members`} className="mt-2 max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {memberRows.map(member => (
-                  <li key={member.ticket_id} className="flex items-center gap-toolbar px-3 py-2 text-sm">
+                  <li key={member.ticket_id} className="flex items-center gap-toolbar px-tile-x py-list-row text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       <strong>{member.ticket_number}</strong> – {member.title}{' '}
                       <span className="text-[rgb(var(--color-text-500))]">· {member.client_name}</span>
@@ -355,7 +355,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             </section>
 
             <div>
-              <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select master ticket')}</div>
+              <div className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select master ticket')}</div>
               <CustomSelect
                 id={`${id}-bundle-master-select`}
                 value={masterId ?? ''}
@@ -381,10 +381,10 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
             {needsClosedChoice && closedContext && (
               <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-tile dark:border-amber-700 dark:bg-amber-900/30">
-                <div className="mb-1 text-sm font-medium text-amber-900 dark:text-amber-200">
+                <div className="mb-fact text-sm font-medium text-amber-900 dark:text-amber-200">
                   {t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
                 </div>
-                <p className="mb-2 text-xs text-amber-800 dark:text-amber-300">
+                <p className="mb-head text-xs text-amber-800 dark:text-amber-300">
                   {t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
                 </p>
                 <ClosedMasterChoiceFields

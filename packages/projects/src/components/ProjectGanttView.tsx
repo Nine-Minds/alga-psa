@@ -1019,7 +1019,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
             aria-label={ganttT('zoomLabel', 'Timeline scale')}
           />
           <Button id="gantt-today-button" variant="outline" size="sm" onClick={scrollToToday} disabled={todayX === null}>
-            <CalendarClock className="h-4 w-4 mr-2" />
+            <CalendarClock className="h-4 w-4 mr-toolbar" />
             {ganttT('today', 'Today')}
           </Button>
           {editable && (
@@ -1044,7 +1044,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 </Button>
               </PopoverTrigger>
             </Tooltip>
-            <PopoverContent align="end" className="w-72 p-3">
+            <PopoverContent align="end" className="w-72 p-tile">
               <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {ganttT('displayOptions', 'Display options')}
               </div>
@@ -1081,11 +1081,11 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 </Button>
               </PopoverTrigger>
             </Tooltip>
-            <PopoverContent align="end" className="w-80 p-3">
+            <PopoverContent align="end" className="w-80 p-tile">
               <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {ganttT('legend', 'Legend')}
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-fact">
                 {legendItems.map((item) => (
                   <li key={item.key} className="flex items-center gap-toolbar text-xs text-gray-600">
                     <span className="flex w-7 flex-shrink-0 items-center justify-center">{item.swatch}</span>
@@ -1105,7 +1105,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           </Popover>
 
           <Button id="gantt-export-button" variant="outline" size="sm" onClick={handleExport} disabled={isExporting}>
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 mr-toolbar" />
             {ganttT('export', 'Export image')}
           </Button>
         </div>
@@ -1758,7 +1758,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   <PopoverAnchor asChild>
                     <span className="absolute h-px w-px" style={{ left: selectedEdge.x, top: selectedEdge.y }} />
                   </PopoverAnchor>
-                  <PopoverContent side="top" align="center" className="w-72 p-3">
+                  <PopoverContent side="top" align="center" className="w-72 p-tile">
                     <div className="flex items-center gap-toolbar pb-1.5 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                       <span
                         className={`inline-block w-5 border-t-2 ${selectedArrow.kind === 'related' ? 'border-dashed' : ''}`}
@@ -1787,7 +1787,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                           })}
                     </p>
                     {selectedArrow.violated && (
-                      <p className="mt-1 text-sm" style={{ color: `rgb(${TONE_OVERDUE})` }}>
+                      <p className="mt-fact text-sm" style={{ color: `rgb(${TONE_OVERDUE})` }}>
                         {ganttT('edgeConflictText', 'The current dates conflict with this dependency.')}
                       </p>
                     )}
@@ -1803,7 +1803,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                             void onRemoveDependency(dependencyId);
                           }}
                         >
-                          <Unlink className="h-4 w-4 mr-2" />
+                          <Unlink className="h-4 w-4 mr-toolbar" />
                           {ganttT('removeDependency', 'Remove dependency')}
                         </Button>
                       </div>

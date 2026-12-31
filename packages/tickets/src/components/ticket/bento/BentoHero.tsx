@@ -863,7 +863,7 @@ export function BentoHero({
           {control}
         </div>
         {caption ? (
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">{caption}</p>
+          <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">{caption}</p>
         ) : null}
         {conflict ? (
           <FieldConflictBanner
@@ -1345,7 +1345,7 @@ export function BentoHero({
                   ? t('common:actions.saving')
                   : `${t('common:actions.saveChanges')} *`}
               </span>
-              {!isSaving ? <Save className="ml-2 h-4 w-4" /> : null}
+              {!isSaving ? <Save className="ml-toolbar h-4 w-4" /> : null}
             </Button>
           </div>
         ) : null}

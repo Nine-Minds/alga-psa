@@ -247,7 +247,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-3">
+                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {phases.map((phase) => (
                     <Checkbox
                       key={phase.phase_id}
@@ -288,7 +288,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                 </button>
               </div>
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-3">
+                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {EXPORT_FIELDS.map((field) => (
                     <Checkbox
                       key={field.key}

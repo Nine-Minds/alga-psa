@@ -257,7 +257,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                 {submitError === TEMPLATE_STATUS_MAPPINGS_UNRESOLVED_MESSAGE && (
                   <a
                     href={`/msp/projects/templates/${formData.template_id}`}
-                    className="mt-2 inline-block text-sm font-medium underline"
+                    className="mt-fact inline-block text-sm font-medium underline"
                   >
                     {t('templates.statuses.repair_status_columns')}
                   </a>

@@ -644,7 +644,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                           className="text-red-600 focus:text-red-600"
                           onSelect={() => void handleDeleteItem(item)}
                         >
-                          <Trash2 className="w-3.5 h-3.5 mr-2" />
+                          <Trash2 className="w-3.5 h-3.5 mr-toolbar" />
                           {t('checklist.deleteItem', 'Delete item')}
                         </DropdownMenuItem>
                       </DropdownMenuContent>

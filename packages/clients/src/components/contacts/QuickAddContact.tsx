@@ -647,7 +647,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
               <p className="text-sm">
                 {t('quickAddContact.duplicate.message', { defaultValue: 'A contact with this email address already exists.' })}
               </p>
-              <p className="text-sm font-medium mt-1">
+              <p className="text-sm font-medium mt-fact">
                 {t('quickAddContact.duplicate.existing', {
                   defaultValue: 'Existing contact: {{name}}',
                   name: existingContact.full_name,
@@ -658,7 +658,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="mt-2"
+                className="mt-head"
                 onClick={() => {
                   onContactAdded(existingContact);
                   onClose();

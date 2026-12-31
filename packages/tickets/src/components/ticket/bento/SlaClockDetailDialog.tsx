@@ -231,7 +231,7 @@ function ScheduleSummary({
   return (
     <div>
       <div>{schedule.schedule_name}</div>
-      <ul className="mt-1 text-xs text-[rgb(var(--color-text-600))]">
+      <ul className="mt-fact text-xs text-[rgb(var(--color-text-600))]">
         {days.map(({ day, text }) => (
           <li key={day}>
             {weekdayName(locale, day)} {text}
@@ -298,7 +298,7 @@ export function SlaClockAccount({
             <div className="font-medium">
               {t('bento.sla.detail.discrepanciesTitle', 'The ticket and its recorded events disagree')}
             </div>
-            <ul className="list-disc pl-4 mt-1">
+            <ul className="list-disc pl-4 mt-fact">
               {discrepancies.map((item, index) => (
                 <li key={`${item.kind}-${index}`} data-discrepancy={item.kind}>
                   {describeDiscrepancy(item, t, formatInstant)}
@@ -313,7 +313,7 @@ export function SlaClockAccount({
         <Alert id={`${id}-gaps`} variant="info" className="mt-block">
           <AlertDescription>
             <div className="font-medium">{t('bento.sla.detail.gapsTitle', 'Missing historical evidence')}</div>
-            <ul className="list-disc pl-4 mt-1">
+            <ul className="list-disc pl-4 mt-fact">
               {gaps.map((gap) => (
                 <li key={gap} data-gap={gap}>
                   {t(`bento.sla.detail.gap.${gap}`, GAP_LABELS[gap])}

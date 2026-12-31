@@ -925,7 +925,7 @@ export function ContactPortalTab({
                 </p>
               </div>
               {visibilityGroups.length > 0 ? (
-                <div id="contact-portal-groups" className="space-y-2">
+                <div id="contact-portal-groups" className="space-y-fact">
                   {visibilityGroups.map((group) => (
                     <Checkbox
                       key={group.group_id}
@@ -992,7 +992,7 @@ export function ContactPortalTab({
               </div>
 
               {invitationHistory.length > 0 ? (
-                <div className="space-y-2">
+                <div className="space-y-board-card">
                   {invitationHistory.map((invitation) => (
                     <div key={invitation.invitation_id} className="flex items-center justify-between p-tile border rounded-lg">
                       <div className="space-y-fact">

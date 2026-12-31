@@ -194,11 +194,11 @@ export function OpportunityDetailView({
             {t('opportunities.detail.owner', 'Owner')}: {detail.owner_name}
           </p>
         )}
-        <p className="mt-2 text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
+        <p className="mt-fact text-[11px] leading-relaxed text-[rgb(var(--color-text-400))]">
           {t('opportunities.detail.ownerNote', 'Individual steps can be assigned to other people. The deal keeps one owner.')}
         </p>
         {detail.contact_name ? (
-          <p className="mt-2 text-[13px] text-[rgb(var(--color-text-600))]">{detail.contact_name}</p>
+          <p className="mt-fact text-[13px] text-[rgb(var(--color-text-600))]">{detail.contact_name}</p>
         ) : null}
       </BentoTile>
 

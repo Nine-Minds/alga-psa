@@ -589,7 +589,7 @@ export function createTicketColumns(options: CreateTicketColumnsOptions): Column
                 <Tooltip
                   content={
                     <div className="text-xs space-y-fact">
-                      <div className="font-medium text-gray-300 mb-1">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
+                      <div className="font-medium text-gray-300 mb-label">{t('info.additionalAgentsTooltip', 'Additional agents:')}</div>
                       {additionalAgents.map((agent, i) => (
                         <div key={i} className="flex items-center gap-toolbar">
                           <UserAvatar

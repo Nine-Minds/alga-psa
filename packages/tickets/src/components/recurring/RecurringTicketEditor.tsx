@@ -666,7 +666,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
           </div>
           <div id={`${ID}-preview`} className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile md:max-w-md">
             <p className="text-sm font-medium">{describeRule(form.recurrence, describeT)}</p>
-            <p className="mt-2 text-sm font-medium">{t('recurring.preview.heading', 'Next 5 due dates')}</p>
+            <p className="mt-fact text-sm font-medium">{t('recurring.preview.heading', 'Next 5 due dates')}</p>
             {previewError && <p className="text-sm text-[rgb(var(--color-text-500))]">{previewError}</p>}
             {preview && preview.occurrences.length === 0 && (
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('recurring.preview.none', 'No upcoming due dates.')}</p>

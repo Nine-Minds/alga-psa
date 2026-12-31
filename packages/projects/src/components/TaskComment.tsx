@@ -222,7 +222,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
           : 'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
       }`}
     >
-      <div className="flex items-start mb-1">
+      <div className="flex items-start mb-fact">
         <div className="mr-2">
           {comment.userId ? <UserAvatar
             {...withDataAutomationId({ id: `${commentId}-avatar` })}
@@ -315,7 +315,7 @@ const TaskComment: React.FC<TaskCommentProps> = ({
               {taskT('comments.deletedPlaceholder', '[deleted]')}
             </div>
           ) : isEditing ? (
-            <div className="mt-2">
+            <div className="mt-head">
               <TextEditor
                 {...withDataAutomationId({ id: `${commentId}-text-editor` })}
                 roomName={`task-${comment.taskId}-comment-${comment.taskCommentId}`}

@@ -106,7 +106,7 @@ const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServ
         {t('clientDefaultTimeEntryServiceSettings.title', { defaultValue: 'Default time-entry service' })}
       </div>
       {loadState === 'ready' ? (
-        <div className="space-y-2">
+        <div className="space-y-help">
           <CustomSelect
             id="client-default-time-entry-service"
             options={options}

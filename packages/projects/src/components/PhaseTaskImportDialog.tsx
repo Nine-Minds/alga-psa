@@ -873,7 +873,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           <div className="text-center p-empty border-2 border-dashed border-[rgb(var(--color-border-300))] rounded-lg">
             <Upload className="mx-auto h-12 w-12 text-[rgb(var(--color-text-400))]" />
             <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{importT('uploadIntro', 'Upload a CSV file with phase and task data')}</p>
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+            <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
               <strong>{importT('requiredFields', 'Required:')}</strong> {importT('requiredFieldsList', 'task_name')}<br />
               <strong>{importT('optionalFields', 'Optional:')}</strong> {importT('optionalFieldsList', 'phase_name, task_description, assigned_to, estimated_hours, start_date, due_date, priority, service, task_type, status, tags')}<br />
               <strong>{importT('noteLabel', 'Note:')}</strong> {importT('defaultPhaseNote', 'Tasks without a phase_name will be grouped into "{{phaseName}}"', { phaseName: DEFAULT_PHASE_NAME })}
@@ -1382,7 +1382,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             {importT('primaryAgent', 'Primary agent')}
                           </span>
                         )}
-                        <div className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
+                        <div className="mt-fact text-sm text-[rgb(var(--color-text-500))]">
                           {importT('tasksList', 'Tasks: {{tasks}}', { tasks: agentInfo.taskNames.join(', ') })}
                           {agentInfo.taskCount > 3 && importT('andMore', ' and {{count}} more...', { count: agentInfo.taskCount - 3 })}
                         </div>
@@ -1497,7 +1497,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                             count: statusInfo.taskCount,
                           })}
                         </span>
-                        <div className="text-sm text-[rgb(var(--color-text-500))] mt-1">
+                        <div className="text-sm text-[rgb(var(--color-text-500))] mt-fact">
                           {importT('tasksList', 'Tasks: {{tasks}}', { tasks: statusInfo.taskNames.join(', ') })}
                           {statusInfo.taskCount > 3 && importT('andMore', ' and {{count}} more...', { count: statusInfo.taskCount - 3 })}
                         </div>
@@ -1596,7 +1596,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   <span className="font-medium">
                     {importT('repeatedFile.title', 'This looks like the file you imported last')}
                   </span>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {importT('repeatedFile.help', 'It has the same name and the same number of tasks. I understand that every task will be created again.')}
                   </p>
                 </div>
@@ -1619,7 +1619,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                   <span className="font-medium">
                     {importT('largeImportConfirm', 'Confirm large import ({{tasks}} tasks)', { tasks: totalTasks })}
                   </span>
-                  <p className="text-sm mt-1">
+                  <p className="text-sm mt-fact">
                     {importT('largeImportConfirmHelp', 'I understand this will create {{phases}} phase(s) and {{tasks}} task(s). This action may take a while to complete.', {
                       phases: groupedPhases.length,
                       tasks: totalTasks,

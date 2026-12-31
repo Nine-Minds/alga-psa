@@ -190,7 +190,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
           ))}
         </ul>
         {hidden > 0 && (
-          <p className="mt-2 text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mt-fact text-xs text-[rgb(var(--color-text-500))]">
             {t('clientSoftware.moreAssets', {
               defaultValue: 'and {{count}} more (showing the first {{limit}} by name)',
               count: hidden,
@@ -232,7 +232,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
               id={`${id}-empty-assets-link`}
               type="button"
               onClick={openAssets}
-              className="mt-2 font-semibold text-primary-600 hover:text-primary-800 hover:underline"
+              className="mt-head font-semibold text-primary-600 hover:text-primary-800 hover:underline"
             >
               {t('clientSoftware.emptyAssetsLink', { defaultValue: 'View assets' })}
             </button>

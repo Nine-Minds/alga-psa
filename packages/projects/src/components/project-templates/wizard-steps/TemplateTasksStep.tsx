@@ -455,7 +455,7 @@ export function TemplateTasksStep({
                             <ListChecks className="h-5 w-5 text-gray-500" />
                           </div>
 
-                          <div className="flex flex-col space-y-2 mb-block">
+                          <div className="flex flex-col space-y-toolbar mb-block">
                             {taskChecklists.map((item) => (
                               <div
                                 key={item.temp_id}
@@ -512,7 +512,7 @@ export function TemplateTasksStep({
 
                         <div>
                           {!task.task_name.trim() && saveAttempted.has(task.temp_id) && (
-                            <p className="text-sm text-destructive mb-2">
+                            <p className="text-sm text-destructive mb-head">
                               {t('templates.taskForm.taskNameRequired', 'Task name is required')}
                             </p>
                           )}
@@ -573,7 +573,7 @@ export function TemplateTasksStep({
                                 {extractTaskDescriptionText(task.description_rich_text ?? task.description)}
                               </p>
                             )}
-                            <div className="flex gap-block mt-2 text-xs text-gray-600">
+                            <div className="flex gap-block mt-fact text-xs text-gray-600">
                               {task.estimated_hours && <span>{task.estimated_hours}h</span>}
                               {task.duration_days && <span>{t('templates.wizard.tasks.durationSummaryShort', '{{days}} days', { days: task.duration_days })}</span>}
                               {task.task_type_key && (

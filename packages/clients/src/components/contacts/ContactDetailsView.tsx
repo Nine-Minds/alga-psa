@@ -491,7 +491,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                 {!contact.email ? (
                   t('common.states.na', { defaultValue: 'N/A' })
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-board-card">
                     <div className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
                       <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{contact.email}</div>
                       <div className="text-xs text-[rgb(var(--color-text-500))]">
@@ -523,7 +523,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                 {contact.phone_numbers.length === 0 ? (
                   t('common.states.na', { defaultValue: 'N/A' })
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-board-card">
                     {contact.phone_numbers.map((phone) => (
                       <div key={phone.contact_phone_number_id} className="rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
                         <div className="text-sm font-medium text-[rgb(var(--color-text-900))]"><PhoneText value={phone.phone_number} extension={phone.extension} defaultCountry={contactClient?.clientId === contact.client_id ? contactClient?.countryCode : undefined} /></div>

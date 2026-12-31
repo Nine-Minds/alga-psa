@@ -59,7 +59,7 @@ export default function BulkAddTagsToTasksDialog({
               <p className="font-medium">
                 {t('bulk.tags.failedHeading', 'Tags could not be added to the following tasks:')}
               </p>
-              <ul className="mt-2 space-y-fact">
+              <ul className="mt-head space-y-fact">
                 {failed.map((error) => (
                   <li key={error.taskId}>
                     <span className="font-medium">{error.label ?? error.taskId}</span>: {error.message}

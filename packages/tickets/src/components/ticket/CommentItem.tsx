@@ -620,7 +620,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         (linked || (!managesAnchors && isSearchHighlighted)) ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
       }`}
     >
-      <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-1'}`}>
+      <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-fact'}`}>
         <div className={isCompact ? 'mr-2' : 'mr-2'}>
           {/* Conditionally render SystemAvatar, UserAvatar or ContactAvatar */}
           {isSystemAuthor ? (
@@ -1042,7 +1042,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         footer={<div className="flex justify-end gap-toolbar"><Button id={`reschedule-comment-${commentId}-close`} variant="ghost" onClick={() => setIsRescheduleOpen(false)}>{t('common.cancel', 'Cancel')}</Button><Button id={`reschedule-comment-${commentId}-save`} disabled={isScheduleMutating} onClick={() => void handleReschedule()}>{t('conversation.reschedule', 'Reschedule')}</Button></div>}
       >
         <DialogContent>
-          <div className="space-y-2">
+          <div className="space-y-help">
             <DateTimePicker
               id={`reschedule-comment-${commentId}-at`}
               label={`${t('conversation.publishAt', 'Publish at')} (${conversation.scheduled_publish_tz || getUserTimeZone()})`}

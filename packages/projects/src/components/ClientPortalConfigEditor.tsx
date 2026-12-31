@@ -211,7 +211,7 @@ export default function ClientPortalConfigEditor({
               <p className="text-xs text-gray-500 mb-label">
                 {t('clientPortal.visibleTaskFieldsDescription', 'Select which task details are visible to clients. Unchecked fields will be hidden from task cards.')}
               </p>
-              <div className="space-y-2">
+              <div className="space-y-field">
                 {CONFIGURABLE_TASK_FIELDS.map(field => (
                   <div key={field.key} className="flex items-start">
                     <Checkbox

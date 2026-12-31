@@ -106,7 +106,7 @@ export default function ClientDefaultContactGroupField({
           onChange={(groupId) => void save(groupId)}
           disabled={!current.canManage || isSaving}
           emptyState={(
-            <div className="space-y-2">
+            <div className="space-y-head">
               <p className="text-sm text-[rgb(var(--color-text-500))]">{t('clientDetails.defaultContactGroup.empty')}</p>
               {onOpenGroupsTab && (
                 <Button

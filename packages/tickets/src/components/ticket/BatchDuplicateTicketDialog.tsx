@@ -489,7 +489,7 @@ export default function BatchDuplicateTicketDialog({
                 isContactEligible={() => true}
                 disabled={!interactive || atCap}
               />
-              <div className="mt-2 flex items-center justify-between gap-field">
+              <div className="mt-field flex items-center justify-between gap-field">
                 <CreateButton
                   id={`${idPrefix}-add-blank-row`}
                   type="button"
@@ -667,7 +667,7 @@ export default function BatchDuplicateTicketDialog({
 
             <ul id={`${idPrefix}-review-list`} className="max-h-64 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
               {resolved.map(({ row, title }) => (
-                <li key={row.key} className="px-3 py-2">
+                <li key={row.key} className="px-tile-x py-list-row">
                   <span className="text-gray-500">{rowLabel(row)}</span>
                   <span className="mx-2">→</span>
                   <span className="font-medium">{title}</span>
@@ -687,12 +687,12 @@ export default function BatchDuplicateTicketDialog({
           <div className="space-y-block">
             {created.length > 0 && (
               <div>
-                <h3 className="mb-1 text-sm font-medium">
+                <h3 className="mb-label text-sm font-medium">
                   {t('batchDuplicate.results.created', { count: created.length, defaultValue: '{{count}} tickets created' })}
                 </h3>
                 <ul id={`${idPrefix}-created-list`} className="max-h-48 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
                   {created.map((entry) => (
-                    <li key={entry.key} className="px-3 py-2">
+                    <li key={entry.key} className="px-tile-x py-list-row">
                       <Link
                         id={`${idPrefix}-created-${entry.key}-link`}
                         href={`/msp/tickets/${entry.ticketId}`}
@@ -712,7 +712,7 @@ export default function BatchDuplicateTicketDialog({
                   <p className="font-medium">
                     {t('batchDuplicate.results.failed', { count: failedRows.length, defaultValue: '{{count}} copies failed' })}
                   </p>
-                  <ul id={`${idPrefix}-failed-list`} className="mt-2 space-y-fact">
+                  <ul id={`${idPrefix}-failed-list`} className="mt-head space-y-fact">
                     {failedRows.map((entry) => (
                       <li key={entry.key}>
                         <span className="font-medium">

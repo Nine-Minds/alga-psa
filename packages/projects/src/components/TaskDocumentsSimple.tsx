@@ -793,7 +793,7 @@ export default function TaskDocumentsSimple({
                   }}
                   variant="default"
                 >
-                  <Download className="h-4 w-4 mr-2" />
+                  <Download className="h-4 w-4 mr-toolbar" />
                   {docT('downloadFile', 'Download file')}
                 </Button>
               </div>
