@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "bloque l'auto-approbation",
       "clientVisibleOnly": "exige des enregistrements visibles par le client",
-      "hideSensitiveFields": "masque les champs sensibles"
+      "hideSensitiveFields": "masque les champs sensibles",
+      "billingAreas": "limite la facturation aux domaines sélectionnés"
     },
     "dates": {
       "unknown": "Inconnu"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Noms de champs séparés par des virgules à masquer lorsque cette règle autorise l'accès."
       },
+      "billingAreas": {
+        "label": "Domaines de facturation",
+        "helper": "Les vérifications de facturation hors des domaines sélectionnés sont refusées tant que cette règle s'applique.",
+        "areas": {
+          "contracts": "Contrats",
+          "pricing": "Tarification"
+        }
+      },
       "baseline": {
         "title": "Bundle fermé",
         "explanation": "Un bundle fermé refuse tout type d’enregistrement et toute action qu’il ne nomme pas. Un bundle ouvert limite uniquement ceux qu’il nomme.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Ajoutez au moins un client sélectionné avant d'enregistrer cette règle.",
       "selectBoardRequired": "Ajoutez au moins un tableau sélectionné avant d'enregistrer cette règle.",
       "redactedFieldRequired": "Saisissez au moins un champ masqué avant d'enregistrer cette règle.",
+      "billingAreaRequired": "Sélectionnez au moins un domaine de facturation avant d'enregistrer cette règle.",
       "saveRule": "Échec de l'enregistrement de la règle brouillon.",
       "removeRule": "Échec de la suppression de la règle.",
       "selectTarget": "Sélectionnez une cible avant d'ajouter une affectation.",

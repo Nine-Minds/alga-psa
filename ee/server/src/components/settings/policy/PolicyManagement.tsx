@@ -6,6 +6,7 @@ import { Archive, FlaskConical, Layers3, type LucideIcon, MoreVertical, Sparkles
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import ViewSwitcher, { type ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
@@ -76,6 +77,7 @@ interface RuleDraftFormState {
   selectedClientIds: string[];
   selectedBoardIds: string[];
   redactedFieldsInput: string;
+  billingAreas: string[];
   pendingClientId: string;
   pendingBoardId: string;
 }
@@ -98,6 +100,7 @@ const CONSTRAINT_SUMMARY_KEYS: Record<string, string> = {
   not_self_approver: 'policyManagement.constraintSummaries.notSelfApprover',
   client_visible_only: 'policyManagement.constraintSummaries.clientVisibleOnly',
   hide_sensitive_fields: 'policyManagement.constraintSummaries.hideSensitiveFields',
+  billing_areas: 'policyManagement.constraintSummaries.billingAreas',
 };
 
 const TARGET_TYPE_LABEL_KEYS: Record<AssignmentTargetType, string> = {
@@ -160,6 +163,7 @@ function buildEmptyRuleDraft(editorData: AuthorizationBundleDraftEditorPayload):
     selectedClientIds: [],
     selectedBoardIds: [],
     redactedFieldsInput: '',
+    billingAreas: [],
     pendingClientId: '',
     pendingBoardId: '',
   };
@@ -184,6 +188,7 @@ function mapRuleToDraft(rule: EditorRule): RuleDraftFormState {
     selectedClientIds: rule.selectedClientIds ?? [],
     selectedBoardIds: rule.selectedBoardIds ?? [],
     redactedFieldsInput: formatDelimitedList(rule.redactedFields ?? []),
+    billingAreas: rule.billingAreas ?? [],
     pendingClientId: '',
     pendingBoardId: '',
   };
@@ -202,6 +207,10 @@ function buildRuleConfig(draft: RuleDraftFormState): Record<string, unknown> {
 
   if (draft.constraintKey === 'hide_sensitive_fields') {
     config.redactedFields = parseDelimitedList(draft.redactedFieldsInput);
+  }
+
+  if (draft.constraintKey === 'billing_areas') {
+    config.billingAreas = draft.billingAreas;
   }
 
   return config;
@@ -753,6 +762,11 @@ export default function PolicyManagement() {
       parseDelimitedList(draft.redactedFieldsInput).length === 0
     ) {
       setError(t('policyManagement.errors.redactedFieldRequired'));
+      return;
+    }
+
+    if (draft.constraintKey === 'billing_areas' && draft.billingAreas.length === 0) {
+      setError(t('policyManagement.errors.billingAreaRequired'));
       return;
     }
 
@@ -1333,10 +1347,15 @@ export default function PolicyManagement() {
                     const draft = ruleDrafts[section.resourceType] ?? buildEmptyRuleDraft(editorData);
                     const constraintOptions: SelectOption[] = [
                       { value: '', label: t('policyManagement.editor.ruleForm.constraintNone') },
-                      ...editorData.availableConstraints.map((constraint) => ({
-                        value: constraint,
-                        label: constraint,
-                      })),
+                      ...editorData.availableConstraints
+                        .filter((constraint) => {
+                          const resourceTypes = editorData.constraintResourceTypes[constraint];
+                          return !resourceTypes || resourceTypes.includes(section.resourceType);
+                        })
+                        .map((constraint) => ({
+                          value: constraint,
+                          label: constraint,
+                        })),
                     ];
                     const templateOptions: SelectOption[] = editorData.availableTemplates.map((template) => ({
                       value: template,
@@ -1653,6 +1672,32 @@ export default function PolicyManagement() {
                                 {t('policyManagement.editor.redaction.helper')}
                               </div>
                             </label>
+                          ) : null}
+
+                          {draft.constraintKey === 'billing_areas' ? (
+                            <div className="space-y-2 text-sm">
+                              <div className="text-muted-foreground">{t('policyManagement.editor.billingAreas.label')}</div>
+                              <div className="flex flex-wrap gap-4">
+                                {editorData.availableBillingAreas.map((area) => (
+                                  <Checkbox
+                                    key={area}
+                                    id={`authorization-bundle-rule-billing-area-${section.resourceType}-${area}`}
+                                    label={t(`policyManagement.editor.billingAreas.areas.${area}`, { defaultValue: area })}
+                                    checked={draft.billingAreas.includes(area)}
+                                    onChange={(event) =>
+                                      updateRuleDraft(section.resourceType, {
+                                        billingAreas: event.target.checked
+                                          ? [...new Set([...draft.billingAreas, area])]
+                                          : draft.billingAreas.filter((selected) => selected !== area),
+                                      })
+                                    }
+                                  />
+                                ))}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {t('policyManagement.editor.billingAreas.helper')}
+                              </div>
+                            </div>
                           ) : null}
 
                           <SettingsRow>

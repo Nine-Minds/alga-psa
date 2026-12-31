@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
       "clientVisibleOnly": "kräver poster som är synliga för kunden",
-      "hideSensitiveFields": "maskerar känsliga fält"
+      "hideSensitiveFields": "maskerar känsliga fält",
+      "billingAreas": "begränsar fakturering till valda områden"
     },
     "dates": {
       "unknown": "Okänt"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Kommaavgränsade fältnamn som ska maskeras när den här regeln tillåter åtkomst."
       },
+      "billingAreas": {
+        "label": "Faktureringsområden",
+        "helper": "Faktureringskontroller utanför de valda områdena nekas medan den här regeln gäller.",
+        "areas": {
+          "contracts": "Avtal",
+          "pricing": "Prissättning"
+        }
+      },
       "baseline": {
         "title": "Stängt paket",
         "explanation": "Ett stängt paket nekar varje posttyp och åtgärd som det inte nämner. Ett öppet paket begränsar bara dem det nämner.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Lägg till minst en vald kund innan du sparar den här regeln.",
       "selectBoardRequired": "Lägg till minst en vald tavla innan du sparar den här regeln.",
       "redactedFieldRequired": "Ange minst ett fält som ska maskeras innan du sparar den här regeln.",
+      "billingAreaRequired": "Välj minst ett faktureringsområde innan du sparar den här regeln.",
       "saveRule": "Det gick inte att spara regeln i utkastet.",
       "removeRule": "Det gick inte att ta bort regeln.",
       "selectTarget": "Välj ett mål innan du lägger till en tilldelning.",

@@ -389,7 +389,8 @@
     "constraintSummaries": {
       "notSelfApprover": "blocks self-approval",
       "clientVisibleOnly": "requires client-visible records",
-      "hideSensitiveFields": "redacts sensitive fields"
+      "hideSensitiveFields": "redacts sensitive fields",
+      "billingAreas": "limits billing to selected areas"
     },
     "dates": {
       "unknown": "Unknown"
@@ -540,6 +541,14 @@
         "placeholder": "internal_cost, margin",
         "helper": "Comma-separated field names to redact when this rule allows access."
       },
+      "billingAreas": {
+        "label": "Billing areas",
+        "helper": "Billing checks outside the selected areas are denied while this rule applies.",
+        "areas": {
+          "contracts": "Contracts",
+          "pricing": "Pricing"
+        }
+      },
       "baseline": {
         "title": "Closed bundle",
         "explanation": "A closed bundle denies every record type and action it does not name. An open bundle limits only the ones it names.",
@@ -634,6 +643,7 @@
       "selectClientRequired": "Add at least one selected client before saving this rule.",
       "selectBoardRequired": "Add at least one selected board before saving this rule.",
       "redactedFieldRequired": "Enter at least one redacted field before saving this rule.",
+      "billingAreaRequired": "Select at least one billing area before saving this rule.",
       "saveRule": "Failed to save draft rule.",
       "removeRule": "Failed to remove rule.",
       "selectTarget": "Select a target before adding an assignment.",
