@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
@@ -39,7 +41,24 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
   };
 
   return <>
-    <Dialog id="label-first-asset-intake-dialog" isOpen={isOpen} onClose={close} title={t('labelFirstIntake.start', { defaultValue: 'Label-first intake' })}>
+    <Dialog
+      id="label-first-asset-intake-dialog"
+      isOpen={isOpen}
+      onClose={close}
+      title={t('labelFirstIntake.start', { defaultValue: 'Label-first intake' })}
+      footer={mode === 'print' && (
+        <FormActions
+          id="label-first-intake-actions"
+          form="label-first-intake-form"
+          mode="create"
+          cancelId="label-first-intake-cancel"
+          saveId="label-first-intake-create-print"
+          onCancel={close}
+          isSaving={saving}
+          saveLabel={t('labelFirstIntake.createPrint', { defaultValue: 'Create and print pair' })}
+        />
+      )}
+    >
       <DialogContent>
         <div className="mb-head flex gap-toolbar" role="group">
           <Button id="label-first-intake-mode-print" variant={mode === 'print' ? 'default' : 'outline'} aria-pressed={mode === 'print'} onClick={() => setMode('print')}>
@@ -49,22 +68,19 @@ export default function LabelFirstAssetIntake({ isOpen, onClose }: { isOpen: boo
             {t('labelFirstIntake.modeResume', { defaultValue: 'Resume from label' })}
           </Button>
         </div>
-        {mode === 'resume' ? <AssetTagScanLookup onOpened={close} /> : <div className="space-y-field">
+        {mode === 'resume' ? <AssetTagScanLookup onOpened={close} /> : <Form id="label-first-intake-form" onSubmit={createAndPrint} error={error}>
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('labelFirstIntake.help', { defaultValue: 'Create a minimal durable asset record, then print two copies of its tag. Scan either copy later to finish this same record.' })}</p>
-          {error && <p role="alert" className="text-sm text-[rgb(var(--badge-danger-text))]">{error}</p>}
-          <FormField label={t('labelFirstIntake.client', { defaultValue: 'Client' })}>
+          <FormField
+            label={t('labelFirstIntake.client', { defaultValue: 'Client' })}
+            required
+            error={!clientId ? t('common:form.missing.selectClient') : null}
+          >
             <ClientPicker id="label-first-intake-client" selectedClientId={clientId} onSelect={setClientId} filterState="active" onFilterStateChange={() => undefined} clientTypeFilter="all" onClientTypeFilterChange={() => undefined} />
           </FormField>
           <FormField label={t('labelFirstIntake.name', { defaultValue: 'Short description (optional)' })}>
             <Input id="label-first-intake-name" value={name} onChange={(event) => setName(event.target.value)} />
           </FormField>
-          <DialogFooter>
-            <Button id="label-first-intake-cancel" variant="outline" onClick={close}>{t('common.actions.cancel', { defaultValue: 'Cancel' })}</Button>
-            <Button id="label-first-intake-create-print" onClick={() => void createAndPrint()} disabled={saving || !clientId}>
-              {saving ? t('labelFirstIntake.creating', { defaultValue: 'Creating…' }) : t('labelFirstIntake.createPrint', { defaultValue: 'Create and print pair' })}
-            </Button>
-          </DialogFooter>
-        </div>}
+        </Form>}
       </DialogContent>
     </Dialog>
     {assetId && <LabelPrintDialog isOpen={printing} onClose={() => setPrinting(false)} labelClass="asset-identity" ids={[assetId]} idPrefix="label-first-intake-print" />}

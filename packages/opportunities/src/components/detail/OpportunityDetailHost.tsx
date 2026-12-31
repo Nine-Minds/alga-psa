@@ -1,5 +1,7 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
@@ -351,49 +353,58 @@ export function OpportunityDetailHost({
         isOpen={linkQuoteOpen}
         onClose={() => setLinkQuoteOpen(false)}
         title={t('opportunities.linkQuoteDialog.title', 'Link an existing quote')}
+        footer={linkableQuotes.length > 0 && (
+          <FormActions
+            id="opportunity-link-quote-actions"
+            form="opportunity-link-quote-form"
+            mode="edit"
+            cancelId="opportunity-link-quote-cancel"
+            saveId="opportunity-link-quote-confirm"
+            onCancel={() => setLinkQuoteOpen(false)}
+            isSaving={linkingQuote}
+            saveLabel={t('opportunities.linkQuoteDialog.confirm', 'Link quote')}
+          />
+        )}
       >
-        <div className="space-y-field">
+        <Form
+          id="opportunity-link-quote-form"
+          onSubmit={async () => {
+            if (!selectedQuoteId) return;
+            setLinkingQuote(true);
+            try {
+              await linkQuoteToOpportunity(detail.opportunity_id, selectedQuoteId);
+              toast.success(t('opportunities.toast.quoteLinked', 'Quote linked'));
+              setLinkQuoteOpen(false);
+              refresh();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : String(err));
+            } finally {
+              setLinkingQuote(false);
+            }
+          }}
+        >
           {linkableQuotes.length === 0 ? (
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('opportunities.linkQuoteDialog.empty', 'No unlinked quotes are available for this client.')}
             </p>
           ) : (
-            <CustomSelect
-              id="opportunity-link-quote-select"
-              value={selectedQuoteId}
-              onValueChange={setSelectedQuoteId}
-              options={linkableQuotes.map((quote) => ({
-                value: quote.quote_id,
-                label: `${quote.quote_number} · ${quote.title} · ${formatQuoteAmount(quote)}`,
-              }))}
-            />
-          )}
-          <DialogFooter>
-            <Button id="opportunity-link-quote-cancel" variant="ghost" size="sm" onClick={() => setLinkQuoteOpen(false)} disabled={linkingQuote}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="opportunity-link-quote-confirm"
-              size="sm"
-              disabled={!selectedQuoteId || linkingQuote}
-              onClick={async () => {
-                setLinkingQuote(true);
-                try {
-                  await linkQuoteToOpportunity(detail.opportunity_id, selectedQuoteId);
-                  toast.success(t('opportunities.toast.quoteLinked', 'Quote linked'));
-                  setLinkQuoteOpen(false);
-                  refresh();
-                } catch (err) {
-                  toast.error(err instanceof Error ? err.message : String(err));
-                } finally {
-                  setLinkingQuote(false);
-                }
-              }}
+            <FormField
+              label={t('opportunities.linkQuoteDialog.title', 'Link an existing quote')}
+              required
+              error={selectedQuoteId ? null : t('common:form.missing.selectOption')}
             >
-              {t('opportunities.linkQuoteDialog.confirm', 'Link quote')}
-            </Button>
-          </DialogFooter>
-        </div>
+              <CustomSelect
+                id="opportunity-link-quote-select"
+                value={selectedQuoteId}
+                onValueChange={setSelectedQuoteId}
+                options={linkableQuotes.map((quote) => ({
+                  value: quote.quote_id,
+                  label: `${quote.quote_number} · ${quote.title} · ${formatQuoteAmount(quote)}`,
+                }))}
+              />
+            </FormField>
+          )}
+        </Form>
       </Dialog>
 
       {drafting ? (
@@ -445,6 +456,7 @@ export function OpportunityDetailHost({
       />
       <Dialog
         id="opportunity-delete-dialog"
+        width="small"
         isOpen={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title={t('opportunities.deleteDialog.title', 'Delete opportunity')}
@@ -496,8 +508,44 @@ export function OpportunityDetailHost({
         isOpen={winOpen}
         onClose={() => setWinOpen(false)}
         title={t('opportunities.winDialog.title', 'Mark won')}
+        footer={(
+          <FormActions
+            id="opportunity-win-actions"
+            form="opportunity-win-form"
+            mode="edit"
+            cancelId="opportunity-win-cancel"
+            saveId="opportunity-win-confirm"
+            onCancel={() => setWinOpen(false)}
+            isSaving={winning}
+            saveLabel={t('opportunities.winDialog.confirm', 'Mark won')}
+          />
+        )}
       >
-        <div className="space-y-field">
+        <Form
+          id="opportunity-win-form"
+          onSubmit={async () => {
+            setWinning(true);
+            try {
+              await run(
+                () => winOpportunity(detail.opportunity_id, {
+                  ...(winProjectTemplateId ? {
+                    project_template_id: winProjectTemplateId,
+                    project_name: winProjectName.trim(),
+                    project_status_id: winProjectStatusId || undefined,
+                    project_start_date: winProjectStartDate || undefined,
+                  } : {}),
+                  ...(winConvertQuoteId ? { convert_quote_id: winConvertQuoteId } : {}),
+                }),
+                t('opportunities.toast.won', 'Won'),
+              );
+              setWinOpen(false);
+            } catch {
+              // Already toasted by run; the dialog stays open for a retry.
+            } finally {
+              setWinning(false);
+            }
+          }}
+        >
           <p className="text-sm text-[rgb(var(--color-text-700))]">
             {detail.client_lifecycle_status === 'prospect'
               ? t(
@@ -553,7 +601,11 @@ export function OpportunityDetailHost({
             {winProjectTemplateId ? (
               <div className="grid gap-field sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <FormField label={t('opportunities.winDialog.projectName', 'Project name')}>
+                  <FormField
+                    label={t('opportunities.winDialog.projectName', 'Project name')}
+                    required
+                    error={winProjectName.trim() ? null : t('common:form.missing.enterName')}
+                  >
                     <Input
                     id="opportunity-win-project-name"
                     value={winProjectName}
@@ -585,41 +637,7 @@ export function OpportunityDetailHost({
               </div>
             ) : null}
           </div>
-          <DialogFooter>
-            <Button id="opportunity-win-cancel" variant="ghost" size="sm" onClick={() => setWinOpen(false)} disabled={winning}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="opportunity-win-confirm"
-              size="sm"
-              disabled={winning || Boolean(winProjectTemplateId && !winProjectName.trim())}
-              onClick={async () => {
-                setWinning(true);
-                try {
-                  await run(
-                    () => winOpportunity(detail.opportunity_id, {
-                      ...(winProjectTemplateId ? {
-                        project_template_id: winProjectTemplateId,
-                        project_name: winProjectName.trim(),
-                        project_status_id: winProjectStatusId || undefined,
-                        project_start_date: winProjectStartDate || undefined,
-                      } : {}),
-                      ...(winConvertQuoteId ? { convert_quote_id: winConvertQuoteId } : {}),
-                    }),
-                    t('opportunities.toast.won', 'Won'),
-                  );
-                  setWinOpen(false);
-                } catch {
-                  // Already toasted by run; the dialog stays open for a retry.
-                } finally {
-                  setWinning(false);
-                }
-              }}
-            >
-              {t('opportunities.winDialog.confirm', 'Mark won')}
-            </Button>
-          </DialogFooter>
-        </div>
+        </Form>
       </Dialog>
     </>
   );

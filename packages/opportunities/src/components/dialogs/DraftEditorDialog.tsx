@@ -1,10 +1,12 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Send } from 'lucide-react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -108,20 +110,48 @@ export function DraftEditorDialog({
       isOpen={isOpen}
       onClose={onClose}
       title={t('opportunities.draft.title', 'Follow-up draft')}
+      footer={
+        <FormActions
+          id="opportunity-draft-actions"
+          form="opportunity-draft-form"
+          mode="create"
+          cancelId="opportunity-draft-cancel"
+          saveId="opportunity-draft-send"
+          onCancel={onClose}
+          isSaving={sending}
+          saveDisabled={!recipient || generating}
+          saveLabel={t('opportunities.draft.send', 'Send follow-up')}
+          extra={
+            <Button id="opportunity-draft-copy" variant="soft" size="sm" onClick={copyBody} disabled={!body || generating}>
+              {t('opportunities.draft.copy', 'Copy')}
+            </Button>
+          }
+        />
+      }
     >
-      <div className="space-y-field">
+      <Form id="opportunity-draft-form" onSubmit={() => {
+        if (recipient && !generating && !sending) void send();
+      }}>
         {generating && !body ? (
           <Skeleton className="h-44 w-full" />
         ) : (
           <>
-            <FormField label={t('opportunities.draft.subject', 'Subject')}>
+            <FormField
+              label={t('opportunities.draft.subject', 'Subject')}
+              required
+              error={subject ? null : t('common:form.missing.enterValue')}
+            >
               <Input
               id="opportunity-draft-subject"
               value={subject}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSubject(e.target.value)}
             />
             </FormField>
-            <FormField label={t('opportunities.draft.body', 'Body')}>
+            <FormField
+              label={t('opportunities.draft.body', 'Body')}
+              required
+              error={body ? null : t('common:form.missing.enterValue')}
+            >
               <TextArea
               id="opportunity-draft-body"
               value={body}
@@ -160,18 +190,7 @@ export function DraftEditorDialog({
               ? t('opportunities.draft.noRecipient', 'Link a contact with a primary email address before sending.')
               : t('opportunities.draft.loadingRecipient', 'Checking the linked contact...')}
         </p>
-        <DialogFooter>
-          <Button id="opportunity-draft-cancel" variant="ghost" size="sm" onClick={onClose} disabled={sending}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-draft-copy" variant="soft" size="sm" onClick={copyBody} disabled={!body || generating}>
-            {t('opportunities.draft.copy', 'Copy')}
-          </Button>
-          <Button id="opportunity-draft-send" size="sm" onClick={send} disabled={!subject || !body || !recipient || generating || sending}>
-            {t('opportunities.draft.send', 'Send follow-up')}
-          </Button>
-        </DialogFooter>
-      </div>
+      </Form>
     </Dialog>
   );
 }
