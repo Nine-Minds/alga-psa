@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Sposta apparecchiatura",
       "submit": "Sposta",
-      "toLocation": "Sposta in"
+      "toLocation": "Sposta in",
+      "changeRequired": "Cambia la posizione o lo scomparto."
     },
     "handOff": {
       "title": "Passa a un collega",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Ritirato da (facoltativo)"
     },
     "edit": {
-      "title": "Modifica dettagli di custodia"
+      "title": "Modifica dettagli di custodia",
+      "changeRequired": "Modifica almeno un dettaglio."
     },
     "open": {
       "title": "Prendi in custodia",

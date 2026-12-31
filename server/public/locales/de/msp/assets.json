@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Equipment verschieben",
       "submit": "Verschieben",
-      "toLocation": "Verschieben nach"
+      "toLocation": "Verschieben nach",
+      "changeRequired": "Ändern Sie den Standort oder das Fach."
     },
     "handOff": {
       "title": "An Kollegen übergeben",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Abgeholt von (optional)"
     },
     "edit": {
-      "title": "Verwahrungsdetails bearbeiten"
+      "title": "Verwahrungsdetails bearbeiten",
+      "changeRequired": "Ändern Sie mindestens eine Angabe."
     },
     "open": {
       "title": "In Verwahrung nehmen",

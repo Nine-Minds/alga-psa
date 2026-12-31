@@ -1,5 +1,7 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import React from 'react';
 import { X } from 'lucide-react';
 import {
@@ -56,6 +58,7 @@ export function CustodyPlaceFields({
   onBinChange,
   locationLabel,
   allowKeepLocation = false,
+  moveError,
 }: {
   idPrefix: string;
   locations: ICustodyLocationOption[];
@@ -66,16 +69,15 @@ export function CustodyPlaceFields({
   locationLabel?: string;
   /** Move may keep the current location (empty value); everything else needs one. */
   allowKeepLocation?: boolean;
+  moveError?: string | null;
 }) {
   const { t } = useTranslation('msp/assets');
+  const moving = moveError !== undefined;
   const suggestions = useCustodyBins(locationId || null);
   const listId = `${idPrefix}-bin-options`;
   return (
-    <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
-      <div>
-        <Label htmlFor={`${idPrefix}-location`}>
-          {locationLabel ?? t('custody.fields.location', { defaultValue: 'Location' })}
-        </Label>
+    <FormRow>
+      <FormField label={locationLabel ?? t('custody.fields.location', { defaultValue: 'Location' })} required={!allowKeepLocation && !moving} error={moving ? moveError : !allowKeepLocation && !locationId ? t('common:form.missing.selectOption') : null}>
         <CustomSelect
           id={`${idPrefix}-location`}
           value={locationId || null}
@@ -88,9 +90,8 @@ export function CustodyPlaceFields({
           }
           allowClear={allowKeepLocation}
         />
-      </div>
-      <div>
-        <Label htmlFor={`${idPrefix}-bin`}>{t('custody.fields.bin', { defaultValue: 'Bin or shelf' })}</Label>
+      </FormField>
+      <FormField label={t('custody.fields.bin', { defaultValue: 'Bin or shelf' })}>
         <Input
           id={`${idPrefix}-bin`}
           value={bin}
@@ -104,8 +105,8 @@ export function CustodyPlaceFields({
             <option key={s} value={s} />
           ))}
         </datalist>
-      </div>
-    </div>
+      </FormField>
+    </FormRow>
   );
 }
 
@@ -158,31 +159,24 @@ export function CustodyDetailFields({
     <div className="space-y-field">
       <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
         {showPurpose ? (
-          <div>
-            <Label htmlFor={`${idPrefix}-purpose`}>{t('custody.fields.purpose', { defaultValue: 'Purpose' })}</Label>
+          <FormField label={t('custody.fields.purpose', { defaultValue: 'Purpose' })}>
             <CustomSelect
               id={`${idPrefix}-purpose`}
               value={value.purpose}
               onValueChange={(v) => set('purpose', v as CustodyPurpose)}
               options={purposes}
             />
-          </div>
+          </FormField>
         ) : null}
-        <div>
-          <Label htmlFor={`${idPrefix}-party`}>
-            {t('custody.fields.nextActionParty', { defaultValue: 'Next action is with' })}
-          </Label>
+        <FormField label={t('custody.fields.nextActionParty', { defaultValue: 'Next action is with' })}>
           <CustomSelect
             id={`${idPrefix}-party`}
             value={value.next_action_party}
             onValueChange={(v) => set('next_action_party', v as CustodyNextActionParty)}
             options={CUSTODY_NEXT_ACTION_PARTIES.map((p) => ({ value: p, label: parties[p] }))}
           />
-        </div>
-        <div>
-          <Label htmlFor={`${idPrefix}-follow-up`}>
-            {t('custody.fields.followUpOn', { defaultValue: 'Follow up on' })}
-          </Label>
+        </FormField>
+        <FormField label={t('custody.fields.followUpOn', { defaultValue: 'Follow up on' })}>
           <DatePicker
             id={`${idPrefix}-follow-up`}
             clearable
@@ -190,12 +184,9 @@ export function CustodyDetailFields({
             onChange={(date) => set('follow_up_on', date ? toCalendarDateString(date) ?? '' : '')}
             placeholder={t('custody.fields.followUpPlaceholder', { defaultValue: 'Select a date' })}
           />
-        </div>
+        </FormField>
       </div>
-      <div>
-        <Label htmlFor={`${idPrefix}-next-note`}>
-          {t('custody.fields.nextActionNote', { defaultValue: 'Next action note' })}
-        </Label>
+      <FormField label={t('custody.fields.nextActionNote', { defaultValue: 'Next action note' })} help={t('custody.fields.internalNote', { defaultValue: 'Internal. Never printed on a label or shown to the client.' })}>
         <TextArea
           id={`${idPrefix}-next-note`}
           rows={2}
@@ -203,14 +194,8 @@ export function CustodyDetailFields({
           value={value.next_action_note}
           onChange={(e) => set('next_action_note', e.target.value)}
         />
-        <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
-          {t('custody.fields.internalNote', { defaultValue: 'Internal. Never printed on a label or shown to the client.' })}
-        </p>
-      </div>
-      <div>
-        <Label htmlFor={`${idPrefix}-condition`}>
-          {t('custody.fields.conditionNote', { defaultValue: 'Condition' })}
-        </Label>
+      </FormField>
+      <FormField label={t('custody.fields.conditionNote', { defaultValue: 'Condition' })}>
         <TextArea
           id={`${idPrefix}-condition`}
           rows={2}
@@ -219,7 +204,7 @@ export function CustodyDetailFields({
           onChange={(e) => set('condition_note', e.target.value)}
           placeholder={t('custody.fields.conditionPlaceholder', { defaultValue: 'Scratches, missing screws, damage on arrival' })}
         />
-      </div>
+      </FormField>
       <CustodyAccessoriesEditor
         idPrefix={idPrefix}
         value={value.accessories}

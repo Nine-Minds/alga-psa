@@ -244,7 +244,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
     <FormActions
       id="create-maintenance-schedule-dialog"
       form="maintenance-schedule-form"
-      mode="edit"
+      mode={isEditing ? 'edit' : 'create'}
       cancelId="cancel-maintenance-schedule-btn"
       saveId="submit-maintenance-schedule-btn"
       onCancel={handleClose}

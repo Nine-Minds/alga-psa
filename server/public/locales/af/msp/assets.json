@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Verskuif toerusting",
       "submit": "Verskuif",
-      "toLocation": "Verskuif na"
+      "toLocation": "Verskuif na",
+      "changeRequired": "Verander die ligging of rak."
     },
     "handOff": {
       "title": "Oorhandig aan ’n kollega",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Afgehaal deur (opsioneel)"
     },
     "edit": {
-      "title": "Wysig bewaringsbesonderhede"
+      "title": "Wysig bewaringsbesonderhede",
+      "changeRequired": "Verander ten minste een besonderheid."
     },
     "open": {
       "title": "Neem in bewaring",

@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Déplacer le matériel",
       "submit": "Déplacer",
-      "toLocation": "Déplacer vers"
+      "toLocation": "Déplacer vers",
+      "changeRequired": "Modifiez l’emplacement ou le casier."
     },
     "handOff": {
       "title": "Transmettre à un collègue",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Récupéré par (facultatif)"
     },
     "edit": {
-      "title": "Modifier les détails de garde"
+      "title": "Modifier les détails de garde",
+      "changeRequired": "Modifiez au moins une information."
     },
     "open": {
       "title": "Prendre en garde",

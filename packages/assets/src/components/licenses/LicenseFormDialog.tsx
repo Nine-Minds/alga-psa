@@ -207,7 +207,7 @@ export function LicenseFormDialog({
     <FormActions
       id="license-form-dialog"
       form="license-form-dialog-form"
-      mode="edit"
+      mode={isEdit ? 'edit' : 'create'}
       cancelId={`${id}-cancel`}
       saveId={`${id}-submit`}
       onCancel={onClose}

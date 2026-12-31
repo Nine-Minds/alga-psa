@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Mover equipo",
       "submit": "Mover",
-      "toLocation": "Mover a"
+      "toLocation": "Mover a",
+      "changeRequired": "Cambia la ubicación o el estante."
     },
     "handOff": {
       "title": "Traspasar a un compañero",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Recogido por (opcional)"
     },
     "edit": {
-      "title": "Editar detalles de custodia"
+      "title": "Editar detalles de custodia",
+      "changeRequired": "Cambia al menos un dato."
     },
     "open": {
       "title": "Recibir en custodia",

@@ -435,7 +435,7 @@ const AssetTypesManager: React.FC = () => {
     <FormActions
       id="asset-types-manager"
       form="asset-types-manager-form"
-      mode="edit"
+      mode={editingType ? 'edit' : 'create'}
       cancelId="assets-types-cancel-button"
       saveId="assets-types-save-button"
       onCancel={closeDialog}

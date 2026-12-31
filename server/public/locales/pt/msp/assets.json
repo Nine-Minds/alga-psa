@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Mover equipamento",
       "submit": "Mover",
-      "toLocation": "Mover para"
+      "toLocation": "Mover para",
+      "changeRequired": "Altere o local ou o compartimento."
     },
     "handOff": {
       "title": "Passar a um colega",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Levantado por (opcional)"
     },
     "edit": {
-      "title": "Editar detalhes da custódia"
+      "title": "Editar detalhes da custódia",
+      "changeRequired": "Altere pelo menos um detalhe."
     },
     "open": {
       "title": "Receber sob custódia",

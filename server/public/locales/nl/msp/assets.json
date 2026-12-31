@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Apparatuur verplaatsen",
       "submit": "Verplaatsen",
-      "toLocation": "Verplaatsen naar"
+      "toLocation": "Verplaatsen naar",
+      "changeRequired": "Wijzig de locatie of het vak."
     },
     "handOff": {
       "title": "Overdragen aan een collega",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Opgehaald door (optioneel)"
     },
     "edit": {
-      "title": "Bewaringsgegevens bewerken"
+      "title": "Bewaringsgegevens bewerken",
+      "changeRequired": "Wijzig minstens één gegeven."
     },
     "open": {
       "title": "In bewaring nemen",

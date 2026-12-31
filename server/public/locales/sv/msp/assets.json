@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Flytta utrustning",
       "submit": "Flytta",
-      "toLocation": "Flytta till"
+      "toLocation": "Flytta till",
+      "changeRequired": "Ändra plats eller fack."
     },
     "handOff": {
       "title": "Lämna över till en kollega",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Hämtad av (valfritt)"
     },
     "edit": {
-      "title": "Redigera förvarsuppgifter"
+      "title": "Redigera förvarsuppgifter",
+      "changeRequired": "Ändra minst en uppgift."
     },
     "open": {
       "title": "Ta emot i förvar",

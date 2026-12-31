@@ -1,12 +1,12 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CustodyEventType, IAssetCustodyDetail } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -21,7 +21,6 @@ import {
 } from '../../actions/assetCustodyActions';
 import { useAssetCrossFeature } from '../../context/AssetCrossFeatureContext';
 import { CustodyPhotoField } from './CustodyPhotoField';
-import { custodyPhotosWithinLimit } from '../../lib/custody/photoLimits';
 import { custodyOutcome, useCustodyLocations, useCustodyUsers } from './custodyClient';
 import {
   CUSTODY_NOTE_MAX,
@@ -58,7 +57,6 @@ export function DialogShell({
   isOpen,
   onClose,
   onSubmit,
-  canSubmit = true,
   children,
 }: {
   id: string;
@@ -69,7 +67,6 @@ export function DialogShell({
   onClose: () => void;
   /** Resolve to an error (message, or message + the id of the offending field) to keep the dialog open, or null on success. */
   onSubmit: () => Promise<DialogSubmitError | null>;
-  canSubmit?: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation('msp/assets');
@@ -144,7 +141,6 @@ export function DialogShell({
           onCancel={onClose}
           isSaving={busy}
           saveLabel={submitLabel}
-          saveDisabled={!canSubmit}
         />
       }
     >
@@ -172,10 +168,9 @@ export function DialogShell({
 export function NoteField({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation('msp/assets');
   return (
-    <div>
-      <Label htmlFor={id}>{t('custody.fields.note', { defaultValue: 'Note (optional)' })}</Label>
+    <FormField label={t('custody.fields.note', { defaultValue: 'Note (optional)' })}>
       <TextArea id={id} rows={2} maxLength={CUSTODY_NOTE_MAX} value={value} onChange={(e) => onChange(e.target.value)} />
-    </div>
+    </FormField>
   );
 }
 
@@ -194,7 +189,6 @@ function useCustodyPhotoSubmission(isOpen: boolean, custodyId: string, step: str
   const [photos, setPhotos] = useState<File[]>([]);
   useEffect(() => { setPhotos([]); }, [isOpen, custodyId]);
   return {
-    valid: custodyPhotosWithinLimit(photos),
     field: recordCustodyEventWithPhotos
       ? <CustodyPhotoField id={`custody-${step}-${custodyId}-photos`} photos={photos} onChange={setPhotos} />
       : null,
@@ -232,7 +226,6 @@ export function MoveCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
       submitLabel={t('custody.move.submit', { defaultValue: 'Move' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={changed && photo.valid}
       onSubmit={async () =>
         finish(
           await photo.submit('moved', {
@@ -252,6 +245,7 @@ export function MoveCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
         bin={bin}
         onLocationChange={setLocationId}
         onBinChange={setBin}
+        moveError={changed ? null : t('custody.move.changeRequired')}
         locationLabel={t('custody.move.toLocation', { defaultValue: 'Move to' })}
       />
       <NoteField id={`custody-move-${custody.custody_id}-note`} value={note} onChange={setNote} />
@@ -266,17 +260,19 @@ export function HolderPicker({
   value,
   onChange,
   placeholder,
+  required = false,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  required?: boolean;
 }) {
+  const { t } = useTranslation('msp/assets');
   const users = useCustodyUsers();
   return (
-    <div>
-      <Label htmlFor={id}>{label}</Label>
+    <FormField label={label} required={required} error={required && !value ? t('common:form.missing.selectUser') : null}>
       <UserPicker
         id={id}
         users={users}
@@ -287,7 +283,7 @@ export function HolderPicker({
         className="w-full"
         modal
       />
-    </div>
+    </FormField>
   );
 }
 
@@ -310,7 +306,6 @@ export function HandOffCustodyDialog({ isOpen, onClose, custody, onDone }: StepD
       submitLabel={t('custody.handOff.submit', { defaultValue: 'Hand off' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={Boolean(holder) && photo.valid}
       onSubmit={async () =>
         finish(
           await photo.submit('handed_off', { to_holder_user_id: holder, note: note.trim() || undefined }, handOffCustody),
@@ -320,6 +315,7 @@ export function HandOffCustodyDialog({ isOpen, onClose, custody, onDone }: StepD
       }
     >
       <HolderPicker
+        required
         id={`custody-handoff-${custody.custody_id}-holder`}
         label={t('custody.handOff.newHolder', { defaultValue: 'New holder' })}
         value={holder}
@@ -354,7 +350,6 @@ export function ShipCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
       submitLabel={t('custody.ship.submit', { defaultValue: 'Ship' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={counterparty.trim().length > 0 && photo.valid}
       onSubmit={async () =>
         finish(
           await photo.submit('shipped', { counterparty: counterparty.trim(), note: note.trim() || undefined }, shipCustody),
@@ -363,10 +358,7 @@ export function ShipCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
         )
       }
     >
-      <div>
-        <Label htmlFor={`custody-ship-${custody.custody_id}-counterparty`}>
-          {t('custody.ship.counterparty', { defaultValue: 'Vendor or carrier' })}
-        </Label>
+      <FormField label={t('custody.ship.counterparty', { defaultValue: 'Vendor or carrier' })} required error={!counterparty.trim() ? t('common:form.missing.enterValue') : null}>
         <Input
           id={`custody-ship-${custody.custody_id}-counterparty`}
           value={counterparty}
@@ -374,7 +366,7 @@ export function ShipCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
           placeholder={t('custody.ship.counterpartyPlaceholder', { defaultValue: 'e.g. Dell RMA depot' })}
           onChange={(e) => setCounterparty(e.target.value)}
         />
-      </div>
+      </FormField>
       <NoteField id={`custody-ship-${custody.custody_id}-note`} value={note} onChange={setNote} />
       {photo.field}
     </DialogShell>
@@ -412,7 +404,6 @@ export function ReceiveBackCustodyDialog({ isOpen, onClose, custody, onDone }: S
       submitLabel={t('custody.receiveBack.submit', { defaultValue: 'Receive back' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={Boolean(locationId) && photo.valid}
       onSubmit={async () =>
         finish(
           await photo.submit('received', {
@@ -469,7 +460,6 @@ export function ReturnCustodyDialog({ isOpen, onClose, custody, onDone }: StepDi
       submitLabel={t('custody.return.submit', { defaultValue: 'Return to client' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={photo.valid}
       onSubmit={async () =>
         finish(
           await photo.submit('returned', {
@@ -481,17 +471,14 @@ export function ReturnCustodyDialog({ isOpen, onClose, custody, onDone }: StepDi
         )
       }
     >
-      <div>
-        <Label htmlFor={`custody-return-${custody.custody_id}-counterparty`}>
-          {t('custody.return.collectedBy', { defaultValue: 'Collected by (optional)' })}
-        </Label>
+      <FormField label={t('custody.return.collectedBy', { defaultValue: 'Collected by (optional)' })}>
         <Input
           id={`custody-return-${custody.custody_id}-counterparty`}
           value={counterparty}
           maxLength={255}
           onChange={(e) => setCounterparty(e.target.value)}
         />
-      </div>
+      </FormField>
       <NoteField id={`custody-return-${custody.custody_id}-note`} value={note} onChange={setNote} />
       {photo.field}
     </DialogShell>
@@ -537,8 +524,9 @@ export function EditCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
       submitLabel={t('common:actions.saveChanges')}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={Object.keys(patch).length > 0}
-      onSubmit={async () => finish(await updateCustody(custody.custody_id, patch as any), onDone, onClose)}
+      onSubmit={async () => Object.keys(patch).length
+        ? finish(await updateCustody(custody.custody_id, patch as any), onDone, onClose)
+        : t('custody.edit.changeRequired')}
     >
       <CustodyDetailFields idPrefix={`custody-edit-${custody.custody_id}`} value={value} onChange={setValue} />
     </DialogShell>
@@ -589,7 +577,6 @@ export function OpenCustodyDialog({
       submitLabel={t('custody.open.submit', { defaultValue: 'Receive' })}
       isOpen={isOpen}
       onClose={onClose}
-      canSubmit={Boolean(locationId)}
       onSubmit={async () =>
         finish(
           await openAssetCustody({

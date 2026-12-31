@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
 import React, { useEffect, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
@@ -11,13 +12,11 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { listAssets } from '@alga-psa/assets/actions/assetActions';
 import { useCustodyBadges } from '@alga-psa/assets/components/custody/CustodyBadge';
 import { CustodyPhotoField } from '@alga-psa/assets/components/custody/CustodyPhotoField';
-import { custodyPhotosWithinLimit } from '@alga-psa/assets/lib/custody/photoLimits';
 import { custodyOutcome, useCustodyLocations } from '@alga-psa/assets/components/custody/custodyClient';
 import {
   CustodyDetailFields,
@@ -143,9 +142,6 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
 
   if (!ticketId || !clientId || !canUpdate) return null;
 
-  const canSubmit =
-    Boolean(locationId) && custodyPhotosWithinLimit(photos) && (mode === 'existing' ? Boolean(assetId) : newItem.name.trim().length > 0);
-
   const id = `receive-equipment-${ticketId}`;
   const submit = async (transfer = false): Promise<DialogSubmitError | null> => {
     if (!transfer) setTransferOffer(null);
@@ -230,7 +226,6 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
         submitLabel={t('custody.receiveEquipment.submit', { defaultValue: 'Receive' })}
         isOpen={isOpen && !result}
         onClose={() => setIsOpen(false)}
-        canSubmit={canSubmit}
         onSubmit={() => submit(false)}
       >
         {transferOffer ? (
@@ -272,15 +267,13 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
 
         {mode === 'existing' ? (
           <div className="space-y-field">
-            <div>
-              <Label htmlFor={`${id}-search`}>{t('custody.receiveEquipment.search', { defaultValue: 'Search client assets' })}</Label>
+            <FormField label={t('custody.receiveEquipment.search', { defaultValue: 'Search client assets' })}>
               <SearchInput id={`${id}-search`} value={search} onChange={(e) => setSearch(e.target.value)}
                 onClear={() => setSearch('')}
-                className="w-full text-sm"
+                className="w-full"
               />
-            </div>
-            <div>
-              <Label htmlFor={`${id}-asset`}>{t('custody.receiveEquipment.asset', { defaultValue: 'Asset' })}</Label>
+            </FormField>
+            <FormField label={t('custody.receiveEquipment.asset', { defaultValue: 'Asset' })} required error={!assetId ? t('common:form.missing.selectItem') : null}>
               <CustomSelect
                 id={`${id}-asset`}
                 value={assetId}
@@ -290,7 +283,7 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
                 customStyles={{ content: 'max-w-[var(--radix-select-trigger-width)]', item: '[&>span]:min-w-0 [&>span]:truncate' }}
                 placeholder={t('custody.receiveEquipment.assetPlaceholder', { defaultValue: 'Select an asset' })}
               />
-            </div>
+            </FormField>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
@@ -303,24 +296,22 @@ export function ReceiveEquipmentDialog({ ticket }: { ticket: ReceiveEquipmentTic
                 ['asset_tag', t('custody.receiveEquipment.fields.assetTag', { defaultValue: 'Asset tag (optional)' })],
               ] as const
             ).map(([field, label]) => (
-              <div key={field}>
-                <Label htmlFor={`${id}-${field}`}>{label}</Label>
+              <FormField key={field} label={label} required={field === 'name'} error={field === 'name' && !newItem.name.trim() ? t('common:form.missing.enterName') : null}>
                 <Input
                   id={`${id}-${field}`}
                   value={newItem[field]}
                   onChange={(e) => setNewItem((prev) => ({ ...prev, [field]: e.target.value }))}
                 />
-              </div>
+              </FormField>
             ))}
-            <div>
-              <Label htmlFor={`${id}-asset_type`}>{t('custody.receiveEquipment.fields.type', { defaultValue: 'Type' })}</Label>
+            <FormField label={t('custody.receiveEquipment.fields.type', { defaultValue: 'Type' })}>
               <CustomSelect
                 id={`${id}-asset_type`}
                 value={newItem.asset_type}
                 onValueChange={(value) => setNewItem((prev) => ({ ...prev, asset_type: value }))}
                 options={assetTypeOptions}
               />
-            </div>
+            </FormField>
           </div>
         )}
 

@@ -19,7 +19,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, variant, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
 vi.mock('@alga-psa/ui/components/TextArea', () => ({ TextArea: (props: any) => <textarea {...props} /> }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({
@@ -85,13 +84,13 @@ const cases = [
     Component: HandOffCustodyDialog,
     type: 'handed_off',
     submit: 'Hand off',
-    prepare: () => fireEvent.change(screen.getByLabelText('New holder'), { target: { value: 'colleague' } }),
+    prepare: () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'colleague' } }),
   },
   {
     Component: ShipCustodyDialog,
     type: 'shipped',
     submit: 'Ship',
-    prepare: () => fireEvent.change(screen.getByLabelText('Vendor or carrier'), { target: { value: 'Depot' } }),
+    prepare: () => fireEvent.change(screen.getByLabelText(/Vendor or carrier/), { target: { value: 'Depot' } }),
   },
   { Component: ReturnCustodyDialog, type: 'returned', submit: 'Return to client', prepare: () => {} },
 ];
@@ -135,9 +134,14 @@ describe('custody step photo submission', () => {
     fireEvent.change(screen.getByLabelText('Photos (optional)'), {
       target: { files: [new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png')] },
     });
-    expect((screen.getByRole('button', { name: 'Return to client' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole('alert').textContent).toContain('10 MB');
+    const submit = screen.getByRole('button', { name: 'Return to client' }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    expect(actions.upload).not.toHaveBeenCalled();
+    expect(actions.fallback).not.toHaveBeenCalled();
+    expect(screen.getByText(/Choose at most 20 photos/).textContent).toContain('10 MB');
     fireEvent.change(screen.getByLabelText('Photos (optional)'), { target: { files: [] } });
-    expect((screen.getByRole('button', { name: 'Return to client' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/Choose at most 20 photos/)).toBeNull();
+    expect(submit.disabled).toBe(false);
   });
 });

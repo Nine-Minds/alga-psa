@@ -1749,12 +1749,14 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                 count: selectedAssetIds.length,
               })}
             </p>
-            <CustomSelect
-              id="bulk-status-select"
-              value={bulkStatusValue}
-              onValueChange={setBulkStatusValue}
-              options={statusFilterOptions}
-            />
+            <FormField label={t('assetDashboardClient.table.status')}>
+              <CustomSelect
+                id="bulk-status-select"
+                value={bulkStatusValue}
+                onValueChange={setBulkStatusValue}
+                options={statusFilterOptions}
+              />
+            </FormField>
           </Form>
         </DialogContent>
       </Dialog>
@@ -1964,35 +1966,35 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
             saveId="bulk-group-apply"
             mode="create"
             isSaving={bulkActionLoading}
-            saveDisabled={!bulkGroupId && !newGroupName.trim()}
             onCancel={() => setIsBulkGroupOpen(false)}
-            onSave={() => { void handleBulkAddToGroup(); }}
+            form="bulk-group-form"
           />
         )}
       >
         <DialogContent>
-          <div className="space-y-field">
+          <Form id="bulk-group-form" onSubmit={handleBulkAddToGroup}>
             <p className="text-sm text-gray-600">
               {t('assetDashboardClient.bulk.groupDialog.description', {
                 defaultValue: 'Add {{count}} selected asset(s) to one of this client\u2019s groups, or create a new one.',
                 count: selectedAssetIds.length,
               })}
             </p>
-            <CustomSelect
-              id="bulk-group-select"
-              value={bulkGroupId}
-              onValueChange={setBulkGroupId}
-              options={[
-                { value: '', label: t('assetDashboardClient.bulk.groupDialog.newGroup', { defaultValue: 'Create a new group' }) },
-                ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
-              ]}
-            />
+            <FormField label={t('assetDashboardClient.table.group')}>
+              <CustomSelect
+                id="bulk-group-select"
+                value={bulkGroupId}
+                onValueChange={setBulkGroupId}
+                options={[
+                  { value: '', label: t('assetDashboardClient.bulk.groupDialog.newGroup', { defaultValue: 'Create a new group' }) },
+                  ...clientGroups.map((group) => ({ value: group.group_id, label: group.name })),
+                ]}
+              />
+            </FormField>
             {!bulkGroupId ? (
               <div className="space-y-field">
-                <label className="block text-sm font-medium" htmlFor="bulk-group-name">
-                  {t('assetGroups.fields.name', { defaultValue: 'Name' })}
+                <FormField label={t('assetGroups.fields.name', { defaultValue: 'Name' })} required error={newGroupName.trim() ? null : t('common:form.missing.enterName')}>
                   <Input id="bulk-group-name" value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} />
-                </label>
+                </FormField>
                 <FormField label={t('assetGroups.fields.kind', { defaultValue: 'Kind' })}>
                   <CustomSelect
                     id="bulk-group-kind"
@@ -2006,7 +2008,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                 </FormField>
               </div>
             ) : null}
-          </div>
+          </Form>
         </DialogContent>
       </Dialog>
       <ConfirmationDialog

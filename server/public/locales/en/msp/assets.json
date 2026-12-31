@@ -2320,7 +2320,8 @@
     "move": {
       "title": "Move equipment",
       "submit": "Move",
-      "toLocation": "Move to"
+      "toLocation": "Move to",
+      "changeRequired": "Change the location or bin."
     },
     "handOff": {
       "title": "Hand off to a colleague",
@@ -2348,7 +2349,8 @@
       "collectedBy": "Collected by (optional)"
     },
     "edit": {
-      "title": "Edit custody details"
+      "title": "Edit custody details",
+      "changeRequired": "Change at least one detail."
     },
     "open": {
       "title": "Receive into custody",

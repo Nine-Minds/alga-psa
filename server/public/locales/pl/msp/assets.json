@@ -2324,7 +2324,8 @@
     "move": {
       "title": "Przenieś sprzęt",
       "submit": "Przenieś",
-      "toLocation": "Przenieś do"
+      "toLocation": "Przenieś do",
+      "changeRequired": "Zmień lokalizację lub pojemnik."
     },
     "handOff": {
       "title": "Przekaż koledze",
@@ -2352,7 +2353,8 @@
       "collectedBy": "Odebrał(a) (opcjonalnie)"
     },
     "edit": {
-      "title": "Edytuj szczegóły przechowania"
+      "title": "Edytuj szczegóły przechowania",
+      "changeRequired": "Zmień co najmniej jedną informację."
     },
     "open": {
       "title": "Przyjmij na przechowanie",
