@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Créer un secret",
+      "createTitle": "Nouveau secret",
       "editTitle": "Modifier le secret",
       "deleteTitle": "Supprimer le secret",
       "fields": {
         "name": {
-          "label": "Nom *",
+          "label": "Nom",
           "placeholder": "MY_API_KEY",
           "help": "Utilisez uniquement des lettres majuscules, des chiffres et des tirets bas"
         },
         "value": {
-          "label": "Valeur *",
+          "label": "Valeur",
           "placeholder": "Saisir la valeur du secret",
           "editPlaceholder": "Saisir une nouvelle valeur pour mettre à jour",
-          "editHelp": "Laissez vide pour conserver la valeur actuelle"
+          "editHelp": "Laissez vide pour conserver la valeur actuelle",
+          "show": "Afficher la valeur",
+          "hide": "Masquer la valeur"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Annuler",
-        "create": "Créer le secret",
-        "update": "Mettre à jour le secret",
         "delete": "Supprimer le secret",
         "deleting": "Suppression..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Échec du chargement des secrets",
         "deleteFailed": "Échec de la suppression du secret",
         "saveFailed": "Échec de l'enregistrement du secret",
-        "nameRequired": "Le nom du secret est obligatoire",
-        "valueRequired": "La valeur du secret est obligatoire",
-        "noChanges": "Aucune modification à enregistrer",
-        "fixValidation": "Veuillez corriger les erreurs de validation"
+        "nameRequired": "Saisissez un nom pour le secret.",
+        "valueRequired": "Saisissez une valeur pour le secret.",
+        "noChanges": "Rien n’a changé. Saisissez une nouvelle valeur ou une nouvelle description, ou annulez."
       },
       "permissionDenied": "Vous n’avez pas l’autorisation d’afficher les secrets."
     }
