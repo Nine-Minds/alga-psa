@@ -214,7 +214,7 @@ describe('TaskForm "My group" host', () => {
     renderForm('edit', null);
     await waitFor(() => expect(getTaskResourcesAction).toHaveBeenCalled());
     expect(screen.queryByTestId('group-control')).toBeNull();
-    expect(screen.getByText('Task name *')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Task name' }).getAttribute('aria-required')).toBe('true');
   });
 
   it('edit mode: renders the control in the task-name row with projectTask + task_id and saved-state key', async () => {
@@ -229,7 +229,10 @@ describe('TaskForm "My group" host', () => {
       const keys = renderActivityGroupControl.mock.calls.map((c) => (c[0] as any).assignmentKey);
       expect(keys).toContain('user-1|user-b');
     });
-    expect(screen.getByTestId('group-control').closest('div')!.textContent).toContain('Task name *');
+    const name = screen.getByRole('textbox', { name: 'Task name' });
+    expect(name.getAttribute('aria-required')).toBe('true');
+    const toolbar = name.closest('[data-form-field]')?.previousElementSibling;
+    expect(toolbar?.contains(screen.getByTestId('group-control'))).toBe(true);
   });
 
   it('create mode: never renders the control (no task id yet)', () => {

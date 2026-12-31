@@ -56,14 +56,6 @@ vi.mock('@alga-psa/ui/components/TextArea', () => ({
   TextArea: (props: any) => <textarea {...props} />,
 }));
 
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ label, ...props }: any) => (
-    <label>
-      <input type="checkbox" {...props} />
-      {label}
-    </label>
-  ),
-}));
 
 // Portaled select stand-in: exercising it must author a change without ever
 // being treated as an outside click / close request.
@@ -181,7 +173,7 @@ describe('CreateTemplateDialog dismissal guard', () => {
   it('treats copy-option toggles as authored changes', async () => {
     const { onClose } = await renderDialog();
 
-    fireEvent.click(screen.getByLabelText('Copy task assignments'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Copy task assignments' }));
     fireEvent.click(screen.getByTestId('dialog-dismiss'));
 
     expect(onClose).not.toHaveBeenCalled();

@@ -199,7 +199,7 @@ describe('PhaseQuickAdd default service', () => {
     expect(select).not.toHaveTextContent(FIXED_SERVICE.service_name);
 
     fireEvent.change(
-      screen.getByPlaceholderText('Phase name... *'),
+      screen.getByRole('textbox', { name: 'projectPhases.phaseNamePlaceholder' }),
       { target: { value: 'Yellow Brick Road' } }
     );
     fireEvent.change(select, { target: { value: HOURLY_SERVICE.service_id } });
@@ -224,7 +224,7 @@ describe('PhaseQuickAdd default service', () => {
 
     await screen.findByTestId('phase-quick-add-service-select');
     fireEvent.change(
-      screen.getByPlaceholderText('Phase name... *'),
+      screen.getByRole('textbox', { name: 'projectPhases.phaseNamePlaceholder' }),
       { target: { value: 'Poppy Field' } }
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -250,7 +250,7 @@ describe('ProjectQuickAdd default service', () => {
     expect(select).not.toHaveTextContent(FIXED_SERVICE.service_name);
 
     fireEvent.change(
-      screen.getByPlaceholderText('Project name *'),
+      screen.getByPlaceholderText('Project name'),
       { target: { value: 'Road to Oz' } }
     );
     fireEvent.click(screen.getByTestId('client-picker'));
@@ -258,7 +258,7 @@ describe('ProjectQuickAdd default service', () => {
     fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
     fireEvent.click(screen.getByTestId('task-status-selector'));
     fireEvent.change(select, { target: { value: HOURLY_SERVICE.service_id } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     expect(createProjectMock.mock.calls[0][0]).toMatchObject({
