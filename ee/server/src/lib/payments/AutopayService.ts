@@ -312,8 +312,11 @@ export class AutopayService {
     }
     if (open) {
       if (!invoice) throw new Error(`Invoice ${invoiceId} not found`);
-      return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString(),
-        processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
+      if (open.status !== 'processing') return { attemptId: open.attempt_id, scheduledFor: new Date(open.scheduled_for).toISOString() };
+      // Already claimed, perhaps early through "charge now". Ask Stripe now: waiting for the due date
+      // would let a consent change cancel the attempt first.
+      const processingStartedAt = new Date(open.updated_at).toISOString();
+      return { attemptId: open.attempt_id, scheduledFor: processingStartedAt, processingStartedAt };
     }
     const verifiedRemainder = (collection?.verifiedBalanceDue ?? 0) > 0 &&
       invoice?.status === 'partially_applied' && Boolean(invoice.finalized_at);
@@ -1001,6 +1004,9 @@ export class AutopayService {
     if (intent.status === 'requires_payment_method' || intent.status === 'canceled') {
       return this.failAttempt(attempt, { status: 'failed', paymentIntentId: intent.id, failureCode: intent.last_payment_error?.code, declineCode: intent.last_payment_error?.decline_code, message: intent.last_payment_error?.message });
     }
+    // The 72-hour limit is for a missing intent. This one can still take the money, so fail the workflow
+    // instead of cancelling and sending a pay link. The hourly job starts it again and asks Stripe again.
+    if (noIntentFound) throw new Error(`Stripe intent ${intent.id} is still ${intent.status} for auto-pay attempt ${attemptId}`);
     return { status: 'unresolved', processingStartedAt: new Date(attempt.updated_at).toISOString() };
   }
 

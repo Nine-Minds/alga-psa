@@ -284,6 +284,16 @@ describe('AutopayService single-attempt executor', () => {
       expect(updates.find((u) => u.table === 'payment_methods')?.where).toContainEqual({ payment_method_id: 'pm-old' });
     });
 
+    it.each(['processing', 'requires_action'])('never gives up on a %s intent after 72 hours', async (status) => {
+      const { updates } = makeKnexAsConnection();
+      retrieveAttemptPaymentIntent.mockResolvedValue({ id: 'pi-1', status });
+      const service = await AutopayService.create('tenant-1');
+
+      await expect(service.reconcileAttempt('attempt-1')).resolves.toMatchObject({ status: 'unresolved' });
+      await expect(service.reconcileAttempt('attempt-1', true)).rejects.toThrow(`still ${status}`);
+      expectNoCancelChargeOrEmail(updates);
+    });
+
     it('retrieves a known intent by id', async () => {
       const { attempt } = restarted('consent-withdrawn');
       Object.assign(attempt, { payment_intent_id: 'pi-known' });

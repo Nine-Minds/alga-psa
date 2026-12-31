@@ -266,8 +266,13 @@ describe('direct Stripe ACH settlement with isolated Postgres', () => {
     if (!('attemptId' in scheduled)) throw new Error('Expected a scheduled charge');
     const { attemptId } = scheduled;
     const attempt = () => db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId }).first();
-    // The worker died after Stripe took the money: claimed, nothing recorded.
-    await db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId }).update({ status: 'processing' });
+    // "Charge now" ran before the due date, and the worker died after Stripe took the money: claimed, nothing recorded.
+    await db('invoice_autopay_attempts').where({ tenant: fixture.tenant, attempt_id: attemptId })
+      .update({ status: 'processing', scheduled_for: new Date(Date.now() + 10 * 86_400_000) });
+    const restarted = await fixture.autopay.prepareInvoiceAutopay(fixture.invoiceId);
+    if (!('attemptId' in restarted)) throw new Error('Expected the open attempt');
+    expect(restarted).toMatchObject({ attemptId, processingStartedAt: expect.any(String) });
+    expect(new Date(restarted.scheduledFor).getTime()).toBeLessThanOrEqual(Date.now());
     await fixture.autopay.disenroll(fixture.billingProfileId, 'Consent withdrawn', null);
     mocks.provider.retrieveAttemptPaymentIntent.mockResolvedValue({ ...intentFor(fixture, attemptId), id: 'pi_card',
       payment_method_types: ['card'], status: 'succeeded', amount_received: 10000 });
