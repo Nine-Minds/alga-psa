@@ -23,12 +23,12 @@ vi.mock('pg', async importOriginal => ({
     async end() { if (this.ownsLock) state.locked = false; }
   },
 }));
-vi.mock('@/lib/db', () => ({ runWithTenant: async (_: string, fn: any) => fn() }));
-vi.mock('@/lib/db/db', () => ({ getConnection: async () => state.db }));
-vi.mock('@/lib/migrations/MigrationPlanner', () => ({ MigrationPlanner: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } preflight = state.preflight; } }));
-vi.mock('@/lib/migrations/appliers/MigrationDomainApplier', () => ({ MigrationDomainApplier: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } applyJob = state.apply; } }));
+vi.mock('@alga-psa/db', async original => ({ ...await original<any>(), runWithTenant: async (_: string, fn: any) => fn(), getConnection: async () => state.db }));
+vi.mock('@alga-psa/jobs/lib/migrations/apply/MigrationPlanner', () => ({ MigrationPlanner: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } preflight = state.preflight; } }));
+vi.mock('@alga-psa/jobs/lib/migrations/apply/MigrationDomainApplier', () => ({ MigrationDomainApplier: class { constructor(db: unknown) { expect(db).not.toBe(state.db); } applyJob = state.apply; } }));
 import { reconcileMigrationRunnerFailure } from '../../../lib/migrations/migrationRunnerRecovery';
-import { handleMigrationApplyJob } from '../../../lib/jobs/handlers/migrationJobHandler';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 const setConfig = vi.fn((_name: string, value: string, _local: number) => value);
@@ -232,4 +232,13 @@ describe('migration handler attempt ownership', () => {
     await handleMigrationApplyJob(message());
     expect(state.apply).not.toHaveBeenCalled();
   });
+});
+
+it('keeps an interrupted native activity applying so its next attempt can resume', async () => {
+  state.apply.mockRejectedValueOnce(new MigrationApplyInterruptedError());
+  await expect(handleMigrationApplyJob(message(), { signal: new AbortController().signal })).rejects.toBeInstanceOf(MigrationApplyInterruptedError);
+  expect((await job()).state).toBe('applying');
+  state.apply.mockResolvedValueOnce({ cancelled: false, created: 1, skipped: 2, failed: 0 });
+  await handleMigrationApplyJob(message(), { signal: new AbortController().signal });
+  expect((await job()).state).toBe('completed');
 });

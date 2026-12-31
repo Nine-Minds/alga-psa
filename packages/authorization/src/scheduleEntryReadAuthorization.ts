@@ -343,6 +343,7 @@ async function isWorkItemReadableForEntry(
         't.board_id',
         't.assigned_team_id',
         't.contact_name_id',
+        't.contact_group_id',
         't.billing_profile_id',
         't.attributes'
       )) as Record<string, any> | undefined;

@@ -1,8 +1,7 @@
 # connectwise-psa-csv
 
 Converts a directory of ConnectWise PSA (Manage) CSV exports into one AMP
-package. The connector reads six fixed filenames from the input directory;
-all six must be present.
+package. The six core exports below are required. The additional exports are optional.
 
 ## Expected files and columns
 
@@ -102,7 +101,34 @@ are preserved into each record's `extension_json`).
   same namespace for later exports of the same instance so Alga's idempotency
   ledger recognizes already-applied records.
 
-## Known omissions
+## Optional exports
 
-Time entries, agreements, invoices, and attachments are not exported; see the
-connector descriptor for the full list.
+- `products.csv` uses `IV_Item_RecID`, `Item_ID` (SKU), `Description` (name),
+  `Long_Description`, `Unit_Cost` and `Unit_Price`. Each price references its product.
+- `agreements.csv` uses `AGR_Header_RecID`, `Company_RecID`, `AGR_Name`,
+  `Description`, `Status`, `Date_Start`, `Date_End` and `Billing_Frequency`.
+  Weekly, monthly, quarterly and yearly frequencies map to Alga's values. Other
+  frequencies become monthly on the draft, with a warning. The source wording
+  stays in AMP extensions.
+  Rates and limits (`Rate`, `Hour_Limit`, `Dollar_Limit`) stay in AMP extensions.
+  Agreements appear as drafts under **Billing → Client Contracts** with an
+  inactive client assignment. Select **Resume** to review dates and add services
+  before manual activation.
+  A missing start date defaults to the tenant's import date or an earlier end date.
+- `time_entries.csv` uses `Time_RecID`, `SR_Service_RecID`, `Member_RecID`,
+  `Member_Email`, `Member_Name`, `Time_Start_UTC`, `Time_End_UTC`, `Hours_Actual`,
+  `Notes` and `Billable_Flag`. Map technicians to active MSP users in Configure.
+  Unmapped work is skipped. Imported time is nonbillable MSP history. Client-side
+  technicians cannot see these entries or their notes.
+- `attachments.csv` uses `Doc_Attach_RecID`, `SR_Service_RecID`, `File_Name` and
+  `File_Size` (bytes). SQL has no access to the file store. Each readable metadata
+  row creates an `attachment_unreadable` exclusion naming the ticket, file and size.
+  Without metadata there is no file inventory. Transfer file contents separately.
+
+The pull checks the SQL column names before copying. Products and agreements are
+complete. Time and attachment metadata follow the selected tickets, including
+board exclusions. For monetary values, supply an ISO `Currency` or configure the
+tenant currency. Creating new products requires `service:create`. The import
+skips unit prices even when Price Books is enabled. Download the prices in
+preflight and review them separately in Price Books if available.
+Invoices, agreement additions and billing assignments stay in ConnectWise.

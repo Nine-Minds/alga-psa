@@ -1,0 +1,120 @@
+{
+  "departure": {
+    "loading": "Laai tans…",
+    "titleCustomer": "Beëindig gesamentlike IT-bestuur met {{name}}",
+    "titleSponsor": "Beëindig gesamentlike IT-bestuur vir {{name}}",
+    "keepCustomer": "U behou u werkruimte, ondersteuningskaartjies, gebruikers en lêers. U MSP verloor onmiddellik toegang en behou slegs ’n rekord van die werk waarby die MSP betrokke was.",
+    "keepSponsor": "U behou ’n leesalleenargief van die werk waarby u betrokke was. U verloor onmiddellik toegang tot die kliënt se werkruimte. Die gebruikerslisensies is dan weer in u lisensiepoel beskikbaar.",
+    "warnHandoffs_one": "Die MSP is steeds verantwoordelik vir {{count}} gedeelde ondersteuningskaartjie. Dit bly oop, maar die MSP verloor toegang daartoe.",
+    "warnHandoffs_other": "Die MSP is steeds verantwoordelik vir {{count}} gedeelde ondersteuningskaartjies. Hulle bly oop, maar die MSP verloor toegang daartoe.",
+    "seats_one": "{{count}} gebruikerslisensie sal vrygestel word.",
+    "seats_other": "{{count}} gebruikerslisensies sal vrygestel word.",
+    "end": "Beëindig verhouding",
+    "confirmTitle": "Wil u hierdie verhouding beëindig?",
+    "confirmMessage": "U kan dit nie van hier af ongedaan maak nie. Albei partye verloor onmiddellik toegang.",
+    "confirmEnd": "Beëindig verhouding",
+    "cancel": "Kanselleer",
+    "done": "Die verhouding is beëindig. Die rekords van gedeelde werk word bewaar en kan slegs gelees word.",
+    "endedOn": "Hierdie verhouding het op {{date}} geëindig.",
+    "errors": {
+      "notFound": "Hierdie verhouding kon nie gevind word nie.",
+      "denied": "U het nie toestemming om hierdie verhouding te beëindig nie.",
+      "changed": "Die verhouding het verander terwyl u dit nagegaan het. Gaan dit weer na voordat u dit beëindig.",
+      "alreadyClosed": "Hierdie verhouding is reeds beëindig.",
+      "invalid": "Die versoek kon nie verwerk word nie."
+    }
+  },
+  "archive": {
+    "loading": "Laai tans argiewe…",
+    "denied": "U het nie toestemming om hierdie argief te bekyk nie.",
+    "empty": "Daar is nog geen argiewe nie. ’n Argief word geskep wanneer ’n verhouding eindig.",
+    "unknownClient": "Kliënt sonder naam",
+    "columns": {
+      "client": "Kliënt",
+      "sealed": "Geargiveer",
+      "evidence": "Rekords",
+      "files": "Lêers",
+      "actions": "Aksies"
+    },
+    "open": "Maak oop",
+    "back": "Terug",
+    "cutoff": "Rekords tot en met {{date}}. Hierdie argief is leesalleen.",
+    "entry": {
+      "when": "Datum",
+      "author": "Outeur",
+      "content": "Inhoud",
+      "deleted": "Deur die outeur verwyder",
+      "empty": "Geen rekords is bewaar nie."
+    },
+    "more": "Laai meer",
+    "filesHeading": "Lêers",
+    "fileUnnamed": "Laai lêer af",
+    "exclusionsHeading": "Nie bewaar nie",
+    "exclusion": "{{count}} · {{reason}}",
+    "reason": {
+      "class": "Nie deel van die bewaarde rekord nie",
+      "audience": "Slegs vir die kliënt sigbaar",
+      "afterCutoff": "Nadat die verhouding geëindig het",
+      "downloadFailed": "Die oorspronklike aanhegsel kon nie afgelaai word nie.",
+      "integrityFailed": "Die oorspronklike aanhegsel het nie die integriteitstoets geslaag nie."
+    },
+    "retentionFailuresHeading": "Aanhegsels wat nie bewaar is nie",
+    "retentionFailed": "Aanhegsel nie bewaar nie: {{reason}}",
+    "title": "Argief vir gesamentlike IT-bestuur",
+    "description": "Nadat gesamentlike IT-bestuur en toegang tot die werkruimte beëindig is, kan u hier steeds sien wat met elke kliënt gedeel is. Die argief is leesalleen.",
+    "backToList": "Alle argiewe",
+    "opening": "Maak tans oop…",
+    "loadingMore": "Laai tans…",
+    "emptyTitle": "Nog geen argiewe nie",
+    "notRetainedHeading": "Nie by hierdie argief ingesluit nie",
+    "notRetained": {
+      "records": "{{reason}} ({{total}})"
+    },
+    "kind": {
+      "conversation": "Opmerking",
+      "privateConversation": "Privaat opmerking",
+      "handoff": "Eskalasie",
+      "time": "Tydinskrywing",
+      "workAudit": "Wysiging",
+      "workSnapshot": "Momentopname"
+    },
+    "recordSubtitle": "Geargiveer op {{sealed}} · Rekords tot en met {{date}} · Leesalleen",
+    "untitledTicket": "Ondersteuningskaartjie",
+    "groupCount_one": "{{count}} rekord",
+    "groupCount_other": "{{count}} rekords",
+    "recordSubtitleSameDay": "Geargiveer op {{sealed}} · Leesalleen",
+    "missingTitle": "Argiefrekord nie gevind nie",
+    "missing": "Hierdie argiefrekord bestaan nie of is nie vir hierdie werkruimte beskikbaar nie.",
+    "loadError": "Die argief kon nie gelaai word nie. Herlaai die bladsy om weer te probeer."
+  },
+  "seatEnd": {
+    "title": "Wil u die lisensiereëling vir {{name}} beëindig?",
+    "intro": "Die reëling eindig vir elke tegnikus sodra dié tegnikus weer ’n versoek stuur. U kan dit nie van hier af ongedaan maak nie.",
+    "effectTechnicians": "Tegnici wat gedeaktiveer word: {{count}}",
+    "effectInvitations": "Hangende uitnodigings wat teruggetrek word: {{count}}",
+    "effectTickets": "Ondersteuningskaartjies wat u span weer oorneem: {{count}}",
+    "effectSeats": "Gebruikerslisensies wat weer in die poel beskikbaar word: {{count}}",
+    "effectNotes": "U personeel kan steeds gedeelde notas lees.",
+    "confirm": "Beëindig reëling",
+    "cancel": "Kanselleer",
+    "start": "Beëindig lisensiereëling",
+    "done": "Die lisensiereëling is beëindig.",
+    "errorDenied": "U het nie toestemming om hierdie reëling te beëindig nie.",
+    "errorNotFound": "Hierdie reëling kon nie gevind word nie.",
+    "errorGeneric": "Die versoek kon nie verwerk word nie.",
+    "loading": "Laai tans…"
+  },
+  "seatProjects": {
+    "errorDenied": "U het nie toestemming om projekte te deel nie.",
+    "errorProject": "U kan slegs ’n projek van hierdie kliënt deel.",
+    "errorNotFound": "Hierdie reëling kon nie gevind word nie.",
+    "errorGeneric": "Die versoek kon nie verwerk word nie.",
+    "columnProject": "Projek",
+    "columnShared": "Met tegnici gedeel",
+    "inactive": "Onaktief",
+    "shareLabel": "Deel {{name}} met tegnici",
+    "intro": "Tegnici sien slegs die projekte wat u deel. As u ophou om ’n projek te deel, geld die verandering vanaf elke tegnikus se volgende versoek.",
+    "loading": "Laai tans projekte…",
+    "empty": "Hierdie kliënt het geen projekte om te deel nie."
+  }
+}

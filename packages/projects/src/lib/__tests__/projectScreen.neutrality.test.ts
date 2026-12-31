@@ -17,7 +17,7 @@ vi.mock('../../actions/projectTaskCommentActions', trap);
 const SEAM_FILES = [join(__dirname, '..', 'projectDataSource.ts'), join(__dirname, '..', 'nativeProjectDataSource.ts'),
   join(__dirname, '..', '..', 'context', 'ProjectDataSourceContext.tsx'), join(__dirname, '..', 'taskEditChanges.ts')];
 
-describe('project screen neutrality (flag off / no entitlement)', () => {
+describe('project screen neutrality (no participation / kill switch)', () => {
   it('constructing the native source and the default context issues no action call', async () => {
     const { nativeProjectDataSource } = await import('../nativeProjectDataSource');
     await import('../../context/ProjectDataSourceContext');

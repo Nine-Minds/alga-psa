@@ -40,7 +40,6 @@ describe('UsageBasedServicesStep i18n wiring contract', () => {
       'wizardUsage.labels.serviceItem',
       'wizardUsage.labels.selectServicePlaceholder',
       'wizardUsage.labels.ratePerUnit',
-      'wizardUsage.labels.ratePerUnitPlaceholder',
       'wizardUsage.labels.ratePerUnitValue',
       'wizardUsage.labels.enterUnitRate',
       'wizardUsage.labels.unitOfMeasure',

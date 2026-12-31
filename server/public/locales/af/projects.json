@@ -1,0 +1,94 @@
+{
+  "projectPrint": {
+    "tasks": {
+      "fields": {
+        "assignee": "Toegewysde persoon",
+        "description": "Beskrywing",
+        "dueDate": "Sperdatum",
+        "estimatedHours": "Geraamde ure",
+        "phase": "Fase",
+        "status": "Status",
+        "wbsCode": "WBS-kode"
+      }
+    }
+  },
+  "errors": {
+    "permissions": {
+      "descriptionImages": "Toegang geweier: U mag nie hierdie afbeeldings in die taakbeskrywing gebruik nie.",
+      "createProject": "U het nie toestemming om ’n projek te skep nie.",
+      "readProject": "U het nie leestoegang tot die projek nie.",
+      "updateProject": "U het nie toestemming om die projek by te werk nie.",
+      "deleteProject": "U het nie toestemming om die projek te skrap nie.",
+      "materialRead": "Toegang geweier. U het leestoegang tot die projek nodig.",
+      "materialUpdate": "Toegang geweier. U het toestemming nodig om die projek by te werk."
+    },
+    "project": {
+      "notFound": "Die projek is nie gevind nie.",
+      "validationFailed": "Projekvalidering het misluk. Gaan die projekbesonderhede na en probeer weer.",
+      "invalidValue": "Een van die gekose projekwaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Een van die gekose projekrekords bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "conflict": "Hierdie wysiging aan die projek bots met ’n bestaande rekord. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die projekwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte projekveld ontbreek.",
+      "missingFieldNamed": "Die verpligte projekveld “{{field}}” ontbreek.",
+      "statusesNotConfigured": "Projekstatusse is nie opgestel nie. Voeg minstens een projekstatus by voordat u projekte skep.",
+      "taskStatusesNotConfigured": "Statusse vir projektake is nie opgestel nie. Voeg minstens een taakstatus by voordat u projekte skep.",
+      "detailsUnavailableAfterCreate": "Die projek kon nie geskep word nie omdat die projekbesonderhede nie gelaai kon word nie. Probeer weer."
+    },
+    "task": {
+      "validationFailed": "Stel die taakbesonderhede reg: {{details}}",
+      "invalidValue": "Een van die gekose taakwaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Een van die gekose projek- of taakrekords bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "conflict": "Hierdie wysiging aan die taak bots met ’n bestaande rekord. Verfris die bladsy en probeer weer.",
+      "notAllowed": "Een van die taakwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte taakveld ontbreek.",
+      "missingFieldNamed": "Die verpligte taakveld “{{field}}” ontbreek."
+    },
+    "comment": {
+      "internalOnly": "Slegs interne gebruikers kan opmerkings oor take maak.",
+      "taskNotFound": "Die taak is nie gevind nie. Dit is moontlik geskrap. Verfris die bladsy en probeer weer.",
+      "parentNotFound": "Die opmerking waarop u antwoord, is nie gevind nie. Verfris die bladsy en probeer weer.",
+      "sameThreadRequired": "U kan slegs op opmerkings by dieselfde taak antwoord. Verfris die bladsy en probeer weer.",
+      "parentDeleted": "U kan nie op ’n geskrapte opmerking antwoord nie.",
+      "notFound": "Die opmerking is nie gevind nie. Dit is moontlik geskrap. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Die gekose taak of opmerking bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte veld vir die opmerking ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die opmerking ontbreek."
+    },
+    "export": {
+      "invalidValue": "Een van die gekose projekte, fases of take is ongeldig. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte veld vir projekuitvoer ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir projekuitvoer ontbreek."
+    },
+    "status": {
+      "invalidValue": "Een van die gekose statuswaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Een van die gekose projekstatusse bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "duplicate": "Daar is reeds ’n projektaakstatus met hierdie instellings.",
+      "notAllowed": "Een van die statuswaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte statusveld ontbreek.",
+      "missingFieldNamed": "Die verpligte statusveld “{{field}}” ontbreek."
+    },
+    "template": {
+      "validationFailed": "Sjabloonvalidering het misluk. Gaan die sjabloonbesonderhede na en probeer weer.",
+      "invalidUuid": "Die sjabloonversoek bevat ’n ongeldige UUID.",
+      "missingStatuses": "Hierdie sjabloon verwys na statusse wat nie meer bestaan nie. Stel die sjabloon se statuskolomme reg en probeer weer."
+    },
+    "ordering": {
+      "invalidValue": "Een van die gekose projek-, fase-, taak- of statuswaardes is ongeldig. Verfris die bladsy en probeer weer.",
+      "referenceMissing": "Een van die gekose rekords vir die volgorde van fases of take bestaan nie meer nie. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte veld vir die volgorde van fases of take ontbreek.",
+      "missingFieldNamed": "Die verpligte veld “{{field}}” vir die volgorde van fases of take ontbreek."
+    },
+    "material": {
+      "referenceMissing": "Die gekose projek, kliënt, produk of voorraadeenheid is nie meer geldig nie. Verfris die bladsy en probeer weer.",
+      "missingField": "’n Verpligte materiaalveld ontbreek.",
+      "missingFieldNamed": "Die verpligte materiaalveld “{{field}}” ontbreek."
+    },
+    "statusUpdate": {
+      "noRecipient": "Geen e-posadres is vir die kliënt se kontakpersoon op hierdie projek ingestel nie.",
+      "emailNotConfigured": "E-pos is nie opgestel nie. Stel e-pos onder “Instellings” op voordat u statusopdaterings stuur.",
+      "templateMissing": "Die e-possjabloon vir die projek se statusopdaterings ontbreek.",
+      "sendFailed": "Die statusopdatering vir die projek kon nie gestuur word nie. Probeer weer."
+    }
+  }
+}

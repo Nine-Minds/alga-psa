@@ -22,6 +22,7 @@ import {
   type ProjectReadDecision,
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
+import { projectAuthorizedRecord } from './projectReadProjection';
 
 export {
   createProjectActionDecider,
@@ -41,15 +42,20 @@ export async function createProjectReadDecider(
   return createProjectActionDecider(conn, tenant, user, 'read', apiKeyId);
 }
 
+/**
+ * Full record-level project decision, including the fields hidden for this
+ * reader. Callers that return project data must apply `redactedFields` rather
+ * than collapsing the decision to a boolean.
+ */
 export async function createProjectReadAuthorizer(
   conn: Knex | Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   action: ProjectAuthorizationAction = 'read',
   apiKeyId?: string | null,
-): Promise<(project: ProjectAuthorizationFields) => Promise<boolean>> {
+): Promise<(project: ProjectAuthorizationFields) => Promise<ProjectReadDecision>> {
   const decide = await createProjectActionDecider(conn, tenant, user, action, apiKeyId);
-  return async project => (await decide(project)).allowed;
+  return async project => decide(project);
 }
 
 /**
@@ -84,6 +90,22 @@ async function createProjectMutationDecisionAuthorizer(
   };
 }
 
+/** Load and project a tenant-scoped record with the decision for this read. */
+export async function readProjectRecord(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+): Promise<{ project: IProject; decision: ProjectReadDecision }> {
+  const record = await ProjectModel.getByIdRecord(conn, tenant, projectId);
+  if (!record) throw new Error('Project not found');
+  const authorize = await createProjectReadAuthorizer(conn, tenant, user);
+  const decision = await authorize(record);
+  const project = projectAuthorizedRecord(record, decision);
+  if (!project) throw new Error('Permission denied: Cannot read project');
+  return { project, decision };
+}
+
 /**
  * Loads the project and throws unless the caller may read that record.
  * Returns the loaded project so callers do not have to fetch it twice.
@@ -98,7 +120,7 @@ export async function assertProjectReadAllowed(
   const project = await ProjectModel.getById(conn, tenant, projectId);
   if (!project) throw new Error('Project not found');
   const authorize = await createProjectReadAuthorizer(conn, tenant, user, 'read', apiKeyId);
-  if (!(await authorize(project))) throw new Error('Permission denied: Cannot read project');
+  if (!(await authorize(project)).allowed) throw new Error('Permission denied: Cannot read project');
   return project;
 }
 
@@ -119,11 +141,11 @@ export async function assertProjectMutationAllowed(
   }
 
   const authorizeRead = await createProjectReadAuthorizer(conn, tenant, user, 'read');
-  if (!await authorizeRead(project)) {
+  if (!(await authorizeRead(project)).allowed) {
     throw new Error('Permission denied: Cannot read project');
   }
   const authorizeMutation = await createProjectReadAuthorizer(conn, tenant, user, action);
-  if (!await authorizeMutation(project)) {
+  if (!(await authorizeMutation(project)).allowed) {
     throw new Error(`Permission denied: Cannot ${action} project`);
   }
 

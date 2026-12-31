@@ -79,7 +79,7 @@ describe('AccountingMappingDialog metadata fields', () => {
     expect(input.value).toBe('Old Item');
 
     fireEvent.change(input, { target: { value: '  Managed Backup  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({
       algaEntityId: 'svc-1',
@@ -92,7 +92,7 @@ describe('AccountingMappingDialog metadata fields', () => {
   it('blocks saving while a required field is empty', async () => {
     const { onSubmit } = renderDialog([itemField]);
     fireEvent.change(screen.getByLabelText('Desktop item name'), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
 
     expect(await screen.findByText('Please enter desktop item name.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe('AccountingMappingDialog metadata fields', () => {
   it('drops an optional field key when it is cleared', async () => {
     const { onSubmit } = renderDialog([{ key: 'qbdItem', label: 'Desktop item name' }]);
     fireEvent.change(screen.getByLabelText('Desktop item name'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Mapping' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mapping' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
       metadata: { qbdCreateInBatch: 'batch-1' }

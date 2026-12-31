@@ -8,6 +8,11 @@ const runAuthoritativeTemplatePreviewMock = vi.hoisted(() => vi.fn());
 const listExistingDocumentsForPreviewMock = vi.hoisted(() => vi.fn());
 const saveDocumentTemplateMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
 vi.mock('@monaco-editor/react', () => ({
   Editor: () => <div data-automation-id="monaco-editor-mock" />,
 }));
@@ -42,6 +47,7 @@ const i18nStubs = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useFormatters: () => i18nStubs.formatters,
   useTranslation: () => i18nStubs.translation,
 }));
@@ -174,7 +180,7 @@ describe('DocumentTemplateEditor existing-document preview', () => {
       printSettings: { customPageSize: { width: 8.5, height: 11, unit: 'in' } },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith('saved-template'));
     expect(saveDocumentTemplateMock.mock.calls.at(-1)?.[1].templateAst.metadata).toMatchObject(previewAst.metadata);
   });
@@ -199,7 +205,7 @@ describe('DocumentTemplateEditor existing-document preview', () => {
       hiddenFields: [],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save layout' }));
     await waitFor(() => expect(saveDocumentTemplateMock).toHaveBeenCalled());
     expect(saveDocumentTemplateMock.mock.calls.at(-1)?.[1].templateAst.metadata.labelSettings).toEqual({
       hiddenFields: [],

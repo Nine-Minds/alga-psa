@@ -25,21 +25,33 @@ function section(source: string, startMarker: string, endMarker: string): string
 }
 
 describe('schedule reads mask work items the viewer may not read', () => {
-  it('getScheduleEntries and activity readers share readScheduleEntriesForViewer and mask through the single choke point', () => {
+  it('getScheduleEntries bounds both read paths and masks each page through the viewer read scope', () => {
     const body = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
-    expect(body).toContain('readScheduleEntriesForViewer(');
-    expect(body).toContain('createScheduleEntryReadScope(');
-    expect(readPipeline).toContain('createScheduleEntryReadScope(');
-    expect(readPipeline).toContain('maskEntriesOutsideReadScope(trx, readScope');
-    expect(scheduleActivityCore).toContain('readScheduleEntriesForViewer(');
-    expect(scheduleActivityCore).toContain('readAdHocScheduleEntriesForViewer(');
-    expect(scheduleActivityActions).not.toContain('No caller-private masking');
+    expect(body).toContain('validateCalendarRange(start, end)');
+    expect(body).toContain('p.readSchedules(');
+    expect(body).toContain('current.entries.map(nativeScheduleView)');
+    expect(body).toContain('limit: 500');
+    expect(body.match(/maskEntriesOutsideReadScope\(/g)).toHaveLength(2);
+    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2);
   });
 
-  it('getScheduleEntryById masks through the same shared pipeline', () => {
+  it('getScheduleEntryById masks native and delegated entries through the shared read scope', () => {
     const body = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    expect(body).toContain('readScheduleEntryByIdForViewer(');
-    expect(body).toContain('createScheduleEntryReadScope(');
+    expect(body.match(/createScheduleEntryReadScope\(/g)).toHaveLength(2);
+    expect(body).toContain('maskEntriesOutsideReadScope(');
+    expect(body).toContain('await createScheduleEntryReadScope(trx, tenant, user)');
+    expect(body).toContain('delegatedViewAccess(user.user_id)');
+  });
+
+  it('the activity readers stay bounded and project every page for the viewer', () => {
+    expect(scheduleActivityCore).toContain('ScheduleEntry.getCalendarCandidates(');
+    expect(scheduleActivityCore).not.toContain('ScheduleEntry.getAll(');
+    expect(scheduleActivityCore).toContain('projectScheduleEntriesForViewer(');
+    expect(scheduleActivityCore).toContain('export async function projectActivityEntriesForViewer(');
+    expect(readPipeline).not.toContain('ScheduleEntry.getAll(');
+    expect(readPipeline).toContain('createScheduleEntryReadScope(');
+    expect(readPipeline).toContain('maskEntriesOutsideReadScope(trx, readScope');
+    expect(scheduleActivityActions).not.toContain('No caller-private masking');
   });
 
   it('the choke point reuses the busy representation and the authorization package decision', () => {
@@ -78,13 +90,15 @@ describe('ticket lookups and work item search apply ticket read narrowing', () =
     expect(click).toContain("event.access === 'busy'");
   });
 
-  it('the delegated (co-managed) schedule reads are masked through the same choke point', () => {
+  it('the delegated co-managed list reader enforces policy before projecting entries', () => {
     const list = section(scheduleActions, 'export const getScheduleEntries', 'export const addScheduleEntry');
     const byId = section(scheduleActions, 'export const getScheduleEntryById', 'function sanitizeScheduleEntryForEvent');
-    for (const body of [list, byId]) {
-      const delegated = section(body, 'if (current.handled)', 'const canRead');
-      expect(delegated).toContain('maskEntriesOutsideReadScope(');
-      expect(delegated).toContain('delegatedViewAccess(user.user_id)');
-    }
+    const delegatedList = section(list, 'const current = await scheduleSeam.delegate', 'const canRead');
+    const delegatedById = section(byId, 'if (current.handled)', 'const canRead');
+    expect(delegatedList).toContain('p.readSchedules(');
+    expect(delegatedList).toContain('current.entries.map(nativeScheduleView)');
+    expect(delegatedList).toContain('maskEntriesOutsideReadScope(');
+    expect(delegatedById).toContain('maskEntriesOutsideReadScope(');
+    expect(delegatedById).toContain('delegatedViewAccess(user.user_id)');
   });
 });

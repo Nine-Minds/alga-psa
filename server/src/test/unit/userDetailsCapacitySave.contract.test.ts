@@ -40,7 +40,7 @@ describe('UserDetails weekly capacity save flow', () => {
   it('loads the stored capacity and remembers it as the saved value', () => {
     expect(source).toContain('const capacity = capacityResult.data.maxWeeklyCapacity ?? null;');
     expect(source).toContain('setSavedCapacity(capacity);');
-    expect(source).toContain("setWeeklyCapacity(capacity != null ? String(capacity) : '');");
+    expect(source).toContain("setWeeklyCapacity(capacity ?? undefined);");
   });
 });
 

@@ -16,6 +16,8 @@ import type { QueueFilters } from '../schemas/marketingSchemas';
 
 type Db = Knex | Knex.Transaction;
 
+const TENANT_DISCOVERY_CONTEXT = '__marketing_fanout_tenant_discovery__';
+
 /**
  * Post status is a rollup of its targets' states (targets are authoritative):
  *   any awaiting      -> awaiting-manual-publish
@@ -125,6 +127,58 @@ export async function reschedulePostInternal(
   });
 }
 
+// The predicates below are shared by the per-tenant job bodies and the
+// cross-tenant discovery queries so the two cannot drift. Both expect a
+// builder rooted at `social_post_targets as t`.
+
+function joinTargetPost(query: Knex.QueryBuilder): Knex.QueryBuilder {
+  return query.join('social_posts as p', function joinPost() {
+    this.on('p.tenant', '=', 't.tenant').andOn('p.post_id', '=', 't.post_id');
+  });
+}
+
+function whereFlipDue(query: Knex.QueryBuilder, now: Date): Knex.QueryBuilder {
+  return joinTargetPost(query)
+    .where('t.status', 'scheduled')
+    .whereNot('p.status', 'draft')
+    .whereNotNull('p.scheduled_at')
+    .where('p.scheduled_at', '<=', now.toISOString());
+}
+
+function whereTargetStale(query: Knex.QueryBuilder, graceHours: number, now: Date): Knex.QueryBuilder {
+  const cutoff = new Date(now.getTime() - graceHours * 3_600_000).toISOString();
+  return joinTargetPost(query)
+    .where('t.status', 'awaiting-manual-publish')
+    .where('t.updated_at', '<=', cutoff);
+}
+
+async function selectUnsuspendedTargetTenants(query: Knex.QueryBuilder): Promise<string[]> {
+  const rows = await query
+    .join('tenants as tn', 'tn.tenant', 't.tenant')
+    .whereNull('tn.suspended_at')
+    .distinct('t.tenant')
+    .orderBy('t.tenant', 'asc') as Array<{ tenant: string }>;
+  return rows.map(({ tenant }) => String(tenant));
+}
+
+/** Unsuspended tenants for which flipDuePostsInternal has work. */
+export async function listTenantsWithDuePostFlips(knex: Knex, now: Date = new Date()): Promise<string[]> {
+  const targets = tenantDb(knex, TENANT_DISCOVERY_CONTEXT)
+    .unscoped('social_post_targets as t', 'marketing fan-out discovers tenants with due post flips');
+  return selectUnsuspendedTargetTenants(whereFlipDue(targets, now));
+}
+
+/** Unsuspended tenants for which expireStaleTargetsInternal has work. */
+export async function listTenantsWithStaleTargets(
+  knex: Knex,
+  graceHours: number,
+  now: Date = new Date(),
+): Promise<string[]> {
+  const targets = tenantDb(knex, TENANT_DISCOVERY_CONTEXT)
+    .unscoped('social_post_targets as t', 'marketing fan-out discovers tenants with stale targets');
+  return selectUnsuspendedTargetTenants(whereTargetStale(targets, graceHours, now));
+}
+
 /**
  * Due-flip job body: targets still in 'scheduled' on posts whose scheduled_at
  * has passed move to awaiting-manual-publish. Driven off target state (the
@@ -140,14 +194,8 @@ export async function flipDuePostsInternal(
 ): Promise<MarketingFlipDuePostsSummary> {
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
-    const dueTargets = await db.table('social_post_targets as t')
-      .join('social_posts as p', function joinPost() {
-        this.on('p.tenant', '=', 't.tenant').andOn('p.post_id', '=', 't.post_id');
-      })
-      .where({ 't.tenant': tenant, 't.status': 'scheduled' })
-      .whereNot('p.status', 'draft')
-      .whereNotNull('p.scheduled_at')
-      .where('p.scheduled_at', '<=', now.toISOString())
+    const dueTargets = await whereFlipDue(db.table('social_post_targets as t'), now)
+      .where('t.tenant', tenant)
       .select('t.target_id', 't.post_id') as Array<{ target_id: string; post_id: string }>;
 
     let flipped = 0;
@@ -171,16 +219,11 @@ export async function expireStaleTargetsInternal(
   graceHours: number,
   now: Date = new Date(),
 ): Promise<MarketingExpireStaleTargetsSummary> {
-  const cutoff = new Date(now.getTime() - graceHours * 3_600_000).toISOString();
   return withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
-    const stale = await db.table('social_post_targets as t')
-      .join('social_posts as p', function joinPost() {
-        this.on('p.tenant', '=', 't.tenant').andOn('p.post_id', '=', 't.post_id');
-      })
-      .where({ 't.tenant': tenant, 't.status': 'awaiting-manual-publish' })
-      .where('t.updated_at', '<=', cutoff)
-      .select('t.target_id', 't.post_id');
+    const stale = await whereTargetStale(db.table('social_post_targets as t'), graceHours, now)
+      .where('t.tenant', tenant)
+      .select('t.target_id', 't.post_id') as Array<{ target_id: string; post_id: string }>;
 
     for (const row of stale) {
       await db.table('social_post_targets')

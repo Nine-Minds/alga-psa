@@ -4,7 +4,7 @@ import { getSession } from '@alga-psa/auth';
 import { createTenantKnex } from '@alga-psa/db';
 import { withCoManagedExportAdmin } from '@alga-psa/co-managed/exportAuthorization';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { AmpExportService, type AmpExportResult } from 'server/src/lib/migrations/AmpExportService';
+import { AmpExportService, type AmpExportResult } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { packageDownloadStream } from 'server/src/lib/migrations/packageDownload';
 import { coManagedBrowserActor } from 'server/src/lib/co-managed/browserActor';
 

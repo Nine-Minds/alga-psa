@@ -1,17 +1,16 @@
+import { getImapOauthSecretNames } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { redirectToAppPath } from '@alga-psa/core/redirectToAppPath';
 import { NextRequest, NextResponse } from 'next/server';
 import { tenantDb } from '@alga-psa/db';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { verifyImapOAuthState } from '@/utils/email/imapOAuthState';
+import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { createTenantKnex } from '@/lib/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { assertPublicHttpsUrl, postSafeOutboundForm } from '@alga-psa/core/net/safeFetch';
-import {
-  assertSafeImapOauthTokenEndpoint,
-  getImapOauthSecretNames,
-} from '@alga-psa/shared/services/email/imapOutboundTarget';
-import { getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
+import { assertSafeOutboundUrl } from '@alga-psa/shared/services/net/outboundAddressPolicy';
+import { setImapCredentialSecret } from '@alga-psa/shared/services/email/imapCredentialSecrets';
+import { postImapOAuthToken, getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
 import { assertTenantProductAccess, isProductAccessError, toProductAccessDeniedResponse } from '@/lib/productAccess';
+import { hasPermission } from '@/lib/auth/rbac';
 import { requireOutboundEmailAdmin } from '@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess';
 
 export async function GET(request: NextRequest) {
@@ -56,7 +55,8 @@ export async function GET(request: NextRequest) {
     if (!persistedState || persistedState.purpose !== state.purpose ||
       persistedState.tenant !== state.tenant || persistedState.providerId !== state.providerId ||
       persistedState.userId !== state.userId || persistedState.redirectUri !== state.redirectUri ||
-      persistedState.expiresAt !== state.expiresAt) {
+      persistedState.expiresAt !== state.expiresAt ||
+      (persistedState.credentialGeneration ?? null) !== (state.credentialGeneration ?? null)) {
       return NextResponse.json({ error: 'OAuth state expired or already used' }, { status: 400 });
     }
     await assertTenantProductAccess({
@@ -77,6 +77,27 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'IMAP provider not found' }, { status: 404 });
     }
 
+    // Consume before any token exchange. The tenant and nonce predicates make
+    // this a tenant-local compare-and-set: exactly one concurrent callback wins.
+    const consumedRows = await db.table('email_oauth_grants')
+      .where({ tenant, nonce: state.nonce, consumed_at: null })
+      .where('expires_at', '>', knex.fn.now())
+      .update({ consumed_at: knex.fn.now() })
+      .returning('*');
+    const grant = consumedRows[0];
+    if (!grant || grant.tenant !== state.tenant || grant.provider_id !== state.providerId ||
+        grant.initiated_by_user_id !== state.userId || grant.redirect_uri !== state.redirectUri ||
+        grant.purpose !== state.purpose) {
+      return NextResponse.json({ error: 'Invalid or already-used OAuth state' }, { status: 400 });
+    }
+
+    const initiatingUser = await db.table('users')
+      .where({ user_id: grant.initiated_by_user_id, user_type: 'internal', is_inactive: false })
+      .first();
+    if (!initiatingUser || !await hasPermission({ ...initiatingUser, tenant }, 'ticket_settings', 'update', knex)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
     const imapConfig = await db.table('imap_email_provider_config')
       .where({ email_provider_id: state.providerId })
       .first();
@@ -85,26 +106,22 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'IMAP provider config not found' }, { status: 404 });
     }
 
+    if ((state.credentialGeneration ?? null) !== (imapConfig.credential_generation ?? null)) {
+      return NextResponse.json({ error: 'IMAP credentials changed during OAuth. Start reconnect again.' }, { status: 409 });
+    }
+
     if (!imapConfig.oauth_token_url || !imapConfig.oauth_client_id) {
       return NextResponse.json({ error: 'IMAP OAuth token configuration missing' }, { status: 400 });
     }
 
-    // Validate old stored URLs at use time; earlier validation only ran while
-    // saving settings and cannot protect configurations that predate that check.
     try {
-      await assertPublicHttpsUrl(imapConfig.oauth_token_url);
-      await assertSafeImapOauthTokenEndpoint(imapConfig.oauth_token_url);
+      await assertSafeOutboundUrl(imapConfig.oauth_token_url);
     } catch {
       return NextResponse.json({ error: 'IMAP OAuth token URL is not allowed' }, { status: 400 });
     }
 
     const secretProvider = await getSecretProviderInstance();
-    const { clientSecret, refreshToken: existingRefreshToken } = await getImapOauthAuthorizationCredentials({
-      ...imapConfig,
-      id: state.providerId,
-      tenant,
-    });
-
+    const { clientSecret, refreshToken: existingRefreshToken } = await getImapOauthAuthorizationCredentials({ ...imapConfig, id: state.providerId, tenant });
     const params = new URLSearchParams();
     params.append('grant_type', 'authorization_code');
     params.append('code', code);
@@ -116,14 +133,8 @@ export async function GET(request: NextRequest) {
 
     let tokenResponse;
     try {
-      tokenResponse = await postSafeOutboundForm<{
-        access_token?: string;
-        refresh_token?: string;
-        expires_in?: number;
-      }>(imapConfig.oauth_token_url, params);
+      tokenResponse = await postImapOAuthToken(imapConfig.oauth_token_url, params);
     } catch {
-      // Do not log request objects: HTTP clients may include form data with the
-      // client secret in their error details.
       console.warn('IMAP OAuth token exchange failed');
       return NextResponse.json(
         { error: 'IMAP OAuth token exchange failed. Start the reconnect flow again.' },
@@ -149,20 +160,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const boundSecretNames = getImapOauthSecretNames({
-      id: state.providerId,
-      oauth_token_url: imapConfig.oauth_token_url,
-      oauth_credentials_secret_version: 1,
-    });
-    if (clientSecret) {
-      await secretProvider.setTenantSecret(tenant, boundSecretNames.clientSecret, clientSecret);
-    }
-    if (refreshToken) {
-      await secretProvider.setTenantSecret(tenant, boundSecretNames.refreshToken, refreshToken);
-    }
-
-    await db.table('imap_email_provider_config')
-      .where({ email_provider_id: state.providerId })
+    const saved = await db.table('imap_email_provider_config')
+      .where({
+        email_provider_id: state.providerId,
+        credential_generation: imapConfig.credential_generation ?? null,
+      })
       .update({
         access_token: accessToken,
         refresh_token: refreshToken || null,
@@ -172,6 +174,24 @@ export async function GET(request: NextRequest) {
         oauth_reauthorization_required: false,
         updated_at: knex.fn.now(),
       });
+
+    if (saved === 0) {
+      return NextResponse.json({ error: 'IMAP credentials changed during OAuth. Start reconnect again.' }, { status: 409 });
+    }
+    if (!imapConfig.credential_generation) {
+      const names = getImapOauthSecretNames({ id: state.providerId, oauth_token_url: imapConfig.oauth_token_url, oauth_credentials_secret_version: 1 });
+      if (clientSecret) await secretProvider.setTenantSecret(tenant, names.clientSecret, clientSecret);
+      await secretProvider.setTenantSecret(tenant, names.refreshToken, refreshToken);
+    } else if (refreshToken) {
+      await setImapCredentialSecret(
+        secretProvider,
+        tenant,
+        state.providerId,
+        'refresh_token',
+        refreshToken,
+        imapConfig.credential_generation
+      );
+    }
 
     await db.table('email_providers')
       .where({ id: state.providerId })

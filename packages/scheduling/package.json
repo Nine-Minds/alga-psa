@@ -57,10 +57,6 @@
       "import": "./src/lib/scheduleMutationAuthorization.ts",
       "types": "./src/lib/scheduleMutationAuthorization.ts"
     },
-    "./lib/timeEntryAuthorizationSql": {
-      "import": "./src/lib/timeEntryAuthorizationSql.ts",
-      "types": "./src/lib/timeEntryAuthorizationSql.ts"
-    },
     "./lib/timeEntryLauncher": {
       "import": "./src/lib/timeEntryLauncher.tsx",
       "types": "./src/lib/timeEntryLauncher.tsx"
@@ -68,6 +64,26 @@
     "./lib/timeEntryMode": {
       "import": "./src/lib/timeEntryMode.ts",
       "types": "./src/lib/timeEntryMode.ts"
+    },
+    "./actions/timeEntryDelegationAuth": {
+      "import": "./src/actions/timeEntryDelegationAuth.ts",
+      "types": "./src/actions/timeEntryDelegationAuth.ts"
+    },
+    "./lib/timeEntryDelegationCore": {
+      "import": "./src/lib/timeEntryDelegationCore.ts",
+      "types": "./src/lib/timeEntryDelegationCore.ts"
+    },
+    "./lib/timeEntryCreateScope": {
+      "import": "./src/lib/timeEntryCreateScope.ts",
+      "types": "./src/lib/timeEntryCreateScope.ts"
+    },
+    "./lib/timeEntryAuthorization": {
+      "import": "./src/lib/timeEntryAuthorization.ts",
+      "types": "./src/lib/timeEntryAuthorization.ts"
+    },
+    "./lib/timeEntryAuthorizationSql": {
+      "import": "./src/lib/timeEntryAuthorizationSql.ts",
+      "types": "./src/lib/timeEntryAuthorizationSql.ts"
     },
     "./lib/scheduleWorkItemDescriptor": {
       "import": "./src/lib/scheduleWorkItemDescriptor.ts",

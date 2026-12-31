@@ -54,7 +54,7 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
             id="save-client-note-btn"
             variant="ghost"
             size="sm"
-            className="h-8 gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="gap-2 text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={handleSave}
             disabled={isSaving || !!error}
           >
@@ -63,7 +63,7 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
             ) : (
               <Save size={14} />
             )}
-            {t('clientNotesPanel.save', { defaultValue: 'Save' })}
+            {t('common:actions.save')}
           </Button>
         </div>
       </CardHeader>
@@ -71,7 +71,7 @@ export const ClientNotesPanel: React.FC<ClientNotesPanelProps> = ({
         {/* Legacy notes display for backward compatibility */}
         {legacyNotes && legacyNotes.trim() !== '' && (
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md p-4 mb-4">
-            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('clientNotesPanel.initialNote', { defaultValue: 'Initial Note' })}</h4>
+            <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('clientNotesPanel.initialNote', { defaultValue: 'Initial note' })}</h4>
             <p className="whitespace-pre-wrap text-sm text-gray-600 dark:text-gray-400">{legacyNotes}</p>
           </div>
         )}

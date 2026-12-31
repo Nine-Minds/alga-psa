@@ -21,6 +21,7 @@ import { buildTeamsFullPsaUrl } from '../buildTeamsFullPsaUrl';
 import type { TeamsTabDestination } from '../resolveTeamsTabDestination';
 import { describeTeamsTabDestination } from '../resolveTeamsTabDestination';
 import {
+  AlreadyAssignedError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
@@ -44,7 +45,9 @@ import {
   requestChangesForTeamsTimeSheet,
   resolveTeamsTicketByReference,
   searchTeamsTickets,
+  type UpdateTeamsTicketAssigneeResult,
   updateTeamsTicketAssignee,
+  updateTeamsTicketStatus,
 } from '../teamsPsaData';
 
 export const TEAMS_ACTION_SURFACES = ['bot', 'message_extension', 'quick_action'] as const;
@@ -63,6 +66,7 @@ export const TEAMS_ACTION_IDS = [
   'create_ticket_from_message',
   'update_from_message',
   'assign_ticket',
+  'change_status',
   'add_note',
   'reply_to_contact',
   'log_time',
@@ -80,6 +84,7 @@ export type TeamsActionEntityReference =
 export interface TeamsActionRequest<TInput extends Record<string, unknown> = Record<string, unknown>> {
   actionId: TeamsActionId;
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   input?: TInput;
@@ -112,6 +117,7 @@ export interface TeamsActionError {
     | 'validation_error'
     | 'forbidden'
     | 'not_found'
+    | 'already_assigned'
     | 'not_configured'
     | 'capability_disabled'
     | 'unsupported_action'
@@ -139,6 +145,7 @@ export interface TeamsActionSuccessResult {
   surface: TeamsActionSurface;
   operation: TeamsActionOperation;
   error?: undefined;
+  wasUnassigned?: boolean;
   summary: {
     title: string;
     text: string;
@@ -255,6 +262,8 @@ type TeamsActionDefinition<TNormalized extends Record<string, unknown> = Record<
     destination?: TeamsTabDestination;
     target?: TeamsResolvedTarget | null;
     items?: TeamsActionResultItem[];
+    wasUnassigned?: boolean;
+    auditOutcome?: Record<string, unknown>;
   }>;
 };
 
@@ -263,6 +272,7 @@ const inFlightResults = new Map<string, Promise<TeamsActionResult>>();
 
 const AUDITED_MUTATION_ACTION_IDS = new Set<TeamsActionId>([
   'assign_ticket',
+  'change_status',
   'add_note',
   'reply_to_contact',
   'log_time',
@@ -286,8 +296,9 @@ const positiveInt = (label: string, max: number) =>
 const booleanFromUnknown = z.preprocess((value) => {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') {
-    if (value === 'true') return true;
-    if (value === 'false') return false;
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
   }
   return value;
 }, z.boolean());
@@ -316,6 +327,12 @@ const assignTicketInputSchema = z.object({
   ticketId: nonEmptyString,
   assigneeId: nonEmptyString,
   note: boundedText('Assignment note').optional(),
+  onlyIfUnassigned: booleanFromUnknown.optional(),
+});
+
+const changeStatusInputSchema = z.object({
+  ticketId: nonEmptyString,
+  statusId: nonEmptyString,
 });
 
 const addNoteInputSchema = z.object({
@@ -705,7 +722,13 @@ async function validateCreateTicketMessageSelection(params: {
   }
 }
 
-function getCapabilityForSurface(surface: TeamsActionSurface): TeamsCapability | null {
+function getCapabilityForSurface(
+  surface: TeamsActionSurface,
+  surfaceCapability?: TeamsCapability
+): TeamsCapability | null {
+  if (surfaceCapability) {
+    return surfaceCapability;
+  }
   switch (surface) {
     case 'bot':
       return 'personal_bot';
@@ -776,6 +799,15 @@ function mapErrorToActionError(error: unknown): TeamsActionError {
       code: 'forbidden',
       message: error.message || 'You do not have permission to run this Teams action.',
       remediation: 'Open the full PSA application if you need broader access.',
+    };
+  }
+
+  if (error instanceof AlreadyAssignedError) {
+    return {
+      code: 'already_assigned',
+      message: error.message || 'This ticket is already assigned to another technician.',
+      remediation: 'Refresh the card to see the current assignee, or use Assign to reassign the ticket.',
+      retryable: false,
     };
   }
 
@@ -875,6 +907,7 @@ async function recordTeamsMutationAudit(params: {
   normalizedInput?: Record<string, unknown>;
   resolvedTarget?: TeamsResolvedTarget | null;
   resultTarget?: TeamsActionSuccessResult['target'];
+  outcome?: Record<string, unknown>;
 }): Promise<void> {
   if (!isAuditedMutationActionId(params.request.actionId)) {
     return;
@@ -906,6 +939,7 @@ async function recordTeamsMutationAudit(params: {
     payload: {
       input: params.normalizedInput ?? params.request.input ?? null,
       target: params.request.target ?? null,
+      ...(params.outcome ? { outcome: params.outcome } : {}),
     },
     resultStatus: params.resultStatus,
     errorCode: params.errorCode ?? null,
@@ -1485,10 +1519,16 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       { name: 'ticketId', type: 'entity', required: true, description: 'Ticket to assign.' },
       { name: 'assigneeId', type: 'string', required: true, description: 'User ID of the technician to assign.' },
       { name: 'note', type: 'string', required: false, description: 'Optional internal note to attach after assignment.' },
+      {
+        name: 'onlyIfUnassigned',
+        type: 'boolean',
+        required: false,
+        description: 'When true, claim the ticket only if it is currently unassigned.',
+      },
     ],
     businessOperations: ['TicketService.update', 'TicketService.addComment'],
     allowedAction: 'assign_ticket',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         assignTicketInputSchema,
@@ -1498,12 +1538,46 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
       ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to assign tickets from Teams.'),
     execute: async (normalized, context, target) => {
       const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
-      await updateTeamsTicketAssignee({
+      const onlyIfUnassigned = normalized.onlyIfUnassigned === true;
+      const updateResult = (await updateTeamsTicketAssignee({
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         assigneeId: String(normalized.assigneeId),
         actorUserId: context.request.user.user_id,
-      });
+        user: context.request.user,
+        ...(normalized.onlyIfUnassigned !== undefined ? { onlyIfUnassigned } : {}),
+      })) as Partial<UpdateTeamsTicketAssigneeResult> | undefined;
+
+      const wasUpdated = updateResult?.updated !== false;
+      const wasUnassigned =
+        typeof updateResult?.wasUnassigned === 'boolean'
+          ? updateResult.wasUnassigned
+          : target?.entityType === 'ticket'
+            ? !target.entity?.assigned_to
+            : false;
+
+      if (onlyIfUnassigned && !wasUpdated) {
+        const ticketLabel =
+          target?.entityType === 'ticket' &&
+          typeof (target.entity as { ticket_number?: unknown } | null)?.ticket_number === 'string' &&
+          (target.entity as { ticket_number: string }).ticket_number.trim().length > 0
+            ? (target.entity as { ticket_number: string }).ticket_number.trim()
+            : resolvedTicketId;
+        const existingAssigneeName =
+          normalizeOptionalString(updateResult?.currentAssigneeName) ??
+          normalizeOptionalString(updateResult?.previousAssigneeName) ??
+          (target?.entityType === 'ticket'
+            ? normalizeOptionalString((target.entity as { assigned_to_name?: unknown } | null)?.assigned_to_name)
+            : null);
+        const conflictMessage = existingAssigneeName
+          ? `Ticket ${ticketLabel} is already assigned to ${existingAssigneeName}.`
+          : `Ticket ${ticketLabel} is already assigned to another technician.`;
+        throw new AlreadyAssignedError(conflictMessage, {
+          currentAssigneeId: updateResult?.currentAssigneeId ?? updateResult?.previousAssigneeId ?? null,
+          currentAssigneeName: existingAssigneeName,
+        });
+      }
+
       if (normalized.note) {
         await addTeamsTicketComment({
           ticketId: resolvedTicketId,
@@ -1528,6 +1602,60 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         },
         destination: refreshedTarget.destination,
         target: refreshedTarget,
+        wasUnassigned,
+        auditOutcome: {
+          wasUnassigned,
+          onlyIfUnassigned,
+        },
+      };
+    },
+  },
+  change_status: {
+    id: 'change_status',
+    title: 'Change status',
+    description: 'Update a ticket status using the shared Teams action layer.',
+    operation: 'mutation',
+    targetEntityTypes: ['ticket'],
+    requiredInputs: [
+      { name: 'ticketId', type: 'entity', required: true, description: 'Ticket whose status will be changed.' },
+      { name: 'statusId', type: 'string', required: true, description: 'Target board-scoped ticket status ID.' },
+    ],
+    businessOperations: ['TicketService.update'],
+    allowedAction: 'change_status',
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
+    normalize: (request) =>
+      parseActionInput(
+        changeStatusInputSchema,
+        buildPayloadFromRequest(request, request.target?.entityType === 'ticket' ? { ticketId: request.target.ticketId } : {})
+      ),
+    authorize: async (_normalized, context) =>
+      ensurePermission(context.request.user, 'ticket', 'update', 'You do not have permission to change ticket status from Teams.'),
+    execute: async (normalized, context, target) => {
+      const resolvedTicketId = target?.entityType === 'ticket' ? target.id : String(normalized.ticketId);
+      const updated = await updateTeamsTicketStatus({
+        ticketId: resolvedTicketId,
+        tenantId: context.request.tenantId,
+        statusId: String(normalized.statusId),
+        user: context.request.user,
+      });
+
+      const refreshedTarget = await resolveTargetInternal(
+        { entityType: 'ticket', ticketId: resolvedTicketId },
+        context.serviceContext
+      );
+      const ticketLabel = typeof (refreshedTarget.entity as any)?.ticket_number === 'string'
+        ? (refreshedTarget.entity as any).ticket_number.trim()
+        : resolvedTicketId;
+      const statusLabel = updated.statusName || String(normalized.statusId);
+      return {
+        summary: {
+          title: 'Ticket status updated',
+          text: updated.changed
+            ? `Ticket ${ticketLabel} status was updated to ${statusLabel}.`
+            : `Ticket ${ticketLabel} is already in status ${statusLabel}.`,
+        },
+        destination: refreshedTarget.destination,
+        target: refreshedTarget,
       };
     },
   },
@@ -1543,7 +1671,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'add_note',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         addNoteInputSchema,
@@ -1557,6 +1685,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.note),
         isInternal: true,
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1591,7 +1720,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
     ],
     businessOperations: ['TicketService.addComment'],
     allowedAction: 'reply_to_contact',
-    requiredCapabilities: ['personal_bot', 'message_extension'],
+    requiredCapabilities: ['personal_bot', 'channel_bot', 'message_extension'],
     normalize: (request) =>
       parseActionInput(
         replyToContactInputSchema,
@@ -1605,6 +1734,7 @@ const actionDefinitions: Record<TeamsActionId, TeamsActionDefinition> = {
         ticketId: resolvedTicketId,
         tenantId: context.request.tenantId,
         actorUserId: context.request.user.user_id,
+        user: context.request.user,
         commentText: String(normalized.reply),
         isInternal: false,
         metadata: normalized.metadata as Record<string, unknown> | undefined,
@@ -1768,11 +1898,11 @@ function getDefinition(actionId: TeamsActionId): TeamsActionDefinition {
 
 async function evaluateActionAvailability(
   definition: TeamsActionDefinition,
-  request: Pick<TeamsActionRequest, 'surface' | 'tenantId' | 'user' | 'input'>,
+  request: Pick<TeamsActionRequest, 'surface' | 'surfaceCapability' | 'tenantId' | 'user' | 'input'>,
   integration: TeamsIntegrationExecutionState,
   targetReference?: TeamsActionEntityReference
 ): Promise<TeamsActionAvailability> {
-  const surfaceCapability = getCapabilityForSurface(request.surface);
+  const surfaceCapability = getCapabilityForSurface(request.surface, request.surfaceCapability);
   if (integration.installStatus !== 'active') {
     return {
       actionId: definition.id,
@@ -1913,6 +2043,7 @@ export async function resolveTeamsActionTarget(
 
 export async function listAvailableTeamsActions(params: {
   surface: TeamsActionSurface;
+  surfaceCapability?: TeamsCapability;
   tenantId: string;
   user: IUserWithRoles;
   target?: TeamsActionEntityReference;
@@ -2023,6 +2154,7 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       actionId: request.actionId,
       surface: request.surface,
       operation: definition.operation,
+      ...(typeof executed.wasUnassigned === 'boolean' ? { wasUnassigned: executed.wasUnassigned } : {}),
       summary: executed.summary,
       links,
       items: executed.items ?? [],
@@ -2042,6 +2174,7 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       normalizedInput: normalizedForAudit,
       resolvedTarget: targetForAudit,
       resultTarget: result.target,
+      outcome: executed.auditOutcome,
     });
     return result;
   } catch (error) {
@@ -2054,12 +2187,21 @@ async function executeTeamsActionInternal(request: TeamsActionRequest): Promise<
       warnings: [],
       metadata: buildResultMetadata(request, definition, false),
     };
+    const conflictOutcome =
+      error instanceof AlreadyAssignedError
+        ? {
+            wasUnassigned: false,
+            onlyIfUnassigned: true,
+            alreadyAssigned: true,
+          }
+        : undefined;
     await recordTeamsMutationAudit({
       request,
       resultStatus: 'failure',
       errorCode: result.error.code,
       normalizedInput: normalizedForAudit,
       resolvedTarget: targetForAudit,
+      outcome: conflictOutcome,
     });
     return result;
   }
@@ -2089,7 +2231,9 @@ export async function executeTeamsAction(request: TeamsActionRequest): Promise<T
       inFlightResults.set(cacheKey, promise);
       try {
         const result = await promise;
-        duplicateResults.set(cacheKey, result);
+        if (result.success) {
+          duplicateResults.set(cacheKey, result);
+        }
         return result;
       } finally {
         inFlightResults.delete(cacheKey);

@@ -17,9 +17,7 @@ interface TeamsTabPageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
-const PUBLIC_TEAMS_UNAVAILABLE_MESSAGE = 'Microsoft Teams integration is only available in Pro.';
-
-async function renderUnavailableCard(message: string) {
+async function renderUnavailableCard() {
   const { t } = await getServerTranslation(undefined, 'common');
   return (
     <Card className="m-6 p-6 text-sm text-gray-700">
@@ -27,7 +25,7 @@ async function renderUnavailableCard(message: string) {
         <div className="space-y-1">
           <h1 className="text-lg font-semibold text-gray-900">{t('pages.errors.teamsTabUnavailable')}</h1>
         </div>
-        <p>{message}</p>
+        <p>{t('pages.errors.teamsProOnly', { defaultValue: 'Microsoft Teams integration is only available in Pro.' })}</p>
         <p>{t('pages.errors.teamsTabEnableHint', { defaultValue: 'Ask a PSA administrator to enable the Teams integration for this tenant before reopening the tab.' })}</p>
       </div>
     </Card>
@@ -72,7 +70,7 @@ export default async function TeamsTabPage({ searchParams }: TeamsTabPageProps) 
 
   const eePage = await eePagePromise;
   if (!eePage?.default) {
-    return await renderUnavailableCard(PUBLIC_TEAMS_UNAVAILABLE_MESSAGE);
+    return await renderUnavailableCard();
   }
 
   return eePage.default({ searchParams });

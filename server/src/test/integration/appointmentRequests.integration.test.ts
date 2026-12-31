@@ -384,7 +384,7 @@ describe('Appointment Request Integration Tests', () => {
         id: serviceTypeId,
         tenant: tenantId,
         name: `Service Type ${serviceTypeId.slice(0, 8)}`,
-        order_number: Math.floor(Math.random() * 1000000)
+        order_number: Math.floor(Math.random() * 2_000_000_000)
       });
       createdIds.serviceTypeId = serviceTypeId;
 
@@ -3348,7 +3348,7 @@ async function setupTestData(
       id: serviceTypeId,
       tenant: tenantId,
       name: `Service Type ${serviceTypeId.slice(0, 8)}`,
-      order_number: Math.floor(Math.random() * 1000000)
+      order_number: Math.floor(Math.random() * 2_000_000_000)
     });
 
     // Create service

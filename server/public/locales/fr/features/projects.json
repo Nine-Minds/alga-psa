@@ -9,7 +9,7 @@
   "onHold": "En pause",
   "timeline": "Chronologie",
   "milestones": "Jalons",
-  "phasesAndTasks": "Phases et Tâches",
+  "phasesAndTasks": "Phases et tâches",
   "kanbanView": "Kanban",
   "listView": "Liste",
   "ganttView": "Chronologie",
@@ -62,11 +62,9 @@
     "endDate": "Date de fin",
     "endDatePlaceholder": "Date de fin",
     "cancelEditing": "Annuler la modification",
-    "saveChanges": "Enregistrer les modifications",
     "editPhase": "Modifier la phase",
     "deletePhase": "Supprimer la phase",
     "cancel": "Annuler",
-    "save": "Enregistrer",
     "taskCount_other": "{{count}} tâches",
     "startLabel": "Début",
     "dueLabel": "Échéance",
@@ -90,8 +88,8 @@
     "taskCount_many": "{{count}} tâches"
   },
   "projectList": {
-    "addProject": "Ajouter un projet",
-    "createFromTemplate": "Créer depuis un modèle",
+    "addProject": "Nouveau projet",
+    "createFromTemplate": "Nouveau à partir d'un modèle",
     "openMenu": "Ouvrir le menu",
     "searchPlaceholder": "Rechercher des projets, tâches et commentaires",
     "statusPlaceholder": "Sélectionner un statut",
@@ -147,7 +145,6 @@
     "projectManagerLabel": "Chef de projet",
     "projectManagerPlaceholder": "Sélectionner un responsable",
     "budgetedHoursLabel": "Heures budgétées",
-    "budgetedHoursPlaceholder": "Saisir les heures budgétées",
     "serviceLabel": "Service par défaut (pour les saisies de temps)",
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
@@ -177,7 +174,6 @@
     "contactLabel": "Contact",
     "contactPlaceholder": "Sélectionner un contact",
     "budgetedHoursLabel": "Heures budgétées",
-    "budgetedHoursPlaceholder": "Saisir les heures budgétées",
     "tagsLabel": "Étiquettes",
     "startDatePlaceholder": "Sélectionner une date de début",
     "endDatePlaceholder": "Sélectionner une date de fin",
@@ -187,37 +183,22 @@
     "updateError": "Échec de la mise à jour du projet",
     "unsavedTitle": "Modifications non enregistrées",
     "unsavedMessage": "Vous avez des modifications non enregistrées. Voulez-vous vraiment annuler ?",
-    "saveTitle": "Enregistrer les modifications",
     "saveMessage": "Voulez-vous enregistrer vos modifications et fermer le panneau ?",
     "continueEditing": "Continuer la modification",
     "discardChanges": "Ignorer les modifications",
     "saveAndClose": "Enregistrer et fermer",
-    "saving": "Enregistrement...",
     "serviceLabel": "Service par défaut (pour les saisies de temps)",
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
     "serviceHelp": "Utilisé pour les saisies de temps de ce projet lorsque ni la tâche ni sa phase ne définit de service."
   },
   "projectDetail": {
-    "allAgents": "Tous les agents",
-    "primaryAssigneeOnly": "Afficher uniquement les tâches où l’agent sélectionné est l’assigné principal",
+    "permissionDenied": "Vous n'avez pas la permission d'afficher ce projet.",
     "taskType": "Type de tâche",
     "priority": "Priorité",
     "searchTasksPlaceholder": "Rechercher des tâches...",
     "caseSensitive": "Sensible à la casse",
     "wholeWord": "Mot entier",
-    "wholeWordShort": "Mot",
-    "clearSearch": "Effacer la recherche",
-    "spacing": {
-      "compact": "Compacte",
-      "spacious": "Spacieux",
-      "decrease": "Réduire l'espacement de la liste",
-      "increase": "Augmenter l'espacement de la liste",
-      "reset": "Réinitialiser l'espacement de la liste"
-    },
-    "taskList": "Liste des tâches",
-    "kanbanBoard": "Tableau Kanban",
-    "kanbanBoardWithPhase": "Tableau Kanban : {{phaseName}}",
     "selectPhaseToViewKanban": "Veuillez sélectionner ou créer une phase pour afficher le tableau Kanban.",
     "selectPhaseToAddCard": "Veuillez sélectionner une phase avant d’ajouter une carte.",
     "selectPhaseToAddTask": "Veuillez sélectionner une phase avant d’ajouter une tâche.",
@@ -250,7 +231,6 @@
     "taskNotFound": "Tâche introuvable",
     "taskPhaseNotFound": "Phase de la tâche introuvable",
     "allTypes": "Tous les types",
-    "primaryShort": "Principal",
     "deletePhaseTitle": "Supprimer la phase",
     "deletePhaseMessage": "Êtes-vous sûr de vouloir supprimer la phase « {{phaseName}} » ? Toutes les tâches et leurs listes de cette phase seront également supprimées.",
     "deleteTaskTitle": "Supprimer la tâche",
@@ -260,18 +240,10 @@
     "moveTaskFailed": "Échec du déplacement de la tâche. Veuillez réessayer.",
     "loading": "Chargement...",
     "loadingListView": "Chargement de la vue liste...",
-    "importSuccess": "{{phases}} phases et {{tasks}} tâches importées",
-    "importFailed": "Échec de l'import : {{error}}",
     "completionSummary": "{{completed}} / {{total}} terminées",
     "selectedPhaseCompletionHelp": "Affiche le pourcentage de tâches terminées uniquement pour la phase sélectionnée « {{phaseName}} »",
     "showStickyStatusNames": "Afficher les noms de statut figés",
-    "hideStickyStatusNames": "Masquer les noms de statut figés",
     "pinHeader": "Épingler l’en-tête en haut",
-    "unpinHeader": "Désépingler l’en-tête",
-    "showHideColumns": "Afficher/masquer les colonnes",
-    "columns": "Colonnes",
-    "showAll": "Tout afficher",
-    "noColumns": "Aucune colonne disponible",
     "allColumnsHidden": "Toutes les colonnes sont masquées",
     "allColumnsHiddenHint": "Affichez une ou plusieurs colonnes pour voir vos tâches.",
     "showAllColumns": "Afficher toutes les colonnes",
@@ -315,10 +287,31 @@
     "bulkTagsPartial": "Impossible d'ajouter des étiquettes à certaines tâches",
     "bulkTagsFailure": "Échec de l'ajout d'étiquettes aux tâches sélectionnées",
     "taskTypeFallback": "Tâche",
-    "timeline": "Chronologie",
     "loadingTimeline": "Chargement de la chronologie...",
     "bulkTagsSuccess_few": "Étiquettes ajoutées à {{count}} tâches",
-    "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches"
+    "bulkTagsSuccess_many": "Étiquettes ajoutées à {{count}} tâches",
+    "tasksLoadFailed": "Impossible de charger les tâches du projet",
+    "checklistLabel": "Liste de contrôle :",
+    "phasesLoadFailed": "Impossible de charger les phases du projet",
+    "taskMoveFailed": "Échec du déplacement de la tâche",
+    "initialDataLoadFailed": "Échec du chargement des données initiales",
+    "phaseTasksLoadFailed": "Échec du chargement des tâches de la phase sélectionnée",
+    "taskLoadFailed": "Échec du chargement de la tâche",
+    "tasksMoveFailed": "Échec du déplacement des tâches",
+    "phaseReorderFailed": "Échec du réordonnancement de la phase",
+    "taskAddFailed": "Impossible d’ajouter la nouvelle tâche. Veuillez réessayer.",
+    "taskUpdateFailed": "Impossible de mettre à jour la tâche",
+    "taskAssigneeUpdateFailed": "Impossible de mettre à jour la personne affectée à la tâche. Veuillez réessayer.",
+    "taskUpdateFailedRetry": "Impossible de mettre à jour la tâche. Veuillez réessayer.",
+    "dependencyAddFailed": "Impossible d’ajouter la dépendance. Veuillez réessayer.",
+    "dependencyRemoveFailed": "Impossible de supprimer la dépendance. Veuillez réessayer.",
+    "phaseUpdateFailed": "Impossible de mettre à jour la phase. Veuillez réessayer.",
+    "phaseDeleteFailed": "Impossible de supprimer la phase. Veuillez réessayer.",
+    "tasksReorderFailed": "Échec du réordonnancement des tâches",
+    "taskDuplicateLoadFailed": "Échec du chargement des détails de la tâche à dupliquer.",
+    "taskDuplicateFailed": "Échec de la duplication de la tâche.",
+    "taskDeleteFailed": "Échec de la suppression de la tâche.",
+    "primaryAssigneeFilter": "Assigné principal uniquement"
   },
   "taskForm": {
     "addTitle": "Ajouter une tâche",
@@ -402,6 +395,7 @@
     "checklistItemPlaceholder": "Élément de checklist",
     "reorderChecklistItem": "Glisser pour réorganiser",
     "insertChecklistItem": "Insérer un élément ici",
+    "addChecklistItem": "Ajouter un élément à la liste",
     "editChecklistItem": "Modifier l’élément",
     "removeChecklistItem": "Supprimer l’élément",
     "tagsTitle": "Étiquettes",
@@ -425,10 +419,6 @@
     "deleteTicketsLabel": "Supprimer les tickets",
     "keepTicketsLabel": "Conserver les tickets",
     "deleting": "Suppression…",
-    "save": "Enregistrer",
-    "update": "Mettre à jour",
-    "adding": "Ajout...",
-    "updating": "Mise à jour...",
     "deletedSuccess": "Tâche supprimée avec succès",
     "movedSuccess": "Tâche déplacée avec succès",
     "duplicatedSuccess": "Tâche \"{{taskName}}\" dupliquée avec succès !",
@@ -450,6 +440,7 @@
   },
   "taskDependencies": {
     "title": "Dépendances",
+    "add": "Ajouter une dépendance",
     "dependsOn": "Dépend de :",
     "blocks": "Bloque",
     "blockedBy": "Bloquée par",
@@ -467,9 +458,8 @@
   },
   "taskDocuments": {
     "attachmentsTitle": "Pièces jointes",
-    "createNew": "Créer un nouveau document",
+    "createNew": "Ajouter un document",
     "linkExisting": "Lier un document existant",
-    "newButton": "Nouveau",
     "uploadButton": "Téléverser",
     "linkButton": "Lien",
     "remove": "Supprimer",
@@ -504,8 +494,6 @@
     "editDocumentTitle": "Modifier le document",
     "viewDocumentTitle": "Afficher le document",
     "pdfLabel": "PDF",
-    "save": "Enregistrer",
-    "saving": "Enregistrement...",
     "downloadFile": "Télécharger le fichier",
     "selectFolderTitle": "Sélectionner le dossier pour le nouveau document",
     "selectFolderDescription": "Choisissez où enregistrer ce nouveau document"
@@ -514,7 +502,7 @@
     "restrictedTooltip": "Détails limités — vous n'êtes pas assigné à ce ticket",
     "title": "Tickets associés",
     "linkExistingTitle": "Lier un ticket existant",
-    "createTicket": "Créer un ticket",
+    "createTicket": "Ajouter un ticket",
     "linkTicket": "Lier le ticket",
     "selectTicket": "Sélectionner un ticket",
     "selectTicketPlaceholder": "Sélectionner un ticket",
@@ -742,18 +730,10 @@
     "largeImportConfirm": "Confirmer le grand import ({{tasks}} tâches)",
     "largeImportHelp": "Vous importez {{tasks}} tâches. Le traitement peut prendre un moment.",
     "primaryAgent": "Agent principal",
-    "processing": "Import des phases et des tâches...",
-    "importingButton": "Import…",
-    "completeTitle": "Import terminé",
-    "completeWithIssuesTitle": "Import terminé avec des problèmes",
-    "createdSummary": "{{phases}} phases et {{tasks}} tâches créées",
-    "successSummary": "{{phases}} phases et {{tasks}} tâches créées avec succès",
-    "errorsLabel": "Erreurs :",
     "emptyCsvError": "Le fichier CSV est vide ou ne contient aucune ligne de données",
     "readCsvError": "Erreur de lecture du fichier CSV",
     "requiredFieldNotMapped": "Le champ obligatoire « {{fieldLabel}} » n'est pas mappé",
     "processCsvError": "Erreur de traitement des données CSV",
-    "importDataError": "Erreur d'importation des données",
     "table": {
       "status": "Statut",
       "row": "Ligne",
@@ -795,7 +775,38 @@
     "statusFallbackTooltip": "Utilisation du statut de repli par défaut pour cette phase.",
     "inPhaseBadge": "dans {{phase}}",
     "taskCountLabel_few": "({{count}} tâches)",
-    "taskCountLabel_many": "({{count}} tâches)"
+    "taskCountLabel_many": "({{count}} tâches)",
+    "rowTooLarge": "Cette ligne est trop longue pour être importée. Raccourcissez sa description.",
+    "tooManyNewPhases": "Ce fichier créerait {{phases}} nouvelles phases. Une importation peut en créer au plus {{max}}. Vérifiez la correspondance des colonnes ou divisez le fichier.",
+    "tooManyNewStatuses": "Ce fichier créerait {{statuses}} nouveaux statuts. Une importation peut en créer au plus {{max}}. Associez-en certains à des statuts existants.",
+    "otherProjectRunning": "Cette importation ajoute des tâches à un autre projet. Vous pourrez en lancer une ici lorsqu’elle sera terminée.",
+    "otherProjectEnded": "Cette importation a ajouté des tâches à un autre projet.",
+    "openOtherProject": "Ouvrir ce projet",
+    "assigneesNotified": "Les responsables sont avertis au fur et à mesure de la création de leurs tâches",
+    "assigneesNotNotified": "Les responsables n’ont pas été avertis",
+    "notifyAssignees": "Avertir les responsables de leurs nouvelles tâches",
+    "notifyAssigneesOnHelp": "Personnes qui recevront un e-mail et une notification pour chacune de leurs tâches : {{people}}. Tâches : {{tasks}}.",
+    "notifyAssigneesOffHelp": "Aucun e-mail ni aucune notification ne sont envoyés. Les automatisations et les webhooks liés à l’affectation des tâches ne s’exécutent pas.",
+    "repeatedFile": {
+      "title": "Ce fichier semble être le dernier que vous avez importé",
+      "help": "Il porte le même nom et contient le même nombre de tâches. Je comprends que chaque tâche sera créée à nouveau."
+    },
+    "rows": {
+      "nameMissing": "Le nom de la tâche est obligatoire",
+      "noStatuses": "Le projet n’a aucun statut de tâche. Ajoutez-en d’abord un au projet.",
+      "statusNotInPhase": "Le statut sélectionné n’appartient pas à la phase {{phase}}.",
+      "agentsNotAdded": "Agents supplémentaires qui n’ont pas pu être ajoutés à la tâche : {{agents}}",
+      "imageNotPermitted": "Vous ne pouvez pas utiliser une image de cette description. La ligne n’a pas été importée.",
+      "imageUnavailable": "Une image de cette description n’est plus disponible. La ligne n’a pas été importée.",
+      "assigneeInvalid": "Cette tâche ne peut pas être affectée à la personne sélectionnée. Choisissez un utilisateur interne actif.",
+      "conflict": "La ligne entre en conflit avec une tâche, une phase ou un statut existant. Importez-la à nouveau.",
+      "referenceMissing": "Une phase, un statut, une priorité, un service ou un utilisateur de cette ligne n’existe plus. Importez à nouveau le fichier.",
+      "missingValueNamed": "Une valeur obligatoire est manquante : {{field}}.",
+      "invalidValue": "L’une des valeurs de cette ligne n’est pas valide.",
+      "created": "Tâche créée",
+      "nameNotConfirmed": "« {{name}} » n’existe pas et sa création n’a pas été confirmée"
+    },
+    "unnamedStatus": "Sans nom"
   },
   "dialogs": {
     "moveTask": {
@@ -825,7 +836,7 @@
     },
     "createTaskFromTicket": {
       "title": "Créer une tâche à partir du ticket",
-      "button": "Créer une tâche",
+      "button": "Ajouter une tâche",
       "projectLabel": "Projet",
       "projectPlaceholder": "Sélectionner un projet",
       "phaseLabel": "Phase",
@@ -866,12 +877,12 @@
       "openFailed": "Impossible d'ouvrir la tâche",
       "task": "Tâche",
       "tasks": "Tâches",
-      "badgeCount_other": "{{count}} Tâches",
-      "badgeCount_one": "{{count}} Tâche",
+      "badgeCount_other": "{{count}} tâches",
+      "badgeCount_one": "{{count}} tâche",
       "billsToProject": "Le temps est facturé comme temps de projet",
       "billsToClient": "Le temps est facturé au niveau du client",
-      "badgeCount_few": "{{count}} Tâches",
-      "badgeCount_many": "{{count}} Tâches"
+      "badgeCount_few": "{{count}} tâches",
+      "badgeCount_many": "{{count}} tâches"
     },
     "bulkMoveTask": {
       "title": "Déplacer les tâches",
@@ -892,9 +903,7 @@
   },
   "filters": {
     "deadline": {
-      "placeholder": "Filtrer par échéance",
       "filterTypeLabel": "Type de filtre",
-      "selectFilterType": "Sélectionner le type de filtre",
       "before": "Avant",
       "after": "Après",
       "on": "Le",
@@ -903,7 +912,6 @@
       "startDate": "Date de début",
       "endDate": "Date de fin",
       "clear": "Effacer",
-      "apply": "Appliquer le filtre",
       "beforeDate": "Avant le {{date}}",
       "afterDate": "Après le {{date}}",
       "onDate": "Le {{date}}",
@@ -913,7 +921,6 @@
   },
   "settings": {
     "page": {
-      "title": "Paramètres du projet",
       "tabs": {
         "projectNumbering": "Numérotation du projet",
         "projectStatuses": "Statuts du projet",
@@ -955,7 +962,7 @@
       "move_down": "Descendre",
       "remove": "Supprimer le statut",
       "add_existing": "Ajouter l'existant",
-      "create_new": "Créer",
+      "create_new": "Nouveau statut",
       "task_statuses_label": "Statuts de tâche",
       "phase_task_statuses_label": "Statuts des tâches de phase",
       "customize": "Personnaliser",
@@ -968,8 +975,7 @@
       "reorder_failed": "Échec du réordonnancement des statuts",
       "arrange_hint": "Organisez les statuts dans l'ordre dans lequel les tâches les traverseront.",
       "none_selected": "Aucun statut sélectionné",
-      "none_selected_hint": "Cliquez sur \"Ajouter un statut\" pour ajouter des statuts à votre projet.",
-      "selector_none_selected_hint": "Cliquez sur \"Ajouter un existant\" pour sélectionner un statut disponible, ou sur \"Créer nouveau\" pour en créer un.",
+      "selector_none_selected_hint": "Cliquez sur \"Ajouter un existant\" pour sélectionner un statut disponible, ou sur \"Nouveau statut\" pour en créer un.",
       "add_from_library_title": "Ajouter un statut depuis la bibliothèque",
       "add_phase_from_library_title": "Ajouter un statut de phase depuis la bibliothèque",
       "choose_status": "Choisir un statut",
@@ -1014,12 +1020,11 @@
       "this_status": "ce statut",
       "last_closed_error": "Au moins un statut doit rester marqué comme fermé",
       "last_closed_delete_error": "Impossible de supprimer le dernier statut fermé pour ce type.",
-      "addStatus": "Ajouter un nouveau statut",
       "add_from_library": "Ajouter un statut",
       "closed_badge": "(Fermé)",
       "drag_to_reorder": "Glisser pour réorganiser",
       "refresh_library": "Actualiser la bibliothèque de statuts",
-      "all_library_statuses_used": "Tous les statuts de la bibliothèque sont déjà des colonnes ici. Utilisez « Créer » pour en ajouter un autre.",
+      "all_library_statuses_used": "Tous les statuts de la bibliothèque sont déjà des colonnes ici. Utilisez « Nouveau statut » pour en ajouter un autre.",
       "delete_no_move_target": "Il n'existe aucune autre colonne de statut vers laquelle déplacer ces tâches. Ajoutez d'abord une autre colonne.",
       "delete_scope_help": "Cela supprime la colonne uniquement dans cette portée. Le statut reste dans votre Bibliothèque des statuts de tâches.",
       "fork_title": "Utiliser des colonnes de statut personnalisées pour cette phase ?",
@@ -1036,7 +1041,17 @@
       "rename_impact_following": "Reprend ce renommage immédiatement : {{columns}} colonne(s) dans {{projects}}.",
       "rename_impact_keeping": "Conserve le nom « {{name}} » : {{columns}} colonne(s) dans {{projects}}. Ces colonnes ne sont pas liées à ce statut de votre Bibliothèque des statuts de tâches, donc ces projets continueront d’afficher l’ancien nom jusqu’à ce que vous renommiez la colonne sur place.",
       "rename_impact_more": "et {{remaining}} de plus",
-      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet."
+      "rename_impact_none": "Ce statut n'est encore utilisé comme colonne dans aucun projet.",
+      "unnamed": "Statut sans nom",
+      "icon_categories": {
+        "Status": "Statut",
+        "Progress": "Progression",
+        "Tasks": "Tâches",
+        "Time": "Temps",
+        "Markers": "Marqueurs",
+        "Alerts": "Alertes",
+        "Actions": "Actions"
+      }
     }
   },
   "templates": {
@@ -1057,7 +1072,7 @@
       "add_title": "Ajouter une colonne de statut",
       "select_placeholder": "Sélectionner un statut...",
       "all_in_use": "Tous les statuts disponibles sont utilisés",
-      "create_new": "Créer nouveau",
+      "create_new": "Nouveau statut",
       "status_no_longer_exists": "Le statut n'existe plus",
       "missing_status": "Statut manquant",
       "ambiguous_status": "Statut historique ambigu",
@@ -1068,12 +1083,16 @@
       "replace_failed": "Échec du remplacement de la colonne de statut",
       "repair_status_columns": "Réparer les colonnes de statut",
       "unresolved_apply_guard": "Les colonnes de statut doivent être réparées ({{count}})",
-      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre."
+      "pending_row_hint": "Complétez la colonne de statut vide avant d’en ajouter une autre.",
+      "add_failed": "Impossible d’ajouter la colonne de statut",
+      "remove_failed": "Impossible de supprimer la colonne de statut",
+      "reorder_failed": "Impossible de réordonner les colonnes de statut",
+      "copy_failed": "Impossible de copier les valeurs par défaut du modèle",
+      "revert_failed": "Impossible de rétablir les statuts de la phase"
     },
     "list": {
       "title": "Modèles de projet",
       "searchPlaceholder": "Rechercher des modèles...",
-      "categoryPlaceholder": "Filtrer par catégorie",
       "loading": "Chargement...",
       "loadFailed": "Échec du chargement des modèles",
       "deletedSuccess": "Modèle supprimé avec succès",
@@ -1091,8 +1110,8 @@
       "neverUsed": "Jamais utilisé",
       "edit": "Modifier",
       "applyTemplate": "Appliquer le modèle",
-      "addTemplate": "Ajouter un modèle",
-      "createFromProject": "Créer à partir du projet",
+      "addTemplate": "Nouveau modèle",
+      "createFromProject": "Nouveau à partir d'un projet",
       "allCategories": "Toutes les catégories"
     },
     "create": {
@@ -1156,7 +1175,6 @@
         "all": "Copier toutes les affectations"
       },
       "fixErrors": "Veuillez corriger les erreurs suivantes :",
-      "addStatus": "Ajouter un nouveau statut",
       "unresolved_guard": "Ce modèle a des colonnes de statut qui doivent être réparées avant de pouvoir être appliqué."
     },
     "detail": {
@@ -1205,13 +1223,11 @@
       "done": "Terminé",
       "projectPhases": "Phases du projet",
       "noPhasesYet": "Aucune phase pour le moment.",
-      "addFirstPhase": "Ajoutez votre première phase",
       "phaseName": "Nom de la phase",
       "phaseNamePlaceholder": "Nom de la phase",
       "phaseDescription": "Description de la phase",
       "phaseDescriptionPlaceholder": "Description (facultative)",
       "duration": "Durée",
-      "daysPlaceholder": "Jours",
       "startOffset": "Décalage de début",
       "statusColumnsTooltip": "Colonnes de statut : {{value}}",
       "customStatusesCount": "Personnalisé ({{count}} statuts)",
@@ -1256,7 +1272,6 @@
       "editTitle": "Modifier la tâche",
       "addAction": "Ajouter une tâche",
       "updateAction": "Mettre à jour la tâche",
-      "saving": "Enregistrement…",
       "saveFailed": "Échec de l'enregistrement de la tâche",
       "taskNameRequired": "Le nom de la tâche est requis",
       "taskNamePlaceholder": "Saisir le nom de la tâche",
@@ -1296,7 +1311,8 @@
       "additionalAgentsLabel": "Agents supplémentaires",
       "additionalAgentsHelp": "Membres d'équipe supplémentaires à affecter à cette tâche",
       "assignedWhenApplied": "Cet utilisateur sera affecté lorsque le modèle sera appliqué",
-      "dependenciesLabel": "Dépendances"
+      "dependenciesLabel": "Dépendances",
+      "newDependency": "Nouvelle"
     },
     "wizard": {
       "next": "Suivant",
@@ -1320,7 +1336,6 @@
         "title": "Phases du projet",
         "intro": "Décomposez votre projet en phases. Chaque phase peut avoir ses propres tâches et son propre calendrier.",
         "empty": "Aucune phase ajoutée pour le moment",
-        "addFirstPhase": "Ajouter la première phase",
         "phaseName": "Nom de la phase *",
         "phaseNamePlaceholder": "ex. Planification, Développement, Tests",
         "phaseNameRequired": "Le nom de la phase est requis",
@@ -1328,7 +1343,6 @@
         "description": "Description",
         "descriptionPlaceholder": "Décrivez ce qui se passe dans cette phase...",
         "duration": "Durée (jours)",
-        "optionalPlaceholder": "Facultatif",
         "startOffset": "Décalage de début (jours)",
         "daysAfterProjectStart": "Jours après le début du projet",
         "durationSummary": "Durée : {{days}} jours",
@@ -1374,7 +1388,6 @@
         "tipTitle": "Astuce",
         "tipDescription": "Ajoutez des éléments de liste pour décomposer les tâches complexes en étapes plus petites. Cela aidera les membres de l'équipe à suivre la progression de chaque tâche.",
         "emptyDescription": "Veuillez ajouter au moins une phase à l'étape précédente avant d'ajouter des tâches.",
-        "addFirstTask": "Ajouter la première tâche",
         "serviceHint": "Préremplit le service lors de la création des saisies de temps à partir des tâches.",
         "done": "Terminé",
         "addTaskToPhase": "Ajouter une tâche à {{phaseName}}"
@@ -1393,7 +1406,9 @@
         "estimatedHours": "Heures estimées",
         "taskDetailsByPhase": "Détails des tâches par phase",
         "readyToCreate": "Prêt à créer",
-        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer."
+        "readyDescription": "Une fois ce modèle créé, vous pourrez l'utiliser pour démarrer rapidement de nouveaux projets avec cette structure. Cliquez sur « {{action}} » pour terminer.",
+        "itemCount_one": "{{count}} élément",
+        "itemCount_other": "{{count}} éléments"
       },
       "clientPortal": {
         "title": "Visibilité sur le portail client",
@@ -1462,7 +1477,8 @@
     "onHold": "En pause",
     "cancelled": "Annulé",
     "active": "Actif",
-    "inactive": "Inactif"
+    "inactive": "Inactif",
+    "planning": "Planification"
   },
   "messages": {
     "noProjects": "Aucun projet trouvé",
@@ -1473,7 +1489,6 @@
     "errorWithMessage": "Erreur : {{message}}",
     "notFoundOrNoAccess": "Projet introuvable ou vous n'avez pas accès à ce projet."
   },
-  "backToProjects": "Retour aux Projets",
   "invalidProjectData": "Données de projet invalides",
   "viewDetails": "Voir les détails →",
   "details": "Détails",
@@ -1510,7 +1525,6 @@
     "noService": "Aucun service",
     "servicePlaceholder": "Sélectionner un service par défaut",
     "serviceHelp": "Utilisé pour les saisies de temps sur les tâches de cette phase lorsque la tâche elle-même ne définit aucun service.",
-    "adding": "Ajout…",
     "addError": "Échec de l'ajout de la phase. Veuillez réessayer.",
     "title": "Phases du projet",
     "import": "Importer"
@@ -1539,7 +1553,13 @@
     "loading": "Chargement...",
     "empty": "Pas encore de commentaires. Soyez le premier à commenter !",
     "loadError": "Impossible de charger les commentaires.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "audiences": {
+      "requester": "Demandeur et informatique",
+      "shared_it": "Partagé avec les équipes informatiques",
+      "organization_private": "Notre organisation uniquement"
+    },
+    "deletedPlaceholder": "[supprimé]"
   },
   "clientPortal": {
     "clientsWillSee": "Les clients verront :",
@@ -1607,7 +1627,8 @@
     "nameRequired": "Le nom du statut est requis",
     "duplicateName": "Un statut avec ce nom existe déjà",
     "createdSuccess": "Statut \"{{name}}\" créé avec succès",
-    "createFailed": "Échec de la création du statut"
+    "createFailed": "Échec de la création du statut",
+    "clickToChangeColor": "Cliquer pour changer la couleur"
   },
   "dependencies": {
     "dependsOn": "Dépend de",
@@ -1672,8 +1693,7 @@
     "cancel": "Annuler",
     "delete": "Supprimer",
     "done": "Terminé",
-    "edit": "Modifier",
-    "save": "Enregistrer"
+    "edit": "Modifier"
   },
   "loadError": "Impossible de charger les projets",
   "billingView": "Facturation",
@@ -1830,7 +1850,6 @@
       "date": "Date de déclenchement",
       "datePlaceholder": "Sélectionnez une date",
       "add": "Ajouter l'élément",
-      "saving": "Enregistrement...",
       "created": "Élément d'échéancier ajouté",
       "updated": "Élément d'échéancier mis à jour",
       "errorDescription": "Une description est requise",
@@ -1854,7 +1873,6 @@
       "thresholdsHint": "Pourcentages du plafond séparés par des virgules.",
       "noCap": "Aucun plafond",
       "saved": "Plafond budgétaire mis à jour",
-      "saving": "Enregistrement...",
       "errorAmount": "Saisissez un plafond supérieur à zéro"
     },
     "generateProjectInvoice": "Générer la facture du projet",
@@ -1877,7 +1895,6 @@
       "noRemap": "Aucune réaffectation",
       "saved": "Dérogation tarifaire enregistrée",
       "deleted": "Dérogation tarifaire supprimée",
-      "saving": "Enregistrement...",
       "errorPhase": "Sélectionnez une phase",
       "errorRate": "Saisissez un tarif valide",
       "errorRequirement": "Définissez un tarif ou un service de remplacement"
@@ -1973,14 +1990,13 @@
   },
   "gantt": {
     "title": "Chronologie",
-    "taskColumn": "Phase / Tâche",
+    "taskColumn": "Phase / tâche",
     "zoomLabel": "Échelle de la chronologie",
     "zoomDay": "Jour",
     "zoomWeek": "Semaine",
     "zoomMonth": "Mois",
     "today": "Aujourd'hui",
     "dragHint": "Faites glisser une barre pour la replanifier, ou ses bords pour modifier sa durée.",
-    "displayOptions": "Options d'affichage",
     "showBlocking": "Liens bloquants",
     "showBlockingHint": "Flèches entre les tâches à terminer dans l'ordre",
     "showRelated": "Liens associés",
@@ -2011,7 +2027,6 @@
     "emptyAllClosed": "Toutes les tâches sont terminées. Désactivez « Masquer les tâches terminées » pour les voir.",
     "addPhase": "Ajouter une phase",
     "addTask": "Ajouter une tâche",
-    "addTaskToPhase": "Ajouter une tâche à cette phase",
     "expandAll": "Développer toutes les phases",
     "collapseAll": "Réduire toutes les phases",
     "phaseProgress": "{{closed}} tâches terminées sur {{total}}",
@@ -2066,7 +2081,10 @@
     "notConfigured": "La recherche intelligente n’est pas configurée sur ce serveur",
     "failedCount": "{{count}} projets n’ont pas pu être évalués",
     "unscored": "Non évalués",
-    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA"
+    "addOnRequired": "La recherche intelligente nécessite le module complémentaire Assistant IA",
+    "failed": "Échec de la recherche intelligente",
+    "endedEarly": "La recherche s'est terminée avant que tout soit évalué",
+    "interrupted": "La connexion s'est fermée avant la fin de la recherche"
   },
   "dependencyGuard": {
     "blockedTitle": "Cette tâche est bloquée",
@@ -2080,6 +2098,7 @@
     "cancel": "Annuler"
   },
   "kanbanZoom": {
+    "label": "Largeur des colonnes",
     "compact": {
       "label": "Compact"
     },
@@ -2112,13 +2131,12 @@
     "actionFailed": "Cela n'a pas fonctionné. Veuillez réessayer.",
     "installed": "{{count}} article(s) installé(s). Ils sont maintenant des matériaux de projet.",
     "installFailed": "Échec de l'installation.",
-    "backToProject": "← Retour au projet",
     "title": "Préparation",
     "heading": "Préparation",
     "intro": "Réservez et préparez l'équipement avant l'installation, emballez-le dans des boîtes étiquetées, puis installez-le. Le stock n'est utilisé, et facturable, que lorsqu'un article est installé.",
     "reserveStock": "Réserver du stock",
     "addClientItem": "Ajouter un article client",
-    "newBox": "Nouvelle boîte",
+    "newBox": "Ajouter une boîte",
     "printLabels": "Imprimer les étiquettes",
     "summary": {
       "reserved": "{{count}} réservé(s)",
@@ -2276,5 +2294,11 @@
       }
     }
   },
-  "backToSharedTasks": "← Retour aux tâches partagées"
+  "allOpenProjects": "Tous les projets ouverts",
+  "allClosedProjects": "Tous les projets clôturés",
+  "taskList": {
+    "hiddenName": "Nom de la tâche masqué",
+    "clickToEdit": "Cliquer pour modifier"
+  },
+  "taskCompletionHelp": "Affiche le pourcentage de tâches terminées sur l’ensemble du projet"
 }

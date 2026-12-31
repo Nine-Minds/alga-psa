@@ -9,8 +9,13 @@ const listHourBlocksMock = vi.fn();
 vi.mock('@alga-psa/billing/actions/hourBlockActions', () => ({
   listHourBlocks: (...args: unknown[]) => listHourBlocksMock(...args),
 }));
+const { language } = vi.hoisted(() => ({ language: { current: 'en' } }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ locale: 'en' }),
+  useFormatters: () => ({
+    locale: language.current,
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat(language.current, options).format(value),
+  }),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, any>) => {
       const template: string = opts?.defaultValue ?? key;
@@ -75,6 +80,7 @@ const base = {
 
 afterEach(() => {
   cleanup();
+  language.current = 'en';
   listHourBlocksMock.mockReset();
 });
 
@@ -102,6 +108,18 @@ describe('HourBlocksSection contract blocks', () => {
     // Ad-hoc block keeps the Void action.
     expect(document.getElementById('hb-void-adhoc-1')).not.toBeNull();
     expect(document.getElementById('hb-source-contract-adhoc-1')).toBeNull();
+  });
+
+  it.each([
+    ['en', '5.5 / 10.0 hrs'],
+    ['de', '5,5 / 10,0 hrs'],
+  ])('writes the hours in the number format of %s', async (locale, expected) => {
+    language.current = locale;
+    listHourBlocksMock.mockResolvedValue([
+      { ...base, block_id: 'adhoc-1', source_type: 'purchase', contract_line_id: null, remaining_minutes: 330 },
+    ]);
+    render(<HourBlocksSection clientId="c" currencyCode="EUR" />);
+    expect(await screen.findByText(expected)).toBeTruthy();
   });
 
   it('shows a valid-from line only for blocks that have a lower bound', async () => {

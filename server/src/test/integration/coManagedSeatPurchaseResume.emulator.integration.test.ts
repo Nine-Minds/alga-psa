@@ -40,6 +40,7 @@ import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { buildMergedEeMigrationsDir } from '../../../test-utils/eeMigrations';
 import { describeWithDb } from '../../../test-utils/requireDb';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { insertBoundStripeCustomer, stripeTenantMetadata } from '../../../test-utils/stripeCustomerFixtures';
 
 const holder = vi.hoisted(() => ({ db: null as unknown as Knex }));
 vi.mock('@alga-psa/core/features', async (importOriginal) => ({
@@ -60,7 +61,6 @@ vi.mock('@alga-psa/core/secrets', async (importOriginal) => {
 const DAY = 86_400_000;
 const CO_MANAGED_PRICE_ID = 'price_t045_co_managed';
 const PRO_PRICE_ID = 'price_t045_pro';
-const CUSTOMER_ID = 'cus_t045_sponsor';
 const UNIT = 1149;
 const HOOK_TIMEOUT = 300_000;
 const describeDb = await describeWithDb();
@@ -102,7 +102,6 @@ describeDb('pool purchase review and resume from the seat setup (T045)', { shuff
     process.env.MASTER_BILLING_TENANT_ID = randomUUID();
     process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
     process.env.FORCE_CAPABILITIES = 'co-managed:on,co-managed-seat:on';
-    await control('seed/customer', { id: CUSTOMER_ID, email: 'sponsor@example.test', name: 'Sponsor MSP' });
     await control('seed/price', { id: PRO_PRICE_ID, unitAmount: 2900, currency: 'usd', interval: 'month', product: 'prod_pro' });
     await control('seed/price', { id: CO_MANAGED_PRICE_ID, unitAmount: UNIT, currency: 'eur', interval: 'month', product: 'prod_co_managed' });
   }, HOOK_TIMEOUT);
@@ -119,9 +118,12 @@ describeDb('pool purchase review and resume from the seat setup (T045)', { shuff
     const tenant = await createTenant(db, `Sponsor ${randomUUID().slice(0, 8)}`, { productCode: 'psa' });
     const sponsor = tenantDb(db, tenant);
     await sponsor.table('tenants').update({ plan: 'pro', billing_source: 'stripe', email: 'sponsor@example.test' });
-    await sponsor.table('stripe_customers').insert({ tenant, stripe_customer_external_id: CUSTOMER_ID, email: 'sponsor@example.test' });
-    await control('seed/subscription', { customer: CUSTOMER_ID, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
-    const pool = await control('seed/subscription', { customer: CUSTOMER_ID, priceId: CO_MANAGED_PRICE_ID, quantity: 4, status: 'active',
+    // The sponsor's own Stripe customer, stamped with its tenant and bound to it.
+    const customerId = 'cus_t045_' + tenant;
+    await control('seed/customer', { id: customerId, email: 'sponsor@example.test', name: 'Sponsor MSP', metadata: stripeTenantMetadata(tenant) });
+    await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: customerId, email: 'sponsor@example.test' });
+    await control('seed/subscription', { customer: customerId, priceId: PRO_PRICE_ID, quantity: 7, status: 'active' });
+    const pool = await control('seed/subscription', { customer: customerId, priceId: CO_MANAGED_PRICE_ID, quantity: 4, status: 'active',
       metadata: { tenant_id: tenant, subscription_kind: 'co_managed' } });
     await sponsor.table('co_managed_entitlements').insert({ tenant, source: 'hosted', source_reference: pool.id, capacity: 4,
       verified_at: new Date(Date.now() - 400 * DAY), valid_until: new Date(Date.now() + 365 * DAY) });
@@ -207,9 +209,9 @@ describeDb('pool purchase review and resume from the seat setup (T045)', { shuff
     const customerId = 'cus_' + tenant;
     const sponsor = tenantDb(db, tenant);
     await sponsor.table('tenants').update({ billing_source: 'stripe', licensed_user_count: 1 });
-    await control('seed/customer', { id: customerId, email: 'trial@example.test' });
+    await control('seed/customer', { id: customerId, email: 'trial@example.test', metadata: stripeTenantMetadata(tenant) });
     const base = await control('seed/subscription', { customer: customerId, priceId: PRO_PRICE_ID, quantity: 1, status: 'active' });
-    const [customer] = await sponsor.table('stripe_customers').insert({ tenant, stripe_customer_external_id: customerId, email: 'trial@example.test' }).returning('*');
+    const customer = await insertBoundStripeCustomer(db, { tenant, stripe_customer_external_id: customerId, email: 'trial@example.test' });
     const [product] = await sponsor.table('stripe_products').insert({ tenant, stripe_product_external_id: 'prod_' + tenant, name: 'Pro', product_type: 'license' }).returning('*');
     const [price] = await sponsor.table('stripe_prices').insert({ tenant, stripe_price_external_id: 'price_' + tenant, stripe_product_id: product.stripe_product_id, unit_amount: 2900 }).returning('*');
     await sponsor.table('stripe_subscriptions').insert({ tenant, stripe_subscription_external_id: base.id,

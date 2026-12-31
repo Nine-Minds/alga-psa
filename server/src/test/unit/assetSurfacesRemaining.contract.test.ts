@@ -18,12 +18,12 @@ function source(relativePath: string): string {
 describe('RMM signed-in user suggestion row', () => {
   const file = 'packages/assets/src/components/AssetSignedInUserRow.tsx';
 
-  it('T084: shows "Looks like … · Assign" and assigns through the asset action', () => {
+  it('T084: shows "Looks like … · Assign" and assigns through the asset action with source rmm (F026)', () => {
     const text = source(file);
 
     expect(text).toContain("t('assetBento.rmmUser.looksLike'");
     expect(text).toContain('id="asset-rmm-user-assign"');
-    expect(text).toMatch(/assignAssetContact\(assetId, suggestion\.contactId\)/);
+    expect(text).toMatch(/assignAssetContact\(assetId,\s*suggestion\.contactId,\s*\{[\s\S]*?source:\s*'rmm'[\s\S]*?\}\)/);
     // Clicking hides it: the row tracks a dismissal rather than waiting for a
     // refetch that may not come.
     expect(text).toMatch(/const showSuggestion = Boolean\(suggestion\) && !dismissed;/);

@@ -89,6 +89,8 @@ When a technician forwards a client's email to the helpdesk mailbox, the ticket 
 
 The original sender is read from a forwarded `message/rfc822` attachment, or from the first forward header block in the message's plain text (Outlook, Gmail, Apple Mail, including German and French labels). For Microsoft 365 and IMAP mailboxes, a message with only an HTML body is read through the plain text the MIME parser derives from that HTML, so an HTML-only forward is attributed in the same way. For Gmail mailboxes, an HTML-only forward and a forward sent as an attachment are not attributed: the ticket is created as it would be without this feature. Set `INBOUND_RESOLVE_FORWARDED_SENDER=false` to turn the feature off.
 
+A header block counts as complete once it has `From`, `Sent` or `Date`, `To` and `Subject` (or their translated labels). Gmail hard-wraps the plain-text part at about 78 characters and does not indent the remainder, so a long `Subject` can continue on an unindented line. While the block is still missing one of those four fields, an unindented line directly after a field is joined to that field. Long subjects therefore no longer make a forward `ambiguous`. Once the block is complete, the next line is never joined, so the first body line is not absorbed when no blank line separates it from the headers.
+
 ## Workflow events published
 
 When the system email processing workflow creates a new ticket (node **T** in the diagram), it stamps an `occurredAt` timestamp and publishes a `TICKET_CREATED` event to the workflow event bus. Any custom workflow in the Automation Hub that is attached to the **Ticket Created** trigger will therefore fire for inbound-email tickets, just as it does for tickets created through the UI, API, or client portal.

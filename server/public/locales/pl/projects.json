@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Brak uprawnień: nie możesz używać tych obrazów w opisie zadania.",
       "createProject": "Odmowa uprawnień: nie można utworzyć projektu",
       "readProject": "Odmowa uprawnień: nie można odczytać projektu",
       "updateProject": "Odmowa uprawnień: nie można zaktualizować projektu",

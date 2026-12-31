@@ -1,8 +1,8 @@
 import { defineConfig } from 'tsup';
 
 // One self-contained file per subpath export so the package's exports map
-// (./handlers/*, ./fanout, ./handler-utils/*, ./actions, ./hooks,
-// ./components, .) resolves to matching dist/ files. Each entry is bundled
+// (./handlers/*, ./fanout, ./handler-utils/*, ./lib/migrations/*, ./actions,
+// ./hooks, ./components, .) resolves to matching dist/ files. Each entry is bundled
 // (internal relative imports inlined) so the emitted .mjs is valid Node ESM
 // without extension rewriting, while every other @alga-psa/* and @shared/*
 // package stays external — those are resolved from node_modules at runtime
@@ -17,6 +17,7 @@ export default defineConfig({
     'src/lib/jobDescriptors.ts',
     'src/lib/handlers/*.ts',
     'src/lib/handler-utils/*.ts',
+    'src/lib/migrations/**/*.ts',
     'src/lib/jobs/runners/*.ts',
     'src/lib/jobs/jobHandlerRegistry.ts',
     'src/lib/jobRunnerAccessor.ts',

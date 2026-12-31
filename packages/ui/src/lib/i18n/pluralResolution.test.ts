@@ -31,6 +31,10 @@ beforeAll(async () => {
         'msp/settings': load('sv', 'msp/settings'),
         'msp/profile': load('sv', 'msp/profile'),
       },
+      af: {
+        'msp/settings': load('af', 'msp/settings'),
+        'msp/profile': load('af', 'msp/profile'),
+      },
     },
   });
 });
@@ -55,17 +59,19 @@ describe('migrated plural keys resolve via i18next v4 count selection', () => {
     );
   });
 
-  it.each([
-    [1, 'one'],
-    [0, 'other'],
-    [2, 'other'],
-    [5, 'other'],
-    [1.5, 'other'],
-  ] as const)('Swedish count %s resolves to _%s without falling back to English', (count, category) => {
-    const t = i18next.getFixedT('sv', 'msp/settings');
-    const result = t('teams.details.memberCount', { count, returnDetails: true });
-    expect(result.usedLng).toBe('sv');
-    expect(result.exactUsedKey).toBe(`teams.details.memberCount_${category}`);
+  describe.each(['sv', 'af'])('%s plural forms', (locale) => {
+    it.each([
+      [1, 'one'],
+      [0, 'other'],
+      [2, 'other'],
+      [5, 'other'],
+      [1.5, 'other'],
+    ] as const)('count %s resolves to _%s without falling back to English', (count, category) => {
+      const t = i18next.getFixedT(locale, 'msp/settings');
+      const result = t('teams.details.memberCount', { count, returnDetails: true });
+      expect(result.usedLng).toBe(locale);
+      expect(result.exactUsedKey).toBe(`teams.details.memberCount_${category}`);
+    });
   });
 
   it('T051: sessions subtitle interpolates both counts with count-driven plural', () => {

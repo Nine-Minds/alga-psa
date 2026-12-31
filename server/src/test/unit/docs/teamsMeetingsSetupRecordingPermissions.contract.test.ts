@@ -21,6 +21,12 @@ describe('Teams meetings setup recording permission docs', () => {
       expect(source).toContain('OnlineMeetingTranscript.Read.All');
       expect(source).toContain('Exchange Application Access Policy');
       expect(source).toContain('Teams Application Access Policy does not scope calendar access');
+      expect(source).toContain('Meetings > Meeting settings > Transcript API access');
+      expect(source).toContain('Microsoft Graph access');
+      expect(source).toContain('Include speaker attribution');
+      expect(source).toContain(
+        'Set-CsTeamsMeetingConfiguration -EnableGraphTranscriptAccess $true -EnableAttributedTranscripts $true -Identity Global',
+      );
     }
   });
 });

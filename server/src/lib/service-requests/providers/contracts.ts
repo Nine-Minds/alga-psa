@@ -41,12 +41,49 @@ export interface ServiceRequestExecutionResult {
   errorSummary?: string;
 }
 
+export interface ServiceRequestSubmissionDeleteContext {
+  tenant: string;
+  submissionId: string;
+  executionStatus: string;
+  /** Whatever this provider stamped on the submission when it executed. */
+  workflowExecutionId: string | null;
+  config: Record<string, unknown>;
+}
+
+/**
+ * Which refusal a provider raised. The editor maps the whole union to locale keys, so a
+ * code added here fails the typecheck until it has a message the MSP user can read in
+ * their own language.
+ */
+export type ServiceRequestSubmissionDeleteBlockedReasonCode =
+  | 'LICENSE_ORDER_CHECKOUT_IN_FLIGHT'
+  | 'LICENSE_ORDER_LICENSE_ISSUED';
+
+export interface ServiceRequestSubmissionDeleteBlocker {
+  /** The refusal, as the UI translates it. */
+  reasonCode: ServiceRequestSubmissionDeleteBlockedReasonCode;
+  /** English fallback for logs and for a surface that has no message for the code. */
+  reason: string;
+}
+
 export interface ServiceRequestExecutionProvider {
   key: string;
   displayName: string;
   executionMode: ServiceRequestExecutionMode;
   validateConfig(config: Record<string, unknown>): ServiceRequestProviderValidationResult;
   execute(context: ServiceRequestExecutionContext): Promise<ServiceRequestExecutionResult>;
+  /**
+   * Refuse to destroy one of this provider's submissions. A provider whose execution left
+   * state the submission row is the only in-app record of — a payment still to correlate, an
+   * issued credential — returns a reason and the delete is refused; the submission can still
+   * be cancelled. Returning null (or not implementing this) means the row is safe to remove.
+   */
+  getSubmissionDeleteBlocker?(
+    context: ServiceRequestSubmissionDeleteContext
+  ):
+    | ServiceRequestSubmissionDeleteBlocker
+    | null
+    | Promise<ServiceRequestSubmissionDeleteBlocker | null>;
 }
 
 export interface ServiceRequestFormBehaviorContext {

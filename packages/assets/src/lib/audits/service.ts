@@ -59,6 +59,21 @@ export interface AssetAuditScope {
   statuses?: string[] | null;
 }
 
+/**
+ * An extra restriction the caller applies to a list, resolved from who is
+ * asking rather than from the request. Kept off {@link AssetAuditListFilters}
+ * on purpose: those filters are parsed from user input, and a client limit that
+ * could be sent in would be no limit at all.
+ */
+export interface AssetAuditListRestriction {
+  /**
+   * The caller's own client predicate, applied to both the rows and the count.
+   * Given the client-id column to narrow, because the two queries name it
+   * differently (the row query joins, so it qualifies).
+   */
+  narrow?: (query: Knex.QueryBuilder<any, any>, clientColumn: string) => void;
+}
+
 function scoped(conn: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder<any, any> {
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
 }
@@ -326,6 +341,51 @@ export class AssetAuditService extends BaseService<any> {
     });
   }
 
+  /**
+   * Share a completed run with the client's portal, or take it back.
+   *
+   * Only a completed audit can be shared: an open walk has unmarked devices
+   * that would read as missing, and a cancelled one found nothing it can
+   * stand behind. Un-sharing nulls both columns, and because every portal read
+   * filters on `portal_shared_at is not null` at query time, it takes the run
+   * off the portal immediately — nothing was ever copied anywhere.
+   */
+  async setPortalShared(
+    auditId: string,
+    shared: boolean,
+    context: ServiceContext,
+  ): Promise<AssetAuditWithItems> {
+    const knex = await this.getDbForContext(context);
+
+    return withTransaction(knex, async (trx) => {
+      const audit = await scoped(trx, context.tenant, 'asset_audits')
+        .where({ audit_id: auditId })
+        .first('audit_id', 'status');
+      if (!audit) {
+        throw new AssetAuditError('not_found', 'Audit not found');
+      }
+      if (audit.status !== 'completed') {
+        throw new AssetAuditError('conflict', `Only a completed audit can be shared with the client portal; this one is ${audit.status}`);
+      }
+
+      // Bound as values: Citus rejects non-IMMUTABLE functions in an UPDATE SET
+      // on a distributed table.
+      const nowIso = new Date().toISOString();
+      await scoped(trx, context.tenant, 'asset_audits')
+        .where({ audit_id: auditId })
+        .update({
+          portal_shared_at: shared ? nowIso : null,
+          portal_shared_by: shared ? context.userId : null,
+          updated_at: nowIso,
+        });
+
+      return {
+        ...(await this.loadAudit(trx, context.tenant, auditId)),
+        items: await this.loadItems(trx, context.tenant, auditId),
+      };
+    });
+  }
+
   async get(auditId: string, context: ServiceContext): Promise<AssetAuditWithItems> {
     const knex = await this.getDbForContext(context);
     return {
@@ -343,6 +403,7 @@ export class AssetAuditService extends BaseService<any> {
   async list(
     options: AssetAuditListFilters,
     context: ServiceContext,
+    restriction: AssetAuditListRestriction = {},
   ): Promise<{ data: AssetAuditRecord[]; total: number }> {
     const knex = await this.getDbForContext(context);
     const page = options.page && options.page > 0 ? options.page : 1;
@@ -350,6 +411,12 @@ export class AssetAuditService extends BaseService<any> {
 
     const rowsQuery = this.applyListFilters(this.namedAuditQuery(knex, context.tenant), options, 'asset_audits.');
     const countQuery = this.applyListFilters(scoped(knex, context.tenant, 'asset_audits'), options, '');
+    // The caller's client limit goes on both queries, so the pager agrees with
+    // the rows it pages over.
+    if (restriction.narrow) {
+      restriction.narrow(rowsQuery, 'asset_audits.client_id');
+      restriction.narrow(countQuery, 'client_id');
+    }
 
     const [rows, countRow] = await Promise.all([
       rowsQuery

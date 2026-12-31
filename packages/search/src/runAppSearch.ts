@@ -9,6 +9,8 @@ import { RequestLocalAuthorizationCache, type AuthorizationRequestCache } from '
 import { registeredObjectTypes } from './index';
 import {
   resolveSearchAclPrincipal,
+  prepareSearchVisibility,
+  prepareSearchServiceRequests,
   verifyResultVisibility,
   SEARCH_TYPE_RESOURCE,
   type ClientAccess,
@@ -16,7 +18,9 @@ import {
 } from './acl';
 import {
   encodeSearchCursor,
+  decodeSearchCursor,
   runSearchPage,
+  runSearchQuery,
   type SearchIndexHit,
   type SearchQueryOptions,
 } from './query';
@@ -120,6 +124,10 @@ export const SEARCH_CLIENT_RESOURCES = [...new Set(Object.values(SEARCH_TYPE_RES
  * The SQL predicate and the per-row visibility verifier both consume this value, so the
  * restriction is enforced in both layers without an `isInternal` shortcut to audit.
  *
+ * It carries client and board limits only. Relationship rules (`own`, `assigned`, `managed`,
+ * `same_team`, ...) and contact visibility are not in it, so it is not sufficient to read ticket
+ * rows: `prepareSearchVisibility` applies the ticket read policy.
+ *
  * Unrestricted users stay on `{ mode: 'all' }`: in a tenant with no published bundle assignment the
  * cached tenant probe is the only query (no subject load, no rule load, no `clients` scan, no
  * UUID array bound into the search query).
@@ -152,18 +160,25 @@ export async function resolveClientAccess(
 
 /**
  * The search principal for `user`, with its client and board restriction resolved by
- * `resolveClientAccess`. Every reader of `app_search_index` outside `runAppSearch` (smart search,
- * the chat search tool) builds its principal here, so none of them can fall back to an
- * unrestricted principal for a narrowed user.
+ * `resolveClientAccess`, for readers of `app_search_index` outside `runAppSearch` (smart search).
+ *
+ * Client and board limits are not sufficient to read ticket rows, and the query layer returns none
+ * for this principal as is. A reader of tickets either goes through `runAppSearch`, or calls
+ * `prepareSearchVisibility`, or admits ticket IDs through the ticket read policy itself.
  */
 export async function resolveSearchPrincipal(
   knex: Knex,
   tenant: string,
   user: IUserWithRoles,
+  requestedTypes: readonly SearchObjectType[] = [],
 ): Promise<SearchAclPrincipal> {
   const requestCache = new RequestLocalAuthorizationCache();
   const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
-  return resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  const principal = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
+  if (requestedTypes.includes('service_request_submission')) {
+    await prepareSearchServiceRequests(knex, principal, user, requestCache);
+  }
+  return principal;
 }
 
 export function toSearchResultRow(
@@ -182,6 +197,9 @@ export function toSearchResultRow(
   };
 }
 
+/** The reader's translation for a title a field policy hides; asked for only when a page holds one. */
+export type HiddenTitleLabel = () => Promise<string>;
+
 /**
  * Core full-text search over `app_search_index`, shared by the in-app server
  * action (`searchAppAction`) and the public REST endpoint (`GET /api/v1/search`).
@@ -198,15 +216,41 @@ export async function runAppSearch(
   user: IUserWithRoles,
   input: SearchAppInput,
   searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
+): Promise<SearchAppResult> {
+  return runSearch(knex, tenant, user, input, { searchIndex, includeSnippets: true }, hiddenTitle);
+}
+
+/** Typeahead shares admission/counts/cursors and omits snippet work in SQL. */
+export async function runAppTypeahead(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  input: Pick<SearchAppInput, 'query' | 'types' | 'cursor'>,
+  searchIndex?: SearchQueryOptions['searchIndex'],
+  hiddenTitle?: HiddenTitleLabel,
+): Promise<SearchAppResult> {
+  return runSearch(knex, tenant, user, { ...input, limit: 5 }, { searchIndex, includeSnippets: false }, hiddenTitle);
+}
+
+async function runSearch(
+  knex: Knex,
+  tenant: string,
+  user: IUserWithRoles,
+  input: SearchAppInput,
+  projection: Pick<SearchQueryOptions, 'searchIndex' | 'includeSnippets'>,
+  hiddenTitle?: HiddenTitleLabel,
 ): Promise<SearchAppResult> {
   const limit = normalizeLimit(input.limit);
   const requestedTypes = resolveAllowedTypes(input.types);
+  const rankingAsOf = decodeSearchCursor(input.cursor)?.rankingAsOf ?? new Date().toISOString();
   const requestCache = new RequestLocalAuthorizationCache();
   const clientAccess = await resolveClientAccess(knex, tenant, user, requestCache);
   const acl = await resolveSearchAclPrincipal(knex, user, clientAccess, requestCache);
   const allowedTypes = filterTypesByPermission(requestedTypes, acl.permissions);
 
-  const { hits, countsByType: typeCounts } = await runSearchPage({
+  await prepareSearchVisibility(knex, acl, user, allowedTypes, requestCache);
+  const options: SearchQueryOptions = {
     knex,
     tenant,
     query: input.query,
@@ -214,13 +258,49 @@ export async function runAppSearch(
     limit: limit + 1,
     cursor: input.cursor,
     sort: input.sort,
-    includeSnippets: true,
+    ...projection,
     acl,
-    searchIndex,
-  });
-
-  const visibleHits = await verifyResultVisibility(knex, acl, hits);
-  const pageHits = visibleHits.slice(0, limit);
+    rankingAsOf,
+  };
+  let hits: SearchIndexHit[];
+  let typeCounts: Record<SearchObjectType, number>;
+  const fallback = allowedTypes.filter(type => acl.fallbackTypes?.includes(type));
+  if (fallback.length === 0) {
+    ({ hits, countsByType: typeCounts } = await runSearchPage(options));
+  } else {
+    // Source verifiers that cannot compile must decide the complete match set before
+    // visible slots, counts and cursor boundaries are computed. Keep the redacted
+    // searchIndex and fixed ranking timestamp on every batch.
+    const compiledTypes = allowedTypes.filter(type => !fallback.includes(type));
+    const compiled = compiledTypes.length > 0
+      ? await runSearchPage({ ...options, allowedTypes: compiledTypes })
+      : { hits: [], countsByType: {} as Record<SearchObjectType, number> };
+    const admitted: SearchIndexHit[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const batch = await runSearchQuery({ ...options, allowedTypes: fallback, limit: 100, cursor });
+      admitted.push(...await verifyResultVisibility(knex, acl, batch));
+      if (batch.length < 100) break;
+      cursor = encodeSearchCursor(batch[batch.length - 1], rankingAsOf);
+    }
+    typeCounts = { ...compiled.countsByType };
+    for (const hit of admitted) typeCounts[hit.type] = (typeCounts[hit.type] ?? 0) + 1;
+    const boundary = decodeSearchCursor(input.cursor);
+    const fallbackPage = admitted.filter(hit => !boundary || (input.sort === 'recent'
+      ? hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)
+      : hit.score < boundary.score || (hit.score === boundary.score && (hit.updatedAt.toISOString() < boundary.updatedAt || (hit.updatedAt.toISOString() === boundary.updatedAt && hit.id > boundary.objectId)))));
+    hits = [...compiled.hits, ...fallbackPage].sort((left, right) =>
+      (input.sort === 'recent' ? 0 : right.score - left.score)
+      || right.updatedAt.getTime() - left.updatedAt.getTime()
+      || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0),
+    ).slice(0, limit + 1);
+  }
+  const visibleHits = hits;
+  let pageHits = visibleHits.slice(0, limit);
+  if (hiddenTitle && pageHits.some(hit => hit.titleHidden)) {
+    const title = await hiddenTitle();
+    pageHits = pageHits.map(hit => hit.titleHidden ? { ...hit, title } : hit);
+  }
   const groups = emptyGroups();
   for (const [type, count] of Object.entries(typeCounts) as Array<[SearchObjectType, number]>) {
     groups[type] = count;
@@ -232,7 +312,7 @@ export async function runAppSearch(
     results: pageHits.map(toSearchResultRow),
     groups,
     totalCount,
-    nextCursor: visibleHits.length > limit && lastHit ? encodeSearchCursor(lastHit) : undefined,
+    nextCursor: visibleHits.length > limit && lastHit ? encodeSearchCursor(lastHit, rankingAsOf) : undefined,
   };
 
   return searchAppResultSchema.parse(result) as SearchAppResult;

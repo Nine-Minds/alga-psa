@@ -35,6 +35,7 @@ import {
   shouldApplyBoardDefaultView,
   type BoardArrivalTrigger,
   TICKETS_LAST_ACTIVE_BOARD_SETTING,
+  boardScopeWasCleared,
 } from '../lib/boardTabs';
 import { shouldWriteTicketListUrl, TICKET_LIST_PATHNAME } from '../lib/ticketListUrlSync';
 import { foldLegacyClientId, normalizeAssignedToIds } from '../lib/ticketFilterUtils';
@@ -54,7 +55,6 @@ import {
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 import { LIST_VIEW_URL_PARAM, type TicketListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   createTicketListViewAdapter,
   ticketListViewPresentation,
@@ -62,6 +62,7 @@ import {
 } from '../lib/ticketListViewAdapter';
 import type { BoardIdentity, BoardListStats } from '../actions/board-actions/boardActions';
 import type { WhereLocationOption } from './WhereLocationFilter';
+import type { WhereContactGroupOption } from '../lib/ticketWhereFilters';
 import type { TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import type { TagPermissions } from '@alga-psa/tags/context';
 
@@ -75,6 +76,12 @@ const ALLOWED_RESPONSE_STATES = new Set(['all', 'awaiting_client', 'awaiting_int
 const ALLOWED_SLA_STATUS_FILTERS = new Set(['all', 'has_sla', 'no_sla', 'on_track', 'breached', 'paused']);
 const ALLOWED_BOARD_FILTER_STATES = new Set(['active', 'inactive', 'all']);
 const ALLOWED_BUNDLE_VIEWS = new Set(['bundled', 'individual']);
+
+/** Selected boards, honouring the legacy single `boardId` field when no array is set. */
+function boardScopeOf(filters: Partial<ITicketListFilters>): string[] {
+  if (filters.boardIds && filters.boardIds.length > 0) return filters.boardIds;
+  return filters.boardId ? [filters.boardId] : [];
+}
 
 function isReturnedActionError(value: unknown): value is { actionError: string } | { permissionError: string } {
   return isActionMessageError(value) || isActionPermissionError(value);
@@ -241,6 +248,8 @@ interface TicketingDashboardContainerProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded those locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** Loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   initialCanManageViewDefaults?: boolean;
@@ -272,6 +281,7 @@ export default function TicketingDashboardContainer({
   initialLastActiveBoardPreference,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -397,7 +407,10 @@ export default function TicketingDashboardContainer({
       // "unset", so returning to All is remembered like any other tab.
       defaultValue: '',
       localStorageKey: TICKETS_LAST_ACTIVE_BOARD_SETTING,
-      debounceMs: 500,
+      // Written on discrete clicks, so there is nothing to coalesce. The hook's
+      // unmount cleanup cancels a pending debounce timer, so a 500ms delay would
+      // drop the write when the user clears the board and leaves immediately.
+      debounceMs: 0,
       userId: currentUser?.user_id,
       ...(initialLastActiveBoardPreference !== undefined
         ? { initialValue: initialLastActiveBoardPreference ?? '' }
@@ -770,7 +783,7 @@ export default function TicketingDashboardContainer({
 
   /**
    * The list's neutral starting state — what a tab looks like before any stored
-   * view is layered on. Shared by arrival and by the dirty-dot comparison, so
+   * view is layered on. Shared by arrival and by the changed-dot comparison, so
    * "nothing has been changed" means the same thing to both. If they defined it
    * separately, a pristine board would read as permanently dirty.
    */
@@ -1011,6 +1024,9 @@ export default function TicketingDashboardContainer({
     await fetchTickets(activeFilters, 1, newPageSize);
   }, [fetchTickets, activeFilters, updateURLWithFilters, setStoredPageSize]);
 
+  // Id of the named saved view on screen, or null for Default view.
+  const activeNamedViewIdRef = useRef<string | null>(initialAppliedListView?.view_id ?? null);
+
   const handleFilterChange = useCallback((
     update: Partial<ITicketListFilters>,
     options?: TicketFilterChangeOptions,
@@ -1065,6 +1081,9 @@ export default function TicketingDashboardContainer({
       }
     }
 
+    // Captured before the ref is overwritten below.
+    const previousBoardScope = boardScopeOf(activeFiltersRef.current);
+
     setActiveFilters(mergedFilters);
     // Update ref immediately so rapid back-to-back calls merge with fresh state
     activeFiltersRef.current = mergedFilters;
@@ -1075,6 +1094,22 @@ export default function TicketingDashboardContainer({
     // truthiness: null is the "All tickets" tab, not an absent value.
     if (options && 'activeBoardTab' in options) {
       setStoredActiveBoard(options.activeBoardTab ?? '');
+    } else if (
+      ('boardIds' in update || 'boardId' in update) &&
+      boardScopeWasCleared(previousBoardScope, boardScopeOf(mergedFilters)) &&
+      !activeNamedViewIdRef.current
+    ) {
+      // Removing the board chip, Reset, or widening to several boards on the
+      // Default view leaves the remembered board behind, and the server page
+      // would put it straight back on the next visit. These edits are not tab
+      // arrivals (no `activeBoardTab`), so they must not run arrival presentation;
+      // forgetting the board is all that is needed. A named view owns its own
+      // board scope (the server skips the preference when one applies), so its
+      // edits leave the preference alone. The active view is tracked in a ref
+      // seeded from the server-applied view (including a personal default) and
+      // updated on every apply — not read from the address bar, which the
+      // arrival logic treats as the app's own echo.
+      setStoredActiveBoard('');
     }
 
     // Debounce the fetch: cancel any pending debounced fetch and schedule a new one.
@@ -1128,37 +1163,11 @@ export default function TicketingDashboardContainer({
     activeFilters.boardIds?.length === 1 ? activeFilters.boardIds[0] : activeFilters.boardId ?? null
   ), [activeFilters.boardIds, activeFilters.boardId]);
 
-  /**
-   * The baseline the live view is compared against for the dirty dot.
-   *
-   * Deliberately the *resolved* view, not the raw stored document. The dot means
-   * "this differs from what arriving here would give you" — so on a board with
-   * no stored view of its own it must compare against the tenant/catalog result
-   * that a fresh arrival actually produces. Comparing against the raw document
-   * would leave the dot lit permanently on every unconfigured board, which makes
-   * it a decoration rather than a signal.
-   */
-  const savedViewForActiveTab = useMemo<TicketViewSettings>(() => {
-    const resolved = resolveViewForBoard(activeBoardIdForView);
-    return {
-      columnVisibility: resolved.columnVisibility,
-      columnOrder: resolved.columnOrder,
-      tagsInlineUnderTitle: resolved.tagsInlineUnderTitle,
-      densityLevel: resolved.densityLevel,
-      // Stored filters replace the neutral baseline wholesale, exactly as arrival
-      // applies them — so a board that stores no filters compares against the
-      // neutral state the list is actually showing, not against {}.
-      filters: Object.keys(resolved.filters).length > 0
-        ? { ...neutralListFilters(), ...resolved.filters }
-        : neutralListFilters(),
-    };
-  }, [activeBoardIdForView, resolveViewForBoard, neutralListFilters]);
-
   /** Whether this tab has a stored document of its own, i.e. Reset has work to do. */
   const hasStoredDefaultForActiveTab = boardViewFor(activeBoardIdForView) !== null;
 
   const handleSavedViewChanged = useCallback((boardId: string | null, saved: TicketViewSettings | null) => {
-    // Record what was just written so the dirty dot clears immediately and a tab
+    // Record what was just written so the changed dot clears immediately and a tab
     // away-and-back reproduces the saved view now, rather than only once the
     // session-cached board options expire and refetch.
     setJustSavedViews(current => ({ ...current, [boardId ?? TENANT_VIEW_KEY]: saved }));
@@ -1213,7 +1222,9 @@ export default function TicketingDashboardContainer({
         : live.filters.boardId ?? null;
       const resolved = resolveViewForBoard(boardId);
       const filters = buildBoardArrivalFilters({
-        baseline: neutralListFilters(),
+        // Arriving at a board keeps "Bundled" as it is; the default view does not, or
+        // switching it would never read as a change.
+        baseline: { ...neutralListFilters(), bundleView: 'bundled' },
         boardSelection,
         viewFilters: validateCapturedFilters(resolved.filters, knownFilterIds, [TICKET_STATUS_FILTER_OPEN, 'all']),
       });
@@ -1254,6 +1265,7 @@ export default function TicketingDashboardContainer({
     // into the address bar together. The hook's own `?view=` write is disabled
     // (ownsUrl below) so there is never a second, competing history write for
     // the server action to race.
+    activeNamedViewIdRef.current = meta.viewId;
     updateURLWithFilters(next.filters, 1, next.pageSize, 'replace', meta.viewId);
     void fetchTicketsRef.current(next.filters, 1, next.pageSize, {
       sortBy: nextSortBy,
@@ -1333,15 +1345,15 @@ export default function TicketingDashboardContainer({
         useAlgaDeskQuickAddForm={useAlgaDeskQuickAddForm}
         viewPresentation={viewPresentation}
         onViewPresentationChange={handleViewPresentationChange}
-        savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        listViewPicker={<ListViewPicker id="tickets-view-picker" controller={listViews} />}
+        listViews={listViews}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}
         initialFilterLocations={initialFilterLocations}
         initialFilterLocationsClientId={initialFilterLocationsClientId}
+        initialFilterContactGroups={initialFilterContactGroups}
         initialBoardStats={initialBoardStats}
         initialBoardIdentities={initialBoardIdentities}
         initialCanManageViewDefaults={initialCanManageViewDefaults}

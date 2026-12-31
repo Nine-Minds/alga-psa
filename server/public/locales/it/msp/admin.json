@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Salva impostazioni",
-      "saving": "Salvataggio in corso...",
       "reset": "Reimposta",
       "refresh": "Aggiorna",
       "close": "Chiudi",
@@ -129,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Porta",
-        "placeholder": "587"
+        "label": "Porta"
       },
       "username": {
         "label": "Nome utente",
@@ -170,7 +167,8 @@
         "label": "Cassetta postale di invio",
         "placeholder": "Seleziona una cassetta postale Microsoft 365 connessa",
         "none": "Aggiungi e autorizza prima un provider Microsoft 365 nella scheda Email in arrivo.",
-        "help": "I messaggi vengono inviati come questa cassetta postale tramite Microsoft Graph e salvati in Posta inviata. Riconnetti le cassette postali esistenti per concedere Mail.Send."
+        "help": "I messaggi vengono inviati come questa cassetta postale tramite Microsoft Graph e salvati in Posta inviata. Riconnetti le cassette postali esistenti per concedere Mail.Send.",
+        "loadFailed": "Impossibile caricare le cassette postali Microsoft 365"
       }
     },
     "domains": {
@@ -273,6 +271,11 @@
         "saveFailed": "Impossibile aggiungere il mittente. Controlla l’indirizzo e riprova.",
         "duplicateRoute": "Questa regola mittente esiste già.",
         "saveRoutingFailed": "Impossibile salvare la regola mittente. Riprova."
+      },
+      "status": {
+        "unverified": "Non verificato",
+        "verified": "Verificato",
+        "failed": "Non riuscito"
       }
     }
   },
@@ -317,7 +320,7 @@
       "description": "Configura i valori predefiniti per i ticket creati dall'elaborazione delle email"
     },
     "actions": {
-      "addDefaults": "Aggiungi valori predefiniti"
+      "addDefaults": "Nuovi valori predefiniti"
     },
     "form": {
       "editTitle": "Modifica valori predefiniti ticket",
@@ -350,6 +353,7 @@
     },
     "help": {
       "title": "Come funziona",
+      "description": "Quando questi valori predefiniti si applicano a un ticket.",
       "items": {
         "providerReference": "• Ogni provider email può fare riferimento a una configurazione di valori predefiniti ticket",
         "requiredValues": "• Quando un'email crea un ticket, questi valori predefiniti forniscono i campi obbligatori",
@@ -379,7 +383,8 @@
       "clientPortfolio": "record per il portfolio cliente del principal",
       "selectedClients": "record negli ambiti cliente selezionati",
       "sameTeam": "record di proprietà dello stesso team",
-      "selectedBoards": "record nelle bacheche selezionate"
+      "selectedBoards": "record nelle bacheche selezionate",
+      "sameVisibilityGroup": "record dei contatti che condividono un gruppo di contatti con chi consulta"
     },
     "constraintSummaries": {
       "notSelfApprover": "blocca l'auto-approvazione",
@@ -398,7 +403,6 @@
       "description": "La gestione avanzata dei pacchetti di autorizzazione è disponibile nel piano Pro. Esegui l'upgrade per gestire pacchetti di restrizione riutilizzabili."
     },
     "hero": {
-      "badge": "Workspace Pro",
       "title": "Pacchetti di autorizzazione",
       "subtitle": "Gestisci la restrizione degli accessi Pro con revisioni in bozza, assegnazioni con ambito e simulazione sicura da un unico centro di controllo.",
       "newBundle": "Nuovo pacchetto",
@@ -424,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Libreria",
       "title": "Libreria dei pacchetti di autorizzazione",
       "description": "Sfoglia lo stato dei pacchetti, gestisci le modifiche del ciclo di vita e apri uno workspace dedicato per un pacchetto alla volta.",
       "searchPlaceholder": "Cerca pacchetti per nome o descrizione",
@@ -467,7 +470,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Torna alla libreria",
       "updatedWithAssignments": "Aggiornato {{date}} · {{count}} assegnazione/i attiva/e",
       "eyebrow": "Workspace del pacchetto",
       "fallbackBundleName": "Pacchetto selezionato",
@@ -562,8 +564,7 @@
       "groupEmpty": "Nessuna assegnazione {{target}}.",
       "statusActions": {
         "disable": "Disabilita",
-        "enable": "Abilita",
-        "saving": "Salvataggio..."
+        "enable": "Abilita"
       },
       "statusLabels": {
         "active": "attiva",
@@ -617,7 +618,7 @@
       "descriptionPlaceholder": "Pacchetto di restrizione riutilizzabile per un team, gruppo di clienti o workflow specifico."
     },
     "clone": {
-      "copySuffix": "{{name}} Copia"
+      "copySuffix": "{{name}} copia"
     },
     "errors": {
       "loadBundles": "Impossibile caricare i pacchetti.",
@@ -645,6 +646,7 @@
         "unsupportedAction": "Il simulatore supporta i controlli Leggi, Crea, Aggiorna, Elimina e Approva. Scegli una di queste azioni e riprova.",
         "unsupportedResource": "Questo tipo di record non è ancora disponibile nel simulatore. Scegli un tipo di record supportato e riprova.",
         "clientTicketNotSupported": "I controlli dei ticket per gli utenti client non sono ancora disponibili nel simulatore perché la visibilità della bacheca dei ticket non è inclusa. Prova con un utente interno o verifica l'accesso ai ticket client nell'app.",
+        "serviceRequestNotSupported": "I controlli delle richieste di servizio non sono ancora disponibili nel simulatore perché i gruppi di contatti e le linee gerarchiche non sono inclusi. Verifica l'accesso nel portale clienti.",
         "syntheticRecordRequired": "Questo tipo di record non ha record memorizzati da scegliere. Usa uno scenario di record sintetico e riprova."
       },
       "saveBaseline": "Impossibile modificare lo stato chiuso del bundle."
@@ -660,7 +662,8 @@
       "client": "Clienti",
       "contact": "Contatti",
       "interaction": "Interazioni",
-      "schedule_entry": "Voci di pianificazione"
+      "schedule_entry": "Voci di pianificazione",
+      "service_request_submission": "Richieste di servizio"
     },
     "actions": {
       "read": "Leggi",
@@ -677,7 +680,6 @@
       "empty": "Nessun cliente. A un utente con portafoglio vuoto viene negato tutto ciò che una regola di portafoglio clienti copre.",
       "removeClient": "Rimuovi {{client}}",
       "save": "Salva portafoglio",
-      "saving": "Salvataggio...",
       "saved": "Portafoglio clienti salvato.",
       "errors": {
         "load": "Impossibile caricare il portafoglio clienti.",
@@ -688,7 +690,7 @@
   },
   "emailLogs": {
     "page": {
-      "title": "Log Email",
+      "title": "Log email",
       "description": "Esamini l'attività delle email in uscita e risolva i problemi di consegna delle notifiche."
     },
     "metrics": {
@@ -700,10 +702,8 @@
       "startDate": "Data di inizio",
       "endDate": "Data di fine",
       "status": "Stato",
-      "recipient": "Destinatario",
-      "recipientPlaceholder": "Cerca email…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket #…",
+      "recipientPlaceholder": "Cerca per destinatario…",
+      "ticket": "Numero ticket",
       "statusOptions": {
         "all": "Tutti",
         "sent": "Inviata",
@@ -723,7 +723,7 @@
     "refresh": "Aggiorna",
     "close": "Chiudi",
     "detail": {
-      "title": "Dettagli Log Email",
+      "title": "Dettagli log email",
       "noSubject": "Nessun oggetto",
       "sentAt": "Inviata il",
       "status": "Stato",
@@ -859,7 +859,8 @@
           "pass": "Superato",
           "warn": "Avviso",
           "fail": "Non riuscito",
-          "skip": "Ignorato"
+          "skip": "Ignorato",
+          "info": "Informazioni"
         },
         "steps": {
           "edition_tier_rbac": "Edizione, livello e disponibilità dell’accesso",
@@ -937,8 +938,9 @@
             "other": "Altro"
           },
           "details": {
-            "completed": "Completato",
-            "latestSyncFailure": "Ultimo errore di sincronizzazione"
+            "latestSyncFailure": "Ultimo errore di sincronizzazione",
+            "completeYes": "Completato: sì",
+            "completeNo": "Completato: no"
           },
           "columns": {
             "client": "Cliente",
@@ -949,7 +951,8 @@
             "details": "Dettagli"
           },
           "complete": "Completato",
-          "partial": "Parziale"
+          "partial": "Parziale",
+          "partialRun": "(parziale)"
         },
         "remedies": {
           "connectEntra": "Connetti Microsoft Entra da Impostazioni > Integrazioni > Entra.",
@@ -1003,6 +1006,11 @@
           "schedulePaused": "La sincronizzazione automatica è abilitata, ma la pianificazione Temporal è in pausa; non verranno avviate esecuzioni.",
           "temporalWorkerUnknown": "Temporal è raggiungibile, ma non sono disponibili dati sui processi che interrogano la coda; la loro disponibilità non è stata confermata.",
           "managedTenantConsentMissing": "Microsoft ha accettato l’accesso, ma ha rifiutato l’elenco dei tenant gestiti. Un amministratore globale deve concedere il consenso per le autorizzazioni richieste."
+        },
+        "connectionStatuses": {
+          "connected": "Connesso",
+          "disconnected": "Disconnesso",
+          "validation_failed": "Convalida non riuscita"
         }
       }
     }

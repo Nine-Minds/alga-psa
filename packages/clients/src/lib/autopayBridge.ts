@@ -11,12 +11,16 @@
  * responsible for authenticating the user and checking permissions first.
  */
 
+import type { AutopayOverviewResult } from '@alga-psa/types';
+import { isMissingEnterprisePaymentsModule } from '@alga-psa/shared/billingClients/billingProfilePayments';
+
 function isEnterpriseBuild(): boolean {
   return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 }
 
-// LEVERAGE: pattern ee-payments-loader — same dynamic @enterprise/lib/payments loader as
-// packages/billing/src/services/autopayBridge.ts; duplicated here to avoid a clients -> billing edge.
+// LEVERAGE: pattern ee-payments-loader — billing consolidated its loaders into
+// packages/billing/src/services/enterprisePaymentsBridge.ts; this copy stays because
+// clients must not depend on billing (package cycle).
 async function loadEnterpriseAutopay(): Promise<{ AutopayService?: any; SavedPaymentMethodService?: any } | null> {
   if (!isEnterpriseBuild()) return null;
   const mod = await import('@enterprise/lib/payments');
@@ -32,10 +36,14 @@ export async function startSavedPaymentMethodSetup(tenantId: string, clientId: s
   return (await ee.SavedPaymentMethodService.create(tenantId)).startSetup(clientId, billingProfileId, returnTo, publicConfirmation);
 }
 
-export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<Record<string, unknown> | null> {
-  const ee = await loadEnterpriseAutopay();
-  if (!ee?.AutopayService) return null;
-  return (await ee.AutopayService.create(tenantId)).getProfileOverview(billingProfileId);
+export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
+  const ee = await loadEnterpriseAutopay().catch((error: unknown) => {
+    if (isMissingEnterprisePaymentsModule(error)) return null;
+    throw error;
+  });
+  if (!ee?.AutopayService) return { enabled: false, status: 'unavailable' };
+  const service: { getProfileOverview(id: string): Promise<AutopayOverviewResult | null> } = await ee.AutopayService.create(tenantId);
+  return service.getProfileOverview(billingProfileId);
 }
 
 export async function enrollBillingProfileAutopay(tenantId: string, billingProfileId: string, paymentMethodId: string, authorization: Record<string, unknown>): Promise<boolean> {

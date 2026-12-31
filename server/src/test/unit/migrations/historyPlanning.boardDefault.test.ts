@@ -28,3 +28,34 @@ it('preflight resolves the actual board default, including its ordered fallback'
   await fixture.db('statuses').where({ tenant: 'tenant-a', board_id: 'board-a' }).update({ is_default: false });
   expect(await check()).toEqual([]);
 });
+
+it('pages carried dates and bounds parent lookups and warning samples across tenants', async () => {
+  const tenant = 'tenant-a';
+  await fixture.db('migration_staged_records').where({ tenant }).delete();
+  const insert = fixture.sqlite.prepare('INSERT INTO migration_staged_records VALUES (?, ?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 1201; i++) {
+    const id = `ticket-${String(i).padStart(4, '0')}`;
+    const commentId = `comment-${String(i).padStart(4, '0')}`;
+    for (const scope of [tenant, 'tenant-b']) {
+      insert.run(scope, 'job', 'tickets', id, 'ns', id, JSON.stringify({ created_at: '2099-01-01T00:00:00Z' }));
+      insert.run(scope, 'job', 'ticket_comments', commentId, 'ns', commentId, JSON.stringify({ created_at: '2024-01-01T00:00:00Z', ticket_package_record_id: id }));
+    }
+  }
+  // A resumed ticket uses its native opening date, not its invalid source date.
+  await fixture.db('migration_identity_mappings').insert({ tenant, namespace: 'ns', entity_type: 'tickets', source_record_id: 'ticket-0000', target_entity_id: 'existing' });
+  await fixture.db('tickets').insert({ tenant, ticket_id: 'existing', entered_at: '2023-01-01T00:00:00Z' });
+  const queries: any[] = [];
+  fixture.db.on('query', query => queries.push(query));
+  const planner = new MigrationPlanner(fixture.db, tenant);
+  const issues = await (planner as any).checkCarriedDates('job', { tickets: 1201, ticket_comments: 1201 }, {});
+  expect(issues).toMatchObject([
+    { code: 'TICKET_SOURCE_DATES_UNUSABLE', recordCount: 1200, sampleRecordIds: Array.from({ length: 20 }, (_, i) => `ticket-${String(i + 1).padStart(4, '0')}`) },
+    { code: 'COMMENT_SOURCE_DATE_UNUSABLE', recordCount: 1200, sampleRecordIds: Array.from({ length: 20 }, (_, i) => `comment-${String(i + 1).padStart(4, '0')}`) },
+  ]);
+  const payloadQueries = queries.filter(query => query.sql.startsWith('select') && query.sql.includes('migration_staged_records'));
+  expect(payloadQueries.length).toBeGreaterThan(6);
+  for (const query of payloadQueries) {
+    expect(query.sql).toContain('limit');
+    expect(query.bindings.at(-1)).toBe(500);
+  }
+});

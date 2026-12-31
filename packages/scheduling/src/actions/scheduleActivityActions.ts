@@ -18,7 +18,7 @@ import {
  * `@alga-psa/shared`). It is the schedule-domain equivalent of the cross-feature
  * `getConsolidatedTicketData` / `getTaskWithDetails` seams the dashboard already uses.
  *
- * Viewer-aware masked semantics (shared with `getScheduleEntries` via `readScheduleEntriesForViewer`):
+ * Viewer-aware masked semantics (the same masking `getScheduleEntries` applies):
  * - The authenticated caller (`user`) is always the visibility and read-scope principal;
  *   `targetUserId` is only an assignment filter (self is allowed; viewing another user
  *   requires `user_schedule:update` OR `user_schedule:read_all`).
@@ -30,8 +30,8 @@ import {
  *   empty notes, null work item). For recurring series, the decision is made on the stored
  *   master row and applied to every expanded virtual occurrence.
  *
- * Date-windowed by [start, end]; dateless ad-hoc items are surfaced through the matching
- * viewer-aware ad-hoc reader (`getAdHocActivityEntriesForUser`).
+ * Date-windowed by [start, end]; the activity feed reads dateless ad-hoc items itself and projects
+ * them through `projectActivityEntriesForViewer`.
  */
 export const getScheduleActivityEntries = withAuth(async (
   user,

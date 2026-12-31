@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // The gate's committed requirement selects the artifact directory, filenames,
 // format and producer checkout root. Job outcomes come from CI, not the report.
-export function readCandidateExecutionBundle({ id, format, directory, sourceRoot, outcome, files = {} }) {
+export function readCandidateExecutionBundle({ id, format, directory, sourceRoot, outcome, selection, files = {} }) {
   if (typeof sourceRoot !== 'string' || !path.isAbsolute(sourceRoot)) throw new Error(`Missing producer checkout root: ${id}`);
   const read = (key, fallback, json = true) => {
     const value = readFileSync(path.resolve(directory, files[key] ?? fallback), 'utf8');
@@ -11,7 +11,11 @@ export function readCandidateExecutionBundle({ id, format, directory, sourceRoot
   };
   const evidence = read('evidence', 'evidence.json');
   if (evidence.schemaVersion !== 1) throw new Error(`Unsupported execution evidence: ${id}`);
-  if (evidence.selection?.mode !== 'full') throw new Error(`Required execution must declare full selection: ${id}`);
+  if (selection) {
+    if (evidence.selection?.mode !== selection.mode || evidence.selection.digest !== selection.digest) {
+      throw new Error('Execution does not match the required plan: ' + id);
+    }
+  } else if (evidence.selection?.mode !== 'full') throw new Error(`Required execution must declare full selection: ${id}`);
   const bundle = { id, sourceRoot, outcome, source: evidence.source, producerStatus: evidence.status,
     filters: evidence.selection?.filters };
   if (format === 'node-events') {

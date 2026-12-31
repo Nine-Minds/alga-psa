@@ -6,17 +6,23 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { dateFromString, dateTimeFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { selectFilter } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -131,9 +137,9 @@ const EventCardSkeleton: React.FC<{ viewMode: ViewMode }> = ({ viewMode }) => {
             <Skeleton className="h-3 w-2/3" />
           </div>
           <div className="flex items-center gap-2">
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-24 rounded-md" />
-            <Skeleton className="h-8 w-10 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-24 rounded-md" />
+            <Skeleton className="h-control w-10 rounded-md" />
           </div>
         </div>
       </Card>
@@ -369,11 +375,11 @@ const resolveConcreteFieldSchema = (schema: JsonSchema, root: JsonSchema): JsonS
 
 const SIMULATION_PICKER_FALLBACKS: Record<string, { resource: string; fixedValueHint?: string }> = {
   ticketid: { resource: 'ticket', fixedValueHint: 'Search tickets by number or title' },
-  actorcontactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  contactid: { resource: 'contact', fixedValueHint: 'Select Contact' },
-  createdbyuserid: { resource: 'user', fixedValueHint: 'Select User' },
-  actoruserid: { resource: 'user', fixedValueHint: 'Select User' },
-  clientid: { resource: 'client', fixedValueHint: 'Select Client' },
+  actorcontactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  contactid: { resource: 'contact', fixedValueHint: 'Select contact' },
+  createdbyuserid: { resource: 'user', fixedValueHint: 'Select user' },
+  actoruserid: { resource: 'user', fixedValueHint: 'Select user' },
+  clientid: { resource: 'client', fixedValueHint: 'Select client' },
 };
 
 const resolveSimulationPickerField = (
@@ -663,7 +669,7 @@ const SchemaForm: React.FC<{
               </Button>
             </div>
           ))}
-          <Button
+          <CreateButton
             id={`simulate-form-array-add-${fieldPath || 'root'}`}
             variant="outline"
             size="sm"
@@ -671,9 +677,8 @@ const SchemaForm: React.FC<{
               const next = [...items, buildDefaultValueFromSchema(resolved.items ?? {}, rootSchema)];
               onChange(setDeepValue(value, path, next) as Record<string, unknown>);
             }}
-          >
-            {t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
-          </Button>
+            label={t('automation.eventsCatalog.simulateDialog.form.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
       );
     }
@@ -779,16 +784,20 @@ const SchemaForm: React.FC<{
     return (
       <div className="rounded border border-gray-200 bg-white p-3 space-y-1">
         {commonHeader}
-        <Input
-          id={`simulate-form-${fieldPath}`}
-          type={isNumeric ? 'number' : 'text'}
-          value={currentValue == null ? '' : String(currentValue)}
-          onChange={(e) => {
-            const raw = e.target.value;
-            const parsed = raw === '' ? null : (isNumeric ? Number(raw) : raw);
-            onChange(setDeepValue(value, path, parsed) as Record<string, unknown>);
-          }}
-        />
+        {isNumeric ? (
+          <NumericInput
+            id={`simulate-form-${fieldPath}`}
+            maxDecimals={type === 'integer' ? 0 : 20}
+            value={currentValue == null ? undefined : Number(currentValue)}
+            onChange={(next) => onChange(setDeepValue(value, path, next ?? null) as Record<string, unknown>)}
+          />
+        ) : (
+          <Input
+            id={`simulate-form-${fieldPath}`}
+            value={currentValue == null ? '' : String(currentValue)}
+            onChange={(e) => onChange(setDeepValue(value, path, e.target.value === '' ? null : e.target.value) as Record<string, unknown>)}
+          />
+        )}
         {resolved.description && <div className="text-[11px] text-gray-500">{resolved.description}</div>}
         {fieldErrors.map((err) => (
           <div key={`${fieldPath}-${err.message}`} className="text-xs text-destructive">{err.message}</div>
@@ -970,11 +979,6 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
   const searchParams = useSearchParams();
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<string>('');
-  const [status, setStatus] = useState<'all' | 'active' | 'beta' | 'draft' | 'deprecated'>('all');
-  const [source, setSource] = useState<'all' | 'system' | 'tenant'>('all');
-  const [sort, setSort] = useState<SortMode>('category_name');
   const [categories, setCategories] = useState<string[]>([]);
   const [schemaRefs, setSchemaRefs] = useState<string[]>([]);
   const [permissions, setPermissions] = useState<{ canRead: boolean; canManage: boolean; canPublish: boolean; canAdmin: boolean }>({
@@ -983,11 +987,6 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
     canPublish: false,
     canAdmin: false
   });
-
-  const [events, setEvents] = useState<WorkflowEventCatalogEntryV2[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
 
   const [selectedEvent, setSelectedEvent] = useState<WorkflowEventCatalogEntryV2 | null>(null);
   const [selectedSchemaPreview, setSelectedSchemaPreview] = useState<any | null>(null);
@@ -1003,7 +1002,66 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
   const [attachState, setAttachState] = useState<AttachState>({ creating: false });
   const [defineState, setDefineState] = useState<DefineEventState>({ open: false });
 
-  const perPage = viewMode === 'grid' ? 24 : 50;
+  // The sections of the control panel share one address, so the prefix says whose filters these are.
+  const list = useListController({
+    id: 'workflow-event-catalog',
+    search: {
+      placeholder: t('automation.eventsCatalog.filters.searchPlaceholder', { defaultValue: 'Search events (e.g., ticket.create, email.receive)...' }),
+    },
+    filters: [
+      selectFilter({
+        key: 'category',
+        name: t('automation.eventsCatalog.filters.category', { defaultValue: 'Category' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All categories' }) },
+          ...categories.map((category) => ({ value: category, label: category })),
+        ],
+        optionsLoadLater: true,
+      }),
+      selectFilter({
+        key: 'status',
+        name: t('automation.eventsCatalog.filters.status', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('automation.eventsCatalog.filters.statusOptions.all', { defaultValue: 'All statuses' }) },
+          { value: 'active', label: t('automation.eventsCatalog.filters.statusOptions.active', { defaultValue: 'Active' }) },
+          { value: 'beta', label: t('automation.eventsCatalog.filters.statusOptions.beta', { defaultValue: 'Beta' }) },
+          { value: 'draft', label: t('automation.eventsCatalog.filters.statusOptions.draft', { defaultValue: 'Draft' }) },
+          { value: 'deprecated', label: t('automation.eventsCatalog.filters.statusOptions.deprecated', { defaultValue: 'Deprecated' }) },
+        ],
+      }),
+      selectFilter({
+        key: 'source',
+        name: t('automation.eventsCatalog.filters.source', { defaultValue: 'Source' }),
+        all: 'all',
+        options: [
+          { value: 'all', label: t('automation.eventsCatalog.filters.sourceOptions.all', { defaultValue: 'All sources' }) },
+          { value: 'system', label: t('automation.eventsCatalog.filters.sourceOptions.system', { defaultValue: 'System' }) },
+          { value: 'tenant', label: t('automation.eventsCatalog.filters.sourceOptions.tenant', { defaultValue: 'Tenant' }) },
+        ],
+      }),
+    ],
+    defaultSort: { by: 'category_name', direction: 'asc' },
+    // The view decides how many events stand on a page.
+    pageSize: viewMode === 'grid' ? 24 : 50,
+    onPageSizeChange: () => undefined,
+    fetch: async ({ search, values: { category, status, source }, sort, page: asked, pageSize: limit }) => {
+      const result = await listEventCatalogWithMetricsAction({
+        search: search.trim() || undefined,
+        category: category === 'all' ? undefined : category,
+        status,
+        source,
+        sort: sort?.by as SortMode | undefined,
+        limit,
+        offset: (asked - 1) * limit,
+      });
+      return { rows: result.events as WorkflowEventCatalogEntryV2[], total: result.total };
+    },
+    address: { prefix: 'catalog.' },
+  });
+  const { rows: events, total, loading: isLoading, refresh, setPage } = list;
+  const { page, pageSize: perPage } = list.query;
 
   const selectedEventTypeFromQuery = searchParams.get('eventType');
   const didApplyDeepLink = useRef(false);
@@ -1020,31 +1078,6 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       window.localStorage.setItem(VIEW_MODE_KEY, viewMode);
     } catch {}
   }, [viewMode]);
-
-  const refresh = async (opts?: { preservePage?: boolean }) => {
-    const preserve = opts?.preservePage ?? false;
-    const nextPage = preserve ? page : 1;
-    if (!preserve) setPage(1);
-    setIsLoading(true);
-    try {
-      const offset = (nextPage - 1) * perPage;
-      const res = await listEventCatalogWithMetricsAction({
-        search: search.trim() || undefined,
-        category: category || undefined,
-        status,
-        source,
-        sort,
-        limit: perPage,
-        offset
-      });
-      setEvents((res as any).events ?? []);
-      setTotal((res as any).total ?? 0);
-    } catch (e) {
-      handleError(e, t('automation.eventsCatalog.toasts.loadEventsFailed', { defaultValue: 'Failed to load events' }));
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   useEffect(() => {
     listEventCatalogCategoriesV2Action()
@@ -1063,11 +1096,6 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
       .then((res) => setPermissions(res as any))
       .catch(() => setPermissions({ canRead: false, canManage: false, canPublish: false, canAdmin: false }));
   }, []);
-
-  useEffect(() => {
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, perPage, source, status, sort]);
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const pageStart = (page - 1) * perPage + 1;
@@ -1158,7 +1186,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
         return;
       }
       toast.success(t('automation.eventsCatalog.toasts.detached', { defaultValue: 'Detached' }));
-      await refresh({ preservePage: true });
+      refresh();
       if (selectedEvent) {
         await handleSelectEvent(selectedEvent);
       }
@@ -1167,26 +1195,11 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
     }
   };
 
-  const clearFilters = () => {
-    setSearch('');
-    setCategory('');
-    setStatus('all');
-    setSource('all');
-    setSort('category_name');
-    setPage(1);
-    refresh();
-  };
-
-  const onApplySearch = () => {
-    setPage(1);
-    refresh();
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow Event Catalog' })}</div>
+          <div className="text-2xl font-semibold text-gray-900">{t('automation.eventsCatalog.header.title', { defaultValue: 'Workflow event catalog' })}</div>
           <div className="text-sm text-gray-500">{t('automation.eventsCatalog.header.subtitle', { defaultValue: 'Explore, manage, and design workflows for system events and triggers.' })}</div>
         </div>
         <div className="flex items-center gap-2">
@@ -1198,105 +1211,50 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
             <Plus className="h-4 w-4 mr-2" />
-            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define Custom Event' })}
+            {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
       </div>
 
       <Card className="p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex-1 min-w-[240px]">
-            <Input
-              id="workflow-event-catalog-search"
-              placeholder={t('automation.eventsCatalog.filters.searchPlaceholder', { defaultValue: 'Search events (e.g., ticket.create, email.receive)...' })}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onApplySearch();
-              }}
-            />
-          </div>
-
-          <SearchableSelect
-            id="workflow-event-catalog-category"
-            value={category}
-            onChange={(v) => setCategory(v)}
-            placeholder={t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' })}
-            dropdownMode="overlay"
-            options={[
-              { value: '', label: t('automation.eventsCatalog.filters.allCategories', { defaultValue: 'All Categories' }) },
-              ...categories.map((c) => ({ value: c, label: c }))
-            ]}
-          />
-
-          <SearchableSelect
-            id="workflow-event-catalog-status"
-            value={status}
-            onChange={(v) => setStatus(v as any)}
-            placeholder={t('automation.eventsCatalog.filters.status', { defaultValue: 'Status' })}
-            dropdownMode="overlay"
-            options={[
-              { value: 'all', label: t('automation.eventsCatalog.filters.statusOptions.all', { defaultValue: 'All statuses' }) },
-              { value: 'active', label: t('automation.eventsCatalog.filters.statusOptions.active', { defaultValue: 'Active' }) },
-              { value: 'beta', label: t('automation.eventsCatalog.filters.statusOptions.beta', { defaultValue: 'Beta' }) },
-              { value: 'draft', label: t('automation.eventsCatalog.filters.statusOptions.draft', { defaultValue: 'Draft' }) },
-              { value: 'deprecated', label: t('automation.eventsCatalog.filters.statusOptions.deprecated', { defaultValue: 'Deprecated' }) }
-            ]}
-          />
-
-          <SearchableSelect
-            id="workflow-event-catalog-source"
-            value={source}
-            onChange={(v) => setSource(v as any)}
-            placeholder={t('automation.eventsCatalog.filters.source', { defaultValue: 'Source' })}
-            dropdownMode="overlay"
-            options={[
-              { value: 'all', label: t('automation.eventsCatalog.filters.sourceOptions.all', { defaultValue: 'All sources' }) },
-              { value: 'system', label: t('automation.eventsCatalog.filters.sourceOptions.system', { defaultValue: 'System' }) },
-              { value: 'tenant', label: t('automation.eventsCatalog.filters.sourceOptions.tenant', { defaultValue: 'Tenant' }) }
-            ]}
-          />
-
-          <SearchableSelect
-            id="workflow-event-catalog-sort"
-            value={sort}
-            onChange={(v) => setSort(v as SortMode)}
-            placeholder={t('automation.eventsCatalog.filters.sort', { defaultValue: 'Sort' })}
-            dropdownMode="overlay"
-            options={[
-              { value: 'category_name', label: t('automation.eventsCatalog.filters.sortOptions.categoryName', { defaultValue: 'Category · Name' }) },
-              { value: 'most_active', label: t('automation.eventsCatalog.filters.sortOptions.mostActive', { defaultValue: 'Most active (7d)' }) }
-            ]}
-          />
-
-          <div className="flex items-center gap-2 ml-auto">
-            <Button id="workflow-event-catalog-apply" variant="outline" size="sm" onClick={onApplySearch}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              {t('automation.eventsCatalog.filters.apply', { defaultValue: 'Apply' })}
-            </Button>
-            <Button id="workflow-event-catalog-clear" variant="ghost" size="sm" onClick={clearFilters}>
-              {t('automation.eventsCatalog.filters.clear', { defaultValue: 'Clear' })}
-            </Button>
-            <Button
-              id="workflow-event-catalog-view-grid"
-              variant={viewMode === 'grid' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('grid')}
-              title={t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' })}
-            >
-              <Grid3X3 className="h-4 w-4" />
-            </Button>
-            <Button
-              id="workflow-event-catalog-view-list"
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setViewMode('list')}
-              title={t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' })}
-            >
-              <List className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        <ListFilterToolbar
+          controller={list}
+          end={
+            <>
+              <CustomSelect
+                id="workflow-event-catalog-sort"
+                placeholder={t('automation.eventsCatalog.filters.sort', { defaultValue: 'Sort' })}
+                value={list.query.sort?.by}
+                onValueChange={(by) => list.table.onSortChange(by, by === 'most_active' ? 'desc' : 'asc')}
+                options={[
+                  { value: 'category_name', label: t('automation.eventsCatalog.filters.sortOptions.categoryName', { defaultValue: 'Category · Name' }) },
+                  { value: 'most_active', label: t('automation.eventsCatalog.filters.sortOptions.mostActive', { defaultValue: 'Most active (7d)' }) },
+                ]}
+              />
+              <ViewSwitcher<ViewMode>
+                currentView={viewMode}
+                onChange={(view) => {
+                  setViewMode(view);
+                  setPage(1);
+                }}
+                options={[
+                  {
+                    value: 'grid',
+                    label: t('automation.eventsCatalog.filters.viewGrid', { defaultValue: 'Grid view' }),
+                    icon: Grid3X3,
+                    id: 'workflow-event-catalog-view-grid',
+                  },
+                  {
+                    value: 'list',
+                    label: t('automation.eventsCatalog.filters.viewList', { defaultValue: 'List view' }),
+                    icon: List,
+                    id: 'workflow-event-catalog-view-list',
+                  },
+                ]}
+              />
+            </>
+          }
+        />
       </Card>
 
       {isLoading && (
@@ -1346,11 +1304,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             variant="outline"
             size="sm"
             disabled={page <= 1}
-            onClick={() => {
-              const next = Math.max(1, page - 1);
-              setPage(next);
-              refresh({ preservePage: true });
-            }}
+            onClick={() => setPage(Math.max(1, page - 1))}
           >
             {t('automation.eventsCatalog.pagination.prev', { defaultValue: 'Prev' })}
           </Button>
@@ -1362,11 +1316,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             variant="outline"
             size="sm"
             disabled={page >= totalPages}
-            onClick={() => {
-              const next = Math.min(totalPages, page + 1);
-              setPage(next);
-              refresh({ preservePage: true });
-            }}
+            onClick={() => setPage(Math.min(totalPages, page + 1))}
           >
             {t('automation.eventsCatalog.pagination.next', { defaultValue: 'Next' })}
           </Button>
@@ -1592,7 +1542,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
         schemaRefs={schemaRefs}
         onClose={(didCreate) => {
           setDefineState({ open: false });
-          if (didCreate) refresh({ preservePage: true });
+          if (didCreate) refresh();
         }}
       />
     </div>
@@ -1984,12 +1934,23 @@ const SimulateDialog: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <Button id="workflow-event-simulate-mode-form" variant={mode === 'form' ? 'default' : 'outline'} size="sm" onClick={() => setMode('form')} disabled={!schema}>
-              {t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' })}
-            </Button>
-            <Button id="workflow-event-simulate-mode-json" variant={mode === 'json' ? 'default' : 'outline'} size="sm" onClick={() => setMode('json')}>
-              {t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' })}
-            </Button>
+            <ViewSwitcher<'form' | 'json'>
+              currentView={mode}
+              onChange={setMode}
+              options={[
+                {
+                  value: 'form',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.form', { defaultValue: 'Form' }),
+                  id: 'workflow-event-simulate-mode-form',
+                  disabled: !schema,
+                },
+                {
+                  value: 'json',
+                  label: t('automation.eventsCatalog.simulateDialog.modes.json', { defaultValue: 'JSON' }),
+                  id: 'workflow-event-simulate-mode-json',
+                },
+              ]}
+            />
             {!schema && (
               <div className="text-xs text-warning">{t('automation.eventsCatalog.simulateDialog.modes.noSchema', { defaultValue: 'No schema available; form mode disabled.' })}</div>
             )}

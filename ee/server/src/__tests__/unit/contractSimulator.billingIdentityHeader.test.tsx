@@ -47,6 +47,7 @@ const trace: ContractBillingTrace = {
     dueDateExample: { invoiceDate: "2026-10-22", dueDate: "2026-11-06" },
   },
   fields: [],
+  lines: [],
   warnings: [],
 };
 

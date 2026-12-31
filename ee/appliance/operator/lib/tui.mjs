@@ -214,9 +214,6 @@ function shortStatusReport(status) {
   return [
     ...report.summary,
     '',
-    'Talos:',
-    ...report.host,
-    '',
     'Kubernetes:',
     ...report.cluster,
     '',

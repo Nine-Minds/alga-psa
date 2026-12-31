@@ -5,14 +5,19 @@ import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } fr
 import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { Button } from "@alga-psa/ui/components/Button";
+import { FormActions } from "@alga-psa/ui/components/FormActions";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { Input } from "@alga-psa/ui/components/Input";
 import { Label } from "@alga-psa/ui/components/Label";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { DataTable } from "@alga-psa/ui/components/DataTable";
+import { ListFilterToolbar } from "@alga-psa/ui/components/ListFilterToolbar";
+import { multiSelectFilter } from "@alga-psa/ui/components/ListFilters";
+import { useListController } from "@alga-psa/ui/hooks/useListController";
+import { SettingsList, SettingsSection } from "@alga-psa/ui/components/SettingsSection";
 import { ColumnDefinition } from "@alga-psa/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@alga-psa/ui/components/Tabs";
-import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Filter, Check, XCircle, Send, BookOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, CornerDownRight, MoreVertical, Send, BookOpen } from "lucide-react";
 import { useUserPreference } from "@alga-psa/user-composition/hooks";
 import {
   getTemplatesAction,
@@ -71,7 +76,8 @@ const LANGUAGE_NAMES: Record<string, string> = {
   'it': 'Italian',
   'pl': 'Polish',
   'pt': 'Portuguese',
-  'sv': 'Swedish'
+  'sv': 'Swedish',
+  'af': 'Afrikaans'
 };
 
 // Row types for flat list
@@ -100,6 +106,20 @@ type EmailTemplateRow = CategoryRow | TemplateRow;
 
 export function EmailTemplates() {
   const { t } = useTranslation('msp/settings');
+
+  return (
+    <SettingsSection
+      wide
+      title={t('notifications.sections.emailTemplates.title', 'Email templates')}
+      description={t('notifications.sections.emailTemplates.description', 'Manage email notification templates')}
+    >
+      <EmailTemplatesContent />
+    </SettingsSection>
+  );
+}
+
+function EmailTemplatesContent() {
+  const { t } = useTranslation('msp/settings');
   const { data: session } = useSession();
   const [templates, setTemplates] = useState<{
     systemTemplates: (SystemEmailTemplate & { category: string })[];
@@ -115,32 +135,8 @@ export function EmailTemplates() {
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [brandingStatus, setBrandingStatus] = useState<EmailBrandingStatus | null>(null);
 
-  // Language filter state - empty means show all languages
-  const [selectedLanguages, setSelectedLanguages] = useState<Set<string>>(new Set());
-  // Once the tenant touches the filter, the default-language prefill stays out of the way.
-  const languageFilterTouched = useRef(false);
-
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const {
-    value: pageSize,
-    setValue: setPageSize
-  } = useUserPreference<number>('email_templates_page_size', {
-    defaultValue: 10,
-    localStorageKey: 'email_templates_page_size',
-  });
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
-
-  // Adjust page if current page is out of bounds after data changes (e.g., filtering)
-  // Only adjust when filters change, not when expanding/collapsing categories
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [selectedLanguages.size]);
+  // The languages the list opens with; null until they are known.
+  const [openingLanguages, setOpeningLanguages] = useState<string[] | null>(null);
 
   // Get available languages from templates
   const availableLanguages = useMemo(
@@ -148,32 +144,11 @@ export function EmailTemplates() {
     [templates],
   );
 
-  // Toggle language in filter
-  const handleToggleLanguage = useCallback((languageCode: string) => {
-    languageFilterTouched.current = true;
-    setSelectedLanguages(prev => {
-      const next = new Set(prev);
-      if (next.has(languageCode)) {
-        next.delete(languageCode);
-      } else {
-        next.add(languageCode);
-      }
-      return next;
-    });
-  }, []);
-
-  // Clear all language filters
-  const handleClearLanguageFilters = useCallback(() => {
-    languageFilterTouched.current = true;
-    setSelectedLanguages(new Set());
-  }, []);
-
   useEffect(() => {
     async function init() {
       try {
         if (!sessionTenant) return;
         const currentTemplates = await getTemplatesAction();
-        setTemplates(currentTemplates);
 
         // Land on the tenant's own language instead of every translation of
         // every template; the filter itself still toggles and clears normally.
@@ -183,12 +158,12 @@ export function EmailTemplates() {
             collectTemplateLanguages(currentTemplates),
             localeSettings?.defaultLocale,
           );
-          if (preselected.length > 0 && !languageFilterTouched.current) {
-            setSelectedLanguages(new Set(preselected));
-          }
+          setOpeningLanguages(preselected);
         } catch (localeErr) {
           console.error('Failed to load tenant locale settings:', localeErr);
+          setOpeningLanguages([]);
         }
+        setTemplates(currentTemplates);
       } catch (err) {
         console.error('Failed to load email templates:', err);
         setError(t('notifications.emailTemplatesUi.errors.loadFailed', 'Failed to load templates'));
@@ -268,7 +243,7 @@ export function EmailTemplates() {
     return <div className="text-red-500">{error}</div>;
   }
 
-  if (!templates || !sessionTenant) {
+  if (!templates || !openingLanguages || !sessionTenant) {
     return (
       <div className="flex items-center justify-center py-8">
         <LoadingIndicator
@@ -280,23 +255,15 @@ export function EmailTemplates() {
     );
   }
 
-  // Helper to format template names for display
-  function formatTemplateName(name: string): string {
-    return name
-      .split('-')
-      .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-  }
-
   // Group templates by category (filtered by selected languages)
-  const templatesByCategory = templates.systemTemplates.reduce((acc, systemTemplate) => {
+  const groupByCategory = (languages: string[]) => templates.systemTemplates.reduce((acc, systemTemplate) => {
     const tenantTemplate = templates.tenantTemplates.find(
       t => t.name === systemTemplate.name && t.language_code === systemTemplate.language_code
     );
     const activeTemplate = tenantTemplate || systemTemplate;
 
     // Apply language filter - if no languages selected, show all
-    if (selectedLanguages.size > 0 && !selectedLanguages.has(activeTemplate.language_code)) {
+    if (languages.length > 0 && !languages.includes(activeTemplate.language_code)) {
       return acc;
     }
 
@@ -319,8 +286,9 @@ export function EmailTemplates() {
   }>>);
 
   // Build flat list with categories and templates
-  const buildFlatList = (): EmailTemplateRow[] => {
+  const buildFlatList = (languages: string[]): EmailTemplateRow[] => {
     const rows: EmailTemplateRow[] = [];
+    const templatesByCategory = groupByCategory(languages);
     const categories = Object.keys(templatesByCategory).sort();
 
     categories.forEach(category => {
@@ -341,7 +309,7 @@ export function EmailTemplates() {
             id: `tpl_${systemTemplate.id}`,
             type: 'template',
             name: systemTemplate.name,
-            displayName: formatTemplateName(systemTemplate.name),
+            displayName: formatTemplateName(systemTemplate.name, t),
             category,
             systemTemplate,
             tenantTemplate,
@@ -357,12 +325,11 @@ export function EmailTemplates() {
     return rows;
   };
 
-  const flatList = buildFlatList();
-
   const columns: ColumnDefinition<EmailTemplateRow>[] = [
     {
       title: t('notifications.emailTemplatesUi.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           const isExpanded = expandedCategories.has(record.name);
@@ -379,7 +346,7 @@ export function EmailTemplates() {
                 )}
               </div>
               <span className="font-semibold text-gray-700">
-                {value}
+                {value === 'Reports' ? t('notifications.templateVariables.enums.categories.reports') : value}
               </span>
               <span className="ml-2 text-sm text-gray-500">
                 {t('notifications.emailTemplatesUi.list.templateCount', { defaultValue: '({{templateCount}} templates)', templateCount: (record as CategoryRow).templateCount })}
@@ -410,7 +377,8 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.fields.language', 'Language'),
       dataIndex: 'language',
-      width: '100px',
+      kind: 'identifier',
+      keep: 2,
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm">{(record as TemplateRow).language}</span>;
@@ -419,6 +387,8 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.fields.subject', 'Subject'),
       dataIndex: 'subject',
+      kind: 'longText',
+      keep: 1,
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') return null;
         return <span className="text-sm text-gray-600 break-words">{(record as TemplateRow).subject}</span>;
@@ -427,7 +397,10 @@ export function EmailTemplates() {
     {
       title: t('notifications.emailTemplatesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
-      width: '15%',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '190px',
       render: (value: string, record: EmailTemplateRow) => {
         if (record.type === 'category') {
           return (
@@ -454,7 +427,7 @@ export function EmailTemplates() {
         const tplRecord = record as TemplateRow;
         if (tplRecord.isCustom) {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`edit-template-${tplRecord.systemTemplate.id}`}
                 size="sm"
@@ -468,13 +441,13 @@ export function EmailTemplates() {
                 size="sm"
                 onClick={() => handleUseStandard(tplRecord.systemTemplate.name)}
               >
-                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use Standard')}
+                {t('notifications.emailTemplatesUi.actions.useStandard', 'Use standard')}
               </Button>
             </div>
           );
         } else {
           return (
-            <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap gap-toolbar" onClick={(e) => e.stopPropagation()}>
               <Button
                 id={`view-template-${tplRecord.systemTemplate.id}`}
                 variant="outline"
@@ -500,96 +473,31 @@ export function EmailTemplates() {
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between">
-        <p className="text-sm text-gray-600">
-          {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
-        </p>
+    <>
+      <p className="text-sm text-muted-foreground">
+        {t('notifications.emailTemplatesUi.description', 'Each event type has a standard template that can be customized. You can either use the standard template or create a custom version.')}
+      </p>
 
-        <div className="ml-4 flex shrink-0 items-center gap-2">
+      <EmailTemplateList
+        openingLanguages={openingLanguages}
+        languages={availableLanguages.map((code) => ({
+          value: code,
+          label: t(`notifications.emailTemplatesUi.languages.${code}`, LANGUAGE_NAMES[code] || code.toUpperCase()),
+        }))}
+        buildRows={buildFlatList}
+        columns={columns}
+        onToggleCategory={handleToggleExpand}
+        end={(
           <Button
             id="open-email-template-variable-reference"
             variant="outline"
-            size="sm"
             className="flex items-center gap-2 whitespace-nowrap"
             onClick={() => setIsVariableReferenceOpen(true)}
           >
             <BookOpen className="h-4 w-4" />
             {t('notifications.emailTemplatesUi.actions.variableReference', 'Variable reference')}
           </Button>
-
-          {/* Language Filter */}
-          <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              id="language-filter-btn"
-              variant="outline"
-              size="sm"
-              className="flex items-center gap-2 whitespace-nowrap"
-            >
-              <Filter className="h-4 w-4" />
-              {t('notifications.emailTemplatesUi.filter.languages', 'Languages')}
-              {selectedLanguages.size > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 text-xs bg-primary-100 text-primary-700 rounded-full">
-                  {selectedLanguages.size}
-                </span>
-              )}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            {availableLanguages.map(langCode => (
-              <DropdownMenuItem
-                key={langCode}
-                id={`filter-language-${langCode}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleToggleLanguage(langCode);
-                }}
-                className="flex items-center justify-between cursor-pointer"
-              >
-                <span>{t(`notifications.emailTemplatesUi.languages.${langCode}`, LANGUAGE_NAMES[langCode] || langCode.toUpperCase())}</span>
-                {selectedLanguages.has(langCode) && (
-                  <Check className="h-4 w-4 text-primary-600" />
-                )}
-              </DropdownMenuItem>
-            ))}
-            {selectedLanguages.size > 0 && (
-              <>
-                <div className="border-t border-gray-200 my-1" />
-                <DropdownMenuItem
-                  id="clear-language-filter"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleClearLanguageFilters();
-                  }}
-                  className="flex items-center gap-2 text-gray-600 cursor-pointer"
-                >
-                  <XCircle className="h-4 w-4" />
-                  {t('notifications.emailTemplatesUi.filter.reset', 'Reset')}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      <DataTable
-        id="email-templates-table"
-        persistPageSize={false}
-        data={flatList}
-        columns={columns}
-        pagination={true}
-        currentPage={currentPage}
-        onPageChange={setCurrentPage}
-        pageSize={pageSize}
-        onItemsPerPageChange={handlePageSizeChange}
-        onRowClick={(row: EmailTemplateRow) => {
-          // Only expand/collapse for category rows
-          if (row.type === 'category') {
-            handleToggleExpand(row.name);
-          }
-        }}
+        )}
       />
 
       <ViewTemplateDialog
@@ -612,7 +520,56 @@ export function EmailTemplates() {
         isOpen={isVariableReferenceOpen}
         onClose={() => setIsVariableReferenceOpen(false)}
       />
-    </div>
+    </>
+  );
+}
+
+/** Mounted once the templates and the tenant's own language are known, because the list opens with that language. */
+function EmailTemplateList({ openingLanguages, languages, buildRows, columns, onToggleCategory, end }: {
+  openingLanguages: string[];
+  languages: Array<{ value: string; label: string }>;
+  /** Categories with the templates of the expanded ones, in these languages; an empty list means all. */
+  buildRows: (languages: string[]) => EmailTemplateRow[];
+  columns: ColumnDefinition<EmailTemplateRow>[];
+  onToggleCategory: (category: string) => void;
+  end: React.ReactNode;
+}) {
+  const { t } = useTranslation('msp/settings');
+  const { value: pageSize, setValue: setPageSize } = useUserPreference<number>('email_templates_page_size', {
+    defaultValue: 10,
+    localStorageKey: 'email_templates_page_size',
+  });
+  const list = useListController({
+    id: 'email-templates',
+    filters: [
+      multiSelectFilter({
+        key: 'languages',
+        name: t('notifications.emailTemplatesUi.filter.languages', 'Languages'),
+        options: languages,
+      }),
+    ],
+    preset: { values: { languages: openingLanguages } },
+    pageSize,
+    onPageSizeChange: setPageSize,
+    address: { prefix: 'templates.' },
+  });
+
+  return (
+    <SettingsList>
+      <ListFilterToolbar controller={list} end={end} />
+      <DataTable
+        id="email-templates-table"
+        persistPageSize={false}
+        data={buildRows(list.query.values.languages)}
+        columns={columns}
+        pagination={true}
+        {...list.paging}
+        onRowClick={(row: EmailTemplateRow) => {
+          // Only expand/collapse for category rows
+          if (row.type === 'category') onToggleCategory(row.name);
+        }}
+      />
+    </SettingsList>
   );
 }
 
@@ -670,7 +627,7 @@ function ViewTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
       <Button id="close-view-dialog-btn" type="button" onClick={onClose}>
         {t('notifications.emailTemplatesUi.actions.close', 'Close')}
@@ -685,7 +642,7 @@ function ViewTemplateDialog({
       className="max-w-6xl"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard Template: {{name}}', name: formatTemplateName(template.name) })}
+      title={t('notifications.emailTemplatesUi.view.title', { defaultValue: 'Standard template: {{name}}', name: formatTemplateName(template.name, t) })}
       footer={footer}
     >
       <DialogContent className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -703,7 +660,7 @@ function ViewTemplateDialog({
         </div>
 
         <div>
-          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+          <Label>{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
           <Tabs value={htmlTab} onValueChange={setHtmlTab}>
             <TabsList>
               <TabsTrigger value="source">{t('notifications.emailTemplatesUi.tabs.source', 'Source')}</TabsTrigger>
@@ -729,7 +686,7 @@ function ViewTemplateDialog({
 
         {htmlTab !== 'preview' && (
           <div>
-            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
@@ -1003,7 +960,15 @@ function EditTemplateDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <FormActions
+      id="email-template"
+      cancelId="cancel-edit-dialog-btn"
+      saveId="save-template-btn"
+      mode="edit"
+      isSaving={isSaving}
+      onCancel={onClose}
+      onSave={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
+    >
       <Button
         id="send-test-email-edit-btn"
         type="button"
@@ -1013,20 +978,9 @@ function EditTemplateDialog({
         className="mr-auto flex items-center gap-2"
       >
         <Send className="h-4 w-4" />
-        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send Test Email')}
+        {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
       </Button>
-      <Button id="cancel-edit-dialog-btn" type="button" onClick={onClose} variant="outline">
-        {t('notifications.emailTemplatesUi.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="save-template-btn"
-        type="button"
-        disabled={isSaving}
-        onClick={() => (document.getElementById('edit-template-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSaving ? t('notifications.emailTemplatesUi.actions.saving', 'Saving...') : t('notifications.emailTemplatesUi.actions.save', 'Save')}
-      </Button>
-    </div>
+    </FormActions>
   );
 
   return (
@@ -1036,7 +990,7 @@ function EditTemplateDialog({
       className="max-w-[92rem]"
       // The `title` prop, not a child DialogTitle: only the prop fills the drag
       // handle, which otherwise shows an empty grab bar above the heading.
-      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit Custom Template: {{name}}', name: formatTemplateName(template?.name ?? '') })}
+      title={t('notifications.emailTemplatesUi.edit.title', { defaultValue: 'Edit custom template: {{name}}', name: formatTemplateName(template?.name ?? '', t) })}
       footer={footer}
     >
       <form id="edit-template-form" onSubmit={handleSubmit}>
@@ -1074,7 +1028,7 @@ function EditTemplateDialog({
 
           <div>
             <div className="flex items-center justify-between">
-              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML Content')}</Label>
+              <Label htmlFor="html-content">{t('notifications.emailTemplatesUi.fields.htmlContent', 'HTML content')}</Label>
               {brandingPalette && (
                 <Button
                   id="apply-palette-to-template"
@@ -1119,7 +1073,7 @@ function EditTemplateDialog({
           </div>
 
           <div>
-            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text Content')}</Label>
+            <Label htmlFor="text-content">{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
             <TextArea
               id="text-content"
               ref={textRef}
@@ -1186,7 +1140,8 @@ function EditTemplateDialog({
   );
 }
 
-function formatTemplateName(name: string): string {
+function formatTemplateName(name: string, t: (key: string) => string): string {
+  if (name === 'scheduled-report') return t('notifications.templateVariables.scheduledReport.title');
   return name
     .split('-')
     .map((word): string => word.charAt(0).toUpperCase() + word.slice(1))

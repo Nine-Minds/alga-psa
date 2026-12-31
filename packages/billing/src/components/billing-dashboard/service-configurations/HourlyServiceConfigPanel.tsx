@@ -1,11 +1,13 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { IContractLineServiceHourlyConfig, IUserTypeRate } from '@alga-psa/types';
 import { Trash2 } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -94,21 +96,16 @@ export function HourlyServiceConfigPanel({
     t
   ]);
 
-  const handleMinimumBillableTimeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = wholeMinutes(e.target.value);
+  const handleMinimumBillableTimeChange = (minutes: number | undefined) => {
+    const value = wholeMinutes(minutes);
     setMinimumBillableTime(value);
     onConfigurationChange({ minimum_billable_time: value });
   };
 
-  const handleRoundUpToNearestChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = wholeMinutes(e.target.value);
+  const handleRoundUpToNearestChange = (minutes: number | undefined) => {
+    const value = wholeMinutes(minutes);
     setRoundUpToNearest(value);
     onConfigurationChange({ round_up_to_nearest: value });
-  };
-
-  const handleNewUserTypeRateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value === '' ? undefined : Math.round(Number(e.target.value) * 100); // Store in cents
-    setNewUserTypeRate(value);
   };
 
   const handleAddUserTypeRate = () => {
@@ -155,7 +152,7 @@ export function HourlyServiceConfigPanel({
     {
       value: 'project_manager',
       label: t('hourlyConfig.userTypeRates.options.project_manager', {
-        defaultValue: 'Project Manager',
+        defaultValue: 'Project manager',
       }),
     },
     {
@@ -170,28 +167,24 @@ export function HourlyServiceConfigPanel({
     <Card className={`p-4 ${className}`}>
       <div className="space-y-4">
         <h3 className="text-md font-medium">
-          {t('hourlyConfig.title', { defaultValue: 'Hourly Rate Configuration' })}
+          {t('hourlyConfig.title', { defaultValue: 'Hourly rate configuration' })}
         </h3>
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="minimum-billable-time">
                 {t('hourlyConfig.fields.minimumBillableTime.label', {
-                  defaultValue: 'Minimum Billable Time (minutes)',
+                  defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="minimum-billable-time"
-                type="number"
-                value={minimumBillableTime.toString()}
-                onChange={handleMinimumBillableTimeChange}
-                placeholder={t('hourlyConfig.fields.minimumBillableTime.placeholder', {
-                  defaultValue: '15',
-                })}
                 disabled={disabled}
-                min={0}
-                step={1}
                 className={validationErrors.minimumBillableTime ? 'border-red-500' : ''}
+                maxDecimals={0}
+                min={0}
+                value={minimumBillableTime || undefined}
+                onChange={handleMinimumBillableTimeChange}
               />
               {validationErrors.minimumBillableTime ? (
                 <p className="text-sm text-red-500 mt-1">{validationErrors.minimumBillableTime}</p>
@@ -206,21 +199,17 @@ export function HourlyServiceConfigPanel({
             <div>
               <Label htmlFor="round-up-to-nearest">
                 {t('hourlyConfig.fields.roundUpToNearest.label', {
-                  defaultValue: 'Round Up To Nearest (minutes)',
+                  defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="round-up-to-nearest"
-                type="number"
-                value={roundUpToNearest.toString()}
-                onChange={handleRoundUpToNearestChange}
-                placeholder={t('hourlyConfig.fields.roundUpToNearest.placeholder', {
-                  defaultValue: '15',
-                })}
                 disabled={disabled}
-                min={0}
-                step={1}
                 className={validationErrors.roundUpToNearest ? 'border-red-500' : ''}
+                maxDecimals={0}
+                min={0}
+                value={roundUpToNearest || undefined}
+                onChange={handleRoundUpToNearestChange}
               />
               {validationErrors.roundUpToNearest ? (
                 <p className="text-sm text-red-500 mt-1">{validationErrors.roundUpToNearest}</p>
@@ -239,7 +228,7 @@ export function HourlyServiceConfigPanel({
             <div className="border p-3 rounded-md bg-muted">
               <h4 className="font-medium mb-2">
                 {t('hourlyConfig.userTypeRates.title', {
-                  defaultValue: 'User Type Rates',
+                  defaultValue: 'User type rates',
                 })}
               </h4>
               
@@ -248,7 +237,7 @@ export function HourlyServiceConfigPanel({
                   <div className="grid grid-cols-3 gap-2 font-medium text-sm mb-1">
                     <div>
                       {t('hourlyConfig.userTypeRates.headers.userType', {
-                        defaultValue: 'User Type',
+                        defaultValue: 'User type',
                       })}
                     </div>
                     <div>
@@ -282,7 +271,7 @@ export function HourlyServiceConfigPanel({
                 <div>
                   <Label htmlFor="new-user-type">
                     {t('hourlyConfig.fields.newUserType.label', {
-                      defaultValue: 'User Type',
+                      defaultValue: 'User type',
                     })}
                   </Label>
                   <CustomSelect
@@ -302,33 +291,25 @@ export function HourlyServiceConfigPanel({
                       defaultValue: 'Rate',
                     })}
                   </Label>
-                  <Input
+                  <CurrencyInput
                     id="new-user-type-rate"
-                    type="number"
-                    value={(newUserTypeRate !== undefined ? newUserTypeRate / 100 : '').toString()} // Display in dollars
-                    onChange={handleNewUserTypeRateChange}
-                    placeholder={t('hourlyConfig.fields.newUserTypeRate.placeholder', {
-                      defaultValue: 'Enter rate',
-                    })}
                     disabled={disabled}
-                    min={0}
-                    step={0.01}
                     className={validationErrors.newUserTypeRate ? 'border-red-500' : ''}
+                    min={0}
+                    value={newUserTypeRate === undefined ? undefined : newUserTypeRate / 100}
+                    onChange={(rate) => setNewUserTypeRate(rate === undefined ? undefined : Math.round(rate * 100))}
                   />
                   {validationErrors.newUserTypeRate && (
                     <p className="text-sm text-red-500 mt-1">{validationErrors.newUserTypeRate}</p>
                   )}
                 </div>
-                <Button
+                <CreateButton
                   type="button"
                   onClick={handleAddUserTypeRate}
                   id="add-user-type-rate"
                   disabled={disabled || !newUserType || newUserTypeRate === undefined || newUserTypeRate < 0}
-                >
-                  {t('hourlyConfig.userTypeRates.actions.addRate', {
-                    defaultValue: 'Add Rate',
-                  })}
-                </Button>
+                  label={t('hourlyConfig.userTypeRates.actions.addRate', { defaultValue: 'Add rate' })}
+                />
               </div>
             </div>
           )}

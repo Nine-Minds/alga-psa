@@ -17,6 +17,7 @@ export default defineConfig({
       { find: /^@alga-psa\/core\/capability$/, replacement: pkg('core', 'src/lib/capability.ts') },
       { find: /^@alga-psa\/core\/features$/, replacement: pkg('core', 'src/lib/features.ts') },
       { find: /^@alga-psa\/core\/logger$/, replacement: pkg('core', 'src/lib/logger.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       { find: /^@alga-psa\/core$/, replacement: pkg('core') },
       { find: /^@alga-psa\/db$/, replacement: pkg('db') },
       // Published @alga-psa/db subpaths come from its exports map (most live under src/lib).

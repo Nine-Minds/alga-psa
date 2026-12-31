@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 
 const FEATURE_FLAG_DISABLE_VALUES = new Set(['true', '1', 'yes', 'on']);
 const featureFlagsDisabled =
@@ -34,7 +34,7 @@ export function useFeatureFlag(
   error: Error | null;
 } {
   const { data: session } = useSession();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const [enabled, setEnabled] = useState<boolean>(() => {
     if (featureFlagsDisabled) {
       return true;
@@ -136,7 +136,7 @@ export function useFeatureFlagVariant(
   error: Error | null;
 } {
   const { data: session } = useSession();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const [variant, setVariant] = useState<string | null>(
     typeof options.defaultValue === 'string' ? options.defaultValue : null
   );
@@ -198,7 +198,7 @@ export function useFeatureFlags(): {
   loading: boolean;
   error: Error | null;
 } {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const [flags, setFlags] = useState<Record<string, boolean | string>>({});
   const [loading, setLoading] = useState(!featureFlagsDisabled);
   const [error, setError] = useState<Error | null>(null);

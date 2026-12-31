@@ -66,19 +66,28 @@ export function registerCoManagedProvisioningCleanupTests(getDb: () => Knex, pre
       expect(await f.customer.table('user_invitations')).toHaveLength(1);
       expect(await f.allocation()).toMatchObject({ state: 'reserved', released_at: null });
       await f.cleanup(); expect(await f.stored()).toMatchObject({ state: 'cancelled' });
+      expect(await f.customer.table('tenants')).toEqual([]);
+      expect(await f.customer.table('user_invitations')).toEqual([]);
+      expect(await f.allocation()).toMatchObject({ state: 'released' });
     });
     it('records retryable cleanup failure for unknown tenant data instead of releasing its reservation', async () => {
       const f = await fixture(); await f.cancel();
       const table = `cleanup_unknown_${randomUUID().replaceAll('-', '')}`;
-      await f.db.schema.createTable(table, definition => { definition.uuid('tenant'); definition.text('payload'); });
+      await f.db.schema.createTable(table, definition => { definition.uuid('tenant_id'); definition.text('payload'); });
       try {
-        await f.db(table).insert({ tenant: f.operation.customer_tenant, payload: 'must not abandon' });
+        await f.db(table).insert({ tenant_id: f.operation.customer_tenant, payload: 'must not abandon' });
+        await f.db(table).insert({ tenant_id: f.operation.tenant, payload: 'sponsor data' });
         await expect(f.cleanup()).rejects.toMatchObject({ code: 'CLEANUP_INCOMPLETE' });
         expect(await f.stored()).toMatchObject({ state: 'cleanup_requested', error_code: 'PROVISIONING_CLEANUP_FAILED' });
         expect(await f.allocation()).toMatchObject({ state: 'reserved', released_at: null });
         expect(await f.customer.table('tenants')).toHaveLength(1);
+        await f.db(table).where({ tenant_id: f.operation.customer_tenant }).delete();
+        await f.cleanup();
+        expect(await f.stored()).toMatchObject({ state: 'cancelled', error_code: null });
+        expect(await f.db(table).select('tenant_id', 'payload')).toEqual([
+          { tenant_id: f.operation.tenant, payload: 'sponsor data' },
+        ]);
       } finally { await f.db.schema.dropTable(table); }
-      await f.cleanup(); expect(await f.stored()).toMatchObject({ state: 'cancelled', error_code: null });
     });
     it('rejects a foreign sponsor and a missing cancellation request before deleting rows', async () => {
       const f = await fixture();

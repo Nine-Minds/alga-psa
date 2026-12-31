@@ -1,14 +1,16 @@
 import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
+import { ampContentFields } from './content';
 import {
   AMP_ENTITY_TABLES,
   AMP_AUXILIARY_TABLES,
+  AMP_PROTECTED_FILE_AUDIENCES,
   AMP_TABLE_COLUMNS,
   AMP_ENTITY_IDENTITY_COLUMNS,
   AMP_DIAGNOSTIC_SEVERITIES,
   type AmpEntityType,
 } from './tables';
 import { AMP_LIMITS } from './limits';
-import { AMP_EXCLUSION_REASONS } from './types';
+import { AMP_CHECKOUT_HOLDER_KINDS, AMP_CHECKOUT_ITEM_KINDS, AMP_EXCLUSION_REASONS, AMP_STOCK_ROLES } from './types';
 
 /**
  * JSON Schema (draft 2020-12) for value/semantic validation of package rows.
@@ -49,6 +51,12 @@ const EXTENSION_JSON = {
   maxLength: AMP_LIMITS.extensionJsonBytes,
 } as const;
 
+/** Tenant content: an editor document, a workflow graph, a long body. */
+const CONTENT_JSON = {
+  type: ['string', 'null'],
+  maxLength: AMP_LIMITS.contentBytes,
+} as const;
+
 const NULLABLE_OPAQUE_ID = {
   type: ['string', 'null'],
   minLength: 1,
@@ -75,15 +83,25 @@ const ENTITY_BASE_PROPERTIES = {
   extension_json: EXTENSION_JSON,
 } as const;
 
+/** Row properties of the fields an entity declares in the workspace catalog. */
+const declaredProperties = (table: string): Record<string, unknown> => Object.fromEntries(Object.entries(workspaceFields(table)).map(([column, field]) => {
+    // `money` is signed: a credit or a discount line is a negative amount in minor units.
+    const types: Record<string, unknown> = { text: BOUNDED_TEXT, json: CONTENT_JSON, timestamp: RFC3339_UTC, date: DATE_ONLY, reference: NULLABLE_OPAQUE_ID, flag: FLAG, integer: { type: ['integer', 'null'] }, number: { type: ['number', 'null'] }, money: { type: ['integer', 'null'] }, currency: CURRENCY_CODE };
+    const requiredType = field.kind === 'reference' || field.kind === 'text' || field.kind === 'currency' ? 'string'
+      : field.kind === 'integer' || field.kind === 'money' ? 'integer'
+      : field.kind === 'number' ? 'number' : 'string';
+    const required: Record<string, unknown> = { ...(types[field.kind] as object), type: requiredType };
+    if (requiredType === 'string') required.minLength = 1;
+    return [column, field.required ? required : types[field.kind]];
+  }));
+
 const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = {
-  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.fromEntries(Object.entries(workspaceFields(table)).map(([column, field]) => {
-    const types: Record<string, unknown> = { text: BOUNDED_TEXT, json: EXTENSION_JSON, timestamp: RFC3339_UTC, date: DATE_ONLY, reference: NULLABLE_OPAQUE_ID, flag: FLAG, integer: { type: ['integer', 'null'] }, number: { type: ['number', 'null'] } };
-    return [column, field.required ? { ...(types[field.kind] as object), type: field.kind === 'reference' || field.kind === 'text' ? 'string' : field.kind === 'integer' ? 'integer' : 'string', minLength: 1 } : types[field.kind]];
-  }))])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Record<string, unknown>>,
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, declaredProperties(table)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], Record<string, unknown>>,
   organizations: {
     name: REQUIRED_TEXT,
     website: BOUNDED_TEXT,
     phone: BOUNDED_TEXT,
+    ...declaredProperties('organizations'),
   },
   locations: {
     organization_package_record_id: OPAQUE_ID,
@@ -95,6 +113,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     postal_code: BOUNDED_TEXT,
     country_code: { type: ['string', 'null'], pattern: '^[A-Z]{2}$' },
     phone: BOUNDED_TEXT,
+    ...declaredProperties('locations'),
   },
   contacts: {
     organization_package_record_id: NULLABLE_OPAQUE_ID,
@@ -104,6 +123,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     email: BOUNDED_TEXT,
     phone: BOUNDED_TEXT,
     title: BOUNDED_TEXT,
+    ...declaredProperties('contacts'),
   },
   tickets: {
     board_package_record_id: NULLABLE_OPAQUE_ID,
@@ -121,6 +141,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     category_name: BOUNDED_TEXT,
     closed_at: RFC3339_UTC,
     source_ticket_number: BOUNDED_TEXT,
+    ...declaredProperties('tickets'),
   },
   ticket_comments: {
     ticket_package_record_id: OPAQUE_ID,
@@ -136,6 +157,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     author_person_package_record_id: NULLABLE_OPAQUE_ID,
     parent_package_record_id: NULLABLE_OPAQUE_ID,
     is_internal: { type: ['integer', 'null'], enum: [0, 1, null] },
+    ...declaredProperties('ticket_comments'),
   },
   assets: {
     organization_package_record_id: NULLABLE_OPAQUE_ID,
@@ -143,6 +165,7 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     name: REQUIRED_TEXT,
     asset_type_name: BOUNDED_TEXT,
     tag: BOUNDED_TEXT,
+    asset_tag: BOUNDED_TEXT,
     warranty_ends_on: DATE_ONLY,
     assignee_package_record_id: NULLABLE_OPAQUE_ID,
     notes_document_package_record_id: NULLABLE_OPAQUE_ID,
@@ -152,6 +175,28 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     manufacturer: BOUNDED_TEXT,
     model: BOUNDED_TEXT,
     purchase_date: DATE_ONLY,
+    ...declaredProperties('assets'),
+  },
+  contracts: {
+    organization_package_record_id: OPAQUE_ID,
+    name: REQUIRED_TEXT,
+    description: BOUNDED_TEXT,
+    status: BOUNDED_TEXT,
+    starts_on: DATE_ONLY,
+    ends_on: DATE_ONLY,
+    billing_frequency: BOUNDED_TEXT,
+    currency: CURRENCY_CODE,
+  },
+  time_entries: {
+    ticket_package_record_id: OPAQUE_ID,
+    technician_email: BOUNDED_TEXT,
+    technician_external_identifier: BOUNDED_TEXT,
+    technician_name: BOUNDED_TEXT,
+    starts_at: { ...RFC3339_UTC, type: 'string' },
+    ends_at: RFC3339_UTC,
+    duration_minutes: { type: ['integer', 'null'], minimum: 0, maximum: 2147483647 },
+    notes: BOUNDED_TEXT,
+    billable: FLAG,
   },
   products: {
     name: REQUIRED_TEXT,
@@ -165,6 +210,17 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     description: BOUNDED_TEXT,
     is_active: FLAG,
   },
+  catalog_prices: {
+    product_package_record_id: NULLABLE_OPAQUE_ID,
+    service_package_record_id: NULLABLE_OPAQUE_ID,
+    item_kind: { type: ['string', 'null'], enum: ['product', 'service', null] },
+    item_ref: BOUNDED_TEXT,
+    sku: BOUNDED_TEXT,
+    name: BOUNDED_TEXT,
+    service_type_name: BOUNDED_TEXT,
+    currency: CURRENCY_CODE,
+    rate_minor: MINOR_UNITS,
+  },
   vendor_products: {
     product_package_record_id: NULLABLE_OPAQUE_ID,
     product_sku: BOUNDED_TEXT,
@@ -174,6 +230,54 @@ const ENTITY_EXTRA_PROPERTIES: Record<AmpEntityType, Record<string, unknown>> = 
     cost_currency: CURRENCY_CODE,
     lead_time_days: { type: ['integer', 'null'], minimum: 0, maximum: 3650 },
     is_preferred: FLAG,
+  },
+  checkouts: {
+    item_kind: { type: 'string', enum: [...AMP_CHECKOUT_ITEM_KINDS] },
+    item_package_record_id: OPAQUE_ID,
+    holder_kind: { type: 'string', enum: [...AMP_CHECKOUT_HOLDER_KINDS] },
+    holder_contact_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_location_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_asset_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_organization_package_record_id: NULLABLE_OPAQUE_ID,
+    holder_user_email: BOUNDED_TEXT,
+    holder_external_identifier: BOUNDED_TEXT,
+    holder_name: BOUNDED_TEXT,
+    quantity: { type: ['integer', 'null'], minimum: 1, maximum: 1_000_000 },
+    checked_out_at: { type: 'string', pattern: RFC3339_UTC.pattern },
+    expected_checkin_at: RFC3339_UTC,
+    checked_in_at: RFC3339_UTC,
+    checkout_note: BOUNDED_TEXT,
+    checkin_note: BOUNDED_TEXT,
+    is_open: FLAG,
+    stock_location_package_record_id: NULLABLE_OPAQUE_ID,
+  },
+  licenses: {
+    organization_package_record_id: NULLABLE_OPAQUE_ID,
+    name: REQUIRED_TEXT,
+    manufacturer: BOUNDED_TEXT,
+    vendor_name: BOUNDED_TEXT,
+    seats: { type: ['integer', 'null'], minimum: 1, maximum: 1_000_000 },
+    licensed_to_name: BOUNDED_TEXT,
+    licensed_to_email: BOUNDED_TEXT,
+    purchase_date: DATE_ONLY,
+    purchase_cost_minor: MINOR_UNITS,
+    purchase_cost_currency: CURRENCY_CODE,
+    order_number: BOUNDED_TEXT,
+    expiration_date: DATE_ONLY,
+    termination_date: DATE_ONLY,
+    notes: BOUNDED_TEXT,
+    reassignable: FLAG,
+  },
+  stock_locations: {
+    organization_package_record_id: NULLABLE_OPAQUE_ID,
+    location_package_record_id: NULLABLE_OPAQUE_ID,
+    name: REQUIRED_TEXT,
+  },
+  product_stock: {
+    product_package_record_id: OPAQUE_ID,
+    stock_location_package_record_id: OPAQUE_ID,
+    stock_role: { type: 'string', enum: [...AMP_STOCK_ROLES] },
+    quantity_on_hand: { type: 'integer', minimum: 0, maximum: 1_000_000_000 },
   },
 };
 
@@ -186,11 +290,18 @@ function requiredColumns(table: AmpEntityType): string[] {
 }
 
 function entityRowSchema(table: AmpEntityType): Record<string, unknown> {
+  const properties: Record<string, unknown> = { ...ENTITY_BASE_PROPERTIES, ...ENTITY_EXTRA_PROPERTIES[table] };
+  // Authored content answers to the content limit, not the plain-text one: a
+  // knowledge article or a long comment is not an ordinary short field.
+  for (const column of ampContentFields(table)) {
+    const schema = properties[column] as { maxLength?: number } | undefined;
+    if (schema && typeof schema.maxLength === 'number') properties[column] = { ...schema, maxLength: AMP_LIMITS.contentBytes };
+  }
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     $id: `https://spec.algapsa.com/amp/v2/${table}.json`,
     type: 'object',
-    properties: { ...ENTITY_BASE_PROPERTIES, ...ENTITY_EXTRA_PROPERTIES[table] },
+    properties,
     required: requiredColumns(table),
     additionalProperties: false,
   };
@@ -308,6 +419,26 @@ export const AMP_AUXILIARY_ROW_SCHEMAS: Record<string, Record<string, unknown>> 
       detail: REQUIRED_TEXT,
     },
     required: ['package_record_id', 'reason', 'detail'],
+    additionalProperties: false,
+  },
+  protected_files: {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: 'https://spec.algapsa.com/amp/v2/protected_files.json',
+    type: 'object',
+    properties: {
+      package_record_id: OPAQUE_ID,
+      file_id: OPAQUE_ID,
+      conversation_id: OPAQUE_ID,
+      audience: { type: 'string', enum: [...AMP_PROTECTED_FILE_AUDIENCES] },
+      ticket_source_record_id: OPAQUE_ID,
+      ticket_package_record_id: NULLABLE_OPAQUE_ID,
+      message_source_record_id: NULLABLE_OPAQUE_ID,
+      file_name: BOUNDED_TEXT,
+      media_type: BOUNDED_TEXT,
+      sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+      size: { type: 'integer', minimum: 0, maximum: AMP_LIMITS.attachmentBytes },
+    },
+    required: ['package_record_id', 'file_id', 'conversation_id', 'audience', 'ticket_source_record_id', 'file_name', 'media_type', 'sha256', 'size'],
     additionalProperties: false,
   },
 };

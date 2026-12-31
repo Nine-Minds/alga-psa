@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -19,11 +19,13 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Plus, Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
+import { Trash2, Edit, Key, AlertTriangle } from 'lucide-react';
 import SecretDialog from './SecretDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 const isReturnedActionError = (value: unknown) =>
@@ -43,23 +45,16 @@ export default function SecretsManagement() {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [storagePosture, setStoragePosture] = useState<TenantSecretStoragePosture>({ writable: false });
 
-  // Search/filter state
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // LEVERAGE: friction datatable-client-paging — re-derives page/size state + reset handler DataTable already owns internally
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Filter secrets based on search query
-  const filteredSecrets = useMemo(() => {
-    if (!searchQuery.trim()) return secrets;
-    const query = searchQuery.toLowerCase();
-    return secrets.filter(s =>
-      s.name.toLowerCase().includes(query) ||
-      (s.description?.toLowerCase().includes(query) ?? false)
-    );
-  }, [secrets, searchQuery]);
+  const list = useListController({
+    id: 'secrets',
+    search: { placeholder: t('secrets.list.search') },
+    filters: [],
+    rows: secrets,
+    match: (secret, { search }) => {
+      const term = search.trim().toLowerCase();
+      return secret.name.toLowerCase().includes(term) || Boolean(secret.description?.toLowerCase().includes(term));
+    },
+  });
 
   const loadSecrets = useCallback(async () => {
     try {
@@ -83,11 +78,6 @@ export default function SecretsManagement() {
   useEffect(() => {
     loadSecrets();
   }, [loadSecrets]);
-
-  const handlePageSizeChange = (newPageSize: number) => {
-    setPageSize(newPageSize);
-    setCurrentPage(1);
-  };
 
   const handleCreate = () => {
     if (!storagePosture.writable || permissionDenied) return;
@@ -143,7 +133,7 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.name'),
       dataIndex: 'name',
-      width: '25%',
+      kind: 'name',
       render: (value: string) => (
         <div className="flex items-center gap-2">
           <Key className="h-4 w-4 text-gray-400" />
@@ -154,7 +144,8 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.description'),
       dataIndex: 'description',
-      width: '30%',
+      kind: 'longText',
+      keep: 3,
       render: (value: string | undefined) => (
         <span className="text-gray-600">{value || t('secrets.list.table.empty')}</span>
       ),
@@ -162,19 +153,21 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.lastUpdated'),
       dataIndex: 'updatedAt',
-      width: '20%',
+      kind: 'date',
+      keep: 1,
       render: (value: string) => new Date(value).toLocaleString(),
     },
     {
       title: t('secrets.list.table.lastAccessed'),
       dataIndex: 'lastAccessedAt',
-      width: '15%',
+      kind: 'date',
+      keep: 2,
       render: (value: string | undefined) => value ? new Date(value).toLocaleString() : t('secrets.list.table.never'),
     },
     {
       title: t('secrets.list.table.actions'),
       dataIndex: 'actions',
-      width: '10%',
+      kind: 'actions',
       render: (_: unknown, record: TenantSecretMetadata) => (
         <div className="flex items-center gap-2">
           <Button
@@ -204,57 +197,37 @@ export default function SecretsManagement() {
   ], [t, storagePosture.writable, permissionDenied]);
 
   return (
-    <div className="space-y-6">
-      <Card className="p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-2xl font-semibold">{t('secrets.list.title')}</h2>
-            <p className="text-sm text-gray-500 mt-1">
-              {t('secrets.list.description')}
-            </p>
-          </div>
-          <Button
-            id="create-secret-button"
-            onClick={handleCreate}
-            disabled={!storagePosture.writable || permissionDenied}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('secrets.list.createSecret')}
-          </Button>
-        </div>
-
-        {permissionDenied && <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-text-700))]">{t('secrets.messages.permissionDenied')}</p>}
+    <SettingsPageFrame
+      // The menu names this page.
+      crumb={false}
+      title={t('secrets.list.title')}
+      subtitle={t('secrets.list.description')}
+      actions={(
+        <CreateButton
+          id="create-secret-button"
+          onClick={handleCreate}
+          disabled={!storagePosture.writable || permissionDenied}
+          label={t('secrets.list.createSecret')}
+        />
+      )}
+    >
+      <div className="space-y-head">
+        {permissionDenied && <p role="alert" className="text-sm text-[rgb(var(--color-text-700))]">{t('secrets.messages.permissionDenied')}</p>}
         {!permissionDenied && !storagePosture.writable && (
-          <p role="alert" className="mb-4 text-sm text-[rgb(var(--color-text-700))]">
+          <p role="alert" className="text-sm text-[rgb(var(--color-text-700))]">
             {storagePosture.reason === 'NO_DURABLE_PATH' ? t('errors.secrets.noDurablePath') : t('errors.secrets.readOnly')}
           </p>
         )}
 
-        {/* Search/Filter */}
-        <div className="mb-4">
-          <div className="relative w-64">
-            <SearchInput
-              id="secrets-search"
-              placeholder={t('secrets.list.search')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onClear={() => setSearchQuery('')}
-              className="w-full h-9 text-sm"
-            />
-          </div>
-        </div>
+        <ListFilterToolbar controller={list} />
 
         <DataTable
           id="secrets-table"
-          data={filteredSecrets}
           columns={columns}
           pagination={true}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          onItemsPerPageChange={handlePageSizeChange}
+          {...list.table}
         />
-      </Card>
+      </div>
 
       <SecretDialog
         open={dialogOpen}
@@ -334,6 +307,6 @@ export default function SecretsManagement() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsPageFrame>
   );
 }

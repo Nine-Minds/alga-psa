@@ -27,6 +27,10 @@ export const SERVICE_REQUEST_SUBMISSION_AUDIT_CATALOG = {
   service_request_submission_created: { audience: 'client' },
   service_request_submission_execution_succeeded: { audience: 'client' },
   service_request_submission_execution_failed: { audience: 'client' },
+  // A request an MSP user retired: the requester sees it in their portal history.
+  service_request_submission_cancelled: { audience: 'client' },
+  // The row is gone, so this event only ever reads back through audit_logs itself.
+  service_request_submission_deleted: { audience: 'internal' },
   service_request_submission_mapping_applied: { audience: 'internal' },
   service_request_submission_mapping_field_applied: { audience: 'internal' },
   service_request_submission_mapping_field_failed: { audience: 'internal' },
