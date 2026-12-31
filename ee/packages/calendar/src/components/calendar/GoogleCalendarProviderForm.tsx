@@ -12,10 +12,12 @@ import * as z from 'zod';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow, FormSection } from '@alga-psa/ui/components/FormSection';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { CheckCircle, Clock, ExternalLink, XCircle } from 'lucide-react';
 import { initiateCalendarOAuth, createCalendarProvider, updateCalendarProvider } from '../../actions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -64,7 +66,8 @@ export function GoogleCalendarProviderForm({
   });
 
   const isEditing = !!provider;
-  const hasAttemptedSubmit = form.formState.isSubmitted;
+  const validation = googleCalendarProviderSchema.safeParse(form.watch());
+  const errors = validation.success ? {} : validation.error.flatten().fieldErrors;
 
   // Set OAuth status based on provider status
   useEffect(() => {
@@ -239,195 +242,165 @@ export function GoogleCalendarProviderForm({
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-block">
-      {/* Basic Configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('calendar.providers.google.config.title', { defaultValue: 'Google Calendar configuration' })}</CardTitle>
-          <CardDescription>
-            {t('calendar.providers.google.config.description', { defaultValue: 'Connect your Google Calendar to sync schedule entries' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-field">
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="google-provider-name-input">{t('calendar.providers.google.fields.providerName', { defaultValue: 'Provider name *' })}</Label>
-              <Input
-                id="google-provider-name-input"
-                {...form.register('providerName')}
-                placeholder={t('calendar.providers.google.fields.providerNamePlaceholder', { defaultValue: 'e.g., My Google Calendar' })}
-                className={hasAttemptedSubmit && form.formState.errors.providerName ? 'border-red-500' : ''}
-              />
-              {form.formState.errors.providerName && (
-                <p className="text-sm text-red-500">{form.formState.errors.providerName.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-label">
-              <Label htmlFor="google-calendar-id-input">{t('calendar.providers.google.fields.calendarId', { defaultValue: 'Calendar ID *' })}</Label>
-              <Input
-                id="google-calendar-id-input"
-                {...form.register('calendarId')}
-                placeholder={t('calendar.providers.google.fields.calendarIdPlaceholder', { defaultValue: 'primary' })}
-                className={hasAttemptedSubmit && form.formState.errors.calendarId ? 'border-red-500' : ''}
-              />
-              {form.formState.errors.calendarId && (
-                <p className="text-sm text-red-500">{form.formState.errors.calendarId.message}</p>
-              )}
-              <p className="text-xs text-muted-foreground">{t('calendar.providers.google.fields.calendarIdHint', { defaultValue: 'Usually "primary" for your main calendar' })}</p>
-            </div>
-          </div>
-
-          <div className="space-y-label">
-            <Label htmlFor="google-sync-direction-select">{t('calendar.providers.google.fields.syncDirection', { defaultValue: 'Sync direction *' })}</Label>
-            <CustomSelect
-              id="google-sync-direction-select"
-              value={form.watch('syncDirection')}
-              onValueChange={(value) => form.setValue('syncDirection', value as any)}
-              options={[
-                { value: 'bidirectional', label: t('calendar.providers.common.syncDirections.bidirectional', { defaultValue: 'Bidirectional (recommended)' }) },
-                { value: 'to_external', label: t('calendar.providers.google.syncDirections.toExternal', { defaultValue: 'Alga → Google Calendar only' }) },
-                { value: 'from_external', label: t('calendar.providers.google.syncDirections.fromExternal', { defaultValue: 'Google Calendar → Alga only' }) },
-              ]}
+    <Form
+      id="google-calendar-provider-form"
+      onSubmit={form.handleSubmit(onSubmit)}
+      error={form.formState.errors.root?.message}
+    >
+      <FormSection
+        title={t('calendar.providers.google.config.title', { defaultValue: 'Google Calendar configuration' })}
+        description={t('calendar.providers.google.config.description', { defaultValue: 'Connect your Google Calendar to sync schedule entries' })}
+      >
+        <FormRow>
+          <FormField
+            label={t('calendar.providers.google.fields.providerName', { defaultValue: 'Provider name' })}
+            required
+            error={errors.providerName ? t('calendar.providers.common.errors.providerNameRequired') : null}
+          >
+            <Input
+              id="google-provider-name-input"
+              {...form.register('providerName')}
+              placeholder={t('calendar.providers.google.fields.providerNamePlaceholder', { defaultValue: 'e.g., My Google Calendar' })}
             />
-            {form.formState.errors.syncDirection && (
-              <p className="text-sm text-red-500">{form.formState.errors.syncDirection.message}</p>
-            )}
-          </div>
-
-          <div className="flex items-center space-x-toolbar">
-            <Switch
-              id="google-provider-active-switch"
-              checked={form.watch('isActive')}
-              onCheckedChange={(checked: boolean) => form.setValue('isActive', checked)}
+          </FormField>
+          <FormField
+            label={t('calendar.providers.google.fields.calendarId', { defaultValue: 'Calendar ID' })}
+            required
+            help={t('calendar.providers.google.fields.calendarIdHint', { defaultValue: 'Usually "primary" for your main calendar' })}
+            error={errors.calendarId ? t('calendar.providers.common.errors.calendarIdRequired') : null}
+          >
+            <Input
+              id="google-calendar-id-input"
+              {...form.register('calendarId')}
+              placeholder={t('calendar.providers.google.fields.calendarIdPlaceholder', { defaultValue: 'primary' })}
             />
-            <Label htmlFor="google-provider-active-switch">{t('calendar.providers.google.fields.enableProvider', { defaultValue: 'Enable this provider' })}</Label>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* OAuth Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('calendar.providers.google.oauth.title', { defaultValue: 'Google OAuth authorization' })}</CardTitle>
-          <CardDescription>
-            {t('calendar.providers.google.oauth.description', { defaultValue: 'Authorize access to your Google Calendar' })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-block">
-            {!googleConfigReady && (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  <div className="space-y-2">
-                    <div className="font-medium">{t('calendar.providers.google.configAlert.title', { defaultValue: 'Google is not configured for this tenant.' })}</div>
-                    <div
-                      className="text-sm"
-                      dangerouslySetInnerHTML={{
-                        __html: t('calendar.providers.google.configAlert.body', {
-                          defaultValue: 'Configure tenant-owned Google OAuth first in <strong>Settings → Integrations → Providers</strong>.',
-                        }),
+          </FormField>
+        </FormRow>
+        <FormField
+          label={t('calendar.providers.google.fields.syncDirection', { defaultValue: 'Sync direction' })}
+          required
+          error={errors.syncDirection?.[0]}
+        >
+          <CustomSelect
+            id="google-sync-direction-select"
+            value={form.watch('syncDirection')}
+            onValueChange={(value) => form.setValue('syncDirection', value as any)}
+            options={[
+              { value: 'bidirectional', label: t('calendar.providers.common.syncDirections.bidirectional', { defaultValue: 'Bidirectional (recommended)' }) },
+              { value: 'to_external', label: t('calendar.providers.google.syncDirections.toExternal', { defaultValue: 'Alga → Google Calendar only' }) },
+              { value: 'from_external', label: t('calendar.providers.google.syncDirections.fromExternal', { defaultValue: 'Google Calendar → Alga only' }) },
+            ]}
+          />
+        </FormField>
+        <FormField layout="inline" label={t('calendar.providers.google.fields.enableProvider', { defaultValue: 'Enable this provider' })}>
+          <Switch
+            id="google-provider-active-switch"
+            checked={form.watch('isActive')}
+            onCheckedChange={(checked: boolean) => form.setValue('isActive', checked)}
+          />
+        </FormField>
+      </FormSection>
+      <FormSection
+        title={t('calendar.providers.google.oauth.title', { defaultValue: 'Google OAuth authorization' })}
+        description={t('calendar.providers.google.oauth.description', { defaultValue: 'Authorize access to your Google Calendar' })}
+      >
+        <div className="space-y-block">
+          {!googleConfigReady && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                <div className="space-y-2">
+                  <div className="font-medium">{t('calendar.providers.google.configAlert.title', { defaultValue: 'Google is not configured for this tenant.' })}</div>
+                  <div
+                    className="text-sm"
+                    dangerouslySetInnerHTML={{
+                      __html: t('calendar.providers.google.configAlert.body', {
+                        defaultValue: 'Configure tenant-owned Google OAuth first in <strong>Settings → Integrations → Providers</strong>.',
+                      }),
+                    }}
+                  />
+                  <div>
+                    <Button
+                      id="google-calendar-open-google-settings"
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        window.location.href = '/msp/settings?tab=integrations&category=providers';
                       }}
-                    />
-                    <div>
-                      <Button
-                        id="google-calendar-open-google-settings"
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          window.location.href = '/msp/settings?tab=integrations&category=providers';
-                        }}
-                      >
-                        {t('calendar.providers.google.configAlert.openSettings', { defaultValue: 'Open Google settings' })}
-                      </Button>
-                    </div>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            )}
-            <div className={`p-tile rounded-lg transition-colors ${
-              oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
-            }`}>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-toolbar">
-                  <div className="flex items-center gap-toolbar">
-                    <h4 className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</h4>
-                    <Badge
-                      id="google-oauth-status-badge"
-                      variant={getOAuthBadgeVariant()}
-                      className="flex items-center gap-1"
                     >
-                      {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
-                      {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}
-                      {oauthStatus === 'error' && <XCircle className="h-3 w-3" />}
-                      {getOAuthBadgeLabel()}
-                    </Badge>
+                      {t('calendar.providers.google.configAlert.openSettings', { defaultValue: 'Open Google settings' })}
+                    </Button>
                   </div>
                 </div>
-                <Button
-                  id="google-authorize-button"
-                  type="button"
-                  variant="outline"
-                  onClick={handleAuthorize}
-                  disabled={oauthStatus === 'authorizing' || !googleConfigReady}
-                >
-                  {oauthStatus === 'authorizing' && (
-                    <>
-                      <Clock className="h-4 w-4 mr-toolbar animate-spin" />
-                      {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
-                    </>
-                  )}
-                  {oauthStatus === 'success' && (
-                    <>
-                      <CheckCircle className="h-4 w-4 mr-toolbar" />
-                      {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
-                    </>
-                  )}
-                  {(oauthStatus === 'idle' || oauthStatus === 'error') && (
-                    <>
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
-                      {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
-                    </>
-                  )}
-                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          <div className={`p-tile rounded-lg transition-colors ${
+            oauthStatus === 'success' ? 'bg-success/10 border-2 border-success/30' : 'bg-muted/50'
+          }`}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-toolbar">
+                <div className="flex items-center gap-toolbar">
+                  <p className="font-medium">{t('calendar.providers.common.oauth.status', { defaultValue: 'Connection status' })}</p>
+                  <Badge
+                    id="google-oauth-status-badge"
+                    variant={getOAuthBadgeVariant()}
+                    className="flex items-center gap-1"
+                  >
+                    {oauthStatus === 'success' && <CheckCircle className="h-3 w-3" />}
+                    {oauthStatus === 'authorizing' && <Clock className="h-3 w-3" />}
+                    {oauthStatus === 'error' && <XCircle className="h-3 w-3" />}
+                    {getOAuthBadgeLabel()}
+                  </Badge>
+                </div>
               </div>
+              <Button
+                id="google-authorize-button"
+                type="button"
+                variant="outline"
+                onClick={handleAuthorize}
+                disabled={oauthStatus === 'authorizing' || !googleConfigReady}
+              >
+                {oauthStatus === 'authorizing' && (
+                  <>
+                    <Clock className="h-4 w-4 mr-toolbar animate-spin" />
+                    {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
+                  </>
+                )}
+                {oauthStatus === 'success' && (
+                  <>
+                    <CheckCircle className="h-4 w-4 mr-toolbar" />
+                    {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
+                  </>
+                )}
+                {(oauthStatus === 'idle' || oauthStatus === 'error') && (
+                  <>
+                    <ExternalLink className="h-4 w-4 mr-toolbar" />
+                    {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
+                  </>
+                )}
+              </Button>
             </div>
-
-            {oauthError && (
-              <Alert variant="destructive">
-                <AlertDescription>{oauthError}</AlertDescription>
-              </Alert>
-            )}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Error Display */}
-      {form.formState.errors.root && (
-        <Alert variant="destructive">
-          <AlertDescription>{form.formState.errors.root.message}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Form Actions */}
+          {oauthError && (
+            <Alert variant="destructive">
+              <AlertDescription>{oauthError}</AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </FormSection>
       <DialogFooter>
-        {onCancel && (
-          <Button id="google-provider-cancel-button" type="button" variant="outline" onClick={onCancel}>
-            {t('calendar.providers.common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-        )}
-        <Button
-          id="google-provider-submit-button"
-          type="submit"
-          disabled={isSubmitting || oauthStatus === 'authorizing'}
-        >
-          {isSubmitting
-            ? t('common:actions.saving')
-            : isEditing
-              ? t('calendar.providers.common.actions.updateProvider', { defaultValue: 'Update provider' })
-              : t('calendar.providers.common.actions.createProvider', { defaultValue: 'Create provider' })}
-        </Button>
+        <FormActions
+          id="google-provider-actions"
+          form="google-calendar-provider-form"
+          mode={isEditing ? 'edit' : 'create'}
+          cancelId="google-provider-cancel-button"
+          saveId="google-provider-submit-button"
+          onCancel={onCancel}
+          isSaving={isSubmitting}
+          saveDisabled={oauthStatus === 'authorizing'}
+        />
       </DialogFooter>
-    </form>
+    </Form>
   );
 }

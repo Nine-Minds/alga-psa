@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Nie udało się utworzyć dostawcy kalendarza",
-          "saveFailed": "Nie udało się zapisać dostawcy"
+          "saveFailed": "Nie udało się zapisać dostawcy",
+          "providerNameRequired": "Nazwa dostawcy jest wymagana",
+          "calendarIdRequired": "Identyfikator kalendarza jest wymagany"
         },
         "syncDirections": {
           "bidirectional": "Dwukierunkowa (zalecane)"
@@ -178,12 +180,12 @@
           "description": "Połącz swój Google Calendar, aby synchronizować wpisy harmonogramu"
         },
         "fields": {
-          "providerName": "Nazwa dostawcy *",
+          "providerName": "Nazwa dostawcy",
           "providerNamePlaceholder": "np. Mój Google Calendar",
-          "calendarId": "Identyfikator kalendarza *",
+          "calendarId": "Identyfikator kalendarza",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Zazwyczaj \"primary\" dla głównego kalendarza",
-          "syncDirection": "Kierunek synchronizacji *",
+          "syncDirection": "Kierunek synchronizacji",
           "enableProvider": "Włącz tego dostawcę"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Połącz swój Microsoft Outlook Calendar, aby synchronizować wpisy harmonogramu"
         },
         "fields": {
-          "providerName": "Nazwa dostawcy *",
+          "providerName": "Nazwa dostawcy",
           "providerNamePlaceholder": "np. Mój kalendarz Outlook",
-          "calendarId": "Identyfikator kalendarza *",
+          "calendarId": "Identyfikator kalendarza",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Zazwyczaj \"calendar\" dla głównego kalendarza",
-          "syncDirection": "Kierunek synchronizacji *",
+          "syncDirection": "Kierunek synchronizacji",
           "enableProvider": "Włącz tego dostawcę"
         },
         "syncDirections": {

@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Kalenderanbieter konnte nicht erstellt werden",
-          "saveFailed": "Anbieter konnte nicht gespeichert werden"
+          "saveFailed": "Anbieter konnte nicht gespeichert werden",
+          "providerNameRequired": "Der Anbietername ist erforderlich",
+          "calendarIdRequired": "Die Kalender-ID ist erforderlich"
         },
         "syncDirections": {
           "bidirectional": "Bidirektional (empfohlen)"
@@ -178,12 +180,12 @@
           "description": "Verbinden Sie Ihren Google Calendar, um Termineinträge zu synchronisieren"
         },
         "fields": {
-          "providerName": "Anbietername *",
+          "providerName": "Anbietername",
           "providerNamePlaceholder": "z. B. Mein Google Calendar",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Normalerweise \"primary\" für Ihren Hauptkalender",
-          "syncDirection": "Synchronisierungsrichtung *",
+          "syncDirection": "Synchronisierungsrichtung",
           "enableProvider": "Diesen Anbieter aktivieren"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Verbinden Sie Ihren Microsoft Outlook Calendar, um Termineinträge zu synchronisieren"
         },
         "fields": {
-          "providerName": "Anbietername *",
+          "providerName": "Anbietername",
           "providerNamePlaceholder": "z. B. Mein Outlook-Kalender",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Normalerweise \"calendar\" für Ihren Hauptkalender",
-          "syncDirection": "Synchronisierungsrichtung *",
+          "syncDirection": "Synchronisierungsrichtung",
           "enableProvider": "Diesen Anbieter aktivieren"
         },
         "syncDirections": {

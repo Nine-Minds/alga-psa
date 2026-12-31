@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Falha ao criar provedor de calendário",
-          "saveFailed": "Falha ao salvar provedor"
+          "saveFailed": "Falha ao salvar provedor",
+          "providerNameRequired": "O nome do fornecedor é obrigatório",
+          "calendarIdRequired": "O ID do calendário é obrigatório"
         },
         "syncDirections": {
           "bidirectional": "Bidirecional (recomendado)"
@@ -178,12 +180,12 @@
           "description": "Conecte seu Google Agenda para sincronizar entradas de programação"
         },
         "fields": {
-          "providerName": "Nome do provedor *",
+          "providerName": "Nome do provedor",
           "providerNamePlaceholder": "por exemplo, meu Google Agenda",
-          "calendarId": "ID do calendário *",
+          "calendarId": "ID do calendário",
           "calendarIdPlaceholder": "primário",
           "calendarIdHint": "Geralmente \"primário\" para o seu calendário principal",
-          "syncDirection": "Direção de sincronização *",
+          "syncDirection": "Direção de sincronização",
           "enableProvider": "Ativar este provedor"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Conecte seu calendário do Microsoft Outlook para sincronizar entradas de programação"
         },
         "fields": {
-          "providerName": "Nome do provedor *",
+          "providerName": "Nome do provedor",
           "providerNamePlaceholder": "por exemplo, meu calendário do Outlook",
-          "calendarId": "ID do calendário *",
+          "calendarId": "ID do calendário",
           "calendarIdPlaceholder": "calendário",
           "calendarIdHint": "Normalmente \"calendário\" para o seu calendário principal",
-          "syncDirection": "Direção de sincronização *",
+          "syncDirection": "Direção de sincronização",
           "enableProvider": "Ativar este provedor"
         },
         "syncDirections": {

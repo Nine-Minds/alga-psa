@@ -445,7 +445,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
         id="add-calendar-provider-dialog"
         title={t('calendar.integrations.dialogs.addTitle', { defaultValue: 'Add {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
       >
-        <DialogContent className="max-h-[70vh] overflow-y-auto">
+        <DialogContent>
           <DialogDescription>{t('calendar.integrations.dialogs.addDescription', { defaultValue: "Connect your personal calendar to sync schedule entries you're assigned to." })}</DialogDescription>
           {providerType === 'google' && (
             <GoogleCalendarProviderForm
@@ -471,7 +471,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
         id="edit-calendar-provider-dialog"
         title={t('calendar.integrations.dialogs.editTitle', { defaultValue: 'Edit {{provider}} calendar provider', provider: getProviderLabel(providerType) })}
       >
-        <DialogContent className="max-h-[70vh] overflow-y-auto">
+        <DialogContent>
           <DialogDescription>{t('calendar.integrations.dialogs.editDescription', { defaultValue: 'Update your personal calendar connection settings.' })}</DialogDescription>
           {selectedProvider && providerType === 'google' && (
             <GoogleCalendarProviderForm

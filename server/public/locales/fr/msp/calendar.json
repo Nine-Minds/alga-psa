@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Échec de la création du fournisseur de calendrier",
-          "saveFailed": "Échec de l'enregistrement du fournisseur"
+          "saveFailed": "Échec de l'enregistrement du fournisseur",
+          "providerNameRequired": "Le nom du fournisseur est obligatoire",
+          "calendarIdRequired": "L’identifiant du calendrier est obligatoire"
         },
         "syncDirections": {
           "bidirectional": "Bidirectionnelle (recommandée)"
@@ -178,12 +180,12 @@
           "description": "Connectez votre Google Calendar pour synchroniser les entrées d'horaire"
         },
         "fields": {
-          "providerName": "Nom du fournisseur *",
+          "providerName": "Nom du fournisseur",
           "providerNamePlaceholder": "ex. Mon Google Calendar",
-          "calendarId": "ID du calendrier *",
+          "calendarId": "ID du calendrier",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Généralement « primary » pour votre calendrier principal",
-          "syncDirection": "Sens de synchronisation *",
+          "syncDirection": "Sens de synchronisation",
           "enableProvider": "Activer ce fournisseur"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Connectez votre Microsoft Outlook Calendar pour synchroniser les entrées d'horaire"
         },
         "fields": {
-          "providerName": "Nom du fournisseur *",
+          "providerName": "Nom du fournisseur",
           "providerNamePlaceholder": "ex. Mon calendrier Outlook",
-          "calendarId": "ID du calendrier *",
+          "calendarId": "ID du calendrier",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Généralement « calendar » pour votre calendrier principal",
-          "syncDirection": "Sens de synchronisation *",
+          "syncDirection": "Sens de synchronisation",
           "enableProvider": "Activer ce fournisseur"
         },
         "syncDirections": {

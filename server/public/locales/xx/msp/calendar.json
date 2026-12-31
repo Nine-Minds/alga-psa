@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "⟦Ƒȧīŀḗḓ ŧȯ ƈřḗȧŧḗ ƈȧŀḗƞḓȧř ƥřȯṽīḓḗř⟧",
-          "saveFailed": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ƥřȯṽīḓḗř⟧"
+          "saveFailed": "⟦Ƒȧīŀḗḓ ŧȯ şȧṽḗ ƥřȯṽīḓḗř⟧",
+          "providerNameRequired": "⟦Ƥřȯṽīḓḗř ƞȧḿḗ īş řḗʠŭīřḗḓ⟧",
+          "calendarIdRequired": "⟦Ƈȧŀḗƞḓȧř ĪḒ īş řḗʠŭīřḗḓ⟧"
         },
         "syncDirections": {
           "bidirectional": "⟦Ɓīḓīřḗƈŧīȯƞȧŀ (řḗƈȯḿḿḗƞḓḗḓ)⟧"
@@ -178,12 +180,12 @@
           "description": "⟦Ƈȯƞƞḗƈŧ ẏȯŭř Ɠȯȯɠŀḗ Ƈȧŀḗƞḓȧř ŧȯ şẏƞƈ şƈħḗḓŭŀḗ ḗƞŧřīḗş⟧"
         },
         "fields": {
-          "providerName": "⟦Ƥřȯṽīḓḗř ƞȧḿḗ *⟧",
+          "providerName": "⟦Ƥřȯṽīḓḗř ƞȧḿḗ⟧",
           "providerNamePlaceholder": "⟦ḗ.ɠ., Ḿẏ Ɠȯȯɠŀḗ Ƈȧŀḗƞḓȧř⟧",
-          "calendarId": "⟦Ƈȧŀḗƞḓȧř ĪḒ *⟧",
+          "calendarId": "⟦Ƈȧŀḗƞḓȧř ĪḒ⟧",
           "calendarIdPlaceholder": "⟦ƥřīḿȧřẏ⟧",
           "calendarIdHint": "⟦Ŭşŭȧŀŀẏ \"ƥřīḿȧřẏ\" ƒȯř ẏȯŭř ḿȧīƞ ƈȧŀḗƞḓȧř⟧",
-          "syncDirection": "⟦Şẏƞƈ ḓīřḗƈŧīȯƞ *⟧",
+          "syncDirection": "⟦Şẏƞƈ ḓīřḗƈŧīȯƞ⟧",
           "enableProvider": "⟦Ḗƞȧƀŀḗ ŧħīş ƥřȯṽīḓḗř⟧"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "⟦Ƈȯƞƞḗƈŧ ẏȯŭř Ḿīƈřȯşȯƒŧ Ȯŭŧŀȯȯķ Ƈȧŀḗƞḓȧř ŧȯ şẏƞƈ şƈħḗḓŭŀḗ ḗƞŧřīḗş⟧"
         },
         "fields": {
-          "providerName": "⟦Ƥřȯṽīḓḗř ƞȧḿḗ *⟧",
+          "providerName": "⟦Ƥřȯṽīḓḗř ƞȧḿḗ⟧",
           "providerNamePlaceholder": "⟦ḗ.ɠ., Ḿẏ Ȯŭŧŀȯȯķ Ƈȧŀḗƞḓȧř⟧",
-          "calendarId": "⟦Ƈȧŀḗƞḓȧř ĪḒ *⟧",
+          "calendarId": "⟦Ƈȧŀḗƞḓȧř ĪḒ⟧",
           "calendarIdPlaceholder": "⟦ƈȧŀḗƞḓȧř⟧",
           "calendarIdHint": "⟦Ŭşŭȧŀŀẏ \"ƈȧŀḗƞḓȧř\" ƒȯř ẏȯŭř ḿȧīƞ ƈȧŀḗƞḓȧř⟧",
-          "syncDirection": "⟦Şẏƞƈ ḓīřḗƈŧīȯƞ *⟧",
+          "syncDirection": "⟦Şẏƞƈ ḓīřḗƈŧīȯƞ⟧",
           "enableProvider": "⟦Ḗƞȧƀŀḗ ŧħīş ƥřȯṽīḓḗř⟧"
         },
         "syncDirections": {

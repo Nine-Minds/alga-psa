@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "No se pudo crear el proveedor de calendario",
-          "saveFailed": "No se pudo guardar el proveedor"
+          "saveFailed": "No se pudo guardar el proveedor",
+          "providerNameRequired": "El nombre del proveedor es obligatorio",
+          "calendarIdRequired": "El ID del calendario es obligatorio"
         },
         "syncDirections": {
           "bidirectional": "Bidireccional (recomendado)"
@@ -178,12 +180,12 @@
           "description": "Conecte su Google Calendar para sincronizar entradas de horario"
         },
         "fields": {
-          "providerName": "Nombre del proveedor *",
+          "providerName": "Nombre del proveedor",
           "providerNamePlaceholder": "p. ej., Mi Google Calendar",
-          "calendarId": "ID del calendario *",
+          "calendarId": "ID del calendario",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Normalmente \"primary\" para su calendario principal",
-          "syncDirection": "Dirección de sincronización *",
+          "syncDirection": "Dirección de sincronización",
           "enableProvider": "Activar este proveedor"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Conecte su Microsoft Outlook Calendar para sincronizar entradas de horario"
         },
         "fields": {
-          "providerName": "Nombre del proveedor *",
+          "providerName": "Nombre del proveedor",
           "providerNamePlaceholder": "p. ej., Mi calendario de Outlook",
-          "calendarId": "ID del calendario *",
+          "calendarId": "ID del calendario",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Normalmente \"calendar\" para su calendario principal",
-          "syncDirection": "Dirección de sincronización *",
+          "syncDirection": "Dirección de sincronización",
           "enableProvider": "Activar este proveedor"
         },
         "syncDirections": {

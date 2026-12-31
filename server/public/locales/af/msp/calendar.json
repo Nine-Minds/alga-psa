@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Die kalenderverskaffer kon nie geskep word nie.",
-          "saveFailed": "Die verskaffer kon nie gestoor word nie."
+          "saveFailed": "Die verskaffer kon nie gestoor word nie.",
+          "providerNameRequired": "Die verskaffernaam word vereis",
+          "calendarIdRequired": "Die kalender-ID word vereis"
         },
         "syncDirections": {
           "bidirectional": "In albei rigtings (aanbeveel)"
@@ -178,12 +180,12 @@
           "description": "Koppel u Google Calendar om skedule-inskrywings te sinchroniseer."
         },
         "fields": {
-          "providerName": "Verskaffernaam *",
+          "providerName": "Verskaffernaam",
           "providerNamePlaceholder": "bv. My Google Calendar",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Gewoonlik “primary” vir u hoofkalender",
-          "syncDirection": "Sinchronisasierigting *",
+          "syncDirection": "Sinchronisasierigting",
           "enableProvider": "Aktiveer hierdie verskaffer"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Koppel u Microsoft Outlook Calendar om skedule-inskrywings te sinchroniseer."
         },
         "fields": {
-          "providerName": "Verskaffernaam *",
+          "providerName": "Verskaffernaam",
           "providerNamePlaceholder": "bv. My Outlook Calendar",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Gewoonlik “calendar” vir u hoofkalender",
-          "syncDirection": "Sinchronisasierigting *",
+          "syncDirection": "Sinchronisasierigting",
           "enableProvider": "Aktiveer hierdie verskaffer"
         },
         "syncDirections": {

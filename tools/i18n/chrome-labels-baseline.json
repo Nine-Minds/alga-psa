@@ -73,8 +73,7 @@
     "createNew": 1
   },
   "msp/calendar": {
-    "cancel": 1,
-    "requiredStar": 6
+    "cancel": 1
   },
   "msp/chat": {
     "cancel": 1

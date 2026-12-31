@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Impossibile creare il provider del calendario",
-          "saveFailed": "Impossibile salvare il provider"
+          "saveFailed": "Impossibile salvare il provider",
+          "providerNameRequired": "Il nome del provider è obbligatorio",
+          "calendarIdRequired": "L’ID del calendario è obbligatorio"
         },
         "syncDirections": {
           "bidirectional": "Bidirezionale (consigliato)"
@@ -178,12 +180,12 @@
           "description": "Collega il tuo Google Calendar per sincronizzare le voci di pianificazione"
         },
         "fields": {
-          "providerName": "Nome del provider *",
+          "providerName": "Nome del provider",
           "providerNamePlaceholder": "es. Il mio Google Calendar",
-          "calendarId": "ID calendario *",
+          "calendarId": "ID calendario",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Di solito \"primary\" per il calendario principale",
-          "syncDirection": "Direzione di sincronizzazione *",
+          "syncDirection": "Direzione di sincronizzazione",
           "enableProvider": "Abilita questo provider"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Collega il tuo Microsoft Outlook Calendar per sincronizzare le voci di pianificazione"
         },
         "fields": {
-          "providerName": "Nome del provider *",
+          "providerName": "Nome del provider",
           "providerNamePlaceholder": "es. Il mio calendario Outlook",
-          "calendarId": "ID calendario *",
+          "calendarId": "ID calendario",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Di solito \"calendar\" per il calendario principale",
-          "syncDirection": "Direzione di sincronizzazione *",
+          "syncDirection": "Direzione di sincronizzazione",
           "enableProvider": "Abilita questo provider"
         },
         "syncDirections": {

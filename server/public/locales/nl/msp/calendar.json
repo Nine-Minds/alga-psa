@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Kalenderprovider kon niet worden aangemaakt",
-          "saveFailed": "Provider kon niet worden opgeslagen"
+          "saveFailed": "Provider kon niet worden opgeslagen",
+          "providerNameRequired": "De naam van de provider is verplicht",
+          "calendarIdRequired": "De agenda-ID is verplicht"
         },
         "syncDirections": {
           "bidirectional": "Bidirectioneel (aanbevolen)"
@@ -178,12 +180,12 @@
           "description": "Verbind uw Google Calendar om planningsitems te synchroniseren"
         },
         "fields": {
-          "providerName": "Providernaam *",
+          "providerName": "Providernaam",
           "providerNamePlaceholder": "bijv. Mijn Google Calendar",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Meestal \"primary\" voor uw hoofdkalender",
-          "syncDirection": "Synchronisatierichting *",
+          "syncDirection": "Synchronisatierichting",
           "enableProvider": "Deze provider inschakelen"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Verbind uw Microsoft Outlook Calendar om planningsitems te synchroniseren"
         },
         "fields": {
-          "providerName": "Providernaam *",
+          "providerName": "Providernaam",
           "providerNamePlaceholder": "bijv. Mijn Outlook-kalender",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Meestal \"calendar\" voor uw hoofdkalender",
-          "syncDirection": "Synchronisatierichting *",
+          "syncDirection": "Synchronisatierichting",
           "enableProvider": "Deze provider inschakelen"
         },
         "syncDirections": {

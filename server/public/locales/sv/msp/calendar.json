@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Det gick inte att skapa kalenderanslutningen",
-          "saveFailed": "Det gick inte att spara anslutningen"
+          "saveFailed": "Det gick inte att spara anslutningen",
+          "providerNameRequired": "Leverantörens namn krävs",
+          "calendarIdRequired": "Kalender-ID krävs"
         },
         "syncDirections": {
           "bidirectional": "Dubbelriktad (rekommenderas)"
@@ -178,12 +180,12 @@
           "description": "Anslut din Google Kalender för att synkronisera schemaposter"
         },
         "fields": {
-          "providerName": "Anslutningens namn *",
+          "providerName": "Anslutningens namn",
           "providerNamePlaceholder": "T.ex. Min Google Kalender",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Vanligtvis \"primary\" för din huvudkalender",
-          "syncDirection": "Synkroniseringsriktning *",
+          "syncDirection": "Synkroniseringsriktning",
           "enableProvider": "Aktivera den här anslutningen"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Anslut din Microsoft Outlook-kalender för att synkronisera schemaposter"
         },
         "fields": {
-          "providerName": "Anslutningens namn *",
+          "providerName": "Anslutningens namn",
           "providerNamePlaceholder": "T.ex. Min Outlook-kalender",
-          "calendarId": "Kalender-ID *",
+          "calendarId": "Kalender-ID",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Vanligtvis \"calendar\" för din huvudkalender",
-          "syncDirection": "Synkroniseringsriktning *",
+          "syncDirection": "Synkroniseringsriktning",
           "enableProvider": "Aktivera den här anslutningen"
         },
         "syncDirections": {

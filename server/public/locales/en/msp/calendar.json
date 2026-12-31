@@ -166,7 +166,9 @@
         },
         "errors": {
           "createFailed": "Failed to create calendar provider",
-          "saveFailed": "Failed to save provider"
+          "saveFailed": "Failed to save provider",
+          "providerNameRequired": "Provider name is required",
+          "calendarIdRequired": "Calendar ID is required"
         },
         "syncDirections": {
           "bidirectional": "Bidirectional (recommended)"
@@ -178,12 +180,12 @@
           "description": "Connect your Google Calendar to sync schedule entries"
         },
         "fields": {
-          "providerName": "Provider name *",
+          "providerName": "Provider name",
           "providerNamePlaceholder": "e.g., My Google Calendar",
-          "calendarId": "Calendar ID *",
+          "calendarId": "Calendar ID",
           "calendarIdPlaceholder": "primary",
           "calendarIdHint": "Usually \"primary\" for your main calendar",
-          "syncDirection": "Sync direction *",
+          "syncDirection": "Sync direction",
           "enableProvider": "Enable this provider"
         },
         "syncDirections": {
@@ -213,12 +215,12 @@
           "description": "Connect your Microsoft Outlook Calendar to sync schedule entries"
         },
         "fields": {
-          "providerName": "Provider name *",
+          "providerName": "Provider name",
           "providerNamePlaceholder": "e.g., My Outlook Calendar",
-          "calendarId": "Calendar ID *",
+          "calendarId": "Calendar ID",
           "calendarIdPlaceholder": "calendar",
           "calendarIdHint": "Usually \"calendar\" for your main calendar",
-          "syncDirection": "Sync direction *",
+          "syncDirection": "Sync direction",
           "enableProvider": "Enable this provider"
         },
         "syncDirections": {

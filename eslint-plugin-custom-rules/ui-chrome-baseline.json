@@ -10,16 +10,10 @@
     "ui-settings-group": 1
   },
   "ee/packages/calendar/src/components/calendar/GoogleCalendarProviderForm.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 3,
-    "ui-page-spacing": 2,
-    "ui-settings-group": 7
+    "ui-page-spacing": 2
   },
   "ee/packages/calendar/src/components/calendar/MicrosoftCalendarProviderForm.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 3,
-    "ui-page-spacing": 5,
-    "ui-settings-group": 7
+    "ui-page-spacing": 5
   },
   "ee/packages/microsoft-teams/src/app/teams/auth/popup-complete/TeamsTabPopupComplete.tsx": {
     "ui-page-heading": 1,
