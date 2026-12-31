@@ -15,6 +15,7 @@ import {
 import EntryPopup from '../../../schedule/EntryPopup';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useSchedulingCrossFeature } from '../../../../context/SchedulingCrossFeatureContext';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface WorkItemDrawerProps {
     workItem: IExtendedWorkItem;
@@ -39,7 +40,7 @@ function LoadingState(): React.JSX.Element {
 
 function EmptyState({ message }: { message: string }): React.JSX.Element {
     return (
-        <div className="min-w-auto h-full bg-white p-tile">
+        <div className="min-w-auto h-full bg-white">
             <p className="text-gray-500">{message}</p>
         </div>
     );
@@ -53,7 +54,7 @@ function ErrorState({
     description: string;
 }): React.JSX.Element {
     return (
-        <div className="min-w-auto h-full bg-white p-tile">
+        <div className="min-w-auto h-full bg-white">
             <div className="flex flex-col items-center justify-center h-full text-red-500">
                 <div className="text-lg mb-2">{title}</div>
                 <div className="text-sm">{description}</div>
@@ -277,8 +278,8 @@ export function WorkItemDrawer({
                         ?? (stepData.entity_id ? `/msp/opportunities/${stepData.entity_id}` : null);
 
                     return (
-                        <div className="min-w-auto h-full bg-white p-tile">
-                            <h2 className="text-xl font-bold mb-head">{stepData.name}</h2>
+                        <div className="min-w-auto h-full bg-white">
+                            <DrawerHeader title={stepData.name} />
                             <div className="space-y-block text-sm">
                                 {stepData.description && (
                                     <div>
@@ -326,7 +327,7 @@ export function WorkItemDrawer({
 
                 default:
                     return (
-                        <div className="min-w-auto h-full bg-white p-tile">
+                        <div className="min-w-auto h-full bg-white">
                             <div>{t('workItemDrawer.errors.unsupportedType', { defaultValue: 'Unsupported work item type' })}</div>
                         </div>
                     );

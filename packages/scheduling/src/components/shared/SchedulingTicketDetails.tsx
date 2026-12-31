@@ -3,6 +3,7 @@
 import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { SchedulingTicketDetailsRecord } from '../../actions/ticketLookupActions';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface SchedulingTicketDetailsProps {
   ticket: SchedulingTicketDetailsRecord;
@@ -24,11 +25,11 @@ export function SchedulingTicketDetails({
   }
 
   return (
-    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-2xl font-semibold">
-          {ticket.ticket_number ? t('ticketDetails.numberedTitle', { number: ticket.ticket_number }) : t('ticketDetails.title')}
-        </h2>
+    <div className="h-full">
+      <div className="flex flex-col gap-block">
+        <DrawerHeader
+          title={ticket.ticket_number ? t('ticketDetails.numberedTitle', { number: ticket.ticket_number }) : t('ticketDetails.title')}
+        />
 
         <div>
           <span className="text-sm font-bold">{t('ticketDetails.fields.title.label')}</span>

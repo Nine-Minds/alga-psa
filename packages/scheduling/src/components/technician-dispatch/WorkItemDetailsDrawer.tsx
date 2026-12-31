@@ -23,6 +23,7 @@ import { getSchedulingTicketById } from '../../actions/ticketLookupActions';
 import { getSchedulingProjectTaskById } from '../../actions/projectTaskLookupActions';
 import { SchedulingProjectTaskDetails } from '../shared/SchedulingProjectTaskDetails';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 interface WorkItemDetailsDrawerProps {
     workItem: IExtendedWorkItem;
@@ -183,7 +184,7 @@ export function WorkItemDetailsDrawer({
 
                     return (
                         <div className="h-full">
-                            <h2 className="text-2xl font-bold mb-head">{stepData.name}</h2>
+                            <DrawerHeader title={stepData.name} />
                             <div className="space-y-block text-sm">
                                 {stepData.description && (
                                     <div>
@@ -291,9 +292,9 @@ export function WorkItemDetailsDrawer({
 
                     return (
                         <div className="h-full">
-                            <h2 className="text-2xl font-bold mb-head">
-                                {t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
-                            </h2>
+                            <DrawerHeader
+                                title={t('details.appointmentRequest.title', { defaultValue: 'Appointment request details' })}
+                            />
                             <div className="space-y-block">
                                 <div className="grid grid-cols-2 gap-block text-sm">
                                     <div>

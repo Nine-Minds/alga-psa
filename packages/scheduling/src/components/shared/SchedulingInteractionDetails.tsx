@@ -53,8 +53,8 @@ export function SchedulingInteractionDetails({
   const noteContent = renderNotes(interaction.notes);
 
   return (
-    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
-      <div className="flex flex-col gap-4">
+    <div className="h-full bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+      <div className="flex flex-col gap-block">
         <h2 className="text-2xl font-semibold">{t('interactionDetails.title', { defaultValue: 'Interaction details' })}</h2>
 
         <div>
@@ -65,7 +65,7 @@ export function SchedulingInteractionDetails({
         {noteContent && (
           <div>
             <span className="text-sm font-bold">{t('interactionDetails.fields.notes', { defaultValue: 'Notes' })}</span>
-            <div className="mt-2 prose max-w-none">
+            <div className="mt-head prose max-w-none">
               <RichTextViewer content={noteContent} />
             </div>
           </div>
