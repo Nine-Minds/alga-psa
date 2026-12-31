@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createContractLineFixture, dayFromToday, type ContractLineFixture } from '../../../test-utils/contractLineFixtures';
+import { ensureDefaultBillingProfile } from '../../../test-utils/billingProfileTestHelpers';
 
 const TIMEOUT = 240_000;
 const userId = uuidv4();
@@ -471,6 +472,22 @@ describe('the value of a contract after a line was removed', () => {
     await remove(removed);
     expect(await values()).toEqual([2_500, 2_500, 2_500, 2_500, 2_500]);
     expect(await lineCounts()).toEqual([1, 1]);
+  }, TIMEOUT);
+
+  // The client bills monthly, its default profile quarterly: the 9 000 line charges once a quarter.
+  it("spreads a line over its billing profile's cycle in every monthly value", async () => {
+    await table('client_contracts').where({ client_contract_id: clientContractId }).update({ end_date: dayFromToday(60) });
+    await fixed(9_000);
+    await table('clients').where({ client_id: clientId }).update({ billing_cycle: 'monthly' });
+    await ensureDefaultBillingProfile({ db, tenantId: fixture.tenant }, clientId);
+    await table('client_billing_profiles').where({ client_id: clientId, is_default: true }).update({ billing_cycle: 'quarterly' });
+    expect([
+      (await getContractMonthlyFixedValuesByContract(db, fixture.tenant, [contractId])).get(contractId)?.monthlyValueCents,
+      (await getContractMonthlyValuesByAssignment(db, fixture.tenant, [clientContractId])).get(clientContractId)?.monthlyValueCents,
+      ((await getContractOverview(contractId)) as any).totalEstimatedMonthlyValue,
+      await metric(contractRevenueReport, 'total_monthly_revenue'),
+      await metric(contractExpirationReport, 'expiring_contracts_revenue'),
+    ]).toEqual([3_000, 3_000, 3_000, 3_000, 3_000]);
   }, TIMEOUT);
 
   it('leaves the line out of simulated invoices and keeps its pricing schedule', async () => {

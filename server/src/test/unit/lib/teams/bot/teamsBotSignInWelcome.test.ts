@@ -35,6 +35,11 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/bot/teamsConversationReferences'
   findTeamsConversationReferenceByConversationId: findTeamsConversationReferenceByConversationIdMock,
 }));
 
+const getTeamsBrandNameForTenantMock = vi.hoisted(() => vi.fn(async () => 'AlgaPSA'));
+vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/resolveTeamsBrandName', () => ({
+  getTeamsBrandNameForTenant: getTeamsBrandNameForTenantMock,
+}));
+
 import { handleTeamsAuthCallback } from '@alga-psa/ee-microsoft-teams/lib/teams/handleTeamsAuthCallback';
 
 function buildCallbackRequest(query: string): Request {
@@ -91,6 +96,20 @@ describe('Teams bot sign-in completion (F032)', () => {
     expect(sendInput.activity.attachments?.[0]?.contentType).toBe('application/vnd.microsoft.card.adaptive');
     expect(sendInput.activity.text).toContain('Alex Tech');
     expect(sendInput.activity.text).toContain('my tickets');
+  });
+
+  it('uses the tenant\'s own app name in the welcome card', async () => {
+    getTeamsBrandNameForTenantMock.mockResolvedValueOnce('Contoso IT Desk');
+
+    await handleTeamsAuthCallback(
+      buildCallbackRequest('tenantId=tenant-1&conversationId=conversation-9'),
+      'bot'
+    );
+
+    const { activity } = sendBotActivityMock.mock.calls[0][0];
+    expect(JSON.stringify(activity)).toContain('You are signed in to Contoso IT Desk');
+    expect(JSON.stringify(activity)).not.toContain('AlgaPSA');
+    expect(getTeamsBrandNameForTenantMock).toHaveBeenCalledWith('tenant-1');
   });
 
   it('T058: retries with a hero card when the adaptive welcome card is rejected', async () => {

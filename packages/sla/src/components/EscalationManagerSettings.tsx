@@ -167,7 +167,7 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.board', { defaultValue: 'Board' }),
       dataIndex: 'board_name',
-      minWidth: '150px',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-gray-800">{value}</span>
       ),
@@ -175,7 +175,8 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 1 }),
       dataIndex: 'level_1',
-      minWidth: '205px',
+      kind: 'control',
+      keep: 1,
       render: (_, record) => (
         <UserPicker
           id={`escalation-l1-${record.board_id}`}
@@ -192,7 +193,8 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 2 }),
       dataIndex: 'level_2',
-      minWidth: '205px',
+      kind: 'control',
+      keep: 2,
       render: (_, record) => (
         <UserPicker
           id={`escalation-l2-${record.board_id}`}
@@ -209,7 +211,8 @@ export const EscalationManagerSettings: React.FC = () => {
     {
       title: t('escalationManager.columns.levelManager', { defaultValue: 'Level {{level}} manager', level: 3 }),
       dataIndex: 'level_3',
-      minWidth: '205px',
+      kind: 'control',
+      keep: 3,
       render: (_, record) => (
         <UserPicker
           id={`escalation-l3-${record.board_id}`}
@@ -273,9 +276,9 @@ export const EscalationManagerSettings: React.FC = () => {
       )}
 
       {configs.length === 0 ? (
-        <div className="text-center py-8 text-gray-500">
+        <p className="text-sm text-muted-foreground">
           {t('escalationManager.noBoards', { defaultValue: 'No boards found. Create a board first to configure escalation managers.' })}
-        </div>
+        </p>
       ) : (
         <DataTable
           data={configs}

@@ -35,7 +35,6 @@
       "advancedSettings": "Advanced settings",
       "edit": "Edit",
       "delete": "Delete",
-      "addNew": "Add new tax rate",
       "add": "Add tax rate",
       "update": "Update tax rate",
       "cancel": "Cancel"
@@ -54,8 +53,7 @@
       },
       "placeholders": {
         "loadingRegions": "Loading regions...",
-        "selectRegion": "Select tax region",
-        "percentage": "Enter percentage"
+        "selectRegion": "Select tax region"
       },
       "activeHint": "Inactive rates are ignored when invoices are taxed.",
       "regionDescription": "This rate applies to invoices taxed in {{region}}."
@@ -128,7 +126,6 @@
       "enableCompositeMessage": "To use tax components, mark this rate as composite when editing it."
     },
     "brackets": {
-      "intro": "Progressive tax brackets apply different rates to different portions of an amount.",
       "precedence": "When brackets are defined, they take precedence over the flat percentage rate."
     }
   },
@@ -264,13 +261,11 @@
       "configurationType": "Configuration type",
       "quantity": {
         "label": "Quantity",
-        "placeholder": "Enter quantity",
         "help": "Number of units of this service",
         "errorNegative": "Quantity cannot be negative"
       },
       "customRate": {
         "label": "Custom rate",
-        "placeholder": "Enter rate",
         "placeholderDefault": "Default: {{rate}}",
         "helpCustom": "Custom rate for this service",
         "helpUseDefault": "Leave blank to use default rate ({{rate}})",
@@ -297,7 +292,6 @@
       },
       "unitRate": {
         "label": "Unit rate",
-        "placeholder": "0.00",
         "help": "Rate billed for each seat/unit in every service period."
       }
     },
@@ -325,13 +319,11 @@
     "fields": {
       "minimumBillableTime": {
         "label": "Minimum billable time (minutes)",
-        "placeholder": "15",
         "help": "Minimum time to bill (e.g., 15 minutes)",
         "errorNegative": "Minimum billable time cannot be negative"
       },
       "roundUpToNearest": {
         "label": "Round up to nearest (minutes)",
-        "placeholder": "15",
         "help": "Round time entries up to nearest increment",
         "errorNegative": "Round up value cannot be negative"
       },
@@ -341,7 +333,6 @@
       },
       "newUserTypeRate": {
         "label": "Rate",
-        "placeholder": "Enter rate",
         "errorNegative": "User type rate cannot be negative"
       }
     },
@@ -378,7 +369,6 @@
       },
       "minimumUsage": {
         "label": "Minimum usage threshold",
-        "placeholder": "0",
         "help": "Floor applied to recorded usage (0 for no minimum). It only applies when the period has a usage record — even an explicit zero — and never creates a charge on its own.",
         "errorNegative": "Minimum usage cannot be negative",
         "labelAdditive": "Minimum per entry",
@@ -422,7 +412,6 @@
     "fields": {
       "totalMinutes": {
         "label": "Total minutes",
-        "placeholder": "Enter total hours",
         "help": "The total number of minutes included in this bucket contract line",
         "errorPositive": "Total minutes must be greater than zero"
       },
@@ -435,7 +424,6 @@
       },
       "overageRate": {
         "label": "Overage rate",
-        "placeholder": "Enter overage rate",
         "help": "The hourly rate charged for hours used beyond the bucket limit",
         "errorNegative": "Overage rate cannot be negative"
       },

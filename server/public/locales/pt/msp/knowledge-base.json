@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Base de conhecimento",
-    "subtitle": "Criar e gerenciar artigos da base de conhecimento",
     "actions": {
       "import": "Importar",
       "newArticle": "Novo artigo"
@@ -49,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artigos da base de conhecimento",
     "countSummary": "Artigo(s) {{count}}",
     "itemLabel": "artigos",
     "empty": "Nenhum artigo encontrado",
-    "createFirst": "Crie seu primeiro artigo",
     "table": {
       "title": "Título",
       "type": "Tipo",

@@ -170,4 +170,22 @@ describe('billing profiles S8 — per-profile cycles (T034, T035, T036)', () => 
     const cycles = await cyclesFor(clientId);
     expect(cycles.every((cycle: any) => cycle.billing_cycle === 'weekly')).toBe(true);
   }, HOOK_TIMEOUT);
+
+  it('the default profile’s own cycle replaces the client’s; text that is no cycle does not', async () => {
+    for (const [stored, expected] of [['quarterly', 'quarterly'], ['every now and then', 'monthly']]) {
+      const clientId = await seedClient(`Default on ${stored}`);
+      const defaultProfileId = await ensureDefaultBillingProfile({ db, tenantId }, clientId);
+      await table('client_billing_profiles')
+        .where({ billing_profile_id: defaultProfileId })
+        .update({ billing_cycle: stored });
+
+      await createClientContractLineCycles(
+        db,
+        { client_id: clientId, tenant: tenantId, billing_cycle: 'monthly' } as any,
+        { manual: true },
+      );
+
+      expect((await cyclesFor(clientId)).map((cycle: any) => cycle.billing_cycle)).toEqual([expected]);
+    }
+  }, HOOK_TIMEOUT);
 });

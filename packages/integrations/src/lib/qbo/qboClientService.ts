@@ -305,21 +305,23 @@ export function getQboOAuthScopesString(): string {
   return getQboOAuthScopes().join(' ');
 }
 
-export async function getStoredQboCredentialsMap(tenantId: string): Promise<Record<string, QboTenantCredentials>> {
+export async function getStoredQboCredentialsMap(tenantId: string, options?: { strict?: boolean }): Promise<Record<string, QboTenantCredentials>> {
   const secretProvider = await getSecretProviderInstance();
-  const secret = await secretProvider.getTenantSecret(tenantId, QBO_CREDENTIALS_SECRET);
-  if (!secret) {
+  const secret = await secretProvider.getTenantSecret(tenantId, QBO_CREDENTIALS_SECRET, options);
+  if (secret === undefined || (!options?.strict && !secret)) {
     return {};
   }
 
   try {
     const allCredentials = JSON.parse(secret) as Record<string, QboTenantCredentials>;
-    if (typeof allCredentials !== 'object' || allCredentials === null) {
+    if (typeof allCredentials !== 'object' || allCredentials === null || (options?.strict && Array.isArray(allCredentials))) {
+      if (options?.strict) throw new Error('Invalid QBO connection store');
       logger.warn(`Invalid QBO credentials structure: not an object for tenant ${tenantId}`);
       return {};
     }
     return allCredentials;
   } catch (error) {
+    if (options?.strict) throw new Error('Invalid QBO connection store');
     // Parse errors can quote the stored secret payload; log only the error type.
     logger.error(
       `Error parsing QBO credentials for tenant ${tenantId}: ${error instanceof Error ? error.name : 'unknown error'}`

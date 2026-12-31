@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
@@ -15,6 +16,8 @@ import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { ListCard, ListCardBody, ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
+import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
 import { cancelAccountingExportBatch, createAccountingExportBatch, downloadAccountingExportArtifact, executeAccountingExportBatch, getAccountingExportBatch, getAccountingExportConnections, listAccountingExportBatches } from '@alga-psa/billing/actions/accountingExportActions';
 import type { AccountingExportActionError } from '@alga-psa/billing/actions/accountingExportActions';
 import { getUnmappedQuickBooksEntities, saveQuickBooksExportMappings } from '../../../actions/quickBooksExportMappingActions';
@@ -560,32 +563,32 @@ export default function AccountingExportsTab(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-6" id="billing-accounting-exports">
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div>
-            <CardTitle>{t('accountingExports.title', { defaultValue: 'Accounting exports' })}</CardTitle>
-            <CardDescription>
-              {t('accountingExports.description', {
-                defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
-              })}
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              id="accounting-exports-refresh"
-              variant="outline"
-              onClick={() => void loadBatches()}
-              disabled={loading}
-            >
-              {t('accountingExports.actions.refresh', { defaultValue: 'Refresh' })}
-            </Button>
-            <Button onClick={() => setCreateOpen(true)} id="accounting-exports-new-batch">
-              {t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
+    <ListPage edge="shell" id="billing-accounting-exports">
+      <PageHeaderActions>
+        <ListPageActions
+          id="accounting-exports"
+          secondary={[{
+            id: 'accounting-exports-refresh',
+            label: t('accountingExports.actions.refresh', { defaultValue: 'Refresh' }),
+            onSelect: () => void loadBatches(),
+            disabled: loading,
+          }]}
+          primary={
+            <CreateButton
+              onClick={() => setCreateOpen(true)}
+              id="accounting-exports-new-batch"
+              label={t('accountingExports.actions.newExport', { defaultValue: 'New export' })}
+            />
+          }
+        />
+      </PageHeaderActions>
+      <p className="mb-head text-sm text-muted-foreground">
+        {t('accountingExports.description', {
+          defaultValue: 'Create export batches, validate mappings, and deliver files for manual import into your accounting system.',
+        })}
+      </p>
+      <ListCard>
+        <ListCardBody className="pt-list-y">
           {loading ? (
             <div className="text-sm text-muted-foreground">
               {t('accountingExports.states.loadingBatches', { defaultValue: 'Loading batches...' })}
@@ -617,7 +620,7 @@ export default function AccountingExportsTab(): React.JSX.Element {
                     <TableCell>{formatIso(batch.created_at)}</TableCell>
                     <TableCell>{formatIso(batch.updated_at)}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-toolbar">
                         <Button
                           variant="outline"
                           size="sm"
@@ -641,8 +644,8 @@ export default function AccountingExportsTab(): React.JSX.Element {
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
+        </ListCardBody>
+      </ListCard>
 
       <Dialog
         isOpen={createOpen}
@@ -1017,6 +1020,6 @@ export default function AccountingExportsTab(): React.JSX.Element {
         }}
         onSubmit={(decisions) => void onSubmitUnmapped(decisions)}
       />
-    </div>
+    </ListPage>
   );
 }

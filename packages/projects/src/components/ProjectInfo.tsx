@@ -6,10 +6,11 @@ import { ITag } from '@alga-psa/types';
 import HoursProgressBar from './HoursProgressBar';
 import { calculateProjectCompletion } from '@alga-psa/projects/lib/projectUtils';
 import { projectScreenOffers } from '../lib/projectSurface';
-import { Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
+import { Boxes, Download, Edit2, Mail, Package, Printer, Save, Settings2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
+import { PageActions, RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { useDrawer } from "@alga-psa/ui";
 import ProjectDetailsEdit from './ProjectDetailsEdit';
@@ -88,7 +89,8 @@ export default function ProjectInfo({
   const { selectedTaskIds } = useTaskSelection();
   const selectedTaskCount = selectedTaskIds.size;
 
-  const [currentProject, setCurrentProject] = useState(project);
+  const [savedProject, setSavedProject] = useState<{ base: IProject; value: IProject } | null>(null);
+  const currentProject = savedProject?.base === project ? savedProject.value : project;
   useRecordCrumb(currentProject.project_name);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showExportDialog, setShowExportDialog] = useState(false);
@@ -131,6 +133,7 @@ export default function ProjectInfo({
           remainingHours: metrics.remainingHours || 0
         });
       } else {
+        setProjectMetrics(null);
         console.error('Error fetching project metrics:', metricsResult.reason);
       }
 
@@ -156,18 +159,14 @@ export default function ProjectInfo({
 
     fetchProjectMetrics();
     return () => { stale = true; };
-  }, [project.project_id, billingIntegration, sharedMode]);
-
-  useEffect(() => {
-    setCurrentProject(project);
-  }, [project]);
+  }, [project.project_id, project.budgeted_hours, billingIntegration, sharedMode]);
 
   const handleEditClick = () => {
     openDrawer(
       <ProjectDetailsEdit
         initialProject={currentProject}
         onSave={(updatedProject) => {
-          setCurrentProject(updatedProject);
+          setSavedProject({ base: project, value: updatedProject });
           if (onProjectUpdate) {
             onProjectUpdate(updatedProject);
           }
@@ -204,125 +203,93 @@ export default function ProjectInfo({
   };
 
   return (
-    <div className="space-y-2 mb-1">
-      {/* First line: Back nav, project number, title, tags, and edit button */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-5">
-          {sharedMode ? (
-            backHref ? <BackNav href={backHref} backTo="sharedTasks" /> : null
-          ) : (
-            <BackNav href="/msp/projects" backTo="projects" />
-          )}
+    <>
+      <RecordHeading
+        back={sharedMode
+          ? (backHref ? <BackNav href={backHref} backTo="sharedTasks" /> : null)
+          : <BackNav href="/msp/projects" backTo="projects" />}
+        title={currentProject.project_name}
+        badges={(
+          <>
+            <span className="text-sm font-medium text-[rgb(var(--color-text-500))]">{currentProject.project_number}</span>
+            {onTagsChange && !projectFrozen && !sharedMode && (
+              <TagManager
+                entityId={project.project_id}
+                entityType="project"
+                initialTags={projectTags}
+                onTagsChange={onTagsChange}
+              />
+            )}
+          </>
+        )}
+        actions={manageOffered ? (
+          <PageActions
+            id="project-actions"
+            controls={<ProjectTasksShareMenu />}
+            secondary={[
+              {
+                id: 'save-as-template-button',
+                label: t('projectInfo.saveAsTemplate', 'Save as template'),
+                icon: Save,
+                onSelect: () => setShowTemplateDialog(true),
+              },
+              {
+                id: 'export-tasks-button',
+                label: selectedTaskCount > 0
+                  ? t('export.exportSelected', 'Export {{count}} selected', { count: selectedTaskCount })
+                  : t('export.exportTasks', 'Export tasks'),
+                icon: Download,
+                onSelect: () => setShowExportDialog(true),
+              },
+              {
+                id: 'send-status-update-button',
+                label: t('statusUpdate.button', 'Send status update'),
+                icon: Mail,
+                onSelect: () => setShowStatusUpdateDialog(true),
+              },
+              ...(materialsOffered ? [{
+                id: 'project-materials-button',
+                label: t('projectInfo.materials', 'Materials'),
+                icon: Boxes,
+                onSelect: handleMaterialsClick,
+              }] : []),
+              {
+                id: 'project-staging-button',
+                label: t('projectInfo.staging', 'Staging'),
+                icon: Package,
+                href: `/msp/projects/${project.project_id}/staging`,
+              },
+            ]}
+            primary={(
+              <Button id="edit-project-button" onClick={handleEditClick}>
+                <Edit2 className="mr-2 h-4 w-4" />
+                {t('common:actions.edit', 'Edit')}
+              </Button>
+            )}
+          />
+        ) : null}
+      />
 
-          {/* Project number */}
-          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
-            {currentProject.project_number}
-          </span>
-
-          <h1 className="text-xl font-bold">{currentProject.project_name}</h1>
-          {/* Tags using TagManager for inline editing */}
-          {onTagsChange && !projectFrozen && !sharedMode && (
-            <TagManager
-              entityId={project.project_id}
-              entityType="project"
-              initialTags={projectTags}
-              onTagsChange={onTagsChange}
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {manageOffered && (<>
-          <Button
-            id="save-as-template-button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowTemplateDialog(true)}
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {t('projectInfo.saveAsTemplate', 'Save as template')}
-          </Button>
-          <Button
-            id="export-tasks-button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowExportDialog(true)}
-          >
-            <Download className="h-4 w-4 mr-2" />
-            {selectedTaskCount > 0
-              ? t('export.exportSelected', 'Export {{count}} selected', { count: selectedTaskCount })
-              : t('export.exportTasks', 'Export tasks')}
-          </Button>
-          <Button
-            id="send-status-update-button"
-            variant="outline"
-            size="sm"
-            onClick={() => setShowStatusUpdateDialog(true)}
-          >
-            <Mail className="h-4 w-4 mr-2" />
-            {t('statusUpdate.button', 'Send status update')}
-          </Button>
-          <ProjectTasksShareMenu />
-          {materialsOffered && <Button
-            id="project-materials-button"
-            variant="outline"
-            size="sm"
-            onClick={handleMaterialsClick}
-          >
-            {t('projectInfo.materials', 'Materials')}
-          </Button>}
-          <Button
-            id="project-staging-button"
-            variant="outline"
-            size="sm"
-            asChild
-          >
-            <a href={`/msp/projects/${project.project_id}/staging`}>
-              <Package className="h-4 w-4 mr-2" />
-              {t('projectInfo.staging', 'Staging')}
-            </a>
-          </Button>
-          <Button
-            id="edit-project-button"
-            variant="outline"
-            size="sm"
-            onClick={handleEditClick}
-          >
-            <Edit2 className="h-4 w-4 mr-2" />
-            {t('common:actions.edit', 'Edit')}
-          </Button>
-          </>)}
-        </div>
-      </div>
-      
-      {/* Project description */}
       {currentProject.description && (
-        <p className="text-sm text-gray-600 dark:text-gray-400">{currentProject.description}</p>
+        <p className="mb-head text-sm text-[rgb(var(--color-text-500))]">{currentProject.description}</p>
       )}
 
-      {/* Second line: Project metadata */}
-      <div className="flex items-center space-x-8">
-        {/* Client Section */}
-        <div className="flex items-center space-x-2">
-          <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('projectInfo.client', 'Client:')}</h5>
-          <p className="text-base text-gray-800 dark:text-gray-200">
-            {currentProject.client_name || t('projectInfo.notAvailable', 'N/A')}
-          </p>
+      <div id="project-facts" className="mb-block flex flex-wrap items-center gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-800))]">
+        <div className="flex items-center gap-label">
+          <span className="font-semibold">{t('projectInfo.client', 'Client:')}</span>
+          <span>{currentProject.client_name || t('projectInfo.notAvailable', 'N/A')}</span>
+        </div>
+        <div className="flex items-center gap-label">
+          <span className="font-semibold">{t('projectInfo.contact', 'Contact:')}</span>
+          <span>{contact?.full_name || t('projectInfo.notAvailable', 'N/A')}</span>
         </div>
 
-        {/* Contact Section */}
-        <div className="flex items-center space-x-2">
-          <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('projectInfo.contact', 'Contact:')}</h5>
-          <p className="text-base text-gray-800 dark:text-gray-200">
-            {contact?.full_name || t('projectInfo.notAvailable', 'N/A')}
-          </p>
-        </div>
-        
         {/* Project Budget Section - takes remaining space */}
-        {projectMetrics && (
-          <div className="flex items-center space-x-2 flex-1">
-            <h5 className="font-bold text-gray-800 dark:text-gray-200">{t('projectInfo.budget', 'Budget:')}</h5>
-            <div className="flex items-center space-x-3 flex-1">
-              <span className="text-base text-gray-800 dark:text-gray-200 whitespace-nowrap">
+        {Object.hasOwn(project, 'budgeted_hours') && projectMetrics && (
+          <div className="flex min-w-60 flex-1 items-center gap-label">
+            <span className="font-semibold">{t('projectInfo.budget', 'Budget:')}</span>
+            <div className="flex flex-1 items-center gap-toolbar">
+              <span className="whitespace-nowrap">
                 {t('hoursUsed', '{{spent}} of {{budgeted}} hours', { spent: projectMetrics.spentHours.toFixed(1), budgeted: projectMetrics.budgetedHours.toFixed(1) })}
               </span>
               <div className="flex-1">
@@ -386,7 +353,7 @@ export default function ProjectInfo({
         phases={phases}
         selectedTaskIds={selectedTaskIds}
       />
-    </div>
+    </>
   );
 }
 
@@ -420,7 +387,6 @@ function ProjectTasksShareMenu() {
   return (
     <ShareActionsMenu
       id="project-tasks-share-actions"
-      triggerSize="sm"
       tooltip={t('projectInfo.shareTooltip', { defaultValue: 'Print, import and export' })}
       actions={actions}
     />

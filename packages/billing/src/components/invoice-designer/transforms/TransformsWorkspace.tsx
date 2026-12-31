@@ -19,6 +19,7 @@ import type {
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { AsyncSearchableSelect } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
@@ -928,7 +929,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-sort-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -940,9 +941,8 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : keys,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: '+ Sort key' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addSortKey', { defaultValue: 'Add sort key' })}
+	          />
         </div>
       );
     }
@@ -1109,7 +1109,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               )}
             </div>
           ))}
-	          <Button
+	          <CreateButton
 	            id={`transform-aggregate-add-${selectedOperation.id}`}
 	            variant="outline"
 	            size="sm"
@@ -1128,9 +1128,8 @@ const TransformsWorkspace: React.FC<Props> = ({
                   : aggregations,
               }))
             }
-          >
-            {t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: '+ Aggregation' })}
-          </Button>
+	            label={t('invoiceDesigner.transforms.inspector.addAggregation', { defaultValue: 'Add aggregation' })}
+	          />
         </div>
       );
     }
@@ -1315,18 +1314,34 @@ const TransformsWorkspace: React.FC<Props> = ({
             </div>
           </div>
 	          <div className="flex flex-wrap gap-2">
-	            <Button id="transform-add-filter" size="sm" variant="outline" onClick={() => addOperation('filter')}>
-	              {t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: '+ Filter' })}
-	            </Button>
-	            <Button id="transform-add-sort" size="sm" variant="outline" onClick={() => addOperation('sort')}>
-	              {t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: '+ Sort' })}
-	            </Button>
-	            <Button id="transform-add-group" size="sm" variant="outline" onClick={() => addOperation('group')}>
-	              {t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: '+ Group' })}
-	            </Button>
-	            <Button id="transform-add-aggregate" size="sm" variant="outline" onClick={() => addOperation('aggregate')}>
-	              {t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: '+ Aggregate' })}
-	            </Button>
+	            <CreateButton
+	              id="transform-add-filter"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('filter')}
+	              label={t('invoiceDesigner.transforms.pipeline.addFilter', { defaultValue: 'Add filter' })}
+	            />
+	            <CreateButton
+	              id="transform-add-sort"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('sort')}
+	              label={t('invoiceDesigner.transforms.pipeline.addSort', { defaultValue: 'Add sort' })}
+	            />
+	            <CreateButton
+	              id="transform-add-group"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('group')}
+	              label={t('invoiceDesigner.transforms.pipeline.addGroup', { defaultValue: 'Add group' })}
+	            />
+	            <CreateButton
+	              id="transform-add-aggregate"
+	              size="sm"
+	              variant="outline"
+	              onClick={() => addOperation('aggregate')}
+	              label={t('invoiceDesigner.transforms.pipeline.addAggregate', { defaultValue: 'Add aggregate' })}
+	            />
 	          </div>
 
           {transforms.operations.length === 0 ? (

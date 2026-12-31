@@ -14,29 +14,52 @@ export async function getAuthenticatedClientId(
   userId: string,
   tenant: string
 ): Promise<string> {
-  const scopedDb = tenantDb(trx, tenant);
+  const lookup = await lookupClientIdForUser(trx, userId, tenant);
+  if (lookup.status === 'no_contact') throw new Error('User not associated with a contact');
+  if (lookup.status === 'no_client') throw new Error('Contact not associated with a client');
+  return lookup.clientId;
+}
 
-  const userRecord = await scopedDb.table('users')
-    .where({
-      user_id: userId,
-    })
-    .first();
+type ClientIdLookup =
+  | { status: 'ok'; clientId: string }
+  | { status: 'no_contact' }
+  | { status: 'no_client' };
 
-  if (!userRecord?.contact_id) {
-    throw new Error('User not associated with a contact');
-  }
+/** contact -> client, tenant-scoped; shared by the throwing and null-returning helpers. */
+async function lookupClientIdForContact(trx: Knex | Knex.Transaction, contactId: string, tenant: string): Promise<ClientIdLookup> {
+  const contact = await tenantDb(trx, tenant).table('contacts').where({ contact_name_id: contactId }).first();
+  if (!contact?.client_id) return { status: 'no_client' };
+  return { status: 'ok', clientId: contact.client_id };
+}
 
-  const contact = await scopedDb.table('contacts')
-    .where({
-      contact_name_id: userRecord.contact_id,
-    })
-    .first();
+/** user -> contact -> client lookup, tenant-scoped. */
+async function lookupClientIdForUser(trx: Knex.Transaction, userId: string, tenant: string): Promise<ClientIdLookup> {
+  const userRecord = await tenantDb(trx, tenant).table('users').where({ user_id: userId }).first();
+  if (!userRecord?.contact_id) return { status: 'no_contact' };
+  return lookupClientIdForContact(trx, userRecord.contact_id, tenant);
+}
 
-  if (!contact?.client_id) {
-    throw new Error('Contact not associated with a client');
-  }
+/**
+ * Gate for portal-only actions: is this session an authenticated client-portal user (not an
+ * internal/MSP user)? Authorization for the own-client portal surface is "being a portal user";
+ * what the user may see is then narrowed to their own client by getClientIdFromPortalSession.
+ */
+export function canAccessClientPortal(user: { user_type?: string | null }): boolean {
+  return isClientUserType(user.user_type);
+}
 
-  return contact.client_id;
+/**
+ * The session user's own client, or null for an internal user, a user with no contact, or a
+ * contact with no client (contact comes from the session user). Never throws for those cases and takes no client id from the request.
+ */
+export async function getClientIdFromPortalSession(
+  trx: Knex | Knex.Transaction,
+  user: { user_type?: string | null; contact_id?: string | null },
+  tenant: string
+): Promise<string | null> {
+  if (!isClientUserType(user.user_type) || !user.contact_id) return null;
+  const lookup = await lookupClientIdForContact(trx, user.contact_id, tenant);
+  return lookup.status === 'ok' ? lookup.clientId : null;
 }
 
 /**

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { IOnlineMeeting, IOnlineMeetingArtifact } from '@alga-psa/types';
 import {
+  captureMeetingArtifacts,
   fetchAndPersistMeetingArtifacts,
   isRecordingFetchDue,
   recordingFetchIntervalMs,
@@ -270,7 +271,7 @@ describe('online meeting artifact capture', () => {
     );
 
     expect(source).toContain('refreshMeetingRecordings');
-    expect(source).toContain('fetchAndPersistMeetingArtifacts');
+    expect(source).toContain('captureMeetingArtifacts');
     expect(source).toContain('actorUserId: user.user_id');
     expect(source).toContain('buildTeamsArtifactCaptureDeps');
   });
@@ -297,5 +298,175 @@ describe('online meeting artifact capture', () => {
     expect(harness.deps.upsertArtifact).not.toHaveBeenCalled();
     expect(harness.deps.updateMeeting).not.toHaveBeenCalled();
     expect(harness.artifacts).toHaveLength(0);
+  });
+
+  describe('when part of the fetch fails', () => {
+    const INPUT = { tenantId: 'tenant-1', meetingId: 'meeting-1', actorUserId: 'actor-1' };
+    const HOUR = 60 * 60 * 1000;
+    // The fixture meeting ended at 2026-06-01T09:30Z.
+    const hoursAfterEnd = (hours: number) => new Date(Date.parse('2026-06-01T09:30:00.000Z') + hours * HOUR);
+
+    const RECORDING = { artifactType: 'recording', providerArtifactId: 'rec-1', contentUrl: 'https://graph/rec-1', createdDateTime: null };
+    const TRANSCRIPT = { artifactType: 'transcript', providerArtifactId: 'tr-1', contentUrl: 'https://graph/tr-1', createdDateTime: null, transcriptContent: 'WEBVTT' };
+    const failure = (artifactType: string, code: string, permanent = true) =>
+      ({ artifactType, stage: 'list', status: permanent ? 403 : 503, code, permanent, message: code });
+    const ACCESS_DISABLED = failure('transcript', 'transcript_access_disabled');
+    const OUTAGE = [
+      failure('recording', 'capture_temporarily_failed', false),
+      failure('transcript', 'capture_temporarily_failed', false),
+    ];
+
+    function attempt(
+      result: { artifacts?: unknown[]; failures?: unknown[] } | Error,
+      hours: number,
+      options: Parameters<typeof createDeps>[0] = {},
+    ) {
+      const harness = createDeps(options);
+      harness.deps.fetchArtifacts = vi.fn(async () => {
+        if (result instanceof Error) throw result;
+        return { artifacts: result.artifacts ?? [], failures: result.failures ?? [] };
+      }) as any;
+      harness.deps.now = () => hoursAfterEnd(hours);
+      return harness;
+    }
+
+    it('saves the recording and keeps waiting for a refused transcript, but only for 48 hours', async () => {
+      const early = attempt({ artifacts: [RECORDING], failures: [ACCESS_DISABLED] }, 3);
+      await captureMeetingArtifacts(INPUT, early.deps as any);
+      expect(early.artifacts.map((row) => row.provider_artifact_id)).toEqual(['rec-1']);
+      expect(early.updates).toEqual([{
+        status: 'recording_pending',
+        error_code: 'transcript_access_disabled',
+        recording_fetch_attempts: 1,
+        last_fetch_at: hoursAfterEnd(3),
+      }]);
+
+      const late = attempt({ artifacts: [RECORDING], failures: [ACCESS_DISABLED] }, 49);
+      await captureMeetingArtifacts(INPUT, late.deps as any);
+      expect(late.updates.at(-1)).toMatchObject({ status: 'recording_ready', error_code: 'transcript_access_disabled' });
+    });
+
+    it('saves the transcript when the recording is refused', async () => {
+      const harness = attempt({
+        artifacts: [TRANSCRIPT],
+        failures: [failure('recording', 'recording_permission_denied')],
+      }, 3);
+      const { failures } = await captureMeetingArtifacts(INPUT, harness.deps as any);
+
+      expect(harness.artifacts[0]).toMatchObject({ provider_artifact_id: 'tr-1', document_id: 'doc-new' });
+      expect(harness.updates.at(-1)).toMatchObject({ status: 'recording_pending', error_code: 'recording_permission_denied' });
+      expect(failures).toHaveLength(1);
+    });
+
+    it('records the attempt when the fetch throws, so the backoff applies', async () => {
+      const harness = attempt(new Error('socket hang up'), 1);
+      const result = await fetchAndPersistMeetingArtifacts(INPUT, harness.deps as any);
+
+      expect(harness.updates.at(-1)).toMatchObject({
+        status: 'recording_pending',
+        error_code: 'capture_temporarily_failed',
+        recording_fetch_attempts: 1,
+        last_fetch_at: hoursAfterEnd(1),
+      });
+      expect(isRecordingFetchDue(result, new Date(hoursAfterEnd(1).getTime() + 9 * 60 * 1000))).toBe(false);
+      expect(isRecordingFetchDue(result, new Date(hoursAfterEnd(1).getTime() + 10 * 60 * 1000))).toBe(true);
+    });
+
+    it('ends a refused meeting after 48 hours and keeps the reason', async () => {
+      const notFound = [failure('recording', 'meeting_not_found'), failure('transcript', 'meeting_not_found')];
+
+      const inside = attempt({ failures: notFound }, 47);
+      await captureMeetingArtifacts(INPUT, inside.deps as any);
+      expect(inside.updates.at(-1)).toMatchObject({ status: 'recording_pending' });
+
+      const after = attempt({ failures: notFound }, 48);
+      await captureMeetingArtifacts(INPUT, after.deps as any);
+      expect(after.updates.at(-1)).toMatchObject({ status: 'no_recording', error_code: 'meeting_not_found' });
+    });
+
+    it('a temporary error does not end a meeting at 48 hours, only after seven days', async () => {
+      const stillTrying = attempt({ failures: OUTAGE }, 49);
+      await captureMeetingArtifacts(INPUT, stillTrying.deps as any);
+      expect(stillTrying.updates.at(-1)).toMatchObject({ status: 'recording_pending' });
+
+      // One temporary error among refusals is enough to keep trying.
+      const mixed = attempt({ failures: [OUTAGE[0], ACCESS_DISABLED] }, 49);
+      await captureMeetingArtifacts(INPUT, mixed.deps as any);
+      expect(mixed.updates.at(-1)).toMatchObject({ status: 'recording_pending' });
+
+      const givenUp = attempt({ failures: OUTAGE }, 7 * 24);
+      await captureMeetingArtifacts(INPUT, givenUp.deps as any);
+      expect(givenUp.updates.at(-1)).toMatchObject({ status: 'no_recording', error_code: 'capture_temporarily_failed' });
+    });
+
+    it('notes a transcript stored without speaker names and still finishes the meeting', async () => {
+      const harness = attempt({ artifacts: [{ ...TRANSCRIPT, speakerAttributed: false }] }, 3);
+      await captureMeetingArtifacts(INPUT, harness.deps as any);
+
+      expect(harness.artifacts[0].document_id).toBe('doc-new');
+      expect(harness.updates.at(-1)).toMatchObject({
+        status: 'recording_ready',
+        error_code: 'transcript_without_speaker_names',
+      });
+    });
+
+    it('a complete attempt clears the stored reason but no other error code', async () => {
+      const refused = attempt({ artifacts: [RECORDING] }, 3, {
+        currentMeeting: meeting({ status: 'recording_pending', error_code: 'transcript_access_disabled' }),
+      });
+      await captureMeetingArtifacts(INPUT, refused.deps as any);
+      expect(refused.updates.at(-1)).toMatchObject({ status: 'recording_ready', error_code: null });
+
+      const other = attempt({ artifacts: [RECORDING] }, 3, {
+        currentMeeting: meeting({ error_code: 'graph_throttled' }),
+      });
+      await captureMeetingArtifacts(INPUT, other.deps as any);
+      expect(other.updates.at(-1)).not.toHaveProperty('error_code');
+    });
+
+    it.each(['no_recording', 'recording_ready'] as const)(
+      'a manual refresh still fetches the transcript of a meeting that ended as %s',
+      async (status) => {
+        const currentMeeting = meeting({ status, error_code: 'transcript_access_disabled', recording_fetch_attempts: 14 });
+        const fixed = attempt({ artifacts: [TRANSCRIPT] }, 30 * 24, { currentMeeting });
+        await captureMeetingArtifacts(INPUT, fixed.deps as any);
+        expect(fixed.artifacts[0]).toMatchObject({ provider_artifact_id: 'tr-1', document_id: 'doc-new' });
+        expect(fixed.updates.at(-1)).toMatchObject({ status: 'recording_ready', error_code: null });
+
+        // A refresh that fails must not put the meeting back into the sweep.
+        const failed = attempt({ failures: OUTAGE }, 60, { currentMeeting });
+        await captureMeetingArtifacts(INPUT, failed.deps as any);
+        expect(failed.updates.at(-1).status).toBe('no_recording');
+      },
+    );
+
+    it.each([
+      [404, 'content', 'meeting_not_found', true],
+      [503, 'content', 'capture_temporarily_failed', false],
+      [undefined, 'store', 'capture_temporarily_failed', false],
+    ])('a failed recording download (%s) keeps the recording link and the transcript', async (graphStatus, stage, code, permanent) => {
+      const downloadRecording = vi.fn(async () => {
+        throw Object.assign(new Error('download failed'), graphStatus ? { graphStatus } : {});
+      });
+      const harness = attempt({ artifacts: [RECORDING, TRANSCRIPT] }, 3, { downloadRecordings: true, downloadRecording });
+      const { failures } = await captureMeetingArtifacts(INPUT, harness.deps as any);
+
+      expect(harness.artifacts).toEqual([
+        expect.objectContaining({ provider_artifact_id: 'rec-1', content_url: 'https://graph/rec-1', file_id: null }),
+        expect.objectContaining({ provider_artifact_id: 'tr-1', document_id: 'doc-new' }),
+      ]);
+      expect(failures).toEqual([expect.objectContaining({ artifactType: 'recording', stage, code, permanent })]);
+      expect(harness.updates.at(-1)).toMatchObject({ status: 'recording_pending', recording_fetch_attempts: 1 });
+    });
+
+    it('counts the attempt when the transcript document cannot be stored', async () => {
+      const harness = attempt({ artifacts: [TRANSCRIPT] }, 3, {
+        createTranscriptDocument: vi.fn(async () => { throw new Error('insert failed'); }),
+      });
+      await captureMeetingArtifacts(INPUT, harness.deps as any);
+
+      expect(harness.artifacts[0].document_id).toBeNull();
+      expect(harness.updates.at(-1)).toMatchObject({ status: 'recording_pending', recording_fetch_attempts: 1 });
+    });
   });
 });

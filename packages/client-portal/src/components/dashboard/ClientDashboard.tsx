@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import {
   getDashboardMetrics,
   getMyAppointmentRequests,
@@ -369,6 +370,8 @@ export function ClientDashboard({
       id: string;
       label: string;
       onClick: () => void;
+      /** Starts a new record, so it is drawn as the shared create button. */
+      create?: true;
     };
   }
 
@@ -386,8 +389,9 @@ export function ClientDashboard({
       ),
       action: {
         id: 'kpi-open-tickets-create',
-        label: t('dashboard.quickActions.createTicket', 'Create ticket'),
+        label: t('dashboard.quickActions.createTicket', 'New ticket'),
         onClick: () => setIsTicketModalOpen(true),
+        create: true,
       },
     },
     ...(!isAlgaDeskPortal
@@ -514,16 +518,26 @@ export function ClientDashboard({
 
               {card.action && (
                 <div className="mt-4 pt-3 border-t border-[rgb(var(--color-border-100))]">
-                  <Button
-                    id={card.action.id}
-                    variant="default"
-                    size="sm"
-                    className="w-full"
-                    onClick={card.action.onClick}
-                  >
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    {card.action.label}
-                  </Button>
+                  {card.action.create ? (
+                    <CreateButton
+                      id={card.action.id}
+                      size="sm"
+                      className="w-full"
+                      onClick={card.action.onClick}
+                      label={card.action.label}
+                    />
+                  ) : (
+                    <Button
+                      id={card.action.id}
+                      variant="default"
+                      size="sm"
+                      className="w-full"
+                      onClick={card.action.onClick}
+                    >
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      {card.action.label}
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

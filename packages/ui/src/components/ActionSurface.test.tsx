@@ -28,6 +28,20 @@ describe('ActionTrigger', () => {
     fireEvent.click(link);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it('draws a create trigger with the plus of the create button on both surfaces', () => {
+    const onClick = vi.fn();
+    const trigger = <ActionTrigger id="add-task" create label="Add task" onClick={onClick} />;
+    const { rerender } = render(trigger);
+    expect(screen.getByRole('button', { name: 'Add task' }).querySelector('.lucide-plus')).not.toBeNull();
+
+    rerender(<ActionSurface kind="tile">{trigger}</ActionSurface>);
+    const link = screen.getByRole('button', { name: 'Add task' });
+    expect(link.className).toContain('hover:underline');
+    expect(link.querySelector('.lucide-plus')).not.toBeNull();
+    fireEvent.click(link);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('ContentCardFooter', () => {

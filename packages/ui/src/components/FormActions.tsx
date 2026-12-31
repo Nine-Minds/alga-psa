@@ -14,6 +14,8 @@ export interface FormActionsProps extends AutomationProps {
   /** Keep an id that tests or automation already use. */
   cancelId?: string;
   saveId?: string;
+  /** Custom primary action label when the form does not save a record. */
+  saveLabel?: string;
   /** While true the primary button reads "Saving…" and both buttons are disabled. */
   isSaving?: boolean;
   /** Any other reason the entry cannot be saved yet. */
@@ -37,6 +39,7 @@ export function FormActions({
   id,
   cancelId = `${id}-cancel`,
   saveId = `${id}-save`,
+  saveLabel,
   isSaving = false,
   saveDisabled = false,
   onCancel,
@@ -66,9 +69,9 @@ export function FormActions({
       >
         {isSaving
           ? t('actions.saving', 'Saving…')
-          : mode === 'edit'
+          : saveLabel ?? (mode === 'edit'
             ? t('actions.saveChanges', 'Save changes')
-            : t('actions.save', 'Save')}
+            : t('actions.save', 'Save'))}
       </Button>
     </div>
   );

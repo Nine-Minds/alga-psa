@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { ActivityType } from '@alga-psa/types';
+import { ActivityType, type ActivitySortBy } from '@alga-psa/types';
 import { Card, CardHeader } from '@alga-psa/ui/components/Card';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ScheduleSection } from './ScheduleSection';
@@ -14,11 +14,16 @@ import { ViewingUserPicker } from './ViewingUserPicker';
 import { ActivitiesTableFilters } from './filters/ActivitiesTableFilters';
 import type { ActivityFilterState } from '../hooks/useActivityFilterState';
 import type { ActivityFilterOptions } from '../hooks/useActivityFilterOptions';
+import type { ActivityListViews } from '../hooks/useActivityListViews';
+import type { ActivityTableState } from '../hooks/useActivityTableState';
 import { useViewableUsers } from '../hooks/useViewableUsers';
 
 interface ActivitiesCardsViewProps {
   filterState: ActivityFilterState;
   filterOptions: ActivityFilterOptions;
+  /** The cards take the sort only. */
+  table?: ActivityTableState;
+  views?: ActivityListViews;
   /** Bell deep link: Notifications in full mode, the other cards collapsed below it. */
   focusNotifications?: boolean;
   onViewAll: (types: ActivityType[]) => void;
@@ -45,7 +50,7 @@ function SectionHeader({ id, title, expanded, onToggle }: { id: string; title: s
  * The cards view. Filters are the table's own `ActivitiesTableFilters`, bound to the shared
  * filter model, rendered inline above the cards; every visible section reads the same filters.
  */
-export function ActivitiesCardsView({ filterState, filterOptions, focusNotifications = false, onViewAll }: ActivitiesCardsViewProps) {
+export function ActivitiesCardsView({ filterState, filterOptions, table, views, focusNotifications = false, onViewAll }: ActivitiesCardsViewProps) {
   const { t } = useTranslation('msp/user-activities');
   const { filters, setFilters, targetUserId, setTargetUserId } = filterState;
   const { viewableUsers, canViewOthers } = useViewableUsers();
@@ -64,7 +69,13 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
 
   // Sections stay in their loading state until the saved filters have resolved, so the first
   // query is already the filtered one (Notifications has its own filter model and is exempt).
-  const common = { filters, targetUserId, readOnly, filtersReady: filterState.isReady };
+  const sort = table?.sort;
+  const common = {
+    filters: sort ? { ...filters, sortBy: sort.by as ActivitySortBy, sortDirection: sort.direction } : filters,
+    targetUserId,
+    readOnly,
+    filtersReady: filterState.isReady,
+  };
 
   const filterBar = (
     <div className="mb-4">
@@ -77,7 +88,14 @@ export function ActivitiesCardsView({ filterState, filterOptions, focusNotificat
           users={viewableUsers}
         />
       )}
-      <ActivitiesTableFilters filters={filters} onChange={setFilters} {...filterOptions} />
+      <ActivitiesTableFilters
+        filters={filters}
+        onChange={setFilters}
+        onAddress={filterState.setAddressFilters}
+        inAddress={!filterState.hasOverride}
+        views={views}
+        {...filterOptions}
+      />
     </div>
   );
 

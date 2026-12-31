@@ -90,7 +90,7 @@ export async function readAdjustmentCommitments(
         if (!replacement) break;
         requireEvidence(leg.state === 'replaced' && !effects.some(row => row.leg_id === leg.leg_id)
           && minor(replacement.reserved_minor, 'replacement reservation', 1) === amount
-          && (mode !== 'repayment' || replacement.kind === 'cash'),
+          && mode !== 'repayment',
         'Reconcile conflicting financial evidence on a replaced leg.');
         leg = replacement;
       }
@@ -158,11 +158,13 @@ export async function readAdjustmentCommitments(
         requireEvidence(remaining <= amount && !tracking.is_expired, 'Reconcile the remaining refund-derived credit.');
         availableFutureCredit = sumMinor([availableFutureCredit, remaining]);
       }
-      for (const attempt of attempts.filter(row => row.leg_id === leg.leg_id)) {
+      const legAttempts = attempts.filter(row => row.leg_id === leg.leg_id);
+      const latestNumber = Math.max(0, ...legAttempts.map(row => row.attempt_number));
+      for (const attempt of legAttempts) {
         if (!attempt.command_id) continue;
         requireEvidence(leg.kind === 'cash', 'Reconcile a refund command attached to a credit leg.');
         commands.set(attempt.command_id, {
-          source, amount, legId: leg.leg_id, canAwaitIngestion: !success,
+          source, amount, legId: leg.leg_id, canAwaitIngestion: !success && attempt.attempt_number === latestNumber && attempt.state !== 'failed',
           postedReversal: cash?.attempt_id === attempt.attempt_id
             ? reversals.get(cash.reversal_payment_id ?? '') : undefined,
         });

@@ -47,10 +47,19 @@ vi.mock('next/navigation', () => ({
 vi.mock('@alga-psa/billing/hooks/useBillingEnumOptions', () => ({
   useBillingFrequencyOptions: () => [],
 }));
-vi.mock('./TemplatePricingSection', () => ({ TemplatePricingSection: () => null }));
+vi.mock('./TemplatePricingSection', () => ({
+  TemplatePricingSection: ({ reloadToken }: { reloadToken: number }) => <div data-testid="pricing-token">{reloadToken}</div>,
+}));
 vi.mock('../contract-lines/GenericContractLineServicesList', () => ({
-  default: ({ contractLineId }: { contractLineId: string }) => (
-    <div data-testid={`services-list-${contractLineId}`} />
+  default: ({ contractLineId, disableEditing, onServicesChanged }: {
+    contractLineId: string; disableEditing?: boolean; onServicesChanged: () => void;
+  }) => (
+    <button
+      type="button"
+      data-testid={`services-list-${contractLineId}`}
+      data-editable={String(!disableEditing)}
+      onClick={onServicesChanged}
+    />
   ),
 }));
 vi.mock('./ContractLineEditDialog', () => ({ ContractLineEditDialog: () => null }));
@@ -104,6 +113,33 @@ describe('ContractTemplateDetail Manage Services', () => {
     expect(rate).toHaveTextContent('€123.45');
     expect(rate.textContent).not.toMatch(/\$|USD/);
     expect(screen.getByTestId('services-list-line-1')).toBeInTheDocument();
+  });
+
+  it('enables editing on Fixed lines only, and reloads the detail and pricing after a save', async () => {
+    actions.getDetailedContractLines.mockResolvedValue(['Fixed', 'Hourly', 'Usage'].map((type) => ({
+      contract_line_id: `line-${type}`,
+      contract_line_name: `${type} work`,
+      contract_line_type: type,
+      billing_frequency: 'monthly',
+      rate: null,
+    })));
+    render(
+      <CurrencyFormatProvider currencyCode="USD" locale="en-US">
+        <ContractTemplateDetail />
+      </CurrencyFormatProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage services' }));
+
+    expect(await screen.findByTestId('services-list-line-Fixed')).toHaveAttribute('data-editable', 'true');
+    expect(screen.getByTestId('services-list-line-Hourly')).toHaveAttribute('data-editable', 'false');
+    expect(screen.getByTestId('services-list-line-Usage')).toHaveAttribute('data-editable', 'false');
+
+    const loads = actions.getDetailedContractLines.mock.calls.length;
+    const token = Number(screen.getByTestId('pricing-token').textContent);
+    fireEvent.click(screen.getByTestId('services-list-line-Fixed'));
+
+    await waitFor(() => expect(Number(screen.getByTestId('pricing-token').textContent)).toBeGreaterThan(token));
+    expect(actions.getDetailedContractLines.mock.calls.length).toBeGreaterThan(loads);
   });
 
   it('manages services on hourly and usage lines with type-appropriate rate labels', async () => {

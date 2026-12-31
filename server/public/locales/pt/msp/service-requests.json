@@ -1,10 +1,8 @@
 {
   "management": {
     "title": "Solicitações de serviço",
-    "description": "Gerencie definições de solicitação de serviço de rascunho, publicadas e arquivadas.",
-    "showArchived": "Mostrar arquivado",
     "showArchivedWithCount": "Mostrar arquivado ({{count}})",
-    "createBlank": "Criar em branco",
+    "createBlank": "Nova solicitação de serviço",
     "startFromExample": "Comece do exemplo",
     "loading": "Carregando solicitações de serviço…",
     "columns": {
@@ -757,7 +755,7 @@
       "choiceLabel": "Opção {{index}}",
       "newChoice": "Opção {{index}}",
       "removeChoice": "Remover esta opção",
-      "addChoice": "Adicionar uma opção",
+      "addChoice": "Adicionar opção",
       "checkTheAnswer": "Verificar a resposta",
       "checkHelp": {
         "default": "Deixe um campo vazio para ignorar essa verificação.",
@@ -797,7 +795,7 @@
         "at-most": "no máximo",
         "at-least": "no mínimo"
       },
-      "addVisibilityRule": "Adicionar uma condição",
+      "addVisibilityRule": "Adicionar condição",
       "formSettings": {
         "title": "Todo o formulário",
         "description": "Como o formulário aparece e o que acontece depois do envio.",

@@ -42,6 +42,12 @@ vi.mock('@alga-psa/db', async () => {
   };
 });
 
+// Which client has a default contact group is covered by clientDefaultContactGroup.integration.test.ts.
+vi.mock('@alga-psa/shared/models/clientDefaultContactGroup', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listClientDefaultContactGroupIds: vi.fn(async () => new Map()),
+}));
+
 // The chip-tag hydration runs a real tag_mappings join the fake query builders here cannot serve.
 vi.mock('@alga-psa/tags/lib/loadDisplayTags', () => ({
   loadDisplayTagsForEntities: vi.fn(async () => new Map()),
@@ -80,6 +86,7 @@ describe('ClientService.list response rows', () => {
       properties: { industry: 'IT' },
       address: null,
       logoUrl: 'https://logo.example/acme.png',
+      default_contact_group_id: null,
       display_tags: [],
     }]);
   });

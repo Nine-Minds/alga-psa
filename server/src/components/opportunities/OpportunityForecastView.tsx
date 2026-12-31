@@ -65,6 +65,7 @@ export function OpportunityForecastView() {
     {
       title: t('opportunities.forecast.deal', 'Deal'),
       dataIndex: 'title',
+      kind: 'name',
       render: (_v, r) => (
         <div>
           <div className="font-medium text-[rgb(var(--color-text-900))]">{r.title}</div>
@@ -75,6 +76,8 @@ export function OpportunityForecastView() {
     {
       title: t('opportunities.forecast.basis', 'Why it is counted'),
       dataIndex: 'weight_source',
+      kind: 'text',
+      keep: 2,
       render: (_v, r) =>
         r.weight_source === 'won' ? (
           <Badge variant="success" size="sm">{t('opportunities.forecast.won', 'Won this period')}</Badge>
@@ -95,11 +98,15 @@ export function OpportunityForecastView() {
     {
       title: t('opportunities.forecast.currency', 'Currency'),
       dataIndex: 'currency_code',
+      kind: 'identifier',
+      keep: 3,
       render: (_v, r) => <span className="font-mono text-xs">{r.currency_code}</span>,
     },
     {
       title: <span className="text-right">{t('opportunities.forecast.floorCol', 'Floor')}</span>,
       dataIndex: 'floor_mrr_cents',
+      kind: 'number',
+      keep: 1,
       render: (_v, r) => (
         <span className="block text-right tabular-nums">
           {fmt(r.floor_mrr_cents, r.currency_code)}{t('opportunities.perMonthSuffix', '/mo')}

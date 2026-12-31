@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ISlaPolicy } from '../types';
 import { getSlaPolicies, deleteSlaPolicy, setDefaultSlaPolicy, getSlaPolicyUsage } from '../actions';
 import { MoreVertical } from 'lucide-react';
@@ -153,18 +154,20 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'policy_name',
-      minWidth: '180px',
+      kind: 'name',
     },
     {
       title: t('sla.policyList.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
-      minWidth: '220px',
+      kind: 'longText',
+      keep: 2,
       render: (value) => value || '-',
     },
     {
       title: t('sla.policyList.defaultLabel', { defaultValue: 'Default' }),
       dataIndex: 'is_default',
-      minWidth: '110px',
+      kind: 'status',
+      keep: 1,
       render: (value) => (
         value ? (
           <Badge variant="primary">{t('sla.policyList.defaultLabel', { defaultValue: 'Default' })}</Badge>
@@ -174,7 +177,8 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
     {
       title: t('sla.policyList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'sla_policy_id',
-      minWidth: '90px',
+      kind: 'actions',
+      keep: 'always',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -249,9 +253,9 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         </Alert>
       )}
       {policies.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground">
-          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "Add policy" to create your first policy.' })}
-        </div>
+        <p className="text-sm text-muted-foreground">
+          {t('sla.policyList.empty', { defaultValue: 'No SLA policies found. Click "New policy" to create your first policy.' })}
+        </p>
       ) : (
         <DataTable
           id="sla-policies-table"
@@ -266,16 +270,15 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
         />
       )}
       <SettingsRow>
-        <Button
+        <CreateButton
           id="add-sla-policy-button"
           onClick={() => {
             if (onAddPolicy) {
               onAddPolicy();
             }
           }}
-        >
-          {t('sla.policyList.addPolicy', { defaultValue: 'Add policy' })}
-        </Button>
+          label={t('sla.policyList.addPolicy', { defaultValue: 'New policy' })}
+        />
       </SettingsRow>
 
       <ConfirmationDialog

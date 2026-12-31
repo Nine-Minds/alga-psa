@@ -7,18 +7,25 @@ const { query, options, t } = vi.hoisted(() => ({
   options: vi.fn(async () => ({ templates: [{ value: 'template-1', label: 'Customer survey' }], technicians: [{ value: 'tech-1', label: 'Alex' }] })),
   t: (key: string, opts?: any) => opts?.defaultValue ?? key,
 }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/surveys/actions/survey-actions/surveyDashboardActions', () => ({ getSurveyDashboardData: query }));
 vi.mock('@alga-psa/surveys/actions/survey-actions/surveyResponseFilterActions', () => ({ getSurveyFilterOptions: options }));
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useTranslation: () => ({ t }),
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+  useOptionalI18n: () => null,
+}));
 vi.mock('@alga-psa/ui/lib/reportCsv', () => ({ useRegisterReportCsv: vi.fn() }));
-vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, value, onValueChange, options }: any) => <select id={id} value={value} onChange={e => onValueChange(e.target.value)}>{options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</select> }));
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: ({ id, value, onValueChange, options }: any) => <select id={id} value={value ?? 'all'} onChange={e => onValueChange(e.target.value)}>{options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick, id }: any) => <button id={id} onClick={onClick}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Card', () => { const Box = ({ children }: any) => <div>{children}</div>; return { Card: Box, CardContent: Box, CardHeader: Box, CardTitle: Box }; });
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ id, selectedClientId, onSelect }: any) =>
   <input id={id} value={selectedClientId ?? ''} onChange={e => onSelect(e.target.value)} /> }));
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({ DateRangePicker: () => <div data-testid="date-picker" /> }));
 vi.mock('@alga-psa/surveys/components/analytics/ResponseAnalyticsChart', () => ({ default: () => null }));
 vi.mock('@alga-psa/surveys/components/analytics/ExportOptions', () => ({ default: () => null }));
 vi.mock('@alga-psa/surveys/components/SurveyPrintReport', () => ({ default: () => null }));
@@ -43,7 +50,7 @@ it('round-trips applied and reset CSAT filters through the live report URL', asy
     </>;
   }
   const urlContext = () => new URL(screen.getByTestId('popout').getAttribute('href')!, 'https://example.test').searchParams.get('context') ?? undefined;
-  const technician = () => document.getElementById('survey-response-technician-filter') as HTMLSelectElement;
+  const technician = () => document.getElementById('survey-analytics-filter-technician-id') as HTMLSelectElement;
   const mounted = render(<LinkedReport initialContext={serializeReportLinkContext({ filters: { technicianId } })} />);
   await waitFor(() => expect(technician()?.value).toBe(technicianId));
   fireEvent.click(screen.getByText('Reset'));
@@ -53,10 +60,9 @@ it('round-trips applied and reset CSAT filters through the live report URL', asy
   const resetContext = urlContext();
   mounted.unmount();
   const refreshed = render(<LinkedReport initialContext={resetContext} />);
-  await waitFor(() => expect(technician()?.value).toBe('__ALL__'));
+  await waitFor(() => expect(technician()?.value).toBe('all'));
   fireEvent.change(technician(), { target: { value: technicianId } });
-  fireEvent.change(document.getElementById('survey-response-client-picker')!, { target: { value: clientId } });
-  fireEvent.click(screen.getByText('Apply'));
+  fireEvent.change(document.getElementById('survey-analytics-filter-client-id')!, { target: { value: clientId } });
   await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ technicianId })));
   expect(parseReportLinkContext('csat-analytics', urlContext())?.filters).toEqual({ technicianId, clientId });
   const appliedContext = urlContext();

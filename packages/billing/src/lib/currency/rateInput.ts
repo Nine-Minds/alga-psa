@@ -46,9 +46,3 @@ export function rescaleRateToCurrency(minorUnits: number, fromCurrency: string, 
   if (fromCurrency === toCurrency) return Number(minorUnits) || 0;
   return rateTextToMinorUnits(fromMinorUnits(Number(minorUnits) || 0, undefined, fromCurrency), toCurrency);
 }
-
-/** `step` for a major-unit money input: whole units on a zero-decimal currency. */
-export function rateInputStep(currency: string): string {
-  const digits = currencyFractionDigits(currency);
-  return digits === 0 ? '1' : fromMinorUnits(1, undefined, currency).toFixed(digits);
-}
