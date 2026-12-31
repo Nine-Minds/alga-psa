@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Card, CardDescription, CardTitle } from './Card';
 import { Label } from './Label';
+import { LONG_WORDS, SectionColumns } from './SectionColumns';
 import { Switch } from './Switch';
 import '../styles/settings-section.css';
 
@@ -34,13 +35,6 @@ interface SettingsSectionProps {
   tone?: 'default' | 'danger';
   className?: string;
 }
-
-// The columns follow the card's own width, not the window's, so the sidebar never squeezes them.
-const TWO_COLUMNS = '@[900px]:grid-cols-[minmax(0,300px)_minmax(0,1fr)] @[900px]:gap-x-8';
-
-// A word wider than the heading, such as a German compound, breaks instead of running under the
-// controls beside it: with a hyphen where the browser knows the language. Shorter words stay whole.
-const LONG_WORDS = '[overflow-wrap:anywhere] supports-[hyphenate-limit-chars:20]:hyphens-auto [hyphenate-limit-chars:20_8_8]';
 
 /**
  * One setting group: what it is at the left, its fields at the right. In a card
@@ -95,7 +89,7 @@ export function SettingsSection({
   return (
     // `data-card`: a group keeps the width of the groups around it. A table in it ends its own frame.
     <Card data-card={undefined} id={id} className={cn('@container p-card', tone === 'danger' && 'border-destructive/50', className)}>
-      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-y-card-head', open && !wide && TWO_COLUMNS)}>
+      <SectionColumns stacked={!open || wide}>
         {actions ? (
           <div className="flex flex-wrap items-start justify-between gap-toolbar" data-action-row>
             {/* The basis keeps a long description from pushing the actions to the next line. */}
@@ -105,7 +99,7 @@ export function SettingsSection({
         ) : heading}
         {/* `data-settings-group` gives the dropdowns, dates and number fields their one width. */}
         {open ? <div className="min-w-0 space-y-field" data-settings-group>{children}</div> : null}
-      </div>
+      </SectionColumns>
     </Card>
   );
 }

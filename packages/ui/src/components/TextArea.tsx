@@ -1,16 +1,18 @@
 'use client';
 
-import React, { useLayoutEffect, useEffect, useRef, useCallback, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useId, useRef, useCallback, useState } from 'react';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { cn } from '../lib/utils';
+import { FIELD_LABEL_CLASS, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 
 type TextAreaSize = 'sm' | 'md' | 'lg';
 
 const textAreaSizeClasses: Record<TextAreaSize, string> = {
   sm: 'py-1 px-2 text-xs',
   // One row is as tall as a field: a 24px line plus this padding.
-  md: 'py-[calc((var(--ui-control-height)-1.5rem)/2)] px-3',
+  md: 'py-[calc((var(--ui-control-height)-1.5rem)/2)] px-control-x',
   lg: 'py-3 px-4 text-base',
 };
 
@@ -31,19 +33,24 @@ interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaEl
 export function TextArea(allProps: TextAreaProps & AutomationProps) {
   const isControlled = Object.prototype.hasOwnProperty.call(allProps, 'value');
   const {
-    label,
+    label: ownLabel,
     onChange,
     className,
     value,
     id,
     disabled,
-    required,
+    required: ownRequired,
     size = 'md',
     ref: forwardedRef,
     wrapperClassName,
     "data-automation-id": dataAutomationId,
     ...props
   } = allProps;
+  const generatedId = useId();
+  const textAreaId = dataAutomationId || id || generatedId;
+  const field = useFormFieldControl(textAreaId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState(() => props.defaultValue ?? '');
   const reflectedValue = isControlled ? value : uncontrolledValue;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -140,12 +147,10 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
   };
 
   return (
-    <div className={cn('mb-field px-0.5', wrapperClassName)}>
-      {label && (
-        <label
-          htmlFor={finalAutomationProps.id}
-          className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label"
-        >
+    <div className={cn(!field.inField && 'mb-field px-0.5', wrapperClassName)}>
+      {label && !field.inField && (
+        <label htmlFor={textAreaId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
+          {required && <RequiredMark />}
           {label}
         </label>
       )}
@@ -153,7 +158,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         ref={mergedRef}
         rows={1}
         className={`
-          w-full max-w-4xl
+          w-full ${field.inField ? '' : 'max-w-4xl'}
           ${textAreaSizeClasses[size]}
           border
           border-border
@@ -174,6 +179,8 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         disabled={disabled}
         required={required}
         {...finalAutomationProps}
+        id={textAreaId}
+        {...field.aria}
         {...props}
       />
     </div>

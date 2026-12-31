@@ -246,6 +246,30 @@ describe('/client-portal/request-services catalog', () => {
       expect(screen.getByText(/Access Request, submitted/)).toBeInTheDocument();
     });
 
+    it.each(['failed', 'pending', 'cancelled'] as const)(
+      'does not show the success alert or the custom success message for a %s submission',
+      async (status) => {
+        readMyCatalogSubmissionsMock.mockResolvedValue({
+          recentSubmissions: [{ ...summary, execution_status: status, execution_error_summary: 'internal boom' }],
+          successMessage: 'IT will reach out within one business day.',
+        });
+
+        render(
+          await ServiceRequestsPage({
+            searchParams: Promise.resolve({ submitted: 'submission-guid-1' }),
+          })
+        );
+
+        expect(screen.queryByText(t('detail.submitted'))).not.toBeInTheDocument();
+        expect(screen.queryByText('IT will reach out within one business day.')).not.toBeInTheDocument();
+        expect(screen.queryByText(/internal boom/)).not.toBeInTheDocument();
+        const title = t(`submittedBanner.${status}Title`);
+        expect(screen.getByText(title)).toBeInTheDocument();
+        // The ticket link survives.
+        expect(screen.getByRole('link', { name: '#100150' })).toBeInTheDocument();
+      }
+    );
+
     it('confirms a submit from a form with no success message, and asks for nothing else', async () => {
       readMyCatalogSubmissionsMock.mockResolvedValue({ recentSubmissions: [summary], successMessage: null });
 
