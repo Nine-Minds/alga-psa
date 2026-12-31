@@ -35,12 +35,6 @@ interface PrioritySettingsProps {
   initialPriorityType?: string | null;
 }
 
-// The dialog reads its fields from the form, so this one only has to hold what is being typed.
-function PriorityOrderField({ initial }: { initial: number }): React.JSX.Element {
-  const [value, setValue] = useState<number | undefined>(initial);
-  return <NumericInput name="level" maxDecimals={0} min={1} max={100} required value={value} onChange={setValue} />;
-}
-
 const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: PrioritySettingsProps): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   const [priorities, setPriorities] = useState<(IPriority | IStandardPriority)[]>([]);
@@ -51,8 +45,15 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       ? (initialPriorityType as 'ticket' | 'project_task')
       : 'ticket';
   });
+  const [priorityName, setPriorityName] = useState('');
+  const [level, setLevel] = useState<number | undefined>();
+  const [saving, setSaving] = useState(false);
   const [showPriorityDialog, setShowPriorityDialog] = useState(false);
   const [editingPriority, setEditingPriority] = useState<IPriority | null>(null);
+  const prioritiesOfType = priorities.filter(p => 'item_type' in p && p.item_type === selectedPriorityType);
+  const existingWithOrder = prioritiesOfType.find(p =>
+    p.order_number === level && p.priority_id !== editingPriority?.priority_id
+  );
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [availableReferencePriorities, setAvailableReferencePriorities] = useState<IStandardPriority[]>([]);
   const [selectedImportPriorities, setSelectedImportPriorities] = useState<string[]>([]);
@@ -340,6 +341,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                         onClick={(e) => {
                           e.stopPropagation();
                           setEditingPriority(item as IPriority);
+                          setPriorityName(item.priority_name);
+                          setLevel(item.order_number ?? 1);
                           setPriorityColor(item.color || '#6B7280');
                           setShowPriorityDialog(true);
                         }}
@@ -374,6 +377,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
             id='add-priority-button'
             onClick={() => {
               setEditingPriority(null);
+              setPriorityName('');
+              setLevel(Math.min(Math.max(...prioritiesOfType.map(p => p.order_number || 0), 0) + 1, 100));
               setPriorityColor('#6B7280');
               setShowPriorityDialog(true);
             }}
@@ -402,6 +407,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
             mode={editingPriority ? 'edit' : 'create'}
             cancelId="cancel-priority-dialog"
             saveId="submit-priority-dialog"
+            isSaving={saving}
             onCancel={() => {
                 setShowPriorityDialog(false);
                 setEditingPriority(null);
@@ -411,36 +417,20 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         }
       >
         <DialogContent>
-          <Form id="priority-dialog-form" onSubmit={async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.currentTarget);
-            const name = formData.get('name') as string;
-            const level = parseInt(formData.get('level') as string);
-
+          <Form id="priority-dialog-form" onSubmit={async () => {
+            if (saving || level === undefined) return;
+            setSaving(true);
             try {
-              // Check if order number is already taken
-              const existingWithOrder = priorities.find(p =>
-                'item_type' in p &&
-                p.item_type === selectedPriorityType &&
-                p.order_number === level &&
-                p.priority_id !== editingPriority?.priority_id
-              );
-
-              if (existingWithOrder) {
-                toast.error(t('ticketing.priorities.messages.error.orderTaken', { order: level, name: existingWithOrder.priority_name }));
-                return;
-              }
-
               if (editingPriority) {
                 await updatePriorityItem({
                   ...editingPriority,
-                  priority_name: name,
+                  priority_name: priorityName,
                   order_number: level,
                   color: priorityColor
                 });
               } else {
                 const createdPriority = await createPriority({
-                  priority_name: name,
+                  priority_name: priorityName,
                   order_number: level,
                   color: priorityColor,
                   item_type: selectedPriorityType
@@ -464,36 +454,34 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
               } else {
                 handleError(error, t('ticketing.priorities.messages.error.saveFailed'));
               }
+            } finally {
+              setSaving(false);
             }
           }}>
             <div className="space-y-field">
-              <FormField label={t('ticketing.priorities.fields.priorityName.label')} required>
+              <FormField label={t('ticketing.priorities.fields.priorityName.label')} required
+                error={priorityName.trim() ? null : t('common:form.missing.enterName')}>
                 <Input
                   name="name"
-                  defaultValue={editingPriority?.priority_name || ''}
+                  value={priorityName}
+                  onChange={(event) => setPriorityName(event.target.value)}
                   placeholder={t('ticketing.priorities.fields.priorityName.placeholder')}
                 />
               </FormField>
 
-              <FormField label={t('ticketing.priorities.fields.orderNumber.label')}>
-                <PriorityOrderField
-                  initial={editingPriority?.order_number || (() => {
-                    // Suggest next available order number
-                    const prioritiesOfType = priorities.filter(p =>
-                      'item_type' in p && p.item_type === selectedPriorityType
-                    );
-                    const maxOrder = Math.max(...prioritiesOfType.map(p => p.order_number || 0), 0);
-                    return Math.min(maxOrder + 1, 100);
-                  })()}
-                />
-                <p className="text-xs text-gray-500 mt-help">
-                  {t('ticketing.priorities.fields.orderNumber.help')}
-                </p>
+              <FormField
+                label={t('ticketing.priorities.fields.orderNumber.label')}
+                required
+                help={t('ticketing.priorities.fields.orderNumber.help')}
+                error={level === undefined || level < 1 || level > 100
+                  ? t('common:form.missing.enterDisplayOrder')
+                  : existingWithOrder
+                    ? t('ticketing.priorities.messages.error.orderTaken', { order: level, name: existingWithOrder.priority_name })
+                    : null}
+              >
+                <NumericInput name="level" maxDecimals={0} min={1} max={100} value={level} onChange={setLevel} />
                 <p className="text-xs text-gray-500 mt-fact">
                   {(() => {
-                    const prioritiesOfType = priorities.filter(p =>
-                      'item_type' in p && p.item_type === selectedPriorityType
-                    );
                     const usedOrders = prioritiesOfType
                       .filter(p => p.priority_id !== editingPriority?.priority_id)
                       .map(p => p.order_number)

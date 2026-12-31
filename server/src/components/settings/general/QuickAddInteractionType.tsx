@@ -8,7 +8,6 @@ import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { IconPicker, getIconComponent } from '@alga-psa/ui/components/IconPicker';
 import { createInteractionType, updateInteractionType, getAllInteractionTypes } from '@alga-psa/clients/actions/interactionTypeActions';
 import { IInteractionType } from '@alga-psa/types';
@@ -43,7 +42,6 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
   const [displayOrder, setDisplayOrder] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
 
   // Populate form when editing or get next order for new
   useEffect(() => {
@@ -71,8 +69,8 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         }
       }
     };
-    loadData();
-  }, [editingType]);
+    if (isOpen) void loadData();
+  }, [editingType, isOpen]);
 
   const handleClose = () => {
     setTypeName('');
@@ -80,17 +78,11 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
     setDisplayOrder(0);
     setError(null);
     setIsLoading(false);
-    setHasAttemptedSubmit(false);
     onClose();
   };
 
   const handleSubmit = async () => {
-    setHasAttemptedSubmit(true);
-    if (!typeName.trim()) {
-      setError(t('interactions.quickAdd.messages.error.nameRequired'));
-      return;
-    }
-
+    if (isLoading) return;
     setIsLoading(true);
     setError(null);
 
@@ -118,7 +110,6 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
       }
       
       onSuccess();
-      setHasAttemptedSubmit(false);
       handleClose();
     } catch (error) {
       console.error('Error saving interaction type:', error);
@@ -150,22 +141,17 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
       id={editingType ? "edit-interaction-type-dialog" : "add-interaction-type-dialog"}
       footer={footer}
     >
-      <Form id="quick-add-interaction-type-form" onSubmit={() => void (handleSubmit)()}>
-        {/* Error Alert */}
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {/* Type Name */}
-        <FormField label={t('interactions.quickAdd.fields.name.label')}>
+      <Form id="quick-add-interaction-type-form" onSubmit={handleSubmit} error={error}>
+        <FormField
+          label={t('interactions.quickAdd.fields.name.label')}
+          required
+          error={typeName.trim() ? null : t('interactions.quickAdd.messages.error.nameRequired')}
+        >
           <Input
             id="type-name"
             value={typeName}
             onChange={(e) => setTypeName(e.target.value)}
             placeholder={t('interactions.quickAdd.fields.name.placeholder')}
-            className={`w-full ${hasAttemptedSubmit && !typeName.trim() ? 'border-destructive' : ''}`}
           />
         </FormField>
 
@@ -173,7 +159,6 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
         <FormField label={t('interactions.quickAdd.fields.displayOrder.label')}>
           <NumericInput
             id="display-order"
-            className="w-full"
             maxDecimals={0}
             min={0}
             value={displayOrder}
@@ -192,7 +177,6 @@ export const QuickAddInteractionType: React.FC<QuickAddInteractionTypeProps> = (
 
         {/* Preview */}
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-tile">
-          <h4 className="font-medium text-sm mb-head text-gray-700">{t('interactions.quickAdd.preview.title')}</h4>
           <div className="flex items-center gap-toolbar">
             {selectedIcon && SelectedIconComponent && (
               <SelectedIconComponent className="h-4 w-4 text-gray-600" />
