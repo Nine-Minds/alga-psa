@@ -426,7 +426,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
       if (!item.catalog_description) return null;
       return (
         <div className="space-y-1">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('quoteLineItems.productDescription.label', { defaultValue: 'Product description' })}
           </div>
           <p
@@ -486,11 +486,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         )}
         {!disabled && (
           // A disabled button swallows pointer events, so the tooltip hangs off a wrapper.
-          disabledReason ? (
-            <Tooltip content={disabledReason}>
-              <span className="inline-block">{refreshButton}</span>
-            </Tooltip>
-          ) : refreshButton
+          <div className="flex flex-wrap pt-1">
+            {disabledReason ? (
+              <Tooltip content={disabledReason}>
+                <span className="inline-block">{refreshButton}</span>
+              </Tooltip>
+            ) : refreshButton}
+          </div>
         )}
       </div>
     );
