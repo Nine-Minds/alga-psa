@@ -3867,6 +3867,7 @@ const CALENDAR_ACCESS_LEVEL_LABELS: Record<string, Record<string, string>> = {
   pl: { free_busy: 'wolny/zajęty', read: 'wyświetlanie szczegółów', edit: 'edycja', manage: 'zarządzanie' },
   pt: { free_busy: 'livre/ocupado', read: 'ver detalhes', edit: 'edição', manage: 'gestão' },
   sv: { free_busy: 'ledig/upptagen', read: 'visa detaljer', edit: 'redigera', manage: 'hantera' },
+  af: { free_busy: 'beskikbaar/besig', read: 'bekyk besonderhede', edit: 'wysig', manage: 'bestuur' },
 };
 
 /**
