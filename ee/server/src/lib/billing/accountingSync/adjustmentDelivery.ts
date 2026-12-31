@@ -381,6 +381,10 @@ export async function planDelivery(
 
 export interface InboundAdjustmentReview {
   operation?: AccountingSyncOperation;
+  conflictingOwners?: {
+    mapped: AccountingSyncOperation[];
+    reference: AccountingSyncOperation;
+  };
   organisation?: string;
   previousVersion?: string | null;
   ambiguous?: boolean;
@@ -441,15 +445,19 @@ export async function filterEchoes(
   const bindingForEffect = (effect: string) => byEffect.get(effect) ?? byLeg.get(applications.get(effect) ?? '');
   const inScope = (operation: AccountingSyncOperation) =>
     operation.adapter_type === scope.adapterType && operation.target_realm === scope.targetRealm;
+  const inDestination = (operation: AccountingSyncOperation) =>
+    operation.adapter_type === scope.adapterType && realms.includes(operation.target_realm ?? '') &&
+    operation.target_organisation_id === organisation;
   const handled = new Set<AccountingExternalChange>();
   for (const change of candidates) {
     const matches = owned.filter(row => row.external_entity_id === change.externalId &&
       (!row.metadata?.entityType || row.metadata.entityType === change.entityType));
+    const effect = referenceEffect(change.adjustmentReference);
+    const referenceOwner = effect ? bindingForEffect(effect) : undefined;
     if (!matches.length) {
       if (change.adjustmentReference === undefined) continue;
       handled.add(change);
-      const effect = referenceEffect(change.adjustmentReference);
-      const binding = effect ? bindingForEffect(effect) : undefined;
+      const binding = referenceOwner;
       const scopeConflict = binding && (!inScope(binding) || binding.target_organisation_id !== organisation);
       await review(change, {
         organisation,
@@ -459,6 +467,17 @@ export async function filterEchoes(
       continue;
     }
     handled.add(change);
+    const mappedOwners = matches.flatMap(match => {
+      const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
+      return owner && inDestination(owner) && match.metadata?.organisationId === organisation ? [owner] : [];
+    });
+    if (referenceOwner && inDestination(referenceOwner) && mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id)) {
+      await review(change, {
+        organisation, conflictingOwners: { mapped: mappedOwners, reference: referenceOwner },
+        reason: 'inbound_adjustment_identity_conflict',
+      });
+      continue;
+    }
     for (const match of matches) {
       const binding = bindingForEffect(match.alga_entity_id.toLowerCase());
       const operation = binding && inScope(binding) ? binding : undefined;

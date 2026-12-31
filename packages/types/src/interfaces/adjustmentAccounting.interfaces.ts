@@ -95,6 +95,9 @@ export interface AdjustmentAccountingProvider {
   /**
    * Read current records and economics from the destination. Preserve missing,
    * voided, conflicting and incompatible records as an unavailable observation.
+   * Requests can include just the completed steps during recovery. Verify each
+   * requested step's amount and prerequisite relationships, including the note
+   * and target invoice for an application, before returning its record.
    * Return sourceIds only after verifying the source customer, invoice and payment
    * links. In manual mode, independently prove the reference binds to the given
    * effect. A manually created record may be returned for a previously unmapped
