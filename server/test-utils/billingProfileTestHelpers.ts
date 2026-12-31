@@ -145,7 +145,7 @@ export async function ensureUsdServicePrice(
       updated_at: ctx.db.fn.now(),
     })
     .onConflict(['tenant', 'service_id', 'currency_code', 'effective_date'])
-    .merge({ rate: rateCents, updated_at: ctx.db.fn.now() });
+    .merge({ rate: rateCents, updated_at: ctx.db.raw('excluded.updated_at') });
 }
 
 export interface TicketFixtureOptions {

@@ -77,6 +77,32 @@ describe('recurring ticket definitions in the generated API and MCP artifacts', 
     expect(post.properties.recurrence).toBeTruthy();
   });
 
+  it.each(['ce', 'ee'] as const)('documents the asset rule, conditions and all, in the %s body', (edition) => {
+    const spec = readSpec(edition);
+    const post = resolveRef(spec, spec.paths[BASE].post.requestBody.content['application/json'].schema);
+    const rule = post.properties.asset_rule;
+
+    // Nullable object, not a free-form one: an API client sees exactly the conditions that exist.
+    expect(rule.type).toEqual(expect.arrayContaining(['object', 'null']));
+    expect(Object.keys(rule.properties).sort()).toEqual([
+      'agent_status',
+      'antivirus_status',
+      'asset_types',
+      'disk_utilization_at_least_percent',
+      'has_failed_patches',
+      'last_reboot_older_than_days',
+      'not_seen_for_days',
+      'pending_patches_at_least',
+      'rmm_managed',
+      'warranty_ends_within_days',
+    ]);
+    expect(rule.properties.agent_status.enum).toEqual(['online', 'offline', 'overdue', 'unknown']);
+    expect(rule.properties.pending_patches_at_least.description).toContain('pending patches');
+    expect(rule.properties.pending_patches_at_least.minimum).toBe(1);
+    // The skip flag says which occurrence reason it produces, so an agent can read the history back.
+    expect(post.properties.skip_when_no_matching_assets.description).toContain('no_matching_assets');
+  });
+
   it.each([
     ['ce', ceMcpRegistry],
     ['ee', eeMcpRegistry],

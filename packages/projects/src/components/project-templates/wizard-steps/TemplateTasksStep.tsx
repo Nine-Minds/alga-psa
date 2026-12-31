@@ -12,11 +12,13 @@ import type { PartialBlock } from '@blocknote/core';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, Trash2, Edit2, Check, X, CheckSquare, ListTodo, ListChecks } from 'lucide-react';
+import { Trash2, Edit2, Check, X, CheckSquare, ListTodo, ListChecks } from 'lucide-react';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import type { TemplateChecklistItem, TemplateTask, TemplateWizardData } from '../../../types/templateWizard';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -29,7 +31,6 @@ import { IService } from '@alga-psa/types';
 import { getEffectiveTemplateStatusMappings } from '../../../lib/templateStatusMappingUtils';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../../../lib/useTaskTypeLabel';
-import { formatStartOffsetDays, parseStartOffsetDays } from '../../../lib/templateTaskDates';
 
 interface TemplateTasksStepProps {
   data: TemplateWizardData;
@@ -239,7 +240,7 @@ export function TemplateTasksStep({
 
       {/* Phase Selector */}
       <div>
-        <Label>{t('templates.wizard.tasks.selectPhase', 'Select Phase')}</Label>
+        <Label>{t('templates.wizard.tasks.selectPhase', 'Select phase')}</Label>
         <CustomSelect
           value={selectedPhaseId || ''}
           onValueChange={setSelectedPhaseId}
@@ -260,10 +261,7 @@ export function TemplateTasksStep({
                 phaseName: selectedPhase?.phase_name || t('templates.wizard.tasks.thisPhase', 'this phase'),
               })}
             </p>
-            <Button id="add-first-task" onClick={addTask}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addFirstTask', 'Add First Task')}
-            </Button>
+            <CreateButton id="add-first-task" onClick={addTask} label={t('projectDetail.addTask', 'Add task')} />
           </div>
         ) : (
           <>
@@ -279,7 +277,7 @@ export function TemplateTasksStep({
                     {editingTaskId === task.temp_id ? (
                       <div className="space-y-3">
                         <div>
-                          <Label>{t('templates.wizard.tasks.taskName', 'Task Name *')}</Label>
+                          <Label>{t('templates.wizard.tasks.taskName', 'Task name *')}</Label>
                           <Input
                             value={task.task_name}
                             onChange={(e) =>
@@ -326,60 +324,41 @@ export function TemplateTasksStep({
 
                         <div className="grid grid-cols-3 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated Hours')}</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              step="0.5"
-                              value={task.estimated_hours || ''}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  estimated_hours: e.target.value
-                                    ? parseFloat(e.target.value)
-                                    : undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                            <Label>{t('templates.wizard.tasks.estimatedHours', 'Estimated hours')}</Label>
+                            <NumericInput
+                              min={0}
+                              step={0.5}
+                              value={task.estimated_hours}
+                              onChange={(estimated_hours) => updateTask(task.temp_id, { estimated_hours })}
                             />
                           </div>
 
                           <div>
                             <Label>{t('templates.wizard.tasks.startOffset', 'Start offset (days)')}</Label>
-                            <Input
+                            <NumericInput
                               id={`template-task-start-offset-${task.temp_id}`}
-                              type="number"
-                              min="0"
-                              value={formatStartOffsetDays(task.start_offset_days)}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  start_offset_days: parseStartOffsetDays(e.target.value) ?? undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                              maxDecimals={0}
+                              min={0}
+                              value={task.start_offset_days}
+                              onChange={(start_offset_days) => updateTask(task.temp_id, { start_offset_days })}
+                              placeholder={t('templates.taskForm.startOffsetPlaceholder', 'No start date')}
                             />
                           </div>
 
                           <div>
                             <Label>{t('templates.wizard.tasks.duration', 'Duration (days)')}</Label>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={task.duration_days || ''}
-                              onChange={(e) =>
-                                updateTask(task.temp_id, {
-                                  duration_days: e.target.value
-                                    ? parseInt(e.target.value)
-                                    : undefined,
-                                })
-                              }
-                              placeholder={t('templates.wizard.phases.optionalPlaceholder', 'Optional')}
+                            <NumericInput
+                              maxDecimals={0}
+                              min={0}
+                              value={task.duration_days}
+                              onChange={(duration_days) => updateTask(task.temp_id, { duration_days })}
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.taskType', 'Task Type')}</Label>
+                            <Label>{t('templates.wizard.tasks.taskType', 'Task type')}</Label>
                             <CustomSelect
                               value={task.task_type_key || 'task'}
                               onValueChange={(value) =>
@@ -412,7 +391,7 @@ export function TemplateTasksStep({
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <Label>{t('templates.wizard.tasks.assignedTo', 'Assigned To')}</Label>
+                            <Label>{t('templates.wizard.tasks.assignedTo', 'Assigned to')}</Label>
                             <UserAndTeamPicker
                               label=""
                               value={task.assigned_to || ''}
@@ -435,7 +414,7 @@ export function TemplateTasksStep({
                           </div>
 
                           <div>
-                            <Label>{t('templates.wizard.tasks.additionalAgents', 'Additional Agents')}</Label>
+                            <Label>{t('templates.wizard.tasks.additionalAgents', 'Additional agents')}</Label>
                               <MultiUserPicker
                                 values={task.additional_agents || []}
                                 onValuesChange={(values) =>
@@ -448,7 +427,7 @@ export function TemplateTasksStep({
                         </div>
 
                         <div>
-                          <Label>{t('templates.wizard.tasks.statusColumn', 'Status Column')}</Label>
+                          <Label>{t('templates.wizard.tasks.statusColumn', 'Status column')}</Label>
                           <CustomSelect
                             value={task.template_status_mapping_id || ''}
                             onValueChange={(value) =>
@@ -522,14 +501,13 @@ export function TemplateTasksStep({
                             ))}
                           </div>
 
-                          <Button
+                          <CreateButton
                             id={`add-checklist-item-edit-${task.temp_id}`}
                             type="button"
                             variant="soft"
                             onClick={() => addChecklistItem(task.temp_id)}
-                          >
-                            {t('templates.taskForm.addChecklistItem', 'Add an item')}
-                          </Button>
+                            label={t('templates.taskForm.addChecklistItem', 'Add item')}
+                          />
                         </div>
 
                         <div>
@@ -632,17 +610,13 @@ export function TemplateTasksStep({
                 );
               })}
 
-            <Button
+            <CreateButton
               id="add-task"
               variant="outline"
               onClick={addTask}
               className="w-full"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              {t('templates.wizard.tasks.addTaskToPhase', 'Add Task to {{phaseName}}', {
-                phaseName: selectedPhase?.phase_name || '',
-              })}
-            </Button>
+              label={t('templates.wizard.tasks.addTaskToPhase', 'Add task to {{phaseName}}', { phaseName: selectedPhase?.phase_name || '' })}
+            />
           </>
         )}
       </div>

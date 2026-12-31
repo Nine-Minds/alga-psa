@@ -123,6 +123,10 @@ const mocks = vi.hoisted(() => {
   const getClientDefaultTaxRegionCode = vi.fn(async () => 'US-NY');
   const getInitialInvoiceTaxSource = vi.fn(async () => 'internal');
   const shouldUseTaxDelegation = vi.fn(async () => false);
+  const resolveEffectiveTaxSourceForClientInternal = vi.fn(async () => ({
+    taxSource: 'internal' as const,
+    isOverride: false,
+  }));
   const getClientCredit = vi.fn(async () => 0);
   const getClientContractPurchaseOrderContext = vi.fn(async () => ({ po_number: 'PO-100' }));
   const analyticsCapture = vi.fn();
@@ -151,6 +155,7 @@ const mocks = vi.hoisted(() => {
     getClientDefaultTaxRegionCode,
     getInitialInvoiceTaxSource,
     shouldUseTaxDelegation,
+    resolveEffectiveTaxSourceForClientInternal,
     getClientCredit,
     getClientContractPurchaseOrderContext,
     analyticsCapture,
@@ -261,6 +266,10 @@ vi.mock('../../../../../packages/billing/src/actions/taxSourceActions', () => ({
   shouldUseTaxDelegation: mocks.shouldUseTaxDelegation,
 }));
 
+vi.mock('../../../../../packages/billing/src/lib/billing/resolveEffectiveTaxSource', () => ({
+  resolveEffectiveTaxSourceForClientInternal: mocks.resolveEffectiveTaxSourceForClientInternal,
+}));
+
 vi.mock('../../../../../packages/billing/src/services/purchaseOrderService', () => ({
   computePurchaseOrderOverage: vi.fn(),
   getClientContractPurchaseOrderContext: mocks.getClientContractPurchaseOrderContext,
@@ -329,6 +338,10 @@ describe('invoice generation header billing periods', () => {
     mocks.getClientDefaultTaxRegionCode.mockResolvedValue('US-NY');
     mocks.getInitialInvoiceTaxSource.mockResolvedValue('internal');
     mocks.shouldUseTaxDelegation.mockResolvedValue(false);
+    mocks.resolveEffectiveTaxSourceForClientInternal.mockResolvedValue({
+      taxSource: 'internal',
+      isOverride: false,
+    });
     mocks.getClientCredit.mockResolvedValue(0);
     mocks.getClientContractPurchaseOrderContext.mockResolvedValue({ po_number: 'PO-100' });
     mocks.getAnalyticsAsync.mockResolvedValue({

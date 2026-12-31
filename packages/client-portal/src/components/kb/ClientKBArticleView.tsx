@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatArticleType } from '@alga-psa/ui/hooks/useKnowledgeBaseEnumOptions';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
@@ -10,7 +11,6 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { toast } from 'react-hot-toast';
 import { formatDate } from '@alga-psa/core/formatters';
 import {
-  ArrowLeft,
   BookOpen,
   HelpCircle,
   Wrench,
@@ -464,35 +464,29 @@ export default function ClientKBArticleView({
 
   if (!article) {
     return (
-      <div className="text-center py-12">
-        <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-        <p className="text-muted-foreground mb-4">
-          {loadError || t('kb.articleNotFound', 'Article not found')}
-        </p>
+      <div className="flex items-start gap-3">
         {onBack && (
-          <Button id="kb-article-back" variant="outline" onClick={onBack}>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('kb.backToArticles', 'Back to Articles')}
-          </Button>
+          <BackNav id="kb-article-back" onBack={onBack} backTo="articles" />
         )}
+        <div className="flex-1 text-center py-12">
+          <BookOpen className="w-12 h-12 mx-auto mb-4 text-muted-foreground opacity-50" />
+          <p className="text-muted-foreground">
+            {loadError || t('kb.articleNotFound', 'Article not found')}
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="max-w-4xl mx-auto">
-      {/* Back Button */}
-      {onBack && (
-        <Button id="kb-article-back-mobile" variant="ghost" size="sm" onClick={onBack} className="mb-4">
-          <ArrowLeft className="w-4 h-4 mr-2" />
-          {t('kb.backToArticles', 'Back to Articles')}
-        </Button>
-      )}
-
       {/* Article Header */}
       <Card className="mb-6">
         <CardContent className="p-6 !pt-6">
           <div className="flex items-start gap-4">
+            {onBack && (
+              <BackNav id="kb-article-back-mobile" onBack={onBack} backTo="articles" />
+            )}
             <div className="flex-shrink-0 p-3 bg-muted rounded-lg">
               {TYPE_ICONS[article.article_type] || <FileText className="w-6 h-6" />}
             </div>

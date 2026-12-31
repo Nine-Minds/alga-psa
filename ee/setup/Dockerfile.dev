@@ -34,6 +34,8 @@ COPY server/seeds /app/server/seeds-ce
 # Copy EE-specific migrations/seeds
 COPY ee/server/migrations /app/server/migrations-ee
 COPY ee/server/seeds /app/server/seeds-ee
+# Enterprise permission catalog entries, loaded by the merged migrations and seeds
+COPY ee/server/permission-catalog /app/ee/server/permission-catalog
 
 # Make entrypoint scripts executable
 RUN chmod +x ./entrypoint.sh

@@ -119,7 +119,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
         onClick={() => setIsPickerOpen(true)}
       >
         <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
-        {t('invoiceDesigner.imagePicker.browse', { defaultValue: 'Browse Documents' })}
+        {t('invoiceDesigner.imagePicker.browse', { defaultValue: 'Browse documents' })}
       </Button>
 
       {/* Visibility warning */}
@@ -166,7 +166,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
         onClose={() => setIsPickerOpen(false)}
         singleSelect
         typeFilter="image"
-        title={t('invoiceDesigner.imagePicker.dialogTitle', { defaultValue: 'Select Image' })}
+        title={t('invoiceDesigner.imagePicker.dialogTitle', { defaultValue: 'Select image' })}
         description={t('invoiceDesigner.imagePicker.dialogDescription', {
           defaultValue: 'Choose an image from your documents to use in this template.',
         })}

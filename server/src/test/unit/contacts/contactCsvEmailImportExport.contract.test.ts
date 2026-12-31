@@ -66,13 +66,13 @@ describe('contact CSV hybrid email contract', () => {
     expect(rows[1]?.[3]).toContain('billing:accounts@wonderland.com');
 
     expect(contactsImportDialogSource).toContain(
-      "phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default Phone Number' })"
+      "phone_number: t('contactsImportDialog.fields.defaultPhoneNumber', { defaultValue: 'Default phone number' })"
     );
     expect(contactsImportDialogSource).toContain(
-      "primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary Email Label' })"
+      "primary_email_type: t('contactsImportDialog.fields.primaryEmailLabel', { defaultValue: 'Primary email label' })"
     );
     expect(contactsImportDialogSource).toContain(
-      "additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional Email Addresses' })"
+      "additional_email_addresses: t('contactsImportDialog.fields.additionalEmails', { defaultValue: 'Additional email addresses' })"
     );
     expect(contactsImportDialogSource).toContain('primary_email_type (work/personal/billing/other or a custom label)');
     expect(contactsImportDialogSource).toContain('additional_email_addresses (use `label:email@example.com | label:email@example.com`)');

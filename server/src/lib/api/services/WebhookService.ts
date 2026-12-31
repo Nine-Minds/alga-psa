@@ -18,9 +18,12 @@ import {
   WebhookSecurityConfig,
   RetryConfig,
   EventFilter,
-  PayloadTransformation
+  PayloadTransformation,
+  webhookOwnerFilterSchema
 } from '../schemas/webhookSchemas';
 import { disallowedEventTypes } from '../../webhooks/eventRegistry';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
+import { unevaluableEventFilterReason } from '../../webhooks/eventFilterValidation';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import { PaginatedResponse, SuccessResponse } from '../../types/api';
 import { validateTenantAccess } from '@alga-psa/validation';
@@ -32,9 +35,10 @@ import {
   addHateoasLinks 
 } from '../utils/responseHelpers';
 import { randomBytes } from 'node:crypto';
-import { webhookModel, type ListWebhooksFilters, type WebhookDeliveryRecord, type WebhookRecord } from '../../webhooks/webhookModel';
+import { webhookModel, type ListWebhooksFilters, type WebhookDeliveryRecord, type WebhookOwnerScope, type WebhookRecord } from '../../webhooks/webhookModel';
 import { enqueueDeliveryRetry, retryFailedDeliveriesForWebhook } from '../../webhooks/deliveryRetry';
 import { performWebhookDeliveryRequest } from '../../webhooks/delivery';
+import { assertWebhookOperationAllowed } from '../../webhooks/ownerGuard';
 import { computeBackoff } from '../../webhooks/backoff';
 import {
   ConflictError,
@@ -51,6 +55,16 @@ export class WebhookService {
     private eventBus?: EventBusService,
     private auditLog?: AuditLogService
   ) {}
+
+  /** Read-only: the create and update schemas do not know these fields. */
+  private toOwnerFields(webhook: WebhookRecord) {
+    return {
+      owner_kind: webhook.ownerKind ?? 'tenant',
+      owner_user_id: webhook.ownerUserId ?? null,
+      expires_at: webhook.expiresAt ?? null,
+      delivery_profile: webhook.deliveryProfile ?? 'alga',
+    };
+  }
 
   /** Map a webhookModel record to the snake_case REST representation. */
   private toWebhookResponse(webhook: WebhookRecord): WebhookResponse {
@@ -79,6 +93,7 @@ export class WebhookService {
       last_delivery_at: webhook.lastDeliveryAt ?? undefined,
       last_success_at: webhook.lastSuccessAt ?? undefined,
       last_failure_at: webhook.lastFailureAt ?? undefined,
+      ...this.toOwnerFields(webhook),
       created_at: webhook.createdAt,
       updated_at: webhook.updatedAt,
     } as unknown as WebhookResponse;
@@ -141,6 +156,11 @@ export class WebhookService {
     // Validate event types
     this.assertEventTypesAllowed(data.event_types, []);
 
+    this.assertEventFilterEvaluable(
+      data.event_filter as Record<string, unknown> | undefined,
+      data.event_types
+    );
+
     const signingSecret = randomBytes(32).toString('base64url');
     const created = await webhookModel.insert({
       tenant: tenantId,
@@ -191,6 +211,7 @@ export class WebhookService {
       total_deliveries: created.totalDeliveries,
       successful_deliveries: created.successfulDeliveries,
       failed_deliveries: created.failedDeliveries,
+      ...this.toOwnerFields(created),
       created_at: created.createdAt,
       updated_at: created.updatedAt,
       // Shown once, like rotate. Never returned by read endpoints.
@@ -270,6 +291,22 @@ export class WebhookService {
       this.assertEventTypesAllowed(
         requestedEventTypes,
         existing.eventTypes
+      );
+    }
+
+    // The filter is checked against the event types it will run under: a
+    // written filter against the new list when one is supplied, and the stored
+    // filter whenever the event types themselves change - otherwise narrowing
+    // the subscription alone could walk the row into a filter that can never
+    // match (a tags filter left on a quote-only webhook, a condition field the
+    // remaining entities do not carry) and mute it with no error. An update
+    // that touches neither is left alone.
+    const writesEventFilter = data.event_filter !== undefined;
+    if (writesEventFilter || requestedEventTypes) {
+      this.assertEventFilterEvaluable(
+        (writesEventFilter ? data.event_filter : existing.eventFilter) as
+          Record<string, unknown> | null | undefined,
+        requestedEventTypes ?? existing.eventTypes
       );
     }
 
@@ -449,7 +486,25 @@ export class WebhookService {
       lastDeliveryFrom: toDate(raw.last_delivery_from),
       lastDeliveryTo: toDate(raw.last_delivery_to),
       hasFailures: toBool(raw.has_failures),
+      ...this.toOwnerFilters(raw),
     };
+  }
+
+  /** MCP-owned rows are listed only on request, so integrations keep seeing just their own webhooks. */
+  private toOwnerFilters(raw: Record<string, unknown>): ListWebhooksFilters {
+    const parsed = webhookOwnerFilterSchema.safeParse({
+      owner_kind: raw.owner_kind || undefined,
+      owner_user_id: raw.owner_user_id || undefined,
+    });
+    if (!parsed.success) {
+      throw new ValidationError('Invalid owner filter value', parsed.error.issues);
+    }
+    const { owner_user_id: ownerUserId } = parsed.data;
+    const ownerKind = parsed.data.owner_kind ?? (ownerUserId ? 'mcp' : 'tenant');
+
+    return ownerKind === 'tenant' || ownerKind === 'mcp' || ownerKind === 'all'
+      ? { ownerScope: ownerKind, ownerUserId }
+      : { ownerKind, ownerUserId };
   }
 
   // ============================================================================
@@ -472,6 +527,8 @@ export class WebhookService {
       if (!webhook) {
         throw new NotFoundError('Webhook not found');
       }
+
+      assertWebhookOperationAllowed(webhook, 'test');
 
       testUrl = testUrl || webhook.url;
     }
@@ -576,7 +633,7 @@ export class WebhookService {
     }
 
     // Check if event matches webhook filters
-    if (!this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined)) {
+    if (!(await this.eventMatchesFilters(event, (webhook.eventFilter ?? undefined) as EventFilter | undefined))) {
       return;
     }
 
@@ -848,7 +905,8 @@ export class WebhookService {
     webhookId: string | undefined,
     dateFrom: string,
     dateTo: string,
-    tenantId: string
+    tenantId: string,
+    ownerScope: WebhookOwnerScope = 'tenant'
   ): Promise<SuccessResponse<WebhookAnalytics>> {
     await validateTenantAccess(tenantId);
 
@@ -856,7 +914,8 @@ export class WebhookService {
       webhookId,
       dateFrom,
       dateTo,
-      tenantId
+      tenantId,
+      ownerScope
     );
 
     return {
@@ -939,6 +998,23 @@ export class WebhookService {
     }
   }
 
+  /**
+   * Reject an `event_filter` whose entity_types, conditions or tags could never
+   * match for the subscribed events, instead of accepting it and then silently
+   * delivering nothing (or everything). Shape and operator/value coherence are
+   * already enforced by eventFilterSchema; this adds the part that needs the
+   * event types, shared with the settings-UI save path.
+   */
+  private assertEventFilterEvaluable(
+    eventFilter: Record<string, unknown> | null | undefined,
+    eventTypes: readonly string[]
+  ): void {
+    const reason = unevaluableEventFilterReason(eventFilter, eventTypes);
+    if (reason) {
+      throw new ValidationError(reason);
+    }
+  }
+
   private createTestPayload(eventType: string): any {
     // Create appropriate test payload based on event type
     return {
@@ -980,29 +1056,22 @@ export class WebhookService {
     return performWebhookDeliveryRequest(config);
   }
 
-  private eventMatchesFilters(event: WebhookEvent, filter?: EventFilter): boolean {
-    if (!filter) return true;
-
-    // Check entity types
-    if (filter.entity_types && filter.entity_types.length > 0) {
-      if (!filter.entity_types.includes(event.entity_type)) {
-        return false;
-      }
-    }
-
-    // Check entity IDs
-    if (filter.entity_ids && filter.entity_ids.length > 0) {
-      if (!filter.entity_ids.includes(event.entity_id)) {
-        return false;
-      }
-    }
-
-    // Check conditions
-    if (filter.conditions && filter.conditions.length > 0) {
-      // Implementation would evaluate conditions against event data
-    }
-
-    return true;
+  /**
+   * Delegates to the shared evaluator so this API-layer path honours exactly
+   * the same entity_types / entity_ids / conditions / tags semantics as the
+   * eventBus subscribers. Conditions resolve against `current_data` (the
+   * delivered `data` payload) and tags come from `current_data.tags`.
+   */
+  private eventMatchesFilters(event: WebhookEvent, filter?: EventFilter): Promise<boolean> {
+    return matchesEventFilter(filter, {
+      entityType: event.entity_type,
+      candidateIds: [event.entity_id],
+      payload: event.current_data,
+      getTags: () => {
+        const tags = (event.current_data as Record<string, unknown> | undefined)?.tags;
+        return Array.isArray(tags) ? (tags as string[]) : [];
+      },
+    });
   }
 
   private async transformPayload(
@@ -1093,14 +1162,16 @@ export class WebhookService {
     webhookId: string | undefined,
     dateFrom: string,
     dateTo: string,
-    tenantId: string
+    tenantId: string,
+    ownerScope: WebhookOwnerScope
   ): Promise<WebhookAnalytics> {
     // Implementation would calculate comprehensive analytics
     // This is a simplified version
     const conditions = {
       webhookId,
       attemptedFrom: new Date(dateFrom),
-      attemptedTo: new Date(dateTo)
+      attemptedTo: new Date(dateTo),
+      ownerScope
     };
 
     const [totalDeliveries, successfulDeliveries, failedDeliveries] = await Promise.all([

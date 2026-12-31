@@ -80,6 +80,7 @@ const METHOD_LABELS: Record<string, { key: string; defaultValue: string }> = {
   email_link: { key: 'labels.quoteAcceptance.methods.emailLink', defaultValue: 'Emailed link' },
   portal: { key: 'labels.quoteAcceptance.methods.portal', defaultValue: 'Client portal' },
   msp_marked: { key: 'labels.quoteAcceptance.methods.msp', defaultValue: 'Recorded by MSP' },
+  external: { key: 'labels.quoteAcceptance.methods.external', defaultValue: 'External order' },
 };
 
 /** The `documents` namespace translator; absent means English defaults. */

@@ -13,6 +13,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
 }));
 
 import { listCoManagedSharedProjects, listCoManagedSharedProjectTasks } from '@alga-psa/co-managed/projectTaskQueue';
+import { getCoManagedSharedProjectScreen } from '@alga-psa/co-managed/projectScreenRead';
 import { getCoManagedProjectTaskSnapshot } from '@alga-psa/co-managed/projectTaskEditing';
 import { assignCoManagedProjectTask } from '@alga-psa/co-managed/projectTaskAssignments';
 import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
@@ -199,7 +200,19 @@ describe('CM L3c project scope access and search', () => {
   it.each(['tasks', 'project_tasks'])('C: a redacted whole-resource "%s" removes every task hit (results, typeahead, counts, groups, hidden description) and leaves project and phase alone', async resource => {
     const { w, taskId } = await redactionWorld('gryphonslate', 'axolotlmoss');
     const open = await searchAll(w, 'Redaction');
+    const projects = await listCoManagedSharedProjects(db, actorOf(w));
+    expect(projects.rows).toHaveLength(1);
+    const project = projects.rows[0];
+    const screenBefore = await getCoManagedSharedProjectScreen(db, actorOf(w), project);
+    expect(screenBefore.tasks).toHaveLength(1);
+    expect(project.organizationName).toBeTruthy();
     await setRelationshipRedactions(w, [resource]);
+    const visible = await listCoManagedSharedProjects(db, actorOf(w));
+    expect(visible.rows[0]).toMatchObject({ projectName: project.projectName, organizationName: project.organizationName });
+    const screenAfter = await getCoManagedSharedProjectScreen(db, actorOf(w), project);
+    expect(screenAfter.project).toEqual(screenBefore.project);
+    expect(screenAfter.phases).toEqual(screenBefore.phases);
+    expect(screenAfter.tasks).toEqual([]);
     for (const term of ['gryphonslate', 'axolotlmoss']) {
       const masked = await searchAll(w, term);
       expect(masked.hits.filter(hit => hit.type === 'project_task')).toEqual([]);
@@ -214,6 +227,9 @@ describe('CM L3c project scope access and search', () => {
     expect(masked.byType).toMatchObject({ project: open.byType.project, project_phase: open.byType.project_phase });
     expect(masked.hits.filter(hit => hit.type !== 'project_task').map(hit => hit.id).sort())
       .toEqual(open.hits.filter(hit => hit.type !== 'project_task').map(hit => hit.id).sort());
+    await setRelationshipRedactions(w, ['projects']);
+    expect((await listCoManagedSharedProjects(db, actorOf(w))).rows).toEqual([]);
+    await expect(getCoManagedSharedProjectScreen(db, actorOf(w), project)).rejects.toSatisfy(isCoManagedSharedWorkError);
   });
 
   it('control: with no redactions the reader sees identical results, order and counts as before', async () => {
@@ -243,18 +259,29 @@ describe('CM L3c project scope access and search', () => {
     expect((await searchAll(w, 'wombatreed')).total).toBe(0);
   });
 
-  it('D: a redacted tasks.description nulls the body and stops body-only matches, keeping the task row', async () => {
+  it.each([
+    'tasks.description', 'project_tasks.description', 'fields.tasks.description',
+    'tasks.*.description', 'project_tasks.*.description', '*.description',
+  ])('D: redacted %s hides body-only matches while preserving title searches', async redaction => {
     const { w, taskId } = await redactionWorld('marmotvale', 'pangolinash');
     // Hits have no `body` field: the body is exposed only through `snippet` (ts_headline over the indexed body, undefined when empty).
     // Sanity: unredacted, the snippet carries the description, so the undefined assertion below is meaningful.
     const open = await searchAll(w, 'pangolinash');
     expect(open.hits.find(h => h.id === taskId)?.snippet).toContain('pangolinash');
 
-    await setRelationshipRedactions(w, ['tasks.description']);
+    await setRelationshipRedactions(w, [redaction]);
     const hit = (await searchAll(w, 'Redaction')).hits.find(h => h.id === taskId);
     expect(hit).toBeDefined();
-    expect(hit?.title).toBe('Project task');
+    // Description-only policy must not redact the sibling task_name field.
+    expect(hit?.title).toBe('Plain marmotvale chore');
     expect(hit?.snippet).toBeUndefined();
+    const byTitle = await searchAll(w, 'marmotvale');
+    expect(byTitle.hits.map(h => h.id)).toEqual([taskId]);
+    expect(byTitle.hits[0]).toMatchObject({ title: 'Plain marmotvale chore', snippet: undefined });
+    expect(byTitle.typeahead.map(h => h.id)).toEqual([taskId]);
+    expect(byTitle.typeahead[0].title).toBe('Plain marmotvale chore');
+    expect(byTitle.byType).toEqual({ project_task: 1 });
+    expect(byTitle.total).toBe(1);
     const byBody = await searchAll(w, 'pangolinash');
     expect(byBody.hits.map(h => h.id)).not.toContain(taskId);
     expect(byBody.typeahead.map(h => h.id)).not.toContain(taskId);

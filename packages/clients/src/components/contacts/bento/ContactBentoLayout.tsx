@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   BriefcaseBusiness,
+  ClipboardPlus,
   ExternalLink,
   FileText,
   Mail,
@@ -16,26 +17,31 @@ import {
 } from 'lucide-react';
 import type { IClient, IContact, IDocument, IInteraction, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { CallLink } from '@alga-psa/ui/components/CallLink';
 import { InteractionIcon } from '@alga-psa/ui/components/InteractionIcon';
+import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyAction } from '@alga-psa/ui/components/bento/BentoTile';
+import { PageActions, RecordHeading } from '@alga-psa/ui/components/RecordPage';
 import { ContentCardVariantProvider } from '@alga-psa/ui/components/ContentCard';
 import { TagManager } from '@alga-psa/tags/components';
 import { useToast, useDrawer } from '@alga-psa/ui';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
-import { updateContact, getInteractionsForEntity, getClientById } from '@alga-psa/clients/actions';
+import { updateContact, getInteractionsForEntity, getClientById, getContactPortalSummary } from '@alga-psa/clients/actions';
 import { useOptionalClientCrossFeature } from '../../../context/ClientCrossFeatureContext';
 import { QuickAddInteraction } from '../../interactions/QuickAddInteraction';
 import InteractionDetails from '../../interactions/InteractionDetails';
 import { ContactPortalTab } from '../ContactPortalTab';
 import { ContactCredentialsSection } from '../ContactCredentialsSection';
+import ContactAvatarUpload from '../ContactAvatarUpload';
 import ContactDetailsEdit from '../ContactDetailsEdit';
+import { useContactUpdatePermission } from '../useContactUpdatePermission';
 import type {
   ContactPortalSummary,
   ContactRelatedWorkSummary,
@@ -82,6 +88,8 @@ interface ContactBentoLayoutProps {
   portalSummary?: ContactPortalSummary | null;
   /** Prebuilt create-ticket route href (built by the page; clients can't depend on the tickets package). */
   newTicketHref?: string;
+  /** Prebuilt "submit a service request for this contact" route; the page only passes it when the user may read services. */
+  submitServiceRequestHref?: string;
   /**
    * FR-C6 / FR-E12: the contact's assigned assets and shared workspaces,
    * injected by the page because clients can't depend on the assets package.
@@ -89,18 +97,12 @@ interface ContactBentoLayoutProps {
   assetsSlot?: React.ReactNode;
   userId?: string;
   userPermissions?: PortalPermissions;
+  canUpdateContact?: boolean;
   quickView?: boolean;
   clientReadOnly?: boolean;
   onContactUpdated?: () => Promise<void> | void;
   onChangesSaved?: () => void;
   onDocumentCreated?: () => Promise<void>;
-}
-
-function formatDate(value?: string | Date | null): string {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString();
 }
 
 /** The slice of i18next's `t` the module-level formatters below need. */
@@ -133,12 +135,6 @@ function centsToMoney(value: string | number | null, currencyCode?: string | nul
   return formatCurrencyWithSymbol(amount / 100, undefined, currencyCode || 'USD');
 }
 
-function statusChipClass(isPositive: boolean) {
-  return isPositive
-    ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
-    : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] text-[rgb(var(--color-text-600))]';
-}
-
 const URGENT_LEVELS = new Set(['critical', 'high', 'urgent']);
 
 function ticketPill(row: NonNullable<ContactTicketsSummary>['rows'][number], t: BentoT): { label: string; className: string } {
@@ -167,7 +163,10 @@ function documentBadge(document: IDocument): string {
   return 'DOC';
 }
 
-/** Hairline-separated single-line rows: content left, metadata right-aligned. */
+/**
+ * Hairline-separated rows: content left, metadata right-aligned. The text keeps
+ * at least 8rem, so in a narrow tile the metadata takes a second line.
+ */
 function TileRows({ children }: { children: React.ReactNode }) {
   return <div className="divide-y divide-[rgb(var(--color-border-100))]">{children}</div>;
 }
@@ -190,14 +189,14 @@ function TileRow({
   const body = (
     <>
       {leading}
-      <span className={`min-w-0 truncate text-sm ${emphasize ? 'font-medium text-[rgb(var(--color-text-800))]' : 'text-[rgb(var(--color-text-700))]'}`}>
+      <span className={`min-w-0 grow basis-32 truncate text-sm ${emphasize ? 'font-medium text-[rgb(var(--color-text-800))]' : 'text-[rgb(var(--color-text-700))]'}`}>
         {primary}
       </span>
-      {meta != null ? <span className="ml-auto shrink-0 pl-3 text-xs text-[rgb(var(--color-text-500))]">{meta}</span> : null}
+      {meta != null ? <span className="ml-auto min-w-0 text-right text-xs text-[rgb(var(--color-text-500))]">{meta}</span> : null}
     </>
   );
   const interactiveClassName =
-    'flex min-w-0 items-center gap-2 py-2 hover:bg-[rgb(var(--color-border-50))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]';
+    'flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-fact py-list-row hover:bg-[rgb(var(--color-border-50))] focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]';
   if (href) {
     return (
       <Link href={href} className={interactiveClassName}>
@@ -212,12 +211,12 @@ function TileRow({
       </button>
     );
   }
-  return <div className="flex min-w-0 items-center gap-2 py-2">{body}</div>;
+  return <div className="flex min-w-0 flex-wrap items-center gap-x-toolbar gap-y-fact py-list-row">{body}</div>;
 }
 
 function Eyebrow({ children, first = false }: { children: React.ReactNode; first?: boolean }) {
   return (
-    <div className={`mb-0.5 text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] ${first ? '' : 'mt-3'}`}>
+    <div className={`mb-title text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] ${first ? '' : 'mt-block'}`}>
       {children}
     </div>
   );
@@ -235,16 +234,26 @@ export function ContactBentoLayout({
   stats,
   ticketsSummary,
   relatedWork,
-  portalSummary,
+  portalSummary: initialPortalSummary,
   newTicketHref,
+  submitServiceRequestHref,
   assetsSlot,
   userPermissions = { canInvite: false, canUpdateRoles: false, canRead: false },
+  canUpdateContact: canUpdateContactProp,
   quickView = false,
   onContactUpdated,
   onChangesSaved,
   onDocumentCreated,
 }: ContactBentoLayoutProps) {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate: formatAppDate } = useFormatters();
+  function formatDate(value?: string | Date | null): string {
+    if (!value) return '—';
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return formatAppDate(value);
+  }
+
   // The loader reads the latest translator through a ref so a new `t` (namespace load,
   // language switch) never re-triggers the fetch.
   const tRef = useRef(t);
@@ -252,10 +261,21 @@ export function ContactBentoLayout({
   const { toast } = useToast();
   const { renderDocuments } = useDocumentsCrossFeature();
   const { openDrawer, closeDrawer } = useDrawer();
+  const { canUpdate: canUpdateContact } = useContactUpdatePermission(canUpdateContactProp);
+  const avatarNullNotifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (avatarNullNotifyTimerRef.current !== null) {
+        clearTimeout(avatarNullNotifyTimerRef.current);
+        avatarNullNotifyTimerRef.current = null;
+      }
+    };
+  }, []);
   // Composition-provided ticket drawer (MSP + AlgaDesk); rows fall back to
   // navigation when no provider is mounted.
   const openTicketDetails = useOptionalClientCrossFeature()?.openTicketDetails ?? null;
   const [contact, setContact] = useState(initialContact);
+  useRecordCrumb(contact.full_name);
   const [roleDraft, setRoleDraft] = useState(contact.role ?? '');
   const [isEditingRole, setIsEditingRole] = useState(false);
   const [notesDraft, setNotesDraft] = useState(contact.notes ?? '');
@@ -264,10 +284,25 @@ export function ContactBentoLayout({
   const [isPortalOpen, setIsPortalOpen] = useState(false);
   const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
   const [isInteractionOpen, setIsInteractionOpen] = useState(false);
+  const [portalSummary, setPortalSummary] = useState(initialPortalSummary);
+  useEffect(() => {
+    setPortalSummary(initialPortalSummary);
+  }, [initialPortalSummary]);
 
-  // The interactions list is owned here: server pages can't pass refresh
-  // callbacks across the RSC boundary, and quick-view callers don't pass
-  // interactions at all — so the tile refetches its own rows.
+  const handleInvitationChanged = async () => {
+    onChangesSaved?.();
+    // Full server-rendered contact pages cannot supply a refresh callback.
+    // Refresh our own tile and hero as well as notifying the quick-view opener.
+    try {
+      const summary = await getContactPortalSummary(contact.contact_name_id);
+      if (!isReturnedActionError(summary)) setPortalSummary(summary);
+    } catch (error) {
+      console.error('Failed to refresh contact portal summary:', error);
+    }
+  };
+
+  // The interactions tile owns its refresh after edits. Full-page callers can
+  // seed the rows, and the compact quick view never mounts that tile.
   const [interactions, setInteractions] = useState<IInteraction[]>(initialInteractions ?? []);
   const [interactionsErrorMessage, setInteractionsErrorMessage] = useState<string | null>(null);
   const refreshInteractions = useCallback(async () => {
@@ -286,13 +321,13 @@ export function ContactBentoLayout({
     }
   }, [contact.contact_name_id]);
   useEffect(() => {
-    if (initialInteractions === undefined) {
+    if (!quickView && initialInteractions === undefined) {
       void refreshInteractions();
     }
     // Seed-once semantics (same as the contact buffer above): only an absent
     // prop triggers a fetch, so server-provided lists are never double-loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshInteractions]);
+  }, [quickView, refreshInteractions]);
 
   const openInteractionDetails = (interaction: IInteraction) => {
     openDrawer(
@@ -353,11 +388,17 @@ export function ContactBentoLayout({
         ? t('contactBento.portalChip.signedIn', { defaultValue: 'Portal · signed in {{when}}', when: formatDate(portalSummary.lastSignIn) })
         : t('contactBento.portalChip.neverSignedIn', { defaultValue: 'Portal · never signed in' });
     }
-    if (portalSummary.invitedAt) return t('contactBento.portalChip.invited', { defaultValue: 'Portal · invited' });
+    if (portalSummary.invitationState === 'expired') {
+      return t('contactBento.portalChip.invitationExpired', { defaultValue: 'Portal · invitation expired' });
+    }
+    if (portalSummary.invitationState === 'pending') {
+      return t('contactBento.portalChip.invited', { defaultValue: 'Portal · invited' });
+    }
     return t('contactBento.portalChip.noAccess', { defaultValue: 'No portal access' });
   })();
 
   const saveField = async (field: keyof IContact, value: string | boolean | null) => {
+    if (!canUpdateContact) return;
     const previous = contact;
     const next = { ...contact, [field]: value };
     setContact(next);
@@ -378,7 +419,10 @@ export function ContactBentoLayout({
         });
         return;
       }
-      setContact(updated);
+      setContact((current) => ({
+        ...updated,
+        avatarUrl: updated.avatarUrl ?? current.avatarUrl ?? previous.avatarUrl ?? null,
+      }));
       onChangesSaved?.();
       await onContactUpdated?.();
       toast({
@@ -400,13 +444,17 @@ export function ContactBentoLayout({
   };
 
   const openEditDrawer = () => {
+    if (!canUpdateContact) return;
     openDrawer(
       <ContactDetailsEdit
         id={`${id}-edit`}
         initialContact={contact}
         isInDrawer
         onSave={(updated) => {
-          setContact(updated);
+          setContact((previous) => ({
+            ...updated,
+            avatarUrl: updated.avatarUrl ?? previous.avatarUrl ?? null,
+          }));
           setRoleDraft(updated.role ?? '');
           setNotesDraft(updated.notes ?? '');
           closeDrawer();
@@ -418,133 +466,180 @@ export function ContactBentoLayout({
     );
   };
 
+  const handleAvatarUpdated = (newAvatarUrl: string | null) => {
+    if (!canUpdateContact) return;
+    if (avatarNullNotifyTimerRef.current !== null) {
+      clearTimeout(avatarNullNotifyTimerRef.current);
+      avatarNullNotifyTimerRef.current = null;
+    }
+    setContact((previous) => ({
+      ...previous,
+      avatarUrl: newAvatarUrl,
+    }));
+    if (newAvatarUrl !== null) {
+      onChangesSaved?.();
+      void onContactUpdated?.();
+      return;
+    }
+    // EntityImageUpload emits null synchronously on upload before emitting the
+    // timestamped URL 50ms later; defer parent refresh so uploads fire once while
+    // confirmed deletes still notify parents once settled.
+    avatarNullNotifyTimerRef.current = setTimeout(() => {
+      avatarNullNotifyTimerRef.current = null;
+      onChangesSaved?.();
+      void onContactUpdated?.();
+    }, 100);
+  };
+
   const commitRole = () => {
     setIsEditingRole(false);
+    if (!canUpdateContact) {
+      setRoleDraft(contact.role ?? '');
+      return;
+    }
     if (roleDraft !== (contact.role ?? '')) void saveField('role', roleDraft);
   };
 
   // Keyboard parity with other detail surfaces: "c" opens the contact editor,
   // the same affordance as the hero's Edit / add-reach buttons.
-  usePageCreateShortcut(openEditDrawer);
+  usePageCreateShortcut(openEditDrawer, { enabled: canUpdateContact });
 
-  const hero = (
-    <BentoTile id={`${id}-hero`} className="col-span-12">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 gap-3">
-          {!quickView ? (
-            <div className="flex-shrink-0 self-start">
-              <BackNav href="/msp/contacts">
-                {t('contactDetails.backToContacts', { defaultValue: 'Back to Contacts' })}
-              </BackNav>
-            </div>
-          ) : null}
-          <ContactAvatar
+  const top = (
+    // The drawer's close button stands over the right end of the first row.
+    <div className={quickView ? 'pr-8' : undefined}>
+      <RecordHeading
+        back={quickView ? null : <BackNav href="/msp/contacts" backTo="contacts" />}
+        media={(
+          <ContactAvatarUpload
             contactId={contact.contact_name_id}
             contactName={contact.full_name}
-            avatarUrl={contact.avatarUrl || null}
-            size="lg"
-            className="mt-0.5"
+            currentAvatarUrl={contact.avatarUrl || null}
+            canModify={canUpdateContact}
+            size="sm"
+            className="h-control shrink-0"
+            onAvatarUpdated={handleAvatarUpdated}
           />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-lg font-bold text-[rgb(var(--color-text-900))]">{contact.full_name}</h1>
-              {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
-              <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusChipClass(!contact.is_inactive)}`}>
-                {contact.is_inactive
-                  ? t('contactBento.status.inactive', { defaultValue: 'Inactive' })
-                  : t('contactBento.status.active', { defaultValue: 'Active' })}
-              </span>
-              {portalChip ? (
-                <span className="rounded-full border border-[rgb(var(--color-border-200))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-600))]">
-                  {portalChip}
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[rgb(var(--color-text-600))]">
-              {isEditingRole ? (
-                <input
-                  id={`${id}-role-input`}
-                  autoFocus
-                  value={roleDraft}
-                  onChange={(event) => setRoleDraft(event.target.value)}
-                  onBlur={commitRole}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') commitRole();
-                    if (event.key === 'Escape') {
-                      setRoleDraft(contact.role ?? '');
-                      setIsEditingRole(false);
-                    }
-                  }}
-                  disabled={isSavingField === 'role'}
-                  placeholder={t('contactBento.role.add', { defaultValue: 'Add role' })}
-                  className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-1 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
-                />
-              ) : (
-                <button
-                  id={`${id}-role-edit`}
-                  type="button"
-                  onClick={() => setIsEditingRole(true)}
-                  title={t('contactBento.role.editTitle', { defaultValue: 'Click to edit role' })}
-                  className={`cursor-text border-b border-dashed border-[rgb(var(--color-border-300))] ${contact.role ? 'font-medium text-[rgb(var(--color-text-700))]' : 'text-[rgb(var(--color-text-400))]'}`}
-                >
-                  {contact.role || t('contactBento.role.add', { defaultValue: 'Add role' })}
-                </button>
-              )}
-              {contact.client_id && clientName ? (
-                <span>
-                  {t('contactBento.atClient', { defaultValue: 'at' })}{' '}
-                  <Link
-                    id={`${id}-client-link`}
-                    href={`/msp/clients/${contact.client_id}`}
-                    className="font-medium text-[rgb(var(--color-primary-600))] hover:underline"
-                  >
-                    {clientName}
-                  </Link>
-                </span>
-              ) : (
-                <span className="text-[rgb(var(--color-text-400))]">{t('contactBento.noClient', { defaultValue: 'No client' })}</span>
-              )}
-              <span className="truncate">{contact.email || t('contactBento.noPrimaryEmail', { defaultValue: 'No primary email' })}</span>
-              <span className="truncate">
-                {primaryPhone ? (
-                  <>
-                    <CallLink
-                      id={`${id}-primary-phone-call`}
-                      phoneNumber={primaryPhone}
-                      extension={primaryPhoneEntry?.extension}
-                    />
-                    {primaryPhoneEntry ? ` · ${phoneType(primaryPhoneEntry, t).toLowerCase()}` : ''}
-                  </>
-                ) : t('contactBento.noPhoneNumber', { defaultValue: 'No phone number' })}
-              </span>
-            </div>
-            {contact.contact_name_id ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <TagManager
-                  entityId={contact.contact_name_id}
-                  entityType="contact"
-                  initialTags={tags}
-                  onTagsChange={() => void onContactUpdated?.()}
-                  useInlineInput
-                />
-              </div>
+        )}
+        title={contact.full_name}
+        badges={(
+          <>
+            {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
+            <Badge variant={contact.is_inactive ? 'default-muted' : 'success'}>
+              {contact.is_inactive
+                ? t('contactBento.status.inactive', { defaultValue: 'Inactive' })
+                : t('contactBento.status.active', { defaultValue: 'Active' })}
+            </Badge>
+            {portalChip ? <Badge variant="default-muted">{portalChip}</Badge> : null}
+          </>
+        )}
+        actions={(
+          <PageActions
+            id={`${id}-actions`}
+            secondary={submitServiceRequestHref ? [{
+              id: `${id}-submit-service-request`,
+              label: t('contactBento.submitServiceRequest', { defaultValue: 'Submit service request' }),
+              icon: ClipboardPlus,
+              href: submitServiceRequestHref,
+            }] : []}
+            primary={canUpdateContact ? (
+              <Button id={`${id}-edit-contact`} type="button" onClick={openEditDrawer}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+                {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
+              </Button>
             ) : null}
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-col gap-1 text-xs text-[rgb(var(--color-text-500))] lg:items-end">
-          <span>{t('contactBento.contactSince', { defaultValue: 'Contact since {{date}}', date: formatDate(contact.created_at) })}</span>
+          />
+        )}
+      />
+      <div id={`${id}-facts`} className="mb-head flex flex-wrap items-center gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-600))]">
+        {canUpdateContact ? (
+          isEditingRole ? (
+            <input
+              id={`${id}-role-input`}
+              autoFocus
+              value={roleDraft}
+              onChange={(event) => setRoleDraft(event.target.value)}
+              onBlur={commitRole}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') commitRole();
+                if (event.key === 'Escape') {
+                  setRoleDraft(contact.role ?? '');
+                  setIsEditingRole(false);
+                }
+              }}
+              disabled={isSavingField === 'role'}
+              placeholder={t('contactBento.role.add', { defaultValue: 'Add role' })}
+              className="w-40 rounded-sm border border-[rgb(var(--color-border-200))] bg-transparent px-1 py-0 text-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-400))]"
+            />
+          ) : (
+            contact.role ? (
+              <button
+                id={`${id}-role-edit`}
+                type="button"
+                onClick={() => setIsEditingRole(true)}
+                title={t('contactBento.role.editTitle', { defaultValue: 'Click to edit role' })}
+                className="cursor-text border-b border-dashed border-[rgb(var(--color-border-300))] font-medium text-[rgb(var(--color-text-700))]"
+              >
+                {contact.role}
+              </button>
+            ) : (
+              <CreateButton
+                id={`${id}-role-edit`}
+                variant="link"
+                onClick={() => setIsEditingRole(true)}
+                label={t('contactBento.role.add', { defaultValue: 'Add role' })}
+              />
+            )
+          )
+        ) : contact.role ? (
+          <span className="font-medium text-[rgb(var(--color-text-700))]">{contact.role}</span>
+        ) : null}
+        {contact.client_id && clientName ? (
           <span>
-            {t('contactBento.lastTouch', { defaultValue: 'Last touch' })}{' '}
-            {stats?.lastInteraction?.date
-              ? `${formatDate(stats.lastInteraction.date)}${stats.lastInteraction.type ? ` · ${stats.lastInteraction.type.toLowerCase()}` : ''}`
-              : '—'}
+            {t('contactBento.atClient', { defaultValue: 'at' })}{' '}
+            <Link
+              id={`${id}-client-link`}
+              href={`/msp/clients/${contact.client_id}`}
+              className="font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+            >
+              {clientName}
+            </Link>
           </span>
-          <Button id={`${id}-edit-contact`} size="sm" variant="outline" onClick={openEditDrawer} className="mt-1">
-            <Pencil className="mr-1 h-3.5 w-3.5" /> {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
-          </Button>
-        </div>
+        ) : (
+          <span className="text-[rgb(var(--color-text-400))]">{t('contactBento.noClient', { defaultValue: 'No client' })}</span>
+        )}
+        <span className="truncate">{contact.email || t('contactBento.noPrimaryEmail', { defaultValue: 'No primary email' })}</span>
+        <span className="truncate">
+          {primaryPhone ? (
+            <>
+              <CallLink
+                id={`${id}-primary-phone-call`}
+                phoneNumber={primaryPhone}
+                extension={primaryPhoneEntry?.extension}
+              />
+              {primaryPhoneEntry ? ` · ${phoneType(primaryPhoneEntry, t).toLowerCase()}` : ''}
+            </>
+          ) : t('contactBento.noPhoneNumber', { defaultValue: 'No phone number' })}
+        </span>
+        <span>{t('contactBento.contactSince', { defaultValue: 'Contact since {{date}}', date: formatDate(contact.created_at) })}</span>
+        <span>
+          {t('contactBento.lastTouch', { defaultValue: 'Last touch' })}{' '}
+          {stats?.lastInteraction?.date
+            ? `${formatDate(stats.lastInteraction.date)}${stats.lastInteraction.type ? ` · ${stats.lastInteraction.type.toLowerCase()}` : ''}`
+            : '—'}
+        </span>
       </div>
-    </BentoTile>
+      {contact.contact_name_id ? (
+        <div className="mb-block">
+          <TagManager
+            entityId={contact.contact_name_id}
+            entityType="contact"
+            initialTags={tags}
+            onTagsChange={() => void onContactUpdated?.()}
+            useInlineInput
+          />
+        </div>
+      ) : null}
+    </div>
   );
 
   const reachTile = (
@@ -552,7 +647,11 @@ export function ContactBentoLayout({
       id={`${id}-reach-tile`}
       title={t('contactBento.reach.title', { defaultValue: 'Reach' })}
       icon={<Mail className="h-4 w-4" />}
-      action={<BentoTileAddButton id={`${id}-reach-add`} label={t('contactBento.reach.add', { defaultValue: 'Add email or phone' })} onClick={openEditDrawer} />}
+      action={
+        canUpdateContact ? (
+          <BentoTileAddButton id={`${id}-reach-add`} label={t('contactBento.reach.add', { defaultValue: 'Add email or phone' })} onClick={openEditDrawer} />
+        ) : undefined
+      }
     >
       <Eyebrow first>{t('contactBento.reach.email', { defaultValue: 'Email' })}</Eyebrow>
       <TileRows>
@@ -575,7 +674,9 @@ export function ContactBentoLayout({
       {!contact.email && !(contact.additional_email_addresses ?? []).length ? (
         <div>
           <BentoTileEmpty id={`${id}-email-empty`}>{t('contactBento.reach.noEmails', { defaultValue: 'No email addresses' })}</BentoTileEmpty>
-          <BentoTileEmptyAction id={`${id}-email-add`} onClick={openEditDrawer}>{t('contactBento.reach.addEmail', { defaultValue: 'Add an email' })}</BentoTileEmptyAction>
+          {canUpdateContact ? (
+            <BentoTileEmptyAction id={`${id}-email-add`} onClick={openEditDrawer}>{t('contactBento.reach.addEmail', { defaultValue: 'Add email' })}</BentoTileEmptyAction>
+          ) : null}
         </div>
       ) : null}
       <Eyebrow>{t('contactBento.reach.phone', { defaultValue: 'Phone' })}</Eyebrow>
@@ -599,7 +700,9 @@ export function ContactBentoLayout({
       ) : (
         <div>
           <BentoTileEmpty id={`${id}-phone-empty`}>{t('contactBento.reach.noPhones', { defaultValue: 'No phone numbers' })}</BentoTileEmpty>
-          <BentoTileEmptyAction id={`${id}-phone-add`} onClick={openEditDrawer}>{t('contactBento.reach.addPhone', { defaultValue: 'Add a phone number' })}</BentoTileEmptyAction>
+          {canUpdateContact ? (
+            <BentoTileEmptyAction id={`${id}-phone-add`} onClick={openEditDrawer}>{t('contactBento.reach.addPhone', { defaultValue: 'Add phone number' })}</BentoTileEmptyAction>
+          ) : null}
         </div>
       )}
     </BentoTile>
@@ -613,7 +716,14 @@ export function ContactBentoLayout({
         ? { label: t('contactBento.portal.deactivated', { defaultValue: 'Deactivated' }), positive: false }
         : { label: t('contactBento.portal.activeAccount', { defaultValue: 'Active account' }), positive: true };
     }
-    if (portalSummary.invitedAt) return { label: t('contactBento.portal.invitationSent', { defaultValue: 'Invitation sent' }), positive: false };
+    // An invitation that lapsed unused is kept on the contact, so "Invitation
+    // sent" would otherwise stand for ever next to a dead link.
+    if (portalSummary.invitationState === 'expired') {
+      return { label: t('contactBento.portal.invitationExpired', { defaultValue: 'Invitation expired' }), positive: false };
+    }
+    if (portalSummary.invitationState === 'pending') {
+      return { label: t('contactBento.portal.invitationSent', { defaultValue: 'Invitation sent' }), positive: false };
+    }
     return { label: t('contactBento.portal.noAccess', { defaultValue: 'No access' }), positive: false };
   })();
 
@@ -622,26 +732,26 @@ export function ContactBentoLayout({
       id={`${id}-portal-tile`}
       title={t('contactBento.portal.title', { defaultValue: 'Portal access' })}
       icon={<ShieldCheck className="h-4 w-4" />}
-      action={<Button id={`${id}-portal-manage`} size="sm" variant="ghost" onClick={() => setIsPortalOpen(true)}>{t('contactBento.portal.manage', { defaultValue: 'Manage' })}</Button>}
+      action={<Button id={`${id}-portal-manage`} size="xs" variant="ghost" onClick={() => setIsPortalOpen(true)}>{t('contactBento.portal.manage', { defaultValue: 'Manage' })}</Button>}
     >
-      <dl className="text-sm">
-        <div className="flex justify-between gap-3 py-0.5">
+      <dl className="space-y-fact text-sm">
+        <div className="flex justify-between gap-block">
           <dt className="text-[rgb(var(--color-text-500))]">{t('contactBento.portal.status', { defaultValue: 'Status' })}</dt>
           <dd className={`font-medium ${portalStatus.positive ? 'text-[rgb(var(--badge-success-text))]' : 'text-[rgb(var(--color-text-800))]'}`}>
             {portalStatus.label}
           </dd>
         </div>
-        <div className="flex justify-between gap-3 py-0.5">
+        <div className="flex justify-between gap-block">
           <dt className="text-[rgb(var(--color-text-500))]">{t('contactBento.portal.role', { defaultValue: 'Role' })}</dt>
           <dd className="font-medium text-[rgb(var(--color-text-800))]">{contact.is_client_admin
             ? t('contactBento.portal.clientAdmin', { defaultValue: 'Client admin' })
             : t('contactBento.portal.standard', { defaultValue: 'Standard' })}</dd>
         </div>
-        <div className="flex justify-between gap-3 py-0.5">
+        <div className="flex justify-between gap-block">
           <dt className="text-[rgb(var(--color-text-500))]">{t('contactBento.portal.lastSignIn', { defaultValue: 'Last sign-in' })}</dt>
           <dd className="font-medium text-[rgb(var(--color-text-800))]">{portalSummary?.lastSignIn ? formatDate(portalSummary.lastSignIn) : '—'}</dd>
         </div>
-        <div className="flex justify-between gap-3 py-0.5">
+        <div className="flex justify-between gap-block">
           <dt className="text-[rgb(var(--color-text-500))]">{t('contactBento.portal.invited', { defaultValue: 'Invited' })}</dt>
           <dd className="font-medium text-[rgb(var(--color-text-800))]">{portalSummary?.invitedAt ? formatDate(portalSummary.invitedAt) : '—'}</dd>
         </div>
@@ -651,13 +761,15 @@ export function ContactBentoLayout({
 
   if (quickView) {
     return (
-      <div id={id} className="space-y-3 p-4">
-        {hero}
-        {reachTile}
-        {portalTile}
-        <Button id={`${id}-open-full-page`} asChild className="w-full">
-          <Link href={`/msp/contacts/${contact.contact_name_id}`}>{t('contactBento.openFullPage', { defaultValue: 'Open full page' })}</Link>
-        </Button>
+      <div id={id} className="p-card">
+        {top}
+        <div className="flex flex-col gap-block">
+          {reachTile}
+          {portalTile}
+          <Button id={`${id}-open-full-page`} asChild className="w-full">
+            <Link href={`/msp/contacts/${contact.contact_name_id}`}>{t('contactBento.openFullPage', { defaultValue: 'Open full page' })}</Link>
+          </Button>
+        </div>
         <PortalDialog />
       </div>
     );
@@ -669,9 +781,9 @@ export function ContactBentoLayout({
         title={t('contactBento.tickets.title', { defaultValue: 'Tickets' })}
         icon={<Ticket className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-1">
-            <Button id={`${id}-tickets-view-all`} size="sm" variant="ghost" asChild><Link href={`/msp/tickets?contactId=${contact.contact_name_id}`}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: ticketsSummary?.totalCount ?? 0 })}</Link></Button>
-            {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Create ticket' })} href={newTicketHref} /> : null}
+          <div className="flex items-center gap-label">
+            <Button id={`${id}-tickets-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/tickets?contactId=${contact.contact_name_id}`}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: ticketsSummary?.totalCount ?? 0 })}</Link></Button>
+            {newTicketHref ? <BentoTileAddButton id={`${id}-tickets-add`} label={t('contactBento.tickets.create', { defaultValue: 'Add ticket' })} href={newTicketHref} /> : null}
           </div>
         }
       >
@@ -685,7 +797,7 @@ export function ContactBentoLayout({
                   {...(openTicketDetails
                     ? { onClick: () => void openTicketDetails(ticket.ticket_id) }
                     : { href: `/msp/tickets/${ticket.ticket_id}` })}
-                  leading={<span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
+                  leading={<span className={`max-w-[50%] shrink-0 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill.className}`}>{pill.label}</span>}
                   primary={ticket.title || t('contactBento.tickets.fallbackTitle', { defaultValue: 'Ticket {{number}}', number: ticket.ticket_number ?? '' })}
                   meta={`#${ticket.ticket_number ?? '—'} · ${formatDate(ticket.entered_at)}`}
                 />
@@ -696,7 +808,7 @@ export function ContactBentoLayout({
           <div>
             <BentoTileEmpty id={`${id}-tickets-empty`}>{t('contactBento.tickets.empty', { defaultValue: 'No tickets yet' })}</BentoTileEmpty>
             {newTicketHref ? (
-              <BentoTileEmptyAction id={`${id}-tickets-create`} href={newTicketHref}>{t('contactBento.tickets.createFirst', { defaultValue: 'Create a ticket' })}</BentoTileEmptyAction>
+              <BentoTileEmptyAction id={`${id}-tickets-create`} href={newTicketHref}>{t('contactBento.tickets.create', { defaultValue: 'Add ticket' })}</BentoTileEmptyAction>
             ) : null}
           </div>
         )}
@@ -709,8 +821,8 @@ export function ContactBentoLayout({
         title={t('contactBento.interactions.title', { defaultValue: 'Interactions' })}
         icon={<MessageSquarePlus className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-1">
-            <Button id={`${id}-interactions-view-all`} size="sm" variant="ghost" asChild><Link href={`/msp/contacts/${contact.contact_name_id}/activity`}>{t('contactBento.viewAll', { defaultValue: 'View all' })}</Link></Button>
+          <div className="flex items-center gap-label">
+            <Button id={`${id}-interactions-view-all`} size="xs" variant="ghost" asChild><Link href={`/msp/contacts/${contact.contact_name_id}/activity`}>{t('contactBento.viewAll', { defaultValue: 'View all' })}</Link></Button>
             <BentoTileAddButton id={`${id}-interactions-log`} label={t('contactBento.interactions.log', { defaultValue: 'Log interaction' })} onClick={() => setIsInteractionOpen(true)} />
           </div>
         }
@@ -748,8 +860,8 @@ export function ContactBentoLayout({
         title={t('contactBento.documents.title', { defaultValue: 'Documents' })}
         icon={<FileText className="h-4 w-4" />}
         action={
-          <div className="flex items-center gap-1">
-            <Button id={`${id}-documents-view-all`} size="sm" variant="ghost" onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: documents.length })}</Button>
+          <div className="flex items-center gap-label">
+            <Button id={`${id}-documents-view-all`} size="xs" variant="ghost" onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.viewAllCount', { defaultValue: 'View all {{count}}', count: documents.length })}</Button>
             <BentoTileAddButton id={`${id}-documents-add`} label={t('contactBento.documents.add', { defaultValue: 'Add document' })} onClick={() => setIsDocumentsOpen(true)} />
           </div>
         }
@@ -773,7 +885,7 @@ export function ContactBentoLayout({
         ) : (
           <div>
             <BentoTileEmpty id={`${id}-documents-empty`}>{t('contactBento.documents.empty', { defaultValue: 'No documents yet' })}</BentoTileEmpty>
-            <BentoTileEmptyAction id={`${id}-documents-add-first`} onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.documents.addFirst', { defaultValue: 'Add a document' })}</BentoTileEmptyAction>
+            <BentoTileEmptyAction id={`${id}-documents-add-first`} onClick={() => setIsDocumentsOpen(true)}>{t('contactBento.documents.add', { defaultValue: 'Add document' })}</BentoTileEmptyAction>
           </div>
         )}
       </BentoTile>
@@ -835,15 +947,17 @@ export function ContactBentoLayout({
         title={t('contactLocations.locations', { defaultValue: 'Locations' })}
         icon={<MapPin className="h-4 w-4" />}
         action={
-          <BentoTileAddButton
-            id={`${id}-locations-add`}
-            label={t('contactLocations.addLocation', { defaultValue: 'Add location' })}
-            onClick={openEditDrawer}
-          />
+          canUpdateContact ? (
+            <BentoTileAddButton
+              id={`${id}-locations-add`}
+              label={t('contactLocations.addLocation', { defaultValue: 'Add location' })}
+              onClick={openEditDrawer}
+            />
+          ) : undefined
         }
       >
         {workArrangementLabel ? (
-          <div className="mb-2">
+          <div className="mb-head">
             <Badge id={`${id}-locations-arrangement`} variant="secondary">{workArrangementLabel}</Badge>
           </div>
         ) : null}
@@ -873,9 +987,11 @@ export function ContactBentoLayout({
             <BentoTileEmpty id={`${id}-locations-empty`}>
               {t('contactLocations.none', { defaultValue: 'No locations' })}
             </BentoTileEmpty>
-            <BentoTileEmptyAction id={`${id}-locations-add-first`} onClick={openEditDrawer}>
-              {t('contactLocations.addLocation', { defaultValue: 'Add location' })}
-            </BentoTileEmptyAction>
+            {canUpdateContact ? (
+              <BentoTileEmptyAction id={`${id}-locations-add-first`} onClick={openEditDrawer}>
+                {t('contactLocations.addLocation', { defaultValue: 'Add location' })}
+              </BentoTileEmptyAction>
+            ) : null}
           </>
         )}
       </BentoTile>
@@ -887,10 +1003,10 @@ export function ContactBentoLayout({
         title={t('contactBento.notes.title', { defaultValue: 'Notes' })}
         icon={<NotebookPen className="h-4 w-4" />}
         action={
-          !contact.notes_document_id && !isEditingNotes && contact.notes ? (
+          canUpdateContact && !contact.notes_document_id && !isEditingNotes && contact.notes ? (
             <Button
               id={`${id}-notes-edit`}
-              size="sm"
+              size="xs"
               variant="ghost"
               onClick={() => {
                 setNotesDraft(contact.notes ?? '');
@@ -906,8 +1022,8 @@ export function ContactBentoLayout({
           <Link className="inline-flex items-center gap-1 text-sm font-medium text-[rgb(var(--color-primary-600))]" href={`/msp/documents/${contact.notes_document_id}`}>
             {t('contactBento.notes.openDocument', { defaultValue: 'Open note document' })} <ExternalLink className="h-3 w-3" />
           </Link>
-        ) : isEditingNotes ? (
-          <div className="space-y-2">
+        ) : canUpdateContact && isEditingNotes ? (
+          <div className="space-y-head">
             <TextArea
               id={`${id}-notes-textarea`}
               value={notesDraft}
@@ -915,7 +1031,7 @@ export function ContactBentoLayout({
               rows={5}
               placeholder={t('contactBento.notes.empty', { defaultValue: 'No notes yet' })}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Button
                 id={`${id}-notes-save`}
                 size="sm"
@@ -945,47 +1061,55 @@ export function ContactBentoLayout({
         ) : (
           <div>
             <BentoTileEmpty id={`${id}-notes-empty`}>{t('contactBento.notes.empty', { defaultValue: 'No notes yet' })}</BentoTileEmpty>
-            <BentoTileEmptyAction
-              id={`${id}-notes-add`}
-              onClick={() => {
-                setNotesDraft(contact.notes ?? '');
-                setIsEditingNotes(true);
-              }}
-            >
-              {t('contactBento.notes.add', { defaultValue: 'Add notes' })}
-            </BentoTileEmptyAction>
+            {canUpdateContact ? (
+              <BentoTileEmptyAction
+                id={`${id}-notes-add`}
+                onClick={() => {
+                  setNotesDraft(contact.notes ?? '');
+                  setIsEditingNotes(true);
+                }}
+              >
+                {t('contactBento.notes.add', { defaultValue: 'Add notes' })}
+              </BentoTileEmptyAction>
+            ) : null}
           </div>
         )}
       </BentoTile>
   );
 
-  return (
-    <div id={id} className="grid grid-cols-12 gap-3 items-start">
-      {hero}
-      {/* Independent rails so tile heights don't row-align across columns. */}
-      <div className="col-span-12 lg:col-span-8 min-w-0 flex flex-col gap-3">
-        {ticketsTile}
-        {interactionsTile}
-      </div>
-      <div className="col-span-12 lg:col-span-4 min-w-0 flex flex-col gap-3">
-        {reachTile}
-        {portalTile}
-        {showDocuments ? documentsTile : null}
-        {/* Compact passwords tile (flag-gated inside the section); its own
-            manager dialog handles create/attach/detach. */}
+  const sideTiles = [
+    { key: 'reach', node: reachTile },
+    { key: 'portal', node: portalTile },
+    { key: 'documents', node: showDocuments ? documentsTile : null },
+    // Compact passwords tile (flag-gated inside the section); its own manager dialog handles
+    // create/attach/detach.
+    {
+      key: 'passwords',
+      node: (
         <ContentCardVariantProvider variant="bento">
-          <ContactCredentialsSection
-            contactId={contact.contact_name_id}
-            clientId={contact.client_id ?? null}
-          />
+          <ContactCredentialsSection contactId={contact.contact_name_id} clientId={contact.client_id ?? null} />
         </ContentCardVariantProvider>
-        {assetsSlot ? (
-          <ContentCardVariantProvider variant="bento">{assetsSlot}</ContentCardVariantProvider>
-        ) : null}
-        {showRelatedWork ? relatedWorkTile : null}
-        {locationsTile}
-        {notesTile}
-      </div>
+      ),
+    },
+    { key: 'assets', node: assetsSlot ? <ContentCardVariantProvider variant="bento">{assetsSlot}</ContentCardVariantProvider> : null },
+    { key: 'related-work', node: showRelatedWork ? relatedWorkTile : null },
+    { key: 'locations', node: locationsTile },
+    { key: 'notes', node: notesTile },
+  ].flatMap(({ key, node }, rank): BentoBoardTile[] => (node ? [{ key, node, rank, zone: 'end' }] : []));
+
+  return (
+    <div id={id} className="min-w-0">
+      {top}
+      <BentoBoard
+        id={`${id}-board`}
+        main={(
+          <div className="flex flex-col gap-block">
+            {ticketsTile}
+            {interactionsTile}
+          </div>
+        )}
+        tiles={sideTiles}
+      />
 
       <PortalDialog />
       <Dialog
@@ -1028,7 +1152,22 @@ export function ContactBentoLayout({
         className="max-w-3xl"
       >
         <DialogContent>
-          <ContactPortalTab contact={contact} currentUserPermissions={userPermissions} />
+          <ContactPortalTab
+            contact={contact}
+            currentUserPermissions={userPermissions}
+            // The portal tab is where the client 'Admin' role is added and
+            // removed, and the contact's portal-admin flag mirrors that role —
+            // so the "Role" line above follows it without a page reload
+            // (alga-2026-0003347).
+            onPortalAdminChanged={(isClientAdmin) => {
+              setContact((previous) => (
+                previous.is_client_admin === isClientAdmin
+                  ? previous
+                  : { ...previous, is_client_admin: isClientAdmin }
+              ));
+            }}
+            onInvitationChanged={handleInvitationChanged}
+          />
         </DialogContent>
       </Dialog>
     );

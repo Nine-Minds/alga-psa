@@ -57,6 +57,7 @@ function makeReferenceData(
       [BOARD_ID]: [{ category_id: 'cat-network', category_name: 'Network', parent_category: null }],
       [OTHER_BOARD_ID]: [],
     },
+    canCreate: { clients: true, contacts: true, priorities: true, ticketSettings: true },
     boardLookup: { support: BOARD_ID, projects: OTHER_BOARD_ID },
     userLookup: { 'jane doe': 'user-jane' },
     teamLookup: { 'tier 1': 'team-1' },
@@ -380,6 +381,26 @@ describe('processTicketRows — date parsing', () => {
     expect(localCalendarDate(tickets[0].due_date)).toBe('2024-04-03');
     expect(parsed.getHours()).toBe(14);
     expect(parsed.getMinutes()).toBe(30);
+  });
+
+  it('reads a date with points with the day first, whatever time follows it', () => {
+    const { tickets } = runImport([
+      row({ due_date: '03.04.2026 2:30 PM' }),
+      row({ due_date: '03.04.2026 14:30:00.000' }),
+      row({ due_date: '03.04.2026 14:30+02:00' }),
+    ]);
+    // Berlin is at +02:00 on that day.
+    expect(tickets.map((ticket) => ticket.due_date)).toEqual(Array(3).fill('2026-04-03T12:30:00.000Z'));
+  });
+
+  it('asks about a date with points and a time it cannot read', () => {
+    const rows = [row({ due_date: '03.04.2026 half past two' }), row({ due_date: '03.04.2026 14:30' })];
+    const { unparsableDateGroups } = validateTicketImportData(rows, makeReferenceData(), BOARD_ID);
+    expect(unparsableDateGroups).toMatchObject([{ patternKey: 'NN.NN.NNNN', sampleValues: ['03.04.2026 half past two'], totalCount: 1 }]);
+    expect(runImport(rows).tickets.map((ticket) => ticket.due_date)).toEqual([null, '2026-04-03T12:30:00.000Z']);
+    const { tickets } = runImport(rows, { dateFormatResolutions: [{ patternKey: 'NN.NN.NNNN', selectedFormat: 'DD.MM.YYYY' }] });
+    expect(localCalendarDate(tickets[0].due_date)).toBe('2026-04-03');
+    expect(tickets[1].due_date).toBe('2026-04-03T12:30:00.000Z');
   });
 
   it('honours a skip resolution by leaving the date empty', () => {

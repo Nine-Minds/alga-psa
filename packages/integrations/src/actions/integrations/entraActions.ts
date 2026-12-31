@@ -17,12 +17,13 @@ type RouteHandler = (request: Request) => Promise<Response>;
 
 type EntraActionResult<T> =
   | { success: true; data: T }
-  | { success: false; error: string };
+  | { success: false; error: string; code?: string; data?: unknown };
 
 type EntraRoutePayload<T> = {
   success?: boolean;
   data?: T;
   error?: string;
+  code?: string;
 };
 
 async function clearStaleCredentialsForConnectionType(
@@ -216,6 +217,8 @@ async function callEeRoute<T>(params: {
     return {
       success: false,
       error: fallbackError,
+      ...(typeof payload?.code === 'string' && payload.code ? { code: payload.code } : {}),
+      ...(payload?.data !== undefined ? { data: payload.data } : {}),
     };
   } catch (error: unknown) {
     return {
@@ -236,6 +239,159 @@ export type EntraDirectConnectState = {
   provider: 'microsoft';
   integration: 'entra';
   connectionType: 'direct';
+};
+
+export type EntraMappingPartitionCriteria = {
+  version: 1;
+  groupIds: string[];
+  emailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+};
+
+export type EntraMappingPartitionCriteriaInput = {
+  version: 1;
+  groupIds?: readonly string[];
+  emailDomains?: readonly string[];
+  upnSuffixes?: readonly string[];
+  departments?: readonly string[];
+  companyNames?: readonly string[];
+};
+
+export type EntraConfirmMappingInput = {
+  mappingId?: string | null;
+  managedTenantId: string;
+  clientId?: string | null;
+  mappingState?: 'mapped' | 'create_new' | 'skip_for_now' | 'needs_review';
+  confidenceScore?: number | null;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  expectedRevision?: number | null;
+  revision?: number | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+};
+
+export type EntraConfirmedMappingSummary = {
+  mappingId: string;
+  managedTenantId: string;
+  clientId: string | null;
+  mappingState: string;
+  revision: number;
+};
+
+export type EntraConfirmMappingsResponse = {
+  confirmedMappings: number;
+  mappings?: EntraConfirmedMappingSummary[];
+  initialSync?: {
+    started: boolean;
+    workflowId: string | null;
+    runId: string | null;
+    error: string | null;
+  };
+};
+
+export type EntraConfirmedMappingFilter = {
+  managedTenantId?: string;
+  mappingId?: string;
+  clientId?: string;
+};
+
+export type EntraUnmapLinkReconciliation =
+  | 'deactivate_links_and_contacts'
+  | 'retain_contacts_release_links';
+
+export type EntraRemapLinkReconciliation =
+  | 'transfer_to_target'
+  | 'deactivate_links_and_contacts'
+  | 'retain_contacts_release_links';
+
+export type EntraMappingAffectedLink = {
+  linkId: string;
+  contactNameId: string;
+  clientId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  linkStatus: string;
+};
+
+export type EntraInspectMappingAffectedLinksResponse = {
+  mappingId: string;
+  managedTenantId: string;
+  entraTenantId: string;
+  clientId: string;
+  revision: number;
+  deactivateExcludedContacts: boolean | null;
+  partitionCriteria: EntraMappingPartitionCriteria | null;
+  siblingCount: number;
+  affectedLinkCount: number;
+  affectedLinks: EntraMappingAffectedLink[];
+};
+
+export type EntraMappingAmbiguousTransferCandidate = {
+  contactNameId: string;
+  clientId: string | null;
+  email: string | null;
+  fullName: string | null;
+  isInactive: boolean;
+};
+
+export type EntraMappingAmbiguousTransferItem = {
+  linkId: string;
+  contactNameId: string;
+  entraTenantId: string;
+  entraObjectId: string;
+  fullName: string | null;
+  email: string | null;
+  candidates: EntraMappingAmbiguousTransferCandidate[];
+};
+
+export type EntraUnmapMappingInput = {
+  managedTenantId?: string;
+  mappingId?: string;
+  expectedRevision?: number | null;
+  linkReconciliation?: EntraUnmapLinkReconciliation | null;
+};
+
+export type EntraRemapMappingInput = {
+  managedTenantId?: string;
+  mappingId?: string;
+  targetClientId: string;
+  expectedRevision?: number | null;
+  linkReconciliation?: EntraRemapLinkReconciliation | null;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+};
+
+export type EntraProposedPreflightMappingInput = {
+  mappingId?: string | null;
+  clientId: string;
+  partitionCriteria?: EntraMappingPartitionCriteriaInput | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
+};
+
+export type EntraClientPortalRoleOption = {
+  roleName: string;
+  description: string | null;
 };
 
 export type EntraStatusResponse = {
@@ -262,6 +418,9 @@ export type EntraStatusResponse = {
     directProfileName: string | null;
     directProfileMissing: boolean;
   } | null;
+  capabilities?: {
+    sharedDirectoryWrites: boolean;
+  };
   fieldSyncConfig?: EntraFieldSyncConfig;
 };
 
@@ -274,6 +433,8 @@ export type EntraMappingPreviewResponse = {
 export type EntraMappingGroupOption = {
   id: string;
   displayName: string | null;
+  kind?: 'security' | 'microsoft365' | 'security_microsoft365';
+  securityEnabled?: boolean;
 };
 
 export type EntraDirectValidationResponse = {
@@ -299,12 +460,23 @@ export type EntraSyncScheduleSettings = {
 };
 
 export type EntraConfirmedMapping = {
+  mappingId?: string;
   managedTenantId: string;
   entraTenantId: string;
   clientId: string;
   clientName: string | null;
   displayName: string | null;
   primaryDomain: string | null;
+  mappingState?: 'mapped' | 'needs_review' | 'skipped' | 'skip_for_now' | 'unmapped';
+  revision?: number;
+  partitionCriteria?: EntraMappingPartitionCriteria | null;
+  deactivateExcludedContacts?: boolean | null;
+  clientPortalEntraProvisioningMode?: 'inherit' | 'disabled' | 'built_in' | 'workflow_managed';
+  clientPortalEntitlementGroupId?: string | null;
+  clientPortalEntitlementMembershipMode?: 'direct' | 'transitive';
+  clientPortalDefaultRoleName?: string | null;
+  clientPortalWorkflowTarget?: string | null;
+  clientPortalWorkflowConfig?: Record<string, unknown> | null;
   /** Raw count from the latest tenant discovery. */
   sourceUserCount: number;
   /** Latest successful sync count, falling back to discovery before one exists. */
@@ -325,11 +497,210 @@ export type EntraPreflightBucketId =
 
 export type EntraPreflightIdentity = {
   bucket: EntraPreflightBucketId;
-  reason?: 'excluded_by_filter' | 'disabled_upstream';
+  reason?:
+    | 'excluded_by_filter'
+    | 'disabled_upstream'
+    | 'deleted_upstream'
+    | 'ownership_conflict'
+    | 'transferred_out';
   entraObjectId: string;
   displayName: string | null;
   email: string | null;
   userPrincipalName: string | null;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+};
+
+export type EntraPreflightGroupRef = {
+  id: string;
+  displayName: string | null;
+};
+
+export type EntraPreflightMatchedCriteria = {
+  legacyUnrestricted: boolean;
+  groups: EntraPreflightGroupRef[];
+  mailDomains: string[];
+  upnSuffixes: string[];
+  departments: string[];
+  companyNames: string[];
+};
+
+export type EntraPreflightPortalConsequence = {
+  sourceAccessRevoked: boolean;
+  sourcePendingInvitationsRevoked: number;
+  sourcePortalMode?: 'disabled' | 'built_in' | 'workflow_managed';
+  destinationPolicyMode?: 'disabled' | 'built_in' | 'workflow_managed';
+  destinationOutcome?: 'enable' | 'deny' | 'workflow_managed' | 'disabled' | 'unknown';
+  destinationEntitlementGroupName?: string | null;
+  destinationDefaultRoleName?: string | null;
+};
+
+export type EntraPreflightIdentitySample = {
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightJoinSample = EntraPreflightIdentitySample & {
+  action: 'create' | 'link' | 'return';
+};
+
+export type EntraPreflightTransferSample = EntraPreflightIdentitySample & {
+  direction: 'incoming' | 'outgoing';
+  fromClientId: string;
+  fromClientName: string | null;
+  toClientId: string;
+  toClientName: string | null;
+  sourceOutcome: 'deactivate' | 'retain';
+  destinationOutcome: 'create' | 'link' | 'ambiguous' | 'blocked';
+  blockedMessage?: string | null;
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightExclusionSample = EntraPreflightIdentitySample & {
+  outcome: 'deactivate' | 'retain';
+  exclusionReason: string;
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightDepartureSample = EntraPreflightIdentitySample & {
+  departureReason: 'disabled' | 'deleted';
+  portalConsequence?: EntraPreflightPortalConsequence;
+  coManagedSeatConsequences?: Array<'withdraw_invitation' | 'revoke_seat'>;
+  legacyCoManagedSeatReviewCount?: number;
+};
+
+export type EntraPreflightCompetingOwner = {
+  clientId: string;
+  clientName: string | null;
+  mappingId: string;
+  matchedCriteria: EntraPreflightMatchedCriteria;
+};
+
+export type EntraPreflightAmbiguousSample = EntraPreflightIdentitySample & {
+  kind: 'multiple_email_matches' | 'ownership_conflict' | 'email_owned_by_other_client';
+  priorOwnerClientId?: string | null;
+  priorOwnerClientName?: string | null;
+  competingOwners?: EntraPreflightCompetingOwner[];
+};
+
+export type EntraPreflightUnassignedSample = EntraPreflightIdentitySample & {
+  unassignedReason: 'excluded' | 'no_matching_rule';
+  exclusionReason: string;
+};
+
+export type EntraPreflightDeferredSample = EntraPreflightIdentitySample & {
+  reason: string;
+  reasons: string[];
+  missingFacts: string[];
+  affectedClientNames: string[];
+};
+
+export type EntraPreflightCategory<T> = {
+  count: number;
+  samples: T[];
+};
+
+export type EntraPreflightClientGroup = {
+  clientId: string;
+  clientName: string | null;
+  mappingId: string;
+  directoryDisplayName: string | null;
+  primaryDomain: string | null;
+  deactivateExcludedContacts: boolean;
+  totalIdentities: number;
+  joins: EntraPreflightCategory<EntraPreflightJoinSample> & {
+    createdCount: number;
+    linkedCount: number;
+    returnedCount: number;
+  };
+  updates: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  transfers: EntraPreflightCategory<EntraPreflightTransferSample> & {
+    incomingCount: number;
+    outgoingCount: number;
+  };
+  exclusions: EntraPreflightCategory<EntraPreflightExclusionSample> & {
+    deactivatedCount: number;
+    retainedCount: number;
+  };
+  departures: EntraPreflightCategory<EntraPreflightDepartureSample> & {
+    disabledCount: number;
+    deletedCount: number;
+  };
+  unchanged: EntraPreflightCategory<EntraPreflightIdentitySample>;
+  ambiguous: EntraPreflightCategory<EntraPreflightAmbiguousSample> & {
+    localMatchCount: number;
+    ownershipConflictCount: number;
+    emailConflictCount: number;
+  };
+};
+
+export type EntraPreflightCoManagedSeatConsequenceItem = {
+  action: 'withdraw_invitation' | 'revoke_seat';
+  assignmentId: string;
+  arrangementId: string;
+  clientId: string;
+  clientName?: string | null;
+  contactNameId: string;
+  currentState: 'invited' | 'active';
+  transitionKind: 'transfer' | 'departure' | 'exclusion';
+  reason: 'transferred_out' | 'disabled_upstream' | 'deleted_upstream' | 'excluded_by_filter';
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightCoManagedSeatConsequenceSummary = {
+  withdrawInvitationCount: number;
+  revokeSeatCount: number;
+  total: number;
+  items: EntraPreflightCoManagedSeatConsequenceItem[];
+};
+
+export type EntraPreflightLegacyCoManagedSeatReviewItem = {
+  action: 'manual_review_legacy_seat';
+  assignmentId: string;
+  arrangementId: string;
+  clientId: string;
+  clientName?: string | null;
+  currentState: 'invited' | 'active';
+  triggerKind: 'departure' | 'transfer' | 'exclusion' | 'overlap' | 'join' | 'return';
+  matchedEmail: string;
+  matchedSignal: 'user_email' | 'invitation_email' | 'user_and_invitation_email';
+  entraObjectId: string;
+  displayName: string | null;
+  email: string | null;
+  userPrincipalName: string | null;
+};
+
+export type EntraPreflightLegacyCoManagedSeatReviewSummary = {
+  count: number;
+  items: EntraPreflightLegacyCoManagedSeatReviewItem[];
+};
+
+export type EntraPreflightDirectoryPreview = {
+  managedTenantId: string;
+  directoryDisplayName: string | null;
+  primaryDomain: string | null;
+  isSharedDirectory: boolean;
+  selectedClientId: string;
+  totalDirectoryIdentities?: number;
+  snapshotComplete: boolean;
+  snapshotIncompleteReasons: string[];
+  clients: EntraPreflightClientGroup[];
+  transfers: EntraPreflightCategory<EntraPreflightTransferSample>;
+  unassigned: EntraPreflightCategory<EntraPreflightUnassignedSample> & {
+    byReason: Record<string, number>;
+  };
+  ownershipConflicts: EntraPreflightCategory<EntraPreflightAmbiguousSample>;
+  deferred: EntraPreflightCategory<EntraPreflightDeferredSample>;
+  coManagedSeatConsequences: EntraPreflightCoManagedSeatConsequenceSummary;
+  legacyCoManagedSeatReviews: EntraPreflightLegacyCoManagedSeatReviewSummary;
 };
 
 export type EntraPreflightResponse = {
@@ -341,11 +712,13 @@ export type EntraPreflightResponse = {
   excludedByReason: Record<string, number>;
   unknownFieldCounts: { userType: number; assignedLicenseCount: number };
   warnings: string[];
+  excludedContactsOutOfScope?: number;
   counters: {
     created: number;
     linked: number;
     updated: number;
     ambiguous: number;
+    conflict: number;
     inactivated: number;
   };
   buckets: Array<{
@@ -353,6 +726,9 @@ export type EntraPreflightResponse = {
     count: number;
     samples: EntraPreflightIdentity[];
   }>;
+  coManagedSeatConsequences?: EntraPreflightCoManagedSeatConsequenceSummary;
+  legacyCoManagedSeatReviews?: EntraPreflightLegacyCoManagedSeatReviewSummary;
+  directoryPreview?: EntraPreflightDirectoryPreview;
 };
 
 export type EntraSyncHistoryRun = {
@@ -375,6 +751,19 @@ export type EntraSyncHistoryResponse = {
   runs: EntraSyncHistoryRun[];
 };
 
+/** One user's failure (or field notice) within a client's sync. Display fields only. */
+// LEVERAGE: pattern entra-user-issue-shape — same issue DTO declared in server sync/types.ts, temporal types/entra-sync.ts and integrations entraActions.ts; no shared package spans the workflow sandbox, server and UI
+export type EntraSyncRunUserIssue = {
+  severity: 'failure' | 'notice';
+  stage: 'match' | 'link' | 'create';
+  entraObjectId: string;
+  userPrincipalName: string | null;
+  displayName: string | null;
+  contactNameId?: string | null;
+  field?: 'phone_numbers';
+  message: string;
+};
+
 /** What one run did to one client. */
 export type EntraSyncRunTenantResult = {
   managedTenantId: string | null;
@@ -385,6 +774,8 @@ export type EntraSyncRunTenantResult = {
   updated: number;
   ambiguous: number;
   inactivated: number;
+  failed?: number;
+  userIssues?: EntraSyncRunUserIssue[];
   errorMessage: string | null;
   startedAt: string | null;
   completedAt: string | null;
@@ -406,23 +797,42 @@ export type EntraSyncRunDetail = {
   tenantResults: EntraSyncRunTenantResult[];
 };
 
+export type EntraReconciliationQueueCompetingOwner = {
+  mappingId: string;
+  clientId: string;
+  clientName: string | null;
+  matchedCriteria: EntraPreflightMatchedCriteria;
+};
+
+export type EntraReconciliationQueuePriorOwner = {
+  linkId: string;
+  clientId: string;
+  clientName: string | null;
+  contactNameId: string;
+  isActive: boolean;
+};
+
 export type EntraReconciliationQueueItem = {
   queueItemId: string;
   managedTenantId: string | null;
   clientId: string | null;
+  clientName?: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
   entraTenantId: string;
   entraObjectId: string;
   userPrincipalName: string | null;
   displayName: string | null;
   email: string | null;
   candidateContacts: Array<Record<string, unknown>>;
-  reason: 'multiple_email_matches' | 'email_owned_by_other_client';
+  payload?: Record<string, unknown>;
+  reason?: string;
   /**
    * For `email_owned_by_other_client`: the contact (and client) that already holds the address.
    * `visible: false` when the signed-in user may not read that contact or its client; the server
    * then sends nothing that names either.
    */
-  owner:
+  owner?:
     | {
         visible: true;
         contactNameId: string;
@@ -434,12 +844,56 @@ export type EntraReconciliationQueueItem = {
       }
     | { visible: false }
     | null;
+  competingOwners?: EntraReconciliationQueueCompetingOwner[];
+  priorOwner?: EntraReconciliationQueuePriorOwner | null;
+  groupDisplayNames?: Record<string, string>;
   status: string;
   createdAt: string;
 };
 
+export type EntraIncompleteReconciliationItem = {
+  effectId: string;
+  transitionId: string | null;
+  transitionKind: 'join' | 'same_owner' | 'transfer' | 'exclusion' | 'departure' | 'return' | 'overlap';
+  linkId: string | null;
+  linkStatus: string | null;
+  linkIsActive: boolean | null;
+  managedTenantId: string | null;
+  directoryDisplayName?: string | null;
+  directoryPrimaryDomain?: string | null;
+  entraTenantId: string;
+  entraObjectId: string;
+  personDisplayName?: string | null;
+  personEmail?: string | null;
+  phase: 'block' | 'enable';
+  effectType: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+  attemptCount: number;
+  maxAttempts: number;
+  lastError: string | null;
+  lastErrorCode: string | null;
+  sourceClientId: string | null;
+  sourceClientName: string | null;
+  destinationClientId: string | null;
+  destinationClientName: string | null;
+  sourceContactNameId: string | null;
+  destinationContactNameId: string | null;
+  snapshotId: string | null;
+  snapshotRevision: string | null;
+  syncRunId: string | null;
+  payload: Record<string, unknown>;
+  blockedByIncompleteBlockPhase: boolean;
+  exhausted: boolean;
+  manualReviewRequired: boolean;
+  nextAttemptAt: string | null;
+  lastAttemptedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type EntraReconciliationQueueResponse = {
   items: EntraReconciliationQueueItem[];
+  incompleteReconciliations?: EntraIncompleteReconciliationItem[];
 };
 
 export type EntraQueueResolutionResponse = {
@@ -1111,32 +1565,6 @@ export const dismissEntraQueueItem = withAuth(async (
   });
 });
 
-/**
- * "This person really is that contact": link an identity queued because its email belongs to a
- * contact at another client. The only way a sync identity is ever linked across clients; the
- * decision is recorded with the operator on the link and on the queue item.
- */
-export const linkEntraQueueItemAnyway = withAuth(async (
-  user,
-  _ctx,
-  input: { queueItemId: string; note?: string }
-) => {
-  if (isClientPortalUser(user)) {
-    return { success: false, error: 'Forbidden' } as const;
-  }
-
-  const canUpdate = await hasPermission(user as any, 'system_settings', 'update');
-  if (!canUpdate) {
-    return { success: false, error: 'Forbidden: insufficient permissions to resolve queue items' } as const;
-  }
-
-  return callEeRoute<EntraQueueResolutionResponse>({
-    importFn: routes.linkAnywayQueueItemRoute,
-    method: 'POST',
-    body: input,
-  });
-});
-
 export const discoverEntraManagedTenants = withAuth(async (user, { tenant }) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1172,7 +1600,11 @@ export const getEntraMappingPreview = withAuth(async (user, { tenant }) => {
 export const listEntraMappingGroups = withAuth(async (
   user,
   { tenant },
-  input: { managedTenantId: string }
+  input: {
+    managedTenantId: string;
+    scope?: 'entitlement' | 'partition';
+    includeMicrosoft365?: boolean;
+  }
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1191,14 +1623,21 @@ export const listEntraMappingGroups = withAuth(async (
   return callEeRoute<{ groups: EntraMappingGroupOption[] }>({
     importFn: routes.mappingsGroupsRoute,
     method: 'GET',
-    query: { managedTenantId },
+    query: {
+      managedTenantId,
+      scope: input.scope,
+      includeMicrosoft365: input.includeMicrosoft365,
+    },
   });
 });
 
 export const confirmEntraMappings = withAuth(async (
   user,
   { tenant },
-  input: { mappings: Array<Record<string, unknown>>; startInitialSync?: boolean }
+  input: {
+    mappings: Array<EntraConfirmMappingInput | Record<string, unknown>>;
+    startInitialSync?: boolean;
+  }
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1210,7 +1649,8 @@ export const confirmEntraMappings = withAuth(async (
   }
 
   const requestsClientCreation = input.mappings.some((mapping) => {
-    const state = mapping.mappingState ?? mapping.mapping_state;
+    const raw = mapping as Record<string, unknown>;
+    const state = raw.mappingState ?? raw.mapping_state;
     return state === 'create_new';
   });
   if (requestsClientCreation) {
@@ -1220,7 +1660,7 @@ export const confirmEntraMappings = withAuth(async (
     }
   }
 
-  const confirmResult = await callEeRoute<{ confirmedMappings: number }>({
+  const confirmResult = await callEeRoute<EntraConfirmMappingsResponse>({
     importFn: routes.mappingsConfirmRoute,
     method: 'POST',
     body: { mappings: input.mappings },
@@ -1371,10 +1811,10 @@ export const importEntraTenantAsClient = withAuth(async (
   return { success: true, data: { clientId: newClientId, managedTenantId: input.managedTenantId } } as const;
 });
 
-export const unmapEntraTenant = withAuth(async (
+export const inspectEntraMappingAffectedLinks = withAuth(async (
   user,
-  { tenant },
-  input: { managedTenantId: string }
+  _ctx,
+  input: { mappingId: string; managedTenantId?: string }
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1385,7 +1825,79 @@ export const unmapEntraTenant = withAuth(async (
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
   }
 
-  return callEeRoute<{ managedTenantId: string; status: string }>({
+  const mappingId = String(input.mappingId || '').trim();
+  if (!mappingId) {
+    return { success: false, error: 'mappingId is required.' } as const;
+  }
+
+  return callEeRoute<EntraInspectMappingAffectedLinksResponse>({
+    importFn: routes.mappingsUnmapRoute,
+    method: 'POST',
+    body: {
+      mappingId,
+      managedTenantId: input.managedTenantId?.trim() || undefined,
+      inspectOnly: true,
+    },
+  });
+});
+
+export const listEntraClientPortalRoles = withAuth(async (user, { tenant }) => {
+  if (isClientPortalUser(user)) {
+    return { success: false, error: 'Forbidden' } as const;
+  }
+
+  const canRead = await hasPermission(user as any, 'system_settings', 'read');
+  if (!canRead) {
+    return { success: false, error: 'Forbidden: insufficient permissions to view Entra integration' } as const;
+  }
+
+  if (!isEnterpriseEdition) {
+    return eeUnavailableResult<{ roles: EntraClientPortalRoleOption[] }>();
+  }
+
+  const { knex } = await createTenantKnex();
+  const rows = (await tenantDb(knex, tenant)
+    .table('roles')
+    .where({ client: true })
+    .orderBy('role_name', 'asc')
+    .select(['role_name', 'description'])) as Array<{
+    role_name?: string | null;
+    description?: string | null;
+  }>;
+
+  return {
+    success: true,
+    data: {
+      roles: rows
+        .map((row) => ({
+          roleName: String(row.role_name || '').trim(),
+          description: row.description ? String(row.description) : null,
+        }))
+        .filter((row) => row.roleName.length > 0),
+    },
+  } as const;
+});
+
+export const unmapEntraTenant = withAuth(async (
+  user,
+  { tenant },
+  input: EntraUnmapMappingInput
+) => {
+  if (isClientPortalUser(user)) {
+    return { success: false, error: 'Forbidden' } as const;
+  }
+
+  const canUpdate = await hasPermission(user as any, 'system_settings', 'update');
+  if (!canUpdate) {
+    return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
+  }
+
+  return callEeRoute<{
+    mappingId?: string;
+    managedTenantId: string;
+    status: string;
+    remainingActiveMappingCount?: number;
+  }>({
     importFn: routes.mappingsUnmapRoute,
     method: 'POST',
     body: input,
@@ -1395,7 +1907,7 @@ export const unmapEntraTenant = withAuth(async (
 export const remapEntraTenant = withAuth(async (
   user,
   { tenant },
-  input: { managedTenantId: string; targetClientId: string }
+  input: EntraRemapMappingInput
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1406,7 +1918,13 @@ export const remapEntraTenant = withAuth(async (
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
   }
 
-  return callEeRoute<{ managedTenantId: string; targetClientId: string; status: string }>({
+  return callEeRoute<{
+    retiredMappingId?: string;
+    mappingId?: string;
+    managedTenantId: string;
+    targetClientId: string;
+    status: string;
+  }>({
     importFn: routes.mappingsRemapRoute,
     method: 'POST',
     body: input,
@@ -1474,7 +1992,11 @@ export const saveEntraSyncSchedule = withAuth(async (
   });
 });
 
-export const getEntraConfirmedMappings = withAuth(async (user, _ctx) => {
+export const getEntraConfirmedMappings = withAuth(async (
+  user,
+  _ctx,
+  filter?: EntraConfirmedMappingFilter
+) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
   }
@@ -1484,9 +2006,19 @@ export const getEntraConfirmedMappings = withAuth(async (user, _ctx) => {
     return { success: false, error: 'Forbidden: insufficient permissions to view Entra integration' } as const;
   }
 
+  const query =
+    filter && (filter.managedTenantId || filter.mappingId || filter.clientId)
+      ? {
+          managedTenantId: filter.managedTenantId?.trim() || undefined,
+          mappingId: filter.mappingId?.trim() || undefined,
+          clientId: filter.clientId?.trim() || undefined,
+        }
+      : undefined;
+
   return callEeRoute<{ mappings: EntraConfirmedMapping[] }>({
     importFn: routes.mappingsRoute,
     method: 'GET',
+    ...(query ? { query } : {}),
   });
 });
 
@@ -1509,6 +2041,8 @@ export const runEntraPreflight = withAuth(async (
     fieldSyncConfig?: EntraFieldSyncConfig;
     /** Preview pending user-import filter rules without saving them. */
     userFilterConfig?: EntraUserFilterActionConfig;
+    /** Preview unsaved/proposed sibling mappings for a managed directory. */
+    proposedMappings?: EntraProposedPreflightMappingInput[];
   }
 ) => {
   if (isClientPortalUser(user)) {
@@ -1533,6 +2067,7 @@ export const runEntraPreflight = withAuth(async (
       sampleLimit: input.sampleLimit,
       fieldSyncConfig: input.fieldSyncConfig,
       userFilterConfig: input.userFilterConfig,
+      ...(input.proposedMappings ? { proposedMappings: input.proposedMappings } : {}),
     },
   });
 });
@@ -1540,7 +2075,12 @@ export const runEntraPreflight = withAuth(async (
 export const startEntraSync = withAuth(async (
   user,
   { tenant },
-  input: { scope: EntraSyncScope; clientId?: string; managedTenantId?: string }
+  input: {
+    scope: EntraSyncScope;
+    clientId?: string;
+    managedTenantId?: string;
+    mappingId?: string;
+  }
 ) => {
   if (isClientPortalUser(user)) {
     return { success: false, error: 'Forbidden' } as const;
@@ -1549,6 +2089,13 @@ export const startEntraSync = withAuth(async (
   const canUpdate = await hasPermission(user as any, 'system_settings', 'update');
   if (!canUpdate) {
     return { success: false, error: 'Forbidden: insufficient permissions to configure Entra integration' } as const;
+  }
+
+  if (!isEnterpriseEdition) {
+    return {
+      success: false,
+      error: 'Microsoft Entra integration is only available in Enterprise Edition.',
+    } as const;
   }
 
   if (input.scope === 'all-tenants') {
@@ -1597,17 +2144,28 @@ export const startEntraSync = withAuth(async (
       return { success: false, error: 'clientId is required for single-client sync.' } as const;
     }
 
+    const mappingIdFilter = String(input.mappingId || '').trim();
+    const managedTenantIdFilter = String(input.managedTenantId || '').trim();
+
     const { knex } = await createTenantKnex();
     const db = tenantDb(knex, tenant);
     const mappingQuery = db.table('entra_client_tenant_mappings as m');
     db.tenantJoin(mappingQuery, 'entra_managed_tenants as t', 'm.managed_tenant_id', 't.managed_tenant_id');
 
+    const whereClause: Record<string, unknown> = {
+      'm.client_id': clientId,
+      'm.is_active': true,
+      'm.mapping_state': 'mapped',
+    };
+    if (mappingIdFilter) {
+      whereClause['m.mapping_id'] = mappingIdFilter;
+    }
+    if (managedTenantIdFilter) {
+      whereClause['m.managed_tenant_id'] = managedTenantIdFilter;
+    }
+
     const mapping = await mappingQuery
-      .where({
-        'm.client_id': clientId,
-        'm.is_active': true,
-        'm.mapping_state': 'mapped',
-      })
+      .where(whereClause)
       .first(['m.managed_tenant_id']);
 
     if (!mapping?.managed_tenant_id) {

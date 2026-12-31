@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('clientPortal.billing.invoices.detail.pay.title', { defaultValue: 'Pay Invoice' }),
+    title: t('clientPortal.billing.invoices.detail.pay.title', { defaultValue: 'Pay invoice' }),
   };
 }
 
@@ -62,12 +62,14 @@ export default async function PayInvoicePage({ params }: PayInvoicePageProps) {
     redirect(billingBackUrl(invoiceId));
   }
 
-  // Link configuration/creation failures, and invoices issued for payment by
-  // check or bank transfer, explain why online payment is unavailable.
+  // Link configuration/creation failures, provisioning-pending AlgaPay links,
+  // and invoices issued for payment by check or bank transfer explain why
+  // online payment is unavailable (offering Retry when retryable).
   if (
     code === 'payment_not_configured' ||
     code === 'payment_link_creation_failed' ||
-    code === 'offline_payment_method'
+    code === 'offline_payment_method' ||
+    code === 'algapay_provisioning_pending'
   ) {
     return (
       <PaymentUnavailable

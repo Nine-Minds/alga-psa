@@ -17,11 +17,18 @@ const fakeDb = vi.hoisted(() => {
     provider_disconnect_records: [],
     audit_logs: [],
   };
+  let failAuditInsert = false;
   const reset = () => {
     tables.provider_disconnect_records = [];
     tables.audit_logs = [];
+    failAuditInsert = false;
   };
-  return { tables, reset };
+  return {
+    tables,
+    reset,
+    get failAuditInsert() { return failAuditInsert; },
+    set failAuditInsert(value: boolean) { failAuditInsert = value; },
+  };
 });
 
 type Cond = (row: Record<string, any>) => boolean;
@@ -334,7 +341,11 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (name: string) => {
       if (!fakeDb.tables[name]) fakeDb.tables[name] = [];
-      return new MemQuery(fakeDb.tables[name]);
+      const query = new MemQuery(fakeDb.tables[name]);
+      if (name === 'audit_logs' && fakeDb.failAuditInsert) {
+        query.insert = () => Promise.reject(new Error('audit store unavailable'));
+      }
+      return query;
     },
   }),
   createTenantKnex: async () => ({
@@ -2146,24 +2157,17 @@ describe('provider disconnect — shared behavior', () => {
 
     // The audit write inside the terminal transaction dies (audit store
     // unavailable) — the transition must not commit or be reported as done.
-    const failingKnex = {
-      fn: { now: () => new Date().toISOString() },
-      transaction: async (cb: any) =>
-        cb({
-          fn: { now: () => new Date().toISOString() },
-          raw: async () => {
-            throw new Error('audit store unavailable');
-          },
+    fakeDb.failAuditInsert = true;
+    try {
+      await expect(
+        forceFinalizeProviderDisconnect(makeKnex(), TENANT, PROVIDER_QBO, {
+          userId: 'admin-1',
+          reason: 'provider tenant deleted upstream',
         }),
-      raw: async () => ({ rows: [] }),
-    } as unknown as Knex;
-
-    await expect(
-      forceFinalizeProviderDisconnect(failingKnex, TENANT, PROVIDER_QBO, {
-        userId: 'admin-1',
-        reason: 'provider tenant deleted upstream',
-      }),
-    ).rejects.toThrow('audit store unavailable');
+      ).rejects.toThrow('audit store unavailable');
+    } finally {
+      fakeDb.failAuditInsert = false;
+    }
 
     // Still operator-actionable, never finalized without its audit row.
     expect(recordRows()[0].status).toBe('failed_permanent');

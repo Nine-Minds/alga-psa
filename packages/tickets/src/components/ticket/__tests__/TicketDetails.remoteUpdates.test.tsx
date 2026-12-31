@@ -9,6 +9,8 @@ import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 import { createComment, updateComment, findCommentById } from '../../../actions/comment-actions/commentActions';
 
 const {
+  checkTicketClosureMock,
+  previewBundleMock,
   routerPushMock,
   findBoardByIdMock,
   getTicketByIdMock,
@@ -20,6 +22,15 @@ const {
 } = vi.hoisted(() => ({
   getTicketLayoutPreferenceMock: vi.fn(),
   setTicketLayoutPreferenceMock: vi.fn().mockResolvedValue(undefined),
+  checkTicketClosureMock: vi.fn().mockResolvedValue({ wouldClose: false, allowed: true, failures: [], canOverride: false }),
+  previewBundleMock: vi.fn().mockResolvedValue({
+    mode: 'sync_updates',
+    masterTicketId: 'ticket-1',
+    newStatusId: 'status-2',
+    crossesBoundary: null,
+    affectedChildren: [],
+    unaffectedChildren: [],
+  }),
   routerPushMock: vi.fn(),
   findBoardByIdMock: vi.fn(),
   getTicketByIdMock: vi.fn(),
@@ -103,6 +114,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     launchTimeEntry: vi.fn(),
     launchScheduleEntry: vi.fn(),
@@ -218,6 +230,10 @@ vi.mock('../../../actions/comment-actions/commentActions', () => ({
   findCommentById: vi.fn(),
 }));
 
+vi.mock('../../../actions/ticketResourceActions', () => ({
+  getTicketResources: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@alga-psa/user-composition/actions', () => ({
   findUserById: vi.fn().mockResolvedValue(null),
   getCurrentUser: vi.fn().mockResolvedValue(null),
@@ -264,6 +280,9 @@ vi.mock('../../../actions/clientLookupActions', () => ({
 
 vi.mock('../../../actions/optimizedTicketActions', () => ({
   updateTicketWithCache: vi.fn(),
+  // A host that supplies no onAddComment publishes through this one call
+  // (TicketDetails' own default), so the 'create' case below exercises it.
+  addTicketCommentWithCacheForCurrentUser: vi.fn().mockResolvedValue({ comment_id: 'comment-1', note: '[]' }),
 }));
 
 vi.mock('../../../actions/ticketActions', () => ({
@@ -271,7 +290,25 @@ vi.mock('../../../actions/ticketActions', () => ({
   updateTicket: vi.fn().mockResolvedValue('success'),
 }));
 
+vi.mock('@alga-psa/auth/actions', () => ({
+  checkCurrentUserPermissions: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('../../../actions/board-actions/boardActions', () => ({
+  findBoardById: findBoardByIdMock,
+}));
+
+vi.mock('../../../actions/checklists/ticketChecklistActions', () => ({
+  getTicketChecklistItems: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
+  checkTicketClosure: checkTicketClosureMock,
+  getTicketAutoCloseState: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock('../../../actions/ticketBundleActions', () => ({
+  previewBundleStatusPropagationAction: previewBundleMock,
   addChildrenToBundleAction: vi.fn(),
   findTicketByNumberAction: vi.fn(),
   promoteBundleMasterAction: vi.fn(),
@@ -502,6 +539,9 @@ describe('TicketDetails remote live updates', () => {
     expect(screen.getByTestId('ticket-documents')).toHaveTextContent('[]');
   });
 
+  // 'optimized create' is a host that supplies onAddComment (the ticket page's
+  // container); 'create' is a host that supplies none and publishes through
+  // TicketDetails' own single-call default.
   it.each(['optimized create', 'create', 'reply', 'edit'])('refreshes same-ID document metadata after successful %s', async (operation) => {
     const draft = { document_id: 'same-id', comment_attachment_is_public: false };
     const claimed = { ...draft, comment_attachment_is_public: true };
@@ -889,6 +929,8 @@ describe('TicketDetails remote live updates', () => {
       await act(async () => { saved = await ticketInfoSaveChanges!({ board_id: 'board-2', status_id: 'status-2' }); });
 
       expect(saved).toBe(true);
+      expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-2', {});
+      expect(previewBundleMock).toHaveBeenCalledWith({ masterTicketId: 'ticket-1', newStatusId: 'status-2' });
       expect(onBatchTicketUpdate).toHaveBeenCalledWith({ board_id: 'board-2', status_id: 'status-2' }, undefined);
       expect(getTicketByIdMock).toHaveBeenCalledWith('ticket-1');
       expect(screen.getByTestId('ticket-info-placement')).toHaveAttribute('data-board', 'board-2');

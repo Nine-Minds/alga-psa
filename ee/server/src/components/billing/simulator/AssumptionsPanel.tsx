@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Button } from "@alga-psa/ui/components/Button";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
 import { dateFromString, dateToString } from "@alga-psa/ui/lib/dateInput";
@@ -76,6 +77,8 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
   const rows = useMemo<AssumptionRow[]>(() => {
     const derived = new Map<string, AssumptionRow>();
     for (const line of scenario.lines) {
+      // An inactive line is not billed, so its services need no assumption.
+      if (line.is_active === false) continue;
       for (const service of line.services) {
         if (service.item_kind === "product") continue;
         const configurationType = service.configuration.configuration_type;
@@ -278,34 +281,25 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                       }`}
                     </span>
                   </label>
-                  <div className="flex items-center overflow-hidden rounded-md border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] focus-within:border-[rgb(var(--color-primary-500))]">
-                    <input
-                      id={`assumption-flat-${row.lineKey}-${row.serviceId}`}
-                      aria-label={t(
-                        "contractSimulator.assumptions.inputLabel",
-                        {
-                          defaultValue:
-                            "Assumed {{unit}} per service period — {{service}}",
-                          unit: row.unit,
-                          service: row.serviceName,
-                        },
-                      )}
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={flat}
-                      onChange={(event) =>
-                        onFlatChange(
-                          row.key,
-                          Number.parseFloat(event.target.value) || 0,
-                        )
-                      }
-                      className="w-[88px] border-0 bg-transparent px-2 py-1.5 text-right font-mono text-sm text-[rgb(var(--color-text-900))] outline-none"
-                    />
-                    <span className="border-l border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-2 py-1.5 text-xs text-[rgb(var(--color-text-500))]">
-                      {row.unit}
-                    </span>
-                  </div>
+                  <NumericInput
+                    id={`assumption-flat-${row.lineKey}-${row.serviceId}`}
+                    aria-label={t(
+                      "contractSimulator.assumptions.inputLabel",
+                      {
+                        defaultValue:
+                          "Assumed {{unit}} per service period — {{service}}",
+                        unit: row.unit,
+                        service: row.serviceName,
+                      },
+                    )}
+                    size="sm"
+                    containerClassName="w-[88px]"
+                    unit={row.unit}
+                    maxDecimals={6}
+                    min={0}
+                    value={flat || undefined}
+                    onChange={(value) => onFlatChange(row.key, value ?? 0)}
+                  />
                 </div>
                 {flat === 0 && (
                   <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300">
@@ -374,51 +368,25 @@ const AssumptionsPanel: React.FC<AssumptionsPanelProps> = ({
                               },
                             )}
                           </span>
-                          <span
-                            className={cn(
-                              "flex overflow-hidden rounded border focus-within:border-[rgb(var(--color-primary-500))]",
-                              hasOverride
-                                ? "border-[rgb(var(--color-primary-300))] bg-[rgb(var(--color-primary-50))] dark:bg-[rgb(var(--color-primary-400)/0.15)]"
-                                : "border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))]",
+                          <NumericInput
+                            id={`assumption-override-${row.lineKey}-${row.serviceId}-${periodIndex}`}
+                            aria-label={t(
+                              "contractSimulator.assumptions.overrideInputLabel",
+                              {
+                                defaultValue:
+                                  "{{period}} invoice — {{unit}} from its service period — {{service}}",
+                                period: periodLabels[periodIndex],
+                                unit: row.unit,
+                                service: row.serviceName,
+                              },
                             )}
-                          >
-                            <input
-                              id={`assumption-override-${row.lineKey}-${row.serviceId}-${periodIndex}`}
-                              aria-label={t(
-                                "contractSimulator.assumptions.overrideInputLabel",
-                                {
-                                  defaultValue:
-                                    "{{period}} invoice — {{unit}} from its service period — {{service}}",
-                                  period: periodLabels[periodIndex],
-                                  unit: row.unit,
-                                  service: row.serviceName,
-                                },
-                              )}
-                              type="number"
-                              step="any"
-                              value={hasOverride ? override : ""}
-                              placeholder={String(flat)}
-                              onChange={(event) =>
-                                onOverrideChange(
-                                  row.key,
-                                  periodIndex,
-                                  event.target.value === ""
-                                    ? null
-                                    : Number.parseFloat(event.target.value) ||
-                                        0,
-                                )
-                              }
-                              className={cn(
-                                "min-w-0 flex-1 border-0 bg-transparent px-1.5 py-0.5 text-right font-mono text-[11px] outline-none",
-                                hasOverride
-                                  ? "font-medium text-[rgb(var(--color-primary-700))]"
-                                  : "text-[rgb(var(--color-text-600))]",
-                              )}
-                            />
-                            <span className="border-l border-[rgb(var(--color-border-200))] px-1 py-0.5 text-[10px] text-[rgb(var(--color-text-400))]">
-                              {row.unit}
-                            </span>
-                          </span>
+                            size="sm"
+                            unit={row.unit}
+                            maxDecimals={6}
+                            placeholder={String(flat)}
+                            value={override}
+                            onChange={(value) => onOverrideChange(row.key, periodIndex, value ?? null)}
+                          />
                         </label>
                       );
                     })}

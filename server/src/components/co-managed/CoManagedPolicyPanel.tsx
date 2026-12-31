@@ -69,15 +69,15 @@ export default function CoManagedPolicyPanel({ relationshipId, onChanged, refres
     name: (a.kind === 'user' ? loaded.names.users : loaded.names.teams)[a.principalId] ?? '' })) : [];
 
   const grantColumns: ColumnDefinition<GrantRow>[] = [
-    { title: t('coManaged.policy.resource', { defaultValue: 'Shared' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.policy.resource', { defaultValue: 'Shared' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_v, row) => `${row.name} (${row.kind === 'board' ? t('coManaged.policy.board', { defaultValue: 'board' }) : t('coManaged.policy.project', { defaultValue: 'project' })})` },
-    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', sortable: false,
+    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'canCollaborate', kind: 'status', sortable: false,
       render: (_v, row) => row.canCollaborate ? t('coManaged.policy.collaborate', { defaultValue: 'Collaborate' }) : t('coManaged.policy.viewOnly', { defaultValue: 'View only' }) },
   ];
   const assignmentColumns: ColumnDefinition<AssignmentRow>[] = [
-    { title: t('coManaged.policy.assignee', { defaultValue: 'Assigned' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.policy.assignee', { defaultValue: 'Assigned' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_v, row) => `${row.name} (${row.kind === 'user' ? t('coManaged.policy.user', { defaultValue: 'user' }) : t('coManaged.policy.team', { defaultValue: 'team' })})` },
-    { title: t('coManaged.policy.role', { defaultValue: 'Role' }), dataIndex: 'role', sortable: false,
+    { title: t('coManaged.policy.role', { defaultValue: 'Role' }), dataIndex: 'role', kind: 'status', sortable: false,
       render: (_v, row) => row.role === 'technician' ? t('coManaged.policy.technician', { defaultValue: 'Technician' }) : t('coManaged.policy.viewer', { defaultValue: 'Viewer' }) },
   ];
 

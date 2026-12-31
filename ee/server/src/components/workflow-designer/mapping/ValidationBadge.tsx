@@ -179,7 +179,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
               className="mt-2 w-full flex items-center justify-center gap-1 py-1 bg-gray-800 hover:bg-gray-700 rounded text-gray-200"
             >
               <ExternalLink className="w-3 h-3" />
-              {t('validationBadge.openEditor', { defaultValue: 'Open Mapping Editor' })}
+              {t('validationBadge.openEditor', { defaultValue: 'Open mapping editor' })}
             </button>
           )}
           <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-gray-900 rotate-45" />
@@ -262,7 +262,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
                 className="w-full flex items-center justify-center gap-1 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs rounded"
               >
                 <ExternalLink className="w-3 h-3" />
-                {t('validationBadge.openEditor', { defaultValue: 'Open Mapping Editor' })}
+                {t('validationBadge.openEditor', { defaultValue: 'Open mapping editor' })}
               </button>
             </div>
           )}

@@ -7,13 +7,15 @@ import { useSession } from 'next-auth/react';
 import { toast } from 'react-hot-toast';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Link2, Paperclip, X } from 'lucide-react';
+import { Link2, X } from 'lucide-react';
 import { createClientTicket, finalizeClientTicketDescription } from '@alga-psa/client-portal/actions';
 import { getClientTicketFormData, getClientTicketPrioritiesForBoard } from '@alga-psa/tickets/actions/ticketFormActions';
+import { getBoardDefaultPriorityId } from '@alga-psa/tickets/lib/boardDefaultPriority';
 import { IPriority, IBoard, ITicket } from '@alga-psa/types';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -97,6 +99,7 @@ export function ClientAddTicket({
   const [boardId, setBoardId] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const priorityRequestRef = useRef(0);
   const { data: session } = useSession();
   const userId = session?.user?.id;
 
@@ -125,11 +128,15 @@ export function ClientAddTicket({
         const formData = await getClientTicketFormData();
         const portalBoards = formData.boards as IBoard[] | undefined;
         const mappedBoards = portalBoards || [];
+        const loadedPriorities = (formData.priorities as IPriority[] | undefined) ?? [];
         setBoards(mappedBoards);
-        setPriorities(formData.priorities as IPriority[]);
+        setPriorities(loadedPriorities);
         // The loader orders the tenant default first and loads its priorities.
         const preselected = mappedBoards.find((board) => board.is_default) ?? mappedBoards[0];
         setBoardId(preselected?.board_id ?? '');
+        // Clients cannot judge priority levels (an ITIL board reads "P1 - Critical"
+        // ... "P5 - Planning"), so the board's own default answers for them.
+        setPriorityId(getBoardDefaultPriorityId(preselected, loadedPriorities));
       } catch (error) {
         console.error('Error fetching form data:', error);
       } finally {
@@ -146,13 +153,26 @@ export function ClientAddTicket({
   const handleBoardChange = async (nextBoardId: string) => {
     setBoardId(nextBoardId);
     if (!nextBoardId || nextBoardId === boardId) return;
-    // Boards can carry different priority types, so the priority list follows the board.
-    setPriorityId('');
+    // Boards can carry different priority types, so the priority list and the
+    // preselected default both follow the board. Rapid switching can resolve out
+    // of order, so only the latest request may write either of them.
+    const requestId = priorityRequestRef.current + 1;
+    priorityRequestRef.current = requestId;
     try {
-      setPriorities(await getClientTicketPrioritiesForBoard(nextBoardId));
+      const nextPriorities = await getClientTicketPrioritiesForBoard(nextBoardId);
+      if (priorityRequestRef.current !== requestId) return;
+      setPriorities(nextPriorities);
+      setPriorityId(
+        getBoardDefaultPriorityId(
+          boards.find((board) => board.board_id === nextBoardId),
+          nextPriorities
+        )
+      );
     } catch (error) {
       console.error('Error fetching priorities for board:', error);
+      if (priorityRequestRef.current !== requestId) return;
       setPriorities([]);
+      setPriorityId('');
     }
   };
 
@@ -166,7 +186,13 @@ export function ClientAddTicket({
     setTitle('');
     setDescriptionContent(parseTicketRichTextContent(''));
     setDescriptionEditorInstanceKey((prev) => prev + 1);
-    setPriorityId('');
+    // Back to the current board's default rather than to an empty required field.
+    setPriorityId(
+      getBoardDefaultPriorityId(
+        boards.find((board) => board.board_id === boardId),
+        priorities
+      )
+    );
     setAttachments([]);
     setError(null);
     setHasAttemptedSubmit(false);
@@ -503,17 +529,15 @@ export function ClientAddTicket({
                     e.target.value = '';
                   }}
                 />
-                <Button
+                <CreateButton
                   id="client-add-ticket-attachments-add"
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => attachmentInputRef.current?.click()}
                   disabled={isSubmitting}
-                >
-                  <Paperclip className="h-4 w-4 mr-1" />
-                  {t('quickAdd.attachments.add', 'Add files')}
-                </Button>
+                  label={t('quickAdd.attachments.add', 'Add files')}
+                />
                 {attachments.length > 0 && (
                   <ul className="space-y-1" id="client-add-ticket-attachments-list">
                     {attachments.map((file, index) => (
@@ -549,10 +573,10 @@ export function ClientAddTicket({
       isOpen
       onClose={() => descriptionUploadSession.setShowDraftCancelDialog(false)}
       onConfirm={descriptionUploadSession.deleteTrackedDraftClipboardImages}
-      title={t('conversation.clipboardDraftCancelTitle', 'Pasted Images Detected')}
+      title={t('conversation.clipboardDraftCancelTitle', 'Pasted images detected')}
       message={t('quickAdd.clipboardDraftMessage', 'This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?')}
-      confirmLabel={t('conversation.deleteUploadedImages', 'Delete Images')}
-      cancelLabel={t('quickAdd.continueEditing', 'Continue Editing')}
+      confirmLabel={t('conversation.deleteUploadedImages', 'Delete images')}
+      cancelLabel={t('quickAdd.continueEditing', 'Continue editing')}
       isConfirming={descriptionUploadSession.isDeletingDraftImages}
     />
     )}

@@ -32,7 +32,21 @@ export async function deleteEntityWithValidation(
       return validation;
     }
 
+    const refusal = await config.beforeDelete?.(trx, { tenant, entityId });
+    if (refusal) {
+      return { ...validation, canDelete: false, ...refusal };
+    }
+
     await performDelete(trx, tenant);
+
+    if (config.ownedExternalMappingTypes?.length) {
+      await trx('tenant_external_entity_mappings')
+        .where({ tenant })
+        // Cast the input only. Stored IDs are text and unrelated rows can contain legacy values.
+        .whereRaw('alga_entity_id = ?::uuid::text', [entityId])
+        .whereIn('alga_entity_type', config.ownedExternalMappingTypes)
+        .del();
+    }
 
     return { ...validation, deleted: true };
   });

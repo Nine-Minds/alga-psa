@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { toMinorUnits } from '@alga-psa/core';
 import type { IProjectPhase, IProjectPhaseRateOverride } from '@alga-psa/types';
@@ -157,10 +159,7 @@ export default function PhaseRateOverridesEditor({
           </p>
         </div>
         {canManage && !adding && (
-          <Button id="billing-override-add" variant="outline" size="xs" onClick={() => setAdding(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t('billing.overrides.add', 'Add override')}
-          </Button>
+          <CreateButton id="billing-override-add" variant="outline" size="xs" onClick={() => setAdding(true)} label={t('billing.overrides.add', 'Add override')} />
         )}
       </div>
 
@@ -219,14 +218,13 @@ export default function PhaseRateOverridesEditor({
               <Label htmlFor="billing-override-rate">
                 {t('billing.overrides.rate', 'Rate ({{currency}}/h)', { currency: resolvedCurrency })}
               </Label>
-              <Input
+              <CurrencyInput
                 id="billing-override-rate"
-                type="number"
-                min="0"
-                step="0.01"
-                value={rateText}
-                onChange={(e) => setRateText(e.target.value)}
                 placeholder={t('billing.overrides.ratePlaceholder', 'Leave blank to keep')}
+                currencyCode={resolvedCurrency}
+                min={0}
+                value={textToNumber(rateText)}
+                onChange={(rate) => setRateText(numberToText(rate))}
               />
             </div>
             <div>
@@ -239,14 +237,15 @@ export default function PhaseRateOverridesEditor({
               />
             </div>
           </div>
-          <div className="mt-3 flex justify-end gap-2">
-            <Button id="billing-override-cancel" variant="outline" size="sm" onClick={resetForm} disabled={saving}>
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-            <Button id="billing-override-save" size="sm" onClick={handleAdd} disabled={saving}>
-              {saving ? t('billing.overrides.saving', 'Saving...') : t('common:actions.save', 'Save')}
-            </Button>
-          </div>
+          <FormActions
+            id="billing-override"
+            mode="create"
+            isSaving={saving}
+            onCancel={resetForm}
+            onSave={handleAdd}
+            size="sm"
+            className="mt-3"
+          />
         </div>
       )}
     </Card>

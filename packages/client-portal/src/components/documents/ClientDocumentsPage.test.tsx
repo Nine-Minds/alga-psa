@@ -6,9 +6,16 @@ import { act, cleanup, render, screen, waitFor, fireEvent, within } from '@testi
 import ClientDocumentsPage from './ClientDocumentsPage';
 import type { IDocument, IFolderNode } from '@alga-psa/types';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10), formatNumber: String, formatCurrency: String }),
+  useOptionalI18n: () => null,
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string | { defaultValue?: string }) =>
+      (typeof fallback === 'object' ? fallback.defaultValue : fallback) ?? _key,
   }),
 }));
 
@@ -163,6 +170,9 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuContent: ({ children }: any) => <div>{children}</div>,
   DropdownMenuItem: ({ children, onSelect, ...props }: any) => <button {...props} onClick={onSelect}>{children}</button>,
 }));
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ClientDocumentsPage', () => {
   beforeEach(() => {
@@ -379,7 +389,7 @@ describe('ClientDocumentsPage', () => {
     await waitFor(() => expect(getClientDocumentContent).toHaveBeenCalledTimes(2));
     act(() => secondContent.resolve({ document: { document_id: 'doc-2' }, content: { kind: 'file' } }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/client-portal/documents/doc-2/file?disposition=inline', { credentials: 'include' }));
-    expect(screen.getByRole('status', { name: 'Loading preview' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading preview…' })).toBeInTheDocument();
     expect(screen.queryByAltText('Network Diagram.png')).not.toBeInTheDocument();
     act(() => secondBytes.resolve(new Response(new Blob(['image bytes']))));
     await waitFor(() => expect(screen.getByAltText('Network Diagram.png')).toHaveAttribute('src', createUrl.mock.results[0]?.value));
@@ -494,7 +504,7 @@ describe('ClientDocumentsPage', () => {
     render(<ClientDocumentsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText('All Documents')).toBeInTheDocument();
+      expect(screen.getByText('All documents')).toBeInTheDocument();
     });
   });
 

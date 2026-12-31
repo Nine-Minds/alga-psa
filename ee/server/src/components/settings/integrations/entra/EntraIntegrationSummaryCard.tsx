@@ -6,6 +6,7 @@ import { ShieldCheck } from 'lucide-react';
 import { EntraSection } from './EntraSection';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsFact, SettingsFacts, SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getEntraIntegrationStatus,
@@ -61,23 +62,14 @@ export default function EntraIntegrationSummaryCard(): React.JSX.Element {
       icon={ShieldCheck}
       title={t('integrations.entra.summary.title')}
       description={t('integrations.entra.summary.description')}
-      action={
-        <div className="flex flex-shrink-0 items-center gap-2">
-          {loading ? null : (
-            <Badge
-              id="entra-summary-status-badge"
-              variant={status?.status === 'connected' ? 'secondary' : 'outline'}
-            >
-              {statusLabel}
-            </Badge>
-          )}
-          <Link href={ENTRA_ROUTE} id="entra-summary-open-link">
-            <Button id="entra-summary-open" type="button" size="sm">
-              {t('integrations.entra.summary.open')}
-            </Button>
-          </Link>
-        </div>
-      }
+      badges={loading ? null : (
+        <Badge
+          id="entra-summary-status-badge"
+          variant={status?.status === 'connected' ? 'secondary' : 'outline'}
+        >
+          {statusLabel}
+        </Badge>
+      )}
     >
       {loading ? (
         <div className="h-4 w-48 animate-pulse rounded bg-muted" id="entra-summary-loading" />
@@ -90,31 +82,30 @@ export default function EntraIntegrationSummaryCard(): React.JSX.Element {
       ) : null}
 
       {!loading && !error ? (
-        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {t('integrations.entra.settings.overview.connectionTypeLabel')}
-            </span>{' '}
+        <SettingsFacts>
+          <SettingsFact label={t('integrations.entra.settings.overview.connectionTypeLabel')}>
             {status?.connectionType
               ? t(`integrations.entra.settings.connection.types.${status.connectionType}`)
               : t('integrations.entra.settings.connection.notConfigured')}
-          </p>
+          </SettingsFact>
           {status?.connectionDetails?.directProfileName ? (
-            <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {t('integrations.entra.settings.overview.microsoftAppLabel', { defaultValue: 'Microsoft app:' })}
-              </span>{' '}
+            <SettingsFact label={t('integrations.entra.settings.overview.microsoftAppLabel', { defaultValue: 'Microsoft app:' })}>
               {status.connectionDetails.directProfileName}
-            </p>
+            </SettingsFact>
           ) : null}
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
-              {t('integrations.entra.settings.overview.mappedTenantsLabel')}
-            </span>{' '}
+          <SettingsFact label={t('integrations.entra.settings.overview.mappedTenantsLabel')}>
             {status?.mappedTenantCount ?? 0}
-          </p>
-        </div>
+          </SettingsFact>
+        </SettingsFacts>
       ) : null}
+
+      <SettingsRow>
+        <Link href={ENTRA_ROUTE} id="entra-summary-open-link">
+          <Button id="entra-summary-open" type="button" size="sm">
+            {t('integrations.entra.summary.open')}
+          </Button>
+        </Link>
+      </SettingsRow>
     </EntraSection>
   );
 }

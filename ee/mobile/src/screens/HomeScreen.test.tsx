@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   openStopModal: vi.fn(),
   startTimer: vi.fn(),
-  features: { inventory: true, assets: true, projects: true },
+  features: { inventory: true, assets: true, projects: true } as Record<string, boolean>,
+  capabilitiesLoaded: true,
   offline: false,
   timer: {
     status: "idle" as string,
@@ -45,8 +46,8 @@ vi.mock("../ui/ThemeContext", async () => {
   return { useTheme: () => lightTheme };
 });
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mocks.authValue }));
-vi.mock("../capabilities/CapabilitiesContext", () => ({
-  useCapabilities: () => ({ features: mocks.features, loaded: true }),
+vi.mock("../capabilities/CapabilitiesContext", () => ({ useOperationalOnly: () => false,
+  useCapabilities: () => ({ features: mocks.features, loaded: mocks.capabilitiesLoaded }),
 }));
 vi.mock("../config/appConfig", () => ({ getAppConfig: () => ({ ok: true, env: "dev", baseUrl: "https://algapsa.com" }) }));
 vi.mock("../api", () => ({ createApiClient: () => ({ request: vi.fn() }) }));
@@ -57,8 +58,8 @@ vi.mock("../features/timer/TimerContext", () => ({
   useTimer: () => mocks.timer,
   useTimerElapsedMs: () => mocks.elapsedMs,
 }));
-vi.mock("../features/timer/components/ServicePickerModal", () => ({
-  ServicePickerModal: (props: Record<string, unknown>) => React.createElement("MockServicePicker", props),
+vi.mock("../features/timer/components/StartTimerPicker", () => ({
+  StartTimerPicker: (props: Record<string, unknown>) => React.createElement("MockStartTimerPicker", props),
 }));
 vi.mock("../features/interactions/components/LogInteractionEntry", () => ({
   LogInteractionEntry: (props: Record<string, unknown>) => React.createElement("MockLogInteraction", props),
@@ -133,6 +134,7 @@ describe("HomeScreen", () => {
     clearHomeCache();
     mocks.offline = false;
     mocks.features = { inventory: true, assets: true, projects: true };
+    mocks.capabilitiesLoaded = true;
     mocks.timer.status = "idle";
     mocks.timer.session = null;
     mocks.elapsedMs = null;
@@ -264,6 +266,30 @@ describe("HomeScreen", () => {
     expect(mocks.openStopModal).toHaveBeenCalled();
   });
 
+  it("waits for the capabilities before loading anything", async () => {
+    mocks.capabilitiesLoaded = false;
+    await renderScreen();
+    expect(mocks.listTickets).not.toHaveBeenCalled();
+    expect(mocks.listScheduleEntries).not.toHaveBeenCalled();
+    expect(mocks.listActivities).not.toHaveBeenCalled();
+  });
+
+  it("an operational-only (co-managed seat) session loads only its tickets and offers no interaction or timer", async () => {
+    mocks.features = { inventory: false, assets: true, projects: true, operationalOnly: true };
+    const renderer = await renderScreen();
+
+    expect(mocks.listTickets).toHaveBeenCalledTimes(1);
+    expect(mocks.listScheduleEntries).not.toHaveBeenCalled();
+    expect(mocks.listActivities).not.toHaveBeenCalled();
+    const all = texts(renderer);
+    expect(all).not.toContain("Today");
+    expect(all).not.toContain("Activities");
+    for (const testID of ["home-action-log-interaction", "home-action-start-timer"]) {
+      expect(renderer.root.findAll((n) => n.props?.testID === testID)).toHaveLength(0);
+    }
+    expect(renderer.root.findAll((n) => n.props?.testID === "home-action-new-ticket").length).toBeGreaterThan(0);
+  });
+
   it("T083 the Scan quick action is absent without the inventory capability", async () => {
     const withInventory = await renderScreen();
     expect(withInventory.root.findAll((n) => n.props?.testID === "home-action-scan").length).toBeGreaterThan(0);
@@ -282,6 +308,18 @@ describe("HomeScreen", () => {
     mocks.elapsedMs = 1_000;
     const running = await renderScreen();
     expect(running.root.findAll((n) => n.props?.testID === "home-action-start-timer")).toHaveLength(0);
+  });
+
+  it("the Start timer quick action asks for a work item instead of starting a timer", async () => {
+    const renderer = await renderScreen();
+    const picker = () => renderer.root.find((n) => (n.type as unknown) === "MockStartTimerPicker");
+    expect(picker().props.visible).toBe(false);
+
+    const [chip] = renderer.root.findAll((n) => n.props?.testID === "home-action-start-timer" && typeof n.props.onPress === "function");
+    await act(async () => chip.props.onPress());
+
+    expect(picker().props.visible).toBe(true);
+    expect(mocks.startTimer).not.toHaveBeenCalled();
   });
 
   it("T085 offline renders the cached cards with the banner and issues no requests", async () => {

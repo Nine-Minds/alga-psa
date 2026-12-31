@@ -88,7 +88,8 @@ async function countDependency(
 function buildDependencyResult(
   config: EntityDependencyConfig,
   count: number,
-  entityId: string
+  entityId: string,
+  description?: string
 ): DeletionDependency {
   const label = pluralizeLabel(config.label, count);
 
@@ -96,6 +97,7 @@ function buildDependencyResult(
     type: config.type,
     count,
     label,
+    ...(description ? { description } : {}),
     blocking: config.blocking !== false,
     viewUrl: config.viewUrlTemplate ? buildViewUrl(config.viewUrlTemplate, entityId) : undefined
   };
@@ -112,7 +114,10 @@ export async function validateDeletion(
   for (const dependency of config.dependencies) {
     const count = await countDependency(trx, dependency, tenant, entityId);
     if (count > 0) {
-      dependencies.push(buildDependencyResult(dependency, count, entityId));
+      const description = dependency.describe
+        ? await dependency.describe(trx, { tenant, entityId })
+        : undefined;
+      dependencies.push(buildDependencyResult(dependency, count, entityId, description));
     }
   }
 

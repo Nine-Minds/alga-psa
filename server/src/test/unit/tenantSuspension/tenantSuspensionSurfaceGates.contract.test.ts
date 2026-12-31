@@ -36,6 +36,12 @@ describe('tenant suspension surface gates', () => {
     expect(source).toContain("reason: 'tenant_suspended' }, { status: 200 })");
   });
 
+  it('Salesbuildr webhook acks and drops for suspended tenants', () => {
+    const source = read('ee/server/src/app/api/webhooks/salesbuildr/route.ts');
+    expect(source).toContain('await isTenantSuspended(knex, tenant)');
+    expect(source).toContain("reason: 'tenant_suspended' }, { status: 200 })");
+  });
+
   it('T030/T032: workflow-worker skips suspended tenants before ingesting events, fail-open', () => {
     const source = read('services/workflow-worker/src/v2/WorkflowRuntimeV2EventStreamWorker.ts');
     const gateIdx = source.indexOf('await isTenantSuspended(knex, event.tenant)');
@@ -93,7 +99,7 @@ describe('tenant suspension surface gates', () => {
     expect(source).toContain('isTenantSuspended(await getAdminConnection(), provider.tenant)');
   });
 
-  it('T042/T044: tenant email sends are gated; SystemEmailService is not', () => {
+  it('T042/T044: tenant email sends are gated; the platform\'s own mail is not', () => {
     const tenantEmail = read('packages/email/src/TenantEmailService.ts');
     const gateIdx = tenantEmail.indexOf('isTenantSuspended(suspensionKnex, this.tenantId)');
     const rateLimitIdx = tenantEmail.indexOf('await this.checkRateLimits(params)');
@@ -103,6 +109,10 @@ describe('tenant suspension surface gates', () => {
     expect(tenantEmail).toContain("event: 'email_dropped_tenant_suspended'");
 
     const systemEmail = read('packages/email/src/system/SystemEmailService.ts');
-    expect(systemEmail).not.toContain('isTenantSuspended');
+    // Only mail sent for a tenant is gated there. `sendEmail` carries password resets and cancellation mail.
+    const scopedIdx = systemEmail.indexOf('public async sendTenantScopedEmail');
+    expect(systemEmail.slice(systemEmail.indexOf('public async sendEmail'), scopedIdx)).not.toContain('isTenantSuspended');
+    expect(systemEmail.match(/await isTenantSuspended\(/g)).toHaveLength(1);
+    expect(systemEmail.indexOf('await isTenantSuspended(')).toBeGreaterThan(scopedIdx);
   });
 });

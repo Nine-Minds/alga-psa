@@ -71,8 +71,8 @@ describe('getTelephonyProviderAvailability', () => {
     });
   });
 
-  it('returns tier_required for a 3cx tenant below pro', async () => {
-    await expect(getTelephonyProviderAvailability('3cx', {
+  it.each(['3cx', 'zoom-phone'] as const)('returns tier_required for a %s tenant below pro', async provider => {
+    await expect(getTelephonyProviderAvailability(provider, {
       isEnterpriseEdition: true,
       tenantId: 'tenant-1',
       resolveTier: async () => 'solo',
@@ -85,6 +85,26 @@ describe('getTelephonyProviderAvailability', () => {
 
   it('enables 3cx for a pro tenant on EE', async () => {
     await expect(getTelephonyProviderAvailability('3cx', {
+      isEnterpriseEdition: true,
+      tenantId: 'tenant-1',
+      resolveTier: async () => 'pro',
+    })).resolves.toEqual({ enabled: true, reason: 'enabled' });
+  });
+
+  it('T011: returns tier_required for a yeastar tenant below pro', async () => {
+    await expect(getTelephonyProviderAvailability('yeastar', {
+      isEnterpriseEdition: true,
+      tenantId: 'tenant-1',
+      resolveTier: async () => 'solo',
+    })).resolves.toEqual({
+      enabled: false,
+      reason: 'tier_required',
+      message: TELEPHONY_AVAILABILITY_MESSAGES.tier_required,
+    });
+  });
+
+  it('T011: enables yeastar for a pro tenant on EE', async () => {
+    await expect(getTelephonyProviderAvailability('yeastar', {
       isEnterpriseEdition: true,
       tenantId: 'tenant-1',
       resolveTier: async () => 'pro',

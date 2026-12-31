@@ -166,6 +166,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Você foi adicionado como recurso adicional à tarefa: {{task.name}}';
+SUBJECTS.af = 'U is as bykomende spanlid by hierdie taak gevoeg: {{task.name}}';
 SUBJECTS.sv = 'Du har lagts till som ytterligare resurs för uppgiften: {{task.name}}';
 COPY.pt = {
   headerLabel: 'Atribuição de tarefa',
@@ -185,6 +186,25 @@ COPY.pt = {
   textHeader: 'Atribuição de tarefa',
   textIntro: 'Você foi adicionado(a) como recurso adicional para esta tarefa:',
   textView: 'Ver tarefa em',
+};
+COPY.af = {
+  headerLabel: 'Taaktoewysing',
+  intro: 'Hallo{{#if recipientName}} {{recipientName}}{{/if}}, u is as bykomende spanlid by ’n projektaak gevoeg.',
+  assignedBadge: 'Bykomende spanlid',
+  badgeBg: 'rgba(138,77,234,0.12)',
+  badgeColor: '#5b38b0',
+  taskLabel: 'Taak',
+  projectLabel: 'Projek',
+  dueDateLabel: 'Sperdatum',
+  assignedByLabel: 'Toegewys deur',
+  roleLabel: 'Rol',
+  descriptionTitle: 'Beskrywing',
+  viewButton: 'Bekyk taak',
+  buttonColor: '#8A4DEA',
+  footer: 'Aangedryf deur AlgaPSA',
+  textHeader: 'Taaktoewysing',
+  textIntro: 'U is as bykomende spanlid by hierdie taak gevoeg:',
+  textView: 'Bekyk die taak hier',
 };
 COPY.sv = {
   headerLabel: 'Uppgiftstilldelning',

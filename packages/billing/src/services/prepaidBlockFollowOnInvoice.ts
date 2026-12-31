@@ -1,3 +1,4 @@
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { Temporal } from '@js-temporal/polyfill';
@@ -71,7 +72,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     tenant,
     client_id: issuance.client_id,
     invoice_date: today,
-    due_date: new Date().toISOString(),
+    due_date: today,
     invoice_number: invoiceNumber,
     status: 'draft',
     currency_code: currencyCode,
@@ -83,6 +84,7 @@ export async function createPrepaidBlockFollowOnInvoice(
     is_prepayment: false,
     credit_expiration_date: null,
     tax_source: 'internal',
+    ...(await resolveTaxProviderStamp(trx, tenant, issuance.client_id, 'internal')),
   });
 
   const sessionLike = { user: { id: createdBy } } as any;

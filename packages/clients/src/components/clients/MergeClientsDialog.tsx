@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import type { IClient } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -24,7 +25,10 @@ import {
   previewClientMerge,
   type ClientMergePreview,
 } from '../../actions/clientMergeActions';
+import { getClientById } from '../../actions/queryActions';
+import { searchClientsForPicker } from '../../actions/clientPickerActions';
 import type { ContractDateChoice } from '../../lib/clientMergePlan';
+import { LineCycleChangeItems } from './LineCycleChangeItems';
 
 /**
  * Absorbing a client into another as a billing profile.
@@ -53,8 +57,6 @@ interface MergeClientsDialogProps {
   onClose: () => void;
   /** The client the merge was launched from; pre-selected as the destination. */
   targetClientId: string;
-  /** Omitted when the caller has no list to hand; loaded on open instead. */
-  clients?: IClient[];
   onMerged?: () => void;
 }
 
@@ -83,12 +85,9 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
   isOpen,
   onClose,
   targetClientId: initialTargetClientId,
-  clients: providedClients,
   onMerged,
 }) => {
   const { t } = useTranslation('msp/clients');
-  const [loadedClients, setLoadedClients] = useState<IClient[]>([]);
-  const clients = providedClients ?? loadedClients;
   const [step, setStep] = useState<WizardStep>('select');
   // FR-G2: the default keeps today's behaviour — the merged site stays billed
   // under its own profile.
@@ -125,24 +124,32 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     if (isOpen) reset();
   }, [isOpen, reset]);
 
+  // The chosen source client and its recorded parent are read by id; the tenant's client list is
+  // never loaded (the pickers search on the server).
+  const [sourceClient, setSourceClient] = useState<IClient | null>(null);
+  const [recordedParent, setRecordedParent] = useState<IClient | null>(null);
   useEffect(() => {
-    if (!isOpen || providedClients) return;
-    // Loaded lazily so the client page does not pay for a list nobody opens.
+    let cancelled = false;
+    setSourceClient(null);
+    setRecordedParent(null);
+    if (!isOpen || !sourceClientId) return;
     void (async () => {
       try {
-        const { getAllClients } = await import('../../actions/queryActions');
-        setLoadedClients(await getAllClients(false));
+        const source = await getClientById(sourceClientId);
+        if (cancelled || !source || isReturnedActionError(source)) return;
+        setSourceClient(source);
+        const parentId = (source.properties?.parent_client_id as string | undefined) ?? null;
+        if (!parentId) return;
+        const parent = await getClientById(parentId);
+        if (!cancelled && parent && !isReturnedActionError(parent)) setRecordedParent(parent);
       } catch (error) {
-        toast.error(getErrorMessage(error));
+        if (!cancelled) toast.error(getErrorMessage(error));
       }
     })();
-  }, [isOpen, providedClients]);
-
-  const sourceClient = clients.find((client) => client.client_id === sourceClientId) ?? null;
-  const recordedParentId = (sourceClient?.properties?.parent_client_id as string | undefined) ?? null;
-  const recordedParent = recordedParentId
-    ? clients.find((client) => client.client_id === recordedParentId) ?? null
-    : null;
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, sourceClientId]);
 
   /** The per-contact location sets as they stand, in the shape both the dry run and the merge take. */
   const locationAssignments = useCallback(
@@ -422,7 +429,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         </label>
         <ClientPicker
           id="merge-source-client-picker"
-          clients={clients}
+          searchClients={searchClientsForPicker}
           selectedClientId={sourceClientId}
           onSelect={(clientId) => {
             setSourceClientId(clientId);
@@ -440,7 +447,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
         </label>
         <ClientPicker
           id="merge-target-client-picker"
-          clients={clients}
+          searchClients={searchClientsForPicker}
           selectedClientId={targetClientId}
           onSelect={(clientId) => {
             setTargetClientId(clientId);
@@ -623,14 +630,32 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
     </div>
   );
 
+  // The first period was worked out for the original dates; a cutover starts it on another day.
+  const keepsOriginalDates = Object.values(contractChoices).every((choice) => choice.choice === 'original');
+  const renderBillingCycleChanges = () => (preview?.billingCycleChanges.length ?? 0) > 0 && (
+    <Alert variant="warning" id="merge-billing-cycle-changes">
+      <AlertDescription>
+        <ul className="list-disc space-y-1 pl-5">
+          {preview?.billingCycleChanges.map((change) => (
+            <LineCycleChangeItems
+              key={`${change.previousBillingCycle}-${change.billingCycle}`}
+              change={keepsOriginalDates ? change : { ...change, shortFirstPeriod: null }}
+            />
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  );
+
   const renderContracts = () => (
     <div className="space-y-3">
       <p className="text-sm text-gray-600">
         {t('mergeClients.contractsDescription', {
           defaultValue:
-            'Moving a contract with its original dates changes no billing period. A cutover ends the contract on the old client and starts a copy on the destination from the date you choose.',
+            'A cutover ends the contract on the old client and starts a copy on the destination from the date you choose. Billing periods stay as they are unless a contract line changes its billing cycle, which is shown here.',
         })}
       </p>
+      {renderBillingCycleChanges()}
       {(preview?.contracts.length ?? 0) === 0 ? (
         <p className="text-sm text-gray-500">
           {t('mergeClients.noContracts', { defaultValue: 'This client has no contracts.' })}
@@ -730,7 +755,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
       {(preview?.visibilityGroupRenames.length ?? 0) > 0 && (
         <div className="rounded-md border border-gray-200 p-3">
           <p className="text-sm font-medium">
-            {t('mergeClients.groupRenames', { defaultValue: 'Visibility groups renamed to avoid a clash' })}
+            {t('mergeClients.groupRenames', { defaultValue: 'Contact groups renamed to avoid a clash' })}
           </p>
           <ul className="mt-1 space-y-1 text-xs text-gray-600">
             {preview?.visibilityGroupRenames.map((rename) => (
@@ -838,12 +863,14 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             .filter(([, count]) => count > 0)
             .map(([label, count]) => (
               <li key={label} className="flex justify-between">
-                <span>{label}</span>
+                <span>{label === 'telephony call record' ? t('mergeClients.callRecords', { defaultValue: 'Call records' }) : label}</span>
                 <span className="font-medium">{count}</span>
               </li>
             ))}
         </ul>
       </div>
+
+      {renderBillingCycleChanges()}
 
       {/* Stated before the merge, not discovered after it: how many links travel and how many the
           operator re-pointed on the Contacts step. */}

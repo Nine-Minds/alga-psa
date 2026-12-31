@@ -74,9 +74,9 @@ describe('Credits locale smoke and parity contract', () => {
     const pageSource = read('../src/components/credits/CreditsPageClient.tsx');
     const addButtonSource = read('../src/components/credits/AddCreditButton.tsx');
 
-    expect(getLeaf(en, 'page.title')).toBe('Credit Management');
+    expect(getLeaf(en, 'page.title')).toBe('Credit management');
     expect(getLeaf(en, 'actions.transfer')).toBe('Transfer');
-    expect(getLeaf(en, 'actions.addCredit')).toBe('Add Credit');
+    expect(getLeaf(en, 'actions.addCredit')).toBe('Add credit');
     expect(pageSource).toContain("useTranslation('msp/credits')");
     expect(addButtonSource).toContain("useTranslation('msp/credits')");
   });

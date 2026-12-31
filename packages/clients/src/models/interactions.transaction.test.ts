@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   createTenantKnexMock: vi.fn(),
+  deleteEntityWithValidation: vi.fn(),
   withTransactionMock: vi.fn(),
   syncInteractionScheduleEntriesMock: vi.fn(),
   publishInteractionSearchEventMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   tenantDbMock: vi.fn((conn: any, tenant: string) => ({
-    table: (table: string) => conn(table).where({ tenant }),
+    table: (table: string) => table === 'system_interaction_types' ? conn(table) : conn(table).where({ tenant }),
     tenantJoin: (query: any) => query,
   })),
 }));
@@ -18,6 +19,7 @@ vi.mock('@alga-psa/db', () => ({
   withTransaction: hoisted.withTransactionMock,
 }));
 
+vi.mock('@alga-psa/core/server', () => ({ deleteEntityWithValidation: hoisted.deleteEntityWithValidation }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal' }, { tenant: 'tenant-1' }, ...args),
@@ -45,6 +47,7 @@ vi.mock('./onlineMeeting', () => ({
   },
 }));
 
+import { deleteInteractionType } from '../actions/interactionTypeActions';
 import InteractionModel from './interactions';
 import { updateInteraction } from '../actions/interactionActions';
 
@@ -56,6 +59,9 @@ class FakeInteractionQuery {
   private updateData: Row | null = null;
 
   constructor(private readonly rows: Row[]) {}
+
+  forShare(): this { return this; }
+  forUpdate(): this { return this; }
 
   insert(data: Row): this {
     this.insertRow = data;
@@ -132,6 +138,15 @@ class FakeInteractionQuery {
 
 function createFakeDb(rows: Row[]) {
   const db = ((tableName: string) => {
+    if (tableName === 'system_interaction_types') {
+      return new FakeInteractionQuery([{ type_id: 'type-online-meeting' }]);
+    }
+    if (tableName === 'interaction_types') {
+      return new FakeInteractionQuery([
+        { tenant: 'tenant-1', type_id: 'custom' },
+        { tenant: 'tenant-2', type_id: 'foreign' },
+      ]);
+    }
     if (tableName !== 'interactions') {
       throw new Error(`Unexpected table ${tableName}`);
     }
@@ -166,8 +181,83 @@ describe('InteractionModel transaction support', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hoisted.createTenantKnexMock.mockReset();
-    hoisted.withTransactionMock.mockReset();
+    hoisted.withTransactionMock.mockReset().mockImplementation((db, callback) => callback(db));
     hoisted.syncInteractionScheduleEntriesMock.mockReset();
+  });
+
+  it('locks the tenant type in the write transaction for both standalone inserts and edits', async () => {
+    const rows: Row[] = [];
+    const tx = createFakeDb(rows);
+    hoisted.createTenantKnexMock.mockResolvedValue({ knex: createFakeDb([]), tenant: 'tenant-1' });
+    hoisted.withTransactionMock.mockImplementation((_db, callback) => callback(tx));
+    const lock = vi.spyOn(FakeInteractionQuery.prototype, 'forShare');
+    try {
+      const created = await InteractionModel.addInteraction(interactionInput({ type_id: 'custom' }), 'tenant-1');
+      await InteractionModel.updateInteraction(created.interaction_id, { title: 'Edited' }, 'tenant-1');
+      expect(lock).toHaveBeenCalledTimes(2);
+      expect(rows[0].title).toBe('Edited');
+    } finally {
+      lock.mockRestore();
+    }
+  });
+
+  it('checks dependencies on the locked connection only after a concurrent writer finishes', async () => {
+    const tx = createFakeDb([]);
+    hoisted.createTenantKnexMock.mockResolvedValue({ knex: createFakeDb([]) });
+    hoisted.withTransactionMock.mockImplementation((_db, callback) => callback(tx));
+    const blocked = { canDelete: false, dependencies: [{ type: 'interaction', count: 1 }] };
+    hoisted.deleteEntityWithValidation.mockResolvedValue(blocked);
+    const lock = vi.spyOn(FakeInteractionQuery.prototype, 'forUpdate');
+    let release!: (row: Row) => void;
+    const pendingLock = new Promise<Row>(resolve => { release = resolve; });
+    const lookup = vi.spyOn(FakeInteractionQuery.prototype, 'first').mockReturnValueOnce(pendingLock);
+    try {
+      const deletion = deleteInteractionType('custom');
+      await vi.waitFor(() => expect(lookup).toHaveBeenCalledOnce());
+      expect(lock).toHaveBeenCalledOnce();
+      expect(hoisted.deleteEntityWithValidation).not.toHaveBeenCalled();
+      release({ type_id: 'custom' });
+      await expect(deletion).resolves.toEqual(blocked);
+      expect(hoisted.deleteEntityWithValidation).toHaveBeenCalledWith(
+        'interaction_type', 'custom', tx, 'tenant-1', expect.any(Function),
+      );
+    } finally {
+      lock.mockRestore();
+      lookup.mockRestore();
+    }
+  });
+
+  it('allows tenant types and system types on the same interaction', async () => {
+    const trx = createFakeDb([]);
+    const created = await InteractionModel.addInteraction(interactionInput({ type_id: 'custom' }), 'tenant-1', trx);
+    const updated = await InteractionModel.updateInteraction(
+      created.interaction_id, { type_id: 'type-online-meeting' }, 'tenant-1', trx,
+    );
+    expect(updated.type_id).toBe('type-online-meeting');
+  });
+
+  it.each(['missing', 'foreign', null])('rejects type %s before inserting or updating', async type_id => {
+    const rows = [interactionInput({ tenant: 'tenant-1', interaction_id: 'existing' })];
+    const trx = createFakeDb(rows);
+    const error = { code: 'INVALID_INTERACTION_TYPE' };
+    await expect(InteractionModel.addInteraction(interactionInput({ type_id }), 'tenant-1', trx))
+      .rejects.toMatchObject(error);
+    await expect(InteractionModel.updateInteraction('existing', { type_id: type_id! }, 'tenant-1', trx))
+      .rejects.toMatchObject(error);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].type_id).toBe('type-online-meeting');
+  });
+
+  it('rejects a stale stored type on a partial update before publishing', async () => {
+    const rows = [interactionInput({ tenant: 'tenant-1', interaction_id: 'existing', type_id: 'missing' })];
+    const db = createFakeDb(rows);
+    hoisted.createTenantKnexMock.mockResolvedValue({ knex: db, tenant: 'tenant-1' });
+    hoisted.withTransactionMock.mockImplementation(async (_db, callback) => callback(db));
+    await expect(updateInteraction('existing', { title: 'New title' }))
+      .resolves.toMatchObject({ messageKey: 'msp/clients:errors.interaction.referenceMissing' });
+    expect(rows[0].title).toBe('Support meeting');
+    expect(hoisted.syncInteractionScheduleEntriesMock).not.toHaveBeenCalled();
+    expect(hoisted.publishInteractionSearchEventMock).not.toHaveBeenCalled();
   });
 
   it('writes addInteraction through the passed transaction so rollback leaves the base store unchanged', async () => {
@@ -237,6 +327,7 @@ describe('InteractionModel transaction support', () => {
     const db = createFakeDb(rows);
     hoisted.createTenantKnexMock.mockResolvedValue({ knex: db, tenant: 'tenant-1' });
     hoisted.withTransactionMock.mockImplementation(async (_db, callback) => {
+      if (_db !== db) return callback(_db);
       const stagedRows = structuredClone(rows);
       const stagedCalendar = { ...calendar };
       const trx = createFakeDb(stagedRows);

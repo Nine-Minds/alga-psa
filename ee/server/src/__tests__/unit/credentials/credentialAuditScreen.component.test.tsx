@@ -15,17 +15,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   getCredentialsContextMock,
   getCredentialAuditEventsMock,
-  getAllClientsMock,
+  searchClientsMock,
   getAllUsersMock,
   useFeatureFlagMock,
 } = vi.hoisted(() => ({
   getCredentialsContextMock: vi.fn(),
   getCredentialAuditEventsMock: vi.fn(),
-  getAllClientsMock: vi.fn(),
+  searchClientsMock: vi.fn(),
   getAllUsersMock: vi.fn(),
   useFeatureFlagMock: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('@ee/lib/actions/credentials/credentialActions', () => ({
   getCredentialsContext: getCredentialsContextMock,
 }));
@@ -34,8 +38,8 @@ vi.mock('@ee/lib/actions/credentials/credentialAuditActions', () => ({
   getCredentialAuditEvents: getCredentialAuditEventsMock,
 }));
 
-vi.mock('@alga-psa/clients/actions', () => ({
-  getAllClients: getAllClientsMock,
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: searchClientsMock,
 }));
 
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -76,10 +80,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
       'credentials.audit.filter.client': 'Client',
       'credentials.audit.filter.dateRange': 'Date range',
       'credentials.audit.filter.allActors': 'All users',
-      'credentials.audit.filter.allClients': 'All clients',
-      'credentials.audit.filter.fromDate': 'From date',
-      'credentials.audit.filter.toDate': 'To date',
-      'credentials.audit.clearFilters': 'Clear filters',
       'credentials.audit.deletedCredential': 'Deleted credential',
       'credentials.audit.huduCredential': 'Hudu password',
       'credentials.audit.detail.systemActor': 'System',
@@ -94,6 +94,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     return friendly[key] ?? key;
   };
   return {
+    useOptionalI18n: () => null,
     useTranslation: () => ({ t }),
     useFormatters: () => ({
       formatDate: () => 'Aug 28, 2026',
@@ -159,41 +160,30 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
   TableCell: ({ children }: { children: React.ReactNode }) => <td>{children}</td>,
 }));
 
-vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
-  StringDateRangePicker: ({ id, value, onChange }: {
-    id?: string;
-    value: { from: string; to: string };
-    onChange: (range: { from: string; to: string }) => void;
-  }) => (
-    <div id={id}>
-      <input
-        id={`${id}-from`}
-        value={value.from}
-        placeholder="From date"
-        onChange={(event) => onChange({ ...value, from: event.target.value })}
-      />
-      <input
-        id={`${id}-to`}
-        value={value.to}
-        placeholder="To date"
-        onChange={(event) => onChange({ ...value, to: event.target.value })}
-      />
-    </div>
+vi.mock('@alga-psa/ui/components/DatePicker', () => ({
+  DatePicker: ({ id, onChange }: { id?: string; onChange: (date?: Date) => void }) => (
+    <input id={id} onChange={(event) => onChange(new Date(`${event.target.value}T00:00:00`))} />
   ),
 }));
 
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, clients, selectedClientId, onSelect }: {
+  ClientPicker: ({ id, searchClients, selectedClientId, onSelect }: {
     id?: string;
-    clients: Array<{ client_id: string; client_name: string }>;
+    searchClients?: (params: Record<string, unknown>) => Promise<{ clients: Array<{ client_id: string; client_name: string }> }>;
     selectedClientId: string | null;
     onSelect: (id: string | null) => void;
-  }) => (
-    <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
-      <option value="" />
-      {clients.map((client) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
-    </select>
-  ),
+  }) => {
+    const [clients, setClients] = React.useState<Array<{ client_id: string; client_name: string }>>([]);
+    React.useEffect(() => {
+      void searchClients?.({}).then((result) => setClients(result.clients)).catch(() => undefined);
+    }, [searchClients]);
+    return (
+      <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
+        <option value="" />
+        {clients.map((client) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
+      </select>
+    );
+  },
 }));
 
 import { CredentialAuditScreen } from '@ee/components/credentials/CredentialAuditScreen';
@@ -213,6 +203,11 @@ function event(overrides: Record<string, unknown> = {}) {
     entity: null,
     ...overrides,
   };
+}
+
+function toggleOperation(operation: string) {
+  fireEvent.keyDown(document.getElementById('credentials-audit-filter-operation')!, { key: 'Enter' });
+  fireEvent.click(document.getElementById(`credentials-audit-filter-operation-${operation}`)!);
 }
 
 async function renderScreen() {
@@ -237,13 +232,16 @@ beforeEach(() => {
     flagIrrelevantHere: true,
     canAudit: true,
   });
-  getAllClientsMock.mockResolvedValue([{ client_id: CLIENT_ID, client_name: 'Acme Corp' }]);
+  searchClientsMock.mockResolvedValue({ clients: [{ client_id: CLIENT_ID, client_name: 'Acme Corp' }], total: 1 });
   getAllUsersMock.mockResolvedValue([{ user_id: 'user-1', username: 'alice', first_name: 'Alice', last_name: 'Example' }]);
 });
 
 afterEach(() => {
   cleanup();
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('CredentialAuditScreen — gating', () => {
   it('loads the released audit log independently of the retired flag', async () => {
@@ -308,7 +306,7 @@ describe('CredentialAuditScreen — data + paging', () => {
     await renderScreen();
     expect(document.getElementById('credentials-audit-empty')?.textContent).toContain('No activity yet.');
 
-    fireEvent.click(document.getElementById('credentials-audit-operation-credential_reveal')!);
+    toggleOperation('credential_reveal');
     await waitFor(() => {
       expect(document.getElementById('credentials-audit-empty')?.textContent).toContain('No activity matches these filters.');
     });
@@ -338,7 +336,7 @@ describe('CredentialAuditScreen — data + paging', () => {
   it('re-fetches with the selected operation filter', async () => {
     getCredentialAuditEventsMock.mockResolvedValue({ events: [event()], nextCursor: null });
     await renderScreen();
-    fireEvent.click(document.getElementById('credentials-audit-operation-credential_created')!);
+    toggleOperation('credential_created');
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
         expect.objectContaining({ operations: ['credential_created'] })
@@ -350,17 +348,18 @@ describe('CredentialAuditScreen — data + paging', () => {
     getCredentialAuditEventsMock.mockResolvedValue({ events: [], nextCursor: null });
     await renderScreen();
 
-    fireEvent.change(document.getElementById('credentials-audit-actor-filter')!, { target: { value: 'user-1' } });
+    fireEvent.change(document.getElementById('credentials-audit-filter-actor')!, { target: { value: 'user-1' } });
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
         expect.objectContaining({ actorUserId: 'user-1' })
       );
     });
 
-    fireEvent.change(document.getElementById('credentials-audit-date-range-from')!, { target: { value: '2026-08-01' } });
+    fireEvent.click(document.getElementById('credentials-audit-filter-period')!);
+    fireEvent.change(document.getElementById('credentials-audit-filter-period-from')!, { target: { value: '2026-08-01' } });
     await waitFor(() => {
       expect(getCredentialAuditEventsMock).toHaveBeenLastCalledWith(
-        expect.objectContaining({ from: '2026-08-01T00:00:00.000Z' })
+        expect.objectContaining({ from: new Date(2026, 7, 1).toISOString() })
       );
     });
   });

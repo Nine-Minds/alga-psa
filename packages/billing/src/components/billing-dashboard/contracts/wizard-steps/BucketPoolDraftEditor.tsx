@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Layers } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
@@ -80,17 +81,15 @@ export function BucketPoolDraftEditor({
             defaultValue: 'Bucket pools for this line',
           })}
         </Label>
-        <Button
+        <CreateButton
           id="wizard-add-bucket-pool-button"
           type="button"
           variant="outline"
           size="sm"
           disabled={hasCatchAll && pools.length > 0 && unpooledLineServices.length === 0}
           onClick={() => setShowCreate(!showCreate)}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('bucketPools.actions.addPool', { defaultValue: 'Add Pool' })}
-        </Button>
+          label={t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
+        />
       </div>
 
       <SellHourBlockNote id="wizard-bucket-pools-sell-hour-block-note" />
@@ -256,8 +255,8 @@ function DraftPoolCard({
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {scheduleLoadError
-              ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Business hours schedules could not be loaded. Try again before enabling this rule.' })
-              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+              ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Unable to load business hours schedules.' })
+              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {ruleEnabled && (
@@ -279,7 +278,7 @@ function DraftPoolCard({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={effectiveScheduleId}
                 onChange={(e) => {
                   const scheduleId = e.target.value;
@@ -329,14 +328,14 @@ function DraftPoolCard({
         ) : !pool.covers_all_services ? (
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {unpooledServices.length === 0
-              ? t('bucketPools.labels.noServicesOnLine', { defaultValue: 'Add an hourly service to this contract line before choosing pool members.' })
+              ? t('bucketPools.labels.noServicesOnLine', { defaultValue: 'Add a service to this contract line before creating a bucket pool.' })
               : t('bucketPools.labels.noMembers', { defaultValue: 'No member services attached.' })}
           </p>
         ) : null}
         {!pool.covers_all_services && unpooledServices.length > 0 && (
           <div className="flex items-center gap-2">
             <select
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -351,7 +350,7 @@ function DraftPoolCard({
             </select>
             <div className="w-28 space-y-1">
               <Label htmlFor={`wizard-saved-pool-${poolIndex}-member-multiplier`} className="text-xs">
-                {t('bucketPools.labels.burnMultiplier', { defaultValue: 'Burn multiplier (×)' })}
+                {t('bucketPools.labels.burnMultiplier', { defaultValue: 'Burn multiplier' })}
               </Label>
               <NumericInput
                 id={`wizard-saved-pool-${poolIndex}-member-multiplier`}
@@ -448,7 +447,7 @@ function CreateDraftPoolForm({
   return (
     <div className="p-4 border border-dashed border-[rgb(var(--color-border-300))] rounded-md space-y-3">
       <Label className="text-sm font-semibold">
-        {t('bucketPools.actions.addPool', { defaultValue: 'New bucket pool' })}
+        {t('bucketPools.actions.addPool', { defaultValue: 'Add pool' })}
       </Label>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -498,13 +497,13 @@ function CreateDraftPoolForm({
           ))}
           {availableServices.length === 0 && members.length === 0 && (
             <p className="text-xs text-[rgb(var(--color-text-400))]">
-              {t('bucketPools.labels.noServicesOnLine', { defaultValue: 'Add an hourly service to this contract line before choosing pool members.' })}
+              {t('bucketPools.labels.noServicesOnLine', { defaultValue: 'Add a service to this contract line before creating a bucket pool.' })}
             </p>
           )}
           <div className="flex items-center gap-2">
             <select
               disabled={availableServices.length === 0}
-              className="h-9 flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
+              className="h-control flex-1 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-2 text-sm"
               value={selectedServiceId}
               onChange={(e) => setSelectedServiceId(e.target.value)}
             >
@@ -517,7 +516,7 @@ function CreateDraftPoolForm({
             </select>
             <div className="w-28 space-y-1">
               <Label htmlFor="wizard-create-pool-member-multiplier" className="text-xs">
-                {t('bucketPools.labels.burnMultiplier', { defaultValue: 'Burn multiplier (×)' })}
+                {t('bucketPools.labels.burnMultiplier', { defaultValue: 'Burn multiplier' })}
               </Label>
               <NumericInput
                 id="wizard-create-pool-member-multiplier"
@@ -559,8 +558,8 @@ function CreateDraftPoolForm({
         {!defaultSchedule && (
           <p className="text-xs text-[rgb(var(--color-text-500))]">
             {scheduleLoadError
-              ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Business hours schedules could not be loaded. Try again before enabling this rule.' })
-              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Create a business hours schedule in Settings before enabling this rule.' })}
+              ? t('bucketPools.errors.scheduleLoadFailed', { defaultValue: 'Unable to load business hours schedules.' })
+              : t('bucketPools.errors.scheduleRequired', { defaultValue: 'Select a business hours schedule before applying this rule.' })}
           </p>
         )}
         {afterHoursMultiplier !== '' && (
@@ -572,7 +571,7 @@ function CreateDraftPoolForm({
             <div className="space-y-1">
               <Label className="text-xs">{t('bucketPools.labels.schedule', { defaultValue: 'Business hours schedule' })}</Label>
               <select
-                className="w-full h-10 rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
+                className="w-full h-control rounded-md border border-[rgb(var(--color-border-200))] bg-background px-3 text-sm"
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
               >

@@ -153,7 +153,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-gray-500">
-            {t('credits.availableCredit', 'Available Credit')}
+            {t('credits.availableCredit', 'Available credit')}
           </p>
           {loading ? (
             <>
@@ -205,7 +205,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
       <Dialog
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        title={t('credits.history.title', 'Credit History')}
+        title={t('credits.history.title', 'Credit history')}
         id="credit-history-dialog"
         data-automation-id="credit-history-dialog"
       >

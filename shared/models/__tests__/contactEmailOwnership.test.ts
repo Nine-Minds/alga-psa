@@ -104,9 +104,9 @@ describe('EmailOwnershipError and describeContactEmailConflict', () => {
     expect(describeContactEmailConflict(owner, true, t)).toBe('errors.contact.emailConflict.named|{"name":"Jane Doe","client":"Acme"}');
   });
 
-  it('says "another client" and names nothing when the caller cannot see the owner', () => {
+  it('says the generic in-use text and names nothing when the caller cannot see the owner', () => {
     const text = describeContactEmailConflict(owner, false, t);
-    expect(text).toBe('errors.contact.emailConflict.anotherClient|{}');
+    expect(text).toBe('errors.contact.emailInUse|{}');
     expect(text).not.toContain('Jane');
     expect(text).not.toContain('Acme');
   });
@@ -115,7 +115,7 @@ describe('EmailOwnershipError and describeContactEmailConflict', () => {
     expect(describeContactEmailConflict({ ...owner, kind: 'additional' }, true, t)).toContain('additionalAtClient');
     expect(describeContactEmailConflict({ ...owner, isInactive: true }, true, t)).toContain('inactiveAtClient');
     expect(describeContactEmailConflict({ ...owner, clientId: null, clientName: null }, true, t)).toContain('namedNoClient');
-    expect(describeContactEmailConflict({ ...owner, kind: 'additional' }, false, t)).toContain('anotherClient');
-    expect(describeContactEmailConflict({ ...owner, isInactive: true }, false, t)).toContain('anotherClient');
+    expect(describeContactEmailConflict({ ...owner, kind: 'additional' }, false, t)).toContain('emailInUse');
+    expect(describeContactEmailConflict({ ...owner, isInactive: true }, false, t)).toContain('emailInUse');
   });
 });

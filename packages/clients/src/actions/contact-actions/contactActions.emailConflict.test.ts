@@ -1,12 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The client-scope create gate needs a real connection; it is covered by the T008 integration test.
-vi.mock('@alga-psa/authorization/recordCreateAuthorization', () => ({ assertRecordCreateAllowed: vi.fn(async () => undefined) }));
+// The create command's gate and duplicate lookup need a real connection; they are covered by the
+// contactCreateCommand integration tests. Here the command only hands the input on to the mocked model.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', () => ({
+  assertContactCreateAllowed: vi.fn(async () => undefined),
+  isContactEmailInUseError: (error: unknown) => (error as { code?: unknown } | null)?.code === 'CONTACT_EMAIL_IN_USE',
+  createContactAs: (trx: unknown, { tenant, input }: { tenant: string; input: unknown }) => (globalThis as any).__createContactMock(input, tenant, trx),
+}));
 
 const createTenantKnexMock = vi.fn(async () => ({ knex: {} as any }));
 const withTransactionMock = vi.fn();
 const assertMspPermissionMock = vi.fn();
 const createContactMock = vi.fn();
+(globalThis as any).__createContactMock = (...args: any[]) => createContactMock(...args);
 const getContactByIdMock = vi.fn();
 const updateContactMock = vi.fn();
 const permitsMock = vi.fn();
@@ -155,6 +162,32 @@ describe('contact action email conflict handling', () => {
     });
   });
 
+  it('F014: maps the create command\'s in-use refusal to the generic text and a stable key, naming no one', async () => {
+    createContactMock.mockRejectedValueOnce(Object.assign(
+      new Error('EMAIL_EXISTS: This email address is already in use'),
+      { code: 'CONTACT_EMAIL_IN_USE' },
+    ));
+
+    await expect(addContact({
+      full_name: 'Alice Example',
+      email: 'alice@example.com',
+    })).resolves.toEqual({
+      success: false,
+      error: 'EMAIL_EXISTS: This email address is already in use.',
+      errorKey: 'msp/contacts:errors.contact.emailInUse',
+    });
+  });
+
+  it('keeps an in-scope duplicate on the plain EMAIL_EXISTS result, with no key', async () => {
+    createContactMock.mockRejectedValueOnce(new Error('EMAIL_EXISTS: A contact with this email address already exists in the system'));
+
+    const result = await addContact({ full_name: 'Alice Example', email: 'alice@example.com' });
+    expect(result).toEqual({
+      success: false,
+      error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
+    });
+  });
+
   it('returns a create-contact permission result when the caller cannot create contacts', async () => {
     assertMspPermissionMock.mockRejectedValueOnce(new Error('Permission denied: Cannot create contacts'));
 
@@ -211,7 +244,7 @@ describe('contact action email conflict handling', () => {
       expect(permitsMock).toHaveBeenCalledWith('client', 'client-other');
     });
 
-    it('cross-client owner: says "another client" and names neither contact nor client when the caller is out of scope', async () => {
+    it('cross-client owner: keeps main\'s generic text and names neither contact nor client when the caller is out of scope', async () => {
       createContactMock.mockRejectedValueOnce(new EmailOwnershipError(owner()));
       permitsMock.mockImplementation(async (resource: string) => resource !== 'client');
 
@@ -219,7 +252,7 @@ describe('contact action email conflict handling', () => {
 
       expect(result).toEqual({
         success: false,
-        error: 'EMAIL_EXISTS: This email address already belongs to a contact at another client.',
+        error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
       });
       expect(JSON.stringify(result)).not.toMatch(/Benjamin|Muscle/);
     });
@@ -230,7 +263,7 @@ describe('contact action email conflict handling', () => {
 
       const result = await addAlice();
 
-      expect(result).toMatchObject({ error: 'EMAIL_EXISTS: This email address already belongs to a contact at another client.' });
+      expect(result).toMatchObject({ error: 'EMAIL_EXISTS: A contact with this email address already exists in the system' });
       expect(permitsMock).not.toHaveBeenCalled();
     });
 
@@ -239,7 +272,7 @@ describe('contact action email conflict handling', () => {
       permitsMock.mockRejectedValue(new Error('scope unavailable'));
 
       await expect(addAlice()).resolves.toMatchObject({
-        error: 'EMAIL_EXISTS: This email address already belongs to a contact at another client.',
+        error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
       });
     });
 
@@ -269,9 +302,8 @@ describe('contact action email conflict handling', () => {
       });
     });
 
-    it('no add path leaves the bare generic text: a raw constraint race still resolves the owner', async () => {
+    it('a raw constraint race stays on main\'s generic EMAIL_EXISTS result (the model converts the common cases to a structured conflict)', async () => {
       createContactMock.mockRejectedValueOnce(additionalEmailUniqueError());
-      resolveOwnershipMock.mockResolvedValueOnce(owner());
 
       const result = await addContact({
         full_name: 'Alice Example',
@@ -281,7 +313,7 @@ describe('contact action email conflict handling', () => {
 
       expect(result).toEqual({
         success: false,
-        error: 'EMAIL_EXISTS: This email address already belongs to Benjamin Dixon at Muscle Corp.',
+        error: 'EMAIL_EXISTS: A contact with this email address already exists in the system',
       });
     });
 
@@ -299,7 +331,7 @@ describe('contact action email conflict handling', () => {
       permitsMock.mockImplementation(async (resource: string) => resource !== 'client');
 
       await expect(updateContact({ contact_name_id: 'contact-1', full_name: 'Alice Example', email: 'ben@muscle.ca' })).resolves.toEqual({
-        actionError: 'This email address already belongs to a contact at another client.',
+        actionError: 'A contact with this email address already exists in the system',
       });
       expect(updateContactMock).not.toHaveBeenCalled();
     });
@@ -307,21 +339,22 @@ describe('contact action email conflict handling', () => {
     // QuickAddClient toasts a fixed fallback for anything thrown, and production builds redact thrown
     // server-action messages, so the named owner has to come back as a returned action error.
     it('createClientContact (Create Client dialog): returns the named owner instead of throwing', async () => {
-      resolveOwnershipMock.mockResolvedValueOnce(owner({ isInactive: true }));
+      createContactMock.mockRejectedValueOnce(new EmailOwnershipError(owner({ isInactive: true })));
 
       await expect(createClientContact({ clientId: 'client-new', fullName: 'Samuel Reyes', email: 'ben@muscle.ca' })).resolves.toEqual({
         actionError: 'This email address already belongs to Benjamin Dixon at Muscle Corp, an inactive contact. Reactivate that contact instead.',
       });
-      expect(createContactMock).not.toHaveBeenCalled();
     });
 
-    it('createClientContact: a structured conflict from a create race is returned too, redacted out of scope', async () => {
+    it('createClientContact: out of scope it throws main\'s generic error and names no one', async () => {
       createContactMock.mockRejectedValueOnce(new EmailOwnershipError(owner()));
       permitsMock.mockImplementation(async (resource: string) => resource !== 'client');
 
-      await expect(createClientContact({ clientId: 'client-new', fullName: 'Alice Example', email: 'ben@muscle.ca' })).resolves.toEqual({
-        actionError: 'This email address already belongs to a contact at another client.',
-      });
+      const error = await createClientContact({ clientId: 'client-new', fullName: 'Alice Example', email: 'ben@muscle.ca' }).catch((e: Error) => e);
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toBe('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      expect((error as Error).message).not.toMatch(/Benjamin|Muscle/);
     });
 
     it('updateContact: an email owned by the contact being edited is not a conflict', async () => {

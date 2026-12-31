@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useSyncExternalStore, useRef } from 'react';
 import * as RadixSelect from '@radix-ui/react-select';
-import { ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useModality } from './ModalityContext';
 import { AutomationProps } from '../ui-reflection/types';
 import { Button } from './Button';
+import { CreateButton } from './CreateButton';
 import Spinner from './Spinner';
 import { useTranslation } from '../lib/i18n/client';
 
@@ -98,7 +99,7 @@ function TreeSelect<T extends string>({
   allowEmpty = false,
   modal,
   onAddNew,
-  addNewLabel = 'Add new',
+  addNewLabel,
   showSearch = false,
   searchPlaceholder,
   searchInputId,
@@ -525,7 +526,7 @@ function TreeSelect<T extends string>({
                       e.stopPropagation();
                       handleSelect(option, ancestors, e);
                     }}
-                    title="Include category"
+                    title={t('treeSelect.includeCategory', 'Include category')}
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -548,7 +549,7 @@ function TreeSelect<T extends string>({
                         e.stopPropagation();
                         handleExclude(option, ancestors, e);
                       }}
-                      title="Exclude category"
+                      title={t('treeSelect.excludeCategory', 'Exclude category')}
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -577,9 +578,9 @@ function TreeSelect<T extends string>({
   // caused by Radix UI's useId() generating different IDs on server vs client
   if (!isClient) {
     return (
-      <div className={label ? 'mb-4' : ''}>
+      <div className={label ? 'mb-field' : ''}>
         {label && (
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+          <label className="block text-sm font-medium text-gray-700 mb-label">
             {label}
           </label>
         )}
@@ -587,8 +588,8 @@ function TreeSelect<T extends string>({
           <div
             className={`
               inline-flex items-center justify-center
-              border border-border rounded-lg p-2
-              bg-[rgb(var(--color-card))] min-h-[36px]
+              border border-border rounded-lg px-3 py-0.5
+              bg-[rgb(var(--color-card))] min-h-control
               text-sm w-full
               ${className}
             `}
@@ -601,9 +602,9 @@ function TreeSelect<T extends string>({
   }
 
   return (
-    <div className={label ? 'mb-4' : ''}>
+    <div className={label ? 'mb-field' : ''}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-gray-700 mb-label">
           {label}
         </label>
       )}
@@ -618,8 +619,8 @@ function TreeSelect<T extends string>({
           <RadixSelect.Trigger
             className={`
               inline-flex items-center justify-between
-              border border-border rounded-lg p-2
-              bg-[rgb(var(--color-card))] min-h-[36px]
+              border border-border rounded-lg px-3 py-0.5
+              bg-[rgb(var(--color-card))] min-h-control
               ${disabled ? 'cursor-not-allowed' : 'cursor-pointer'}
               text-sm w-full min-w-0 gap-2 overflow-hidden
               ${triggerClassName}
@@ -719,7 +720,7 @@ function TreeSelect<T extends string>({
                 )}
                 {isSearching && displayedOptions.length === 0 ? (
                   <div className="px-3 py-2 text-sm text-gray-500 whitespace-nowrap">
-                    {t('form.noResults', { defaultValue: 'No results' })}
+                    {t('form.noResults', { defaultValue: 'No results found' })}
                   </div>
                 ) : (
                   displayedOptions.flatMap((option: TreeSelectOption<T>) => renderOption(option))
@@ -728,14 +729,14 @@ function TreeSelect<T extends string>({
               {onAddNew && (
                 <>
                   <div className="border-t border-[rgb(var(--color-border-200))]" />
-                  <button
-                    type="button"
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-primary hover:bg-[rgb(var(--color-primary-500)/0.08)] cursor-pointer"
+                  <CreateButton
+                    id="tree-select-add-new-btn"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full justify-start rounded-none text-primary"
                     onClick={handleAddNew}
-                  >
-                    <Plus className="h-4 w-4" />
-                    {addNewLabel}
-                  </button>
+                    label={addNewLabel ?? t('actions.add')}
+                  />
                 </>
               )}
             </RadixSelect.Content>

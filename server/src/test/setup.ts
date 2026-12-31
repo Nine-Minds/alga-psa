@@ -140,7 +140,7 @@ if (typeof document !== 'undefined') {
 //    restored when the file finishes, so a module-scope setter can't leak its
 //    edition into every later file in the shared fork.
 // Guarded vars: EDITION flips Temporal-vs-PgBoss and CE/EE dispatch; the
-// base-URL trio feeds getEmailWebhookBaseUrl and friends (a leaked
+// base URLs feed getEmailWebhookBaseUrl and friends (a leaked
 // localhost NEXTAUTH_URL makes webhook probes silently enter polling mode);
 // the MICROSOFT_*_BASE_URL overrides swap Graph or the OAuth authority for an emulator —
 // no test file sets those, but server/knexfile.cjs opens with
@@ -155,6 +155,7 @@ const GUARDED_ENV_VARS = [
   'EDITION',
   'NEXT_PUBLIC_EDITION',
   'APPLICATION_URL',
+  'PUBLIC_WEBHOOK_BASE_URL',
   'NEXTAUTH_URL',
   'NEXT_PUBLIC_BASE_URL',
   'MICROSOFT_LOGIN_BASE_URL',
@@ -397,6 +398,9 @@ const i18nMocks = vi.hoisted(() => {
       const dateObj = typeof date === 'string' ? new Date(date) : date;
       return new Intl.DateTimeFormat('en', options).format(dateObj);
     },
+    // Calendar days are read in UTC, like formatCalendarDateValue.
+    formatCalendarDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' }).format(new Date(date)),
     formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
       new Intl.NumberFormat('en', options).format(value),
     formatCurrency: (value: number, currency: string, options?: Intl.NumberFormatOptions) =>
@@ -424,7 +428,7 @@ const i18nMocks = vi.hoisted(() => {
   // Delegating to the real formatDateValue also keeps digit width honest
   // (production pads dd/MM; bare Intl does not).
   const buildUseFormatters = async () => {
-    const { formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
+    const { formatCalendarDateValue, formatDateValue } = await import('@alga-psa/ui/lib/i18n/formatDateValue');
     const { useDateFormat } = await import('@alga-psa/ui/lib/dateFormat/useDateFormat');
     // Referential stability still matters (see mockFormatters): key the cache on
     // the resolved format object, which DateFormatProvider already memoises.
@@ -438,6 +442,8 @@ const i18nMocks = vi.hoisted(() => {
           ...mockFormatters,
           formatDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
             formatDateValue(date, 'en', options, dateFormat),
+          formatCalendarDate: (date: Date | string, options?: Intl.DateTimeFormatOptions) =>
+            formatCalendarDateValue(date, 'en', options, dateFormat),
         };
         byFormat.set(dateFormat, formatters);
       }
@@ -604,6 +610,7 @@ vi.mock('@alga-psa/auth', async () => {
     // Tests run outside a request scope, so the real helper would fall back to
     // English anyway; the identity keeps action-error payloads byte-identical.
     localizeActionError: vi.fn(async (result: any) => result),
+    createMessageTranslator: vi.fn(() => async (_messageKey: string, fallback: string) => fallback),
     runWithApiKeyUser,
     getApiKeyUserOverride,
     assertActiveInternalUser: vi.fn(async () => true),

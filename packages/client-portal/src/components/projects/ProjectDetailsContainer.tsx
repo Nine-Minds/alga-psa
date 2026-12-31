@@ -2,8 +2,7 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '@alga-psa/ui/components/Button';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IProject } from '@alga-psa/types';
 import ProjectDetailView from './ProjectDetailView';
@@ -30,12 +29,10 @@ export default function ProjectDetailsContainer({ project }: ProjectDetailsConta
 
   return (
     <div className="w-full">
-      <Button id="back-to-projects-button" variant="soft" onClick={handleBack} className="mb-4">
-        <ArrowLeft className="h-4 w-4 mr-2" />
-        {t('backToProjects', 'Back to Projects')}
-      </Button>
-
-      <ProjectDetailView project={project} />
+      <ProjectDetailView
+        project={project}
+        back={<BackNav id="back-to-projects-button" onBack={handleBack} backTo="projects" />}
+      />
     </div>
   );
 }

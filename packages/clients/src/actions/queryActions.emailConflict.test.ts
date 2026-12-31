@@ -39,12 +39,12 @@ vi.mock('@alga-psa/shared/models/contactEmailOwnership', async (importOriginal) 
   ...((await importOriginal()) as object),
   resolveContactEmailOwnership: (...args: any[]) => resolveOwnershipMock(...args),
 }));
-vi.mock('@alga-psa/shared/models/contactModel', () => ({
-  ContactModel: {
-    getContactByEmail: (...args: any[]) => getContactByEmailMock(...args),
-    createContact: (...args: any[]) => createContactMock(...args),
-  },
+const findOrCreateMock = vi.fn();
+vi.mock('@alga-psa/shared/models/contactCreateCommand', async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  findOrCreateContactAs: (...args: any[]) => findOrCreateMock(...args),
 }));
+vi.mock('@alga-psa/shared/models/contactModel', () => ({ ContactModel: {} }));
 vi.mock('../lib/authHelpers', () => ({
   hasPermissionAsync: (...args: any[]) => hasPermissionMock(...args),
   hasMspPermission: (...args: any[]) => hasPermissionMock(...args),
@@ -59,11 +59,14 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => ({
 }));
 vi.mock('../lib/contactEvents', () => ({ queueContactCreated: vi.fn() }));
 
+import { EmailOwnershipError } from '@alga-psa/shared/models/contactEmailOwnership';
 import { createOrFindContactByEmail } from './queryActions';
+
+const GENERIC = 'EMAIL_EXISTS: This email address is already in use';
 
 const owner = (overrides: Record<string, unknown> = {}) => ({
   kind: 'primary' as const,
-  email: 'owner@example.com',
+  email: 'ben@muscle.ca',
   contactNameId: 'owner-1',
   clientId: 'client-other',
   fullName: 'Benjamin Dixon',
@@ -74,58 +77,67 @@ const owner = (overrides: Record<string, unknown> = {}) => ({
 
 const call = () => (createOrFindContactByEmail as any)({ email: 'Ben@Muscle.ca', clientId: 'client-mine' });
 
+// The create command (main's) decides what a caller who may not see the holder is told; this action only adds the
+// named wording when the holder is one the caller may read. Anything else is rethrown untouched.
 describe('createOrFindContactByEmail: email owned elsewhere', () => {
   beforeEach(() => {
-    for (const mock of [permitsMock, resolveOwnershipMock, getContactByEmailMock, createContactMock, hasPermissionMock]) mock.mockReset();
+    for (const mock of [permitsMock, resolveOwnershipMock, findOrCreateMock, hasPermissionMock]) mock.mockReset();
     currentUser = { user_id: 'user-1', user_type: 'internal' };
     hasPermissionMock.mockResolvedValue(true);
     permitsMock.mockResolvedValue(true);
-    getContactByEmailMock.mockResolvedValue({ contact_name_id: 'owner-1', client_id: 'client-other' });
-    resolveOwnershipMock.mockResolvedValue(owner());
   });
 
-  it('names the contact and client for a caller who can read them (replaces the inline client-name lookup)', async () => {
+  it('names the contact and client for a caller who can read them', async () => {
+    findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner(), GENERIC));
+
     await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address already belongs to Benjamin Dixon at Muscle Corp.');
-    expect(resolveOwnershipMock).toHaveBeenCalledWith('tenant-1', 'ben@muscle.ca', expect.anything());
-    expect(createContactMock).not.toHaveBeenCalled();
   });
 
-  it('redacts to "another client" when the caller cannot read the owning client', async () => {
+  it('describes an additional-email owner as such', async () => {
+    findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner({ kind: 'additional' }), GENERIC));
+
+    await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address is already an additional email address on Benjamin Dixon at Muscle Corp.');
+  });
+
+  it('rethrows the command\'s own generic error, byte for byte, when the caller cannot read the owning client', async () => {
     permitsMock.mockImplementation(async (resource: string) => resource !== 'client');
+    const original = new EmailOwnershipError(owner(), GENERIC);
+    findOrCreateMock.mockRejectedValue(original);
 
     const error = await call().catch((e: Error) => e);
 
-    expect(error.message).toBe('EMAIL_EXISTS: This email address already belongs to a contact at another client.');
+    expect(error).toBe(original);
+    expect(error.message).toBe(GENERIC);
     expect(error.message).not.toMatch(/Benjamin|Muscle/);
   });
 
   it('a client portal user is never told who owns the address', async () => {
     currentUser = { user_id: 'portal-1', user_type: 'client', clientId: 'client-mine' };
+    findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner(), GENERIC));
 
     const error = await call().catch((e: Error) => e);
 
-    expect(error.message).toBe('EMAIL_EXISTS: This email address already belongs to a contact at another client.');
+    expect(error.message).toBe(GENERIC);
     expect(permitsMock).not.toHaveBeenCalled();
   });
 
   it('a contact with no client is not named to a portal user either', async () => {
     currentUser = { user_id: 'portal-1', user_type: 'client', clientId: 'client-mine' };
-    getContactByEmailMock.mockResolvedValue({ contact_name_id: 'owner-1', client_id: null });
-    resolveOwnershipMock.mockResolvedValue(owner({ clientId: null, clientName: null }));
+    findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner({ clientId: null, clientName: null }), GENERIC));
 
-    await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address already belongs to a contact at another client.');
+    await expect(call()).rejects.toThrow(GENERIC);
   });
 
-  it('an additional-email owner is described as such', async () => {
-    resolveOwnershipMock.mockResolvedValue(owner({ kind: 'additional' }));
+  it('an undecidable visibility check never widens the message', async () => {
+    permitsMock.mockRejectedValue(new Error('scope unavailable'));
+    findOrCreateMock.mockRejectedValue(new EmailOwnershipError(owner(), GENERIC));
 
-    await expect(call()).rejects.toThrow('EMAIL_EXISTS: This email address is already an additional email address on Benjamin Dixon at Muscle Corp.');
+    await expect(call()).rejects.toThrow(GENERIC);
   });
 
-  it('an owner at the same client is returned, not an error', async () => {
-    getContactByEmailMock.mockResolvedValue({ contact_name_id: 'owner-1', client_id: 'client-mine', client_name: 'Mine' });
+  it('an owner at the same client is returned by the command, not an error', async () => {
+    findOrCreateMock.mockResolvedValue({ isNew: false, contact: { contact_name_id: 'owner-1', client_id: 'client-mine' } });
 
     await expect(call()).resolves.toMatchObject({ isNew: false, contact: { contact_name_id: 'owner-1' } });
-    expect(resolveOwnershipMock).not.toHaveBeenCalled();
   });
 });

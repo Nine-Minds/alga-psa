@@ -410,7 +410,8 @@ export const StepCardSummary: React.FC<{
     return (
       <div className="flex items-center gap-2">
         <span className="text-xs text-gray-500">
-          iterate as <code className="font-mono bg-gray-100 px-1 rounded">{forStep.itemVar || 'item'}</code>
+          {t('pipeline.summary.iterateAs', { defaultValue: 'iterate as' })}{' '}
+          <code className="font-mono bg-gray-100 px-1 rounded">{forStep.itemVar || 'item'}</code>
         </span>
       </div>
     );
@@ -421,7 +422,10 @@ export const StepCardSummary: React.FC<{
     return (
       <span className="text-xs text-gray-500">
         {tryStep.captureErrorAs && (
-          <>catch as <code className="font-mono bg-gray-100 px-1 rounded">{tryStep.captureErrorAs}</code></>
+          <>
+            {t('pipeline.summary.catchAs', { defaultValue: 'catch as' })}{' '}
+            <code className="font-mono bg-gray-100 px-1 rounded">{tryStep.captureErrorAs}</code>
+          </>
         )}
       </span>
     );
@@ -442,8 +446,8 @@ export const StepCardSummary: React.FC<{
     return (
       <div className="flex items-center gap-2 flex-wrap text-xs text-gray-500">
         {config?.eventName && <span className="font-mono">{config.eventName}</span>}
-        {filterCount > 0 && <Badge variant="outline" className="text-[10px]">filters: {filterCount}</Badge>}
-        {typeof config?.timeoutMs === 'number' && <Badge variant="outline" className="text-[10px]">timeout: {config.timeoutMs}ms</Badge>}
+        {filterCount > 0 && <Badge variant="outline" className="text-[10px]">{t('pipeline.summary.filters', { total: filterCount, defaultValue: 'filters: {{total}}' })}</Badge>}
+        {typeof config?.timeoutMs === 'number' && <Badge variant="outline" className="text-[10px]">{t('pipeline.summary.timeout', { ms: config.timeoutMs, defaultValue: 'timeout: {{ms}}ms' })}</Badge>}
       </div>
     );
   }
@@ -451,10 +455,10 @@ export const StepCardSummary: React.FC<{
   if (step.type === 'time.wait') {
     const config = (step as NodeStep).config as { mode?: string; durationMs?: number } | undefined;
     if (config?.mode === 'duration' && typeof config.durationMs === 'number') {
-      return <span className="text-xs text-gray-500">for {formatTimeWaitDuration(config.durationMs)}</span>;
+      return <span className="text-xs text-gray-500">{t('pipeline.summary.waitFor', { duration: formatTimeWaitDuration(config.durationMs), defaultValue: 'for {{duration}}' })}</span>;
     }
     if (config?.mode === 'until') {
-      return <span className="text-xs text-gray-500">until expression</span>;
+      return <span className="text-xs text-gray-500">{t('pipeline.summary.untilExpression', { defaultValue: 'until expression' })}</span>;
     }
     return null;
   }

@@ -17,6 +17,7 @@ import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type { CalendarProviderConfig, IScheduleEntry } from '@alga-psa/types';
 import { isValidEmail } from '@alga-psa/core';
+import { registerScheduleWeekStartResolver } from '@alga-psa/shared/utils/scheduleWeekStart';
 
 let syncService: CalendarSyncService;
 let providerService: CalendarProviderService;
@@ -289,6 +290,8 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
     return;
   }
 
+  // LEVERAGE: pattern virtual-schedule-entry-id — older occurrence events carry the master UUID with an epoch suffix.
+  const masterEntryId = entryId.split('_', 1)[0];
   try {
     await runWithTenant(tenantId, async () => {
       logger.info('[CalendarSyncSubscriber] Handling SCHEDULE_ENTRY_DELETED event', {
@@ -316,6 +319,11 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
       if (!syncService) {
         syncService = new CalendarSyncService();
       }
+
+      const { knex } = await createTenantKnex();
+      const master = await tenantDb(knex, tenantId).table('schedule_entries')
+        .where('entry_id', masterEntryId)
+        .first('entry_id');
 
       for (const provider of providers) {
         if (provider.tenant !== tenantId) {
@@ -351,23 +359,32 @@ async function handleScheduleEntryDeleted(event: ScheduleEntryDeletedEvent): Pro
         }
 
         try {
-          const result = await syncService.deleteScheduleEntry(entryId, provider.id, 'all');
+          if (!master) {
+            await syncService.removeProviderCopy(masterEntryId, provider.id);
+            logger.info('[CalendarSyncSubscriber] Removed deleted schedule entry from calendar provider', {
+              entryId: masterEntryId,
+              calendarProviderId: provider.id
+            });
+            continue;
+          }
+
+          const result = await syncService.syncScheduleEntryToExternal(masterEntryId, provider.id);
 
           if (result.success) {
-            logger.info('[CalendarSyncSubscriber] Deleted schedule entry from calendar provider', {
-              entryId,
+            logger.info('[CalendarSyncSubscriber] Reconciled schedule series after deletion', {
+              entryId: masterEntryId,
               calendarProviderId: provider.id
             });
           } else {
-            logger.warn('[CalendarSyncSubscriber] Failed to delete schedule entry from calendar provider', {
-              entryId,
+            logger.warn('[CalendarSyncSubscriber] Failed to reconcile schedule series after deletion', {
+              entryId: masterEntryId,
               calendarProviderId: provider.id,
               error: result.error
             });
           }
         } catch (error: any) {
-          logger.error('[CalendarSyncSubscriber] Error deleting schedule entry from calendar provider', {
-            entryId,
+          logger.error('[CalendarSyncSubscriber] Error syncing schedule entry deletion to calendar provider', {
+            entryId: masterEntryId,
             calendarProviderId: provider.id,
             error: error.message || error
           });
@@ -524,6 +541,11 @@ async function handleCalendarConflictDetected(event: CalendarConflictDetectedEve
  * Register calendar sync subscriber
  */
 export async function registerCalendarSyncSubscriber(channel?: string): Promise<void> {
+  // Schedule reads and reminder scans need recovery even if Redis registration fails.
+  registerScheduleWeekStartResolver((db, tenant, entryIds, signal) => {
+    syncService ??= new CalendarSyncService();
+    return syncService.resolveOutlookWeekStarts(db, tenant, entryIds, signal);
+  });
   try {
     logger.info('[CalendarSyncSubscriber] Starting registration');
 
@@ -538,7 +560,6 @@ export async function registerCalendarSyncSubscriber(channel?: string): Promise<
     await eventBus.subscribe('SCHEDULE_ENTRY_DELETED', handleScheduleEntryDeleted, { subscriberId: 'calendar-sync:deleted', ...(channel ? { channel } : {}) });
     // @ts-ignore - Calendar events are extensions to the core EventType
     await eventBus.subscribe('CALENDAR_CONFLICT_DETECTED', handleCalendarConflictDetected, { subscriberId: 'calendar-sync:conflict', ...(channel ? { channel } : {}) });
-
     logger.info('[CalendarSyncSubscriber] Successfully registered all calendar sync event handlers');
   } catch (error: any) {
     logger.error('[CalendarSyncSubscriber] Failed to register calendar sync subscriber', {
@@ -552,6 +573,7 @@ export async function registerCalendarSyncSubscriber(channel?: string): Promise<
  * Unregister calendar sync subscriber
  */
 export async function unregisterCalendarSyncSubscriber(): Promise<void> {
+  registerScheduleWeekStartResolver();
   try {
     logger.info('[CalendarSyncSubscriber] Unregistering calendar sync subscriber');
     

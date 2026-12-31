@@ -17,6 +17,7 @@ import { StandardLabelControl } from './StandardLabelControl';
 import { getStandardDocumentLabel } from '../../../../lib/invoice-template-ast/standardDocumentLabels';
 import { resolveDocumentCanonicalBindings } from '../../fields/documentBindingCatalog';
 import { resolveDesignerDocumentKind } from '../../utils/documentKind';
+import { designerLabelFallback } from '../../fields/fieldTranslationKey';
 
 type Props = {
   node: DesignerNode;
@@ -97,7 +98,7 @@ const setInlineColor = (
 // Rows a totals block can add; value paths are the render model's totals. Labels
 // are the standard document labels of the same name (namespace `documents`), so a
 // new row translates for each recipient like the rows a preset ships with.
-const TOTALS_ROW_PRESET_DEFINITIONS: Array<{
+export const TOTALS_ROW_PRESET_DEFINITIONS: Array<{
   id: string;
   label: TranslatableRef;
   hideWhenZero?: boolean;
@@ -186,7 +187,7 @@ const RowColorControl: React.FC<ColorControlProps> = ({
             <button
               type="button"
               id={`${domBaseId}-color-picker`}
-              className="h-8 w-8 shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
+              className="h-control w-control shrink-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-[rgb(var(--color-card))] p-0.5 transition-colors hover:border-slate-400 dark:hover:border-slate-500"
               title={label}
               aria-label={label}
             >
@@ -317,7 +318,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
           className="inline-flex h-6 items-center rounded-md border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-2 text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           onClick={() => addRow(preset.id)}
         >
-          {t(`invoiceDesigner.totalsRowsEditor.presets.${preset.id}`, { defaultValue: preset.label.defaultValue })}
+          {t(`invoiceDesigner.totalsRowsEditor.presets.${preset.id}`, { defaultValue: designerLabelFallback(preset.label.defaultValue) })}
         </button>
       ))}
     </div>

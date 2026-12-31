@@ -6,7 +6,10 @@ import { DataTable } from './DataTable';
 import { DataTablePreferencesProvider } from './DataTablePreferences';
 
 vi.mock('../lib/i18n/client', () => ({
-  useTranslation: () => ({ t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? '' }),
+  useTranslation: () => ({
+    t: (_key: string, options?: { defaultValue?: string; count?: number }) =>
+      options?.defaultValue?.replace('{{count}}', String(options.count)) ?? '',
+  }),
 }));
   vi.mock('./CustomSelect', () => ({
   default: ({ id, value, options, onValueChange }: { id: string; value: string; options: Array<{ value: string; label: string }>; onValueChange: (value: string) => void }) => (
@@ -25,11 +28,11 @@ describe('DataTable page size preference', () => {
     const view = render(<DataTablePreferencesProvider pageSizes={{ other: 50 }} hasLoaded={false} onPageSizesChange={onSave}>
       <DataTable id="stable" data={rows} columns={columns} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('10 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('10 items/page');
     view.rerender(<DataTablePreferencesProvider pageSizes={{ stable: 25, other: 50 }} hasLoaded onPageSizesChange={onSave}>
       <DataTable id="stable" data={rows} columns={columns} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('25 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('25 items/page');
     fireEvent.click(screen.getByRole('combobox'));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.any(Function)));
     const update = onSave.mock.calls[0][0] as (previous: Record<string, number>) => Record<string, number>;
@@ -43,7 +46,7 @@ describe('DataTable page size preference', () => {
     view.rerender(<DataTablePreferencesProvider pageSizes={{ uncontrolled: 50 }} hasLoaded onPageSizesChange={vi.fn()}>
       <DataTable id="uncontrolled" data={rows} columns={columns} />
     </DataTablePreferencesProvider>);
-    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('50 per page'));
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('50 items/page'));
   });
 
   it('saves a user change for this table while preserving other table keys', () => {
@@ -60,7 +63,7 @@ describe('DataTable page size preference', () => {
     render(<DataTablePreferencesProvider pageSizes={{ stable: 17 }} onPageSizesChange={vi.fn()}>
       <DataTable id="stable" data={rows} columns={columns} pageSize={25} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('25 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('25 items/page');
   });
 
   it('includes a non-standard current page size in the selector options', () => {
@@ -68,14 +71,14 @@ describe('DataTable page size preference', () => {
       <DataTable id="custom-default" data={rows} columns={columns} pageSize={15} />
     </DataTablePreferencesProvider>);
     const selector = screen.getByRole('combobox');
-    expect(selector.textContent).toContain('15 per page');
+    expect(selector.textContent).toContain('15 items/page');
     expect(selector.getAttribute('data-option-values')?.split(',')).toEqual(['10', '15', '25', '50', '100']);
   });
 
   it('works without a provider', () => {
     const onItemsPerPageChange = vi.fn();
     render(<DataTable id="outside-provider" data={rows} columns={columns} onItemsPerPageChange={onItemsPerPageChange} />);
-    expect(screen.getByRole('combobox').textContent).toContain('10 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('10 items/page');
     expect(onItemsPerPageChange).not.toHaveBeenCalled();
   });
 
@@ -85,7 +88,7 @@ describe('DataTable page size preference', () => {
     render(<DataTablePreferencesProvider pageSizes={{ stable: 50 }} onPageSizesChange={onSave}>
       <DataTable data={rows} columns={columns} onItemsPerPageChange={onItemsPerPageChange} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('10 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('10 items/page');
     fireEvent.click(screen.getByRole('combobox'));
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -111,10 +114,10 @@ describe('DataTable page size preference', () => {
     render(<DataTablePreferencesProvider pageSizes={{ legacy: 50 }} onPageSizesChange={onSave}>
       <DataTable id="legacy" persistPageSize={false} data={rows} columns={columns} pageSize={25} onItemsPerPageChange={onItemsPerPageChange} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('25 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('25 items/page');
     expect(onItemsPerPageChange).not.toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox').textContent).toContain('25 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('25 items/page');
   });
 
   it('ignores saved size and hides the selector for manual pagination without a size callback', () => {
@@ -123,6 +126,20 @@ describe('DataTable page size preference', () => {
     </DataTablePreferencesProvider>);
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.getByText('Page 1 of 6')).toBeTruthy();
+  });
+
+  it('shows an incomplete total without presenting it as exact and keeps next-page navigation available', () => {
+    const onPageChange = vi.fn();
+    render(<DataTable id="bounded-manual" data={rows.slice(0, 10)} columns={columns}
+      currentPage={1} pageSize={10} totalItems={100} totalItemsExact={false} onPageChange={onPageChange} />);
+
+    expect(screen.getByText(/Page 1/)).toBeTruthy();
+    expect(screen.getByText(/Total count incomplete/)).toBeTruthy();
+    expect(screen.queryByText('Page 1 of 10')).toBeNull();
+    const next = document.getElementById('bounded-manual-pagination-next-btn') as HTMLButtonElement;
+    expect(next.disabled).toBe(false);
+    fireEvent.click(next);
+    expect(onPageChange).toHaveBeenCalledWith(2);
   });
 
   it('sends a saved size to a controlled table once after preferences load', async () => {
@@ -138,10 +155,10 @@ describe('DataTable page size preference', () => {
     const view = render(<DataTablePreferencesProvider pageSizes={{}} onPageSizesChange={vi.fn()}>
       <DataTable id="prop-sync" data={rows} columns={columns} pageSize={25} />
     </DataTablePreferencesProvider>);
-    expect(screen.getByRole('combobox').textContent).toContain('25 per page');
+    expect(screen.getByRole('combobox').textContent).toContain('25 items/page');
     view.rerender(<DataTablePreferencesProvider pageSizes={{}} onPageSizesChange={vi.fn()}>
       <DataTable id="prop-sync" data={rows} columns={columns} pageSize={50} />
     </DataTablePreferencesProvider>);
-    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('50 per page'));
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('50 items/page'));
   });
 });

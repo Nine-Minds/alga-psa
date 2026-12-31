@@ -1,0 +1,46 @@
+[
+  {
+    "id": "T001",
+    "description": "Unit: verify non-public webhook URL pre-check (non-HTTPS, localhost, RFC1918/loopback/link-local IPs, .local/single-label hostnames vs public HTTPS) and classifySubscriptionError mapping (400 InvalidRequest and DNS/TLS/unreachable messages -> 'validation', 401/403 -> 'authentication', local DB persistence error -> 'other')",
+    "implemented": true,
+    "featureIds": [
+      "F001",
+      "F004"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "DB integration: Microsoft OAuth callback retains persisted tokens and sets delivery_mode='polling' + status='connected' when POST /subscriptions returns Graph 400 InvalidRequest or webhook base URL is non-public, while still rolling back prior state on DB persistence ('other') or 401 ('authentication') errors",
+    "implemented": true,
+    "featureIds": [
+      "F002",
+      "F004"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "DB integration: Microsoft OAuth callback for a shared/delegated mailbox (where /me differs from configured mailbox and connect() confirms folder read access) retains tokens and sets delivery_mode='polling' without calling POST /subscriptions",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "Unit/integration: EmailWebhookMaintenanceService recreateSubscription and probeSubscription (including Test Connection triggers) keep providers connected in polling mode for non-public URLs, Graph 400 InvalidRequest responses, and verified shared/delegated mailboxes",
+    "implemented": true,
+    "featureIds": [
+      "F003",
+      "F004",
+      "F005"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "Component contract: manual setup step in MicrosoftEmailSetupDialog renders both mailbox (/api/auth/microsoft/callback) and setup (/api/auth/microsoft/email-setup/callback) redirect URIs as read-only fields with copy buttons",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  }
+]

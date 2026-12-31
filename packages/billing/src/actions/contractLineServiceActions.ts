@@ -1,5 +1,9 @@
 'use server';
 
+import { catalogCostPolicyForUser } from '@alga-psa/auth/lib/catalogCostPolicy';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IContractLineServiceRateTier, IUserTypeRate, IContractLineServiceConfiguration, IContractLineServiceFixedConfig, IContractLineServiceHourlyConfig, IContractLineServiceUsageConfig, IContractLineServiceBucketConfig } from '@alga-psa/types';
 import { IContractLineService } from '@alga-psa/types';
@@ -8,10 +12,18 @@ import { IService } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { ContractLineServiceConfigurationService } from '../services/contractLineServiceConfigurationService';
 import * as planServiceConfigActions from './contractLineServiceConfigurationActions';
+import { resolveUnitPricingViewDate, resolveUpcomingUnitRate } from '../lib/billing/seatRevisions';
+import { resolveRecurringUnitKind } from '@alga-psa/shared/billingClients/recurringUnitPricing';
+import {
+  loadCatalogUnitRates,
+  type CatalogUnitRate,
+  type CatalogUnitRateMember,
+} from '../lib/billing/pricing/loadCatalogUnitRates';
 import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
   applyContractLineServiceMembershipChangesInTransaction,
+  assertLiveContractLineIsAuthorable,
   addServiceToContractLineInTransaction,
   removeServiceFromContractLineInTransaction,
   tenantScopedTable,
@@ -27,10 +39,12 @@ import {
   isActionPermissionError,
   permissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  contractLineServiceActionErrorFrom,
+  type ContractLineServiceActionError,
+} from './contractLineServiceActionErrors';
 
-type TenantScopedKnex = Knex | Knex.Transaction;
-export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
+export type { ContractLineServiceActionError };
 
 export interface ContractLineServiceMembershipAddition {
   serviceId: string;
@@ -63,6 +77,16 @@ type ContractLineServiceWithConfiguration = {
    * that resolves a member's effective rate needs it too.
    */
   service_line_custom_rate?: number | null;
+  /**
+   * A saved unit rate that is not yet in effect, for display beside the current
+   * one. Kept outside `typeConfig`, which seeds the editor's saved values.
+   */
+  upcoming_unit_rate?: { rateCents: number; effectiveDate: string };
+  /**
+   * Display-only catalog price for a seat-priced service that follows the
+   * catalog, set only when the caller passes `effectiveDate`. Not a stored rate.
+   */
+  catalog_unit_rate?: CatalogUnitRate;
 };
 
 type TemplateLineServiceWithConfiguration = {
@@ -74,55 +98,6 @@ type TemplateLineServiceWithConfiguration = {
 
 function isReturnedActionError(value: unknown): value is ContractLineServiceActionError {
   return isActionMessageError(value) || isActionPermissionError(value);
-}
-
-function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
-  if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
-  }
-
-  if (error instanceof Error) {
-    if (
-      error.message === 'System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.' ||
-      error.message === 'Products can only be added to fixed-fee contract lines.' ||
-      error.message === TEMPLATE_RATE_TIERS_UNSUPPORTED ||
-      error.message.includes('cannot be attached to contract lines') ||
-      error.message.includes('does not have') ||
-      error.message.includes('requires an hourly rate') ||
-      error.message.includes('must be a numeric value') ||
-      error.message.includes('Configuration type')
-    ) {
-      return actionError(error.message);
-    }
-    if (error.message.includes('not found')) {
-      return actionError('The selected contract line service is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.service.unavailable');
-    }
-  }
-
-  const dbError = error as { code?: string; column?: string };
-  if (dbError?.code === '22P02') {
-    return actionError('One of the selected service values is invalid. Please refresh and try again.', 'msp/service-catalog:errors.service.invalidValue');
-  }
-  if (dbError?.code === '23502') {
-    return dbError.column
-      ? actionError(
-          `Missing required service field: ${dbError.column}.`,
-          'msp/service-catalog:errors.service.missingFieldNamed',
-          { field: dbError.column },
-        )
-      : actionError('Missing required service field.', 'msp/service-catalog:errors.service.missingField');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('The selected contract line or service no longer exists. Please refresh and try again.', 'msp/contract-lines:errors.service.referenceMissing');
-  }
-  if (dbError?.code === '23505') {
-    return actionError('This service is already associated with the selected contract line.', 'msp/contract-lines:errors.service.duplicate');
-  }
-  if (dbError?.code === '23514') {
-    return actionError('One of the service values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.service.notAllowed');
-  }
-
-  return null;
 }
 
 function mapTemplateServiceRow(row: any): IContractLineService {
@@ -151,7 +126,7 @@ export const getContractLineServices = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const services = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -194,7 +169,7 @@ export const getContractLineServicesWithNames = withAuth(async (
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const facade = tenantDb(trx, tenant);
       const query = facade.table('contract_line_services as cls');
       facade.tenantJoin(query, 'service_catalog as sc', 'cls.service_id', 'sc.service_id', { type: 'left' });
@@ -237,7 +212,7 @@ export const getContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const service = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -270,6 +245,41 @@ export const getContractLineService = withAuth(async (
 });
 
 /**
+ * Currencies in which a template service has saved prices: the rows a
+ * pricing-basis change deletes (same filter as deleteTemplateServicePrices).
+ */
+export const getTemplateServicePriceCurrencies = withAuth(async (
+  user,
+  { tenant },
+  contractLineId: string,
+  serviceId: string
+): Promise<string[] | ContractLineServiceActionError> => {
+  try {
+    if (!await hasPermission(user, 'billing', 'read')) {
+      return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+    }
+    const { knex: db } = await createTenantKnex();
+    if (!tenant) {
+      throw new Error('tenant context not found');
+    }
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      const rows = await tenantScopedTable(trx, tenant, 'contract_template_prices')
+        .where({ template_line_id: contractLineId, service_id: serviceId })
+        .distinct('currency_code')
+        .orderBy('currency_code');
+      return rows.map((row: { currency_code: string }) => row.currency_code);
+    });
+  } catch (error) {
+    console.error(`Error fetching template price currencies for service ${serviceId} on line ${contractLineId}:`, error);
+    const expected = contractLineServiceActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});
+
+/**
  * Add a service to a plan with configuration
  */
 export const addServiceToContractLine = withAuth(async (
@@ -291,8 +301,8 @@ export const addServiceToContractLine = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return await withTransaction(db, (trx: Knex.Transaction) =>
-      addServiceToContractLineInTransaction(
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      return addServiceToContractLineInTransaction(
         trx,
         tenant,
         user,
@@ -303,8 +313,8 @@ export const addServiceToContractLine = withAuth(async (
         configType,
         typeConfig,
         rateTiers,
-      )
-    );
+      );
+    });
   } catch (error) {
     console.error(`Error adding service ${serviceId} to contract line ${contractLineId}:`, error);
     const expected = contractLineServiceActionErrorFrom(error);
@@ -338,11 +348,13 @@ export const updateContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
         if (rateTiers && rateTiers.length > 0) {
-          // Returned (not thrown): this promise is returned un-awaited, so a throw would bypass the catch.
+          // Return the expected authoring refusal without attempting a template update.
           return actionError(TEMPLATE_RATE_TIERS_UNSUPPORTED);
         }
         const templateService = new ContractLineServiceConfigurationService(trx, tenant);
@@ -382,29 +394,29 @@ export const updateContractLineService = withAuth(async (
         baseUpdates.custom_rate = updates.customRate;
       }
 
+      const upsertHourly = config.configuration_type === 'Hourly' &&
+        updates.typeConfig &&
+        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined';
+      if (upsertHourly) {
+        if (!await hasPermission(user, 'billing', 'create', trx)) {
+          return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
+        }
+        await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
+      }
+
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
       await txService.updateConfiguration(config.config_id,
         Object.keys(baseUpdates).length > 0 ? baseUpdates : undefined, updates.typeConfig, rateTiers);
 
-      if (
-        config.configuration_type === 'Hourly' &&
-        updates.typeConfig &&
-        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined'
-      ) {
+      if (upsertHourly) {
+        // A second action would wait on this transaction's billing and hourly row locks.
         const hourlyPayload: Partial<IContractLineServiceHourlyConfig> = {
           hourly_rate: (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate,
           minimum_billable_time: (updates.typeConfig as IContractLineServiceHourlyConfig).minimum_billable_time,
           round_up_to_nearest: (updates.typeConfig as IContractLineServiceHourlyConfig).round_up_to_nearest,
         };
 
-        const hourlyResult = await planServiceConfigActions.upsertPlanServiceHourlyConfiguration(
-          contractLineId,
-          serviceId,
-          hourlyPayload
-        );
-        if (isReturnedActionError(hourlyResult)) {
-          return hourlyResult;
-        }
+        await txService.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyPayload, user);
       }
 
       return true;
@@ -505,18 +517,22 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 export const getContractLineServicesWithConfigurations = withAuth(async (
   user,
   { tenant },
-  contractLineId: string
+  contractLineId: string,
+  mode: 'auto' | 'live' = 'auto',
+  /** Read effective-dated pricing as of this calendar date; defaults to today (UTC). */
+  effectiveDate?: string,
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
-    const templateLine = await findTemplateLine(trx, tenant, contractLineId);
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+    const templateLine = mode === 'auto' && await findTemplateLine(trx, tenant, contractLineId);
     if (templateLine) {
       const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
         .where({
@@ -564,7 +580,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
         }
 
         results.push({
-          service,
+          service: costPolicy.project(service),
           configuration: {
             ...config,
             contract_line_id: config.template_line_id,
@@ -575,6 +591,11 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
       return results;
     }
+
+  await assertContractLineClientScope(trx, tenant, user, contractLineId);
+  const pricingDate = effectiveDate
+    ? await resolveUnitPricingViewDate({ trx, tenant, contractLineId, asOf: effectiveDate })
+    : undefined;
 
   // Get all configurations for the plan
   const configurations = await planServiceConfigActions.getConfigurationsForPlan(contractLineId);
@@ -593,6 +614,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
 
   // Build result with merged bucket configs
   const result: ContractLineServiceWithConfiguration[] = [];
+  const catalogPricedMembers: CatalogUnitRateMember[] = [];
 
   const serviceLineCustomRates = new Map<string, number | null>();
   const membershipRows = await tenantScopedTable(trx, tenant, 'contract_line_services')
@@ -630,7 +652,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       continue;
     }
 
-    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id);
+    const configDetails = await planServiceConfigActions.getConfigurationWithDetails(configToUse.config_id, pricingDate);
     if (isReturnedActionError(configDetails)) {
       return configDetails;
     }
@@ -646,22 +668,67 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     // Fetch bucket config details if it exists
     let bucketConfigDetails: IContractLineServiceBucketConfig | null = null;
     if (bucketConfigRecord) {
-      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id);
+      const bucketDetails = await planServiceConfigActions.getConfigurationWithDetails(bucketConfigRecord.config_id, pricingDate);
       if (isReturnedActionError(bucketDetails)) {
         return bucketDetails;
       }
       bucketConfigDetails = bucketDetails.typeConfig as IContractLineServiceBucketConfig;
     }
 
+    const unitKind = pricingDate
+      ? resolveRecurringUnitKind({
+          configurationType: configToUse.configuration_type,
+          pricingBasis: (configDetails.typeConfig as IContractLineServiceFixedConfig | null)?.pricing_basis,
+          itemKind: service.item_kind,
+        })
+      : null;
+    const upcomingUnitRate = pricingDate && unitKind
+      ? await resolveUpcomingUnitRate({
+          trx,
+          tenant,
+          contractLineId,
+          serviceId,
+          configId: configToUse.config_id,
+          kind: unitKind,
+          viewDate: pricingDate,
+        })
+      : null;
+
+    const fixedConfig = configDetails.typeConfig as IContractLineServiceFixedConfig | null;
+    if (
+      pricingDate
+      && configToUse.configuration_type === 'Fixed'
+      && service.item_kind !== 'product'
+      && fixedConfig?.pricing_basis === 'unit'
+      && fixedConfig.price_policy === 'catalog'
+    ) {
+      catalogPricedMembers.push({
+        service_id: serviceId,
+        config_id: configToUse.config_id,
+        default_rate: service.default_rate,
+      });
+    }
+
     result.push({
-      service,
+      service: costPolicy.project(service),
       configuration: {...configToUse, ...configDetails.baseConfig},
       typeConfig: configDetails.typeConfig,
       rateTiers: configDetails.rateTiers,
       userTypeRates: userTypeRates,
       bucketConfig: bucketConfigDetails, // Add the merged bucket config
       service_line_custom_rate: serviceLineCustomRates.get(serviceId) ?? null,
+      ...(upcomingUnitRate ? { upcoming_unit_rate: upcomingUnitRate } : {}),
       });
+    }
+
+    if (pricingDate) {
+      const catalogUnitRates = await loadCatalogUnitRates({
+        trx, tenant, contractLineId, asOf: pricingDate, members: catalogPricedMembers,
+      });
+      for (const member of result) {
+        const catalogUnitRate = catalogUnitRates.get(member.configuration.config_id);
+        if (catalogUnitRate) member.catalog_unit_rate = catalogUnitRate;
+      }
     }
 
     return result;
@@ -685,8 +752,9 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
     if (!await hasPermission(user, 'billing', 'read')) {
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
+    const costPolicy = await catalogCostPolicyForUser(user);
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
     const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
       .where({
         template_line_id: templateLineId,
@@ -782,7 +850,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
       };
 
       results.push({
-        service,
+        service: costPolicy.project(service),
         configuration,
         typeConfig,
         bucketConfig: bucketConfigDetails, // Add the merged bucket config

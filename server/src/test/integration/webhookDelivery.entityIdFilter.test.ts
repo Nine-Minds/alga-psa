@@ -43,7 +43,6 @@ vi.mock('@/lib/eventBus/subscribers/webhook/webhookTicketPayload', () => ({
     ticket_id: event.payload.ticketId,
     tags: [],
   })),
-  clearTicketWebhookPayloadCache: vi.fn(),
   fetchTicketCommentsForWebhook: vi.fn(async () => []),
 }));
 

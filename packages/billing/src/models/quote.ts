@@ -1,4 +1,6 @@
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '@alga-psa/shared/lib/quotes/quoteLifecycleEvents';
+import { isQuoteClientChange, releaseOldClientTaxAreas, reportTaxAreaChanges } from '@alga-psa/shared/lib/quotes/quoteClientChangeTax';
+import { quoteLineImageOf, resolveQuoteLineImage } from '@alga-psa/shared/lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { REVISABLE_QUOTE_STATUSES, type IQuote, type IQuoteItem, type IQuoteListItem, type IQuoteWithClient, type PaginatedResult, type QuoteStatus } from '@alga-psa/types';
 import { tenantDb, withTransaction } from '@alga-psa/db';
@@ -10,6 +12,7 @@ import { canTransitionQuoteStatus } from '../schemas/quoteSchemas';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { prepareQuoteTermsForDb } from '../lib/quoteTermsContent';
 import { revoke as revokeQuoteAccessLinks } from '../services/quoteAccessLinks';
+import { releaseQuoteImageFiles } from '../services/quoteImageFiles';
 
 function formatDisplayQuoteNumber(quote: Pick<IQuote, 'quote_number' | 'quote_id' | 'version'>): string {
   const baseNumber = quote.quote_number ?? `Draft ${quote.quote_id}`;
@@ -306,6 +309,11 @@ const Quote = {
       const existingQuote = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).forUpdate().first();
       if (!existingQuote) throw new Error(`Quote ${quoteId} not found in tenant ${tenant}`);
       if (updateData.status) assertQuoteLifecycleTransition(existingQuote as IQuote, updateData.status, options);
+      const clientChanged = !existingQuote.is_template && isQuoteClientChange(existingQuote.client_id, updateData.client_id);
+      // Refused before any write: a quote past draft keeps the client its figures were worked out for.
+      if (clientChanged && existingQuote.status !== 'draft') {
+        throw new Error('Quote content can only be edited in draft status');
+      }
       const [updatedQuote] = await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId })
         .update({ ...prepareQuoteTermsForDb(updateData as Record<string, unknown>), updated_at: trx.fn.now() }).returning('*');
       const changed = updateData.status && updateData.status !== existingQuote.status;
@@ -320,13 +328,40 @@ const Quote = {
         performed_by: updateData.updated_by ?? null,
         metadata: changed ? { previous_status: existingQuote.status, next_status: updateData.status } : {},
       });
+      const release = clientChanged
+        ? await releaseOldClientTaxAreas(trx, tenant, {
+          quoteId, oldClientId: existingQuote.client_id, newClientId: updatedQuote.client_id,
+        })
+        : null;
       if (!updatedQuote.is_template) await recalculateQuoteFinancials(trx, tenant, quoteId);
+      let taxAreaChanges: IQuote['tax_area_changes'];
+      if (release) {
+        const resolved = await quoteTable<IQuoteItem>(trx, tenant, 'quote_items')
+          .where({ quote_id: quoteId })
+          .select('quote_item_id', 'tax_region');
+        const regionById = new Map(resolved.map((item) => [item.quote_item_id, item.tax_region]));
+        taxAreaChanges = reportTaxAreaChanges(release.plan, (id) => regionById.get(id));
+        if (taxAreaChanges.changed.length || taxAreaChanges.kept.length || release.clearedLocations.length) {
+          await QuoteActivity.create(trx, tenant, {
+            quote_id: quoteId,
+            activity_type: 'updated',
+            description: 'Tax areas matched to the new client',
+            performed_by: updateData.updated_by ?? null,
+            metadata: {
+              old_client_id: existingQuote.client_id ?? null,
+              new_client_id: updatedQuote.client_id ?? null,
+              tax_area_changes: taxAreaChanges,
+              cleared_locations: release.clearedLocations,
+            },
+          });
+        }
+      }
       const finalQuote = (await quoteTable<IQuote>(trx, tenant, 'quotes').where({ quote_id: quoteId }).first() ?? updatedQuote) as IQuote;
       await recordQuoteLifecycleTransition(trx, tenant, existingQuote as IQuote, finalQuote, activity, options);
       if (changed && (finalQuote.status === 'cancelled' || finalQuote.status === 'expired')) {
         await revokeQuoteAccessLinks(trx, tenant, { quoteId }, 'cancelled');
       }
-      return finalQuote;
+      return taxAreaChanges ? { ...finalQuote, tax_area_changes: taxAreaChanges } : finalQuote;
     });
   },
 
@@ -384,8 +419,13 @@ const Quote = {
       throw new Error('Tenant context is required for deleting quote');
     }
 
-    return deleteEntityWithValidation('quote', quoteId, knexOrTrx, tenant, async (trx, tenantId) => {
+    let imageFileIds: string[] = [];
+    const result = await deleteEntityWithValidation('quote', quoteId, knexOrTrx, tenant, async (trx, tenantId) => {
       const db = tenantDb(trx, tenantId);
+      imageFileIds = await db.table('quote_items')
+        .where({ quote_id: quoteId })
+        .whereNotNull('image_file_id')
+        .pluck('image_file_id');
       // FK CASCADE doesn't reach quote_activities while it's a Citus-local table; delete explicitly.
       await db.table('quote_activities')
         .where({ quote_id: quoteId })
@@ -398,6 +438,8 @@ const Quote = {
         .where({ quote_id: quoteId })
         .del();
     });
+    if (result.deleted) await releaseQuoteImageFiles(knexOrTrx, tenant, imageFileIds);
+    return result;
   },
 
   async createRevision(
@@ -475,6 +517,7 @@ const Quote = {
           .insert({
             tenant,
             ...itemData,
+            ...(item.image_document_id || item.image_file_id ? await resolveQuoteLineImage(trx, tenant, { copyOf: quoteLineImageOf(item) }) : {}),
             quote_id: revisedQuote.quote_id,
             applies_to_item_id: appliesToItemId,
           })

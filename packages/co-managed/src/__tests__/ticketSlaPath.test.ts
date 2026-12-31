@@ -15,7 +15,7 @@ vi.mock('@alga-psa/db', async () => {
   const fake = await import('./fakeCoManagedDb');
   return { tenantDb: (db: any, tenant: string) => fake.fakeTenantDb(db, tenant), withTransaction: async (db: any, work: any) => db.transaction(work),
     // The seat SLA registration (loaded with ticketSlaRegistration) registers into these; this path uses none of them.
-    registerSeatResponsibilityObserver: () => undefined, registerAfterCommit: () => undefined, runWithTenant: (_t: string, fn: any) => fn() };
+    registerManagedRoleIdentity: () => undefined, registerManagedRoleRefusal: () => undefined, runAsRoleOwner: (_o: string, fn: any) => fn(), registerSeatResponsibilityObserver: () => undefined, registerAfterCommit: () => undefined, runWithTenant: (_t: string, fn: any) => fn() };
 });
 vi.mock('@alga-psa/core/capability', () => ({ serves: async () => ({ served: true }) }));
 vi.mock('@alga-psa/licensing/lifecycle', () => ({
@@ -152,7 +152,7 @@ describe('organization SLA clock follows responsibility through the real handoff
     expect(events().map(e => e.event_type)).toEqual(['started', 'paused', 'resumed']);
   });
 
-  it('starts nothing when no handler is registered (flag off / no entitlement)', async () => {
+  it('starts nothing when no handler is registered (no participation)', async () => {
     resetTicketLifecycleHandlers();
     await escalateCoManagedTicket(db, customer, resource, req(0, id(0x201)));
     expect(obligations()).toHaveLength(0);

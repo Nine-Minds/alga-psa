@@ -20,7 +20,7 @@ export default function TicketSurveySummaryCard({ id = 'ticket-survey-summary', 
       id={id}
       collapsible
       defaultExpanded={hasContent}
-      title={t('ticketSummary.title', { defaultValue: 'Customer Feedback' })}
+      title={t('ticketSummary.title', { defaultValue: 'Customer feedback' })}
       headerIcon={<Star className="w-5 h-5" />}
       count={summary?.totalResponses}
     >
@@ -34,7 +34,7 @@ export default function TicketSurveySummaryCard({ id = 'ticket-survey-summary', 
         <div className="space-y-4">
           <div>
             <div className="text-xs uppercase tracking-wide text-gray-500">
-              {t('ticketSummary.labels.latestRating', { defaultValue: 'Latest Rating' })}
+              {t('ticketSummary.labels.latestRating', { defaultValue: 'Latest rating' })}
             </div>
             <div className="mt-1 flex items-center gap-2">
               <span className="text-2xl font-semibold text-primary-700">

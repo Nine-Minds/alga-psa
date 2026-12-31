@@ -1,11 +1,11 @@
 'use client';
 
 import { toast } from 'react-hot-toast';
-import { CommentAudienceSelect, audienceIsInternal, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
-import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, nativeComposerAudiences, useComposerAudiences, useDefaultComposerAudience, usePreferredComposerAudience, type ComposerAudience } from '../CommentAudienceControl';
+import React, { use, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PartialBlock } from '@blocknote/core';
-import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus, PencilLine, Timer } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -30,9 +30,14 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { useDialogSubmitShortcut, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions';
-import type { IAggregatedReaction, IComment } from '@alga-psa/types';
+import type { IAggregatedReaction, IComment, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import { useCannedResponseSnippets } from '../../cannedResponses/useCannedResponseSnippets';
 import CommentItem from '../CommentItem';
+import { CommentTimeLogControl, useCommentTimeLog } from '../CommentTimeLogControl';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
+import { usePreparedDraftPrefill, type PreparedDraftPrefill } from '../conversation/usePreparedDraftPrefill';
+import { TicketConversationViewContext } from '../TicketConversationViewContext';
+import { useFocusComment, type FocusCommentRequest } from '../useFocusComment';
 import { DEFAULT_BLOCK } from '../TicketConversation';
 import {
   CommentEmailRecipientsControl,
@@ -50,6 +55,7 @@ import {
 } from '../../../actions/comment-actions/commentReactionActions';
 import { resolveCommentAuthor, type CommentUserAuthor, type CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import { ticketActivityAttribution } from '../../../lib/ticketActivityAttribution';
+import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabel';
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
 import { BentoTile, BentoTileEmpty, BentoTileEmptyScope } from '@alga-psa/ui/components/bento/BentoTile';
@@ -74,6 +80,15 @@ import {
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
+import { describeSlaTimelineEvent, isSlaCorrection } from '../../../lib/slaTimelineEvents';
+import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
+
+export type AggregatedChildClientComment = IComment & {
+  child_ticket_id?: string;
+  child_ticket_number?: string;
+  child_ticket_title?: string;
+  child_client_name?: string;
+};
 
 interface TimelineNode {
   key: string;
@@ -81,13 +96,17 @@ interface TimelineNode {
   occurredAt: string;
   sortId: string;
   comment?: IComment;
+  externalComment?: AggregatedChildClientComment;
   entry?: TicketTimelineEntry;
+  openerOnly?: boolean;
 }
 
 interface BentoTimelineTileProps {
   id: string;
   ticketId: string;
   conversations: IComment[];
+  /** Read-only client replies aggregated from bundled child tickets (master view only). */
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   contactFirstName?: string | null;
@@ -97,19 +116,28 @@ interface BentoTimelineTileProps {
   initialOrder?: 'asc' | 'desc';
   // Composer plumbing — same pipeline TicketConversation uses.
   editorKey: number;
+  prefill?: PreparedDraftPrefill;
   defaultReplyInternal?: boolean;
   isSubmitting?: boolean;
   onNewCommentContentChange: (content: PartialBlock[]) => void;
   onAddNewComment: (
     isInternal: boolean,
     isResolution: boolean,
-    closeStatusId?: string | null,
+    statusAfterPostingId?: string | null,
     options?: TicketNotificationSuppressionValue,
     schedule?: { publishAt: string; timeZone: string } | null,
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
+    timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
-  closedStatusOptions?: { value: string; label: string }[];
+  /**
+   * Every status of the ticket's board (open and closed), minus the current
+   * one. Backs the composer's "status after posting" picker; a closed pick
+   * takes the resolution-close path, exactly as the conversation view's
+   * picker does.
+   */
+  statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
   /** Threaded reply pipeline (same handler the conversation view gets). */
   onAddReplyComment?: (
     content: PartialBlock[],
@@ -147,6 +175,13 @@ interface BentoTimelineTileProps {
   allowEmailRecipients?: boolean;
   /** The ticket's client, used to rank its contacts first in suggestions. */
   clientId?: string | null;
+  /** The viewer may log time with a comment (`time_entry:create` on a screen that shows time). */
+  canLogTimeWithComment?: boolean;
+  /** Minutes this ticket has been on screen, suggested when the author logs time. */
+  getSuggestedMinutes?: () => number;
+  /** Opens a time entry logged with one of the viewer's own comments. */
+  onOpenTimeEntry?: (entryId: string) => void;
+  focusComment?: FocusCommentRequest | null;
   className?: string;
 }
 
@@ -192,6 +227,7 @@ const TIMELINE_FIELD_LABELS: Record<string, string> = {
   client: 'client',
   contact_name: 'contact',
   contact: 'contact',
+  contact_group: 'contact group',
   due_date: 'due date',
   response_state: 'response state',
   closed_at: 'closed date',
@@ -250,6 +286,10 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
   const activity = entry.activity;
   if (!activity) return t('bento.timeline.ticketUpdated', 'Ticket updated');
   const actor = ticketActivityAttribution(activity) || t('bento.timeline.systemActor', 'System');
+
+  if (activity.event_type === 'TICKET_CONTACT_GROUP_NOTIFIED') {
+    return contactGroupNotifiedLabel(activity, (key, { defaultValue, ...options }) => t(key, defaultValue, options));
+  }
 
   // Bundle propagation carries its own outcome in `details`; a bare event label
   // ("bundle status propagated") cannot say whether children were touched.
@@ -339,6 +379,11 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
     : t('bento.timeline.actorEvent', '{{actor}} · {{eventName}}', { actor, eventName });
 }
 
+/** Timeline spine pins. Defined once so the palette-class ceiling does not grow when lanes reuse a colour. */
+const PIN_RESOLVED = 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400';
+const PIN_INTERNAL = 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400';
+const PIN_BREACH = 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400';
+
 /** Lane border-color classes for a comment (client / internal / resolution). */
 function commentAccentClasses(comment: IComment | undefined): string {
   if (!comment) return '';
@@ -355,18 +400,22 @@ function commentAccentClasses(comment: IComment | undefined): string {
 function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; accent: string } {
   const iconCls = 'h-3 w-3';
   if (node.lane === 'reply') {
-    const comment = node.comment;
+    const comment =
+      node.comment ??
+      (node.externalComment
+        ? { ...node.externalComment, is_internal: false, is_resolution: false }
+        : undefined);
     const accent = commentAccentClasses(comment);
     if (comment?.is_resolution) {
       return {
-        pin: 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400',
+        pin: PIN_RESOLVED,
         icon: <CheckCircle className={iconCls} />,
         accent,
       };
     }
     if (comment?.is_internal) {
       return {
-        pin: 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400',
+        pin: PIN_INTERNAL,
         icon: <Lock className={iconCls} />,
         accent,
       };
@@ -386,8 +435,28 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
   }
   if (node.lane === 'alert') {
     return {
-      pin: 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400',
+      pin: PIN_BREACH,
       icon: <AlertTriangle className={iconCls} />,
+      accent: '',
+    };
+  }
+  const slaEvent = node.entry?.slaEvent;
+  if (slaEvent) {
+    // A correction is a person's decision and reads as one; alerts and recorded outcomes keep the
+    // SLA engine's tone, a breach in the same red as the alert the technician received.
+    if (isSlaCorrection(slaEvent)) {
+      return {
+        pin: PIN_INTERNAL,
+        icon: <PencilLine className={iconCls} />,
+        accent: '',
+      };
+    }
+    const breached = slaEvent.alert?.type === 'breach' || slaEvent.outcome?.met === false;
+    return {
+      pin: breached
+        ? PIN_BREACH
+        : 'bg-[rgb(var(--color-border-100))] ring-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-500))]',
+      icon: <Timer className={iconCls} />,
       accent: '',
     };
   }
@@ -402,6 +471,7 @@ export function BentoTimelineTile({
   id,
   ticketId,
   conversations,
+  externalComments = [],
   userMap,
   contactMap,
   contactFirstName,
@@ -409,11 +479,12 @@ export function BentoTimelineTile({
   refreshKey = 0,
   initialOrder = 'asc',
   editorKey,
+  prefill,
   defaultReplyInternal = false,
   isSubmitting,
   onNewCommentContentChange,
   onAddNewComment,
-  closedStatusOptions = [],
+  statusAfterPostingOptions = [],
   onAddReplyComment,
   initialEntries,
   initialReactions,
@@ -433,6 +504,10 @@ export function BentoTimelineTile({
   resolveTicketAttachmentViewUrl,
   allowEmailRecipients = false,
   clientId,
+  canLogTimeWithComment = false,
+  getSuggestedMinutes,
+  onOpenTimeEntry,
+  focusComment,
   className,
 }: BentoTimelineTileProps) {
   const { t } = useTranslation('features/tickets');
@@ -466,6 +541,8 @@ export function BentoTimelineTile({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const skipFirstEntriesFetch = useRef(Boolean(initialEntries));
   const skipFirstReactionsFetch = useRef(Boolean(initialReactions));
+  const { hidden: streamHidden, focus: linkedComment, prefill: navigatorPrefill, shareDialogOpen } = useContext(TicketConversationViewContext);
+  const focusedComment = streamHidden ? null : linkedComment ?? focusComment;
   const [filter, setFilter] = useState<LaneFilter>('everything');
   const [order, setOrder] = useState<'asc' | 'desc'>(initialOrder);
   // One-off Cc/Bcc for the comment being composed; separate drafts for the
@@ -476,24 +553,60 @@ export function BentoTimelineTile({
   // Visibility and resolution are independent, same as the legacy composer: an
   // internal note can also be the resolution.
   const [composerVisibility, setComposerVisibility] = useState<'client' | 'internal'>(defaultReplyInternal ? 'internal' : 'client');
-  // Shared tickets and co_managed workspaces replace the Client/Internal lane switch with a required
-  // audience choice (no default unless the data source names one; send stays blocked until the author picks one). The data source's
-  // conversation config decides, never a tenant-wide capability.
+  // Shared tickets, co_managed workspaces and seat tickets replace the Client/Internal lane switch with an
+  // audience choice. The data source's conversation config decides, never a tenant-wide capability.
   const configuredAudiences = useComposerAudiences();
-  // The data source may name the audience a fresh composer starts on (the seat shape does).
+  // The audience a fresh composer starts on: the data source's default, else the narrowest it offers.
   const defaultAudience = useDefaultComposerAudience();
+  const preferredAudience = usePreferredComposerAudience();
   const [composerAudience, setComposerAudience] = useState<ComposerAudience | null>(defaultAudience);
   const [isResolutionToggle, setIsResolutionToggle] = useState(false);
-  // A resolution closes the ticket through the native path, so it never offers `shared_it`.
-  const offeredAudiences = configuredAudiences == null ? [] : isResolutionToggle ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
-  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience) ? composerAudience : null;
+  // "Status after posting": any status of the board, open or closed. A closed
+  // pick takes over the resolution-close path (auto-enables the resolution
+  // toggle); an open pick rides along with the comment on its own.
+  const [statusAfterPostingId, setStatusAfterPostingId] = useState<string>(NO_STATUS_CHANGE);
+  // A pick can outlive the options it was made from: the ticket's board can move
+  // mid-draft (from this screen or a remote update), and a live-edit conflict or
+  // a bundle lock empties the list outright. Every reader below goes through the
+  // current options, so a status the screen no longer offers counts as "no
+  // status change" instead of being sent — the server would refuse it inside the
+  // comment's own transaction and take the comment down with it.
+  const selectedStatusAfterPostingOption = useMemo(
+    () => statusAfterPostingOptions.find((option) => option.value === statusAfterPostingId),
+    [statusAfterPostingOptions, statusAfterPostingId]
+  );
+  const statusAfterPostingSelection = selectedStatusAfterPostingOption ? statusAfterPostingId : NO_STATUS_CHANGE;
+  const showTimeLog = canLogTimeWithComment && !readOnly && dataSource.capabilities.commentTimeEntry;
+  const timeLog = useCommentTimeLog(showTimeLog);
+  const resetTimeLog = timeLog.reset;
+  // A resolution closes the ticket through the native path, so it never offers
+  // `shared_it` — and neither does a comment that carries a status change or time: a
+  // `shared_it` message is written to the shared thread rather than this
+  // ticket's own comment seam, which is the only path the status write travels.
+  const composerNeedsNativeAudience = isResolutionToggle || statusAfterPostingSelection !== NO_STATUS_CHANGE || timeLog.isActive;
+  const offeredAudiences = configuredAudiences == null ? [] : composerNeedsNativeAudience ? nativeComposerAudiences(configuredAudiences) : configuredAudiences;
+  // The author's choice while it is offered; otherwise (none yet, audiences still loading, or a resolution that
+  // narrowed the list) the default among what is offered. The author's choice is kept for when it is offered again.
+  const chosenAudience = composerAudience != null && offeredAudiences.includes(composerAudience)
+    ? composerAudience : defaultAudienceAmong(offeredAudiences, preferredAudience);
+  // Fail closed: only when nothing at all is offered.
   const audienceMissing = configuredAudiences != null && chosenAudience == null;
+  // The lane follows the audience actually shown, including a fallen-back default.
+  useEffect(() => {
+    if (configuredAudiences != null && chosenAudience != null) setComposerVisibility(audienceIsInternal(chosenAudience) ? 'internal' : 'client');
+  }, [configuredAudiences, chosenAudience]);
   const handleAudienceChange = useCallback((next: ComposerAudience) => {
     setComposerAudience(next);
     setComposerVisibility(audienceIsInternal(next) ? 'internal' : 'client');
   }, []);
   const [isScheduleToggle, setIsScheduleToggle] = useState(false);
   const [scheduledPublishAt, setScheduledPublishAt] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (composerVisibility === 'internal') {
+      setIsScheduleToggle(false);
+      setScheduledPublishAt(undefined);
+    }
+  }, [composerVisibility]);
   const scheduledInstant = useMemo(() => {
     if (!isScheduleToggle || !scheduledPublishAt) return null;
     try {
@@ -505,11 +618,41 @@ export function BentoTimelineTile({
   const isClientComposer = composerVisibility === 'client';
   const scheduleIsValid = !isClientComposer || !isScheduleToggle || Boolean(scheduledInstant && scheduledInstant.getTime() > Date.now());
   const [hasDraft, setHasDraft] = useState(false);
-  const [resolutionCloseStatusId, setResolutionCloseStatusId] = useState<string>(NO_STATUS_CHANGE);
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] = useState<TicketNotificationSuppressionValue>(
     defaultNotificationSuppression
   );
+  const isClosedStatusValue = useCallback(
+    (value: string) => statusAfterPostingOptions.some((option) => option.value === value && option.is_closed),
+    [statusAfterPostingOptions]
+  );
+  // Every selected status offers the same notification choices. Public replies
+  // still suppress the paired status notification to avoid duplicate delivery.
+  const showStatusAfterPostingSuppression = statusAfterPostingSelection !== NO_STATUS_CHANGE;
+  const handleStatusAfterPostingChange = useCallback((value: string) => {
+    setStatusAfterPostingId(value);
+    if (isClosedStatusValue(value)) {
+      setIsResolutionToggle(true);
+    }
+  }, [isClosedStatusValue]);
+  // Turning resolution off drops a closed pick with it: closed statuses only
+  // ever reach the server through the resolution-close path.
+  const applyResolutionToggle = useCallback((checked: boolean) => {
+    setIsResolutionToggle(checked);
+    if (!checked) {
+      setStatusAfterPostingId((current) => (isClosedStatusValue(current) ? NO_STATUS_CHANGE : current));
+    }
+  }, [isClosedStatusValue]);
+  // A scheduled comment publishes later, so neither a status nor time can ride
+  // with it; both controls are disabled while scheduling and any pick is dropped
+  // here rather than silently ignored at send time.
+  const handleScheduleToggleChange = useCallback((checked: boolean) => {
+    setIsScheduleToggle(checked);
+    if (checked) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog();
+    }
+  }, [resetTimeLog]);
   const [reactionsMap, setReactionsMap] = useState<Record<string, IAggregatedReaction[]>>({});
   const [reactionUserNames, setReactionUserNames] = useState<Record<string, string>>({});
   // Threading: which comment currently has its inline reply composer open.
@@ -552,6 +695,20 @@ export function BentoTimelineTile({
   }, [showComposer, defaultReplyInternal, configuredAudiences, defaultAudience]);
 
   const { deleteDocument } = useDocumentsCrossFeature();
+  const prepared = usePreparedDraftPrefill({
+    id, editorKey, prefill: !readOnly && !streamHidden ? prefill ?? navigatorPrefill : undefined,
+    hasContent: showComposer && composeHasContent,
+    disabled: isSubmitting,
+    scheduling: isScheduleToggle && isClientComposer,
+    apply: (blocks) => {
+      if (!showComposer) openComposer('top');
+      onNewCommentContentChange(blocks);
+      setHasDraft(true);
+      setComposeHasContent(hasEditorContent(blocks));
+    },
+  });
+  const { onPublished: onPreparedDraftPublished, reset: resetPrepared } = prepared;
+
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile-compose',
@@ -560,6 +717,7 @@ export function BentoTimelineTile({
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
     onDiscard: () => {
+      resetPrepared();
       onNewCommentContentChange(DEFAULT_BLOCK);
       setHasDraft(false); setComposeHasContent(false); setShowComposer(false); setIsScheduleToggle(false); setScheduledPublishAt(undefined);
       setIsResolutionToggle(false);
@@ -687,7 +845,7 @@ export function BentoTimelineTile({
       return;
     }
     let cancelled = false;
-    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true })
+    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true, includeSlaEvents: true })
       .then((entries) => {
         if (cancelled) return;
         if (isActionMessageError(entries) || isActionPermissionError(entries)) {
@@ -714,13 +872,13 @@ export function BentoTimelineTile({
   const threadGroups = useMemo(
     () =>
       buildCommentThreadGroups<IComment>({
-        comments: filterHiddenNoiseComments(conversations),
+        comments: filterHiddenNoiseComments(conversations, linkedComment?.commentId),
         getCommentId: (comment) => comment.comment_id,
         getThreadId: (comment) => comment.thread_id || comment.comment_id,
         getParentCommentId: (comment) => comment.parent_comment_id,
         getCreatedAt: (comment) => comment.created_at,
       }),
-    [conversations],
+    [conversations, linkedComment?.commentId],
   );
 
   const groupByCommentId = useMemo(() => {
@@ -736,16 +894,34 @@ export function BentoTimelineTile({
   const nodes = useMemo<TimelineNode[]>(() => {
     // Only thread roots occupy the spine; replies nest under their root via
     // HybridThreadNode. Each thread anchors at its root's timestamp.
-    const commentNodes: TimelineNode[] = threadGroups.map(({ root }) => ({
-      key: `comment-${root.comment_id}`,
+    const commentNodes: TimelineNode[] = threadGroups.map((group) => ({
+      key: `comment-${group.root.comment_id}`,
       lane: 'reply',
       occurredAt:
-        typeof root.created_at === 'string'
-          ? root.created_at
-          : new Date(root.created_at as unknown as string).toISOString(),
-      sortId: root.comment_id ?? '',
-      comment: root,
+        typeof group.root.created_at === 'string'
+          ? group.root.created_at
+          : new Date(group.root.created_at as unknown as string).toISOString(),
+      sortId: group.root.comment_id ?? '',
+      comment: group.root,
+      openerOnly: isOpenerOnlyThreadGroup(group),
     }));
+
+    // Standalone read-only replies aggregated from bundled child tickets.
+    // Never merged into master threadGroups or reaction fetches.
+    const externalCommentNodes: TimelineNode[] = externalComments.map((extComment, index) => {
+      const childId = extComment.child_ticket_id || 'unknown';
+      const commentId = extComment.comment_id || `${extComment.created_at || ''}-${index}`;
+      return {
+        key: `ext-comment-${childId}-${commentId}`,
+        lane: 'reply',
+        occurredAt:
+          typeof extComment.created_at === 'string'
+            ? extComment.created_at
+            : new Date(extComment.created_at as unknown as string).toISOString(),
+        sortId: `ext-${childId}-${commentId}`,
+        externalComment: extComment,
+      };
+    });
 
     // System events that only restate a reply ("message added") are dropped:
     // the reply is on the spine, and keeping them made lane counts disagree.
@@ -759,8 +935,8 @@ export function BentoTimelineTile({
       entry,
     }));
 
-    return sortTimelineNodes([...commentNodes, ...entryNodes], order);
-  }, [threadGroups, systemEntries, order]);
+    return sortTimelineNodes([...commentNodes, ...externalCommentNodes, ...entryNodes], order);
+  }, [threadGroups, externalComments, systemEntries, order]);
 
   const counts = useMemo(() => laneCounts(nodes), [nodes]);
 
@@ -791,61 +967,87 @@ export function BentoTimelineTile({
       .catch(() => undefined);
   }, [order]);
 
+  const streamRef = useRef<HTMLOListElement>(null);
+  useFocusComment(focusedComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
+
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
-    const closeStatusId =
-      isResolution && resolutionCloseStatusId !== NO_STATUS_CHANGE
-        ? resolutionCloseStatusId
-        : null;
+    // One picker carries any status (open or closed); the server tells them
+    // apart by looking the status up, the same way closeStatusId used to mean
+    // "a closed one was chosen".
+    const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
+    const suppressionOptions = showStatusAfterPostingSuppression ? notificationSuppression : undefined;
     if (composeUploadSession.isUploading) return;
     // Fail closed: a co-managed comment with no audience is never sent.
-    if (audienceMissing) return false;
+    if (audienceMissing || timeLog.blocksSubmit) return false;
+    const scheduled = isScheduleToggle && composerVisibility === 'client' && scheduledInstant;
+    const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput,
+      onPublished?: OnPreparedDraftPublished] = !scheduled && onPreparedDraftPublished
+      ? [configuredAudiences != null ? chosenAudience : undefined, timeLog.input ?? undefined, onPreparedDraftPublished]
+      : timeLog.input
+      ? [configuredAudiences != null ? chosenAudience : undefined, timeLog.input]
+      : configuredAudiences != null ? [chosenAudience] : [];
     const success = await onAddNewComment(
       composerVisibility === 'internal',
       isResolution,
-      closeStatusId,
-      closeStatusId && notificationSuppression.suppressContactNotifications
-        ? notificationSuppression
-        : undefined,
-      isScheduleToggle && composerVisibility === 'client' && scheduledInstant
-        ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
+      selectedStatusId,
+      suppressionOptions,
+      scheduled
+        ? { publishAt: scheduled.toISOString(), timeZone: getUserTimeZone() }
         : null,
       // Never sent with an internal note, even though the draft is kept.
       allowEmailRecipients && composerVisibility !== 'internal' ? emailRecipients.payload : undefined,
-      ...(configuredAudiences != null ? [chosenAudience] as const : []),
+      ...audienceAndTime,
     );
     // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
     if (success) {
+      resetPrepared();
       setComposerAudience(defaultAudience);
       emailRecipients.reset();
       setHasDraft(false);
       setComposeHasContent(false);
       setShowComposer(false);
       setIsResolutionToggle(false);
-      setResolutionCloseStatusId(NO_STATUS_CHANGE);
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog();
       setNotificationSuppression(defaultNotificationSuppression());
       setIsScheduleToggle(false);
       setScheduledPublishAt(undefined);
       composeUploadSession.resetDraftTracking();
     }
     return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, resolutionCloseStatusId, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience]);
+  }, [onPreparedDraftPublished, resetPrepared, composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience, timeLog.blocksSubmit, timeLog.input, resetTimeLog]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
     setComposeHasContent(false);
-  }, [editorKey]);
+    resetTimeLog();
+  }, [editorKey, resetTimeLog]);
 
   const handleCancelCompose = useCallback(async () => {
     await composeUploadSession.requestDiscard();
   }, [composeUploadSession]);
 
+  // The picker is independent of the resolution toggle (an open pick survives
+  // it flipping), so it resets with the composer closing instead.
   useEffect(() => {
-    if (!isResolutionToggle) {
-      setResolutionCloseStatusId(NO_STATUS_CHANGE);
+    if (!showComposer) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      resetTimeLog();
       setNotificationSuppression(defaultNotificationSuppression());
     }
-  }, [isResolutionToggle]);
+  }, [showComposer, resetTimeLog]);
+
+  // ...and a pick the screen has stopped offering (the board moved, or a
+  // live-edit conflict / bundle lock closed the picker) is dropped where it is
+  // made, so the control shows what will actually be sent instead of an id
+  // resolved against a different board.
+  useEffect(() => {
+    if (statusAfterPostingId !== NO_STATUS_CHANGE && !selectedStatusAfterPostingOption) {
+      setStatusAfterPostingId(NO_STATUS_CHANGE);
+      setNotificationSuppression(defaultNotificationSuppression());
+    }
+  }, [statusAfterPostingId, selectedStatusAfterPostingOption]);
 
   // Keyboard parity with the conversation view: "c" focuses the composer, and
   // mod+s/mod+Enter sends the draft. The dialog scope only activates while a
@@ -859,11 +1061,82 @@ export function BentoTimelineTile({
         ?.querySelector<HTMLElement>('[contenteditable="true"]')
         ?.focus({ preventScroll: true });
     });
-  });
+  }, { enabled: !streamHidden && !shareDialogOpen && !prepared.confirming });
   useDialogSubmitShortcut(() => { void handleSend(); }, {
-    active: hasDraft,
-    enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid,
+    active: hasDraft && !streamHidden,
+    enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit
+      && !shareDialogOpen && !prepared.confirming,
   });
+
+  const renderExternalComment = (extComment: AggregatedChildClientComment): React.ReactNode => {
+    const childTicketId = extComment.child_ticket_id ?? '';
+    const commentId = extComment.comment_id ?? 'unknown';
+    const itemIdPrefix = `${id}-external-comment-${childTicketId || 'unknown'}-${commentId}`;
+    const ticketLabel = extComment.child_ticket_number
+      ? t('conversation.ticketPrefix', 'Ticket {{number}}', { number: extComment.child_ticket_number })
+      : t('conversation.childTicket', 'Child ticket');
+    const displayComment: IComment = {
+      ...extComment,
+      is_internal: false,
+      is_resolution: false,
+    };
+
+    return (
+      <div id={itemIdPrefix} className="space-y-1">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
+          <span
+            id={`${itemIdPrefix}-badge`}
+            className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-600))]"
+          >
+            {t('conversation.inboundChildReplies', 'Inbound replies on child tickets (view-only)')}
+          </span>
+          {extComment.child_client_name ? (
+            <>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">
+                {extComment.child_client_name}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
+          {childTicketId ? (
+            <a
+              id={`${itemIdPrefix}-ticket-link`}
+              href={`/msp/tickets/${childTicketId}`}
+              className="font-medium text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-400))] hover:underline"
+            >
+              {ticketLabel}
+            </a>
+          ) : (
+            <span className="font-medium text-[rgb(var(--color-text-700))]">{ticketLabel}</span>
+          )}
+          {extComment.child_ticket_title ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate text-[rgb(var(--color-text-600))]">
+                {extComment.child_ticket_title}
+              </span>
+            </>
+          ) : null}
+        </div>
+        <CommentItem
+          variant="compact"
+          accentBorderClassName={commentAccentClasses(displayComment) || undefined}
+          id={`${itemIdPrefix}-item`}
+          conversation={displayComment}
+          currentUserId={null}
+          isEditing={false}
+          currentComment={null}
+          ticketId={ticketId}
+          userMap={userMap}
+          contactMap={contactMap}
+          onContentChange={() => {}}
+          onSave={() => {}}
+          onClose={() => {}}
+          canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+        />
+      </div>
+    );
+  };
 
   // A single comment card plus, when it's the active reply target, an inline
   // reply composer beneath it. Used for every node in a nested thread.
@@ -898,6 +1171,7 @@ export function BentoTimelineTile({
           onToggleReaction={dataSource.capabilities.reactionToggle ? handleToggleReaction : undefined}
           userNames={reactionUserNames}
           canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+          onOpenTimeEntry={readOnly ? undefined : onOpenTimeEntry}
         />
       </>
     );
@@ -912,6 +1186,18 @@ export function BentoTimelineTile({
   const replyTargetName = replyTargetComment
     ? resolveCommentAuthor(replyTargetComment, { userMap, contactMap }).displayName
     : null;
+
+  // Closed, it sits beside the status select; open, its fields take a row of their own.
+  const timeLogControl = showTimeLog ? (
+    <CommentTimeLogControl
+      idPrefix={`${id}-composer`}
+      ticketId={ticketId}
+      state={timeLog}
+      disabled={isSubmitting}
+      isScheduled={isScheduleToggle}
+      getSuggestedMinutes={getSuggestedMinutes}
+    />
+  ) : null;
 
   const composer = (
     <div id={`${id}-composer`} ref={composerRef} className="p-3">
@@ -935,12 +1221,13 @@ export function BentoTimelineTile({
           searchSuggestions={searchEmailRecipients}
         />
       )}
+      {prepared.fileNotice}
       <TextEditor
             allowFileAttachments
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
-        key={editorKey}
+        key={prepared.editorKey}
         roomName={`ticket-${ticketId}`}
-        initialContent={DEFAULT_BLOCK}
+        initialContent={prepared.initialContent ?? DEFAULT_BLOCK}
         onContentChange={(content: PartialBlock[]) => {
           onNewCommentContentChange(content);
           setHasDraft(true);
@@ -1006,14 +1293,27 @@ export function BentoTimelineTile({
           <Switch
             id={`${id}-composer-resolution-toggle`}
             checked={isResolutionToggle}
-            onCheckedChange={setIsResolutionToggle}
+            onCheckedChange={applyResolutionToggle}
           />
           <Label htmlFor={`${id}-composer-resolution-toggle`}>
             {isResolutionToggle
-              ? t('conversation.markedAsResolution', 'Marked as Resolution')
-              : t('conversation.markAsResolution', 'Mark as Resolution')}
+              ? t('conversation.markedAsResolution', 'Marked as resolution')
+              : t('conversation.markAsResolution', 'Mark as resolution')}
           </Label>
         </div>
+        {isClientComposer ? (
+          <div className="flex items-center gap-2">
+            <Switch
+              id={`${id}-composer-schedule-toggle`}
+              checked={isScheduleToggle}
+              onCheckedChange={handleScheduleToggleChange}
+            />
+            <Label htmlFor={`${id}-composer-schedule-toggle`}>
+              {t('conversation.schedule', 'Schedule')}
+            </Label>
+          </div>
+        ) : null}
+        {!timeLog.isActive && !dataSource.capabilities.commentStatusChange && timeLogControl}
         <div className="flex-1" />
         <Button
           id={`${id}-composer-cancel`}
@@ -1034,6 +1334,7 @@ export function BentoTimelineTile({
             || !hasDraft
             || !scheduleIsValid
             || audienceMissing
+            || timeLog.blocksSubmit
             || (allowEmailRecipients && composerVisibility !== 'internal' && emailRecipients.hasErrors)
           }
         >
@@ -1044,74 +1345,65 @@ export function BentoTimelineTile({
               : t('bento.timeline.send', 'Send')}
         </Button>
       </div>
-      {isClientComposer ? (
+      {isClientComposer && isScheduleToggle ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
-          <div className="flex items-center gap-2">
-            <Switch
-              id={`${id}-composer-schedule-toggle`}
-              checked={isScheduleToggle}
-              onCheckedChange={setIsScheduleToggle}
-            />
-            <Label htmlFor={`${id}-composer-schedule-toggle`}>
-              {t('conversation.schedule', 'Schedule')}
-            </Label>
-          </div>
-          {isScheduleToggle ? (
-            <>
-              <DateTimePicker
-                id={`${id}-composer-scheduled-publish-at`}
-                label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
-                value={scheduledPublishAt}
-                onChange={setScheduledPublishAt}
-                minDate={new Date()}
-                clearable
-              />
-              {scheduledPublishAt && !scheduleIsValid ? (
-                <span className="text-sm text-[rgb(var(--color-accent-500))]">
-                  {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
-                </span>
-              ) : null}
-              {scheduleIsValid && scheduledInstant ? (
-                <span className="text-sm text-[rgb(var(--color-text-600))]">
-                  {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
-                </span>
-              ) : null}
-            </>
+          <DateTimePicker
+            id={`${id}-composer-scheduled-publish-at`}
+            label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
+            value={scheduledPublishAt}
+            onChange={setScheduledPublishAt}
+            minDate={new Date()}
+            clearable
+          />
+          {scheduledPublishAt && !scheduleIsValid ? (
+            <span className="text-sm text-[rgb(var(--color-accent-500))]">
+              {t('conversation.invalidScheduleTime', 'Choose an unambiguous future time in this time zone.')}
+            </span>
+          ) : null}
+          {scheduleIsValid && scheduledInstant ? (
+            <span className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('conversation.resolvedPublishInstant', 'Resolved instant')}: {scheduledInstant.toISOString()}
+            </span>
           ) : null}
         </div>
       ) : null}
-      {isResolutionToggle ? (
-        <div
-          id={`${id}-composer-resolution-options`}
-          className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
-        >
-          <div className="flex items-center gap-2">
-            <Label htmlFor={`${id}-composer-close-status-select`}>
-              {t('bento.timeline.closeStatus', 'Close status')}
-            </Label>
-            <CustomSelect
-              id={`${id}-composer-close-status-select`}
-              value={resolutionCloseStatusId}
-              options={[
-                {
-                  value: NO_STATUS_CHANGE,
-                  label: t('bento.timeline.noStatusChange', 'Do not change status'),
-                },
-                ...closedStatusOptions,
-              ]}
-              onValueChange={setResolutionCloseStatusId}
-              className="!w-64"
-              disabled={closedStatusOptions.length === 0}
-            />
-          </div>
-          <TicketNotificationSuppressionControl
-            idPrefix={`${id}-composer-notification-suppression`}
-            value={notificationSuppression}
-            onChange={setNotificationSuppression}
-            disabled={resolutionCloseStatusId === NO_STATUS_CHANGE}
+      {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
+      {dataSource.capabilities.commentStatusChange ? (
+      <div
+        id={`${id}-composer-status-after-posting-options`}
+        className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
+      >
+        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
+          <Label htmlFor={`${id}-composer-status-after-posting-select`}>
+            {t('bento.timeline.statusAfterPosting', 'Status after posting')}
+          </Label>
+          <CustomSelect
+            id={`${id}-composer-status-after-posting-select`}
+            value={statusAfterPostingSelection}
+            options={[
+              {
+                value: NO_STATUS_CHANGE,
+                label: t('bento.timeline.noStatusChange', 'Do not change status'),
+              },
+              ...statusAfterPostingOptions,
+            ]}
+            onValueChange={handleStatusAfterPostingChange}
+            className="!w-64"
+            disabled={statusAfterPostingOptions.length === 0 || isScheduleToggle}
           />
         </div>
+        {!timeLog.isActive && timeLogControl}
+        {showStatusAfterPostingSuppression ? (
+          <TicketNotificationSuppressionControl
+            idPrefix={`${id}-composer-status-after-posting-suppression`}
+            value={notificationSuppression}
+            onChange={setNotificationSuppression}
+            disabled={statusAfterPostingSelection === NO_STATUS_CHANGE}
+          />
+        ) : null}
+      </div>
       ) : null}
+      {timeLog.isActive ? <div className="mt-3">{timeLogControl}</div> : null}
     </div>
   );
 
@@ -1139,7 +1431,7 @@ export function BentoTimelineTile({
         </button>
       }
     >
-      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-1.5 mb-3">
+      <div ref={headerAnchorRef} id={`${id}-filters`} className="flex flex-wrap items-center gap-1.5 mb-tile-head">
         {laneFilters.map((laneFilter) => {
           const count =
             laneFilter.value === 'everything' ? nodes.length : counts[laneFilter.value as Lane];
@@ -1173,7 +1465,7 @@ export function BentoTimelineTile({
           id={`${id}-add-comment-btn`}
           type="button"
           onClick={() => openComposer('top')}
-          className="mb-3 flex w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 py-2 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
+          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
         >
           <MessageSquarePlus className="h-4 w-4 flex-shrink-0" />
           {contactFirstName
@@ -1182,6 +1474,7 @@ export function BentoTimelineTile({
         </button>
       )}
 
+      {prepared.control}
       <StickyComposerDock
         id={`${id}-composer-top`}
         side="top"
@@ -1206,14 +1499,16 @@ export function BentoTimelineTile({
         // viewports of content regardless of how items mix (one-line events vs
         // tall comments). The visible top follows the chosen sort order.
         // Disabled while an inline reply composer is open — its position:
-        // sticky can't escape an overflow-hidden clamp.
+        // sticky can't escape an overflow-hidden clamp — and once a linked comment
+        // was asked for, which may sit below the fold.
         <ClampedContent
           id={`${id}-history-clamp`}
           maxHeight={historyClampHeight}
+          disabled={Boolean(focusedComment)}
           showMoreLabel={t('bento.timeline.showAllActivity', 'Show all activity')}
           showLessLabel={t('bento.timeline.collapseActivity', 'Collapse older activity')}
         >
-        <ol id={`${id}-stream`} className="relative">
+        <ol id={`${id}-stream`} ref={streamRef} className="relative">
           {/* Continuous spine: a single line down the pin gutter (left-3 = the
               centre of the w-6 gutter), behind the coloured pins. */}
           <div
@@ -1247,8 +1542,10 @@ export function BentoTimelineTile({
                       </div>
                     )}
                   </div>
-                  <div className="flex-1 min-w-0 pb-1.5">
-                    {node.lane === 'reply' && node.comment ? (() => {
+                  <div className="flex-1 min-w-0 pb-fact">
+                    {node.lane === 'reply' && node.externalComment ? (
+                      renderExternalComment(node.externalComment)
+                    ) : node.lane === 'reply' && node.comment ? (() => {
                       const rootComment = node.comment;
                       const rootId = rootComment.comment_id ?? '';
                       const group = rootId ? groupByCommentId.get(rootId) : undefined;
@@ -1262,6 +1559,7 @@ export function BentoTimelineTile({
                           getCommentId={(comment) => comment.comment_id}
                           renderComment={(comment) => renderThreadComment(comment)}
                           autoCollapseAfter={3}
+                          revealCommentId={linkedComment?.commentId}
                           maxIndentDepth={1}
                         />
                       );
@@ -1278,7 +1576,7 @@ export function BentoTimelineTile({
       )}
 
       {!readOnly && replyTargetComment && replyingToCommentId && (
-        <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-3">
+        <div id={`${id}-reply-dock`} className="sticky bottom-2 z-20 pt-tile-head">
           <div className="max-h-[70vh] overflow-y-auto rounded-lg bg-[rgb(var(--color-card))] shadow-lg">
             <p className="px-3 pt-2 text-xs font-medium text-[rgb(var(--color-text-500))]">
               {t('bento.timeline.replyingToComment', 'Replying to {{name}}', {
@@ -1405,6 +1703,36 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
             <span className="text-xs text-[rgb(var(--color-text-400))]"> {t('bento.timeline.occurrence', '(occurrence {{count}})', { count: alert.occurrence_count })}</span>
           ) : null}
         </p>
+        <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
+          {formatClock(node.occurredAt, formatDate)}
+        </span>
+      </div>
+    );
+  }
+
+  // SLA alerts, recorded outcomes and corrections share the system lane so they read in one
+  // sequence. A correction is never truncated: its reason and before → after are the point.
+  if (node.entry?.slaEvent) {
+    const sla = describeSlaTimelineEvent(
+      node.entry.slaEvent,
+      t,
+      (iso) => formatDate(new Date(iso), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    );
+    return (
+      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
+        <div className="min-w-0 text-xs text-[rgb(var(--color-text-500))]">
+          <p className={sla.isCorrection ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
+            {sla.title}
+          </p>
+          {sla.changes.map((change) => (
+            <p key={change.field} className="text-[rgb(var(--color-text-700))]">{change.text}</p>
+          ))}
+          {sla.reason ? (
+            <p className="whitespace-pre-wrap break-words text-[rgb(var(--color-text-600))]">
+              {t('slaHistory.correction.reason', 'Reason: {{reason}}', { reason: sla.reason })}
+            </p>
+          ) : null}
+        </div>
         <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
           {formatClock(node.occurredAt, formatDate)}
         </span>

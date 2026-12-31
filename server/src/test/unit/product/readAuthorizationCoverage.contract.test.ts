@@ -44,6 +44,8 @@ import { READ_COVERAGE_PINNED } from './support/readCoveragePinned';
  *     and a call by name cannot prove the gate's result filters this particular query.
  *   - Authentication/authorization infrastructure (packages/auth, authorization, db, API middleware) is not
  *     entered: its own reads are not the caller's, and its entry points are matched by name at the call.
+ *     The public getUserWithRolesCore exports are also audited as entries themselves, preserving
+ *     their existing S20 gaps after extraction from the action module.
  */
 
 describe('read-authorization coverage (S20, F036)', () => {

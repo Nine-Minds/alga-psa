@@ -38,6 +38,7 @@
     "edit": "Bewerken",
     "expire": "Laten verlopen",
     "addCredit": "Krediet toevoegen",
+    "newCredit": "Nieuw krediet",
     "cancel": "Annuleren",
     "viewAllCredits": "Alle kredieten bekijken",
     "running": "Bezig...",
@@ -46,8 +47,6 @@
     "applying": "Toepassen...",
     "select": "Selecteren",
     "selected": "Geselecteerd",
-    "saveChanges": "Wijzigingen opslaan",
-    "saving": "Opslaan...",
     "transfer": "Overboeken"
   },
   "settings": {
@@ -180,7 +179,6 @@
       "expirationDate": "Vervaldatum (optioneel)"
     },
     "placeholders": {
-      "amount": "Voer bedrag in",
       "description": "Reden voor het krediet",
       "expirationDate": "Selecteer vervaldatum"
     },

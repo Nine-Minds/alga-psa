@@ -22,7 +22,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
             <CardContent className="p-6">
@@ -52,7 +52,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
 
   const metrics = [
     {
-      title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall Compliance' }),
+      title: t('sla.dashboard.metrics.overallCompliance', { defaultValue: 'Overall compliance' }),
       value: `${data.compliance.overallRate}%`,
       subtitle: t('sla.dashboard.metrics.ticketsTracked', {
         defaultValue_one: '{{count}} ticket tracked',
@@ -74,7 +74,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       ...responseStatus
     },
     {
-      title: t('sla.dashboard.metrics.atRisk', { defaultValue: 'At Risk' }),
+      title: t('sla.dashboard.metrics.atRisk', { defaultValue: 'At risk' }),
       value: data.atRiskCount.toString(),
       subtitle: t('sla.dashboard.metrics.approachingBreach', { defaultValue: 'tickets approaching breach' }),
       icon: AlertTriangle,
@@ -82,7 +82,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       bgColor: 'bg-warning/10'
     },
     {
-      title: t('sla.dashboard.metrics.currentlyPaused', { defaultValue: 'Currently Paused' }),
+      title: t('sla.dashboard.metrics.currentlyPaused', { defaultValue: 'Currently paused' }),
       value: data.pausedCount.toString(),
       subtitle: t('sla.dashboard.metrics.pausedSla', { defaultValue: 'tickets with paused SLA' }),
       icon: PauseCircle,
@@ -92,7 +92,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
       {metrics.map((metric, index) => (
         <Card key={index}>
           <CardContent className="p-6">

@@ -23,6 +23,8 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { CustomTabs, type TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { SettingsPageFrame } from '@alga-psa/ui/components/SettingsPageFrame';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   disconnectEntraIntegration,
@@ -58,6 +60,7 @@ import { EntraDirectConsentDialog } from './EntraDirectConsentDialog';
 import { MicrosoftAppRegistrationPicker } from './MicrosoftAppRegistrationPicker';
 import { EntraClientsTab } from './EntraClientsTab';
 import { EntraHistoryTab } from './EntraHistoryTab';
+import { EntraSyncUserIssueList } from './EntraSyncUserIssueList';
 import { EntraScheduleTab } from './EntraScheduleTab';
 import { EntraDiagnosticsDialog } from './EntraDiagnosticsDialog';
 import { FieldSyncRules } from './FieldSyncRules';
@@ -86,6 +89,9 @@ import {
 } from './entraConsoleModel';
 
 interface EntraConsoleProps {
+  back?: React.ReactNode;
+  /** An error of the whole page, under its header. */
+  notice?: React.ReactNode;
   status: EntraStatusResponse | null;
   /** CIPP is offered only when both the tier and the soft-launch flag allow it. */
   cippAvailable: boolean;
@@ -145,7 +151,7 @@ function Stat({
 }): React.JSX.Element {
   return (
     <div id={id} className="min-w-[6rem]">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       {/* text-lg, not text-2xl: the stat row was the only 24px type in the
           whole Entra feature, which made "0 new contacts" louder than the page
           title above it and far louder than "Needs attention", the one thing
@@ -163,7 +169,7 @@ function Stat({
   );
 }
 
-/** A labelled value row, right-aligned — the side rail's smallest unit. */
+/** A labelled value row, in the look of `SettingsFact`. */
 function KeyValue({
   label,
   value,
@@ -174,17 +180,9 @@ function KeyValue({
   tone?: 'default' | 'danger';
 }): React.JSX.Element {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
-      <span className="flex-shrink-0 text-muted-foreground">{label}</span>
-      {/* `truncate` clips the tail whatever the alignment, and the tail of a
-          CIPP URL is the part that says which server it is — so the full value
-          goes on the title, where it stays recoverable. Right-anchored is
-          deliberate: these rows are a two-column rail, and a clean right edge
-          is what makes them scan as a column at all. */}
-      <span
-        className={`min-w-0 truncate text-right ${tone === 'danger' ? 'text-destructive' : ''}`}
-        title={typeof value === 'string' ? value : undefined}
-      >
+    <div className="flex flex-wrap gap-x-2 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`min-w-0 break-words ${tone === 'danger' ? 'text-destructive' : ''}`}>
         {value}
       </span>
     </div>
@@ -201,6 +199,8 @@ function KeyValue({
  * else lives behind a tab with a deep link.
  */
 export function EntraConsole({
+  back,
+  notice,
   status,
   cippAvailable,
   onStatusChanged,
@@ -250,7 +250,7 @@ export function EntraConsole({
   const [reconnectDirectProfile, setReconnectDirectProfile] = React.useState<{
     id: string;
     name: string;
-  } | null>(null);
+  } | null>();
   const [mappingSummary, setMappingSummary] = React.useState<EntraMappingSummary>({
     mapped: 0,
     skipped: 0,
@@ -304,13 +304,16 @@ export function EntraConsole({
       if ('error' in queueResult) {
         failures.push(queueResult.error);
       } else {
-        const queuedItems = queueResult.data?.items || [];
-        const queued = queuedItems.length;
-        setReviewQueueCount(queued);
+        const queueItems = queueResult.data?.items || [];
+        const queuedItems = queueItems.length;
+        const incompleteItems = (queueResult.data?.incompleteReconciliations || []).length;
+        setReviewQueueCount(queuedItems + incompleteItems);
         setReviewQueueConflictCount(
-          queuedItems.filter((item) => item.reason === 'email_owned_by_other_client').length
+          queueItems.filter((item) => item.reason === 'email_owned_by_other_client').length
         );
-        setReviewQueueAtLimit(queued >= REVIEW_QUEUE_PAGE_SIZE);
+        setReviewQueueAtLimit(
+          queuedItems >= REVIEW_QUEUE_PAGE_SIZE || incompleteItems >= REVIEW_QUEUE_PAGE_SIZE
+        );
       }
 
       if ('error' in runsResult) {
@@ -382,24 +385,23 @@ export function EntraConsole({
   );
   const failingCount = failingEntraClients(mappings).length;
 
+  const unnamedDirectoryLabel = t('integrations.entra.tenantMapping.unnamedDirectory');
   const clientNameByTenant = new Map(
     mappings.map((mapping) => [
       mapping.managedTenantId,
-      mapping.clientName || mapping.displayName || mapping.primaryDomain || mapping.entraTenantId,
+      mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedDirectoryLabel,
     ])
   );
   const clientNameById = new Map(
     mappings.map((mapping) => [
       mapping.clientId,
-      mapping.clientName || mapping.displayName || mapping.primaryDomain || mapping.entraTenantId,
+      mapping.clientName || mapping.displayName || mapping.primaryDomain || unnamedDirectoryLabel,
     ])
   );
 
   const resultClientName = (result: EntraSyncRunTenantResult): string =>
-    (result.managedTenantId ? clientNameByTenant.get(result.managedTenantId) : undefined)
-    || (result.clientId ? clientNameById.get(result.clientId) : undefined)
-    || result.managedTenantId
-    || result.clientId
+    (result.clientId ? clientNameById.get(result.clientId) : undefined)
+    || (result.managedTenantId ? clientNameByTenant.get(result.managedTenantId) : undefined)
     || t('integrations.entra.syncHistory.details.unknownTenant');
 
   const handleSyncAll = React.useCallback(async () => {
@@ -716,20 +718,12 @@ export function EntraConsole({
           ? 'success'
           : 'default';
 
-  /**
-   * One row per client in the last run, worst first.
-   *
-   * Counts take pixel widths: they hold one or two digits at any viewport, and
-   * an explicit pixel width is also the one thing that bypasses DataTable's
-   * natural-width floor — with percentages the header labels alone were wide
-   * enough to push three columns into the "3 columns hidden" state inside a
-   * two-thirds-width card. The client name takes whatever is left, which is
-   * the column that actually benefits from more room.
-   */
+  /** One row per client in the last run, worst first. */
   const lastRunColumns: ColumnDefinition<EntraSyncRunTenantResult>[] = [
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'managedTenantId',
+      kind: 'name',
       render: (_value, result) => (
         <div className="min-w-0">
           <span className="font-medium">{resultClientName(result)}</span>
@@ -740,13 +734,20 @@ export function EntraConsole({
               {result.errorMessage}
             </span>
           ) : null}
+          {/* Same rule one level down: which contacts failed and why, not a bare count. */}
+          <EntraSyncUserIssueList
+            failed={result.failed ?? 0}
+            issues={result.userIssues ?? []}
+            idPrefix={`entra-console-last-run-issues-${result.managedTenantId}`}
+          />
         </div>
       ),
     },
     {
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
-      width: '112px',
+      keep: 1,
+      kind: 'status',
       render: (_value, result) => {
         const outcome = entraRunResultOutcome(result);
         return (
@@ -767,28 +768,32 @@ export function EntraConsole({
     {
       title: t('integrations.entra.console.lastRun.columns.linked'),
       dataIndex: 'linked',
-      width: '72px',
+      keep: 2,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.created'),
       dataIndex: 'created',
-      width: '78px',
+      keep: 3,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.updated'),
       dataIndex: 'updated',
-      width: '84px',
+      keep: 4,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
     {
       title: t('integrations.entra.console.lastRun.columns.inactivated'),
       dataIndex: 'inactivated',
-      width: '110px',
+      keep: 5,
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -820,28 +825,15 @@ export function EntraConsole({
   ];
 
   const overviewPanel = (
-    <div className="space-y-4" id="entra-console-overview">
+    <div className="space-y-block" id="entra-console-overview">
       <EntraSection
         icon={attentionTone === 'success' ? CheckCircle2 : AlertTriangle}
         title={t('integrations.entra.console.attention.title')}
+        description={t('integrations.entra.console.attention.description')}
         tone={attentionTone}
-        bodyClassName="mt-3"
-        action={
-          <Button
-            id="entra-console-attention-diagnostics"
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setDiagnosticsOpen(true)}
-            className="gap-1"
-          >
-            <Stethoscope className="h-3.5 w-3.5" />
-            {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
-          </Button>
-        }
       >
         {initialLoad ? (
-          <div className="mt-2 space-y-2" id="entra-console-attention-loading" aria-busy="true">
+          <div className="space-y-2" id="entra-console-attention-loading" aria-busy="true">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
           </div>
@@ -849,7 +841,7 @@ export function EntraConsole({
           // The list below is computed from state the failed reader never
           // filled, so "Nothing needs attention" would be a claim about data
           // this screen does not have.
-          <div className="mt-2 flex items-start gap-3" id="entra-console-load-error">
+          <div className="flex items-start gap-3" id="entra-console-load-error">
             <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">
@@ -870,12 +862,12 @@ export function EntraConsole({
             </Button>
           </div>
         ) : attention.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground" id="entra-console-attention-empty">
+          <p className="text-sm text-muted-foreground" id="entra-console-attention-empty">
             {t('integrations.entra.console.attention.empty')}
           </p>
         ) : (
           <ul
-            className="mt-2 divide-y divide-border/60"
+            className="divide-y divide-border/60 [&>li:first-child]:pt-0 [&>li:last-child]:pb-0"
             id="entra-console-attention-list"
             aria-label={t('integrations.entra.console.attention.title')}
           >
@@ -913,11 +905,26 @@ export function EntraConsole({
             })}
           </ul>
         )}
+
+        <SettingsRow>
+          <Button
+            id="entra-console-attention-diagnostics"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setDiagnosticsOpen(true)}
+            className="gap-1"
+          >
+            <Stethoscope className="h-3.5 w-3.5" />
+            {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
+          </Button>
+        </SettingsRow>
       </EntraSection>
 
         <EntraSection
           icon={RefreshCw}
           title={t('integrations.entra.console.lastRun.title')}
+          description={t('integrations.entra.console.lastRun.description')}
         >
           {initialLoad ? (
             <div className="space-y-3" id="entra-console-last-run-loading" aria-busy="true">
@@ -940,14 +947,14 @@ export function EntraConsole({
                   the stat strip would read 0 linked / 0 created — "the sync did
                   nothing" rather than "the sync is not finished". */}
               {lastRunInProgress ? (
-                <p className="mt-3 text-sm" id="entra-console-last-run-progress">
+                <p className="text-sm" id="entra-console-last-run-progress">
                   {t('integrations.entra.console.lastRun.progress', {
                     processed: lastRun.processedTenants,
                     total: lastRun.totalTenants,
                   })}
                 </p>
               ) : (
-              <div className="mt-3 flex flex-wrap gap-x-8 gap-y-3" id="entra-console-last-run-stats">
+              <div className="flex flex-wrap gap-x-8 gap-y-3" id="entra-console-last-run-stats">
                 <Stat
                   id="entra-console-stat-linked"
                   label={t('integrations.entra.console.lastRun.stats.linked')}
@@ -985,7 +992,7 @@ export function EntraConsole({
               )}
 
               {!lastRunInProgress && lastRunResults.length > 0 ? (
-                <div className="mt-4" id="entra-console-last-run-clients">
+                <div id="entra-console-last-run-clients">
                   <DataTable
                     id="entra-console-last-run-table"
                     data={shownRunResults}
@@ -1023,24 +1030,20 @@ export function EntraConsole({
           )}
         </EntraSection>
 
-        {/* The machinery, three abreast rather than stacked in a third of the
-            width. The run table is six columns wide; squeezed into two thirds
-            it hid three of them behind DataTable's "show all" banner, and the
-            rail it was making room for is three short cards that read better
-            side by side anyway. */}
-        <div className="grid gap-4 md:grid-cols-3" id="entra-console-side-rail">
+        <div className="space-y-block" id="entra-console-side-rail">
           <EntraSection
             id="entra-console-rail-schedule"
             icon={Clock}
             title={t('integrations.entra.console.schedule.title')}
+            description={t('integrations.entra.console.schedule.overviewDescription')}
           >
             {/* "Last run" and "Covers" used to sit here: the first is the same
-                timestamp as the last-sync card 600px to the left, the second
+                timestamp as the last-sync group above, the second
                 the same count as the header lead and the Clients tab badge.
                 Pause was here too, identical to the header button that is
                 visible from every tab. */}
             <p className="text-sm">{scheduleCadenceLabel}</p>
-            <div className="mt-3">
+            <SettingsRow>
               <Button
                 id="entra-console-rail-change-schedule"
                 type="button"
@@ -1050,48 +1053,51 @@ export function EntraConsole({
               >
                 {t('integrations.entra.console.schedule.changeAction')}
               </Button>
-            </div>
+            </SettingsRow>
           </EntraSection>
 
           <EntraSection
             id="entra-console-rail-connection"
             icon={Plug}
             title={t('integrations.entra.settings.connection.details')}
+            description={t('integrations.entra.console.connection.detailsDescription')}
             tone={connectionHealthy ? 'default' : 'blocking'}
           >
             {/* The connection *type* is in the header lead ("connected via
                 CIPP"); what belongs here is where it points, which the lead
                 does not say. The direct tenant row was missing entirely, so a
                 direct-connected tenant's rail identified nothing at all. */}
-            {cippView ? (
-              <EntraCippConnectionDetails
-                view={cippView}
-                idPrefix="entra-console-rail"
-                onReconnect={handleReconnectCipp}
-              />
-            ) : null}
-            {status?.connectionType === 'direct' ? (
+            <div className="space-y-fact">
+              {cippView ? (
+                <EntraCippConnectionDetails
+                  view={cippView}
+                  idPrefix="entra-console-rail"
+                  onReconnect={handleReconnectCipp}
+                />
+              ) : null}
+              {status?.connectionType === 'direct' ? (
+                <KeyValue
+                  label={t('integrations.entra.settings.connection.directTenantLabel')}
+                  value={
+                    status.connectionDetails?.directTenantId
+                    || t('integrations.entra.settings.connection.directTenantDefault')
+                  }
+                />
+              ) : null}
+              {/* No danger tone on the timestamp: the date is not what is wrong,
+                  the connection is — and the header badge and the blocking
+                  attention row both already say so. */}
               <KeyValue
-                label={t('integrations.entra.settings.connection.directTenantLabel')}
+                label={t('integrations.entra.settings.validation.lastValidatedLabel')}
                 value={
-                  status.connectionDetails?.directTenantId
-                  || t('integrations.entra.settings.connection.directTenantDefault')
+                  <RelativeTime
+                    value={status?.lastValidatedAt}
+                    fallback={t('integrations.entra.settings.validation.neverFormatted')}
+                  />
                 }
               />
-            ) : null}
-            {/* No danger tone on the timestamp: the date is not what is wrong,
-                the connection is — and the header badge and the blocking
-                attention row both already say so. */}
-            <KeyValue
-              label={t('integrations.entra.settings.validation.lastValidatedLabel')}
-              value={
-                <RelativeTime
-                  value={status?.lastValidatedAt}
-                  fallback={t('integrations.entra.settings.validation.neverFormatted')}
-                />
-              }
-            />
-            <div className="mt-3">
+            </div>
+            <SettingsRow>
               <Button
                 id="entra-console-rail-open-connection"
                 type="button"
@@ -1101,13 +1107,14 @@ export function EntraConsole({
               >
                 {t('integrations.entra.console.connection.changeAction')}
               </Button>
-            </div>
+            </SettingsRow>
           </EntraSection>
 
           <EntraSection
             id="entra-console-rail-overwrites"
             icon={PencilLine}
             title={t('integrations.entra.console.overwrites.title')}
+            description={t('integrations.entra.console.overwrites.description')}
           >
             {/* Three of the five overwrite rules used to be listed here as
                 copy-pasted rows, so turning on the email or UPN rule changed
@@ -1119,15 +1126,14 @@ export function EntraConsole({
                 ? t('integrations.entra.console.overwrites.none')
                 : overwrittenFields.join(', ')}
             </p>
-            {/* The rule that produces the "Made inactive" number two cards to
-                the left, and the only one in the set that defaults on. It was
-                the one the card never mentioned. */}
-            <p className="mt-2 text-sm text-muted-foreground" id="entra-console-overwrites-inactivate">
+            {/* The rule that produces the "Made inactive" number of the last
+                run, and the only one in the set that defaults on. */}
+            <p className="text-sm text-muted-foreground" id="entra-console-overwrites-inactivate">
               {fieldSyncConfig.markInactiveWhenDisabled
                 ? t('integrations.entra.console.overwrites.inactivateOn')
                 : t('integrations.entra.console.overwrites.inactivateOff')}
             </p>
-            <div className="mt-3">
+            <SettingsRow>
               <Button
                 id="entra-console-rail-field-rules"
                 type="button"
@@ -1137,136 +1143,136 @@ export function EntraConsole({
               >
                 {t('integrations.entra.console.overwrites.change')}
               </Button>
-            </div>
+            </SettingsRow>
           </EntraSection>
       </div>
     </div>
   );
 
   const connectionPanel = (
-    <div className="space-y-4" id="entra-console-connection">
-      <div className="grid gap-4 md:grid-cols-2">
-        <EntraSection
-          icon={Plug}
-          title={t('integrations.entra.settings.connection.details')}
-          tone={connectionHealthy ? 'default' : 'blocking'}
-        >
-          <div>
-            <KeyValue
-              label={t('integrations.entra.console.connection.methodLabel')}
-              value={connectionMethodLabel}
+    <div className="space-y-block" id="entra-console-connection">
+      <EntraSection
+        icon={Plug}
+        title={t('integrations.entra.settings.connection.details')}
+        description={t('integrations.entra.console.connection.detailsDescription')}
+        tone={connectionHealthy ? 'default' : 'blocking'}
+      >
+        <div className="space-y-fact">
+          <KeyValue
+            label={t('integrations.entra.console.connection.methodLabel')}
+            value={connectionMethodLabel}
+          />
+          {cippView ? (
+            <EntraCippConnectionDetails
+              view={cippView}
+              idPrefix="entra-console"
+              onReconnect={handleReconnectCipp}
             />
-            {cippView ? (
-              <EntraCippConnectionDetails
-                view={cippView}
-                idPrefix="entra-console"
-                onReconnect={handleReconnectCipp}
-              />
-            ) : null}
-            {status?.connectionType === 'direct' ? (
-              <KeyValue
-                label={t('integrations.entra.settings.connection.directTenantLabel')}
-                value={
-                  status.connectionDetails?.directTenantId
-                  || t('integrations.entra.settings.connection.directTenantDefault')
-                }
-              />
-            ) : null}
+          ) : null}
+          {status?.connectionType === 'direct' ? (
             <KeyValue
-              label={t('integrations.entra.settings.validation.lastValidatedLabel')}
+              label={t('integrations.entra.settings.connection.directTenantLabel')}
               value={
-                <RelativeTime
-                  value={status?.lastValidatedAt}
-                  fallback={t('integrations.entra.settings.validation.neverFormatted')}
-                />
+                status.connectionDetails?.directTenantId
+                || t('integrations.entra.settings.connection.directTenantDefault')
               }
             />
-          </div>
-
-          {!status?.connectionType ? (
-            <div className="mt-4" id="entra-console-reconnect">
-              <ConnectionMethodChooser
-                cippAvailable={cippAvailable}
-                value={reconnectMethod}
-                onChange={setReconnectMethod}
-                onContinue={handleReconnect}
-                busy={reconnectBusy || rotateBusy}
-                directProfileBound={Boolean(reconnectDirectProfile)}
-                directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setReconnectDirectProfile} />}
-              />
-            </div>
           ) : null}
+          <KeyValue
+            label={t('integrations.entra.settings.validation.lastValidatedLabel')}
+            value={
+              <RelativeTime
+                value={status?.lastValidatedAt}
+                fallback={t('integrations.entra.settings.validation.neverFormatted')}
+              />
+            }
+          />
+        </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              id="entra-console-validate"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleValidate()}
-              disabled={validateBusy || !status?.connectionType}
-            >
-              {validateBusy
-                ? t('integrations.entra.console.connection.validating')
-                : t('integrations.entra.console.connection.validate')}
-            </Button>
-            <Button
-              id="entra-console-run-diagnostics"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setDiagnosticsOpen(true)}
-              className="gap-1"
-            >
-              <Stethoscope className="h-3.5 w-3.5" />
-              {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
-            </Button>
-            <Button
-              id="entra-console-rotate"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleRotate()}
-              disabled={rotateBusy || !status?.connectionType}
-            >
-              {t('integrations.entra.console.connection.rotate')}
-            </Button>
-            <Button
-              id="entra-console-export-record"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleExportConnectionRecord}
-            >
-              {t('integrations.entra.console.connection.exportRecord')}
-            </Button>
-            <Button
-              id="entra-console-disconnect"
-              type="button"
-              size="sm"
-              variant="destructive"
-              className="ml-auto"
-              onClick={() => setDisconnectOpen(true)}
-              disabled={disconnectBusy || !status?.connectionType}
-            >
-              {t('integrations.entra.settings.actions.disconnect')}
-            </Button>
+        {!status?.connectionType ? (
+          <div id="entra-console-reconnect">
+            <ConnectionMethodChooser
+              cippAvailable={cippAvailable}
+              value={reconnectMethod}
+              onChange={setReconnectMethod}
+              onContinue={handleReconnect}
+              busy={reconnectBusy || rotateBusy}
+              directProfileBound={reconnectDirectProfile === undefined ? undefined : Boolean(reconnectDirectProfile)}
+              directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setReconnectDirectProfile} />}
+            />
           </div>
-        </EntraSection>
+        ) : null}
 
-        <EntraSection
-          id="entra-console-permissions"
-          icon={KeyRound}
-          title={t('integrations.entra.console.connection.permissionsTitle')}
-        >
-          <MarkList items={permissionItems} />
-        </EntraSection>
-      </div>
+        <SettingsRow>
+          <Button
+            id="entra-console-validate"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleValidate()}
+            disabled={validateBusy || !status?.connectionType}
+          >
+            {validateBusy
+              ? t('integrations.entra.console.connection.validating')
+              : t('integrations.entra.console.connection.validate')}
+          </Button>
+          <Button
+            id="entra-console-run-diagnostics"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setDiagnosticsOpen(true)}
+            className="gap-1"
+          >
+            <Stethoscope className="h-3.5 w-3.5" />
+            {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
+          </Button>
+          <Button
+            id="entra-console-rotate"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleRotate()}
+            disabled={rotateBusy || !status?.connectionType}
+          >
+            {t('integrations.entra.console.connection.rotate')}
+          </Button>
+          <Button
+            id="entra-console-export-record"
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleExportConnectionRecord}
+          >
+            {t('integrations.entra.console.connection.exportRecord')}
+          </Button>
+          <Button
+            id="entra-console-disconnect"
+            type="button"
+            size="sm"
+            variant="destructive"
+            onClick={() => setDisconnectOpen(true)}
+            disabled={disconnectBusy || !status?.connectionType}
+          >
+            {t('integrations.entra.settings.actions.disconnect')}
+          </Button>
+        </SettingsRow>
+      </EntraSection>
+
+      <EntraSection
+        id="entra-console-permissions"
+        icon={KeyRound}
+        title={t('integrations.entra.console.connection.permissionsTitle')}
+        description={t('integrations.entra.console.connection.permissionsDescription')}
+      >
+        <MarkList items={permissionItems} />
+      </EntraSection>
 
       <EntraSection
         icon={Building2}
         title={t('integrations.entra.console.connection.mappingTitle')}
         description={t('integrations.entra.console.connection.mappingDescription')}
+        wide
         action={
           <Button
             id="entra-console-run-discovery"
@@ -1282,7 +1288,7 @@ export function EntraConsole({
           </Button>
         }
       >
-        <div className="mb-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2 text-sm text-muted-foreground sm:grid-cols-4">
           <p>
             <span className="font-medium text-foreground">
               {t('integrations.entra.settings.mapping.savedLabel')}
@@ -1310,6 +1316,7 @@ export function EntraConsole({
         </div>
         <EntraTenantMappingTable
           refreshKey={mappingRefreshKey}
+          sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
           onSummaryChange={setMappingSummary}
           onSkippedTenantsChange={setSkippedTenants}
           onPersistedMappingChange={() => void loadConsole()}
@@ -1320,6 +1327,7 @@ export function EntraConsole({
         id="entra-skipped-tenants-panel"
         icon={SkipForward}
         title={t('integrations.entra.settings.skipped.title')}
+        description={t('integrations.entra.settings.skipped.description')}
         tone={skippedTenants.length > 0 ? 'warning' : 'default'}
       >
         {skippedTenants.length === 0 ? (
@@ -1327,15 +1335,15 @@ export function EntraConsole({
             {t('integrations.entra.settings.skipped.empty')}
           </p>
         ) : (
-          <div className="mt-2 space-y-2">
+          <div className="divide-y divide-border/60">
             {skippedTenants.map((tenant) => (
               <div
                 key={tenant.managedTenantId}
-                className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-2"
+                className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {tenant.displayName || tenant.managedTenantId}
+                    {tenant.displayName || tenant.primaryDomain || unnamedDirectoryLabel}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {tenant.primaryDomain
@@ -1373,6 +1381,7 @@ export function EntraConsole({
       <EntraClientsTab
         mappings={mappings}
         loading={loading}
+        sharedDirectoryWrites={Boolean(status?.capabilities?.sharedDirectoryWrites)}
         onChanged={loadConsole}
         onOpenConnection={() => selectTab('connection')}
       />
@@ -1415,83 +1424,84 @@ export function EntraConsole({
   }));
 
   return (
-    <div className="space-y-5" id="entra-console" data-entra-console-tab={tab}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold tracking-tight">
-              {t('integrations.entra.summary.title')}
-            </h1>
-            <Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground" id="entra-console-lead">
+    <div className="h-full" id="entra-console" data-entra-console-tab={tab}>
+      <SettingsPageFrame
+        back={back}
+        title={t('integrations.entra.summary.title')}
+        badges={<Badge variant="secondary">{t('integrations.entra.settings.badges.pro')}</Badge>}
+        subtitle={
+          <span id="entra-console-lead">
             {t('integrations.entra.console.lead', {
               clients: mappings.length,
               method: connectionMethodLabel,
             })}
-          </p>
+          </span>
+        }
+        actions={
+          <>
+            <Badge id="entra-console-health" variant={headline.variant}>
+              {headline.label}
+            </Badge>
+            <Button
+              id="entra-console-refresh"
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void loadConsole()}
+              disabled={loading}
+            >
+              {t('integrations.entra.settings.actions.refresh')}
+            </Button>
+            <Button
+              id="entra-console-pause"
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleTogglePause()}
+              disabled={pauseBusy || !schedule}
+            >
+              {schedule?.syncEnabled
+                ? t('integrations.entra.console.actions.pause')
+                : t('integrations.entra.console.actions.resume')}
+            </Button>
+            {/* A disabled control that will not say why is a dead end. The span
+                carries the tooltip because a disabled button swallows the pointer
+                events Radix listens for. */}
+            <Tooltip content={syncBlockedReason || ''} open={syncBlockedReason ? undefined : false}>
+              <span data-sync-blocked={syncBlockedReason || undefined}>
+                <Button
+                  id="entra-console-sync-now"
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleSyncAll()}
+                  disabled={syncAllBusy || Boolean(syncBlockedReason)}
+                >
+                  {syncAllBusy
+                    ? t('integrations.entra.console.actions.syncingNow')
+                    : t('integrations.entra.console.actions.syncNow')}
+                </Button>
+              </span>
+            </Tooltip>
+          </>
+        }
+      >
+        <div className="space-y-head">
+          {notice}
+          {actionMessage ? (
+            <p className="text-sm text-muted-foreground" id="entra-console-message">{actionMessage}</p>
+          ) : null}
+          {actionError ? (
+            <p className="text-sm text-destructive" id="entra-console-error">{actionError}</p>
+          ) : null}
+
+          <CustomTabs
+            tabs={tabs}
+            value={tab}
+            onTabChange={(next) => selectTab(parseEntraConsoleTab(next))}
+            idPrefix="entra-console-tab"
+          />
         </div>
-
-        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
-          <Badge id="entra-console-health" variant={headline.variant}>
-            {headline.label}
-          </Badge>
-          {/* A disabled control that will not say why is a dead end. The span
-              carries the tooltip because a disabled button swallows the pointer
-              events Radix listens for. */}
-          <Tooltip content={syncBlockedReason || ''} open={syncBlockedReason ? undefined : false}>
-            <span data-sync-blocked={syncBlockedReason || undefined}>
-              <Button
-                id="entra-console-sync-now"
-                type="button"
-                size="sm"
-                onClick={() => void handleSyncAll()}
-                disabled={syncAllBusy || Boolean(syncBlockedReason)}
-              >
-                {syncAllBusy
-                  ? t('integrations.entra.console.actions.syncingNow')
-                  : t('integrations.entra.console.actions.syncNow')}
-              </Button>
-            </span>
-          </Tooltip>
-          <Button
-            id="entra-console-pause"
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void handleTogglePause()}
-            disabled={pauseBusy || !schedule}
-          >
-            {schedule?.syncEnabled
-              ? t('integrations.entra.console.actions.pause')
-              : t('integrations.entra.console.actions.resume')}
-          </Button>
-          <Button
-            id="entra-console-refresh"
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void loadConsole()}
-            disabled={loading}
-          >
-            {t('integrations.entra.settings.actions.refresh')}
-          </Button>
-        </div>
-      </div>
-
-      {actionMessage ? (
-        <p className="text-sm text-muted-foreground" id="entra-console-message">{actionMessage}</p>
-      ) : null}
-      {actionError ? (
-        <p className="text-sm text-destructive" id="entra-console-error">{actionError}</p>
-      ) : null}
-
-      <CustomTabs
-        tabs={tabs}
-        value={tab}
-        onTabChange={(next) => selectTab(parseEntraConsoleTab(next))}
-        idPrefix="entra-console-tab"
-      />
+      </SettingsPageFrame>
 
       <EntraDiagnosticsDialog
         isOpen={diagnosticsOpen}

@@ -15,6 +15,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -24,8 +26,7 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Copy, Dice5, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getAllClients } from '@alga-psa/clients/actions';
-import type { IClient } from '@alga-psa/types';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import type { CredentialsContext } from '../../lib/actions/credentials/credentialActions';
 import type { CredentialSaveResult } from '../../lib/actions/credentials/credentialActions';
 import type { CredentialAttachment, CredentialAssociationEntityType, CredentialSummary } from '../../lib/credentials/contracts';
@@ -65,7 +66,6 @@ interface CredentialFormDialogProps {
   entityType?: CredentialAssociationEntityType | null;
   entityId?: string | null;
   editing?: CredentialSummary | null;
-  clients?: IClient[];
   context: CredentialsContext | null;
   onError?: () => void;
   /** Lets an inline host route its Back affordance through this form's dirty guard. */
@@ -141,14 +141,12 @@ export function CredentialFormDialog({
   entityType,
   entityId,
   editing,
-  clients: clientsProp,
   context,
   onError,
   onRequestClose,
 }: CredentialFormDialogProps) {
   const { t } = useTranslation('msp/credentials');
 
-  const [clients, setClients] = useState<IClient[]>(clientsProp ?? []);
   const [clientId, setClientId] = useState(defaultClientId ?? '');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -176,14 +174,6 @@ export function CredentialFormDialog({
   // Hudu destination availability is per selected client (connected AND that
   // client mapped to a Hudu company) — not a global "Hudu connected" flag.
   const [huduClientMapped, setHuduClientMapped] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!clientsProp || clientsProp.length === 0) {
-      getAllClients(false)
-        .then(setClients)
-        .catch(() => undefined);
-    }
-  }, [clientsProp]);
 
   useEffect(() => {
     if (!isOpen || editing || !clientId || context?.huduConnected !== true) {
@@ -342,15 +332,15 @@ export function CredentialFormDialog({
     }
   };
 
-  const cancelButton = (
-    <Button id="credential-form-cancel" variant="outline" onClick={requestClose} disabled={isSaving}>
-      {t('credentials.form.cancel')}
-    </Button>
-  );
-  const submitButton = (
-    <Button id="credential-form-submit" onClick={handleSubmit} disabled={isSaving}>
-      {isSaving ? t('credentials.form.saving') : t('credentials.form.save')}
-    </Button>
+  const actions = (
+    <FormActions
+      id="credential-form"
+      saveId="credential-form-submit"
+      mode={editing ? 'edit' : 'create'}
+      isSaving={isSaving}
+      onCancel={requestClose}
+      onSave={handleSubmit}
+    />
   );
 
   const body = (
@@ -370,7 +360,7 @@ export function CredentialFormDialog({
               <Label htmlFor="credential-form-client">{t('credentials.form.client')}</Label>
               <ClientPicker
                 id="credential-form-client"
-                clients={clients}
+                searchClients={searchClientsForPicker}
                 selectedClientId={clientId || null}
                 onSelect={(id) => setClientId(id ?? '')}
                 placeholder={t('credentials.form.selectClient')}
@@ -421,14 +411,14 @@ export function CredentialFormDialog({
                   <Label htmlFor="credential-form-generator-length">
                     {t('credentials.form.passwordGeneratorLength')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id="credential-form-generator-length"
-                    type="number"
+                    className="w-20"
+                    maxDecimals={0}
                     min={8}
                     max={64}
-                    className="w-20"
                     value={genLength}
-                    onChange={(event) => setGenLength(Math.max(8, Math.min(64, Number(event.target.value) || 20)))}
+                    onChange={(value) => setGenLength(Math.max(8, Math.min(64, value ?? 20)))}
                   />
                 </div>
                 {(Object.keys(PASSWORD_SETS) as Array<keyof typeof PASSWORD_SETS>).map((key) => (
@@ -559,10 +549,7 @@ export function CredentialFormDialog({
     return (
       <div id="credential-form-inline">
         {body}
-        <div className="mt-4 flex justify-end gap-2">
-          {cancelButton}
-          {submitButton}
-        </div>
+        <div className="mt-4">{actions}</div>
         <ConfirmationDialog id="credential-form-discard" isOpen={discardOpen} onClose={() => setDiscardOpen(false)} onConfirm={() => { setDiscardOpen(false); onClose(); }} title={t('credentials.form.discardTitle')} message={t('credentials.form.discardMessage')} confirmLabel={t('credentials.form.discardConfirm')} cancelLabel={t('credentials.form.keepEditing')} />
       </div>
     );
@@ -576,12 +563,7 @@ export function CredentialFormDialog({
       onClose={requestClose}
       title={editing ? t('credentials.form.editTitle') : t('credentials.form.title')}
       className="max-w-lg"
-      footer={
-        <>
-          {cancelButton}
-          {submitButton}
-        </>
-      }
+      footer={actions}
     >
       {body}
       <ConfirmationDialog id="credential-form-discard" isOpen={discardOpen} onClose={() => setDiscardOpen(false)} onConfirm={() => { setDiscardOpen(false); onClose(); }} title={t('credentials.form.discardTitle')} message={t('credentials.form.discardMessage')} confirmLabel={t('credentials.form.discardConfirm')} cancelLabel={t('credentials.form.keepEditing')} />

@@ -19,6 +19,7 @@ import {
   listInteractionStatuses,
   listInteractionTypes,
   listInteractions,
+  pickableInteractionTypes,
   type InteractionItem,
   type InteractionStatus,
   type InteractionType,
@@ -98,7 +99,7 @@ export function InteractionsScreen({ navigation }: Props) {
     if (!client || !apiKey) return;
     const controller = new AbortController();
     void listInteractionTypes(client, { apiKey, signal: controller.signal }).then((result) => {
-      if (!controller.signal.aborted && result.ok) setTypes(result.data.data);
+      if (!controller.signal.aborted && result.ok) setTypes(pickableInteractionTypes(result.data.data));
     });
     void listInteractionStatuses(client, { apiKey, signal: controller.signal }).then((result) => {
       if (!controller.signal.aborted && result.ok) setStatuses(result.data.data);
@@ -286,7 +287,7 @@ export function InteractionsScreen({ navigation }: Props) {
             ? <EmptyState title={t("list.noResults")} description={t("list.noResultsDescription")} />
             : <EmptyState title={t("list.empty")} description={t("list.emptyDescription")} />
         }
-        ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: theme.spacing.md }} color={theme.colors.primary} /> : null}
+        ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: theme.spacing.md }} color={theme.colors.primary} /> : undefined}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         onEndReached={() => void onEndReached()}
         onEndReachedThreshold={NEXT_PAGE_PREFETCH_THRESHOLD}

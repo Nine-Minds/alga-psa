@@ -60,7 +60,7 @@ export function PlanTypeSelector({
     return (
       <div className={className}>
         <label className="block mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
-          {t('typeSelector.label', { defaultValue: 'Contract Line Type' })}
+          {t('typeSelector.label', { defaultValue: 'Contract line type' })}
         </label>
         <div className="grid grid-cols-2 gap-4 mt-2"> {/* Use gap-4 like the original proposal */}
           {(Object.keys(PLAN_TYPE_DESCRIPTION_DEFAULTS) as PlanType[]).map((planType) => {
@@ -114,7 +114,7 @@ export function PlanTypeSelector({
   return (
     <div className={className}>
       <label className="block mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">
-        {t('typeSelector.label', { defaultValue: 'Contract Line Type' })}
+        {t('typeSelector.label', { defaultValue: 'Contract line type' })}
       </label>
       <CustomSelect
         id="plan-type-selector"

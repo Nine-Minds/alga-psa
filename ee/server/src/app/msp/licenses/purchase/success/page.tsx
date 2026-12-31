@@ -6,8 +6,7 @@ import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CheckCircle, ArrowRight, Loader2, Calendar, Users } from 'lucide-react';
 import Link from 'next/link';
-import { getLicenseUsageAction } from '@alga-psa/licensing/actions/license-actions';
-import { getSubscriptionInfoAction } from '@ee/lib/actions/license-actions';
+import { getLicenseUsageAction, getSubscriptionInfoAction } from '@ee/lib/actions/license-actions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 export default function LicensePurchaseSuccessPage() {
@@ -18,7 +17,7 @@ export default function LicensePurchaseSuccessPage() {
   const { t: tCommon } = useTranslation('common');
   const { formatDate } = useFormatters();
   const [loading, setLoading] = useState(true);
-  const [licenseCount, setLicenseCount] = useState<number | null>(null);
+  const [licenseCount, setLicenseCount] = useState<number | null | undefined>(undefined);
   const [scheduledDate, setScheduledDate] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,8 +67,8 @@ export default function LicensePurchaseSuccessPage() {
             <div>
               <h1 className="text-3xl font-bold mb-2">
                 {isScheduled
-                  ? t('purchaseSuccess.scheduledTitle', { defaultValue: 'Change Scheduled Successfully!' })
-                  : t('purchaseSuccess.updatedTitle', { defaultValue: 'Update Successful!' })}
+                  ? t('purchaseSuccess.scheduledTitle', { defaultValue: 'Change scheduled successfully!' })
+                  : t('purchaseSuccess.updatedTitle', { defaultValue: 'Update successful!' })}
               </h1>
               <p className="text-muted-foreground text-lg">
                 {isScheduled
@@ -103,19 +102,25 @@ export default function LicensePurchaseSuccessPage() {
               <div className="flex items-center justify-center gap-3 mb-3">
                 <Users className="h-6 w-6 text-primary-500" />
                 <h2 className="text-lg font-semibold">
-                  {t('purchaseSuccess.licenseInformation', { defaultValue: 'License Information' })}
+                  {t('purchaseSuccess.licenseInformation', { defaultValue: 'License information' })}
                 </h2>
               </div>
               <div className="text-center space-y-2">
-                {licenseCount !== null && (
+                {licenseCount !== undefined && (
                   <div>
                     <p className="text-sm text-muted-foreground mb-1">
                       {t('purchaseSuccess.youNowHave', { defaultValue: 'You now have' })}
                     </p>
-                    <p className="text-5xl font-bold text-primary-500">{licenseCount}</p>
-                    <p className="text-lg text-muted-foreground mt-1">
-                      {t('purchaseSuccess.totalLicenses', { defaultValue: 'total licenses' })}
+                    <p className="text-5xl font-bold text-primary-500">
+                      {licenseCount === null
+                        ? t('purchaseSuccess.unlimitedLicenses', { defaultValue: 'Unlimited' })
+                        : licenseCount}
                     </p>
+                    {licenseCount !== null && (
+                      <p className="text-lg text-muted-foreground mt-1">
+                        {t('purchaseSuccess.totalLicenses', { defaultValue: 'total licenses' })}
+                      </p>
+                    )}
                   </div>
                 )}
                 {isScheduled && scheduledDate && (
@@ -178,7 +183,7 @@ export default function LicensePurchaseSuccessPage() {
                   <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <span className="text-sm text-muted-foreground">
                     {t('purchaseSuccess.updatedSteps.createUsers', {
-                      defaultValue: 'You can create new users immediately from User Management',
+                      defaultValue: 'You can create new users immediately from User management',
                     })}
                   </span>
                 </li>
@@ -198,7 +203,7 @@ export default function LicensePurchaseSuccessPage() {
           {sessionId && (
             <details className="rounded-lg border p-4">
               <summary className="text-sm font-medium cursor-pointer hover:text-primary-500">
-                {t('purchaseSuccess.sessionDetails', { defaultValue: 'Session Details (for support)' })}
+                {t('purchaseSuccess.sessionDetails', { defaultValue: 'Session details (for support)' })}
               </summary>
               <div className="mt-3 pt-3 border-t">
                 <p className="text-xs text-muted-foreground mb-1">
@@ -215,7 +220,7 @@ export default function LicensePurchaseSuccessPage() {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link href="/msp/account" className="flex-1">
               <Button id="go-to-account-btn" variant="default" className="w-full gap-2">
-                {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account Management' })}
+                {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>

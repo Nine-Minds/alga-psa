@@ -129,7 +129,9 @@ export class JobHandlerRegistry {
     // Tenant-scoped jobs are gated for suspended tenants (e.g. cancelled,
     // pending deletion). The job completes as a logged skip — no retry, no
     // DLQ — and jobs without a tenantId (system scope) are unaffected.
-    if (data?.tenantId && await this.isTenantGated(data.tenantId)) {
+    if (data?.tenantId && await this.isTenantGated(data.tenantId) &&
+      !(name === 'migration_apply' && await (await import('@alga-psa/jobs/lib/migrations/transferDispatch'))
+        .admittedApplyDelivery(await getAdminConnection(), data.tenantId, data))) {
       logger.info(`Skipping job handler for suspended tenant: ${name}`, {
         jobId,
         tenantId: data.tenantId,

@@ -27,22 +27,22 @@ describe('quick add ticket i18n wiring contract', () => {
     const source = read('./QuickAddTicket.tsx');
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
-    expect(source).toContain("t('quickAdd.dialogLabel', 'Quick Add Ticket Dialog')");
-    expect(source).toContain("t('quickAdd.dialogTitle', 'Quick Add Ticket')");
-    expect(source).toContain("t('quickAdd.formLabel', 'Quick Add Ticket Form')");
-    expect(source).toContain("t('quickAdd.titlePlaceholder', 'Ticket Title *')");
+    expect(source).toContain("t('quickAdd.dialogLabel', 'Quick add ticket dialog')");
+    expect(source).toContain("t('quickAdd.dialogTitle', 'Quick add ticket')");
+    expect(source).toContain("t('quickAdd.formLabel', 'Quick add ticket form')");
+    expect(source).toContain("t('quickAdd.titlePlaceholder', 'Ticket title *')");
     expect(source).toContain("t('quickAdd.descriptionLabel', 'Description')");
     expect(source).toContain("t('quickAdd.descriptionPlaceholder', 'Description')");
-    expect(source).toContain("t('quickAdd.clientPlaceholder', 'Select Client *')");
+    expect(source).toContain("t('quickAdd.clientPlaceholder', 'Select client *')");
     expect(source).toContain("t('quickAdd.selectContact', 'Select contact')");
     expect(source).toContain("t('quickAdd.selectLocation', 'Select location')");
-    expect(source).toContain("t('quickAdd.boardPlaceholder', 'Select Board *')");
-    expect(source).toContain("t('quickAdd.assignedTo', 'Assigned To')");
-    expect(source).toContain("t('quickAdd.additionalAgents', 'Additional Agents')");
+    expect(source).toContain("t('quickAdd.boardPlaceholder', 'Select board *')");
+    expect(source).toContain("t('quickAdd.assignedTo', 'Assigned to')");
+    expect(source).toContain("t('quickAdd.additionalAgents', 'Additional agents')");
     expect(source).toContain("t('quickAdd.selectCategory', 'Select category')");
-    expect(source).toContain("t('quickAdd.statusPlaceholder', 'Select Status *')");
-    expect(source).toContain("t('quickAdd.selectPriority', 'Select Priority *')");
-    expect(source).toContain("t('quickAdd.dueDate', 'Due Date')");
+    expect(source).toContain("t('quickAdd.statusPlaceholder', 'Select status *')");
+    expect(source).toContain("t('quickAdd.selectPriority', 'Select priority *')");
+    expect(source).toContain("t('quickAdd.dueDate', 'Due date')");
     expect(source).toContain("t('quickAdd.selectDate', 'Select date')");
     // The due date is one date+time field now, not a date picker beside a time
     // picker. Its time half hints the locale's own clock format ("09:00",

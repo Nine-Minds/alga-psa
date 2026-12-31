@@ -9,9 +9,9 @@ import { useTranslation } from '../lib/i18n/client';
 type InputSize = 'sm' | 'md' | 'lg';
 
 const inputSizeClasses: Record<InputSize, string> = {
-  sm: 'py-1 px-2 text-xs h-8',
-  md: 'py-1.5 px-3 text-sm h-9',
-  lg: 'py-3 px-4 text-base h-12',
+  sm: 'px-2 text-xs h-control-sm',
+  md: 'px-3 text-sm h-control',
+  lg: 'px-4 text-base h-control-lg',
 };
 
 interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'size'> {
@@ -78,13 +78,17 @@ export function Input({
     [forwardedRef]
   );
 
+  // Reflection metadata can be forwarded to automation clients.
+  const reflectedValue = props.type?.toLowerCase() !== 'password' && typeof value === 'string'
+    ? value : undefined;
+
   // Use provided data-automation-id or register normally
   const { automationIdProps: textProps, updateMetadata } = useAutomationIdAndRegister<FormFieldComponent>({
     id,
     type: 'formField',
     fieldType: 'textField',
     label,
-    value: typeof value === 'string' ? value : undefined,
+    value: reflectedValue,
     disabled,
     required
   }, () => [
@@ -105,13 +109,13 @@ export function Input({
   useEffect(() => {
     if (updateMetadata) {
       updateMetadata({
-        value: typeof value === 'string' ? value : undefined,
+        value: reflectedValue,
         label,
         disabled,
         required
       });
     }
-  }, [value, updateMetadata, label, disabled, required]);
+  }, [reflectedValue, updateMetadata, label, disabled, required]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isComposing.current && preserveCursor) {
@@ -156,7 +160,7 @@ export function Input({
   return (
     <div className={containerClassName !== undefined ? containerClassName : "mb-0"}>
       {label && (
-        <label htmlFor={fieldId} className={`block text-sm font-medium mb-1 ${hasErrorState ? 'text-destructive' : 'text-[rgb(var(--color-text-700))]'}`}>
+        <label htmlFor={fieldId} className={`block text-sm font-medium mb-label ${hasErrorState ? 'text-destructive' : 'text-[rgb(var(--color-text-700))]'}`}>
           {label}
           {required && <span className="text-[rgb(var(--color-text-500))] ml-0.5" aria-hidden="true">*</span>}
         </label>
@@ -171,10 +175,10 @@ export function Input({
           {...finalAutomationProps}
           id={fieldId}
           ref={mergedRef}
-          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${
+          className={`w-full ${inputSizeClasses[size]} border rounded-lg shadow-sm focus:outline-none focus:ring-2 bg-white dark:bg-[rgb(var(--color-card))] text-[rgb(var(--color-text-900))] placeholder:text-[rgb(var(--color-text-400))] ${leadingAdornment ? 'pl-8' : ''} ${props.type === 'file' ? 'leading-[calc(var(--ui-control-height)-2px)]' : ''} ${
           hasErrorState
             ? 'border-destructive focus:ring-destructive focus:border-destructive bg-[rgb(var(--color-destructive)/0.1)]'
-            : 'border-border focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent file:mr-3 file:rounded-md file:border-0 file:bg-[rgba(var(--color-primary-500),0.08)] file:px-3 file:py-2 file:text-sm file:font-medium file:text-[rgb(var(--color-primary-700))]'
+            : 'border-border focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent file:mr-3 file:rounded-md file:border-0 file:bg-[rgba(var(--color-primary-500),0.08)] file:px-3 file:py-0.5 file:text-sm file:leading-5 file:font-medium file:text-[rgb(var(--color-primary-700))]'
         } ${className}`}
         value={value}
         disabled={disabled}

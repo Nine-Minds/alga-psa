@@ -177,7 +177,7 @@ export default function SecretDialog({
         onClick={() => (document.getElementById('secret-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
         disabled={!canSubmit() || saving}
       >
-        {saving ? t('secrets.dialog.actions.saving') : isEditing ? t('secrets.dialog.actions.update') : t('secrets.dialog.actions.create')}
+        {saving ? t('common:actions.saving') : isEditing ? t('secrets.dialog.actions.update') : t('secrets.dialog.actions.create')}
       </Button>
     </div>
   );

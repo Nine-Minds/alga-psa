@@ -513,9 +513,9 @@ async function completeContractWizardFlow(
     }
 
     await page.locator('[data-automation-id="wizard-next"]').click();
-    await expect(page.getByRole('button', { name: 'Add Service' })).toBeVisible({ timeout: 3000 });
+    await expect(page.getByRole('button', { name: 'Add service' })).toBeVisible({ timeout: 3000 });
 
-    await page.getByRole('button', { name: 'Add Service' }).click();
+    await page.getByRole('button', { name: 'Add service' }).click();
 
     const serviceSelectComponent = await findComponent(
       page,
@@ -559,12 +559,12 @@ async function completeContractWizardFlow(
 
     await page.locator('[data-automation-id="wizard-next"]').click();
     await expect(
-      page.getByRole('heading', { name: 'Hourly Services' }).first()
+      page.getByRole('heading', { name: 'Hourly services' }).first()
     ).toBeVisible({ timeout: 3000 });
 
     if (options?.hourlyService) {
       const hourly = options.hourlyService;
-      await page.getByRole('button', { name: /Add Hourly Service/i }).click();
+      await page.getByRole('button', { name: /Add hourly service/i }).click();
 
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).last();
       await serviceSelect.click();
@@ -610,12 +610,12 @@ async function completeContractWizardFlow(
 
     await page.locator('[data-automation-id="wizard-next"]').click();
     await expect(
-      page.getByRole('heading', { name: 'Usage-Based Services' }).first()
+      page.getByRole('heading', { name: 'Usage-based services' }).first()
     ).toBeVisible({ timeout: 3000 });
 
     if (options?.usageBucketOverlay) {
       const usage = options.usageBucketOverlay;
-      await page.getByRole('button', { name: /Add Usage-Based Service/i }).click();
+      await page.getByRole('button', { name: /Add usage-based service/i }).click();
 
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).last();
       await serviceSelect.click();
@@ -650,7 +650,7 @@ async function completeContractWizardFlow(
 
     await page.locator('[data-automation-id="wizard-next"]').click();
     await expect(
-      page.getByRole('heading', { name: 'Review Contract' }).first()
+      page.getByRole('heading', { name: 'Review contract' }).first()
     ).toBeVisible({ timeout: 3000 });
 
     if (options?.onReview) {
@@ -1002,7 +1002,7 @@ test.describe('Contract Wizard Happy Path', () => {
         onReview: async (page) => {
           const dialogText = (await page.locator('[data-automation-id="dialog-dialog"]').textContent()) || '';
           expect(dialogText).toMatch(/\$500\.00/);
-          expect(dialogText).toMatch(/Overage Rate:?\s*\$150(?:\.00)?\/hour/i);
+          expect(dialogText).toMatch(/Overage rate:?\s*\$150(?:\.00)?\/hour/i);
         },
       });
 
@@ -1252,8 +1252,8 @@ test.describe('Contract Wizard Invalid Numeric Inputs', () => {
 
       // Next to Fixed Fee step
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await expect(page.getByRole('button', { name: 'Add Service' })).toBeVisible();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await expect(page.getByRole('button', { name: 'Add service' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add service' }).click();
 
       // Select a fixed service
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).first();
@@ -1343,7 +1343,7 @@ test.describe('Date Picker Timezone Regression', () => {
         await page.locator('[data-automation-id="wizard-next"]').click();
         await page.waitForTimeout(200); // small debounce for UI updates
       }
-      await expect(page.getByRole('heading', { name: 'Review Contract' })).toBeVisible({ timeout: 5000 });
+      await expect(page.getByRole('heading', { name: 'Review contract' })).toBeVisible({ timeout: 5000 });
 
       // Assert Contract Period shows the 1st of the month, not the previous date
       const pageText = await page.textContent('body');
@@ -1408,7 +1408,7 @@ test.describe('Date Picker Timezone Regression', () => {
 
       // Minimal fixed config
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await page.getByRole('button', { name: 'Add service' }).click();
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).first();
       await serviceSelect.click();
       await page.getByRole('option', { name: fixedServiceName }).click();
@@ -1475,7 +1475,7 @@ test.describe('Contract Wizard Corner Cases', () => {
   async function advanceToReview(page: Page) {
     for (let i = 0; i < 6; i++) {
       const isReview = await page
-        .getByRole('heading', { name: 'Review Contract' })
+        .getByRole('heading', { name: 'Review contract' })
         .first()
         .isVisible()
         .catch(() => false);
@@ -1483,7 +1483,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
       await page.waitForTimeout(150);
     }
-    await expect(page.getByRole('heading', { name: 'Review Contract' }).first()).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Review contract' }).first()).toBeVisible({ timeout: 5000 });
   }
 
   test('basics required-field guards block Next and show errors', async ({ page }) => {
@@ -1516,7 +1516,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       // Fill start date and proceed
       await pickCalendarDate(page, 'start-date', new Date(now.getFullYear(), now.getMonth(), Math.min(15, 28)));
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await expect(page.getByRole('heading', { name: 'Fixed Fee Services' }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Fixed fee services' }).first()).toBeVisible();
     } finally {
       if (tenantData) {
         const tenantId = tenantData.tenant.tenantId;
@@ -1546,8 +1546,8 @@ test.describe('Contract Wizard Corner Cases', () => {
       await selectClientAndName(page, tenantData.client!.clientName, `Skip Logic ${uuidv4().slice(0, 4)}`);
       await pickCalendarDate(page, 'start-date', now);
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await expect(page.getByRole('button', { name: 'Add Service' })).toBeVisible();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await expect(page.getByRole('button', { name: 'Add service' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add service' }).click();
       // Pick service but do not set base rate
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).first();
       await serviceSelect.click();
@@ -1557,7 +1557,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       await expect(page.getByText(/Base rate is required/i)).toBeVisible();
       // Skip should still move forward per current design
       await page.locator('[data-automation-id="wizard-skip"], #wizard-skip').click();
-      await expect(page.getByRole('heading', { name: 'Hourly Services' }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Hourly services' }).first()).toBeVisible();
     } finally {
       if (tenantData) {
         const tenantId = tenantData.tenant.tenantId;
@@ -1600,7 +1600,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       await selectClientAndName(page, tenantData.client!.clientName, contractName);
       await pickCalendarDate(page, 'start-date', now);
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await page.getByRole('button', { name: 'Add service' }).click();
       const serviceSelect = page.getByRole('combobox', { name: /Select a service/i }).first();
       await serviceSelect.click();
       await page.getByRole('option', { name: fixedServiceName }).click();
@@ -1696,14 +1696,14 @@ test.describe('Contract Wizard Corner Cases', () => {
       await selectClientAndName(page, tenantData.client!.clientName, contractName);
       await pickCalendarDate(page, 'start-date', now);
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await page.getByRole('button', { name: 'Add service' }).click();
       // Service A qty 2
       let select = page.getByRole('combobox', { name: /Select a service/i }).first();
       await select.click();
       await page.getByRole('option', { name: serviceA }).click();
       await page.locator('[data-automation-id="fixed-line-0-quantity-0"], #fixed-line-0-quantity-0').fill('2');
       // Add B
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await page.getByRole('button', { name: 'Add service' }).click();
       select = page.getByRole('combobox', { name: /Select a service/i }).last();
       await select.click();
       await page.getByRole('option', { name: serviceB }).click();
@@ -1767,14 +1767,14 @@ test.describe('Contract Wizard Corner Cases', () => {
       await pickCalendarDate(page, 'start-date', now);
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click(); // Fixed
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click(); // Hourly
-      await page.getByRole('button', { name: /Add Hourly Service/i }).click();
+      await page.getByRole('button', { name: /Add hourly service/i }).click();
       let s = page.getByRole('combobox', { name: /Select a service/i }).first();
       await s.click();
       await page.getByRole('option', { name: hourlyA }).click();
       await page.fill('#hourly-rate-0', (15000 / 100).toFixed(2));
       await page.locator('#hourly-rate-0').press('Tab');
 
-      await page.getByRole('button', { name: /Add Hourly Service/i }).click();
+      await page.getByRole('button', { name: /Add hourly service/i }).click();
       s = page.getByRole('combobox', { name: /Select a service/i }).last();
       await s.click();
       await page.getByRole('option', { name: hourlyB }).click();
@@ -1787,7 +1787,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       // Advance to review to ensure UI renders section
       await advanceToReview(page);
       const review = (await page.locator('[data-automation-id="dialog-dialog"]').textContent()) || '';
-      expect(review).toMatch(/Hourly Services/i);
+      expect(review).toMatch(/Hourly services/i);
       expect(review).toContain(hourlyA);
       expect(review).toContain(hourlyB);
       await page.locator('[data-automation-id="wizard-finish"], #wizard-finish').click();
@@ -1963,7 +1963,7 @@ test.describe('Contract Wizard Corner Cases', () => {
       await pickCalendarDate(page, 'start-date', now);
       // Minimal Fixed
       await page.locator('[data-automation-id="wizard-next"], #wizard-next').click();
-      await page.getByRole('button', { name: 'Add Service' }).click();
+      await page.getByRole('button', { name: 'Add service' }).click();
       const sel = page.getByRole('combobox', { name: /Select a service/i }).first();
       await sel.click();
       await page.getByRole('option', { name: serviceName }).click();

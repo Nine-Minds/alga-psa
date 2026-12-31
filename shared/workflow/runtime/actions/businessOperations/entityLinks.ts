@@ -180,7 +180,7 @@ export function registerEntityLinkActions(): void {
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: {
-      label: 'Upsert Entity Link',
+      label: 'Upsert entity link',
       category: 'Data Store',
       description: 'Create or update a persisted link between two workflow entities.',
     },
@@ -217,7 +217,7 @@ export function registerEntityLinkActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'Lookup Entity Links',
+      label: 'Lookup entity links',
       category: 'Data Store',
       description: 'Find persisted entity links by source entity and direction.',
     },
@@ -242,7 +242,7 @@ export function registerEntityLinkActions(): void {
     sideEffectful: true,
     idempotency: { mode: 'actionProvided', key: actionProvidedKey },
     ui: {
-      label: 'Delete Entity Links',
+      label: 'Delete entity links',
       category: 'Data Store',
       description: 'Delete persisted entity links by side and optional relation.',
     },
@@ -283,7 +283,7 @@ export function registerEntityLinkActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'List Entity Links',
+      label: 'List entity links',
       category: 'Data Store',
       description: 'List persisted entity links in a namespace.',
     },
@@ -311,7 +311,7 @@ export function registerEntityLinkActions(): void {
     sideEffectful: false,
     idempotency: { mode: 'engineProvided' },
     ui: {
-      label: 'List Link Namespaces',
+      label: 'List link namespaces',
       category: 'Data Store',
       description: 'List workflow entity-link namespaces used by this tenant.',
     },

@@ -20,7 +20,7 @@ import type { ClientAttentionFlag } from '../../../lib/commandCenterTypes';
 interface ConcernsCardProps {
   id: string;
   flags: ClientAttentionFlag[];
-  formatMoney: (cents: number) => string;
+  formatMoney: (cents: number, currency?: string) => string;
   onFlagClick: (flag: ClientAttentionFlag) => void;
   className?: string;
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -57,13 +57,16 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
   }
 
   const labelFor = (flag: ClientAttentionFlag): string => {
+    const amounts = flag.amountsByCurrency?.map(entry =>
+      formatMoney(entry.amountCents, entry.currencyCode)).join(' · ')
+      ?? (flag.amountCents != null ? formatMoney(flag.amountCents) : '');
     switch (flag.kind) {
       case 'draft_invoices':
         return t('clientCommandCenter.flags.draftInvoices', {
           defaultValue_one: '1 draft invoice — {{amount}} unbilled · {{ref}}',
           defaultValue_other: '{{count}} draft invoices — {{amount}} unbilled · {{ref}}',
           count: flag.count,
-          amount: flag.amountCents != null ? formatMoney(flag.amountCents) : '',
+          amount: amounts,
           ref: flag.refLabel ?? '',
         });
       case 'so_partial':
@@ -117,7 +120,9 @@ export default function ConcernsCard({ id, flags, formatMoney, onFlagClick, clas
           ref: flag.refLabel ?? '',
         });
       case 'wip_aging': {
-        const materials = flag.amountCents ? ` · ${formatMoney(flag.amountCents)} materials` : '';
+        const materials = amounts ? ` · ${t('clientCommandCenter.money.unbilledMaterials', {
+          defaultValue: '{{amount}} materials', amount: amounts,
+        })}` : '';
         return t('clientCommandCenter.flags.wipAging', {
           defaultValue_one: '1 unbilled item — {{days}}d old{{materials}}',
           defaultValue_other: '{{count}} unbilled items — oldest {{days}}d{{materials}}',

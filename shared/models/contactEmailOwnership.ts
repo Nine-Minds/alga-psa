@@ -120,7 +120,8 @@ export type ContactEmailConflictTranslate = (key: string, params?: Record<string
  * `clientVisible` is the CALLER's decision (does this subject have read scope
  * over the owning contact and its client?). When it is false nothing about the
  * owner is named: not the client, and not the contact either, since "Jane at
- * an unnamed client" still discloses tenant structure.
+ * an unnamed client" still discloses tenant structure. The text is then main's own
+ * generic "already in use" message, so a reader cannot tell the two cases apart.
  * Keys live in `msp/contacts` under `errors.contact.emailConflict`.
  */
 export function describeContactEmailConflict(
@@ -130,7 +131,9 @@ export function describeContactEmailConflict(
 ): string {
   const prefix = 'errors.contact.emailConflict';
   if (!clientVisible) {
-    return t(`${prefix}.anotherClient`);
+    // The generic "already in use" result the contact create command gives a caller outside the
+    // holder's read scope (`errors.contact.emailInUse`): nothing about the holder is named.
+    return t('errors.contact.emailInUse');
   }
 
   const name = conflict.fullName || conflict.clientName || '';

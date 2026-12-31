@@ -77,7 +77,7 @@ export default async function PasswordResetConfirmation({
           <Button
             id="proceed-to-sign-in-btn"
             variant="default"
-            className="w-full px-4 py-2 text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] rounded-md hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
+            className="w-full px-4 text-sm font-medium text-white bg-[rgb(var(--color-primary-600))] rounded-md hover:bg-[rgb(var(--color-primary-700))] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[rgb(var(--color-primary-500))]"
           >
             {t('passwordReset.confirmation.continue', 'Continue')}
           </Button>

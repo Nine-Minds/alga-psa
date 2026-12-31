@@ -75,7 +75,9 @@ describe('Calendar and Microsoft migration plan contract', () => {
     expect(integrationsCalendarTest).not.toContain('shows the Calendar category in CE');
 
     expect(userProfileCalendarTest).toContain('gates the Calendar tab through the shared calendar availability helper and the enterprise wrapper');
-    expect(userProfileCalendarTest).toContain('resolveUserProfileTab(tabParam, isCalendarTabAvailable)');
+    // The profile now resolves ?tab= through the seat-aware resolver, which derives its tabs from the same
+    // calendar availability helper (getVisibleUserProfileTabs) plus AlgaDesk Equipment availability; its CE/EE behaviour is in profileTabEligibility.test.ts.
+    expect(userProfileCalendarTest).toContain('resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable })');
     expect(userProfileCalendarTest).toContain(
       `expect(source).not.toContain("import { CalendarIntegrationsSettings } from '@alga-psa/integrations/components';");`
     );

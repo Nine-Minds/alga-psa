@@ -1,13 +1,15 @@
 'use server';
 
-import { buildTenantPortalSlug, getConnection, getTenantIdBySlug, tenantDb } from '@alga-psa/db';
+import { buildTenantPortalSlug, getTenantIdBySlug } from '@alga-psa/db';
+import { resolveTenantFromPortalDomain } from '@alga-psa/auth/lib/portalDomainTenant';
+import { readTenantPortalSettings } from '../../server/tenantSettingsStore';
 import { TenantBranding } from './tenantBrandingActions';
 import { unstable_cache } from 'next/cache';
 import { LOCALE_CONFIG, SupportedLocale, isSupportedLocale, normalizeLocale } from '@alga-psa/core/i18n/config';
 import { isEnterprise } from '@alga-psa/core/features';
 import { scopeBrandingToEdition } from '../../lib/generateBrandingStyles';
+import { sanitizePortalBranding } from '../../lib/sanitizePortalBranding';
 import { DEFAULT_TENANT_THEME, normalizeTenantTheme, type TenantTheme } from '../../lib/tenantTheme';
-import type { Knex } from 'knex';
 
 const DEV_HOSTS = new Set([
   '',
@@ -23,16 +25,7 @@ export interface TenantPortalConfig {
   theme: TenantTheme;
 }
 
-const tenantSettingsQuery = (knex: Knex, tenant: string) =>
-  tenantDb(knex, tenant).table('tenant_settings');
-
-const PORTAL_DOMAIN_TENANT_DISCOVERY = 'tenant-discovery';
-
-async function getTenantSettings(tenantId: string) {
-  const tenantKnex = await getConnection(tenantId);
-  return tenantSettingsQuery(tenantKnex, tenantId)
-    .first();
-}
+const getTenantSettings = readTenantPortalSettings;
 
 function normalizePortalHost(domain: string): string {
   return domain
@@ -47,50 +40,17 @@ function isDevPortalHost(normalizedDomain: string): boolean {
   return DEV_HOSTS.has(normalizedDomain) || normalizedDomain.endsWith('.localhost');
 }
 
+// `normalizedDomain` comes from normalizePortalHost, which strips `www.`; that is a
+// branding/slug convenience, not something the shared resolver does.
 async function lookupTenantSettingsByDomain(normalizedDomain: string) {
-  if (normalizedDomain.includes('.algapsa.com') || normalizedDomain.includes('.9minds.ai')) {
-    const parts = normalizedDomain.split('.');
-    if (parts.length >= 3 && parts[1] === 'portal') {
-      const tenantPrefix = parts[0];
-      const knex = await getConnection();
-
-      const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-        .unscoped('portal_domains', 'tenant discovery from client portal subdomain')
-        .where('canonical_host', 'like', `${tenantPrefix}.portal.%`)
-        .andWhere('status', 'active')
-        .first();
-
-      if (!portalDomain) {
-        console.log('[getTenantBrandingByDomain] No portal found for subdomain:', tenantPrefix);
-        return { tenantSettings: null, tenantId: null };
-      }
-
-      const tenantSettings = await getTenantSettings(portalDomain.tenant);
-      return { tenantSettings, tenantId: portalDomain.tenant };
-    }
-
+  const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
+  if (!tenantId) {
+    console.log('[getTenantBrandingByDomain] No active portal domain found for:', normalizedDomain);
     return { tenantSettings: null, tenantId: null };
   }
 
-  const knex = await getConnection();
-  const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-    .unscoped('portal_domains', 'tenant discovery from client portal custom domain')
-    .whereRaw('lower(domain) = ?', [normalizedDomain])
-    .first();
-
-  console.log('[getTenantBrandingByDomain] Portal domain query result:', portalDomain);
-
-  if (!portalDomain) {
-    console.log('[getTenantBrandingByDomain] No portal domain found for:', normalizedDomain);
-    return { tenantSettings: null, tenantId: null };
-  }
-
-  if (portalDomain.status !== 'active') {
-    console.log('[getTenantBrandingByDomain] Portal domain not active. Status:', portalDomain.status);
-  }
-
-  const tenantSettings = await getTenantSettings(portalDomain.tenant);
-  return { tenantSettings, tenantId: portalDomain.tenant };
+  const tenantSettings = await getTenantSettings(tenantId);
+  return { tenantSettings, tenantId };
 }
 
 async function fetchTenantPortalConfig(domain: string): Promise<TenantPortalConfig> {
@@ -107,7 +67,7 @@ async function fetchTenantPortalConfig(domain: string): Promise<TenantPortalConf
     }
 
     const { tenantSettings, tenantId } = await lookupTenantSettingsByDomain(normalizedDomain);
-    if (!tenantSettings?.settings) {
+    if (!tenantSettings) {
       if (tenantId) {
         console.log('[getTenantBrandingByDomain] No tenant settings found for tenant:', tenantId);
       }
@@ -115,18 +75,18 @@ async function fetchTenantPortalConfig(domain: string): Promise<TenantPortalConf
     }
 
     const branding = scopeBrandingToEdition(
-      tenantSettings.settings.branding || null,
+      sanitizePortalBranding(tenantSettings.branding),
       isEnterprise,
     );
 
-    const locale = normalizeLocale(tenantSettings.settings.clientPortal?.defaultLocale)
-      ?? normalizeLocale(tenantSettings.settings.defaultLocale);
+    const locale = normalizeLocale(tenantSettings.clientPortalDefaultLocale)
+      ?? normalizeLocale(tenantSettings.defaultLocale);
 
     return {
       branding,
       locale,
       theme: isEnterprise
-        ? normalizeTenantTheme(tenantSettings.settings.theme)
+        ? normalizeTenantTheme(tenantSettings.theme)
         : DEFAULT_TENANT_THEME,
     };
   } catch (error) {
@@ -148,40 +108,6 @@ const getTenantPortalConfigCached = unstable_cache(
   }
 );
 
-/**
- * Tenant that owns an *active* portal host, by the same two resolution paths the
- * branding lookup uses (custom domain, and the `<prefix>.portal.*` canonical
- * host). Unlike branding this refuses non-active rows: sign-in scoping hangs off
- * this answer, and authenticating against a domain that is not serving yet would
- * be worse than asking the visitor which organization they meant.
- */
-async function lookupActivePortalDomainTenant(normalizedDomain: string): Promise<string | null> {
-  if (normalizedDomain.includes('.algapsa.com') || normalizedDomain.includes('.9minds.ai')) {
-    const parts = normalizedDomain.split('.');
-    if (parts.length >= 3 && parts[1] === 'portal') {
-      const knex = await getConnection();
-      const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-        .unscoped('portal_domains', 'tenant discovery from client portal subdomain')
-        .where('canonical_host', 'like', `${parts[0]}.portal.%`)
-        .andWhere('status', 'active')
-        .first();
-
-      return portalDomain?.tenant ?? null;
-    }
-
-    return null;
-  }
-
-  const knex = await getConnection();
-  const portalDomain = await tenantDb(knex, PORTAL_DOMAIN_TENANT_DISCOVERY)
-    .unscoped('portal_domains', 'tenant discovery from client portal custom domain')
-    .whereRaw('lower(domain) = ?', [normalizedDomain])
-    .andWhere('status', 'active')
-    .first();
-
-  return portalDomain?.tenant ?? null;
-}
-
 async function fetchTenantSlugByDomain(domain: string): Promise<string | null> {
   try {
     const normalizedDomain = normalizePortalHost(domain);
@@ -189,7 +115,7 @@ async function fetchTenantSlugByDomain(domain: string): Promise<string | null> {
       return null;
     }
 
-    const tenantId = await lookupActivePortalDomainTenant(normalizedDomain);
+    const tenantId = await resolveTenantFromPortalDomain(normalizedDomain);
     if (!tenantId) {
       console.log('[getTenantSlugByDomain] No active portal domain for:', normalizedDomain);
       return null;
@@ -229,19 +155,19 @@ async function fetchTenantPortalConfigBySlug(slug: string): Promise<TenantPortal
     }
 
     const tenantSettings = await getTenantSettings(tenantId);
-    if (!tenantSettings?.settings) {
+    if (!tenantSettings) {
       return { branding: null, locale: null, theme: DEFAULT_TENANT_THEME };
     }
 
     return {
       branding: scopeBrandingToEdition(
-        tenantSettings.settings.branding || null,
+        sanitizePortalBranding(tenantSettings.branding),
         isEnterprise,
       ),
-      locale: normalizeLocale(tenantSettings.settings.clientPortal?.defaultLocale)
-        ?? normalizeLocale(tenantSettings.settings.defaultLocale),
+      locale: normalizeLocale(tenantSettings.clientPortalDefaultLocale)
+        ?? normalizeLocale(tenantSettings.defaultLocale),
       theme: isEnterprise
-        ? normalizeTenantTheme(tenantSettings.settings.theme)
+        ? normalizeTenantTheme(tenantSettings.theme)
         : DEFAULT_TENANT_THEME,
     };
   } catch (error) {
@@ -303,8 +229,8 @@ export async function getTenantLocaleBySlug(slug: string): Promise<SupportedLoca
 export async function getTenantLocaleByTenantId(tenantId: string): Promise<SupportedLocale | null> {
   try {
     const tenantSettings = await getTenantSettings(tenantId);
-    return normalizeLocale(tenantSettings?.settings?.clientPortal?.defaultLocale)
-      ?? normalizeLocale(tenantSettings?.settings?.defaultLocale);
+    return normalizeLocale(tenantSettings?.clientPortalDefaultLocale)
+      ?? normalizeLocale(tenantSettings?.defaultLocale);
   } catch (error) {
     console.error('[getTenantLocaleByTenantId] Error fetching locale:', error);
     return null;
@@ -322,16 +248,14 @@ export async function invalidateDomainBrandingCache(_domain: string): Promise<vo
  */
 export async function getTenantBrandingByTenantId(tenantId: string): Promise<TenantBranding | null> {
   try {
-    const knex = await getConnection(tenantId);
-    const tenantSettings = await tenantSettingsQuery(knex, tenantId)
-      .first();
+    const tenantSettings = await getTenantSettings(tenantId);
 
-    if (!tenantSettings?.settings) {
+    if (!tenantSettings) {
       console.log('[getTenantBrandingByTenantId] No tenant settings found for tenant:', tenantId);
       return null;
     }
 
-    return scopeBrandingToEdition(tenantSettings.settings.branding || null, isEnterprise);
+    return scopeBrandingToEdition(sanitizePortalBranding(tenantSettings.branding), isEnterprise);
   } catch (error) {
     console.error('[getTenantBrandingByTenantId] Error fetching branding:', error);
     return null;

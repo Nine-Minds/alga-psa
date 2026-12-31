@@ -14,6 +14,11 @@ const saveTeamsIntegrationSettingsMock = vi.hoisted(() => vi.fn());
 const runTeamsDiagnosticsMock = vi.hoisted(() => vi.fn());
 const sendTeamsTestMessageMock = vi.hoisted(() => vi.fn());
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 vi.mock('../../../actions', () => ({
   getMicrosoftIntegrationStatus: (...args: unknown[]) => getMicrosoftIntegrationStatusMock(...args),
   getTeamsIntegrationStatus: (...args: unknown[]) => getTeamsIntegrationStatusMock(...args),
@@ -119,7 +124,7 @@ function diagnosticsReport(overrides: Record<string, unknown> = {}) {
 
 async function renderSettings() {
   render(<TeamsIntegrationSettings />);
-  await waitFor(() => expect(screen.getByText('Diagnostics & Test Message')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('Diagnostics & test message')).toBeInTheDocument());
 }
 
 describe('TeamsIntegrationSettings diagnostics panel', () => {
@@ -205,6 +210,90 @@ describe('TeamsIntegrationSettings diagnostics panel', () => {
     await renderSettings();
     expect(screen.getByRole('button', { name: /Run diagnostics/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Send test message/i })).toBeDisabled();
+  });
+
+  it('T018: renders source-appropriate bot credential banner copy, and none once credentials resolve', async () => {
+    const withBotCredentials = (overrides: Record<string, unknown>) => {
+      const status = teamsStatus();
+      return { ...status, integration: { ...status.integration, ...overrides } };
+    };
+
+    // Appliance: point the admin at the selected Microsoft profile.
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: false, botCredentialSource: 'env_then_profile' })
+    );
+    await renderSettings();
+    expect(document.getElementById('teams-bot-credentials-banner')).not.toBeNull();
+    expect(screen.getByText(/Microsoft profile selected for Teams does not supply bot credentials/)).toBeInTheDocument();
+    expect(screen.queryByText(/TEAMS_BOT_APP_ID/)).not.toBeInTheDocument();
+
+    // Hosted: name the variables the hosting operator can actually set.
+    cleanup();
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: false, botCredentialSource: 'env' })
+    );
+    await renderSettings();
+    expect(screen.getByText(/TEAMS_BOT_APP_ID/)).toBeInTheDocument();
+
+    // Resolved credentials: no banner in either mode.
+    cleanup();
+    getTeamsIntegrationStatusMock.mockResolvedValue(
+      withBotCredentials({ botConnectorConfigured: true, botCredentialSource: 'env_then_profile' })
+    );
+    await renderSettings();
+    expect(document.getElementById('teams-bot-credentials-banner')).toBeNull();
+  });
+
+  it('T014: renders the profile-mode diagnostics recommendations through the translation layer', async () => {
+    const user = userEvent.setup();
+    runTeamsDiagnosticsMock.mockResolvedValue(
+      diagnosticsReport({
+        recommendations: [
+          'Select a Microsoft profile with a client ID, directory (tenant) ID and client secret for Teams under Settings -> Integrations -> Microsoft.',
+          'Regenerate the Teams app package so its bot id matches the Microsoft profile selected for Teams.',
+        ],
+      })
+    );
+    await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Run diagnostics/i }));
+
+    expect(await screen.findByText('Recommendations')).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Select a Microsoft profile with a client ID/).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Regenerate the Teams app package so its bot id matches/).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('renders a transcript refusal from its reason, not from the server text', async () => {
+    const user = userEvent.setup();
+    const recommendation =
+      'In the Teams admin center, open Meetings > Meeting settings > Transcript API access and turn on "Microsoft Graph access".';
+    runTeamsDiagnosticsMock.mockResolvedValue(
+      diagnosticsReport({
+        recommendations: [recommendation],
+        steps: [
+          {
+            id: 'recording_permissions',
+            title: 'Teams recording and transcript permissions',
+            status: 'warn',
+            detail: 'server text',
+            durationMs: 1,
+            data: { reason: 'transcript_access_disabled', affectedMeetings: 51 },
+          },
+        ],
+      })
+    );
+    await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Run diagnostics/i }));
+
+    expect(await screen.findByText(/"Microsoft Graph access" is turned off in the Teams admin center/)).toBeInTheDocument();
+    expect(screen.getByText(/Meetings affected in the last 7 days: 51/)).toBeInTheDocument();
+    expect(screen.queryByText('server text')).not.toBeInTheDocument();
+    expect(screen.getByText(recommendation)).toBeInTheDocument();
   });
 
   it('renders recent delivery summary from diagnostics data', async () => {

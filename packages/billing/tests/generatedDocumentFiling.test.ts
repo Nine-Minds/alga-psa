@@ -176,6 +176,7 @@ vi.mock('../src/lib/sales-order-template-ast/templateSelection', () => ({
 import {
   createPDFGenerationService,
   publishGeneratedDocumentsToClient,
+  publishGeneratedDocumentsToClientWithDb,
 } from '../src/services/pdfGenerationService';
 
 /**
@@ -206,6 +207,7 @@ describe('generated document filing', () => {
       setRequestInterception: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
       setContent: vi.fn().mockResolvedValue(undefined),
+      evaluate: vi.fn().mockResolvedValue([]),
       pdf: vi.fn().mockResolvedValue(Buffer.from('%PDF-filing-test')),
       close: vi.fn().mockResolvedValue(undefined),
     };
@@ -527,5 +529,29 @@ describe('generated document filing', () => {
 
     expect(updated).toBe(0);
     expect(tableChains.documents).toBeUndefined();
+  });
+
+  it('publishes filed documents using an explicit caller transaction or connection', async () => {
+    tableResults.document_associations = ['doc-trx-1'];
+    tableResults.documents = ['doc-trx-1'];
+    createTenantKnex.mockClear();
+
+    const fakeTrx = vi.fn((table: string) => {
+      if (!tableChains[table]) {
+        tableChains[table] = makeChain(tableResults[table]);
+      }
+      return tableChains[table];
+    }) as any;
+
+    const updated = await publishGeneratedDocumentsToClientWithDb(
+      fakeTrx,
+      TENANT_ID,
+      'invoice',
+      INVOICE_ID,
+    );
+
+    expect(createTenantKnex).not.toHaveBeenCalled();
+    expect(updated).toBe(1);
+    expect(tableChains.documents.calls.update[0]).toEqual({ is_client_visible: true });
   });
 });

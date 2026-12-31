@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { displayAddressField, displayCountry } from '@alga-psa/core';
+import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClient } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';

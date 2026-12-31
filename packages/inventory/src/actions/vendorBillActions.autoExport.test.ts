@@ -22,17 +22,13 @@ vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
   return {
     ...actual,
-    createTenantKnex: createTenantKnexMock,
-    withTransaction: vi.fn(async (knex: any, fn: any) => fn(knex))
+    createTenantKnex: createTenantKnexMock
   };
 });
 
-vi.mock('@alga-psa/billing/runtime', () => ({
-  enqueueVendorBillAutoExport: enqueueVendorBillAutoExportMock
-}));
-
 import { setVendorBillStatus } from './vendorBillActions';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { clearVendorBillAutoExporterForTest, registerVendorBillAutoExporter } from '../lib/vendorBillAutoExport';
 
 const TENANT = 'tenant-1';
 const USER = { user_id: 'user-1' };
@@ -50,12 +46,14 @@ function makeDb(currentStatus: string, billId = 'bill-1') {
     return builder;
   });
   db.fn = { now: vi.fn(() => 'now()') };
+  db.transaction = vi.fn(async (work) => work(db));
   return db;
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(hasPermission).mockResolvedValue(true);
+  registerVendorBillAutoExporter(enqueueVendorBillAutoExportMock);
 });
 
 describe('setVendorBillStatus auto-export hook', () => {
@@ -67,6 +65,18 @@ describe('setVendorBillStatus auto-export hook', () => {
 
     expect(enqueueVendorBillAutoExportMock).toHaveBeenCalledTimes(1);
     expect(enqueueVendorBillAutoExportMock).toHaveBeenCalledWith(db, TENANT, 'bill-1');
+  });
+
+  it.each([
+    ['the exporter fails', () => enqueueVendorBillAutoExportMock.mockRejectedValueOnce(new Error('boom'))],
+    ['no exporter is registered', () => clearVendorBillAutoExporterForTest()],
+  ])('draft → open still succeeds when %s', async (_label, arrange) => {
+    arrange();
+    createTenantKnexMock.mockResolvedValue({ knex: makeDb('draft'), tenant: TENANT });
+
+    await expect(
+      (setVendorBillStatus as any)(USER, { tenant: TENANT }, 'bill-1', 'open')
+    ).resolves.toMatchObject({ bill_id: 'bill-1', status: 'updated' });
   });
 
   it('draft → void does not queue an export', async () => {

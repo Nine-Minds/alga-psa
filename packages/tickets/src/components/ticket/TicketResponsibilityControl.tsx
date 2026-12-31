@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { generateUUID } from '@alga-psa/core';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -43,7 +44,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
   const [technicianId, setTechnicianId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   // One key per opening of the dialog: a retry of the same submission returns the original receipt.
-  const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const [operationId, setOperationId] = useState(() => generateUUID());
 
   // A data source without the group (a ticket of another tenant) has no responsibility to show.
   const visibility = ticketResponsibilityVisibility(responsibility ? state : null);
@@ -59,7 +60,7 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
   const open = useCallback(() => {
     setNote('');
     setTechnicianId('');
-    setOperationId(crypto.randomUUID());
+    setOperationId(generateUUID());
     setIsOpen(true);
   }, []);
 

@@ -18,7 +18,7 @@ const {
   createCredentialMock,
   updateCredentialMock,
   deleteCredentialMock,
-  getAllClientsMock,
+  searchClientsMock,
   getHuduClientContextMock,
   useFeatureFlagMock,
   hasTierFeatureMock,
@@ -33,7 +33,7 @@ const {
   createCredentialMock: vi.fn(),
   updateCredentialMock: vi.fn(),
   deleteCredentialMock: vi.fn(),
-  getAllClientsMock: vi.fn(),
+  searchClientsMock: vi.fn(),
   getHuduClientContextMock: vi.fn(),
   useFeatureFlagMock: vi.fn(),
   hasTierFeatureMock: vi.fn(),
@@ -41,6 +41,12 @@ const {
   removeCredentialFromEntityMock: vi.fn(),
   setEntityCredentialsMock: vi.fn(),
   clipboardWriteMock: vi.fn(),
+}));
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('server/src/context/TierContext', () => ({
@@ -78,8 +84,8 @@ vi.mock('@enterprise/components/credentials/EntityCredentialsSection', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/clients/actions', () => ({
-  getAllClients: getAllClientsMock,
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: searchClientsMock,
 }));
 
 vi.mock('@alga-psa/assets/actions', () => ({
@@ -117,7 +123,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     };
     return friendly[key] ?? key;
   };
-  return { useTranslation: () => ({ t }) };
+  return {
+    useFormatters: () => ({ formatDate: (date: Date) => date.toISOString().slice(0, 10) }),
+    useOptionalI18n: () => null,
+    useTranslation: () => ({ t }),
+  };
 });
 
 vi.mock('@alga-psa/ui/components/Card', () => ({
@@ -239,15 +249,40 @@ vi.mock('@alga-psa/ui/components/SwitchWithLabel', () => ({
   ),
 }));
 
+vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
+  default: ({ id, options, value, onValueChange }: {
+    id?: string;
+    options: Array<{ value: string; label: string }>;
+    value: string | null;
+    onValueChange: (value: string) => void;
+  }) => (
+    <select id={id} value={value ?? ''} onChange={(event) => onValueChange(event.target.value)}>
+      <option value="" />
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
+}));
+
 // Keep the test surface focused on credential behavior while preserving the
 // picker contract (the production implementation is the searchable picker).
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: ({ id, clients, selectedClientId, onSelect }: { id: string; clients: Array<{ client_id: string; client_name: string }>; selectedClientId: string | null; onSelect: (id: string | null) => void }) => (
-    <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
-      <option value="" />
-      {clients.map((client) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
-    </select>
-  ),
+  ClientPicker: ({ id, searchClients, selectedClientId, onSelect }: {
+    id?: string;
+    searchClients?: (params: Record<string, unknown>) => Promise<{ clients: Array<{ client_id: string; client_name: string }> }>;
+    selectedClientId: string | null;
+    onSelect: (id: string | null) => void;
+  }) => {
+    const [clients, setClients] = React.useState<Array<{ client_id: string; client_name: string }>>([]);
+    React.useEffect(() => {
+      void searchClients?.({}).then((result) => setClients(result.clients)).catch(() => undefined);
+    }, [searchClients]);
+    return (
+      <select id={id} value={selectedClientId ?? ''} onChange={(event) => onSelect(event.target.value || null)}>
+        <option value="" />
+        {clients.map((client) => <option key={client.client_id} value={client.client_id}>{client.client_name}</option>)}
+      </select>
+    );
+  },
 }));
 
 
@@ -314,7 +349,7 @@ beforeEach(() => {
   revealCredentialMock.mockResolvedValue({ state: 'ok', password: SECRET_VALUE, otpCode: null });
   createCredentialMock.mockResolvedValue({ ok: true, credential: credential() });
   updateCredentialMock.mockResolvedValue({ ok: true, credential: credential() });
-  getAllClientsMock.mockResolvedValue([{ client_id: CLIENT_ID, client_name: 'Acme Corp' }]);
+  searchClientsMock.mockResolvedValue({ clients: [{ client_id: CLIENT_ID, client_name: 'Acme Corp' }], total: 1 });
   getHuduClientContextMock.mockResolvedValue({ connected: true, mapped: true });
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: clipboardWriteMock.mockResolvedValue(undefined) } });
   for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
@@ -331,6 +366,9 @@ afterEach(() => {
   }
   consoleSpies.length = 0;
 });
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('CredentialsScreen — reveal-state lifecycle', () => {
   it('renders metadata-only rows with no value anywhere before reveal', async () => {
@@ -477,7 +515,7 @@ describe('CredentialsScreen — filters and flags', () => {
     ]);
     await renderScreen();
 
-    fireEvent.change(document.getElementById('credentials-screen-source-filter')!, {
+    fireEvent.change(document.getElementById('credentials-screen-filter-source')!, {
       target: { value: 'hudu' },
     });
 
@@ -520,7 +558,7 @@ describe('CredentialsScreen — create dialog destination picker', () => {
 
   it('hides Hudu filter and destination when the integration is inactive', async () => {
     await renderScreen();
-    expect(document.querySelector('#credentials-screen-source-filter option[value="hudu"]')).toBeNull();
+    expect(document.querySelector('#credentials-screen-filter-source option[value="hudu"]')).toBeNull();
     fireEvent.click(document.getElementById('credentials-screen-new')!);
     await waitFor(() => expect(document.getElementById('credential-form-name')).toBeTruthy());
     fireEvent.change(document.getElementById('credential-form-client')!, { target: { value: CLIENT_ID } });

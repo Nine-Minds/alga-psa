@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EntraSyncUser } from '@ee/lib/integrations/entra/sync/types';
 
+const findExistingLinkedContactForClientMock = vi.fn().mockResolvedValue(null);
 const findContactMatchesByEmailMock = vi.fn();
 const queueAmbiguousContactMatchMock = vi.fn();
 const linkExistingMatchedContactMock = vi.fn();
@@ -9,13 +10,8 @@ const evaluateClientPortalProvisioningEligibilityMock = vi.fn();
 const handleEligibleClientPortalProvisioningMock = vi.fn();
 const handleIneligibleClientPortalLifecycleMock = vi.fn();
 const publishWorkflowManagedPortalProvisioningEventMock = vi.fn();
+const queueEntraPortalConflictMock = vi.fn();
 const previewLinkedContactChangeMock = vi.fn();
-type DecisionMockValue =
-  | { kind: 'free' }
-  | { kind: 'conflict'; owner: unknown }
-  | { kind: 'same_client_owner'; owner: unknown }
-  | { kind: 'linked_identity'; contactNameId: string; outsideSyncedClient: boolean };
-const previewUnmatchedEntraUserMock = vi.fn(async (..._args: unknown[]): Promise<DecisionMockValue> => ({ kind: 'free' }));
 const markDisabledEntraUsersInactiveMock = vi.fn();
 const markExcludedEntraUsersInactiveMock = vi.fn();
 const selectLinkedEntraIdentitiesMock = vi.fn();
@@ -32,6 +28,8 @@ function resetPortalProvisioningMocks(): void {
   handleEligibleClientPortalProvisioningMock.mockReset();
   handleIneligibleClientPortalLifecycleMock.mockReset();
   publishWorkflowManagedPortalProvisioningEventMock.mockReset();
+  queueEntraPortalConflictMock.mockReset();
+  queueEntraPortalConflictMock.mockResolvedValue({ queueItemId: 'portal-conflict-1', action: 'inserted' });
   evaluateClientPortalProvisioningEligibilityMock.mockReturnValue({
     eligible: false,
     reason: 'mode_disabled',
@@ -41,6 +39,7 @@ function resetPortalProvisioningMocks(): void {
 }
 
 vi.mock('@ee/lib/integrations/entra/sync/contactMatcher', () => ({
+  findExistingLinkedContactForClient: findExistingLinkedContactForClientMock,
   findContactMatchesByEmail: findContactMatchesByEmailMock,
 }));
 
@@ -49,12 +48,18 @@ vi.mock('@ee/lib/integrations/entra/sync/contactReconciler', () => ({
   linkExistingMatchedContact: linkExistingMatchedContactMock,
   createContactForEntraUser: createContactForEntraUserMock,
   previewLinkedContactChange: previewLinkedContactChangeMock,
-  previewUnmatchedEntraUser: previewUnmatchedEntraUserMock,
+  previewEmailOwnershipForCreate: vi.fn().mockResolvedValue({ kind: 'free' }),
   reactivateExcludedEntraContact: reactivateExcludedEntraContactMock,
   reactivateDisabledSharedMailboxContact: reactivateDisabledSharedMailboxContactMock,
 }));
 
 vi.mock('@ee/lib/integrations/entra/sync/disableHandler', () => ({
+  excludeForeignOwnedEntraIdentities: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
+  excludeSharedMailboxEntraIdentities: vi.fn(
+    async (_tenantId: string, _clientId: string, refs: unknown[]) => refs
+  ),
   markDisabledEntraUsersInactive: markDisabledEntraUsersInactiveMock,
   markExcludedEntraUsersInactive: markExcludedEntraUsersInactiveMock,
   selectLinkedEntraIdentities: selectLinkedEntraIdentitiesMock,
@@ -70,6 +75,21 @@ vi.mock('@ee/lib/integrations/entra/sync/workflowManagedProvisioning', () => ({
   publishWorkflowManagedPortalProvisioningEvent:
     publishWorkflowManagedPortalProvisioningEventMock,
 }));
+
+vi.mock('@ee/lib/integrations/entra/reconciliationQueueService', () => ({
+  queueEntraPortalConflict: queueEntraPortalConflictMock,
+}));
+
+vi.mock('@ee/lib/integrations/entra/sync/legacyCoManagedSeatReview', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    previewSuspectLegacyCoManagedSeatReviewsForCandidates: vi.fn(async () => ({
+      count: 0,
+      items: [],
+    })),
+  };
+});
 
 function buildUser(seed: string): EntraSyncUser {
   return {
@@ -147,6 +167,7 @@ describe('executeEntraSync dry-run behavior', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
     });
     expect(result.preview?.map((identity) => identity.bucket)).toEqual([
       'needs_decision',
@@ -213,7 +234,6 @@ describe('executeEntraSync dry-run behavior', () => {
       { contactNameId: 'c1' },
       { contactNameId: 'c2' },
     ]);
-    queueAmbiguousContactMatchMock.mockResolvedValue({ action: 'ambiguous', queueItemId: 'queue-115', dismissed: false });
     linkExistingMatchedContactMock.mockResolvedValue({ contactNameId: 'contact-115' });
     createContactForEntraUserMock.mockResolvedValue({ contactNameId: 'contact-115' });
 
@@ -234,204 +254,6 @@ describe('executeEntraSync dry-run behavior', () => {
     expect(queueAmbiguousContactMatchMock).toHaveBeenCalledTimes(1);
     expect(evaluateClientPortalProvisioningEligibilityMock).not.toHaveBeenCalled();
     expect(handleEligibleClientPortalProvisioningMock).not.toHaveBeenCalled();
-  });
-
-  it('a conflicting user is counted and skipped, and the sync carries on with the remaining users', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    linkExistingMatchedContactMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    createContactForEntraUserMock
-      .mockResolvedValueOnce({
-        action: 'conflict',
-        queueItemId: 'queue-1',
-        owner: { email: 'conflicting@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false },
-        dismissed: false,
-      })
-      .mockResolvedValueOnce({ action: 'created', contactNameId: 'contact-normal' });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: false,
-      users: [buildUser('conflicting'), buildUser('normal')],
-    });
-
-    // Both users reached the reconciler, in order: the conflict did not end the loop.
-    expect(createContactForEntraUserMock).toHaveBeenCalledTimes(2);
-    expect(createContactForEntraUserMock.mock.calls[0][2].entraObjectId).toBe('entra-object-conflicting');
-    expect(createContactForEntraUserMock.mock.calls[1][2].entraObjectId).toBe('entra-object-normal');
-    expect(createContactForEntraUserMock.mock.calls[1][3]).toBe('managed-c');
-    expect(result.counters).toMatchObject({ conflict: 1, created: 1, linked: 0 });
-  });
-
-  it('a sync where every conflicting identity was already dismissed reports none as waiting for review and sends no review-queue notification', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    queueAmbiguousContactMatchMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-
-    const owner = { email: 'conflicting@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false };
-    findContactMatchesByEmailMock
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ contactNameId: 'c1' }, { contactNameId: 'c2' }])
-      .mockResolvedValueOnce([]);
-    queueAmbiguousContactMatchMock.mockResolvedValue({ action: 'ambiguous', queueItemId: 'queue-amb', dismissed: true });
-    createContactForEntraUserMock
-      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-1', owner, dismissed: true })
-      .mockResolvedValueOnce({ action: 'created', contactNameId: 'contact-normal' });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: false,
-      users: [buildUser('dismissed-conflict'), buildUser('dismissed-ambiguous'), buildUser('normal')],
-    });
-
-    // Still skipped (nothing linked or created for them), but not waiting for anyone.
-    expect(result.counters).toMatchObject({ conflict: 0, ambiguous: 0, dismissed: 2, skipped: 0, created: 1 });
-
-    const { decideEntraRunNotifications, DEFAULT_ENTRA_NOTIFICATION_CONFIG } = await import(
-      '@ee/lib/integrations/entra/notifications/entraSyncNotificationRules'
-    );
-    const notifications = decideEntraRunNotifications({
-      status: 'completed',
-      summary: { totalTenants: 1, succeededTenants: 1, failedTenants: 0, ...result.counters },
-      previousRunStatuses: [],
-      config: { ...DEFAULT_ENTRA_NOTIFICATION_CONFIG, reviewQueueArrivals: true },
-    });
-    expect(notifications.map((notification) => notification.kind)).not.toContain('review-queue');
-  });
-
-  it('an open conflict still counts as waiting for review alongside a dismissed one', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-    const owner = { email: 'x@example.com', contactNameId: 'owner-1', clientId: 'other', clientName: 'Other Co', fullName: 'Owner', kind: 'primary', isInactive: false };
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    createContactForEntraUserMock
-      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-1', owner, dismissed: true })
-      .mockResolvedValueOnce({ action: 'conflict', queueItemId: 'queue-2', owner, dismissed: false });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: false,
-      users: [buildUser('dismissed'), buildUser('open')],
-    });
-
-    expect(result.counters).toMatchObject({ conflict: 1, dismissed: 1 });
-  });
-
-  it('a conflicting user gets no portal provisioning', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    createContactForEntraUserMock.mockResolvedValue({
-      action: 'conflict',
-      queueItemId: 'queue-1',
-      owner: { email: 'conflicting@example.com', contactNameId: 'owner-1', clientId: null, clientName: null, fullName: 'Owner', kind: 'primary', isInactive: false },
-    });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: false,
-      users: [buildUser('conflicting')],
-      portalEntitlement: { provisioningMode: 'built_in', groupId: 'g', membershipMode: 'transitive' },
-    });
-
-    expect(evaluateClientPortalProvisioningEligibilityMock).not.toHaveBeenCalled();
-    expect(handleEligibleClientPortalProvisioningMock).not.toHaveBeenCalled();
-  });
-
-  it('dry run lists the conflicting user under conflicts and writes nothing', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    previewUnmatchedEntraUserMock
-      .mockResolvedValueOnce({ kind: 'conflict', owner: {} })
-      .mockResolvedValueOnce({ kind: 'same_client_owner', owner: {} })
-      .mockResolvedValueOnce({ kind: 'free' });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: true,
-      users: [buildUser('a'), buildUser('b'), buildUser('c')],
-    });
-
-    expect(createContactForEntraUserMock).not.toHaveBeenCalled();
-    expect(result.counters).toMatchObject({ conflict: 1, linked: 1, created: 1 });
-    expect(result.preview?.map((identity) => identity.bucket)).toEqual(['conflict', 'link', 'create']);
-  });
-
-  it('dry run reports an identity linked to a contact at another client as linked with no change', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    resetPortalProvisioningMocks();
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    previewUnmatchedEntraUserMock
-      .mockResolvedValueOnce({ kind: 'linked_identity', contactNameId: 'elsewhere', outsideSyncedClient: true })
-      .mockResolvedValueOnce({ kind: 'linked_identity', contactNameId: 'here', outsideSyncedClient: false });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: true,
-      users: [buildUser('linked-elsewhere'), buildUser('linked-here')],
-    });
-
-    expect(createContactForEntraUserMock).not.toHaveBeenCalled();
-    expect(result.counters).toMatchObject({ linked: 2, conflict: 0, created: 0 });
-    expect(result.preview?.map((identity) => identity.bucket)).toEqual(['no_change', 'link']);
-  });
-
-  it('a real run never provisions, deactivates or reactivates a contact linked at another client', async () => {
-    findContactMatchesByEmailMock.mockReset();
-    createContactForEntraUserMock.mockReset();
-    reactivateExcludedEntraContactMock.mockReset();
-    resetPortalProvisioningMocks();
-    findContactMatchesByEmailMock.mockResolvedValue([]);
-    createContactForEntraUserMock.mockResolvedValueOnce({
-      action: 'linked',
-      contactNameId: 'contact-at-other-client',
-      recovered: false,
-      outsideSyncedClient: true,
-      linkIdentity: { entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-elsewhere' },
-    });
-
-    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
-    const result = await executeEntraSync({
-      tenantId: 'tenant-c',
-      clientId: 'client-c',
-      managedTenantId: 'managed-c',
-      dryRun: false,
-      users: [buildUser('elsewhere')],
-      portalEntitlement: { provisioningMode: 'built_in', groupId: 'g', membershipMode: 'transitive' },
-    });
-
-    expect(result.counters).toMatchObject({ linked: 1, updated: 0, inactivated: 0 });
-    expect(reactivateExcludedEntraContactMock).not.toHaveBeenCalled();
-    expect(evaluateClientPortalProvisioningEligibilityMock).not.toHaveBeenCalled();
-    expect(handleEligibleClientPortalProvisioningMock).not.toHaveBeenCalled();
-    expect(handleIneligibleClientPortalLifecycleMock).not.toHaveBeenCalled();
   });
 
   it('T116: skips provisioning when mode is disabled after successful reconciliation', async () => {
@@ -621,6 +443,8 @@ describe('executeEntraSync dry-run behavior', () => {
     evaluateClientPortalProvisioningEligibilityMock.mockReset();
     handleEligibleClientPortalProvisioningMock.mockReset();
     handleIneligibleClientPortalLifecycleMock.mockReset();
+    queueEntraPortalConflictMock.mockReset();
+    queueEntraPortalConflictMock.mockResolvedValue({ queueItemId: 'portal-conflict-131', action: 'inserted' });
     handleIneligibleClientPortalLifecycleMock.mockResolvedValue({ outcome: 'none' });
 
     findContactMatchesByEmailMock.mockResolvedValueOnce([
@@ -647,6 +471,7 @@ describe('executeEntraSync dry-run behavior', () => {
       tenantId: 'tenant-131',
       clientId: 'client-131',
       managedTenantId: 'managed-131',
+      mappingId: 'mapping-131',
       dryRun: false,
       users: [buildUser('linked131')],
       portalEntitlement: {
@@ -661,7 +486,29 @@ describe('executeEntraSync dry-run behavior', () => {
       skipped: 1,
       created: 0,
       ambiguous: 0,
+      failed: 0,
     });
+    expect(result.userIssues).toEqual([
+      expect.objectContaining({
+        severity: 'notice',
+        stage: 'link',
+        entraObjectId: 'entra-object-linked131',
+        contactNameId: 'contact-131',
+        message: expect.stringContaining('email conflict'),
+      }),
+    ]);
+    expect(queueEntraPortalConflictMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant-131',
+        managedTenantId: 'managed-131',
+        clientId: 'client-131',
+        mappingId: 'mapping-131',
+        contactNameId: 'contact-131',
+        entraObjectId: 'entra-object-linked131',
+        conflictType: 'email_conflict',
+        source: 'entra_sync',
+      })
+    );
   });
 
   it('T132/T015: increments inactivated count when entitlement removal deactivates an Entra-managed portal user', async () => {
@@ -925,6 +772,7 @@ describe('executeEntraSync updated counter', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
     });
   });
 
@@ -1029,10 +877,23 @@ describe('executeEntraSync inactivation is inside the dry-run guard', () => {
       disabledIdentities: disabled,
     });
 
-    // Scoped to the synced client: a contact linked elsewhere is never deactivated by this sync.
-    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith('tenant-333', [
-      { entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-disabled' },
-    ], expect.any(String));
+    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledWith(
+      'tenant-333',
+      'client-333',
+      [
+        {
+          entraTenantId: 'entra-tenant-111',
+          entraObjectId: 'entra-object-disabled',
+          displayName: 'Disabled User',
+          email: 'disabled@example.com',
+          userPrincipalName: 'disabled@example.com',
+        },
+      ],
+      expect.objectContaining({
+        managedTenantId: 'managed-333',
+        onPendingReconciliation: expect.any(Function),
+      })
+    );
     expect(selectLinkedEntraIdentitiesMock).not.toHaveBeenCalled();
     expect(result.counters.inactivated).toBe(1);
     expect(result.preview).toBeUndefined();
@@ -1090,5 +951,520 @@ describe('executeEntraSync inactivation is inside the dry-run guard', () => {
     });
 
     expect(preview.counters).toEqual(real.counters);
+  });
+});
+
+describe('executeEntraSync continues past per-user failures', () => {
+  const base = { tenantId: 'tenant-555', clientId: 'client-555', managedTenantId: 'managed-555' };
+
+  function resetAll(): void {
+    findExistingLinkedContactForClientMock.mockReset();
+    findExistingLinkedContactForClientMock.mockResolvedValue(null);
+    findContactMatchesByEmailMock.mockReset();
+    queueAmbiguousContactMatchMock.mockReset();
+    linkExistingMatchedContactMock.mockReset();
+    createContactForEntraUserMock.mockReset();
+    previewLinkedContactChangeMock.mockReset();
+    markDisabledEntraUsersInactiveMock.mockReset();
+    markExcludedEntraUsersInactiveMock.mockReset();
+    selectLinkedEntraIdentitiesMock.mockReset();
+    reactivateExcludedEntraContactMock.mockReset();
+    reactivateExcludedEntraContactMock.mockResolvedValue(false);
+    reactivateDisabledSharedMailboxContactMock.mockReset();
+    reactivateDisabledSharedMailboxContactMock.mockResolvedValue(false);
+    resetPortalProvisioningMocks();
+  }
+
+  const matched = (id: string) => [
+    { contactNameId: id, clientId: 'client-555', email: `${id}@example.com`, fullName: id, isInactive: false },
+  ];
+
+  it('T004: a create failure for the middle user is recorded and the third user is still created', async () => {
+    resetAll();
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    createContactForEntraUserMock
+      .mockResolvedValueOnce({ action: 'created', contactNameId: 'c1' })
+      .mockRejectedValueOnce(new Error('Phone number contains unsupported characters'))
+      .mockResolvedValueOnce({ action: 'created', contactNameId: 'c3' });
+    markDisabledEntraUsersInactiveMock.mockResolvedValue(2);
+    const disabled = [{ entraTenantId: 'entra-tenant-111', entraObjectId: 'entra-object-off' }];
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...base,
+      users: [buildUser('a'), buildUser('b'), buildUser('c')],
+      disabledIdentities: disabled,
+    });
+
+    expect(createContactForEntraUserMock).toHaveBeenCalledTimes(3);
+    expect(result.counters.created).toBe(2);
+    expect(result.counters.failed).toBe(1);
+    expect(result.userIssues).toEqual([
+      {
+        severity: 'failure',
+        stage: 'create',
+        entraObjectId: 'entra-object-b',
+        userPrincipalName: 'b@example.com',
+        displayName: 'User b',
+        contactNameId: null,
+        message: 'Phone number contains unsupported characters',
+      },
+    ]);
+    // Inactivation after the loop still runs.
+    expect(markDisabledEntraUsersInactiveMock).toHaveBeenCalledTimes(1);
+    expect(result.counters.inactivated).toBe(2);
+  });
+
+  it('T004: a link failure is recorded at the link stage and not counted as linked', async () => {
+    resetAll();
+    findContactMatchesByEmailMock.mockResolvedValue(matched('existing'));
+    linkExistingMatchedContactMock
+      .mockRejectedValueOnce(new Error('link boom'))
+      .mockResolvedValueOnce({ action: 'linked', fieldsUpdated: false, contactNameId: 'existing' });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({ ...base, users: [buildUser('a'), buildUser('b')] });
+
+    expect(result.counters).toMatchObject({ linked: 1, failed: 1, created: 0 });
+    expect(result.userIssues).toHaveLength(1);
+    expect(result.userIssues[0]).toMatchObject({
+      severity: 'failure',
+      stage: 'link',
+      entraObjectId: 'entra-object-a',
+      contactNameId: null,
+      message: 'link boom',
+    });
+  });
+
+  it('T004: a match failure is recorded at the match stage', async () => {
+    resetAll();
+    findContactMatchesByEmailMock
+      .mockRejectedValueOnce('lookup exploded')
+      .mockResolvedValueOnce([]);
+    createContactForEntraUserMock.mockResolvedValue({ action: 'created', contactNameId: 'c2' });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({ ...base, users: [buildUser('a'), buildUser('b')] });
+
+    expect(result.counters).toMatchObject({ created: 1, failed: 1 });
+    expect(result.userIssues[0]).toMatchObject({ stage: 'match', message: 'lookup exploded' });
+  });
+
+  it('T004: a portal failure after the contact write carries contactNameId and the link is still counted', async () => {
+    resetAll();
+    findContactMatchesByEmailMock.mockResolvedValue(matched('existing'));
+    linkExistingMatchedContactMock.mockResolvedValue({ action: 'linked', fieldsUpdated: false, contactNameId: 'existing' });
+    evaluateClientPortalProvisioningEligibilityMock.mockReturnValue({ eligible: true });
+    handleEligibleClientPortalProvisioningMock.mockRejectedValueOnce(new Error('portal boom'));
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...base,
+      users: [{ ...buildUser('a'), mobilePhone: '+14165551234;ext=12345678901' }],
+      fieldSyncConfig: { phone: true },
+    });
+
+    expect(result.counters).toMatchObject({ linked: 1, failed: 1 });
+    // The phone notice recorded before the throw survives alongside the failure.
+    expect(result.userIssues).toEqual([
+      expect.objectContaining({ severity: 'notice', stage: 'link', field: 'phone_numbers', contactNameId: 'existing' }),
+      expect.objectContaining({ severity: 'failure', stage: 'link', contactNameId: 'existing', message: 'portal boom' }),
+    ]);
+  });
+
+  it('T005: an over-long extension on a created user yields one phone notice and no failure', async () => {
+    resetAll();
+    findContactMatchesByEmailMock.mockResolvedValue([]);
+    createContactForEntraUserMock.mockResolvedValue({ action: 'created', contactNameId: 'c1' });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...base,
+      users: [{ ...buildUser('a'), mobilePhone: '+14165551234;ext=12345678901' }],
+    });
+
+    expect(result.counters).toMatchObject({ created: 1, failed: 0 });
+    expect(result.userIssues).toEqual([
+      expect.objectContaining({
+        severity: 'notice',
+        stage: 'create',
+        field: 'phone_numbers',
+        contactNameId: 'c1',
+        entraObjectId: 'entra-object-a',
+      }),
+    ]);
+  });
+
+  it('F023: dry-run preview uses stable Entra identity before email matching on rename and avoids false create', async () => {
+    resetAll();
+    findExistingLinkedContactForClientMock.mockResolvedValueOnce({
+      contactNameId: 'contact-stable',
+      clientId: 'client-555',
+      email: 'old@example.com',
+      fullName: 'Stable User',
+      isInactive: false,
+    });
+    previewLinkedContactChangeMock.mockResolvedValueOnce({
+      alreadyLinked: true,
+      fieldsWouldChange: true,
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...base,
+      dryRun: true,
+      fieldSyncConfig: { email: true },
+      users: [{ ...buildUser('renamed'), email: 'new@example.com', userPrincipalName: 'new@example.com' }],
+    });
+
+    expect(findContactMatchesByEmailMock).not.toHaveBeenCalled();
+    expect(result.counters).toMatchObject({ created: 0, linked: 1, updated: 1, ambiguous: 0 });
+    expect(result.preview).toEqual([
+      expect.objectContaining({ bucket: 'link', entraObjectId: 'entra-object-renamed' }),
+    ]);
+  });
+
+  it('does not count a reused existing contact returned as action=linked from createContactForEntraUser as created', async () => {
+    resetAll();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([]);
+    createContactForEntraUserMock.mockResolvedValueOnce({
+      action: 'linked',
+      fieldsUpdated: true,
+      recovered: false,
+      contactNameId: 'contact-reused',
+    });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...base,
+      fieldSyncConfig: { email: true },
+      users: [buildUser('reused')],
+    });
+
+    expect(result.counters).toMatchObject({ created: 0, linked: 1, updated: 1, failed: 0 });
+  });
+});
+
+describe('executeEntraSync production mapping guard propagation', () => {
+  const guardBase = {
+    tenantId: 'tenant-guard',
+    clientId: 'client-guard',
+    managedTenantId: 'managed-guard',
+    mappingId: 'mapping-guard',
+    expectedMappingRevision: 7,
+  };
+
+  function resetGuardMocks(): void {
+    findExistingLinkedContactForClientMock.mockReset();
+    findExistingLinkedContactForClientMock.mockResolvedValue(null);
+    findContactMatchesByEmailMock.mockReset();
+    queueAmbiguousContactMatchMock.mockReset().mockResolvedValue({ action: 'ambiguous', queueItemId: 'q-1' });
+    linkExistingMatchedContactMock.mockReset().mockResolvedValue({
+      action: 'linked',
+      fieldsUpdated: false,
+      recovered: false,
+      contactNameId: 'contact-guard',
+    });
+    createContactForEntraUserMock.mockReset().mockResolvedValue({
+      action: 'created',
+      contactNameId: 'contact-guard',
+    });
+    reactivateExcludedEntraContactMock.mockReset().mockResolvedValue(false);
+    reactivateDisabledSharedMailboxContactMock.mockReset().mockResolvedValue(false);
+    resetPortalProvisioningMocks();
+  }
+
+  it('forwards mappingId and expectedMappingRevision into link and create writes', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock
+      .mockResolvedValueOnce([
+        {
+          contactNameId: 'contact-guard',
+          clientId: 'client-guard',
+          email: 'linked-guard@example.com',
+          fullName: 'Linked Guard',
+          isInactive: false,
+        },
+      ])
+      .mockResolvedValueOnce([]);
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({
+      ...guardBase,
+      users: [buildUser('linked-guard'), buildUser('created-guard')],
+    });
+
+    expect(result.counters).toMatchObject({ linked: 1, created: 1, failed: 0 });
+    expect(linkExistingMatchedContactMock).toHaveBeenCalledWith(
+      'tenant-guard',
+      'client-guard',
+      expect.objectContaining({ contactNameId: 'contact-guard' }),
+      expect.objectContaining({ entraObjectId: 'entra-object-linked-guard' }),
+      undefined,
+      {
+        managedTenantId: 'managed-guard',
+        mappingId: 'mapping-guard',
+        expectedMappingRevision: 7,
+      }
+    );
+    expect(createContactForEntraUserMock).toHaveBeenCalledWith(
+      'tenant-guard',
+      'client-guard',
+      expect.objectContaining({ entraObjectId: 'entra-object-created-guard' }),
+      undefined,
+      {
+        managedTenantId: 'managed-guard',
+        mappingId: 'mapping-guard',
+        expectedMappingRevision: 7,
+      }
+    );
+  });
+
+  it('stores mappingId and mapping revision expectations on ambiguous queue items', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([
+      { contactNameId: 'c1', clientId: 'client-guard', email: 'dup@example.com', fullName: 'C1', isInactive: false },
+      { contactNameId: 'c2', clientId: 'client-guard', email: 'dup@example.com', fullName: 'C2', isInactive: false },
+    ]);
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    const result = await executeEntraSync({ ...guardBase, users: [buildUser('dup')] });
+
+    expect(result.counters).toMatchObject({ ambiguous: 1, failed: 0 });
+    expect(queueAmbiguousContactMatchMock).toHaveBeenCalledWith(
+      'tenant-guard',
+      'client-guard',
+      'managed-guard',
+      expect.objectContaining({ entraObjectId: 'entra-object-dup' }),
+      expect.any(Array),
+      { mappingId: 'mapping-guard', mappingRevision: 7 }
+    );
+  });
+
+  it('F032: never carries over clientPortalEntitlement.isMember evaluated for a different groupId', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([
+      { contactNameId: 'contact-bleed', clientId: 'client-guard', email: 'bleed@example.com', fullName: 'Bleed User', isInactive: false },
+    ]);
+    linkExistingMatchedContactMock.mockResolvedValueOnce({ contactNameId: 'contact-bleed', fieldsUpdated: false, recovered: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    await executeEntraSync({
+      ...guardBase,
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'group-client-b',
+        membershipMode: 'transitive',
+        defaultRoleName: 'User',
+      },
+      users: [
+        {
+          ...buildUser('bleed'),
+          clientPortalEntitlement: {
+            groupId: 'group-client-a',
+            membershipMode: 'transitive',
+            isMember: true,
+          },
+        },
+      ],
+    });
+
+    expect(evaluateClientPortalProvisioningEligibilityMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientPortalEntitlement: {
+          groupId: 'group-client-b',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      }),
+      expect.objectContaining({ groupId: 'group-client-b' })
+    );
+  });
+
+  it('F032: preserves clientPortalEntitlement.isMember when normalized groupId and membershipMode match', async () => {
+    resetGuardMocks();
+    findContactMatchesByEmailMock.mockResolvedValueOnce([
+      { contactNameId: 'contact-match', clientId: 'client-guard', email: 'match@example.com', fullName: 'Match User', isInactive: false },
+    ]);
+    linkExistingMatchedContactMock.mockResolvedValueOnce({ contactNameId: 'contact-match', fieldsUpdated: false, recovered: false });
+
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+    await executeEntraSync({
+      ...guardBase,
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'GROUP-CLIENT-B',
+        membershipMode: 'transitive',
+        defaultRoleName: 'User',
+      },
+      users: [
+        {
+          ...buildUser('match'),
+          clientPortalEntitlement: {
+            groupId: 'group-client-b',
+            membershipMode: 'transitive',
+            isMember: true,
+          },
+        },
+      ],
+    });
+
+    expect(evaluateClientPortalProvisioningEligibilityMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientPortalEntitlement: {
+          groupId: 'GROUP-CLIENT-B',
+          membershipMode: 'transitive',
+          isMember: true,
+        },
+      }),
+      expect.objectContaining({ groupId: 'GROUP-CLIENT-B' })
+    );
+  });
+});
+
+describe('executeEntraSync excluded-contact reactivation forwarding', () => {
+  const base = {
+    tenantId: 'tenant-excl-fwd',
+    clientId: 'client-excl-fwd',
+    managedTenantId: 'managed-excl-fwd',
+  };
+
+  function resetForwardingMocks(): void {
+    findExistingLinkedContactForClientMock.mockReset().mockResolvedValue(null);
+    findContactMatchesByEmailMock.mockReset().mockResolvedValue([]);
+    queueAmbiguousContactMatchMock.mockReset();
+    linkExistingMatchedContactMock.mockReset().mockResolvedValue({
+      action: 'linked',
+      fieldsUpdated: false,
+      recovered: false,
+      contactNameId: 'contact-linked-excl',
+    });
+    createContactForEntraUserMock.mockReset().mockResolvedValue({
+      action: 'linked',
+      fieldsUpdated: false,
+      recovered: false,
+      contactNameId: 'contact-created-linked-excl',
+    });
+    previewLinkedContactChangeMock.mockReset().mockResolvedValue({
+      alreadyLinked: true,
+      fieldsWouldChange: false,
+    });
+    reactivateExcludedEntraContactMock.mockReset().mockResolvedValue(false);
+    reactivateDisabledSharedMailboxContactMock.mockReset().mockResolvedValue(false);
+    resetPortalProvisioningMocks();
+  }
+
+  it('forwards userWithEntitlement (accountEnabled, mailboxKind) to reactivateExcludedEntraContact across dry-run, live link, and create-returned-linked paths', async () => {
+    const disabledSharedUser: EntraSyncUser = {
+      ...buildUser('disabled-shared-excl'),
+      accountEnabled: false,
+      mailboxKind: 'shared',
+    };
+    const matchedContact = {
+      contactNameId: 'contact-linked-excl',
+      clientId: base.clientId,
+      email: disabledSharedUser.email,
+      fullName: 'Disabled Shared Excl',
+      isInactive: true,
+    };
+    const { executeEntraSync } = await import('@ee/lib/integrations/entra/sync/syncEngine');
+
+    // 1. Dry-run matched contact path
+    resetForwardingMocks();
+    findExistingLinkedContactForClientMock.mockResolvedValueOnce(matchedContact);
+    const dryRunResult = await executeEntraSync({
+      ...base,
+      dryRun: true,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(dryRunResult.counters).toMatchObject({ linked: 1, updated: 0, failed: 0 });
+    expect(dryRunResult.preview).toEqual([
+      expect.objectContaining({ bucket: 'no_change', entraObjectId: disabledSharedUser.entraObjectId }),
+    ]);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-linked-excl',
+      true,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
+
+    // 2. Live matched/same-owner link path
+    resetForwardingMocks();
+    findExistingLinkedContactForClientMock.mockResolvedValueOnce(matchedContact);
+    const liveLinkResult = await executeEntraSync({
+      ...base,
+      dryRun: false,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(liveLinkResult.counters).toMatchObject({ linked: 1, updated: 0, failed: 0 });
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-linked-excl',
+      false,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
+
+    // 3. Live createContactForEntraUser action === 'linked' path
+    resetForwardingMocks();
+    const liveCreateLinkedResult = await executeEntraSync({
+      ...base,
+      dryRun: false,
+      users: [disabledSharedUser],
+      portalEntitlement: {
+        provisioningMode: 'built_in',
+        groupId: 'grp-entitle',
+        membershipMode: 'transitive',
+      },
+    });
+    expect(liveCreateLinkedResult.counters).toMatchObject({ linked: 1, created: 0, updated: 0, failed: 0 });
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledTimes(1);
+    expect(reactivateExcludedEntraContactMock).toHaveBeenCalledWith(
+      base.tenantId,
+      base.clientId,
+      'contact-created-linked-excl',
+      false,
+      expect.objectContaining({
+        entraObjectId: disabledSharedUser.entraObjectId,
+        accountEnabled: false,
+        mailboxKind: 'shared',
+        clientPortalEntitlement: {
+          groupId: 'grp-entitle',
+          membershipMode: 'transitive',
+          isMember: null,
+        },
+      })
+    );
   });
 });

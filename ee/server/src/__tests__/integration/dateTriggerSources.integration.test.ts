@@ -75,6 +75,10 @@ describe('date trigger source database integration', () => {
           decision_due_date: '2099-06-15',
           renewal_cycle_key: 'none:2099-06-15',
           renewal_mode: 'none',
+          // The source resolves the *effective* renewal mode, which defers to the
+          // tenant default when this flag is left at its true default. Set it false
+          // so this row's own 'none' override is the one that sticks and excludes it.
+          use_tenant_renewal_defaults: false,
           is_active: true,
         },
       ]);

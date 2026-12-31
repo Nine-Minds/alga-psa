@@ -43,7 +43,13 @@ describe('Multi-active contracts singleton blocker removal wiring', () => {
     expect(contractDialogSource).not.toContain('fetchClientIdsWithActiveContracts');
     expect(contractDialogSource).not.toContain('checkClientHasActiveContract');
     expect(contractDialogSource).not.toContain('clientHasActiveContract');
-    expect(contractDialogSource).toContain('disabled={!contractName.trim() || !clientId}');
+    // The save guard is name + client only — never a sibling-contract check. It
+    // now also waits for the client's billing cycle, which the client-cadence
+    // frequency choice needs before the header is committed.
+    expect(contractDialogSource).toContain(
+      'const isSaveBlocked = !contractName.trim() || !clientId || isClientCycleUnknown || isSaving;',
+    );
+    expect(contractDialogSource).toContain('disabled={isSaveBlocked}');
   });
 
   it('T009/T010/T011: activation flows no longer run singleton prechecks in either contracts tab shell', () => {

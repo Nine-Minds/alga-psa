@@ -1,8 +1,13 @@
 import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import type { ActionContext } from '../../registries/actionRegistry';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import {
+  getWorkflowInAppNotificationDispatcher,
+  type WorkflowInAppNotificationRecord,
+} from '../../registries/workflowNotificationRegistry';
 import {
   uuidSchema,
   actionProvidedKey,
@@ -77,10 +82,11 @@ export function registerNotificationActions(): void {
 
       const nowIso = new Date().toISOString();
       const ids: string[] = [];
+      const createdNotifications: WorkflowInAppNotificationRecord[] = [];
       for (const userId of userIds) {
         const notificationId = uuidv4();
         ids.push(notificationId);
-        await db.table('internal_notifications').insert({
+        const [inserted] = (await db.table('internal_notifications').insert({
           internal_notification_id: notificationId,
           tenant: tx.tenantId,
           user_id: userId,
@@ -97,7 +103,10 @@ export function registerNotificationActions(): void {
           delivery_attempts: 0,
           created_at: nowIso,
           updated_at: nowIso
-        });
+        }).returning('*')) as WorkflowInAppNotificationRecord[];
+        if (inserted) {
+          createdNotifications.push(inserted);
+        }
       }
 
       await writeRunAudit(ctx, tx, {
@@ -105,6 +114,29 @@ export function registerNotificationActions(): void {
         changedData: { delivered_count: ids.length },
         details: { action_id: 'notifications.send_in_app', action_version: 1, delivered_count: ids.length }
       });
+
+      registerAfterCommit(
+        tx.trx,
+        async () => {
+          const dispatcher = getWorkflowInAppNotificationDispatcher();
+          if (!dispatcher) {
+            return;
+          }
+          for (const notification of createdNotifications) {
+            try {
+              await dispatcher(notification);
+            } catch (error) {
+              logger.error('[WorkflowNotifications] Post-commit notification dispatch failed', {
+                notificationId: notification.internal_notification_id,
+                tenant: notification.tenant,
+                userId: notification.user_id,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+          }
+        },
+        `workflow notifications.send_in_app run=${ctx.runId} count=${createdNotifications.length}`,
+      );
 
       return { notification_ids: ids, delivered_count: ids.length };
     })

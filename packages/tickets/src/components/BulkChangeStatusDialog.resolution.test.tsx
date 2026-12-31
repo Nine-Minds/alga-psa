@@ -130,7 +130,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
       target: { value: '  Replaced the failed switch.  ' },
     });
     fireEvent.click(screen.getByRole('switch'));
-    fireEvent.click(screen.getByRole('button', { name: 'Update 2 Tickets' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update 2 tickets' }));
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('closed', {
       resolutionComment: { text: 'Replaced the failed switch.', isInternal: true },
@@ -139,7 +139,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
 
   it('omits the resolution when it is blank or the status no longer closes', async () => {
     const onConfirm = renderDialog();
-    const confirm = () => screen.getByRole('button', { name: 'Update 2 Tickets' });
+    const confirm = () => screen.getByRole('button', { name: 'Update 2 tickets' });
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
     fireEvent.change(await screen.findByLabelText(RESOLUTION_LABEL), { target: { value: '   ' } });
@@ -159,7 +159,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
   describe('when the board requires a resolution', () => {
     const REQUIRED_LABEL = 'Resolution comment';
     const HINT = 'This board requires a resolution comment before tickets can be closed.';
-    const confirm = () => screen.getByRole('button', { name: 'Update 2 Tickets' });
+    const confirm = () => screen.getByRole('button', { name: 'Update 2 tickets' });
 
     it('T1: labels the field required, shows the hint and gates Confirm on trimmed text', async () => {
       const onConfirm = renderDialog(undefined, true);
@@ -205,7 +205,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
     expect(field).not.toHaveAttribute('aria-required');
     expect(screen.getByText(/satisfying boards that require one/)).toBeInTheDocument();
     expect(screen.queryByText(/This board requires a resolution comment/)).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Update 2 Tickets' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update 2 tickets' })).toBeEnabled());
   });
 
   it('flags the dialog as having unsaved changes only while resolution text is present', async () => {

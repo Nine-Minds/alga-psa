@@ -55,8 +55,8 @@ const WorkflowToggle: React.FC<WorkflowToggleProps> = ({ workflowId, isEnabled }
         onClose={() => setIsPopupOpen(false)} 
         title={
           isEnabled
-            ? t('toggle.disableTitle', { defaultValue: 'Disable Workflow' })
-            : t('toggle.enableTitle', { defaultValue: 'Enable Workflow' })
+            ? t('toggle.disableTitle', { defaultValue: 'Disable workflow' })
+            : t('toggle.enableTitle', { defaultValue: 'Enable workflow' })
         }
       >
         {/* Whole sentences per branch rather than an interpolated verb: the verb

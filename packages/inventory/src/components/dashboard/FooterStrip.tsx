@@ -8,6 +8,8 @@ import { TileLink, count, useCurrencyFormat } from './shared';
 
 interface FooterStripProps {
   footer: InventoryDashboardData['footer'];
+  /** Whether the viewer may open the Inventory Value report; its page is a 404 to anyone else. */
+  canOpenValueReport?: boolean;
 }
 
 type MoneyBucket = InventoryDashboardData['footer']['value_by_currency'][number];
@@ -46,7 +48,7 @@ function Stat({
   );
 }
 
-export function FooterStrip({ footer }: FooterStripProps) {
+export function FooterStrip({ footer, canOpenValueReport = false }: FooterStripProps) {
   const { t } = useTranslation('features/inventory');
   const { money } = useCurrencyFormat();
   const deltaPositive =
@@ -104,11 +106,13 @@ export function FooterStrip({ footer }: FooterStripProps) {
           rmas: count(footer.week.rmas),
         })}
       />
-      <div className="md:ml-auto">
-        <TileLink id="inventory-dashboard-valuation-report-link" href="/msp/inventory/margin">
-          {t('dashboard.footer.valuationReport', 'Valuation report')}
-        </TileLink>
-      </div>
+      {canOpenValueReport ? (
+        <div className="md:ml-auto">
+          <TileLink id="inventory-dashboard-valuation-report-link" href="/msp/inventory/value">
+            {t('dashboard.footer.valuationReport', 'Valuation report')}
+          </TileLink>
+        </div>
+      ) : null}
     </section>
   );
 }

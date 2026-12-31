@@ -116,7 +116,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
-            {t('audit.header.title', { defaultValue: 'Workflow Audit' })}
+            {t('audit.header.title', { defaultValue: 'Workflow audit' })}
           </div>
           <div className="truncate text-xs text-[rgb(var(--color-text-500))]">
             {workflowName || workflowId}

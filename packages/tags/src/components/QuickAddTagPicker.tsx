@@ -3,7 +3,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Plus, X } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { X } from 'lucide-react';
 import type { TaggedEntityType, ITag, PendingTag } from '@alga-psa/types';
 import { generateEntityColor } from '@alga-psa/ui/lib/colorUtils';
 import { getAllTags, isTagActionError } from '../actions';
@@ -19,6 +20,10 @@ interface QuickAddTagPickerProps {
   className?: string;
   disabled?: boolean;
   label?: string;
+  /** Server/bootstrap-loaded tags; skips mount-time getAllTags() when provided. */
+  initialTags?: ITag[];
+  /** Defers auto-loading while a parent bootstrap request is still in-flight. */
+  skipAutoLoad?: boolean;
 }
 
 /**
@@ -34,7 +39,9 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   placeholder,
   className = '',
   disabled = false,
-  label: labelProp
+  label: labelProp,
+  initialTags,
+  skipAutoLoad = false,
 }) => {
   const { t } = useTranslation('common');
   const label = labelProp === undefined ? t('tags.fields.tags.label') : labelProp;
@@ -43,15 +50,15 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
   const [isLoadingTags, setIsLoadingTags] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Use context if available, otherwise fetch locally
-  const tagContext = useTags();
+  // Use context if available, otherwise fetch locally (unless seeded or deferred).
+  const tagContext = useTags(!skipAutoLoad && initialTags === undefined);
   const [localTags, setLocalTags] = useState<ITag[]>([]);
-  const existingTags = tagContext?.tags ?? localTags;
+  const existingTags = initialTags ?? (tagContext?.tagsLoaded ? tagContext.tags : localTags);
 
   // Fetch existing tags for this entity type when component mounts
   useEffect(() => {
-    // If context provides tags, don't fetch locally
-    if (tagContext?.tags) return;
+    // Skip local fetch while parent bootstrap is loading, when seeded, or when TagContext manages tags.
+    if (skipAutoLoad || initialTags !== undefined || tagContext) return;
 
     const fetchTags = async () => {
       if (isLoadingTags) return;
@@ -70,7 +77,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       }
     };
     fetchTags();
-  }, [entityType, tagContext?.tags]);
+  }, [entityType, skipAutoLoad, initialTags, tagContext]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -173,7 +180,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
     .slice(0, 5);
 
   return (
-    <div className={`space-y-2 ${className}`} id={id}>
+    <div className={`space-y-help ${className}`} id={id}>
       {label && (
         <label className="block text-sm font-medium text-gray-700">{label}</label>
       )}
@@ -211,17 +218,16 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
 
         {/* Add tag button / input */}
         {!isEditing ? (
-          <Button
+          <CreateButton
             id={`${id}-add-button`}
-            type="button"
+            collapse="always"
             onClick={() => !disabled && setIsEditing(true)}
             className="text-gray-500 hover:text-gray-700"
             variant="icon"
             size="icon"
             disabled={disabled}
-          >
-            <Plus size={16} />
-          </Button>
+            label={t('tags.actions.addTag', { defaultValue: 'Add tag' })}
+          />
         ) : (
           <div className="inline-flex flex-col">
             <div className="flex shadow-sm rounded-md bg-white border border-gray-200">

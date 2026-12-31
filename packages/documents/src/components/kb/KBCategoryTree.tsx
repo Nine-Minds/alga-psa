@@ -143,7 +143,7 @@ export default function KBCategoryTree({
           <span className="w-4" />
           <Folder className="w-4 h-4 text-gray-400" />
           <span className={`text-sm ${selectedCategoryId === null ? 'font-medium' : ''}`}>
-            {t('categoryTree.allCategories', { defaultValue: 'All Categories' })}
+            {t('categoryTree.allCategories', { defaultValue: 'All categories' })}
           </span>
         </div>
       )}

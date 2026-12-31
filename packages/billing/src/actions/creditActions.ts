@@ -1,16 +1,19 @@
 'use server'
 
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { isAlgaPayFlagEnabled } from '../services/algapay/hostedLinkResolver';
+import { isAlgaPaySettlementEligibleInvoice } from '../services/algapay/publishPolicy';
+import { algapayAdjustmentTables, tenantDb, withTransaction, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
 import { auditLog } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { IInvoice, IInvoiceCharge, ITransaction, ICreditTracking } from '@alga-psa/types';
-import type { IUser } from '@alga-psa/types';
+import type { IUser, InvoiceStatus } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
 import { generateInvoiceNumber } from './invoiceGeneration';
 import { Knex } from 'knex';
 import { resolveCreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
 import type { CreditDrawdownPolicy } from '@shared/billingClients/billingSettings';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { findCreditTargetInvoice, getAvailableCredit, restrictRefundCreditEligibility, scopeCreditsToInvoice } from '../lib/creditBalance';
+import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
 import { withAuth } from '@alga-psa/auth';
@@ -25,7 +28,14 @@ import {
 import { enqueueCreditApplication } from '../services/accountingSync/syncProducers';
 import { getAccountingSyncSettings } from '../services/accountingSync/accountingSyncSettings';
 import { resolveConnectedAccountingIntegration } from '../services/accountingSync/connectedAccountingIntegration';
+import { hasDirectCheckoutExposure, hasGuardedActiveDirectCheckout, hasPendingDirectCheckout, hasProcessingDirectDebit, hasUnresolvedDirectCollection } from '../services/directCollectionState';
 import { notifyInvoiceTerminalStatus } from '../services/accountingSync/invoiceTerminalStatusHandlers';
+import { canApplyRefundCredit, hasAppliedRefundCredit, requireRefundCreditIssuance } from '../lib/refundCreditApplication';
+import { lockCreditRowsInCanonicalOrder } from '../lib/creditRowLock';
+import {
+    assertAlgaPayDelegatedInvoiceMutationAllowedInTx,
+    isAlgaPayDelegationBlockedError,
+} from '../services/algapay/delegationMutationGuard';
 import {
     actionError,
     getErrorMessage,
@@ -35,6 +45,9 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 export type CreditActionError = ActionMessageError | ActionPermissionError;
+
+const positiveCreditRequestError = 'Credit application amount must be positive.';
+const refundCreditPrecisionError = 'Refund credit applications require whole minor units.';
 
 type DbRow = Record<string, any>;
 
@@ -56,6 +69,7 @@ type CreditTransactionRow = Omit<ITransaction, 'expiration_date' | 'invoice_id' 
     metadata?: Record<string, any> | null;
 };
 type CreditTrackingRow = Omit<ICreditTracking, 'expiration_date'> & DbRow & {
+    refund_origin_leg_id?: string | null;
     expiration_date?: string | null;
     transaction_metadata?: Record<string, any> | null;
 };
@@ -132,7 +146,12 @@ async function resolveCreditSyncEnqueueDecision(
     return { shouldEnqueue: true, realm: integration.targetRealm, adapterType: integration.adapterType };
 }
 
+const DIRECT_COLLECTION_IN_PROGRESS = 'Wait for the direct payment or Checkout session to finish before applying credit.';
+
 function creditActionErrorFrom(error: unknown): CreditActionError | null {
+    if (isAlgaPayDelegationBlockedError(error)) {
+        return actionError(error.message);
+    }
     if (error instanceof Error) {
         if (error.message.startsWith('Permission denied')) {
             return permissionError(error.message);
@@ -166,6 +185,7 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
         }
 
         const expectedMessages = new Set([
+            DIRECT_COLLECTION_IN_PROGRESS,
             'Insufficient credit balance',
             'Credit balance validation failed',
             'Cannot update expiration date for an expired credit',
@@ -173,6 +193,10 @@ function creditActionErrorFrom(error: unknown): CreditActionError | null {
             'Cannot expire a credit with no remaining amount',
             'Transfer amount must be greater than zero',
             'Cannot transfer from an expired credit',
+            positiveCreditRequestError,
+            refundCreditPrecisionError,
+            'Refund credits do not expire',
+            'Refund credits cannot be transferred',
         ]);
         if (expectedMessages.has(error.message)) {
             return actionError(error.message);
@@ -242,6 +266,41 @@ function tenantScopedTable(
     tableExpression: string
 ) {
     return tenantDb(conn, tenant).table(tableExpression);
+}
+
+const projectDepositKind = 'project_deposit';
+
+function getDepositProjectId(metadata: CreditTransactionRow['metadata'] | string): unknown {
+    const parsed = typeof metadata === 'string'
+        ? (() => {
+            try { return JSON.parse(metadata); } catch { return {}; }
+        })()
+        : metadata;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed.project_billing_credit_kind === projectDepositKind ? parsed.project_id ?? null : null;
+}
+
+async function restrictProjectDepositEligibility(
+    query: Knex.QueryBuilder,
+    trx: Knex.Transaction,
+    tenant: string,
+    invoiceProjectId: string,
+): Promise<void> {
+    const candidates = query.clone();
+    tenantDb(trx, tenant).tenantJoin(
+        candidates, 'transactions', 'credit_tracking.transaction_id', 'transactions.transaction_id',
+    );
+    // Use the engine's parser for legacy string metadata as well as JSON objects.
+    const transactions = await candidates
+        .whereRaw("(transactions.metadata->>'project_billing_credit_kind' = ? OR jsonb_typeof(transactions.metadata) = 'string')", [projectDepositKind])
+        .distinct<Pick<CreditTransactionRow, 'transaction_id' | 'metadata'>[]>('transactions.transaction_id', 'transactions.metadata');
+    const excludedTransactionIds = transactions.filter(({ metadata }) => {
+        const projectId = getDepositProjectId(metadata);
+        return projectId && projectId !== invoiceProjectId;
+    }).map(({ transaction_id }) => transaction_id);
+    if (excludedTransactionIds.length > 0) {
+        query.whereRaw('?? <> ALL(?::uuid[])', ['credit_tracking.transaction_id', excludedTransactionIds]);
+    }
 }
 
 type CreditInvoicePeriodSummary = {
@@ -853,9 +912,29 @@ export async function applyCreditToInvoiceInternal(
          * responsible for any credit:update check on the user-driven path.
          */
         systemPolicy?: boolean;
+        /** Cutoff for refund credit eligible at the consuming invoice's finalization. */
+        refundCreditFinalizedAt?: string;
     } = {}
 ): Promise<{ appliedAmount: number }> {
     const { knex } = await createTenantKnex();
+    const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: tenant }).catch(() => false);
+    if (requestedAmount > 0 &&
+        (algaPayEnabled
+            ? await hasDirectCheckoutExposure(knex, tenant, invoiceId)
+            : await hasGuardedActiveDirectCheckout(knex, tenant, invoiceId, true) ||
+              await hasPendingDirectCheckout(knex, tenant, invoiceId, false)) &&
+        !await hasProcessingDirectDebit(knex, tenant, invoiceId)) {
+        const invoice = await tenantDb(knex, tenant).table('invoices')
+            .where({ invoice_id: invoiceId, client_id: clientId }).first('status');
+        if (invoice) {
+            // Provider closure must happen outside the invoice lock. Recheck
+            // under the lock before changing the balance, including new sessions.
+            await notifyInvoiceTerminalStatus({
+                knex, tenantId: tenant, invoiceId, newStatus: String(invoice.status), balanceDue: 0,
+                verifyLegacyCheckoutBeforeCredit: !algaPayEnabled,
+            });
+        }
+    }
     let appliedAmountResult = 0;
 
     let creditNoteAppliedEvents: Array<{
@@ -915,13 +994,21 @@ export async function applyCreditToInvoiceInternal(
                 invoice_id: invoiceId,
                 tenant
             })
-            .select('credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id')
+            .select('client_id', 'status', 'credit_applied', 'total_amount', 'currency_code', 'project_id', 'billing_profile_id',
+                'invoice_type', 'is_prepayment', 'finalized_at', 'payment_method')
             .forUpdate()
             .first();
 
         if (!invoice) {
             throw new Error(`Invoice ${invoiceId} not found`);
         }
+
+        // The locked invoice row is authoritative for credit ownership. Reject
+        // mismatches before writes, including pre-profile and legacy credits.
+        if (String(invoice.client_id).toLowerCase() !== String(clientId).toLowerCase()) {
+            throw new Error('Credit client does not own the invoice');
+        }
+        const invoiceClientId = String(invoice.client_id);
 
         const invoiceCurrency = invoice.currency_code || 'USD';
         // Credit application is constrained to the invoice's own billing
@@ -936,56 +1023,16 @@ export async function applyCreditToInvoiceInternal(
         // `credit_applied` column rather than summing `credit_allocations`:
         // allocation rows are append-only and survive a reversal/void, so a
         // gross sum would permanently consume eligible headroom after a
-        // reversal. The column is zeroed by the reversal path
-        // (reverseCreditApplicationsForInvoice), so it correctly frees the
-        // headroom.
+        // reversal. The reversal path removes spendable applications from
+        // this column, freeing their headroom.
         const alreadyAppliedCredit = Number(invoice.credit_applied || 0);
         
-        // If credit has already been applied, check if we're trying to apply more
-        if (alreadyAppliedCredit > 0) {
-            console.log(`Invoice ${invoiceId} already has ${alreadyAppliedCredit} credit applied. Checking if additional credit can be applied.`);
-            
-            // Get the invoice total to ensure we don't apply more credit than the invoice amount
-            const invoiceTotal = await tenantScopedTable(trx, tenant, 'invoices')
-                .where({
-                    invoice_id: invoiceId,
-                    tenant
-                })
-                .select('total_amount', 'subtotal', 'tax')
-                .first();
-            if (!invoiceTotal) {
-                throw new Error(`Invoice ${invoiceId} not found`);
-            }
-            
-            // Calculate the maximum additional credit that can be applied
-            const invoiceFullAmount = Number(invoiceTotal.subtotal) + Number(invoiceTotal.tax);
-            const maxAdditionalCredit = Math.max(0, invoiceFullAmount - alreadyAppliedCredit);
-            
-            if (maxAdditionalCredit <= 0) {
-                console.log(`Invoice ${invoiceId} already has maximum credit applied. No additional credit can be applied.`);
-                return;
-            }
-            
-            // Adjust requested amount to not exceed the maximum additional credit
-            const adjustedRequestedAmount = Math.min(requestedAmount, maxAdditionalCredit);
-            console.log(`Adjusting requested credit amount from ${requestedAmount} to ${adjustedRequestedAmount} based on invoice limits`);
-            requestedAmount = adjustedRequestedAmount;
-        }
-        
-        // A non-positive request is the only safe early exit. Even when the
-        // invoice-currency balance is zero, inspect tracking rows below so a
-        // client with credit in another currency gets the explicit mismatch
-        // error instead of a silent no-op.
-        if (requestedAmount <= 0) {
-            return;
-        }
-
-        // Resolve the draw-down policy (auto-apply toggle is enforced only in
-        // finalize; here we honor eligibility + ordering). The eligible-amount
+        // Resolve eligibility and ordering, and recheck the automatic policy
+        // for protected credits under the invoice lock. The eligible-amount
         // clamp itself is deferred until after the cross-currency validation
         // below, so an invoice with no eligible charges cannot silently swallow
         // the explicit currency-mismatch error.
-        const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
+        const policy = await resolveCreditDrawdownPolicy(trx, tenant, invoiceClientId);
 
         const creditOrderBy: Array<{ column: string; order: 'asc' | 'desc'; nulls?: 'last' }> =
             policy.applicationOrder === 'oldest_first'
@@ -1012,70 +1059,55 @@ export async function applyCreditToInvoiceInternal(
         // and that write, or one decrement silently overwrites the other and
         // the same credit is spent twice. Lock order is deadlock-safe: every
         // application locks its invoice row first, then the client's credit
-        // rows in the same per-client ORDER BY. The client-currency balance
+        // rows in the canonical credit_id order shared with credit reversal
+        // and voiding (lockCreditRowsInCanonicalOrder). Locking in draw-down
+        // order instead deadlocks against a reversal that holds the same rows
+        // in credit_id order. The draw-down order is applied by a re-read once
+        // the locks are held. The client-currency balance
         // that feeds the transaction's `balance_after` is also read only
         // after this lock is held (see below).
         const now = new Date().toISOString();
-        const creditEntriesQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
-            .where({
-                client_id: clientId,
-                tenant,
-                is_expired: false,
-                currency_code: invoiceCurrency // Only get credits in the same currency
-            })
-            .where(function() {
-                this.whereNull('expiration_date')
-                    .orWhere('expiration_date', '>', now);
-            })
-            .where('remaining_amount', '>', 0);
-        if (invoiceBillingProfileId) {
-            creditEntriesQuery.where(function () {
-                this.where('billing_profile_id', invoiceBillingProfileId)
-                    // Credit issued before profiles existed belongs to the
-                    // client as a whole and stays spendable on any of its
-                    // invoices — narrowing it would strand money a client
-                    // already holds. Everything issued since carries a profile.
-                    .orWhereNull('billing_profile_id');
+        const eligibleCreditEntries = tenantScopedTable(trx, tenant, 'credit_tracking')
+            .where({ 'credit_tracking.client_id': invoiceClientId, 'credit_tracking.tenant': tenant });
+        scopeCreditsToInvoice(eligibleCreditEntries, trx, tenant, invoice, now);
+
+        // Ordinary credits retain their existing eligibility. Refund credit may
+        // only pay a finalized standard invoice, and automatic use may only
+        // draw credit issued before this finalization.
+        const finalizationCutoff = options.refundCreditFinalizedAt;
+        const refundEligible = canApplyRefundCredit(invoice) &&
+            (!options.systemPolicy || (Boolean(finalizationCutoff) && policy.autoApplyEnabled));
+        if (!refundEligible) {
+            eligibleCreditEntries.whereNull('credit_tracking.refund_origin_leg_id');
+        } else if (finalizationCutoff) {
+            eligibleCreditEntries.where((credits) => {
+                credits.whereNull('credit_tracking.refund_origin_leg_id')
+                    .orWhere('credit_tracking.created_at', '<=', finalizationCutoff);
             });
         }
-        let creditEntries = await creditEntriesQuery
-            .orderBy(creditOrderBy)
-            .forUpdate();
 
-        if (creditEntries.length === 0) {
-            // Check if there are credits in other currencies
-            const otherCurrencyCredits = await tenantScopedTable(trx, tenant, 'credit_tracking')
-                .where({
-                    client_id: clientId,
-                    tenant,
-                    is_expired: false
-                })
-                .whereNot('currency_code', invoiceCurrency)
-                .where('remaining_amount', '>', 0)
-                .first();
+        // A manual zero can skip credit locks when no eligible or previously
+        // applied refund credit makes it subject to protected validation.
+        if (!options.systemPolicy && requestedAmount === 0) {
+            if (!refundEligible) return;
 
-            if (otherCurrencyCredits) {
-                throw new Error(`No ${invoiceCurrency} credits available. Credits exist in other currencies but cannot be applied to ${invoiceCurrency} invoices.`);
+            const protectedCredits = eligibleCreditEntries.clone().whereNotNull('credit_tracking.refund_origin_leg_id');
+            if (invoice.project_id) {
+                await restrictProjectDepositEligibility(protectedCredits, trx, tenant, invoice.project_id);
             }
-
-            console.log(`No valid credit entries found for client ${clientId}`);
-            return;
+            if (!(await protectedCredits.first('credit_id')) &&
+                !(alreadyAppliedCredit > 0 && await hasAppliedRefundCredit(trx, tenant, invoiceId))) {
+                return;
+            }
         }
 
-        // Available credit in the invoice's currency, derived from tracking
-        // rows. This read must come AFTER the credit_tracking FOR UPDATE
-        // above: the invoice row lock only serializes same-invoice callers, so
-        // a concurrent application for the same client against a *different*
-        // invoice can commit while this one is en route to the credit-row
-        // lock. A pre-lock read would then persist a stale `balance_after` on
-        // the credit_application transaction below. Under READ COMMITTED this
-        // statement takes a fresh snapshot once the lock wait ends, so it
-        // reflects every committed draw-down; it runs before this
-        // application's own decrements, so `availableCredit -
-        // totalAppliedAmount` is the true post-application balance. Scoped to
-        // the invoice's billing profile (F111/D7): sibling profiles' credit
-        // never counts toward this profile's balance.
-        const availableCredit = await getAvailableCredit(trx, tenant, clientId, invoiceCurrency, invoiceBillingProfileId);
+        const lockedCredits = await lockCreditRowsInCanonicalOrder(eligibleCreditEntries.clone()).select('credit_id');
+        // A row can become eligible while we wait for another transaction.
+        // Use only rows acquired in the canonical lock pass above.
+        const lockedPool = eligibleCreditEntries.clone()
+            .whereIn('credit_id', lockedCredits.map(({ credit_id }) => credit_id));
+        let creditEntries = await lockedPool.clone().orderBy(creditOrderBy);
+        const hadInvoiceCurrencyCredits = creditEntries.length > 0;
 
         const invoiceProjectId = invoice.project_id ?? null;
         if (invoiceProjectId) {
@@ -1086,19 +1118,10 @@ export async function applyCreditToInvoiceInternal(
                     .select('transaction_id', 'metadata')
                 : [];
             const projectIdByTransaction = new Map(
-                creditTransactions.map((transaction) => {
-                    const metadata = typeof transaction.metadata === 'string'
-                        ? (() => {
-                            try { return JSON.parse(transaction.metadata); } catch { return {}; }
-                        })()
-                        : transaction.metadata ?? {};
-                    return [
-                        transaction.transaction_id,
-                        metadata.project_billing_credit_kind === 'project_deposit'
-                            ? metadata.project_id ?? null
-                            : null,
-                    ];
-                }),
+                creditTransactions.map(transaction => [
+                    transaction.transaction_id,
+                    getDepositProjectId(transaction.metadata),
+                ]),
             );
             creditEntries = creditEntries
                 .map((credit, index) => ({
@@ -1113,13 +1136,88 @@ export async function applyCreditToInvoiceInternal(
                     return leftPreferred - rightPreferred || left.index - right.index;
                 })
                 .map(({ credit }) => credit);
+        }
 
-            if (creditEntries.length === 0) {
-                console.log(`No credits eligible for invoice ${invoiceId}`);
+        const protectedApplication = refundEligible && (
+            creditEntries.some(credit => Boolean(credit.refund_origin_leg_id)) ||
+            (alreadyAppliedCredit > 0 && await hasAppliedRefundCredit(trx, tenant, invoiceId))
+        );
+        // Check the original staff request before any cap or no-headroom exit.
+        // Finalization supplies a derived amount that may include ordinary fractions.
+        if (protectedApplication && !options.systemPolicy) {
+            const error = requestedAmount <= 0 ? positiveCreditRequestError
+                : !Number.isSafeInteger(requestedAmount) ? refundCreditPrecisionError
+                : null;
+            if (error) throw Object.assign(new Error(error), { statusCode: 400, code: 'BAD_REQUEST' });
+        }
+
+        // If credit has already been applied, check if we're trying to apply more
+        if (alreadyAppliedCredit > 0) {
+            console.log(`Invoice ${invoiceId} already has ${alreadyAppliedCredit} credit applied. Checking if additional credit can be applied.`);
+
+            // Get the invoice total to ensure we don't apply more credit than the invoice amount
+            const invoiceTotal = await tenantScopedTable(trx, tenant, 'invoices')
+                .where({
+                    invoice_id: invoiceId,
+                    tenant
+                })
+                .select('total_amount', 'subtotal', 'tax')
+                .first();
+            if (!invoiceTotal) {
+                throw new Error(`Invoice ${invoiceId} not found`);
+            }
+
+            // Calculate the maximum additional credit that can be applied
+            const invoiceFullAmount = Number(invoiceTotal.subtotal) + Number(invoiceTotal.tax);
+            const maxAdditionalCredit = Math.max(0, invoiceFullAmount - alreadyAppliedCredit);
+
+            if (maxAdditionalCredit <= 0) {
+                console.log(`Invoice ${invoiceId} already has maximum credit applied. No additional credit can be applied.`);
                 return;
             }
+
+            // Adjust requested amount to not exceed the maximum additional credit
+            const adjustedRequestedAmount = Math.min(requestedAmount, maxAdditionalCredit);
+            console.log(`Adjusting requested credit amount from ${requestedAmount} to ${adjustedRequestedAmount} based on invoice limits`);
+            requestedAmount = adjustedRequestedAmount;
         }
-        
+
+        if (requestedAmount <= 0) return;
+
+        if (!hadInvoiceCurrencyCredits) {
+            // Check if there are credits in other currencies
+            const otherCurrencyPool = tenantScopedTable(trx, tenant, 'credit_tracking')
+                .where({ client_id: invoiceClientId, is_expired: false })
+                .whereNot('currency_code', invoiceCurrency)
+                .where('remaining_amount', '>', 0);
+            if (refundEligible && invoiceBillingProfileId && invoice.currency_code) {
+                otherCurrencyPool.where(credits => {
+                    credits.whereNull('refund_origin_leg_id').orWhere('billing_profile_id', invoiceBillingProfileId);
+                });
+                restrictRefundCreditEligibility(otherCurrencyPool, trx, tenant, 'profile-currency-groups');
+            } else {
+                otherCurrencyPool.whereNull('refund_origin_leg_id');
+            }
+            const otherCurrencyCredits = await otherCurrencyPool.first();
+
+            if (otherCurrencyCredits) {
+                throw new Error(`No ${invoiceCurrency} credits available. Credits exist in other currencies but cannot be applied to ${invoiceCurrency} invoices.`);
+            }
+
+            console.log(`No valid credit entries found for client ${invoiceClientId}`);
+            return;
+        }
+        if (creditEntries.length === 0) {
+            console.log(`No credits eligible for invoice ${invoiceId}`);
+            return;
+        }
+
+        // Read the balance under the same credit locks. Mixed applications
+        // count whole units per eligible row, leaving ordinary fractions in place.
+        const availableCredit = protectedApplication
+            ? creditEntries.reduce((balance, credit) => balance + Math.floor(Number(credit.remaining_amount)), 0)
+            : Number((await lockedPool.clone().sum({ total: 'credit_tracking.remaining_amount' }).first())?.total ?? 0);
+
         // Cap the request at the eligible amount now that same-currency credits
         // are confirmed to exist. Over-cap requests clamp (mirroring the existing
         // clamp-to-remaining-invoice behavior above), not error. The cap is the
@@ -1143,74 +1241,89 @@ export async function applyCreditToInvoiceInternal(
             return;
         }
 
-        // Lock the candidate credit rows in stable credit_id order (the same
-        // order the reversal primitive uses after locking the invoice row) and
-        // re-read remaining_amount under the lock: a concurrent apply or
-        // reversal that committed between the unlocked candidate scan above
-        // and this point must be visible before any balance is drawn down, or
-        // the pool could be over-drawn / a restore lost.
-        const candidateCreditIds = creditEntries
-            .map((credit) => String(credit.credit_id))
-            .sort();
-        const lockedCreditRows = await tenantScopedTable(trx, tenant, 'credit_tracking')
-            .whereIn('credit_id', candidateCreditIds)
-            .orderBy('credit_id', 'asc')
-            .forUpdate()
-            .select('credit_id', 'remaining_amount');
-        const lockedRemainingByCreditId = new Map<string, number>(
-            lockedCreditRows.map((row) => [String(row.credit_id), Number(row.remaining_amount)])
-        );
-
-        let remainingRequestedAmount = requestedAmount;
-        let totalAppliedAmount = 0;
-        const appliedCredits: { creditId: string, amount: number, transactionId: string }[] = [];
-
-        // Apply credits in order of expiration date until the requested amount is fulfilled
+        let plannedRemaining = protectedApplication ? Math.floor(requestedAmount) : requestedAmount;
+        const draws: Array<{ credit: CreditTrackingRow; amount: number }> = [];
         for (const credit of creditEntries) {
-            if (remainingRequestedAmount <= 0) break;
+            if (plannedRemaining <= 0) break;
+            const available = Number(credit.remaining_amount);
+            const spendable = protectedApplication && !credit.refund_origin_leg_id ? Math.floor(available) : available;
+            const amount = Math.min(plannedRemaining, spendable);
+            if (amount <= 0) continue;
+            draws.push({ credit, amount });
+            plannedRemaining -= amount;
+        }
+        const plannedAppliedAmount = draws.reduce((total, draw) => total + draw.amount, 0);
+        if (protectedApplication &&
+            (!Number.isSafeInteger(availableCredit) || !Number.isSafeInteger(plannedAppliedAmount) ||
+                draws.some(({ amount }) => !Number.isSafeInteger(amount)))) {
+            throw Object.assign(new Error(refundCreditPrecisionError), {
+                statusCode: 400,
+                code: 'BAD_REQUEST',
+            });
+        }
+        if (plannedAppliedAmount <= 0) {
+            appliedAmountResult = 0;
+            console.log(`No credits were applied for client ${invoiceClientId}`);
+            return;
+        }
 
-            const lockedRemainingAmount = lockedRemainingByCreditId.get(String(credit.credit_id)) ?? 0;
-            const amountToApplyFromCredit = Math.min(
-                remainingRequestedAmount,
-                lockedRemainingAmount
-            );
+        if (await hasUnresolvedDirectCollection(trx, tenant, invoiceId, { includeReplaced: algaPayEnabled }) ||
+            (algaPayEnabled
+                ? await hasDirectCheckoutExposure(trx, tenant, invoiceId)
+                : await hasGuardedActiveDirectCheckout(trx, tenant, invoiceId, true))) {
+            throw new Error(DIRECT_COLLECTION_IN_PROGRESS);
+        }
 
-            if (amountToApplyFromCredit <= 0) continue;
+        // Single canonical AlgaPay delegation guard (runs under the already-held
+        // invoices FOR UPDATE lock before mutating credit_tracking or invoices).
+        const algapayGuard = await assertAlgaPayDelegatedInvoiceMutationAllowedInTx({
+            trx,
+            tenant,
+            invoiceId,
+            mutationKind: 'credit_apply',
+            currentBalanceDue: remainingDue,
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + plannedAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            actorUserId: user?.user_id ?? null,
+        });
 
-            // Update the credit tracking entry
-            const newRemainingAmount = lockedRemainingAmount - amountToApplyFromCredit;
+        const refundEffects: Array<Pick<
+            AlgapayAdjustmentEffectRow, 'adjustment_id' | 'leg_id' | 'attempt_id' | 'amount_minor'
+        >> = [];
+        for (const { credit, amount } of draws) {
+            if (credit.refund_origin_leg_id) {
+                const issuance = await requireRefundCreditIssuance(trx, tenant, credit);
+                refundEffects.push({
+                    adjustment_id: issuance.adjustment_id,
+                    leg_id: issuance.leg_id,
+                    attempt_id: issuance.attempt_id,
+                    amount_minor: amount,
+                });
+            }
             await tenantScopedTable(trx, tenant, 'credit_tracking')
                 .where({ credit_id: credit.credit_id })
                 .update({
-                    remaining_amount: newRemainingAmount,
-                    updated_at: now
+                    remaining_amount: protectedApplication ? trx.raw('remaining_amount - ?', [amount])
+                        : Number(credit.remaining_amount) - amount,
+                    updated_at: now,
                 });
-            
-            // Record which credits were applied and how much
-            appliedCredits.push({
-                creditId: credit.credit_id,
-                amount: amountToApplyFromCredit,
-                transactionId: credit.transaction_id
-            });
-            
-            totalAppliedAmount += amountToApplyFromCredit;
-            remainingRequestedAmount -= amountToApplyFromCredit;
         }
-
-        // If no credits were applied, exit early
+        const appliedCredits = draws.map(({ credit, amount }) => ({
+            creditId: credit.credit_id,
+            amount,
+            transactionId: credit.transaction_id,
+        }));
+        const totalAppliedAmount = plannedAppliedAmount;
         appliedAmountResult = totalAppliedAmount;
-        if (totalAppliedAmount <= 0) {
-            console.log(`No credits were applied for client ${clientId}`);
-            return;
-        }
-        
+
         // Calculate new balance
         const newBalance = availableCredit - totalAppliedAmount;
         
         // Create the main credit application transaction
         const [creditTransaction] = await tenantScopedTable(trx, tenant, 'transactions').insert({
             transaction_id: uuidv4(),
-            client_id: clientId,
+            client_id: invoiceClientId,
             billing_profile_id: invoiceBillingProfileId,
             invoice_id: invoiceId,
             amount: -totalAppliedAmount,
@@ -1238,6 +1351,17 @@ export async function applyCreditToInvoiceInternal(
             tenant
         });
 
+        if (refundEffects.length > 0) {
+            await algapayAdjustmentTables(trx, tenant).effects().insert(refundEffects.map((effect) => ({
+                ...effect,
+                effect_kind: 'credit_application',
+                // A leg can contribute at most once to this immutable allocation.
+                source_effect_key: allocationId,
+                credit_allocation_id: allocationId,
+                transaction_id: creditTransaction.transaction_id,
+            })));
+        }
+
         // Update the invoice. Invoice totals are immutable after finalization —
         // credit application only moves credit_applied; balance due is derived
         // (total − credit − payments). The client's credit balance is derived
@@ -1250,6 +1374,24 @@ export async function applyCreditToInvoiceInternal(
             .update({
                 credit_applied: trx.raw('COALESCE(credit_applied, 0) + ?', [totalAppliedAmount])
             });
+
+        // Credit applied is a status input: an invoice whose recorded payments
+        // plus this credit now cover it is paid. Same derivation as finalize and
+        // payment record/reverse; draft, cancelled and void are left unchanged.
+        // (alga-2026-0003329)
+        const derivedStatus = deriveInvoiceStatus({
+            totalAmount: Number(invoice.total_amount),
+            creditApplied: alreadyAppliedCredit + totalAppliedAmount,
+            totalPaid: Number(paymentTotal?.total ?? 0),
+            currentStatus: invoice.status,
+            settleFullyCredited: algaPayEnabled && algapayGuard.delegated === true &&
+                isAlgaPaySettlementEligibleInvoice(invoice),
+        });
+        if (derivedStatus !== invoice.status) {
+            await tenantScopedTable(trx, tenant, 'invoices')
+                .where({ invoice_id: invoiceId, tenant })
+                .update({ status: derivedStatus as InvoiceStatus });
+        }
         
         // For each applied credit, create a related_transaction_id reference
         for (const appliedCredit of appliedCredits) {
@@ -1261,7 +1403,7 @@ export async function applyCreditToInvoiceInternal(
         }
         
         // Log the credit application
-        console.log(`Applied ${totalAppliedAmount} credit to invoice ${invoiceId} for client ${clientId}. Remaining credit: ${newBalance}`);
+        console.log(`Applied ${totalAppliedAmount} credit to invoice ${invoiceId} for client ${invoiceClientId}. Remaining credit: ${newBalance}`);
         console.log(`Applied from ${appliedCredits.length} different credit sources, prioritized by expiration date.`);
 
         const appliedInvoice = await loadCreditSourceInvoice(trx, tenant, invoiceId);
@@ -1286,9 +1428,11 @@ export async function applyCreditToInvoiceInternal(
         // (simplification: one allocation row per apply_credit call; multi-source draws
         // map one credit note per op so QBO knows which CreditMemo to link).
         // Lookups happen inside the transaction so we see committed data.
-        for (const appliedCredit of appliedCredits) {
+        for (const { credit, amount } of draws) {
+            // AlgaPay refund effects have their own accounting lifecycle.
+            if (credit.refund_origin_leg_id) continue;
             const creditTx = await tenantScopedTable(trx, tenant, 'transactions')
-                .where({ transaction_id: appliedCredit.transactionId })
+                .where({ transaction_id: credit.transaction_id })
                 .select('invoice_id')
                 .first();
             const creditNoteInvoiceId: string | undefined = creditTx?.invoice_id ?? undefined;
@@ -1297,10 +1441,10 @@ export async function applyCreditToInvoiceInternal(
                     // Key by the per-credit transaction id: one allocation row can
                     // draw from several credit notes, and each draw must sync as
                     // its own QBO application (op dedupe/idempotency is per key).
-                    allocationId: appliedCredit.transactionId,
+                    allocationId: credit.transaction_id,
                     creditNoteInvoiceId,
                     targetInvoiceId: invoiceId,
-                    amountCents: appliedCredit.amount
+                    amountCents: amount
                 });
             }
         }
@@ -1439,7 +1583,21 @@ export const applyCreditToInvoice = withAuth(async (
         throw new Error('Permission denied: Cannot apply credits to invoices');
     }
 
-    const { appliedAmount } = await applyCreditToInvoiceInternal(tenant, user, clientId, invoiceId, requestedAmount);
+    const { knex } = await createTenantKnex();
+    const invoice = await tenantDb(knex, tenant).table('invoices')
+        .where({ invoice_id: invoiceId })
+        .select('client_id')
+        .first();
+    if (!invoice) {
+        throw new Error(`Invoice ${invoiceId} not found`);
+    }
+
+    const invoiceClientId = String(invoice.client_id);
+    if (invoiceClientId.toLowerCase() !== String(clientId).toLowerCase()) {
+        throw new Error('Credit client does not own the invoice');
+    }
+
+    const { appliedAmount } = await applyCreditToInvoiceInternal(tenant, user, invoiceClientId, invoiceId, requestedAmount);
 
     // Reconcile any still-active Checkout links now that the balance changed:
     // a customer must not be able to pay the pre-credit amount through an old
@@ -1496,6 +1654,7 @@ export const getCreditHistory = withAuth(async (
  * @param includeExpired Whether to include expired credits (default: false)
  * @param page Page number for pagination (default: 1)
  * @param pageSize Number of items per page (default: 20)
+ * @param spendableOnly Request application amounts when protected credit is in scope
  * @returns Paginated list of credits with detailed information
  */
 export const listClientCredits = withAuth(async (
@@ -1505,13 +1664,17 @@ export const listClientCredits = withAuth(async (
     includeExpired: boolean = false,
     page: number = 1,
     pageSize: number = 20,
-    status?: 'active' | 'expiring_soon' | 'depleted' | 'expired'
+    status?: 'active' | 'expiring_soon' | 'depleted' | 'expired',
+    targetInvoiceId?: string,
+    spendableOnly: boolean = false,
 ): Promise<{
     credits: ICreditTracking[],
     total: number,
     page: number,
     pageSize: number,
-    totalPages: number
+    totalPages: number,
+    spendableTotal?: number,
+    remainingInvoiceAmount?: number
 } | CreditActionError> => {
     return withCreditActionErrors(async () => {
     // Check permission for credit reading
@@ -1525,14 +1688,59 @@ export const listClientCredits = withAuth(async (
     const offset = (page - 1) * pageSize;
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+        if (spendableOnly && targetInvoiceId && clientId) {
+            // Keep metadata eligibility, totals, and page rows on one PostgreSQL snapshot.
+            await trx.raw('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        }
+
         // Build base query; an absent clientId lists credits across all clients.
-        const baseQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
+        let baseQuery = tenantScopedTable(trx, tenant, 'credit_tracking')
             .where({
                 'credit_tracking.tenant': tenant
             });
 
         if (clientId) {
             baseQuery.where('credit_tracking.client_id', clientId);
+        }
+
+        let protectedListing = false;
+        let remainingInvoiceAmount: number | undefined;
+        if (targetInvoiceId) {
+            const invoice = await findCreditTargetInvoice(trx, tenant, clientId, targetInvoiceId);
+            if (!invoice) throw new Error(`Invoice ${targetInvoiceId} not found`);
+            if (spendableOnly && clientId && canApplyRefundCredit(invoice)) {
+                const eligible = baseQuery.clone();
+                scopeCreditsToInvoice(eligible, trx, tenant, invoice);
+                const protectedCredits = eligible.clone().whereNotNull('refund_origin_leg_id');
+                const refundCredit = await protectedCredits.first('credit_id');
+                protectedListing = Boolean(refundCredit) ||
+                    (Number(invoice.credit_applied) > 0 && await hasAppliedRefundCredit(trx, tenant, targetInvoiceId));
+                if (protectedListing) {
+                    if (invoice.project_id) {
+                        await restrictProjectDepositEligibility(eligible, trx, tenant, invoice.project_id);
+                    }
+                    baseQuery = eligible;
+                }
+            }
+
+            if (protectedListing && clientId) {
+                const policy = await resolveCreditDrawdownPolicy(trx, tenant, clientId);
+                const eligibleAmount = await computeEligibleCreditAmount(trx, tenant, targetInvoiceId, policy);
+                const payments = await tenantScopedTable(trx, tenant, 'invoice_payments')
+                    .where({ invoice_id: targetInvoiceId })
+                    .sum('amount as total')
+                    .first();
+                const alreadyApplied = Number(invoice.credit_applied ?? 0);
+                remainingInvoiceAmount = Math.max(0, Math.min(
+                    eligibleAmount - alreadyApplied,
+                    Number(invoice.total_amount) - alreadyApplied - Number(payments?.total ?? 0)
+                ));
+            } else {
+                restrictRefundCreditEligibility(baseQuery, trx, tenant, invoice);
+                if (spendableOnly && !canApplyRefundCredit(invoice)) baseQuery.whereNull('refund_origin_leg_id');
+            }
+        } else if (!includeExpired) {
+            restrictRefundCreditEligibility(baseQuery, trx, tenant);
         }
 
         // Filter by expiration status if needed
@@ -1569,9 +1777,20 @@ export const listClientCredits = withAuth(async (
             }
         }
 
-        // Get total count for pagination
-        const [{ count }] = await baseQuery.clone().count('credit_id as count');
-        const total = parseInt(count as string);
+        // Keep depleted and fractional-only rows out of application pagination.
+        if (protectedListing) {
+            baseQuery.where('credit_tracking.remaining_amount', '>=', 1);
+        }
+
+        // Count and sum the same eligible rows before applying pagination.
+        const totalsQuery = baseQuery.clone().count('credit_id as count');
+        if (protectedListing) {
+            totalsQuery.select(trx.raw('COALESCE(SUM(FLOOR(??)), 0) AS ??', [
+                'credit_tracking.remaining_amount', 'spendable_total',
+            ]));
+        }
+        const [totals] = await totalsQuery;
+        const total = Number(totals.count);
         const totalPages = Math.ceil(total / pageSize);
 
         // Get paginated credits with transaction details
@@ -1602,7 +1821,8 @@ export const listClientCredits = withAuth(async (
             .orderBy([
                 { column: 'is_expired', order: 'asc' },
                 { column: 'expiration_date', order: 'asc', nulls: 'last' },
-                { column: 'created_at', order: 'desc' }
+                { column: 'created_at', order: 'desc' },
+                ...(protectedListing ? [{ column: 'credit_tracking.credit_id', order: 'asc' as const }] : []),
             ])
             .limit(pageSize)
             .offset(offset) as unknown as CreditTrackingRow[];
@@ -1638,7 +1858,9 @@ export const listClientCredits = withAuth(async (
             total,
             page,
             pageSize,
-            totalPages
+            totalPages,
+            ...(protectedListing ? { spendableTotal: Number(totals.spendable_total) } : {}),
+            ...(remainingInvoiceAmount === undefined ? {} : { remainingInvoiceAmount })
         };
     });
     });
@@ -1781,10 +2003,15 @@ export const updateCreditExpiration = withAuth(async (
                 credit_id: creditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!credit) {
             throw new Error(`Credit with ID ${creditId} not found`);
+        }
+
+        if (credit.refund_origin_leg_id) {
+            throw new Error('Refund credits do not expire');
         }
 
         // Don't allow updating expired credits
@@ -1832,6 +2059,7 @@ export const updateCreditExpiration = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_expiration_update',
                 tableName: 'credit_tracking',
@@ -1882,10 +2110,15 @@ export const manuallyExpireCredit = withAuth(async (
                 credit_id: creditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!credit) {
             throw new Error(`Credit with ID ${creditId} not found`);
+        }
+
+        if (credit.refund_origin_leg_id) {
+            throw new Error('Refund credits do not expire');
         }
 
         // Don't allow expiring already expired credits
@@ -1931,6 +2164,7 @@ export const manuallyExpireCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_manual_expiration',
                 tableName: 'credit_tracking',
@@ -1991,10 +2225,15 @@ export const transferCredit = withAuth(async (
                 credit_id: sourceCreditId,
                 tenant
             })
+            .forUpdate()
             .first();
 
         if (!sourceCredit) {
             throw new Error(`Source credit with ID ${sourceCreditId} not found`);
+        }
+
+        if (sourceCredit.refund_origin_leg_id) {
+            throw new Error('Refund credits cannot be transferred');
         }
 
         // Verify the source credit is valid for transfer
@@ -2120,6 +2359,7 @@ export const transferCredit = withAuth(async (
         await auditLog(
             trx,
             {
+                tenant: tenant,
                 userId,
                 operation: 'credit_transfer',
                 tableName: 'credit_tracking',

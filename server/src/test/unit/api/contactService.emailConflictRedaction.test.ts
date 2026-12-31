@@ -21,6 +21,12 @@ vi.mock('@alga-psa/authorization/recordCreateAuthorization', async (importOrigin
 }));
 
 const createContactMock = vi.fn();
+// The create command (main's) owns the permission checks and the holder lookup; this service only decides, from
+// the caller's read scope, whether the 409 may name the holder. Everything else is main's own generic result.
+vi.mock('@alga-psa/shared/models/contactCreateCommand', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  createContactAs: (...args: any[]) => createContactMock(...args),
+}));
 const updateContactMock = vi.fn();
 const getContactByIdMock = vi.fn();
 vi.mock('@alga-psa/db', async () => {
@@ -56,7 +62,7 @@ const OWNER = {
   clientName: 'Harbourfront Physio',
   isInactive: false,
 };
-const GENERIC = 'This email address already belongs to a contact at another client.';
+const GENERIC = 'This email address is already in use';
 const NAMED = 'This email address already belongs to Benjamin Dixon at Harbourfront Physio.';
 
 const fullReader = {

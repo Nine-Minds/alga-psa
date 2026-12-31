@@ -145,7 +145,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <FileText className="h-5 w-5" />
-          {t('integrations.csv.export.title', { defaultValue: 'CSV Export for QuickBooks' })}
+          {t('integrations.csv.export.title', { defaultValue: 'CSV export for QuickBooks' })}
         </CardTitle>
         <CardDescription>
           {t('integrations.csv.export.description', { defaultValue: 'Export invoices as a CSV file for manual import into QuickBooks.' })}
@@ -156,7 +156,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
         <div>
           <StringDateRangePicker
             id="csv-export-date-range"
-            label={t('integrations.csv.export.fields.dateRange', { defaultValue: 'Date Range (optional)' })}
+            label={t('integrations.csv.export.fields.dateRange', { defaultValue: 'Date range (optional)' })}
             value={dateRange}
             onChange={setDateRange}
           />
@@ -164,7 +164,7 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
 
         {/* Invoice Statuses */}
         <div className="space-y-2">
-          <Label>{t('integrations.csv.export.fields.invoiceStatuses', { defaultValue: 'Invoice Statuses' })}</Label>
+          <Label>{t('integrations.csv.export.fields.invoiceStatuses', { defaultValue: 'Invoice statuses' })}</Label>
           <div className="flex flex-wrap gap-2">
             {INVOICE_STATUS_OPTIONS.map((option) => (
               <button

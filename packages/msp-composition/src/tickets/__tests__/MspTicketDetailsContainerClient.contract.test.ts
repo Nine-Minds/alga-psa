@@ -9,6 +9,13 @@ function readTicketCompositionSource(): string {
 }
 
 describe('MspTicketDetailsContainerClient static contracts', () => {
+  it('composes description uploads for both ticket task entry points', () => {
+    const source = readTicketCompositionSource();
+    const provider = source.slice(source.indexOf('<MspProjectDataSourceProvider>'), source.indexOf('</MspProjectDataSourceProvider>'));
+    expect(provider).toContain('<TicketLinkedTasksBadge');
+    expect(provider).toContain('<CreateTaskFromTicketDialog');
+  });
+
   it('keeps AlgaDesk project-task integrations disabled in component composition', () => {
     const source = readTicketCompositionSource();
 

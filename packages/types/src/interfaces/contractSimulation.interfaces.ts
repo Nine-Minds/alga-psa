@@ -125,7 +125,58 @@ export interface ScenarioLineService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  /** Catalog unit of measure (Rec 20 code and display label); presentation only. */
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
   configuration: ScenarioServiceConfig;
+  /**
+   * Saved effective-dated unit pricing for a unit-priced Fixed service or a
+   * product/license. The fields above stay the baseline for periods no revision
+   * covers. Absent on drafts, templates and services without revisions.
+   */
+  unit_pricing?: ScenarioUnitPricing;
+}
+
+/** A persisted unit-pricing revision (line-wide or assignment-scoped). */
+export interface ScenarioUnitPricingRevision {
+  revision_id: string;
+  client_contract_id: string | null;
+  service_id: string;
+  config_id: string;
+  quantity: number;
+  unit_rate_cents: number | null;
+  price_policy: "override" | "catalog";
+  version: number;
+  /** YYYY-MM-DD service-period boundary. */
+  effective_period_start: string;
+  created_at: string | null;
+}
+
+/** A `service_prices` row, for revisions that follow the catalog. */
+export interface ScenarioCatalogPrice {
+  price_id: string;
+  service_id: string;
+  currency_code: string;
+  rate: number;
+  effective_date: string | null;
+  created_at: string | null;
+  display_order: number | null;
+  is_retired: boolean;
+}
+
+export interface ScenarioUnitPricing {
+  revisions: ScenarioUnitPricingRevision[];
+  /** The assignment being simulated; null sees line-wide revisions only. */
+  client_contract_id: string | null;
+  catalog_prices: ScenarioCatalogPrice[];
+  tenant_default_currency: string;
+  legacy_catalog_rate_eligible: boolean;
+  /** Date whose terms the scenario editor shows. */
+  display_date: string;
+  /** The user's what-if rate replaces every saved revision's rate. */
+  rate_edited?: boolean;
+  /** The user's what-if quantity replaces every saved revision's quantity. */
+  quantity_edited?: boolean;
 }
 
 export interface ScenarioCatalogService {
@@ -136,6 +187,8 @@ export interface ScenarioCatalogService {
   tax_rate_id: string | null;
   item_kind: string | null;
   is_license: boolean;
+  unit_code?: string | null;
+  unit_of_measure?: string | null;
 }
 
 /**
@@ -192,11 +245,24 @@ export interface ScenarioLine {
   key: string;
   /** Live row this line originated from; null for scenario-added lines. */
   origin_contract_line_id: string | null;
+  /** Live activity status; omitted by older snapshots and scenario-added lines. */
+  is_active?: boolean;
+  /**
+   * The saved line's own dates, which narrow its coverage inside the contract's;
+   * the end is exclusive. Absent for drafts, templates and added lines.
+   */
+  start_date?: ISO8601String | null;
+  end_date?: ISO8601String | null;
   contract_line_name: string;
   contract_line_type: "Fixed" | "Hourly" | "Usage";
   billing_frequency: string;
   billing_timing: "arrears" | "advance";
   cadence_owner: CadenceOwner;
+  /**
+   * The schedule the line follows under client cadence when its billing profile
+   * bills on another cycle than the scenario's `invoice_schedule`; absent otherwise.
+   */
+  billing_schedule?: ScenarioBillingSchedule;
   /** Cents; line-level custom rate (Fixed lines). */
   custom_rate: number | null;
   enable_proration: boolean;
@@ -205,6 +271,15 @@ export interface ScenarioLine {
   overtime_threshold: number | null;
   /** Cents per hour. */
   overtime_rate: number | null;
+  /**
+   * The LINE's own hourly terms (`contract_lines.minimum_billable_time` /
+   * `round_up_to_nearest`). null/absent means the line carries none, and the
+   * per-service configuration's copy applies — the precedence the engine's
+   * resolveHourlyContractTerms bills under. An explicit 0 is "none" and wins
+   * over any per-service value.
+   */
+  minimum_billable_time?: number | null;
+  round_up_to_nearest?: number | null;
   /** Prepaid Block config when this Hourly line sells prepaid blocks. */
   prepaid_block?: ScenarioPrepaidBlockConfig | null;
   services: ScenarioLineService[];
@@ -217,9 +292,23 @@ export interface ScenarioPricingSchedule {
   end_date: ISO8601String | null;
   /** Cents. */
   custom_rate: number | null;
+  /**
+   * Scenario line key this schedule is scoped to (snapshot keys are the
+   * `contract_line_id`), matching `contract_pricing_schedules.contract_line_id`.
+   * Null or absent is the whole-contract scope: the rate becomes the period fee
+   * of every fixed-fee line, and a line-scoped row wins on its own line — the
+   * same precedence the engine applies.
+   */
+  contract_line_key?: string | null;
 }
 
 export interface ScenarioDiscount {
+  /** Calculation scope; line keys below are attachment eligibility only. */
+  scope?: 'invoice' | 'contract' | 'line' | 'service' | 'item' | null;
+  scope_service_id?: string | null;
+  priority?: number | null;
+  /** Assignment attachments settle independently of line-linked definitions. */
+  source_identity?: string;
   discount_id: string;
   discount_name: string;
   discount_type: "percentage" | "fixed";
@@ -269,6 +358,8 @@ export const MAX_SIMULATION_PERIODS = 120;
 /** Thrown when a simulation horizon exceeds MAX_SIMULATION_PERIODS. */
 export class ContractSimulationBoundsError extends Error {
   public readonly code = "CONTRACT_SIMULATION_HORIZON_TOO_LONG";
+  public readonly messageKey = "msp/contracts:contractSimulator.errors.horizonTooLong";
+  public readonly messageParams = { maxPeriods: MAX_SIMULATION_PERIODS };
   public readonly maxPeriods = MAX_SIMULATION_PERIODS;
   public readonly requestedPeriods: unknown;
 
@@ -402,6 +493,8 @@ export interface ContractWizardFixedLine {
   /** Muted line under the bundle title on invoices. */
   invoice_line_subtitle?: string | null;
   location_id?: string | null;
+  /** Explicit line cadence, retained when resuming a mixed-cadence draft. */
+  cadence_owner?: CadenceOwner;
   /** Falls back to the contract billing_frequency. */
   billing_frequency?: string;
   /** Falls back to the contract billing_timing. */
@@ -455,6 +548,13 @@ export interface ContractDraftBucketPoolInput {
 /** A wizard Prepaid Block line: its own Hourly services plus the block config (minor units of the draft currency). */
 export interface ContractDraftPrepaidBlockLine {
   name?: string;
+  /**
+   * The block line's OWN schedule, carried per line like every other line group's,
+   * so the projection uses the cadence the save will persist for this entry instead
+   * of the contract-wide answer. Absent inherits the contract-wide values.
+   */
+  cadence_owner?: CadenceOwner;
+  billing_frequency?: string;
   services: Array<{ service_id: string; service_name?: string; hourly_rate?: number }>;
   block: {
     block_minutes: number;
@@ -475,6 +575,8 @@ export interface ContractDraftPrepaidBlockLine {
 export interface ContractDraftSimulationInput {
   client_id: string;
   contract_name: string;
+  /** The billing profile chosen for the contract; its own billing cycle, if any, is the one simulated. */
+  billing_profile_id?: string | null;
   start_date: ISO8601String;
   end_date?: ISO8601String;
   billing_frequency: string;
@@ -486,12 +588,18 @@ export interface ContractDraftSimulationInput {
   /** Products line's own timing; undefined inherits `billing_timing`. */
   product_billing_timing?: "arrears" | "advance";
   product_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     quantity: number;
     custom_rate?: number;
   }>;
   hourly_services: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number;
@@ -501,6 +609,9 @@ export interface ContractDraftSimulationInput {
   minimum_billable_time?: number;
   round_up_to_nearest?: number;
   usage_services?: Array<{
+    cadence_owner?: CadenceOwner;
+    billing_frequency?: string;
+    source_contract_line_id?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number;
@@ -525,6 +636,16 @@ export type SimulatedPeriodMarker =
   | "cadence_coincidence"
   | "contract_end";
 
+/**
+ * A recurring charge's billed period as structure rather than prose ("3 months",
+ * "2 weeks"), so the presentation layer renders it through its own locale keys
+ * instead of an English label assembled server-side.
+ */
+export interface ChargePeriodQuantity {
+  unit: "month" | "week";
+  count: number;
+}
+
 export interface SimulatedInvoiceLine {
   line_key: string;
   /**
@@ -539,6 +660,11 @@ export interface SimulatedInvoiceLine {
   service_name: string;
   charge_type: string;
   quantity_label: string;
+  /**
+   * Set on a recurring charge whose quantity IS its billed period; the screen
+   * localizes this and ignores `quantity_label` (kept for non-UI readers).
+   */
+  quantity_period?: ChargePeriodQuantity;
   rate_label: string;
   quantity?: number;
   /** Integer minor-unit unit price. */
@@ -654,8 +780,14 @@ export const CONTRACT_SIMULATION_ERROR_CODES = [
   "CONTRACT_SIMULATION_INVALID_REPLAY_RANGE",
   "CONTRACT_SIMULATION_SCENARIO_INVALID",
   "CONTRACT_SIMULATION_SCENARIO_REFERENCE_INVALID",
+  /** The horizon is not a whole number of periods or exceeds MAX_SIMULATION_PERIODS. */
+  "CONTRACT_SIMULATION_HORIZON_TOO_LONG",
   /** Not a refusal the simulator chose: an unexpected failure the action boundary logged. */
   "CONTRACT_SIMULATION_UNEXPECTED",
+  /** The caller may not use the simulator: not an internal user, or no billing:read. */
+  "CONTRACT_SIMULATOR_FORBIDDEN",
+  /** The tenant's tier does not include the simulator. */
+  "CONTRACT_SIMULATOR_TIER_REQUIRED",
 ] as const;
 
 export type ContractSimulationErrorCode =

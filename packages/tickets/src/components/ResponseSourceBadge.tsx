@@ -38,8 +38,8 @@ export default function ResponseSourceBadge({
 }: ResponseSourceBadgeProps) {
   const { t } = useTranslation('features/tickets');
   const resolvedLabels: ResponseSourceLabels = {
-    clientPortal: labels.clientPortal ?? t('responseSource.clientPortal', 'Received via Client Portal'),
-    inboundEmail: labels.inboundEmail ?? t('responseSource.inboundEmail', 'Received via Inbound Email'),
+    clientPortal: labels.clientPortal ?? t('responseSource.clientPortal', 'Received via client portal'),
+    inboundEmail: labels.inboundEmail ?? t('responseSource.inboundEmail', 'Received via inbound email'),
   };
   const label =
     source === COMMENT_RESPONSE_SOURCES.INBOUND_EMAIL

@@ -133,7 +133,7 @@ export default function KBPublishingControls({
         if (onSubmitForReview) {
           transitions.push({
             action: 'submit_review',
-            label: t('publishing.actions.submitForReview', { defaultValue: 'Submit for Review' }),
+            label: t('publishing.actions.submitForReview', { defaultValue: 'Submit for review' }),
             icon: <Send className="w-4 h-4 mr-2" />,
             variant: 'outline',
             targetStatus: 'review',
@@ -150,7 +150,7 @@ export default function KBPublishingControls({
       case 'review':
         transitions.push({
           action: 'publish',
-          label: t('publishing.actions.approveAndPublish', { defaultValue: 'Approve & Publish' }),
+          label: t('publishing.actions.approveAndPublish', { defaultValue: 'Approve & publish' }),
           icon: <CheckCircle className="w-4 h-4 mr-2" />,
           variant: 'default',
           targetStatus: 'published',
@@ -229,7 +229,7 @@ export default function KBPublishingControls({
       <CardContent className="space-y-4">
         {/* Current Status */}
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">{t('publishing.currentStatus', { defaultValue: 'Current Status' })}</span>
+          <span className="text-sm text-muted-foreground">{t('publishing.currentStatus', { defaultValue: 'Current status' })}</span>
           <Badge className={STATUS_COLORS[article.status]}>
             {getStatusLabel(article.status)}
           </Badge>
@@ -283,7 +283,7 @@ export default function KBPublishingControls({
         isOpen={publishDialogOpen}
         onClose={() => setPublishDialogOpen(false)}
         onConfirm={handlePublish}
-        title={t('publishing.dialogs.publish.title', { defaultValue: 'Publish Article' })}
+        title={t('publishing.dialogs.publish.title', { defaultValue: 'Publish article' })}
         message={
           article.audience === 'client' || article.audience === 'public'
             ? t('publishing.dialogs.publish.messageWithAudience', {
@@ -301,7 +301,7 @@ export default function KBPublishingControls({
         isOpen={archiveDialogOpen}
         onClose={() => setArchiveDialogOpen(false)}
         onConfirm={handleArchive}
-        title={t('publishing.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+        title={t('publishing.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={t('publishing.dialogs.archive.message', {
           defaultValue: 'This will archive the article and remove it from client visibility. Are you sure?',
         })}
@@ -315,7 +315,7 @@ export default function KBPublishingControls({
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title={t('publishing.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+        title={t('publishing.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={t('publishing.dialogs.delete.message', {
           defaultValue:
             'Are you sure you want to permanently delete this article? This will remove the article and its content, and cannot be undone.',

@@ -153,7 +153,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-medium">{t('calendar.sync.header.title', { defaultValue: 'Calendar Sync Status' })}</h4>
+        <h4 className="text-sm font-medium">{t('calendar.sync.header.title', { defaultValue: 'Calendar sync status' })}</h4>
         <button
           id={`${componentId}-refresh-button`}
           onClick={loadSyncStatus}
@@ -198,11 +198,11 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
               
               <div className="text-xs space-y-1 mt-2">
                 <p className="text-[rgb(var(--color-text-600))]">
-                  <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync Direction:' })}</span> {status.syncDirection}
+                  <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span> {status.syncDirection}
                 </p>
                 {status.lastSyncAt && (
                   <p className="text-[rgb(var(--color-text-600))]">
-                    <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.lastSync', { defaultValue: 'Last Sync:' })}</span> {new Date(status.lastSyncAt).toLocaleString()}
+                    <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.lastSync', { defaultValue: 'Last sync:' })}</span> {new Date(status.lastSyncAt).toLocaleString()}
                   </p>
                 )}
                 {status.entrySyncStatus?.externalEventId && (
@@ -235,7 +235,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                   className="mt-2 border-orange-500/30 bg-orange-500/10"
                 >
                   <AlertDescription className="text-xs">
-                    {t('calendar.sync.conflictAlert', { defaultValue: 'Conflict detected: Both calendars have been modified. Please resolve in Calendar Settings.' })}
+                    {t('calendar.sync.conflictAlert', { defaultValue: 'Conflict detected: Both calendars have been modified. Please resolve in Calendar settings.' })}
                   </AlertDescription>
                 </Alert>
               )}

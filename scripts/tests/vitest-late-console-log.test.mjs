@@ -30,6 +30,16 @@ function fixture(t, { wireServerHandler, extraTest = '' }) {
       setTimeout(() => console.error('log emitted while the worker drains its rpc channel'), 50);
     });
   `);
+  // Keep pool.runTests() active after late-log.test.js finishes: runner.stop() runs
+  // in exitPromises (unawaited by pool.run), so in a single-file run on a loaded CI
+  // shard main can read getUnhandledErrors() before the fork's unhandledRejection
+  // reaches state.catchError over IPC.
+  writeFileSync(path.join(root, 'zzz-drain-window.test.js'), `
+    test('keeps pool open during late rpc teardown flush', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      expect(true).toBe(true);
+    });
+  `);
   if (extraTest) writeFileSync(path.join(root, 'extra.test.js'), extraTest);
   writeFileSync(path.join(root, 'vitest.config.mts'), `
     ${wireServerHandler ? `import serverConfig from ${JSON.stringify(serverConfig)};` : ''}
@@ -50,7 +60,7 @@ test('a log emitted while a fork drains its rpc channel fails an all-green run w
   const { status, output } = fixture(t, { wireServerHandler: false });
   assert.equal(status, 1, output);
   assert.match(output, /Closing rpc while "onUserConsoleLog" was pending/);
-  assert.match(output, /Tests\s+1 passed/);
+  assert.match(output, /Tests\s+2 passed/);
 });
 
 test('the server vitest config does not fail an all-green run on a late console log', { timeout: 90000 }, (t) => {

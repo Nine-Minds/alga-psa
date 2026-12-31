@@ -1,15 +1,21 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSWRConfig } from 'swr';
+import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Label } from '@alga-psa/ui/components/Label';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomationId';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
-import { Package, Plus, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Package, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -40,6 +46,7 @@ import {
   type ProductAvailability,
 } from '@alga-psa/inventory/actions/availabilityActions';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
+import { fromMinorUnits, toMinorUnits } from '@alga-psa/core/formatters';
 import { useTranslation } from 'react-i18next';
 
 interface ProjectMaterialsDrawerProps {
@@ -74,6 +81,9 @@ export default function ProjectMaterialsDrawer({
   clientId,
 }: ProjectMaterialsDrawerProps) {
   const { t } = useTranslation(['features/projects', 'common']);
+  const { mutate } = useSWRConfig();
+  const refreshAssets = () => mutate(matchEntityAssetsCacheKeys('project', projectId))
+    .catch((cause) => handleError(cause));
   const { money } = useCurrencyFormat();
   const billingIntegration = useProjectBillingIntegration();
   const materialsT = useCallback((key: string, fallback: string, options?: Record<string, unknown>) =>
@@ -101,6 +111,7 @@ export default function ProjectMaterialsDrawer({
   const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   // Per-location on-hand for the selected tracked product (F016), advisory only.
   const [availability, setAvailability] = useState<ProductAvailability | null>(null);
+  const serializedProduct = Boolean(availability?.is_serialized || availableUnits.length || selectedUnitId);
   // Inline add error (F018) — e.g. insufficient stock — shown in the form so the user's inputs survive.
   const [addError, setAddError] = useState<string | null>(null);
   // Soft-reservation refusal awaiting the user's override confirmation (B1).
@@ -210,16 +221,19 @@ export default function ProjectMaterialsDrawer({
 
   // Load available serialized stock units when a product is selected
   useEffect(() => {
+    setAvailableUnits([]);
+    setSelectedUnitId('');
     if (!selectedProductId) {
-      setAvailableUnits([]);
-      setSelectedUnitId('');
       return;
     }
     let cancelled = false;
     (async () => {
       try {
         const units = await listAvailableStockUnitsForMaterial(selectedProductId);
-        if (!cancelled) { setAvailableUnits(units); setSelectedUnitId(''); }
+        if (!cancelled) {
+          setAvailableUnits(units);
+          if (units.length) setQuantity(1);
+        }
       } catch {
         if (!cancelled) setAvailableUnits([]);
       }
@@ -230,15 +244,18 @@ export default function ProjectMaterialsDrawer({
   // Per-location on-hand for the selected product (F016). Advisory only — a failure
   // (e.g. the availability action unavailable) leaves the form fully usable.
   useEffect(() => {
+    setAvailability(null);
     if (!selectedProductId) {
-      setAvailability(null);
       return;
     }
     let cancelled = false;
     (async () => {
       try {
         const [result] = await getProductAvailability([selectedProductId]);
-        if (!cancelled) setAvailability(result ?? null);
+        if (!cancelled) {
+          setAvailability(result ?? null);
+          if (result?.is_serialized) setQuantity(1);
+        }
       } catch {
         if (!cancelled) setAvailability(null);
       }
@@ -308,7 +325,7 @@ export default function ProjectMaterialsDrawer({
       return;
     }
 
-    if (availableUnits.length > 0 && !selectedUnitId) {
+    if (serializedProduct && !selectedUnitId) {
       toast.error(materialsT('unitRequiredError', 'Please select a serial/unit to deliver'));
       return;
     }
@@ -320,7 +337,7 @@ export default function ProjectMaterialsDrawer({
         project_id: projectId,
         client_id: clientId,
         service_id: selectedProductId,
-        quantity,
+        quantity: serializedProduct ? 1 : quantity,
         rate: saleRate,
         currency_code: selectedPrice.currency_code,
         description: description.trim() || null,
@@ -354,8 +371,11 @@ export default function ProjectMaterialsDrawer({
       }
 
       toast.success(materialsT('addedSuccess', 'Material added'));
+      // Server text verbatim (asset link refused after a successful delivery), as drop-ship does.
+      (result as { warnings?: string[] } | null | undefined)?.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
       resetAddForm();
       await loadMaterials();
+      await refreshAssets();
     } catch (error) {
       // Inline so the user keeps their inputs and sees the exact reason (e.g. the
       // available quantity the backend reports for insufficient stock) (F018).
@@ -378,6 +398,7 @@ export default function ProjectMaterialsDrawer({
         return;
       }
       toast.success(materialsT('removedSuccess', 'Material removed'));
+      await refreshAssets();
     } catch (error) {
       // Revert on failure
       setMaterials(previousMaterials);
@@ -496,12 +517,12 @@ export default function ProjectMaterialsDrawer({
   };
 
   return (
-    <ReflectionContainer id={id} label={materialsT('title', 'Project Materials')}>
+    <ReflectionContainer id={id} label={materialsT('title', 'Project materials')}>
       <div {...withDataAutomationId({ id })} className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Package className="w-5 h-5" />
-            {materialsT('title', 'Project Materials')}
+            {materialsT('title', 'Project materials')}
           </h2>
           <div className="flex items-center gap-2">
             {billingIntegration && materials.some((material) => !material.is_billed && material.billing_destination === 'separate') && (
@@ -517,15 +538,13 @@ export default function ProjectMaterialsDrawer({
               </Button>
             )}
             {clientId && !showAddForm && (
-              <Button
+              <CreateButton
                 {...withDataAutomationId({ id: `${id}-add-btn` })}
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAddForm(true)}
-              >
-                <Plus className="w-4 h-4 mr-1" />
-                {t('common:actions.add', 'Add')}
-              </Button>
+                label={t('materials.addMaterial', 'Add material')}
+              />
             )}
           </div>
         </div>
@@ -570,7 +589,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('noPricesConfigured', 'No prices configured for this product')}
                   </div>
                 ) : productPrices.length === 1 ? (
-                  <div className="h-10 px-3 py-2 bg-white border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
                     {productPrices[0].currency_code}
                   </div>
                 ) : (
@@ -592,18 +611,17 @@ export default function ProjectMaterialsDrawer({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="project-materials-sale-price">{materialsT('salePrice', 'Sale price')}</Label>
-                  <Input
+                  <CurrencyInput
                     id="project-materials-sale-price"
-                    type="number"
+                    currencyCode={selectedPrice.currency_code}
                     min={0}
-                    step={0.01}
-                    value={(saleRate / 100).toFixed(2)}
-                    onChange={(event) => setSaleRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                    value={fromMinorUnits(saleRate, undefined, selectedPrice.currency_code)}
+                    onChange={(amount) => setSaleRate(toMinorUnits(amount ?? 0, undefined, selectedPrice.currency_code))}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label>{materialsT('catalogUnitCost', 'Catalog unit cost')}</Label>
-                  <div className="h-10 px-3 py-2 bg-gray-100 border rounded-md text-gray-700 flex items-center">
+                  <div className="h-control px-3 bg-gray-100 border rounded-md text-gray-700 flex items-center">
                     {selectedCatalogCost
                       ? money(selectedCatalogCost.cost, selectedCatalogCost.currency)
                       : materialsT('costNotConfigured', 'Not configured')}
@@ -615,18 +633,20 @@ export default function ProjectMaterialsDrawer({
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="project-materials-quantity">{materialsT('quantity', 'Quantity')}</Label>
-                <Input
+                <NumericInput
                   {...withDataAutomationId({ id: `${id}-quantity` })}
                   id="project-materials-quantity"
-                  type="number"
+                  maxDecimals={0}
                   min={1}
-                  value={quantity}
-                  onChange={(event) => setQuantity(Math.max(1, parseInt(event.target.value) || 1))}
+                  max={serializedProduct ? 1 : undefined}
+                  disabled={serializedProduct}
+                  value={serializedProduct ? 1 : quantity}
+                  onChange={(value) => setQuantity(value ?? 1)}
                 />
               </div>
               <div className="space-y-2">
                 <Label>{materialsT('total', 'Total')}</Label>
-                <div className="h-10 px-3 py-2 bg-white border rounded-md text-gray-700 flex items-center">
+                <div className="h-control px-3 bg-white border rounded-md text-gray-700 flex items-center">
                   {selectedPrice
                     ? money(saleRate * quantity, selectedPrice.currency_code)
                     : '-'}
@@ -652,7 +672,7 @@ export default function ProjectMaterialsDrawer({
               </div>
             )}
 
-            {availableUnits.length > 0 && (
+            {serializedProduct && (
               <div className="space-y-2">
                 <Label>{materialsT('serialUnit', 'Serial / MAC (serialized product)')}</Label>
                 <CustomSelect
@@ -720,7 +740,7 @@ export default function ProjectMaterialsDrawer({
                     {materialsT('adding', 'Adding...')}
                   </>
                 ) : (
-                  materialsT('addMaterial', 'Add Material')
+                  materialsT('addMaterial', 'Add material')
                 )}
               </Button>
             </div>
@@ -756,7 +776,7 @@ export default function ProjectMaterialsDrawer({
                     <tr key={material.project_material_id} className="border-b last:border-0">
                       <td className="py-2">
                         <div>
-                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown Product')}</span>
+                          <span className="font-medium">{material.service_name || materialsT('unknownProduct', 'Unknown product')}</span>
                           {material.sku && (
                             <span className="text-gray-500 ml-1">({material.sku})</span>
                           )}
@@ -853,19 +873,16 @@ export default function ProjectMaterialsDrawer({
           onClose={() => setEditingMaterialId(null)}
           title={materialsT('editProduct', 'Edit product')}
           footer={(
-            <div className="flex justify-end gap-2">
-              <Button id={`${id}-cancel-product-edit`} variant="outline" onClick={() => setEditingMaterialId(null)}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                id={`${id}-save-product-edit`}
-                onClick={handleSaveMaterial}
-                disabled={isSavingEdit || (editDestination === 'schedule_entry' && !editScheduleEntryId)}
-              >
-                {isSavingEdit && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-                {t('common:actions.save', 'Save')}
-              </Button>
-            </div>
+            <FormActions
+              id={`${id}-product-edit`}
+              cancelId={`${id}-cancel-product-edit`}
+              saveId={`${id}-save-product-edit`}
+              mode="edit"
+              isSaving={isSavingEdit}
+              saveDisabled={editDestination === 'schedule_entry' && !editScheduleEntryId}
+              onCancel={() => setEditingMaterialId(null)}
+              onSave={handleSaveMaterial}
+            />
           )}
         >
           {editingMaterial && (
@@ -881,13 +898,12 @@ export default function ProjectMaterialsDrawer({
               </div>
               <div className="space-y-2">
                 <Label htmlFor={`${id}-edit-sale-price`}>{materialsT('salePrice', 'Sale price')}</Label>
-                <Input
+                <CurrencyInput
                   id={`${id}-edit-sale-price`}
-                  type="number"
+                  currencyCode={editingMaterial.currency_code}
                   min={0}
-                  step={0.01}
-                  value={(editRate / 100).toFixed(2)}
-                  onChange={(event) => setEditRate(Math.max(0, Math.round((Number(event.target.value) || 0) * 100)))}
+                  value={fromMinorUnits(editRate, undefined, editingMaterial.currency_code)}
+                  onChange={(amount) => setEditRate(toMinorUnits(amount ?? 0, undefined, editingMaterial.currency_code))}
                 />
                 <div className="text-xs text-gray-500">
                   {materialsT('salePriceOverrideHelp', 'This price applies only to this project product row.')}

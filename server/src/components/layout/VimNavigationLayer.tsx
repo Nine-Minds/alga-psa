@@ -165,7 +165,7 @@ function focusSidebarSearch(): void {
 }
 
 function clickBackNavigation(): void {
-  const candidates = Array.from(document.querySelectorAll<HTMLElement>("#back-navigation-button"));
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>("#back-navigation-button, [data-back-nav]"));
   const target = candidates.find(isVisibleElement);
   target?.click();
 }

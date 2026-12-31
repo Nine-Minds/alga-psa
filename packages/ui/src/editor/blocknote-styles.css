@@ -43,3 +43,20 @@
 [contenteditable="false"] .ProseMirror-selectednode > .bn-block-content > * {
   outline-offset: -4px;
 }
+
+/*
+ * Use the app's self-hosted Inter (next/font, --font-inter) instead of
+ * BlockNote's bundled Inter v12 webfont (@blocknote/core/fonts/inter.css,
+ * no longer imported). Doubled selector beats the .bn-container default.
+ */
+.bn-container.bn-container {
+  --bn-font-family: var(--font-inter), "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* BlockNote sets font-family on .bn-default-styles directly (plain "Inter"), bypassing
+   --bn-font-family. Plain "Inter" matches the PDF-template @font-face (457 KB TTF), so
+   route it through the app font variable instead. */
+.bn-container .bn-default-styles,
+.bn-default-styles.bn-default-styles {
+  font-family: var(--bn-font-family);
+}

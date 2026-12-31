@@ -22,13 +22,13 @@ interface MspSignInProps {
 // Marketing panel. Kept as data so each entry carries its own key rather than
 // seven copies of the same markup differing only by icon and heading.
 const FEATURES = [
-  { key: 'ticketing', icon: Ticket, defaultValue: 'Comprehensive Ticketing' },
-  { key: 'inboundEmails', icon: Mail, defaultValue: 'Inbound Emails' },
-  { key: 'dispatch', icon: Calendar, defaultValue: 'Technician Dispatch and Scheduling' },
-  { key: 'timeTracking', icon: Clock, defaultValue: 'Time Entry/Tracking' },
-  { key: 'projects', icon: Layers, defaultValue: 'Project Management Tools' },
-  { key: 'clients', icon: Users, defaultValue: 'Client and Contact Management' },
-  { key: 'documents', icon: FileText, defaultValue: 'Centralized Document Uploads and Storage' },
+  { key: 'ticketing', icon: Ticket, defaultValue: 'Comprehensive ticketing' },
+  { key: 'inboundEmails', icon: Mail, defaultValue: 'Inbound emails' },
+  { key: 'dispatch', icon: Calendar, defaultValue: 'Technician dispatch and scheduling' },
+  { key: 'timeTracking', icon: Clock, defaultValue: 'Time entry/tracking' },
+  { key: 'projects', icon: Layers, defaultValue: 'Project management tools' },
+  { key: 'clients', icon: Users, defaultValue: 'Client and contact management' },
+  { key: 'documents', icon: FileText, defaultValue: 'Centralized document uploads and storage' },
 ] as const;
 
 export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTenant }: MspSignInProps) {
@@ -58,7 +58,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
         type: 'error',
         title: reason
           ? t('signIn.alerts.ssoNoMatchTitle', 'SSO sign-in failed')
-          : t('signIn.alerts.accessDeniedTitle', 'Access Denied'),
+          : t('signIn.alerts.accessDeniedTitle', 'Access denied'),
         message: reason
           ? t(`signIn.alerts.ssoNoMatch.${reason}`, {
               providerEmail,
@@ -77,7 +77,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
     } else if (error === 'SessionRevoked') {
       setAlertInfo({
         type: 'warning',
-        title: t('signIn.alerts.sessionEndedTitle', 'Session Ended'),
+        title: t('signIn.alerts.sessionEndedTitle', 'Session ended'),
         message: t('signIn.alerts.sessionEndedMessage', 'Your session has been signed out. Please sign in again.')
       });
       setIsAlertOpen(true);
@@ -168,7 +168,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
               className="block hover:opacity-80 transition-opacity"
             >
               <h1 className="text-4xl font-bold text-[rgb(var(--color-text-800))] mb-4 text-center">
-                {t('signIn.hero.title', 'Professional Services Automation')}
+                {t('signIn.hero.title', 'Professional services automation')}
               </h1>
             </a>
             <a
@@ -178,7 +178,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
               className="block hover:opacity-80 transition-opacity"
             >
               <p className="text-lg text-[rgb(var(--color-text-600))] mb-2 text-center">
-                {t('signIn.hero.subtitle', 'Open source PSA platform for Managed Service Providers')}
+                {t('signIn.hero.subtitle', 'Open source PSA platform for managed service providers')}
               </p>
             </a>
             <div className="space-y-3">
@@ -207,7 +207,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
           <Card className="max-w-md w-full bg-card/95 backdrop-blur dark:bg-card dark:backdrop-blur-none dark:border dark:border-border-200">
             <CardHeader className="space-y-1">
               <CardTitle className="text-2xl font-bold text-center">
-                {t('signIn.title', 'MSP Dashboard Login')}
+                {t('signIn.title', 'MSP dashboard login')}
               </CardTitle>
               <CardDescription className="text-center">
                 {t('signIn.subtitle', 'Access your managed services platform')}
@@ -244,7 +244,7 @@ export default function MspSignIn({ requestSignInLinks, initialEmail, scopedTena
               />
               <div className="mt-6 text-center">
                 <a href="/auth/client-portal/signin" className="block text-sm text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-500))]">
-                  {t('signIn.clientPortalLink', 'Looking for the Client Portal? Click here →')}
+                  {t('signIn.clientPortalLink', 'Looking for the Client portal? Click here →')}
                 </a>
               </div>
             </CardContent>

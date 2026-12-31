@@ -2,12 +2,7 @@ import type { Knex } from 'knex';
 import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { permitsContactRecordRead } from '@alga-psa/authorization/clientScopeAuthorization';
 import type { IUserWithRoles } from '@alga-psa/types';
-import {
-  describeContactEmailConflict,
-  resolveContactEmailOwnership,
-  type ContactEmailConflictTranslate,
-  type ContactEmailOwner,
-} from '@alga-psa/shared/models/contactEmailOwnership';
+import type { ContactEmailOwner } from '@alga-psa/shared/models/contactEmailOwnership';
 import { isClientPortalUser } from './authHelpers';
 
 export interface ContactEmailConflictCaller {
@@ -43,18 +38,4 @@ export async function isConflictClientVisible(
   } catch {
     return false;
   }
-}
-
-/** Resolve who owns `email` and say so in the caller's terms; null when nobody owns it. */
-export async function describeOwnedEmail(
-  trx: Knex.Transaction,
-  caller: ContactEmailConflictCaller,
-  email: string,
-  t: ContactEmailConflictTranslate,
-  options: { excludeContactId?: string } = {}
-): Promise<{ conflict: ContactEmailOwner; message: string } | null> {
-  const conflict = await resolveContactEmailOwnership(caller.tenant, email, trx);
-  if (!conflict || conflict.contactNameId === options.excludeContactId) return null;
-  const visible = await isConflictClientVisible(caller, conflict, trx);
-  return { conflict, message: describeContactEmailConflict(conflict, visible, t) };
 }

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "F001",
+    "description": "Extend ScheduleEntryEventParams in shared/workflow/streams/domainEventBuilders/scheduleEntryEventBuilders.ts to accept optional workflowRunId and workflowLineage and include them in built SCHEDULE_ENTRY_CREATED, SCHEDULE_ENTRY_UPDATED, and SCHEDULE_ENTRY_DELETED payloads when present.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #1"]
+  },
+  {
+    "id": "F002",
+    "description": "Widen publishWorkflowDomainEvent in shared/workflow/runtime/actions/businessOperations/scheduling.ts to support SCHEDULE_ENTRY_CREATED and SCHEDULE_ENTRY_UPDATED, add a toScheduleEntryEventSnapshot helper matching calendarSyncSubscriber's expected camelCase fields (including assignedUserIds), and add a registerAfterCommit helper that publishes events only after transaction commit with best-effort error isolation.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #2", "Non-functional Requirements"]
+  },
+  {
+    "id": "F003",
+    "description": "Publish SCHEDULE_ENTRY_CREATED after commit from scheduling.assign_user and scheduling.create_entry with changes.after, changes.assignedUserIds, workflowRunId, workflowLineage, and a stable idempotency key.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #3"]
+  },
+  {
+    "id": "F004",
+    "description": "Publish SCHEDULE_ENTRY_UPDATED after commit from scheduling.reschedule, scheduling.reassign (skipping no-op when changed is false), scheduling.cancel, and scheduling.complete with changes.before, changes.after (including assignedUserIds on both), changes.updateType, workflowRunId, and workflowLineage.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #4"]
+  },
+  {
+    "id": "F005",
+    "description": "When scheduling.reschedule, scheduling.reassign, scheduling.cancel, or scheduling.complete splits a recurring occurrence (updatedEntry.entry_id !== masterEntryId), publish SCHEDULE_ENTRY_UPDATED for the master entry and SCHEDULE_ENTRY_CREATED for the newly persisted entry after commit.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #4"]
+  },
+  {
+    "id": "F006",
+    "description": "Move existing APPOINTMENT_RESCHEDULED, APPOINTMENT_ASSIGNED, APPOINTMENT_CANCELED, and APPOINTMENT_COMPLETED publications in scheduling.ts onto registerAfterCommit so no domain event fires before commit or on rollback.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #4"]
+  },
+  {
+    "id": "F007",
+    "description": "Register workflow scheduling action publish sites (with workflowRunId and workflowLineage) in server/src/test/unit/workflow-event-contracts/contracts/workerSchemaEvents.ts under SCHEDULE_ENTRY_CREATED and SCHEDULE_ENTRY_UPDATED.",
+    "implemented": false,
+    "prdRefs": ["Functional Requirements #5"]
+  }
+]

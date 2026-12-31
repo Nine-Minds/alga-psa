@@ -257,7 +257,7 @@ describe('TimeEntryEditForm date field (alga0002002)', () => {
       });
 
       const hint = () => document.getElementById('form-sheet-hint')?.textContent ?? '';
-      expect(hint()).toMatch(/Changes Requested/);
+      expect(hint()).toMatch(/Changes requested/);
       expect(hint()).toMatch(/2026/);
 
       const props = lastDatePickerProps() as { onChange: (day: Date) => void };

@@ -10,11 +10,11 @@ import {
   ListChecks,
   Loader2,
   MoreVertical,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -74,6 +74,11 @@ interface TicketChecklistSectionProps {
   initialItems?: ITicketChecklistItem[];
   onItemsChanged?: (items: ITicketChecklistItem[]) => void;
   disabled?: boolean;
+  /**
+   * Whether the viewer may apply a checklist template (`ticket_settings:update`, which the apply action requires).
+   * When false the "Apply template" picker is absent; adding items one by one is unaffected.
+   */
+  canApplyTemplates?: boolean;
 }
 
 const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
@@ -82,6 +87,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
   initialItems,
   onItemsChanged,
   disabled: disabledProp = false,
+  canApplyTemplates = true,
 }) => {
   const { t } = useTranslation('features/tickets');
   // A read-only ticket screen (for example an ended workspace) shows the section without edits.
@@ -419,6 +425,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                 })
               : null}
           </span>
+          {canApplyTemplates ? (
           <DropdownMenu
             onOpenChange={(open) => {
               if (open) void loadTemplates();
@@ -470,6 +477,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          ) : null}
         </div>
 
         {summary.total > 0 ? (
@@ -664,18 +672,15 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
               }
             }}
           />
-          <Button
+          <CreateButton
             id={`${id}-add-item-btn`}
             type="button"
             size="sm"
             variant="default"
             onClick={() => void handleAddItem()}
             disabled={disabled || isAddingItem || !newItemName.trim()}
-            className="flex-shrink-0"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            {t('checklist.addItem', 'Add')}
-          </Button>
+            label={t('checklist.addItem', 'Add item')}
+          />
         </div>
       </div>
     </ContentCard>

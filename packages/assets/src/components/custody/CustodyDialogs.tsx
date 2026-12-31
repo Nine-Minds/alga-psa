@@ -140,7 +140,7 @@ export function DialogShell({
             {t('custody.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button id={`${id}-submit`} type="button" onClick={submit} disabled={busy || !canSubmit}>
-            {busy ? t('custody.actions.saving', { defaultValue: 'Saving...' }) : submitLabel}
+            {busy ? t('common:actions.saving') : submitLabel}
           </Button>
         </div>
       }
@@ -531,7 +531,7 @@ export function EditCustodyDialog({ isOpen, onClose, custody, onDone }: StepDial
     <DialogShell
       id={`custody-edit-${custody.custody_id}`}
       title={t('custody.edit.title', { defaultValue: 'Edit custody details' })}
-      submitLabel={t('custody.edit.submit', { defaultValue: 'Save' })}
+      submitLabel={t('common:actions.saveChanges')}
       isOpen={isOpen}
       onClose={onClose}
       canSubmit={Object.keys(patch).length > 0}

@@ -55,6 +55,7 @@ vi.mock('../../actions/ticketFormActions', () => ({
 }));
 
 vi.mock('../../actions/clientLookupActions', () => ({
+  listTicketContactGroupOptions: async () => [],
   getContactsByClient: vi.fn().mockResolvedValue([]),
   getClientLocations: vi.fn().mockResolvedValue([]),
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
@@ -474,7 +475,7 @@ describe('QuickAddTicket asset selection', () => {
     fireEvent.click(screen.getByText('Pick Back-office NAS'));
     await waitFor(() => expect(screen.getByTestId('asset-picker-value')).toHaveTextContent('asset-1,asset-2'));
 
-    fireEvent.change(screen.getByPlaceholderText('Ticket Title *'), { target: { value: 'Two devices down' } });
+    fireEvent.change(screen.getByPlaceholderText('Ticket title *'), { target: { value: 'Two devices down' } });
     fireEvent.click(screen.getByText('Select Board A'));
     await waitFor(() => expect(getTicketStatusesMock).toHaveBeenCalledWith('board-a'));
     fireEvent.change(screen.getByTestId('ticket-quick-add-priority'), { target: { value: 'priority-1' } });

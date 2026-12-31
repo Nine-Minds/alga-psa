@@ -20,6 +20,7 @@ describe('EntraSyncResultAggregator', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
     });
   });
 
@@ -40,6 +41,7 @@ describe('EntraSyncResultAggregator', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
     });
   });
 
@@ -59,6 +61,7 @@ describe('EntraSyncResultAggregator', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
     });
   });
 
@@ -77,6 +80,26 @@ describe('EntraSyncResultAggregator', () => {
       dismissed: 0,
       inactivated: 0,
       skipped: 0,
+      failed: 0,
+    });
+  });
+
+  it('T007: tracks the failed counter across increment and add operations', () => {
+    const aggregator = new EntraSyncResultAggregator();
+
+    aggregator.increment('failed');
+    aggregator.add({ failed: 2, created: 1 });
+
+    expect(aggregator.toJSON()).toEqual({
+      created: 1,
+      linked: 0,
+      updated: 0,
+      ambiguous: 0,
+      conflict: 0,
+      dismissed: 0,
+      inactivated: 0,
+      skipped: 0,
+      failed: 3,
     });
   });
 });

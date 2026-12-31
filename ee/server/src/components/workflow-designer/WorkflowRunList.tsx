@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Ban, ChevronLeft, ChevronRight, Download, ExternalLink, Printer, RefreshCw, Settings2 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -14,13 +14,12 @@ import {
 import { ShareActionsMenu, type ShareAction } from '@alga-psa/ui/components/ShareActionsMenu';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
 import { Card } from '@alga-psa/ui/components/Card';
-import { Input } from '@alga-psa/ui/components/Input';
-import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Label } from '@alga-psa/ui/components/Label';
-import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { dateRangeFilter, selectFilter, textFilter, type ListDateRange } from '@alga-psa/ui/components/ListFilters';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRangeSelection } from '@alga-psa/ui/hooks';
-import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -35,6 +34,7 @@ import {
   listWorkflowRunSummaryAction,
   listWorkflowRunsAction
 } from '@alga-psa/workflows/actions';
+import type { WorkflowRunSort } from '@alga-psa/workflows/constants/workflowEnums';
 import {
   useFormatWorkflowRunStatus,
   useWorkflowRunSortOptions,
@@ -95,16 +95,6 @@ type WorkflowRunSummaryResponse = {
   byStatus: Record<string, number>;
 };
 
-type WorkflowRunFilters = {
-  status: string;
-  workflowId: string;
-  workflowVersion: string;
-  search: string;
-  from: string;
-  to: string;
-  sort: string;
-};
-
 const STATUS_STYLES: Record<string, string> = {
   RUNNING: 'bg-info/15 text-info-foreground',
   WAITING: 'bg-warning/15 text-warning-foreground',
@@ -113,15 +103,6 @@ const STATUS_STYLES: Record<string, string> = {
   CANCELED: 'bg-muted text-muted-foreground'
 };
 
-const DEFAULT_FILTERS: WorkflowRunFilters = {
-  status: 'all',
-  workflowId: '',
-  workflowVersion: '',
-  search: '',
-  from: '',
-  to: '',
-  sort: 'started_at:desc'
-};
 const WORKFLOW_RUNS_PRINT_LIMIT = 5000;
 
 const useFormatDateTime = () => {
@@ -171,10 +152,12 @@ const toInclusiveLowerBoundIso = (value?: string): string | undefined => {
   return date ? date.toISOString() : undefined;
 };
 
-const buildRunDateBounds = (filters: WorkflowRunFilters): { from?: string; to?: string } => ({
-  from: toInclusiveLowerBoundIso(filters.from),
-  to: toExclusiveUpperBoundIso(filters.to)
-});
+/** The last hours as days in UTC, as the server reads them. */
+const lastHours = (hours: number): ListDateRange => {
+  const now = new Date();
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  return { from: day(new Date(now.getTime() - hours * 60 * 60 * 1000)), to: day(now) };
+};
 
 
 interface WorkflowRunListProps {
@@ -202,7 +185,6 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
   const formatDateTime = useFormatDateTime();
   const workflowRunStatusOptions = useWorkflowRunStatusOptions();
   const workflowRunSortOptions = useWorkflowRunSortOptions();
-  const [filters, setFilters] = useState<WorkflowRunFilters>(DEFAULT_FILTERS);
   const [runs, setRuns] = useState<WorkflowRunListItem[]>([]);
   const [printRuns, setPrintRuns] = useState<WorkflowRunListItem[]>([]);
   const [isPrintOptionsOpen, setIsPrintOptionsOpen] = useState(false);
@@ -216,30 +198,81 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
   const handleRunDetailsClose = useCallback(() => setSelectedRunId(null), []);
   const [summary, setSummary] = useState<WorkflowRunSummaryResponse | null>(null);
   const limit = 25;
-  const statusOptions = useMemo<SelectOption[]>(
-    () => [
-      {
-        value: 'all',
-        label: t('filters.allStatuses', { defaultValue: 'All statuses' }),
-      },
-      ...workflowRunStatusOptions,
-    ],
-    [t, workflowRunStatusOptions]
-  );
 
-  const workflowOptions = useMemo<SelectOption[]>(
-    () => [
-      {
-        value: '',
-        label: t('runList.filters.allWorkflows', { defaultValue: 'All workflows' }),
-      },
-      ...definitions.map((definition) => ({
-        value: definition.workflow_id,
-        label: definition.name,
-      })),
+  // The workflows that run now stand first, with their status and the number of their runs.
+  const workflowOptions = (() => {
+    const active = (workflowId: string) => {
+      const status = workflowStatusById?.get(workflowId);
+      return status === 'RUNNING' || status === 'WAITING' ? status : null;
+    };
+    const rank = (workflowId: string) => ({ RUNNING: 0, WAITING: 1, none: 2 })[active(workflowId) ?? 'none'];
+    return definitions
+      .map(({ workflow_id: value, name }) => {
+        const status = active(value);
+        const count = workflowRunCountById?.get(value);
+        return {
+          value,
+          name,
+          label: status === null ? name : [
+            name,
+            formatWorkflowRunStatus(status),
+            ...(count === undefined ? [] : [t('runList.summary.runCount', { defaultValue: '{{count}} runs', count })]),
+          ].join(' · '),
+        };
+      })
+      .sort((a, b) => rank(a.value) - rank(b.value) || (rank(a.value) < 2 ? a.name.localeCompare(b.name) : 0))
+      .map(({ value, label }) => ({ value, label }));
+  })();
+  const list = useListController({
+    id: 'workflow-runs',
+    search: { placeholder: t('runList.filters.searchPlaceholder', { defaultValue: 'Search by run id or correlation key' }) },
+    filters: [
+      selectFilter({
+        key: 'status',
+        name: t('runList.filters.statusLabel', { defaultValue: 'Status' }),
+        all: 'all',
+        options: [{ value: 'all', label: t('filters.allStatuses', { defaultValue: 'All statuses' }) }, ...workflowRunStatusOptions],
+      }),
+      selectFilter({
+        key: 'workflowId',
+        name: t('runList.filters.workflowLabel', { defaultValue: 'Workflow' }),
+        all: 'all',
+        options: [{ value: 'all', label: t('runList.filters.allWorkflows', { defaultValue: 'All workflows' }) }, ...workflowOptions],
+        optionsLoadLater: true,
+      }),
+      textFilter({
+        key: 'workflowVersion',
+        name: t('runList.filters.versionLabel', { defaultValue: 'Workflow version' }),
+        number: true,
+        min: 1,
+      }),
+      dateRangeFilter({
+        key: 'started',
+        name: t('runList.table.started', { defaultValue: 'Started' }),
+        presets: [
+          { key: 'last-24h', label: t('runList.quickRanges.last24h', { defaultValue: 'Last 24h' }), range: () => lastHours(24) },
+          { key: 'last-7d', label: t('runList.quickRanges.last7d', { defaultValue: 'Last 7d' }), range: () => lastHours(168) },
+        ],
+      }),
     ],
-    [definitions, t]
-  );
+    // The version of one workflow says nothing about another.
+    adjust: (next, previous) =>
+      next.workflowId === previous.workflowId || previous.workflowId === 'all' ? next : { ...next, workflowVersion: '' },
+    defaultSort: { by: 'started_at', direction: 'desc' },
+    address: { prefix: 'runs.' },
+  });
+  const { query } = list;
+  const workflowId = query.values.workflowId === 'all' ? '' : query.values.workflowId;
+  /** The runs asked for, as the server takes them. */
+  const runQuery = useMemo(() => ({
+    status: query.values.status === 'all' ? undefined : [query.values.status],
+    workflowId: workflowId || undefined,
+    version: query.values.workflowVersion || undefined,
+    search: query.search || undefined,
+    from: toInclusiveLowerBoundIso(query.values.started.from),
+    to: toExclusiveUpperBoundIso(query.values.started.to),
+    sort: `${query.sort?.by}:${query.sort?.direction}` as WorkflowRunSort,
+  }), [query, workflowId]);
   const workflowNameMap = useMemo(
     () => new Map(definitions.map((definition) => [definition.workflow_id, definition.name])),
     [definitions]
@@ -258,8 +291,8 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
   );
 
   const activeDefinition = useMemo(
-    () => definitions.find((definition) => definition.workflow_id === filters.workflowId) ?? null,
-    [definitions, filters.workflowId]
+    () => definitions.find((definition) => definition.workflow_id === workflowId) ?? null,
+    [definitions, workflowId]
   );
 
   const selectedRuns = useMemo(
@@ -293,20 +326,13 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
       return;
     }
 
-    const { from, to } = buildRunDateBounds(filters);
     const data = (await listWorkflowRunsAction({
-      status: filters.status !== 'all' ? [filters.status as any] : undefined,
-      workflowId: filters.workflowId || undefined,
-      version: filters.workflowVersion || undefined,
-      search: filters.search || undefined,
-      from,
-      to,
+      ...runQuery,
       limit: WORKFLOW_RUNS_PRINT_LIMIT,
-      cursor: 0,
-      sort: filters.sort as any
+      cursor: 0
     })) as WorkflowRunListResponse;
     setPrintRuns(data.runs);
-  }, [filters, selectedRunIds.size, selectedRuns]);
+  }, [runQuery, selectedRunIds.size, selectedRuns]);
 
   const printColumns = useMemo<PrintColumnOption<WorkflowRunListItem>[]>(() => [
     {
@@ -384,23 +410,15 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
     onAfterPrint: () => setPrintRuns([]),
   });
 
+  const latestRequest = useRef(0);
   const fetchRuns = useCallback(
-    async (cursor: number, append = false, overrideFilters?: WorkflowRunFilters) => {
-      const activeFilters = overrideFilters ?? filters;
-      const { from, to } = buildRunDateBounds(activeFilters);
+    async (cursor: number, append = false) => {
+      // The filters stay usable while runs load, so an older answer must not replace a newer one.
+      const request = ++latestRequest.current;
       setIsLoading(true);
       try {
-        const data = (await listWorkflowRunsAction({
-          status: activeFilters.status !== 'all' ? [activeFilters.status as any] : undefined,
-          workflowId: activeFilters.workflowId || undefined,
-          version: activeFilters.workflowVersion || undefined,
-          search: activeFilters.search || undefined,
-          from,
-          to,
-          limit,
-          cursor,
-          sort: activeFilters.sort as any
-        })) as WorkflowRunListResponse;
+        const data = (await listWorkflowRunsAction({ ...runQuery, limit, cursor })) as WorkflowRunListResponse;
+        if (request !== latestRequest.current) return;
         setRuns((prev) => (append ? [...prev, ...data.runs] : data.runs));
         setNextCursor(data.nextCursor ?? null);
         if (!append) {
@@ -413,53 +431,23 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
             : t('runList.toasts.loadRunsFailed', { defaultValue: 'Failed to load workflow runs' })
         );
       } finally {
-        setIsLoading(false);
+        if (request === latestRequest.current) setIsLoading(false);
       }
     },
-    [filters, t]
+    [runQuery, t]
   );
 
+  const latestSummaryRequest = useRef(0);
   const fetchSummary = useCallback(
-    async (overrideFilters?: WorkflowRunFilters) => {
-      const activeFilters = overrideFilters ?? filters;
-      const { from, to } = buildRunDateBounds(activeFilters);
-      try {
-        const data = (await listWorkflowRunSummaryAction({
-          workflowId: activeFilters.workflowId || undefined,
-          version: activeFilters.workflowVersion || undefined,
-          from,
-          to
-        })) as WorkflowRunSummaryResponse;
-        setSummary(data);
-      } catch (error) {
-        setSummary(null);
-      }
+    async () => {
+      const request = ++latestSummaryRequest.current;
+      const { workflowId, version, from, to } = runQuery;
+      const data = (await listWorkflowRunSummaryAction({ workflowId, version, from, to })
+        .catch(() => null)) as WorkflowRunSummaryResponse | null;
+      if (request === latestSummaryRequest.current) setSummary(data);
     },
-    [filters]
+    [runQuery]
   );
-
-  const runningWorkflowButtons = useMemo(() => {
-    if (!workflowStatusById) return [];
-    const isActiveStatus = (status: string | undefined) => status === 'RUNNING' || status === 'WAITING';
-    return definitions
-      .map((definition) => {
-        const status = workflowStatusById.get(definition.workflow_id) ?? undefined;
-        if (!isActiveStatus(status)) return null;
-        return {
-          workflowId: definition.workflow_id,
-          name: definition.name,
-          status,
-          runCount: workflowRunCountById?.get(definition.workflow_id) ?? null
-        };
-      })
-      .filter((value): value is NonNullable<typeof value> => value !== null)
-      .sort((a, b) => {
-        const aSort = a.status === 'RUNNING' ? 0 : 1;
-        const bSort = b.status === 'RUNNING' ? 0 : 1;
-        if (aSort !== bSort) return aSort - bSort;
-        return a.name.localeCompare(b.name);
-      });
-  }, [definitions, workflowRunCountById, workflowStatusById]);
 
   useEffect(() => {
     if (isActive) {
@@ -472,11 +460,6 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
     setBulkReason('');
   }, [bulkAction]);
 
-
-  const handleApplyFilters = () => {
-    fetchRuns(0, false);
-    fetchSummary();
-  };
 
   const handleViewLatestRun = async () => {
     if (!activeDefinition) {
@@ -525,34 +508,10 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
     setIsRunDialogOpen(true);
   };
 
-  const handleResetFilters = () => {
-    setFilters(DEFAULT_FILTERS);
-    fetchRuns(0, false, DEFAULT_FILTERS);
-    fetchSummary(DEFAULT_FILTERS);
-  };
-
-  const applyWorkflowFilter = (workflowId: string) => {
-    const nextFilters: WorkflowRunFilters = {
-      ...filters,
-      workflowId,
-      workflowVersion: ''
-    };
-    setFilters(nextFilters);
-    fetchRuns(0, false, nextFilters);
-    fetchSummary(nextFilters);
-  };
-
   const handleExport = async () => {
-    const { from, to } = buildRunDateBounds(filters);
     try {
       const result = await exportWorkflowRunsAction({
-        status: filters.status !== 'all' ? [filters.status as any] : undefined,
-        workflowId: filters.workflowId || undefined,
-        version: filters.workflowVersion || undefined,
-        search: filters.search || undefined,
-        from,
-        to,
-        sort: filters.sort as any,
+        ...runQuery,
         limit: 1000,
         cursor: 0
       });
@@ -571,20 +530,6 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           : t('runList.toasts.exportFailed', { defaultValue: 'Failed to export runs' })
       );
     }
-  };
-
-  const applyQuickRange = (hours: number) => {
-    const now = new Date();
-    const from = new Date(now.getTime() - hours * 60 * 60 * 1000);
-    const formatDate = (date: Date) => date.toISOString().slice(0, 10);
-    const nextFilters = {
-      ...filters,
-      from: formatDate(from),
-      to: formatDate(now)
-    };
-    setFilters(nextFilters);
-    fetchRuns(0, false, nextFilters);
-    fetchSummary(nextFilters);
   };
 
   const toggleSelectAll = (checked: boolean) => {
@@ -693,141 +638,33 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
     <div className="h-full min-h-0 overflow-y-auto bg-gray-50">
       <div className="max-w-6xl mx-auto p-6 space-y-6">
         <Card className="p-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button id="workflow-runs-last-24h" variant="outline" size="sm" onClick={() => applyQuickRange(24)}>
-              {t('runList.quickRanges.last24h', { defaultValue: 'Last 24h' })}
-            </Button>
-            <Button id="workflow-runs-last-7d" variant="outline" size="sm" onClick={() => applyQuickRange(168)}>
-              {t('runList.quickRanges.last7d', { defaultValue: 'Last 7d' })}
-            </Button>
-            {summary && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                <span>{t('runList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
-                {Object.entries(summary.byStatus).map(([status, count]) => (
-                  <Badge key={status} className={STATUS_STYLES[status] ?? 'bg-gray-100 text-gray-600'}>
-                    {formatWorkflowRunStatus(status)}: {count}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {isActive && runningWorkflowButtons.length > 0 && (
-            <div className="flex items-center gap-2 overflow-x-auto">
-              <span className="text-xs text-gray-500 shrink-0">
-                {t('runList.summary.activeWorkflows', { defaultValue: 'Active workflows' })}
-              </span>
-              <Button
-                id="workflow-runs-active-all"
-                variant={filters.workflowId === '' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => applyWorkflowFilter('')}
-              >
-                {t('runList.filters.all', { defaultValue: 'All' })}
-              </Button>
-              {runningWorkflowButtons.map((workflow) => (
-                <Button
-                  key={workflow.workflowId}
-                  id={`workflow-runs-active-${workflow.workflowId}`}
-                  variant={filters.workflowId === workflow.workflowId ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => applyWorkflowFilter(workflow.workflowId)}
-                  className="whitespace-nowrap"
-                >
-                  <span className="flex items-center gap-2">
-                    <Badge className={STATUS_STYLES[workflow.status] ?? 'bg-gray-100 text-gray-600'}>
-                      {formatWorkflowRunStatus(workflow.status)}
-                    </Badge>
-                    <span>{workflow.name}</span>
-                    {workflow.runCount != null && (
-                      <Badge variant="info">
-                        {t('runList.summary.runCount', {
-                          defaultValue: '{{count}} runs',
-                          count: workflow.runCount,
-                        })}
-                      </Badge>
-                    )}
-                  </span>
-                </Button>
+          {summary && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <span>{t('runList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
+              {Object.entries(summary.byStatus).map(([status, count]) => (
+                <Badge key={status} className={STATUS_STYLES[status] ?? 'bg-gray-100 text-gray-600'}>
+                  {formatWorkflowRunStatus(status)}: {count}
+                </Badge>
               ))}
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Input
-              id="workflow-runs-search"
-              label={t('runList.filters.searchLabel', { defaultValue: 'Run ID or correlation key' })}
-              value={filters.search}
-              onChange={(event) => setFilters((prev) => ({ ...prev, search: event.target.value }))}
-              placeholder={t('runList.filters.searchPlaceholder', {
-                defaultValue: 'Search by run id or correlation key',
-              })}
-            />
-            <CustomSelect
-              id="workflow-runs-status"
-              label={t('runList.filters.statusLabel', { defaultValue: 'Status' })}
-              options={statusOptions}
-              value={filters.status}
-              onValueChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
-            />
-            <CustomSelect
-              id="workflow-runs-workflow"
-              label={t('runList.filters.workflowLabel', { defaultValue: 'Workflow' })}
-              options={workflowOptions}
-              value={filters.workflowId}
-              onValueChange={(value) => setFilters((prev) => ({ ...prev, workflowId: value }))}
-            />
-            <Input
-              id="workflow-runs-version"
-              label={t('runList.filters.versionLabel', { defaultValue: 'Workflow version' })}
-              type="number"
-              value={filters.workflowVersion}
-              onChange={(event) => setFilters((prev) => ({ ...prev, workflowVersion: event.target.value }))}
-              onWheel={(event) => {
-                if (document.activeElement === event.currentTarget) {
-                  event.currentTarget.blur();
-                }
-              }}
-              placeholder={t('runList.filters.versionPlaceholder', { defaultValue: 'Any version' })}
-            />
-            <div>
-              <Label className="block mb-1" htmlFor="workflow-runs-from">{t('runList.filters.fromLabel', { defaultValue: 'From' })}</Label>
-              <DatePicker
-                id="workflow-runs-from"
-                label={t('runList.filters.fromLabel', { defaultValue: 'From' })}
-                placeholder={t('runList.filters.fromLabel', { defaultValue: 'From' })}
-                clearable
-                className="w-full"
-                value={dateFromString(filters.from)}
-                onChange={(date) => setFilters((prev) => ({ ...prev, from: dateToString(date) }))}
+
+          <ListFilterToolbar
+            controller={list}
+            end={
+              <CustomSelect
+                id="workflow-runs-sort"
+                placeholder={t('runList.filters.sortLabel', { defaultValue: 'Sort' })}
+                options={workflowRunSortOptions}
+                value={runQuery.sort}
+                onValueChange={(value) => {
+                  const [by, direction] = value.split(':');
+                  list.table.onSortChange(by, direction as 'asc' | 'desc');
+                }}
               />
-            </div>
-            <div>
-              <Label className="block mb-1" htmlFor="workflow-runs-to">{t('runList.filters.toLabel', { defaultValue: 'To' })}</Label>
-              <DatePicker
-                id="workflow-runs-to"
-                label={t('runList.filters.toLabel', { defaultValue: 'To' })}
-                placeholder={t('runList.filters.toLabel', { defaultValue: 'To' })}
-                clearable
-                className="w-full"
-                value={dateFromString(filters.to)}
-                onChange={(date) => setFilters((prev) => ({ ...prev, to: dateToString(date) }))}
-              />
-            </div>
-            <CustomSelect
-              id="workflow-runs-sort"
-              label={t('runList.filters.sortLabel', { defaultValue: 'Sort' })}
-              options={workflowRunSortOptions}
-              value={filters.sort}
-              onValueChange={(value) => setFilters((prev) => ({ ...prev, sort: value }))}
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button id="workflow-runs-apply" onClick={handleApplyFilters} disabled={isLoading}>
-              {t('runList.actions.applyFilters', { defaultValue: 'Apply filters' })}
-            </Button>
-            <Button id="workflow-runs-reset" variant="outline" onClick={handleResetFilters} disabled={isLoading}>
-              {t('runList.actions.reset', { defaultValue: 'Reset' })}
-            </Button>
+            }
+          />
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               id="workflow-runs-view-latest"
               variant="outline"
@@ -1074,10 +911,10 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           <PrintableTable
             title={selectedRunIds.size > 0
               ? t('runList.print.selectedTitle', {
-                  defaultValue: 'Selected Workflow Runs',
+                  defaultValue: 'Selected workflow runs',
                   count: selectedRunIds.size,
                 })
-              : t('runList.print.title', { defaultValue: 'Workflow Runs' })}
+              : t('runList.print.title', { defaultValue: 'Workflow runs' })}
             subtitle={t('runList.print.subtitle', {
               defaultValue: '{{count}} runs',
               count: printRuns.length,
@@ -1188,7 +1025,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           <ConfirmationDialog
             id="workflow-runs-bulk-cancel-confirm"
             isOpen={bulkAction === 'cancel'}
-            title={t('runList.bulk.cancelTitle', { defaultValue: 'Cancel Selected Runs' })}
+            title={t('runList.bulk.cancelTitle', { defaultValue: 'Cancel selected runs' })}
             message={(
               <div className="space-y-3">
                 <p>

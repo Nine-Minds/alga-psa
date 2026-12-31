@@ -13,8 +13,6 @@
       "reactivate": "Reaktivieren",
       "remove": "Entfernen",
       "retry": "Erneut versuchen",
-      "save": "Speichern",
-      "saving": "Speichern...",
       "search": "Suchen",
       "select": "Auswählen",
       "update": "Aktualisieren",
@@ -36,10 +34,10 @@
     "description": "Hauptseite zur Kontaktverwaltung mit Suche, Filtern, Listenansicht und Sammelaktionen",
     "heading": "Kontakte",
     "sharedMailbox": "Freigegebenes Postfach",
-    "addContact": "+ Kontakt hinzufügen",
+    "addContact": "Neuer Kontakt",
     "actions": "Aktionen",
     "searchPlaceholder": "Kontakte, Notizen und Interaktionen suchen",
-    "resetFilters": "Zurücksetzen",
+    "loadFailed": "Kontakte konnten nicht geladen werden.",
     "unknownClient": "Unbekannter Kunde",
     "noClient": "Kein Kunde",
     "thisContact": "dieser Kontakt",
@@ -94,11 +92,9 @@
   "contactDetails": {
     "title": "Kontaktdetails",
     "description": "Kontakt-Detailansicht mit Tabs, Inline-Bearbeitung, Portalzugriff, Tags und Notizen",
-    "backToContacts": "Zurück zu Kontakten",
     "inactiveBadge": "inaktiv",
     "actions": {
-      "goToContact": "Zum Kontakt",
-      "saveChanges": "Änderungen speichern"
+      "goToContact": "Zum Kontakt"
     },
     "tabs": {
       "details": "Details",
@@ -195,8 +191,7 @@
       "nameRequired": "Name ist erforderlich",
       "emailRequired": "E-Mail ist erforderlich",
       "invalidEmail": "Ungültiges E-Mail-Format",
-      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten",
-      "importFailed": "Import fehlgeschlagen"
+      "processingCsv": "Fehler bei der Verarbeitung der CSV-Daten"
     },
     "importOptions": {
       "updateExisting": {
@@ -209,20 +204,16 @@
       }
     },
     "results": {
-      "title": "Importergebnisse",
       "downloadFailedRecords": "Fehlerhafte Datensätze herunterladen"
     },
     "table": {
       "status": "Status",
       "name": "Name",
       "email": "E-Mail",
-      "message": "Meldung",
       "exists": "Vorhanden",
       "issues": "Probleme"
     },
     "tooltips": {
-      "importSuccessful": "Import erfolgreich",
-      "importFailed": "Import fehlgeschlagen",
       "validReady": "Gültig - Bereit zum Import",
       "invalidHasErrors": "Ungültig - Enthält Fehler"
     },
@@ -257,15 +248,6 @@
       "valid": "Gültig:",
       "invalid": "Ungültig:"
     },
-    "importing": {
-      "title": "Kontakte werden importiert",
-      "processing": "Verarbeitung: {{current}} von {{total}}",
-      "currentItem": "Aktuell wird verarbeitet: {{item}}"
-    },
-    "complete": {
-      "title": "Import abgeschlossen",
-      "successMessage": "{{count}} Kontakte erfolgreich importiert"
-    },
     "confirmUpdate": {
       "title": "Vorhandene Kontakte aktualisieren",
       "message": "{{count}} Kontakte existieren bereits. Möchten Sie sie mit den neuen Daten aktualisieren?"
@@ -286,7 +268,8 @@
     },
     "primary": {
       "title": "Primäre E-Mail",
-      "description": "Diese bleibt die Standardadresse im Kontaktdatensatz"
+      "description": "Diese bleibt die Standardadresse im Kontaktdatensatz",
+      "keepOldEmail": "{{email}} als zusätzliche E-Mail behalten"
     },
     "row": {
       "title": "Zusätzliche E-Mail {{number}}",
@@ -310,11 +293,20 @@
       "customTypeSearchPlaceholder": "Benutzerdefinierten E-Mail-Typ suchen oder eingeben...",
       "customTypeEmpty": "Keine passenden benutzerdefinierten E-Mail-Typen.",
       "customTypeUseValue": "\"{{value}}\" verwenden"
+    },
+    "validation": {
+      "enterEmail": "Geben Sie eine E-Mail-Adresse ein.",
+      "enterValidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "enterCustomLabel": "Geben Sie eine eigene E-Mail-Bezeichnung ein.",
+      "useTypePicker": "Verwenden Sie für diese Bezeichnung die Standard-Typauswahl.",
+      "matchesPrimary": "Die zusätzliche E-Mail-Adresse darf nicht mit der primären E-Mail-Adresse übereinstimmen.",
+      "duplicate": "Zusätzliche E-Mail-Adressen müssen eindeutig sein.",
+      "labeledMessage": "{{label}}: {{message}}"
     }
   },
   "contactPhoneNumbersEditor": {
     "title": "Telefonnummern",
-    "description": "Telefonnummern-Editor mit Typverwaltung, Validierung, Standardwerten und Erweiterungsunterstützung",
+    "description": "Fügen Sie eine oder mehrere Telefonnummern hinzu und wählen Sie genau eine Standardnummer.",
     "actions": {
       "addPhone": "Telefon hinzufügen"
     },
@@ -365,7 +357,7 @@
     "boardCount_one": "{{count}} Board",
     "boardCount_other": "{{count}} Boards",
     "title": "Portalzugriff",
-    "description": "Verwaltung des Kundenportalzugriffs für einen Kontakt, einschließlich Einladungen und Rollenaktualisierungen",
+    "description": "Zugriff auf das Kundenportal und Berechtigungen für diesen Kontakt verwalten",
     "loadingDescription": "Portalinformationen werden geladen...",
     "information": "Einladungs-E-Mails werden über das E-Mail-System Ihrer Organisation versendet. Antworten gehen an die Standard-E-Mail-Adresse des Kundenstandorts.",
     "activeAccess": "Portalzugriff aktiv",
@@ -378,7 +370,7 @@
     },
     "portalAdmin": {
       "label": "Portaladministrator",
-      "helper": "Wenn aktiviert, wird der Benutzer mit der Rolle Kundenadministrator erstellt. Wenn deaktiviert, erhält er die Rolle Kundenbenutzer."
+      "helper": "Einladungen verwenden bei aktivierter Einstellung die Rolle Kundenadministrator und bei deaktivierter Einstellung Kundenbenutzer. Registrierung und Bereitstellung verwenden die jeweils zugewiesene Rolle."
     },
     "roles": {
       "label": "Portalrollen",
@@ -407,6 +399,13 @@
         "used": "Verwendet",
         "expired": "Abgelaufen",
         "revoked": "Widerrufen"
+      },
+      "lastSentPrefix": "Zuletzt gesendet:",
+      "resendCount_one": "einmal erneut gesendet",
+      "resendCount_other": "{{count}}-mal erneut gesendet",
+      "unusable": {
+        "contactInactive": "Dieser Kontakt ist inaktiv, daher kann der Link nicht verwendet werden. Aktivieren Sie den Kontakt wieder und senden Sie dann eine neue Einladung.",
+        "emailChanged": "Diese Einladung ging an eine Adresse, die der Kontakt nicht mehr hat, daher funktioniert der Link nicht mehr. Senden Sie die Einladung erneut, damit ein neuer Link an die aktuelle Adresse des Kontakts geht."
       }
     },
     "actions": {
@@ -454,12 +453,15 @@
         "contactNotFound": "Kontakt nicht gefunden.",
         "contactMissingEmail": "Der Kontakt hat keine E-Mail-Adresse. Bitte fügen Sie dem Kontakt eine E-Mail-Adresse hinzu, bevor Sie eine Einladung senden.",
         "contactInvalidEmail": "Der Kontakt hat eine ungültige E-Mail-Adresse. Bitte aktualisieren Sie den Kontakt mit einer gültigen E-Mail-Adresse, bevor Sie eine Einladung senden.",
+        "contactInactive": "Dieser Kontakt ist inaktiv. Aktivieren Sie den Kontakt wieder, bevor Sie ihn zum Kundenportal einladen.",
         "userExistsForContact": "Für diesen Kontakt existiert bereits ein Benutzerkonto. Verwenden Sie die Passwort-Zurücksetzung anstatt eine Einladung zu senden.",
+        "portalUserAlreadyExists": "Diese E-Mail-Adresse gehört bereits zu einem anderen Benutzerkonto in dieser Organisation.",
         "noDefaultClient": "Kein Standard-Client für diesen Mandanten konfiguriert. Bitte legen Sie in den allgemeinen Einstellungen einen Standard-Client fest.",
         "noDefaultLocation": "Der Standard-Client muss einen Standard-Standort konfiguriert haben, um Portaleinladungen zu senden.",
         "noLocationEmail": "Der Standort des Standard-Clients muss eine Kontakt-E-Mail-Adresse konfiguriert haben.",
         "noBaseUrl": "Die Basis-URL ist nicht für Portaleinladungen konfiguriert.",
-        "invitationNotFound": "Einladung nicht gefunden oder bereits verwendet."
+        "invitationNotFound": "Einladung nicht gefunden oder bereits verwendet.",
+        "rateLimited": "Zu viele Einladungsversuche für diesen Kontakt. Bitte versuchen Sie es später erneut."
       },
       "userNotFound": "Kundenportalbenutzer nicht gefunden",
       "validationErrorTitle": "Validierungsfehler"
@@ -485,7 +487,8 @@
       "role": "Rolle",
       "rolePlaceholder": "z. B. Manager, Entwickler usw.",
       "notes": "Notizen",
-      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu..."
+      "notesPlaceholder": "Fügen Sie zusätzliche Notizen zum Kontakt hinzu...",
+      "client": "Kunde *"
     },
     "status": {
       "label": "Status",
@@ -523,7 +526,13 @@
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
-      "systemPrefix": "Systemfehler:"
+      "systemPrefix": "Systemfehler:",
+      "clientRequired": "Kunde ist erforderlich"
+    },
+    "duplicate": {
+      "message": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits.",
+      "existing": "Vorhandener Kontakt: {{name}}",
+      "useExisting": "Vorhandenen Kontakt verwenden"
     }
   },
   "contactDetailsEdit": {
@@ -537,9 +546,9 @@
       "invalidEmail": "Bitte geben Sie eine gültige E-Mail-Adresse ein"
     },
     "errors": {
+      "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "validationPrefix": "Bitte beheben Sie Folgendes:",
       "emailExists": "E-Mail-Adresse existiert bereits: Es gibt bereits einen Kontakt mit dieser E-Mail-Adresse im System",
-      "emailExistsPrefix": "E-Mail-Adresse existiert bereits:",
       "invalidReferencePrefix": "Ungültige Referenz:",
       "systemPrefix": "Systemfehler:",
       "saveFailed": "Beim Speichern ist ein Fehler aufgetreten. Bitte erneut versuchen.",
@@ -563,7 +572,7 @@
       "reportsTo": "Berichtet an:",
       "reportsToPlaceholder": "Keine Führungskraft",
       "reportsToClear": "Zurücksetzen",
-      "reportsToHelp": "Muss eine Person desselben Kunden sein. Wird für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
+      "reportsToHelp": "Muss eine Person desselben Kunden sein. Im Portal sieht diese Person die Serviceanfragen aller ihr direkt oder indirekt unterstellten Personen, einschließlich der Antworten. Das gilt auch ohne Kontaktgruppe. Wird außerdem für die Portalsichtbarkeit von Tickets, Geräten und Projekten („meine Mitarbeitenden“) verwendet."
     },
     "loading": {
       "destinations": "Ziele werden geladen..."
@@ -636,26 +645,102 @@
       "phoneNumber": "Telefonnummer",
       "actions": "Aktionen",
       "role": "Rolle",
-      "location": "Standort"
+      "location": "Standort",
+      "portalInvitation": "Portal-Einladung"
     },
     "filter": {
-      "show": "Anzeigen:",
       "active": "Aktive Kontakte",
       "inactive": "Inaktive Kontakte",
       "all": "Alle Kontakte",
       "searchPlaceholder": "Kontakte suchen...",
       "allLocations": "Alle Standorte",
-      "noLocation": "Kein Standort"
+      "noLocation": "Kein Standort",
+      "allInvitationStates": "Beliebiger Einladungsstatus",
+      "invitationExpired": "Abgelaufene Einladungen",
+      "invitationPending": "Ausstehende Einladungen",
+      "invitationExpiredOrPending": "Abgelaufen oder ausstehend"
     },
     "actions": {
       "openMenu": "Menü öffnen",
       "quickView": "Schnellansicht",
-      "addNewContact": "Neuen Kontakt hinzufügen"
+      "addNewContact": "Kontakt hinzufügen",
+      "selectAll": "Alle Kontakte auswählen",
+      "selectContact": "{{name}} auswählen",
+      "inviteSelected": "Zum Portal einladen ({{selected}})",
+      "inviteAllEligible": "Alle berechtigten einladen",
+      "resendExpired": "Abgelaufene erneut senden",
+      "resendPending": "Ausstehende erneut senden",
+      "resendOpen": "Abgelaufene oder ausstehende erneut senden"
     },
     "errors": {
       "loadFailed": "Kontakte konnten nicht geladen werden.",
       "loadingTitle": "Fehler beim Laden der Kontakte",
       "retryFailed": "Kontakte konnten nicht geladen werden. Bitte erneut versuchen."
+    },
+    "invitation": {
+      "none": "Nicht eingeladen",
+      "pendingUntil": "Ausstehend bis {{date}}",
+      "expired": "Einladung abgelaufen",
+      "activeUser": "Aktiver Portalbenutzer",
+      "inactiveUser": "Inaktiver Portalbenutzer",
+      "contactInactive": "Einladung nicht nutzbar (Kontakt inaktiv)"
+    }
+  },
+  "bulkPortalInvitation": {
+    "title": "Kontakte zum Kundenportal einladen",
+    "description": "Bestätigung für Portal-Masseneinladungen mit Vorschau der Berechtigten und Ergebnis je Kontakt",
+    "loading": "Es wird geprüft, wer eingeladen werden kann...",
+    "inviteCount": "{{total}} Kontakte werden zum Kundenportal eingeladen.",
+    "skipCount": "{{total}} werden übersprungen:",
+    "visibilityNote": "Jede Einladung gewährt den Zugriff, den der Kontakt bereits hat: {{grouped}} sind durch eine Kontaktgruppe eingeschränkt, {{full}} sehen alle Tickets, Geräte und Projekte ihres Kunden. Serviceanfragen bleiben auf die eigenen und die unterstellter Personen beschränkt, sofern keine Kontaktgruppe mehr teilt.",
+    "skipReasons": {
+      "alreadyHasPortalAccess": "hat bereits Portalzugriff",
+      "missingEmail": "keine verwendbare E-Mail-Adresse",
+      "sharedMailbox": "gemeinsames Postfach",
+      "emailInUse": "E-Mail-Adresse gehört bereits einem anderen Benutzer",
+      "inactiveContact": "inaktiver Kontakt"
+    },
+    "actions": {
+      "send": "{{total}} Einladungen senden",
+      "sending": "Wird gesendet...",
+      "resendExpired_one": "{{count}} abgelaufene Einladung erneut senden",
+      "resendExpired_other": "{{count}} abgelaufene Einladungen erneut senden",
+      "resendPending_one": "{{count}} ausstehende Einladung erneut senden",
+      "resendPending_other": "{{count}} ausstehende Einladungen erneut senden",
+      "resendOpen_one": "{{count}} abgelaufene oder ausstehende Einladung erneut senden",
+      "resendOpen_other": "{{count}} abgelaufene oder ausstehende Einladungen erneut senden"
+    },
+    "results": {
+      "summary": "{{sent}} gesendet, {{skipped}} übersprungen, {{failed}} fehlgeschlagen.",
+      "sent": "Gesendet",
+      "skipped": "Übersprungen",
+      "failed": "Fehlgeschlagen",
+      "reasons": {
+        "contactNotFound": "Kontakt nicht gefunden",
+        "missingEmail": "Keine E-Mail-Adresse beim Kontakt",
+        "invalidEmail": "Die E-Mail-Adresse des Kontakts ist ungültig",
+        "userExists": "Hat bereits ein Portalkonto",
+        "emailInUse": "Die E-Mail-Adresse gehört einem anderen Benutzer",
+        "permissionDenied": "Sie dürfen diesen Kontakt nicht einladen",
+        "stateMismatch": "Die Einladung befindet sich nicht mehr im ausgewählten Status",
+        "inactiveContact": "Der Kontakt ist inaktiv",
+        "rateLimited": "Zu viele Einladungsversuche für diesen Kontakt. Bitte versuchen Sie es später erneut.",
+        "invitationFailed": "Die Einladung konnte nicht gesendet werden"
+      }
+    },
+    "errors": {
+      "loadFailed": "Es konnte nicht ermittelt werden, wer eingeladen werden kann. Bitte erneut versuchen.",
+      "sendFailed": "Die Einladungen konnten nicht gesendet werden. Bitte erneut versuchen.",
+      "statesUnavailable": "Es konnte nicht ermittelt werden, welche Einladungen für diesen Kunden offen sind.",
+      "batchLimitExceeded": "Sie können höchstens 500 Kontakte auf einmal einladen.",
+      "noTargetsSelected": "Wählen Sie mindestens einen Kontakt aus, den Sie einladen möchten."
+    },
+    "resendTitle": "Einladungen zum Kundenportal erneut senden",
+    "resendCount_one": "{{count}} Kontakt erhält seine Einladung erneut, mit dem vollen Gültigkeitszeitraum.",
+    "resendCount_other": "{{count}} Kontakte erhalten ihre Einladung erneut, mit dem vollen Gültigkeitszeitraum.",
+    "states": {
+      "pending": "Ausstehend",
+      "expired": "Abgelaufen"
     }
   },
   "contactsLayout": {
@@ -697,12 +782,7 @@
       "addTicket": "Ticket hinzufügen",
       "empty": "Keine Tickets für diesen Kontakt gefunden",
       "filters": {
-        "allAssignees": "Alle Zuständigen",
-        "allPriorities": "Alle Prioritäten",
-        "categoryPlaceholder": "Nach Kategorie filtern",
-        "reset": "Zurücksetzen",
-        "searchPlaceholder": "Tickets suchen...",
-        "statusPlaceholder": "Status auswählen"
+        "searchPlaceholder": "Tickets suchen..."
       },
       "loadMore": {
         "label": "Mehr Tickets laden",
@@ -776,6 +856,7 @@
       "signedIn": "Portal · angemeldet: {{when}}",
       "neverSignedIn": "Portal · noch nie angemeldet",
       "invited": "Portal · eingeladen",
+      "invitationExpired": "Portal · Einladung abgelaufen",
       "noAccess": "Kein Portalzugriff"
     },
     "portal": {
@@ -791,12 +872,12 @@
       "deactivated": "Deaktiviert",
       "activeAccount": "Aktives Konto",
       "invitationSent": "Einladung gesendet",
+      "invitationExpired": "Einladung abgelaufen",
       "noAccess": "Kein Zugriff"
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Ticket erstellen",
-      "createFirst": "Ticket erstellen",
+      "create": "Ticket hinzufügen",
       "empty": "Noch keine Tickets",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -811,7 +892,6 @@
     "documents": {
       "title": "Dokumente",
       "add": "Dokument hinzufügen",
-      "addFirst": "Dokument hinzufügen",
       "empty": "Noch keine Dokumente",
       "fallbackTitle": "Dokument",
       "dialogTitle": "Kontaktdokumente"
@@ -836,23 +916,23 @@
       "cancel": "Abbrechen",
       "empty": "Noch keine Notizen",
       "add": "Notizen hinzufügen"
-    }
+    },
+    "submitServiceRequest": "Serviceanfrage einreichen"
   },
   "errors": {
     "contact": {
+      "emailConflict": {
+        "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
+        "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}.",
+        "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
+        "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",
+        "namedNoClient": "Diese E-Mail-Adresse gehört bereits {{name}}, einem Kontakt ohne Kunde."
+      },
       "notFound": "Kontakt nicht gefunden",
       "otherClient": "Berechtigung verweigert: Kontakte eines anderen Kunden können nicht verwaltet werden",
       "notAssociatedWithClient": "Der Kontakt ist keinem Kunden zugeordnet",
       "emailExists": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits im System",
-      "emailConflict": {
-        "named": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}.",
-        "namedNoClient": "Diese E-Mail-Adresse gehört bereits {{name}}, einem Kontakt ohne Kunde.",
-        "anotherClient": "Diese E-Mail-Adresse gehört bereits einem Kontakt bei einem anderen Kunden.",
-        "inactive": "Diese E-Mail-Adresse gehört bereits {{name}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
-        "inactiveAtClient": "Diese E-Mail-Adresse gehört bereits {{name}} bei {{client}}, einem inaktiven Kontakt. Reaktivieren Sie stattdessen diesen Kontakt.",
-        "additional": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}}.",
-        "additionalAtClient": "Diese E-Mail-Adresse ist bereits eine zusätzliche E-Mail-Adresse von {{name}} bei {{client}}."
-      },
       "fieldRequired": "{{field}} ist erforderlich",
       "clientInvalid": "Der ausgewählte Kunde ist nicht mehr gültig",
       "duplicate": "Ein Kontakt mit diesen Angaben existiert bereits.",
@@ -861,11 +941,11 @@
       "invalidDataFields": "Ungültige Kontaktdaten übermittelt. Bitte prüfen Sie alle Felder und versuchen Sie es erneut.",
       "bulkEmailExists": "Ein oder mehrere Kontakte haben bereits diese E-Mail-Adresse",
       "invalidReference": "Ungültiger Verweis in den Aktualisierungsdaten",
-      "visibilityMissingField": "Erforderliches Feld der Sichtbarkeitsgruppe fehlt.",
-      "visibilityMissingFieldNamed": "Erforderliches Feld der Sichtbarkeitsgruppe fehlt: {{field}}.",
-      "visibilityReferenceInvalid": "Der ausgewählte Kontakt, die Sichtbarkeitsgruppe oder das Board ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
-      "visibilityDuplicate": "Eine Sichtbarkeitsgruppe mit diesen Angaben existiert für diesen Kunden bereits.",
-      "visibilityInvalidData": "Ungültige Daten der Sichtbarkeitsgruppe übermittelt. Bitte prüfen Sie die Gruppenangaben und die ausgewählten Boards.",
+      "visibilityMissingField": "Erforderliches Feld der Kontaktgruppe fehlt.",
+      "visibilityMissingFieldNamed": "Erforderliches Feld der Kontaktgruppe fehlt: {{field}}.",
+      "visibilityReferenceInvalid": "Der ausgewählte Kontakt, die Kontaktgruppe oder das Board ist nicht mehr gültig. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
+      "visibilityDuplicate": "Eine Kontaktgruppe mit diesen Angaben existiert für diesen Kunden bereits.",
+      "visibilityInvalidData": "Ungültige Daten der Kontaktgruppe übermittelt. Bitte prüfen Sie die Gruppenangaben und die ausgewählten Boards.",
       "groupNameRequired": "Gruppenname ist erforderlich",
       "readPermission": "Berechtigung verweigert: Kontakte können nicht gelesen werden",
       "idRequired": "Kontakt-ID ist erforderlich",
@@ -892,13 +972,12 @@
       "validEmailsRequired": "Keine gültigen E-Mail-Adressen angegeben",
       "checkEmailsFailed": "Beim Prüfen vorhandener E-Mail-Adressen ist ein unerwarteter Fehler aufgetreten",
       "portalAdminRequired": "Administratorzugriff auf das Kundenportal ist erforderlich",
-      "assignedGroupInvalid": "Die zugewiesene Sichtbarkeitsgruppe ist für diesen Kontakt ungültig",
-      "groupNotFound": "Sichtbarkeitsgruppe nicht gefunden",
+      "assignedGroupInvalid": "Die zugewiesene Kontaktgruppe ist für diesen Kontakt ungültig",
+      "groupNotFound": "Kontaktgruppe nicht gefunden",
       "boardsInvalid": "Ein oder mehrere Boards sind für diesen Mandanten ungültig",
-      "groupCreateFailed": "Die Sichtbarkeitsgruppe wurde erstellt, ohne eine Gruppen-ID zurückzugeben",
-      "groupInUse": "Die Sichtbarkeitsgruppe kann nicht gelöscht werden, solange sie Kontakten zugewiesen ist",
       "importEmailInvalid": "Ungültiges E-Mail-Format für Kontakt: {{name}}",
       "importClientMissing": "Kunde für Kontakt nicht gefunden: {{name}}",
+      "importClientAmbiguous": "Mehrere Kunden heißen {{name}}, nur mit anderer Groß- und Kleinschreibung",
       "invalidEmailValue": "Ungültiges E-Mail-Format: {{email}}",
       "invalidData": "Ungültige Kontaktdaten",
       "phoneExtensionInvalid": "Telefon {{index}}: Geben Sie eine gültige Durchwahl ein",
@@ -915,6 +994,7 @@
       "portalAdminUpdateFailed": "Der Portaladministratorstatus konnte nicht aktualisiert werden. Aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "userLoadFailed": "Benutzer konnte nicht abgerufen werden",
       "sharedMailboxAdmin": "Kontakte freigegebener Postfächer können keine Kundenadministratoren sein.",
+      "portalAdminRoleManaged": "Dieser Kontakt hat einen Portalbenutzer, daher wird der Portal-Administratorzugriff über die Rolle dieses Benutzers gesteuert.",
       "createFailed": "Beim Erstellen des Kontakts ist ein unerwarteter Fehler aufgetreten",
       "importDuplicateEmail": "Ein Kontakt mit dieser E-Mail-Adresse existiert bereits: {{value}}",
       "importDuplicateName": "Ein Kontakt mit diesem Namen existiert bereits: {{value}}",
@@ -922,6 +1002,7 @@
         "readContacts": "Kontakte können nicht gelesen werden",
         "deleteContacts": "Kontakte können nicht gelöscht werden",
         "createContacts": "Kontakte können nicht erstellt werden",
+        "setClientDefaultContact": "Der Standardkontakt des Kunden kann nicht festgelegt werden",
         "updateContacts": "Kontakte können nicht aktualisiert werden",
         "managePhoneTypes": "Telefontypen können nicht verwaltet werden",
         "updateClientUsers": "Sie haben keine Berechtigung, Kundenbenutzer zu aktualisieren",
@@ -930,55 +1011,33 @@
       "field": "Feld",
       "locationClientMismatch": "Dieser Standort gehört zu einem anderen Kunden.",
       "importLocationUnknown": "{{name}} kann nicht importiert werden: der Standort „{{location}}“ existiert für diesen Kunden nicht",
-      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile"
+      "importLocationNoClient": "{{name}} kann nicht importiert werden: Standorte brauchen einen Kunden in derselben Zeile",
+      "importWorkArrangementInvalid": "Die Arbeitsform muss „on_site“, „hybrid“ oder „remote“ sein",
+      "importEmailLabelRepeated": "Der E-Mail-Typ „{{label}}“ kommt in dieser Zeile mehrmals vor",
+      "emailInUse": "Diese E-Mail-Adresse wird bereits verwendet."
     }
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Ticketsichtbarkeit",
-      "scopeClient": "Alle Tickets dieses Kunden",
-      "scopeContact": "Nur eigene Tickets",
-      "scopeClientDescription": "Mitglieder sehen alle Tickets dieses Kunden auf den ausgewählten Boards.",
-      "scopeContactDescription": "Mitglieder sehen Tickets, bei denen sie als Kontakt eingetragen sind, Tickets der ihnen unterstellten Personen und Tickets, die sie beobachten. Kundenadministratoren sehen auf den ausgewählten Boards immer alles, auch Tickets ohne Kontakt.",
-      "assignmentHelp": "Weisen Sie eine Gruppe zu, um Boards sowie die sichtbaren Tickets, Geräte und Projekte dieser Person einzuschränken, oder behalten Sie den vollständigen Kundenzugriff.",
-      "assetScopeLabel": "Gerätesichtbarkeit",
-      "assetScopeClient": "Alle Geräte dieses Kunden",
-      "assetScopeContact": "Nur eigene Geräte",
-      "assetScopeClientDescription": "Mitglieder sehen alle Geräte dieses Kunden, auch nicht zugewiesene.",
-      "assetScopeContactDescription": "Mitglieder sehen nur Geräte, die ihnen oder ihnen unterstellten Personen zugewiesen sind. Nicht zugewiesene Geräte sind ausgeblendet. Kundenadministratoren sehen immer alles.",
-      "projectScopeLabel": "Projektsichtbarkeit",
-      "projectScopeClient": "Alle Projekte dieses Kunden",
-      "projectScopeContact": "Nur eigene Projekte",
-      "projectScopeClientDescription": "Mitglieder sehen alle Projekte dieses Kunden.",
-      "projectScopeContactDescription": "Mitglieder sehen nur Projekte, deren Kontakt sie selbst oder eine ihnen unterstellte Person ist. Projekte ohne Kontakt sind ausgeblendet. Kundenadministratoren sehen immer alles.",
-      "scopeSummary": "Tickets: {{tickets}} · Geräte: {{devices}} · Projekte: {{projects}}",
-      "scopeSummaryAll": "Alle",
-      "scopeSummaryOwn": "Eigene",
+      "assignmentHelp": "Eine Gruppe kann einschränken, welche Boards, Tickets, Geräte und Projekte diese Person im Kundenportal sieht, und Serviceanfragen mit ihr teilen.",
       "managerScopeNote_one": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Person.",
       "managerScopeNote_other": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
-      "assignmentLabel": "Sichtbarkeitsgruppe für Tickets",
-      "assignmentPlaceholder": "Sichtbarkeitszuweisung auswählen",
-      "assignmentUpdated": "Sichtbarkeitszuweisung für den Kontakt aktualisiert",
-      "assignFailed": "Sichtbarkeitsgruppe konnte nicht zugewiesen werden",
-      "manageLabel": "Sichtbarkeitsgruppen für den Kunden",
-      "manageHelp": "Erstellen oder bearbeiten Sie Gruppen von Boards und weisen Sie diese den Kontakten zu.",
-      "nameLabel": "Gruppenname",
-      "nameRequired": "Der Name der Sichtbarkeitsgruppe ist erforderlich",
-      "descriptionLabel": "Beschreibung",
-      "descriptionPlaceholder": "Optionale Beschreibung",
-      "boardsLabel": "Boards",
-      "noBoards": "Keine Boards verfügbar",
-      "createGroup": "Gruppe erstellen",
-      "updateGroup": "Gruppe aktualisieren",
-      "created": "Sichtbarkeitsgruppe erstellt",
-      "updated": "Sichtbarkeitsgruppe aktualisiert",
-      "deleted": "Sichtbarkeitsgruppe gelöscht",
-      "deleteConfirm": "Diese Sichtbarkeitsgruppe löschen?",
-      "deleteFailed": "Sichtbarkeitsgruppe konnte nicht gelöscht werden",
-      "saveFailed": "Sichtbarkeitsgruppe konnte nicht gespeichert werden",
-      "loadFailed": "Sichtbarkeitsgruppe konnte nicht zur Bearbeitung geladen werden",
-      "empty": "Noch keine Sichtbarkeitsgruppen",
-      "fullAccess": "Vollzugriff"
+      "managerScopeNote_few": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
+      "managerScopeNote_many": "Die Ansicht umfasst auch Datensätze von {{count}} unterstellten Personen.",
+      "assignmentLabel": "Kontaktgruppen",
+      "assignmentUpdated": "Kontaktgruppen aktualisiert",
+      "assignFailed": "Kontaktgruppen konnten nicht geändert werden",
+      "scopeSummaryGroup": "Gruppe und Team",
+      "serviceRequestSummary": "Serviceanfragen: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Gesamtes Unternehmen",
+      "serviceRequestSummaryContact": "Eigene und Team",
+      "notLimited": "nicht eingeschränkt",
+      "manageLink": "Kontaktgruppen dieses Kunden verwalten",
+      "assignmentRules": "Jede einschränkende Gruppe gewährt ihre eigenen Boards mit ihrer eigenen Ticketsichtbarkeit; die Gruppen ergänzen sich. Ohne eine solche Gruppe sieht diese Person alle Tickets, Geräte und Projekte dieses Kunden. Serviceanfragen bleiben auf die eigenen und die unterstellter Personen beschränkt, sofern keine Gruppe mehr teilt.",
+      "noGroups": "Dieser Kunde hat noch keine Kontaktgruppen.",
+      "scopeSummary": "Tickets: {{tickets}} · Geräte: {{devices}} · Projekte: {{projects}} · Serviceanfragen: {{serviceRequests}}",
+      "scopeSummaryAll": "Alle",
+      "scopeSummaryOwn": "Eigene"
     }
   },
   "messages": {
@@ -1023,7 +1082,8 @@
     "clientChange": {
       "title": "Kunden ändern?",
       "message": "Dadurch werden {{count}} Standortverknüpfung(en) entfernt. Standorte gehören zu einem Kunden und können dem Kontakt nicht folgen.",
-      "confirm": "Kunden ändern"
+      "confirm": "Kunden ändern",
+      "groupsMessage": "Dadurch wird der Kontakt aus seinen Kontaktgruppen entfernt: {{groups}}. Kontaktgruppen gehören zu einem Kunden und können dem Kontakt nicht folgen."
     }
   }
 }

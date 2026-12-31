@@ -8,12 +8,19 @@ import {
 } from '../helpers/workflowRuntimeV2TestUtils';
 import { createTenantKnex, getCurrentTenantId, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/auth';
+import { invalidateCapability, registerCapabilityParticipation } from '@alga-psa/core/capability';
+import { registerTicketConversationsParticipation } from '@alga-psa/conversations/server';
+import { getEventMetricsAction } from '@alga-psa/workflows/actions/workflow-event-catalog-v2-actions';
 import {
   createWorkflowDefinitionAction,
   publishWorkflowDefinitionAction,
   startWorkflowRunAction,
   submitWorkflowEventAction,
   listWorkflowEventsAction,
+  listWorkflowEventsPagedAction,
+  listWorkflowEventSummaryAction,
+  exportWorkflowEventsAction,
+  getWorkflowEventAction,
   resumeWorkflowRunFromQuotaPauseAction,
   cancelWorkflowRunAction
 } from '@alga-psa/workflows/actions';
@@ -193,6 +200,71 @@ afterAll(async () => {
 });
 
 describe('workflow runtime v2 temporal run control integration tests', () => {
+  it.each([
+    { state: 'closed', rollout: false, existing: false, force: '', visible: false },
+    { state: 'admitted', rollout: true, existing: false, force: '', visible: true },
+    { state: 'served with rollout off', rollout: false, existing: true, force: '', visible: true },
+    { state: 'forcibly closed', rollout: true, existing: true, force: 'ticket-conversations:off', visible: false },
+  ])('filters stored conversation events before paging and aggregation when $state', async ({ rollout, existing, force, visible }) => {
+    vi.stubEnv('FORCE_CAPABILITIES', force);
+    vi.stubEnv('FEATURE_FLAG_TENANTS__TICKET_CONVERSATIONS', rollout ? tenantId : '');
+    registerCapabilityParticipation('ticket-conversations', async ({ tenantIds }) =>
+      new Set(existing ? tenantIds.filter((id) => id === tenantId) : [])
+    );
+    invalidateCapability('ticket-conversations', tenantId);
+    try {
+      const eventName = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+      const ordinary = uuidv4();
+      const named = uuidv4();
+      const sentinel = 'stored-conversation-event-sentinel';
+      const now = Date.now();
+      await tenantTable(tenantId, 'workflow_runtime_events').insert([
+        { tenant: tenantId, event_id: ordinary, event_name: 'TICKET_COMMENT_ADDED', created_at: new Date(now - 2_000) },
+        {
+          tenant: tenantId, event_id: named, event_name: eventName, created_at: new Date(now - 1_000),
+          payload: JSON.stringify({ messageId: named, marker: sentinel }), error_message: 'fixture error',
+        },
+      ]);
+      const expectedFirst = visible ? named : ordinary;
+      const listed = await listWorkflowEventsAction({ limit: 1 });
+      expect(listed.events.map((event) => event.event_id)).toEqual([expectedFirst]);
+      expect(listed.nextCursor).toBe(visible ? 1 : null);
+      const page = await listWorkflowEventsPagedAction({ page: 1, pageSize: 1 });
+      expect(page.items.map((event: { event_id: string }) => event.event_id)).toEqual([expectedFirst]);
+      expect(page.totalItems).toBe(visible ? 2 : 1);
+      expect((await listWorkflowEventsPagedAction({ page: 2, pageSize: 1 })).items.map(
+        (event: { event_id: string }) => event.event_id
+      )).toEqual(visible ? [ordinary] : []);
+      expect(await listWorkflowEventSummaryAction({})).toEqual({
+        total: visible ? 2 : 1, error: visible ? 1 : 0, unmatched: 1, matched: 0,
+      });
+      expect((await listWorkflowEventSummaryAction({ eventName })).total).toBe(visible ? 1 : 0);
+      expect((await listWorkflowEventsAction({ eventName })).events).toHaveLength(visible ? 1 : 0);
+
+      for (const format of ['json', 'csv']) {
+        const output = await exportWorkflowEventsAction({ format });
+        expect(output.body).toContain(ordinary);
+        expect(output.body.includes(sentinel)).toBe(visible);
+        expect(output.body.includes(eventName)).toBe(visible);
+      }
+      expect((await getWorkflowEventAction({ eventId: ordinary })).event.event_id).toBe(ordinary);
+      const metrics = await getEventMetricsAction({ eventType: eventName });
+      if (visible) {
+        expect((await getWorkflowEventAction({ eventId: named })).event.payload).toMatchObject({ marker: sentinel });
+        expect(metrics.summary?.total).toBe(1);
+        expect(metrics.series).toEqual([expect.objectContaining({ count: 1 })]);
+        expect(metrics.recent).toEqual([expect.objectContaining({ payload: { messageId: named, marker: sentinel } })]);
+      } else {
+        await expect(getWorkflowEventAction({ eventId: named })).rejects.toMatchObject({ status: 404 });
+        expect(metrics).toEqual({ summary: null, series: [], recent: [], runStats: null });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      registerTicketConversationsParticipation();
+      invalidateCapability('ticket-conversations', tenantId);
+    }
+  });
+
   it('control.if with missing condition expression fails publish-time validation. Mocks: non-target dependencies.', async () => {
     const workflowId = await createDraftWorkflow({ steps: [stateSetStep('state-1', 'READY')] });
     const result = await publishWorkflow(workflowId, 1, {

@@ -35,7 +35,6 @@ describe('PrepaymentInvoices i18n wiring contract', () => {
       'prepayment.fields.client',
       'prepayment.fields.amount',
       'prepayment.fields.descriptionOptional',
-      'prepayment.placeholders.amount',
       'prepayment.placeholders.prepaymentDescription',
       'prepayment.errors.allFieldsRequired',
       'prepayment.errors.validAmount',

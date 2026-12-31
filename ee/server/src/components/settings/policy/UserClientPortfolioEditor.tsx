@@ -131,7 +131,7 @@ export default function UserClientPortfolioEditor({ userId }: { userId: string }
 
         <div className="flex justify-end">
           <Button id="user-client-portfolio-save" onClick={() => void save()} disabled={!dirty || saving || loading}>
-            {saving ? t('policyManagement.portfolio.saving') : t('policyManagement.portfolio.save')}
+            {saving ? t('common:actions.saving') : t('policyManagement.portfolio.save')}
           </Button>
         </div>
       </CardContent>

@@ -109,7 +109,7 @@ export default function QuickAddCategory({
       : topLevelCategories;
 
     return [
-      { value: 'none', label: t('settings.categories.noneTopLevelCategory', 'None (Top-level category)') },
+      { value: 'none', label: t('settings.categories.noneTopLevelCategory', 'None (top-level category)') },
       ...matchingCategories.map((category) => ({
         value: category.category_id,
         label: resolvedBoardId
@@ -215,7 +215,7 @@ export default function QuickAddCategory({
   );
 
   return (
-    <Dialog isOpen={isOpen} onClose={handleClose} title={t('settings.categories.addCategory', 'Add Category')} footer={footer}>
+    <Dialog isOpen={isOpen} onClose={handleClose} title={t('settings.categories.addCategory', 'Add category')} footer={footer}>
       <DialogContent>
         <div className="space-y-4">
           {error && (
@@ -226,7 +226,7 @@ export default function QuickAddCategory({
 
           <div>
             <Label htmlFor="quick-add-category-name">
-              {t('settings.categories.categoryName', 'Category Name *')}
+              {t('settings.categories.categoryName', 'Category name *')}
             </Label>
             <Input
               id="quick-add-category-name"
@@ -274,7 +274,7 @@ export default function QuickAddCategory({
 
           <div>
             <Label htmlFor="quick-add-category-parent">
-              {t('settings.categories.parentCategoryOptional', 'Parent Category (Optional)')}
+              {t('settings.categories.parentCategoryOptional', 'Parent category (optional)')}
             </Label>
             <CustomSelect
               value={formData.parent_category || 'none'}

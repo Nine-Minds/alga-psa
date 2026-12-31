@@ -88,7 +88,7 @@ export const CustomTypeDetailsPanel: React.FC<CustomTypeDetailsPanelProps> = ({ 
   }
 
   const title = t('customTypeDetailsPanel.title', {
-    defaultValue: '{{name}} Details',
+    defaultValue: '{{name}} details',
     name: entry.name,
   });
   const content = (

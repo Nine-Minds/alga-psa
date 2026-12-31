@@ -79,7 +79,7 @@ function HintBody({
               periodEnd: formatYmd(hint.periodEndInclusive),
               advanceInvoiceDate: formatYmd(hint.advanceInvoiceDate),
               defaultValue:
-                'First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In Advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.',
+                'First invoice: the {{invoiceDate}} invoice covers {{periodStart}} – {{periodEnd}} (billed in arrears). Choose In advance to bill it on the invoice for the period starting {{advanceInvoiceDate}}.',
             })}
           </p>
           {onBillInAdvance && (

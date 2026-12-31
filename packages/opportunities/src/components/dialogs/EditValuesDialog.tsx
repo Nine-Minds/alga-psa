@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   OpportunityValueFields,
@@ -62,14 +62,15 @@ export function EditValuesDialog({
           amounts={amounts}
           onAmountsChange={setAmounts}
         />
-        <div className="flex justify-end gap-2 pt-1">
-          <Button id="opportunity-values-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button id="opportunity-values-save" size="sm" onClick={submit} disabled={saving}>
-            {t('common.saveChanges', 'Save changes')}
-          </Button>
-        </div>
+        <FormActions
+          id="opportunity-values"
+          mode="edit"
+          isSaving={saving}
+          onCancel={onClose}
+          onSave={submit}
+          size="sm"
+          className="pt-1"
+        />
       </div>
     </Dialog>
   );

@@ -1,3 +1,4 @@
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
@@ -13,7 +14,7 @@ import { createTicketFromEmail } from '@alga-psa/shared/workflow/actions/emailWo
 
 const HOOK_TIMEOUT = 300_000;
 
-vi.mock('server/src/lib/eventBus/publishers', () => ({
+vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn(async () => undefined),
   publishWorkflowEvent: vi.fn(async () => undefined),
   publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
@@ -130,7 +131,7 @@ describe('REST ticket creation applies board-default routing', () => {
     { name: 'explicit assignments', input: { assigned_to: 'actor', assigned_team_id: 'explicit-team' }, assignedTo: 'actor', team: 'explicit-team' },
     { name: 'explicit nulls', input: { assigned_to: null, assigned_team_id: null }, assignedTo: null, team: null },
     { name: 'explicit user suppresses team default', input: { assigned_to: 'actor' }, assignedTo: 'actor', team: null },
-    { name: 'explicit team keeps omitted user default', input: { assigned_team_id: 'explicit-team' }, assignedTo: 'default-user', team: 'explicit-team' },
+    { name: 'explicit team uses its lead', input: { assigned_team_id: 'explicit-team' }, assignedTo: 'actor', team: 'explicit-team' },
   ] as const)('POST route validates and persists $name', async ({ input, assignedTo, team }) => {
     const resolvedInput = {
       ...input,
@@ -163,6 +164,65 @@ describe('REST ticket creation applies board-default routing', () => {
     const persisted = await table('tickets').where({ ticket_id: ticket.ticket_id }).first();
     expect(persisted.assigned_to).toBe(ticket.assigned_to);
     expect(persisted.assigned_team_id).toBe(ticket.assigned_team_id);
+  });
+
+  it.each([false, true])('enforces explicit teams for REST create and update (explicit user: %s)', async explicitUser => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Explicit team rule', manager_id: otherUserId });
+    await table('team_members').insert([otherUserId, defaultTeamMemberId, inactiveUserId].map(user_id => ({ tenant, team_id: teamId, user_id })));
+    const patch = { assigned_team_id: teamId, assigned_to: explicitUser ? actorId : null };
+    const created = await createTicket(patch);
+    const unassigned = await createTicket({ assigned_to: null, assigned_team_id: null });
+    vi.mocked(publishWorkflowEvent).mockClear();
+    const updated = await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
+    const assignments = vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED');
+    expect(assignments).toHaveLength(1);
+    expect(assignments[0][0].payload).toMatchObject({
+      ticketId: unassigned.ticket_id, userId: explicitUser ? actorId : otherUserId, assignedTeamId: teamId,
+    });
+    vi.mocked(publishWorkflowEvent).mockClear();
+    await service.update(unassigned.ticket_id!, patch, { tenant, userId: actorId } as any);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
+    for (const ticket of [created, updated]) {
+      expect(ticket).toMatchObject({ assigned_team_id: teamId, assigned_to: explicitUser ? actorId : otherUserId });
+      const members = await table('ticket_resources').where({ ticket_id: ticket.ticket_id }).pluck('additional_user_id');
+      expect(members.sort()).toEqual((explicitUser ? [otherUserId, defaultTeamMemberId] : [defaultTeamMemberId]).sort());
+    }
+  });
+
+  it('maps leadless explicit teams to 400 and rolls REST writes back', async () => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Rejected explicit team', manager_id: null });
+    const title = `Rejected REST ${uuidv4()}`;
+    await expect(createTicket({ title, assigned_team_id: teamId })).rejects.toMatchObject({
+      statusCode: 400, message: 'The selected team does not have a team lead',
+    });
+    expect(await table('tickets').where({ title })).toHaveLength(0);
+    const ticket = await createTicket({ assigned_to: null, assigned_team_id: null });
+    await expect(service.update(ticket.ticket_id!, { title, assigned_team_id: teamId }, { tenant, userId: actorId } as any))
+      .rejects.toMatchObject({ statusCode: 400, message: 'The selected team does not have a team lead' });
+    expect(await table('tickets').where({ ticket_id: ticket.ticket_id }).first()).toMatchObject({ title: ticket.title, assigned_to: null, assigned_team_id: null });
+  });
+
+  it.each([false, true])('drops the team when REST clears only the principal (lead removed: %s)', async leadRemoved => {
+    const teamId = uuidv4();
+    await table('teams').insert({ tenant, team_id: teamId, team_name: 'Unassignment team', manager_id: otherUserId });
+    await table('team_members').insert({ tenant, team_id: teamId, user_id: defaultTeamMemberId });
+    const ticket = await createTicket({ assigned_team_id: teamId, assigned_to: actorId });
+    expect(await table('ticket_resources').where({ ticket_id: ticket.ticket_id })).toHaveLength(1);
+    if (leadRemoved) await table('teams').where({ team_id: teamId }).update({ manager_id: null });
+    vi.mocked(publishWorkflowEvent).mockClear();
+    vi.mocked((service as any).safePublishEvent).mockClear();
+
+    const updated = await service.update(ticket.ticket_id!, { assigned_to: null }, { tenant, userId: actorId } as any);
+    expect(updated).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(await table('tickets').where({ ticket_id: ticket.ticket_id }).first())
+      .toMatchObject({ assigned_to: null, assigned_team_id: null, updated_by: actorId });
+    expect(await table('ticket_resources').where({ ticket_id: ticket.ticket_id })).toEqual([]);
+    expect(vi.mocked(publishWorkflowEvent).mock.calls.filter(([event]) => event.eventType === 'TICKET_ASSIGNED')).toHaveLength(0);
+    expect((service as any).safePublishEvent).toHaveBeenCalledWith('TICKET_UPDATED', expect.objectContaining({ tenant, userId: actorId }), expect.objectContaining({
+      changes: expect.objectContaining({ assigned_team_id: { old: teamId, new: null } }),
+    }));
   });
 
   it('preserves explicit user and team values', async () => {

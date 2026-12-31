@@ -1,4 +1,4 @@
-const zstd = require('@mongodb-js/zstd');
+const { decompress } = require('fzstd');
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
@@ -9,7 +9,7 @@ const { execSync } = require('child_process');
     const compressed = fs.readFileSync('/tmp/secrets-demo-bundle.tar.zst');
 
     console.log('[inspect] Decompressing with zstd...');
-    const decompressed = await zstd.decompress(compressed);
+    const decompressed = Buffer.from(decompress(compressed));
 
     console.log('[inspect] Writing to temporary tar...');
     const tempTar = '/tmp/inspect-bundle.tar';

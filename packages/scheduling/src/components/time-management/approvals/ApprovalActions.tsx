@@ -41,7 +41,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
       <Button id="confirm-reject-btn" onClick={handleReject}>
-        {t('approvalActions.confirm.reject', { defaultValue: 'Confirm Reject' })}
+        {t('approvalActions.confirm.reject', { defaultValue: 'Confirm reject' })}
       </Button>
     </div>
   );
@@ -52,7 +52,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
         {t('common.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
       <Button id="confirm-changes-btn" onClick={handleRequestChanges}>
-        {t('approvalActions.confirm.changes', { defaultValue: 'Confirm Changes' })}
+        {t('approvalActions.confirm.changes', { defaultValue: 'Confirm changes' })}
       </Button>
     </div>
   );
@@ -66,13 +66,13 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
         {t('common.actions.reject', { defaultValue: 'Reject' })}
       </Button>
       <Button id="request-changes-btn" onClick={() => setIsChangesDialogOpen(true)}>
-        {t('common.actions.requestChanges', { defaultValue: 'Request Changes' })}
+        {t('common.actions.requestChanges', { defaultValue: 'Request changes' })}
       </Button>
 
       <Dialog
         isOpen={isRejectDialogOpen}
         onClose={() => setIsRejectDialogOpen(false)}
-        title={t('approvalActions.dialogs.rejectTitle', { defaultValue: 'Reject Time Sheet' })}
+        title={t('approvalActions.dialogs.rejectTitle', { defaultValue: 'Reject time sheet' })}
         footer={rejectFooter}
       >
         <DialogContent>
@@ -82,7 +82,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
             placeholder={t('approvalActions.placeholders.rejectionReason', {
               defaultValue: 'Enter reason for rejection'
             })}
-            label={t('approvalActions.labels.rejectionReason', { defaultValue: 'Rejection Reason' })}
+            label={t('approvalActions.labels.rejectionReason', { defaultValue: 'Rejection reason' })}
           />
         </DialogContent>
       </Dialog>
@@ -90,7 +90,7 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
       <Dialog
         isOpen={isChangesDialogOpen}
         onClose={() => setIsChangesDialogOpen(false)}
-        title={t('approvalActions.dialogs.requestChangesTitle', { defaultValue: 'Request Changes' })}
+        title={t('approvalActions.dialogs.requestChangesTitle', { defaultValue: 'Request changes' })}
         footer={changesFooter}
       >
         <DialogContent>

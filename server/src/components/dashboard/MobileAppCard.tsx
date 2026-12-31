@@ -151,7 +151,7 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
       <div className="mb-4 flex items-center gap-2">
         <Smartphone className="h-5 w-5 text-slate-700" />
         <h2 className="text-xl font-semibold" style={{ color: 'rgb(var(--color-text-900))' }}>
-          {t('mobileApp.title', { defaultValue: 'Get the mobile app' })}
+          {t('mobileApp.title', { defaultValue: 'Download AlgaPSA mobile app' })}
         </h2>
       </div>
       <p className="mb-6 text-sm" style={{ color: 'rgb(var(--color-text-500))' }}>

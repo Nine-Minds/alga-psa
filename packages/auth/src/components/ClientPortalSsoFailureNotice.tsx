@@ -28,7 +28,7 @@ export default function ClientPortalSsoFailureNotice() {
       ? t('auth.configurationTitle', 'Sign-in failed')
       : reason
         ? t('auth.ssoNoMatchTitle', 'SSO sign-in failed')
-        : t('auth.accessDeniedTitle', 'Access Denied');
+        : t('auth.accessDeniedTitle', 'Access denied');
 
   const message =
     error === 'Configuration'

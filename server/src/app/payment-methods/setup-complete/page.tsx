@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('paymentMethods.setupComplete.title', { defaultValue: 'Card Setup' }) };
+  return { title: t('paymentMethods.setupComplete.title', { defaultValue: 'Card setup' }) };
 }
 
 export default async function PublicCardSetupCompletePage({ searchParams }: { searchParams: Promise<{ tenantContext?: string; session_id?: string }> }) {

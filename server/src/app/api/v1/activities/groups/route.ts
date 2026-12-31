@@ -11,16 +11,16 @@
 
 import type { NextRequest } from 'next/server';
 import { getUserActivityGroupsForApi } from '@alga-psa/user-activities/server/activity-actions';
-import { runWithTenant } from '@/lib/db';
 import { createSuccessResponse, handleApiError } from '@/lib/api/middleware/apiMiddleware';
-import { resolveActivityAuthContext, classifyActivityError } from '../utils';
+import { resolveActivityAuthContext, runWithActivityAuth, classifyActivityError } from '../utils';
 
 export async function GET(req: NextRequest) {
   try {
-    const { tenant, user } = await resolveActivityAuthContext(req);
+    const auth = await resolveActivityAuthContext(req);
+    const { tenant, user } = auth;
     const targetUserId = new URL(req.url).searchParams.get('targetUserId') ?? undefined;
 
-    const groups = await runWithTenant(tenant, () =>
+    const groups = await runWithActivityAuth(auth, () =>
       getUserActivityGroupsForApi(user, tenant, targetUserId),
     );
 
