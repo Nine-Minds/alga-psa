@@ -563,20 +563,18 @@ export async function filterEchoes(
       continue;
     }
     handled.add(change);
-    const mappedOwners = matches.flatMap(match => {
+    // Discover claims from the local operation's destination binding. A
+    // mapping's organisation metadata is checked when verifying the mapping.
+    const mappingClaims = matches.flatMap(match => {
       const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
       const step = (Object.keys(adjustmentStepMappings) as AdjustmentAccountingStep[])
         .find(candidate => adjustmentStepMappings[candidate] === match.alga_entity_type);
       if (!step || !owner || !inDestination(owner)) return [];
-      const mappingOrganisation = match.metadata?.organisationId;
-      // The realm and the bound operation identify a possible claimant for
-      // an unreferenced change. Missing metadata still prevents verification.
-      const incompleteUnreferencedMapping = change.adjustmentReference === undefined && mappingOrganisation == null;
-      if (mappingOrganisation !== organisation && !incompleteUnreferencedMapping) return [];
       const reference = match.metadata?.adjustmentReference ??
         (step === 'cash_note_refund' ? `cash-note-refund:${match.alga_entity_id}` : match.alga_entity_id);
-      return [{ owner, effectId: match.alga_entity_id, claim: { operationId: owner.op_id, step, reference } }];
+      return [{ owner, mapping: match, claim: { operationId: owner.op_id, step, reference } }];
     });
+    const organisationMatchedClaims = mappingClaims.filter(({ mapping }) => mapping.metadata?.organisationId === organisation);
     const hasOrphan = matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()));
     // An in-realm mapping can suppress generic import without proving who
     // owns the record. Quarantine the attested owner even when the mapping
@@ -585,12 +583,12 @@ export async function filterEchoes(
       const reference = change.adjustmentReference;
       const step = referenceStep(reference, Boolean(effect && applications.has(effect)));
       const referenceClaim = { operationId: referenceOwner.op_id, step, reference };
-      if (mappedOwners.length !== matches.length || mappedOwners.some(({ claim }) =>
+      if (organisationMatchedClaims.length !== matches.length || organisationMatchedClaims.some(({ claim }) =>
         claim.operationId !== referenceClaim.operationId || claim.step !== step || claim.reference !== reference)) {
         await review(change, {
           organisation, previouslyVerifiedVersion: matches.length === 1 ? matches[0].metadata?.syncToken : null, conflictingOwners: {
-            mapped: mappedOwners.map(({ owner }) => owner), reference: referenceOwner,
-            mappedClaims: mappedOwners.map(({ claim }) => claim), referenceClaim,
+            mapped: organisationMatchedClaims.map(({ owner }) => owner), reference: referenceOwner,
+            mappedClaims: organisationMatchedClaims.map(({ claim }) => claim), referenceClaim,
           },
           reason: 'inbound_adjustment_identity_conflict',
           standaloneReason: hasOrphan ? 'inbound_adjustment_orphaned_mapping' : undefined,
@@ -601,16 +599,17 @@ export async function filterEchoes(
     const durableClaim = step && savedOwner && {
       operationId: savedOwner.op_id, step: step.step, reference: step.reference,
     };
-    const conflictingMappings = durableClaim ? mappedOwners.filter(({ claim }) =>
+    const claimsForChange = change.adjustmentReference === undefined ? mappingClaims : organisationMatchedClaims;
+    const conflictingMappings = durableClaim ? claimsForChange.filter(({ claim }) =>
       claim.operationId !== durableClaim.operationId || claim.step !== durableClaim.step ||
       claim.reference !== durableClaim.reference) : [];
     if (change.adjustmentReference === undefined && savedOwner && durableClaim && conflictingMappings.length) {
-      for (const { owner, effectId, claim } of conflictingMappings) {
+      for (const { owner, mapping, claim } of conflictingMappings) {
         await review(change, {
           organisation, previouslyVerifiedVersion: step?.remote_record.version,
           conflictingOwners: {
             mapped: [savedOwner], reference: owner, mappedClaims: [durableClaim],
-            referenceClaim: { ...claim, effectId }, source: 'external_mapping',
+            referenceClaim: { ...claim, effectId: mapping.alga_entity_id }, source: 'external_mapping',
           },
           reason: 'inbound_adjustment_identity_conflict',
         });
