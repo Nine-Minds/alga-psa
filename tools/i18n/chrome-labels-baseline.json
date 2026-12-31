@@ -43,7 +43,7 @@
     "cancel": 10,
     "back": 4,
     "createNew": 2,
-    "requiredStar": 9
+    "requiredStar": 1
   },
   "msp/account": {
     "cancel": 1
@@ -83,9 +83,9 @@
     "cancel": 1
   },
   "msp/clients": {
-    "cancel": 7,
+    "cancel": 6,
     "back": 1,
-    "addNew": 3,
+    "addNew": 2,
     "createNew": 1,
     "createA": 2,
     "requiredStar": 12
@@ -111,7 +111,7 @@
     "typedPlus": 1,
     "createNew": 1,
     "createA": 3,
-    "requiredStar": 15
+    "requiredStar": 11
   },
   "msp/core": {
     "cancel": 2,
@@ -211,7 +211,7 @@
     "addNew": 1,
     "createNew": 5,
     "createA": 1,
-    "requiredStar": 16
+    "requiredStar": 14
   },
   "msp/surveys": {
     "createA": 2
