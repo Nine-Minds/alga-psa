@@ -78,6 +78,7 @@ import { IBoard, IClient, IContact, IUser, ITeam } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { RecordsExportNotice } from '@alga-psa/ui/components/recordsExport/RecordsExportStatus';
 import { ColumnDefinition } from '@alga-psa/types';
 import {
   deleteTickets,
@@ -531,6 +532,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
   const {
     selectedTicketIds,
     setSelectedTicketIds,
+    setMatchingSelection,
     setFilters: setTicketsRouteFilters,
     setTotalCount: setTicketsRouteTotalCount,
     setSelectedTicketDetails: setTicketsRouteSelectedTicketDetails,
@@ -1662,19 +1664,24 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
     const scope = selectAllMatchingScope(smartSearch.active, smartSearch.scope ?? smartSearchFilters, exportFilters);
     const fallbackIds = selectAllMatchingFallbackIds(smartSearch.active, smartCandidateIds, selectableTicketIds);
     const generation = smartSearchGenerationRef.current;
+    let matchingIds: string[] | null = null;
     await selectMatchingTickets({
       loadIds: async () => {
         const allIds = await getAllMatchingTicketIds(scope);
         if (isActionMessageError(allIds) || isActionPermissionError(allIds)) {
           throw new Error(getErrorMessage(allIds));
         }
+        matchingIds = allIds;
         return allIds;
       },
       // Both successful enumeration and fallback must belong to this run.
       isCurrent: () => generation === smartSearchGenerationRef.current,
       fallbackIds,
       onSelect: (ids) => {
-        setSelectedTicketIds(new Set(ids));
+        const selected = new Set(ids);
+        setSelectedTicketIds(selected);
+        // Not for the fallback: that is only the page.
+        setMatchingSelection(ids === matchingIds ? { ids: selected, filters: scope } : null);
         setAllMatchingMode(true);
       },
       onError: (error) => {
@@ -2653,6 +2660,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
         </ListToolbarSurface>
 
         <div className={`${densityClasses.filterPadding} pt-0`}>
+        <RecordsExportNotice source="tickets" idPrefix="tickets" className="mb-block" />
         {/* The smart search panel owns its run: an ordinary-list refresh (a chip
             change, pagination, or a background fetch) must not unmount it, or it
             would restart its stream over whatever scope it remounts with. Only

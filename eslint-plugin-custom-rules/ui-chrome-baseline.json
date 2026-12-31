@@ -4069,8 +4069,8 @@
   },
   "packages/tickets/src/components/TicketExportDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-dialog-heading": 2,
-    "ui-overlay-spacing": 3,
+    "ui-dialog-heading": 1,
+    "ui-overlay-spacing": 1,
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/TicketImportDialog.tsx": {

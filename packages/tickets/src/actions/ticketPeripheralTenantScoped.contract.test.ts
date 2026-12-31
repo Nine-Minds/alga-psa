@@ -14,7 +14,7 @@ const boardLifecycle = source('../services/boardLifecycle.ts');
 // Seeding a board's ticket statuses from the standard set sits below every package that creates a
 // board (F111), so the one create can be called from the Temporal worker and from onboarding too.
 const boardTicketDefaults = source('../../../../shared/lib/boardTicketDefaults.ts');
-const exportActions = source('ticketExportActions.ts');
+const exportActions = source('../lib/recordsExport/ticketListExport.ts');
 const formActions = source('ticketFormActions.ts');
 const importActions = source('ticketImportActions.ts');
 const boardStatsStart = boardActions.indexOf('export const getBoardListStats');
@@ -55,7 +55,7 @@ describe('ticket peripheral action tenant-scoped query contract', () => {
     // The lifecycle service scopes its own board reads and writes the same way.
     expect(boardLifecycle).toContain("tenantScopedTable<IBoard>('boards')");
     expect(boardLifecycle).toContain("tenantScopedTable('status_sla_pause_config')");
-    expect(exportActions).toContain('const tenantScopedDb = tenantDb(db, tenant)');
+    expect(exportActions).toContain('const db = tenantDb(trx, tenant)');
     expect(formActions).toContain("tenantDb(trx, tenant).table<IBoard>('boards')");
     expect(importActions).toContain("tenantScopedTable('boards')");
     expect(importActions).toContain("tenantScopedTable('contacts')");

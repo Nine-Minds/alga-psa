@@ -25,6 +25,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/zoomPhone.integration.test.ts',
   'server/src/test/integration/recordsExport/recordsExportDownload.integration.test.ts',
   'server/src/test/integration/recordsExport/recordsExportEngine.integration.test.ts',
+  'server/src/test/integration/recordsExport/ticketsRecordsExport.integration.test.ts',
   'server/src/test/integration/recordsImport/clientsRecordsImport.integration.test.ts',
   'server/src/test/integration/recordsImport/contactsRecordsImport.integration.test.ts',
   'server/src/test/integration/recordsImport/openingStockRecordsImport.integration.test.ts',

@@ -6,7 +6,7 @@ import { isRecordsExportActive, type RecordsExportStatus as Status } from '@alga
 import { useFormatters, useTranslation } from '../../lib/i18n/client';
 import { Alert, AlertDescription } from '../Alert';
 import { Button } from '../Button';
-import type { RecordsExportRun } from './useRecordsExport';
+import { useRecordsExport, type RecordsExportRun } from './useRecordsExport';
 
 const FAILURES: Record<NonNullable<Status['failureCode']>, string> = {
   limit: 'It holds more than {{value}} rows. Narrow the filters and export again.',
@@ -91,4 +91,11 @@ export function RecordsExportStatus({ idPrefix, run, className }: {
       </AlertDescription>
     </Alert>
   );
+}
+
+/** The notice for a list whose export is started somewhere else, such as in a dialog on its own route. */
+export function RecordsExportNotice({ source, idPrefix, className }: {
+  source: string; idPrefix: string; className?: string;
+}): React.JSX.Element | null {
+  return <RecordsExportStatus idPrefix={idPrefix} run={useRecordsExport(source)} className={className} />;
 }

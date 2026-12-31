@@ -10,7 +10,7 @@ interface TicketExportDialogRouteClientProps {
 
 export default function TicketExportDialogRouteClient({ closeMode }: TicketExportDialogRouteClientProps) {
   const router = useRouter();
-  const { filters, totalCount, selectedTicketIdsArray } = useTicketsRouteState();
+  const { filters, totalCount, selectedTicketIdsArray, selectedMatchingFilters } = useTicketsRouteState();
   const close = () => {
     if (closeMode === 'back') {
       router.back();
@@ -26,6 +26,7 @@ export default function TicketExportDialogRouteClient({ closeMode }: TicketExpor
       filters={filters}
       totalCount={totalCount}
       selectedTicketIds={selectedTicketIdsArray}
+      matchingFilters={selectedMatchingFilters}
     />
   );
 }

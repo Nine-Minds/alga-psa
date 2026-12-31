@@ -9,6 +9,7 @@ import { handleTenantExportJob, type TenantExportHost } from '@alga-psa/jobs/han
 import { createRecordsExport, type CreateRecordsExportInput } from '@alga-psa/jobs/lib/migrations/recordsExport/service';
 import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { registerJobRunnerAccessor } from '@alga-psa/jobs/runner';
+import type { RecordsExportContext, RecordsExportDefinition } from '@alga-psa/shared/lib/recordsExport/definition';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 
 /** Exports waiting for a worker. A suite delivers them itself, as a job runner would. */
@@ -64,4 +65,30 @@ export async function runExport(db: Knex, basePath: string, input: RecordsExport
     exportJobId, record, text, headers,
     rows: lines.map((line) => Object.fromEntries(headers.map((header, index) => [header, line[index]]))) as Array<Record<string, string>>,
   };
+}
+
+/**
+ * What one definition reads for a person, without a job or a file: for suites about who sees what. `extra` carries
+ * what an API or a session export needs.
+ */
+export async function openExport(
+  db: Knex, definition: RecordsExportDefinition, user: { user_id: string; tenant: string }, raw: Record<string, unknown>,
+  extra: Partial<Pick<RecordsExportContext, 'format' | 'apiKeyId' | 'sessionId'>> = {},
+) {
+  const { tenant } = user;
+  const person = { user_type: 'internal', roles: [], ...user } as any;
+  return runWithTenant(tenant, async () => {
+    const parsed = definition.parseParams(raw);
+    const params = await definition.prepare?.(db, tenant, person, parsed) ?? parsed;
+    return db.transaction(async (trx) => {
+      const { columns, rows, envelope } = await definition.open({ trx, knex: db, tenant, user: person, params, format: 'csv', ...extra });
+      const records: Array<Record<string, any>> = [];
+      for await (const batch of rows) records.push(...batch);
+      return {
+        headers: columns.map(({ header }) => header),
+        rows: records.map((row) => Object.fromEntries(columns.map(({ key, header }) => [header, row[key] ?? '']))) as Array<Record<string, any>>,
+        records, envelope,
+      };
+    }, { isolationLevel: 'repeatable read', readOnly: true });
+  });
 }

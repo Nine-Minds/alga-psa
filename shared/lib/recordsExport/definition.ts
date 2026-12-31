@@ -58,8 +58,11 @@ export interface RecordsExportDefinition {
   parseParams(raw: unknown): Record<string, unknown>;
   /** Without extension. */
   fileName(params: Record<string, unknown>): string;
-  /** Checks beyond `resource`, when the export is started; `open` has to make them again. */
-  assertMayStart?(knex: Knex, tenant: string, user: IUserWithRoles, params: Record<string, unknown>): Promise<void>;
+  /**
+   * Runs once, when the export is started: checks beyond `resource` (which `open` has to make again), and settles in
+   * the params what only the process with the caller's session can answer.
+   */
+  prepare?(knex: Knex, tenant: string, user: IUserWithRoles, params: Record<string, unknown>): Promise<Record<string, unknown>>;
   open(context: RecordsExportContext): Promise<RecordsExportContent>;
 }
 

@@ -8,6 +8,7 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { setContactGroups } from '../../../test-utils/contactGroups';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { openExport } from '../../../test-utils/recordsExportHarness';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { useNativeCoManagedVerdict } from '../../../../shared/workflow/runtime/actions/__tests__/helpers/nativeCoManagedVerdict';
 
@@ -49,7 +50,7 @@ import { canReadTicket } from '@alga-psa/authorization/portal/ticketAccess.serve
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { addTicket, getTicketById, updateTicket } from '@alga-psa/tickets/actions/ticketActions';
 import { fetchBundleChildrenForMaster, getConsolidatedTicketData, getTicketChangeCounts, updateTicketWithCache } from '@alga-psa/tickets/actions/optimizedTicketActions';
-import { exportTicketsToCSV } from '@alga-psa/tickets/actions/ticketExportActions';
+import { ticketListExport } from '@alga-psa/tickets/lib/recordsExport/ticketListExport';
 import { listTicketContactGroupOptions } from '@alga-psa/tickets/actions/clientLookupActions';
 import { getTicketContactGroupRecipients } from '@alga-psa/shared/lib/tickets/ticketContactGroupRecipients';
 import { TicketService } from '../../lib/api/services/TicketService';
@@ -213,8 +214,9 @@ describe('ticket contact group (migrated database)', () => {
       expect(new Map(children.tickets.map((row: any) => [row.ticket_id, row.contact_group_name])))
         .toEqual(new Map([[shared, 'Approvers'], [plain, null]]));
 
-      const exported = await exportTicketsToCSV({ boardFilterState: 'all', bundleView: 'individual' } as any, ['title', 'contact_group'], [shared, plain]) as any;
-      expect(exported.csv.split('\n').sort()).toEqual(['Shared ticket,', 'Shared ticket,Approvers', 'Title,Contact Group']);
+      const exported = await openExport(db, ticketListExport, ref.user, { mode: 'selected', ticketIds: [shared, plain], fields: ['title', 'contact_group'] });
+      expect(exported.headers).toEqual(['Title', 'Contact Group']);
+      expect(exported.rows.map((row) => row['Contact Group']).sort()).toEqual(['', 'Approvers']);
 
       expect(await getTicketById(shared)).toMatchObject({ contact_group_id: fx.approvers, contact_group_name: 'Approvers' });
     });

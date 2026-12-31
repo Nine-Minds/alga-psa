@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// T002 (ticket list): applyTicketListIndexedSearchFilter is not exported from a 'use server'
-// module, so assert on its source: both queries bind exact and prefix identifiers separately
+// T002 (ticket list): assert on the source of applyTicketListIndexedSearchFilter: both queries bind exact and prefix identifiers separately
 // and no LIKE uses the exact identifier.
-const source = readFileSync(path.resolve(__dirname, 'optimizedTicketActions.ts'), 'utf8');
+const source = readFileSync(path.resolve(__dirname, '../lib/ticketListRead.ts'), 'utf8');
 
 describe('ticket list search identifier (T002)', () => {
   it('uses field-restricted index relations for ordinary and bundled matches before count or pagination', () => {

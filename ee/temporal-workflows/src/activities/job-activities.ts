@@ -52,7 +52,7 @@ import {
   WorkspaceExportCancelledError,
   handleTenantExportJob,
 } from '@alga-psa/jobs/handlers/tenantExportHandler';
-import { registerConversationFileExport } from './co-managed-export-files.js';
+import { registerConversationFileExport, registerExportReadRules } from './co-managed-export-files.js';
 import { registerForwardedInvoicePdfExport } from './tenant-export-invoice-pdfs.js';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
@@ -505,6 +505,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     timer.unref();
     try {
       await registerConversationFileExport();
+      await registerExportReadRules();
       registerForwardedInvoicePdfExport();
       await handleTenantExportJob({ id: jobId, data } as never, {
         signal: controller.signal,

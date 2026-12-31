@@ -78,19 +78,19 @@ export async function createRecordsExport(
   if (!await mayRead(knex, tenant, user, definition) || definition!.origin !== input.origin) {
     throw new RecordsExportRequestError('permission', 'Permission denied: Cannot export these records');
   }
-  const { source, parseParams, needsSession, formats } = definition!;
+  const { source, needsSession, formats } = definition!;
   const format = input.format ?? 'csv';
   let request: RecordsExportRequest;
   try {
     if (!formats.includes(format)) throw new RecordsExportRefusedError('INVALID', `Format ${format} is not offered for this export.`);
+    const params = definition!.parseParams(input.params);
     request = {
-      params: parseParams(input.params),
+      params: await definition!.prepare?.(knex, tenant, user, params) ?? params,
       format,
       origin: input.origin,
       ...(input.apiKeyId ? { apiKeyId: input.apiKeyId } : {}),
       ...(needsSession && input.sessionId ? { sessionId: input.sessionId } : {}),
     };
-    await definition!.assertMayStart?.(knex, tenant, user, request.params);
   } catch (error) {
     const refusal = recordsExportRefusal(error);
     if (!refusal) throw error;

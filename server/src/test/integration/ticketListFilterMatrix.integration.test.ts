@@ -55,6 +55,11 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   hasPermission: (...args: any[]) => authMocks.hasPermission(...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: (...args: any[]) => authMocks.hasPermission(...args) }));
+// The list read itself asks here: the background export runs it without the auth package.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: (...args: any[]) => authMocks.hasPermission(...args),
+}));
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({
   getClientLogoUrl: vi.fn().mockResolvedValue(null),
   getUserAvatarUrl: vi.fn().mockResolvedValue(null),

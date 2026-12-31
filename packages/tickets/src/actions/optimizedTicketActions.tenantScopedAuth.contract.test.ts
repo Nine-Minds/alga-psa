@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+// The list and authorization reads the actions share with the ticket list export.
+const listReadSource = fs.readFileSync(path.resolve(__dirname, '../lib/ticketListRead.ts'), 'utf8');
+
 describe('optimized ticket action tenant-scoped authorization SQL contract', () => {
   it('uses tenant-scoped query wrappers for ticket read authorization SQL', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
+    const source = listReadSource;
 
     expect(source).toContain('tenantDb');
     expect(source).toContain('function tenantScopedTable(');
@@ -22,7 +25,8 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
   });
 
   it('resolves the authorization subject through the shared resolver and the shared response-state engine', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
+    const actionsSource = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
+    const source = `${actionsSource}\n${listReadSource}`;
 
     // No local subject builder: the one resolver (structurally tenant scoped via tenantDb) owns the lookups.
     expect(source).not.toContain('async function resolveAuthorizationSubjectForUser');
@@ -164,8 +168,8 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
 
   it('uses structural tenant scoping for ticket list and form option roots', () => {
     const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
-    const listBaseStart = source.indexOf('async function buildTicketListBaseQuery');
-    const listBaseEnd = source.indexOf('function buildTicketListSearchPrefixTsquery', listBaseStart);
+    const listBaseStart = listReadSource.indexOf('async function buildTicketListBaseQuery');
+    const listBaseEnd = listReadSource.indexOf('function buildTicketListSearchPrefixTsquery', listBaseStart);
     // The tag/avatar enrichment shared with loadTicketListItemsByIds sits just above the list action.
     const listActionStart = source.indexOf('async function enrichTicketListItems');
     const listActionEnd = source.indexOf('export const getAllMatchingTicketIds', listActionStart);
@@ -183,7 +187,7 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(optionsStart).toBeGreaterThanOrEqual(0);
     expect(optionsEnd).toBeGreaterThan(optionsStart);
 
-    const listBaseSection = source.slice(listBaseStart, listBaseEnd);
+    const listBaseSection = listReadSource.slice(listBaseStart, listBaseEnd);
     const listActionSection = source.slice(listActionStart, listActionEnd);
     const boardIdsSection = source.slice(boardIdsStart, boardIdsEnd);
     const optionsSection = source.slice(optionsStart, optionsEnd);
@@ -256,7 +260,7 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
   });
 
   it('uses tenant facade-derived tables for ticket list indexed search roots', () => {
-    const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
+    const source = listReadSource;
     const start = source.indexOf('function applyTicketListIndexedSearchFilter');
     const end = source.indexOf('function applyTicketListSort', start);
 

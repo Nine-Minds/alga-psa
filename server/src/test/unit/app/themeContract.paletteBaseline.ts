@@ -566,7 +566,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/tickets/src/components/CategoryPicker.tsx', 6],
   ['packages/tickets/src/components/QuickAddTicket.tsx', 89],
   ['packages/tickets/src/components/ResponseStateSelect.tsx', 4],
-  ['packages/tickets/src/components/TicketExportDialog.tsx', 6],
+  ['packages/tickets/src/components/TicketExportDialog.tsx', 2],
   ['packages/tickets/src/components/TicketImportDialog.tsx', 48],
   ['packages/tickets/src/components/TicketListSkeleton.tsx', 5],
   ['packages/tickets/src/components/TicketingDashboard.tsx', 26],

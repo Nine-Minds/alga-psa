@@ -26,15 +26,11 @@ describe('ticket export dialog i18n wiring contract', () => {
     expect(source).toContain("labelKey: 'settings.display.columns.tags'");
   });
 
-  it('T061: routes export progress/completion and failure handling through translations', () => {
+  it('T061: starts the shared background export and shows its state', () => {
     const source = read('./TicketExportDialog.tsx');
 
-    expect(source).toContain("t('export.failed', 'Failed to export tickets')");
-    expect(source).toContain("handleError(err, t('export.failed', 'Failed to export tickets'))");
-    expect(source).toContain("t('export.exporting', 'Exporting tickets...')");
-    expect(source).toContain("t('export.completeTitle', 'Export complete')");
-    expect(source).toContain("t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.'");
-    expect(source).toContain("t('export.done', 'Done')");
+    expect(source).toContain("useRecordsExport('tickets')");
+    expect(source).toContain('<RecordsExportStatus');
     expect(source).toContain("t('actions.cancel', 'Cancel')");
   });
 });

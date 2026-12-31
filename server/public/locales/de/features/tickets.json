@@ -1473,8 +1473,6 @@
     "selectedTicketsSummary_other": "Exportiere {{count}} ausgewählte Tickets",
     "appliedFiltersSummary_one": "(von {{count}} Ticket, das den angewendeten Filtern entspricht)",
     "appliedFiltersSummary_other": "(von {{count}} Tickets, die den angewendeten Filtern entsprechen)",
-    "exporting": "Tickets werden exportiert...",
-    "completeTitle": "Export abgeschlossen",
     "completeDescription_one": "Erfolgreich {{count}} Ticket als CSV exportiert.",
     "completeDescription_other": "Erfolgreich {{count}} Tickets als CSV exportiert.",
     "exportFailed": "Tickets konnten nicht exportiert werden",
@@ -1488,10 +1486,6 @@
     "selectedCount": "{{selected}} von {{total}} Feldern ausgewählt",
     "confirm_one": "{{count}} Ticket exportieren",
     "confirm_other": "{{count}} Tickets exportieren",
-    "completeMessage_one": "Erfolgreich {{count}} Ticket als CSV exportiert.",
-    "completeMessage_other": "Erfolgreich {{count}} Tickets als CSV exportiert.",
-    "done": "Fertig",
-    "failed": "Tickets konnten nicht exportiert werden",
     "fields": {
       "isClosed": "Geschlossen",
       "board": "Board",
@@ -1508,7 +1502,6 @@
       "tags": "Tags"
     },
     "appliedFiltersSummary": "(von {{count}} Ticket, das den angewendeten Filtern entspricht)",
-    "completeMessage": "{{count}} Ticket erfolgreich als CSV exportiert.",
     "confirm": "{{count}} Ticket exportieren",
     "selectedTicketsSummary": "{{count}} ausgewähltes Ticket wird exportiert"
   },

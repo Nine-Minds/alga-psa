@@ -1473,8 +1473,6 @@
     "selectedTicketsSummary_other": "Exporterar {{count}} markerade ärenden",
     "appliedFiltersSummary_one": "(av {{count}} ärende som matchar tillämpade filter)",
     "appliedFiltersSummary_other": "(av {{count}} ärenden som matchar tillämpade filter)",
-    "exporting": "Exporterar ärenden…",
-    "completeTitle": "Exporten är klar",
     "completeDescription_one": "{{count}} ärende har exporterats till CSV.",
     "completeDescription_other": "{{count}} ärenden har exporterats till CSV.",
     "exportFailed": "Det gick inte att exportera ärenden",
@@ -1488,10 +1486,6 @@
     "selectedCount": "{{selected}} av {{total}} fält markerade",
     "confirm_one": "Exportera {{count}} ärende",
     "confirm_other": "Exportera {{count}} ärenden",
-    "completeMessage_one": "{{count}} ärende har exporterats till CSV.",
-    "completeMessage_other": "{{count}} ärenden har exporterats till CSV.",
-    "done": "Klart",
-    "failed": "Det gick inte att exportera ärenden",
     "fields": {
       "isClosed": "Är stängt",
       "board": "Tavla",
@@ -1508,7 +1502,6 @@
       "tags": "Taggar"
     },
     "appliedFiltersSummary": "(av {{count}} ärende som matchar tillämpade filter)",
-    "completeMessage": "{{count}} ärende har exporterats till CSV.",
     "confirm": "Exportera {{count}} ärende",
     "selectedTicketsSummary": "Exporterar {{count}} markerat ärende"
   },

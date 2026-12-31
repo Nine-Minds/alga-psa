@@ -89,6 +89,7 @@ describe('tickets modal route infrastructure', () => {
     expect(routeClient).toContain('useTicketsRouteState');
     expect(routeClient).toContain('filters={filters}');
     expect(routeClient).toContain('selectedTicketIds={selectedTicketIdsArray}');
+    expect(routeClient).toContain('matchingFilters={selectedMatchingFilters}');
     expect(dashboard).toContain("navigateAwayTo('/msp/tickets/export')");
     expect(dashboard).not.toContain("import TicketExportDialog from './TicketExportDialog'");
     expect(dashboard).not.toContain('<TicketExportDialog');
@@ -253,7 +254,7 @@ describe('tickets modal route infrastructure', () => {
 
     expect(dashboard).toContain('await selectMatchingTickets({');
     expect(dashboard).toContain('const allIds = await getAllMatchingTicketIds(scope)');
-    expect(dashboard).toContain('setSelectedTicketIds(new Set(ids))');
+    expect(dashboard).toContain('setMatchingSelection(ids === matchingIds ? { ids: selected, filters: scope } : null)');
     expect(dashboard).toContain('setAllMatchingMode(true)');
   });
 
@@ -286,10 +287,10 @@ describe('tickets modal route infrastructure', () => {
     }
   });
 
-  it('keeps routed export and bulk mutations on existing tenant-scoped server actions, and imports in the background', () => {
+  it('keeps routed bulk mutations on existing tenant-scoped server actions, and imports and exports in the background', () => {
     const bulkActions = read('packages/tickets/src/actions/ticketActions.ts');
     const importDialog = read('packages/tickets/src/components/TicketImportDialog.tsx');
-    const exportActions = read('packages/tickets/src/actions/ticketExportActions.ts');
+    const exportDialog = read('packages/tickets/src/components/TicketExportDialog.tsx');
 
     for (const actionName of [
       'bulkAssignTickets',
@@ -308,9 +309,7 @@ describe('tickets modal route infrastructure', () => {
     // The import is no server action of its own: the dialog hands its file to the shared background import.
     expect(importDialog).toContain("useRecordsImport('tickets'");
 
-    expect(exportActions).toContain('export const exportTicketsToCSV = withAuth(async (');
-    expect(exportActions).toContain('{ tenant }');
-    expect(exportActions).toContain('getTicketsForList(filters');
-    expect(exportActions).toContain('resolveNameLookups(tickets, tenant)');
+    // Nor is the export: the filters or the ticked ids go to the shared background export.
+    expect(exportDialog).toContain("useRecordsExport('tickets')");
   });
 });

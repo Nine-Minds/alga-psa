@@ -26,6 +26,9 @@ export interface RecordsExportRun {
   dismiss(): void;
 }
 
+/** An export may be started from a dialog on its own route while the list under it is already on screen. */
+const startListeners = new Set<(started: RecordsExportStatus) => void>();
+
 const isFailure = (value: unknown) => isActionMessageError(value) || isActionPermissionError(value);
 
 /** Drives one list's export: start, progress, download, and finding it again when the user comes back. */
@@ -52,6 +55,14 @@ export function useRecordsExport(source: string): RecordsExportRun {
     });
     return () => { stale = true; };
   }, [client, source]);
+
+  useEffect(() => {
+    const onStart = (started: RecordsExportStatus) => {
+      if (started.source === source) setStatus(started);
+    };
+    startListeners.add(onStart);
+    return () => { startListeners.delete(onStart); };
+  }, [source]);
 
   const exportJobId = status && isRecordsExportActive(status.state) ? status.exportJobId : null;
   useEffect(() => {
@@ -100,11 +111,12 @@ export function useRecordsExport(source: string): RecordsExportRun {
         setError(getErrorMessage(started));
         return false;
       }
-      setStatus({
+      const queued: RecordsExportStatus = {
         exportJobId: (started as { exportJobId: string }).exportJobId,
         source, state: 'queued', rows: 0, fileName: null, size: null, cancelRequested: false, dismissed: false,
         failureCode: null, failureValue: null, createdAt: new Date().toISOString(), expiresAt: null,
-      });
+      };
+      startListeners.forEach((listener) => listener(queued));
       toast.success(translate.current('recordsExport.started', { defaultValue: 'Export started' }));
       return true;
     } catch {

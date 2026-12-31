@@ -100,7 +100,8 @@ import { getTicketWorkloadReport, getEmailChannelHealthReport } from '../../../.
 import { getDeferredRevenueReport } from '../../../../../packages/reporting/src/actions/report-actions/getDeferredRevenueReport';
 import { getRecentClientInvoices } from '../../../../../packages/reporting/src/actions/report-actions/getRecentClientInvoices';
 import { exportClientsToCSV } from '../../../../../packages/clients/src/actions/clientActions';
-import { exportTicketsToCSV } from '../../../../../packages/tickets/src/actions/ticketExportActions';
+import { ticketListExport } from '@alga-psa/tickets/lib/recordsExport/ticketListExport';
+import { openExport } from '../../../../test-utils/recordsExportHarness';
 import { ContactService } from '../../../lib/api/services/ContactService';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
 
@@ -608,15 +609,13 @@ describe('T017: reports and exports honor client scope (real kernel, real DB)', 
 
     it('ticket export: no C tickets for the restricted user, all of them for the unrestricted one', async () => {
       const filters: ITicketListFilters = { boardFilterState: 'all', statusId: TICKET_STATUS_FILTER_ALL, showOpenOnly: false, bundleView: 'individual' } as any;
-      asUser(ids.restricted);
-      const restricted: any = await exportTicketsToCSV(filters);
-      expect(restricted.csv).toContain(`T-${mark}-A`);
-      expect(restricted.csv).toContain(`T-${mark}-B`);
-      expect(restricted.csv).not.toContain(`T-${mark}-C`);
-
-      asUser(ids.unrestricted);
-      const all: any = await exportTicketsToCSV(filters);
-      expect(all.csv).toContain(`T-${mark}-C`);
+      const numbers = async (userId: string, params: Record<string, unknown>) =>
+        (await openExport(db, ticketListExport, subject(userId), params)).rows.map((row) => row['Ticket Number']).sort();
+      const all = ['A', 'B', 'C'].map((label) => `T-${mark}-${label}`);
+      for (const params of [{ mode: 'matching', filters }, { mode: 'selected', ticketIds: Object.values(tickets) }]) {
+        expect(await numbers(ids.restricted, params)).toEqual(all.slice(0, 2));
+        expect(await numbers(ids.unrestricted, params)).toEqual(expect.arrayContaining(all));
+      }
     }, HOOK_TIMEOUT);
   });
 });

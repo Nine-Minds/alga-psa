@@ -41,7 +41,7 @@ const LABEL_LOOKUP = 'reads one named row to label it; the choice itself was mad
 const READ_ALLOW_LIST = new Map([
   ['packages/reference-data/src/models/priority.ts', 'priority CRUD with the public input whitelist'],
   ['packages/tickets/src/models/priority.ts', 'tenant-explicit priority model; feeds are narrowed by the board client helper'],
-  ['packages/tickets/src/actions/ticketExportActions.ts', LABEL_LOOKUP],
+  ['packages/tickets/src/lib/recordsExport/ticketListExport.ts', LABEL_LOOKUP],
   ['shared/lib/ticketActivity/curatedTicketDiff.ts', LABEL_LOOKUP],
   ['packages/search/src/indexers/category.ts', 'global search indexes one document per standard category (R9)'],
   ['ee/temporal-workflows/src/db/co-managed-provisioning-operations.ts', 'seeds custom priorities before invoking the shared board create'],
@@ -90,6 +90,7 @@ const READ_ALLOW_LIST = new Map([
   ['packages/migration-sources/src/halopsa/index.ts', 'HaloPSA API response key (`/Priority`), not the priorities table; the puller has no database access'],
   ['packages/emulators/salesbuildr/src/register.ts', 'Salesbuildr emulator state view of its own product categories, not the categories table'],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
+  ['packages/tickets/src/lib/ticketListRead.ts', `${DISPLAY_JOIN} (the ticket list and its export)`],
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],
   ['packages/documents/src/actions/kbArticleActions.ts', 'knowledge-base options are grouped; both article lists match through the shared R9 predicate'],

@@ -13,6 +13,11 @@ export interface TicketsRouteSelectedTicketDetail {
   board_id?: string | null;
 }
 
+export interface TicketsRouteMatchingSelection {
+  ids: Set<string>;
+  filters: ITicketListFilters;
+}
+
 interface TicketsRouteState {
   filters: ITicketListFilters;
   setFilters: React.Dispatch<React.SetStateAction<ITicketListFilters>>;
@@ -22,6 +27,10 @@ interface TicketsRouteState {
   selectedTicketIdsArray: string[];
   setSelectedTicketIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   clearSelectedTicketIds: () => void;
+  // The filters behind "select all matching", as long as the selection is exactly what they
+  // returned. An export of such a selection sends these instead of every ticket id.
+  selectedMatchingFilters: ITicketListFilters | null;
+  setMatchingSelection: React.Dispatch<React.SetStateAction<TicketsRouteMatchingSelection | null>>;
   // False until selection has been rehydrated from sessionStorage on mount. Consumers
   // that redirect on empty selection (the bulk-action modal routes) must wait for this
   // so a reload doesn't bounce away before the persisted selection is restored.
@@ -94,6 +103,7 @@ export function TicketsRouteProvider({ children }: { children: React.ReactNode }
   const [filters, setFilters] = useState<ITicketListFilters>(EMPTY_FILTERS);
   const [totalCount, setTotalCount] = useState(0);
   const [selectedTicketIds, setSelectedTicketIds] = useState<Set<string>>(() => new Set());
+  const [matchingSelection, setMatchingSelection] = useState<TicketsRouteMatchingSelection | null>(null);
   const [selectedTicketDetails, setSelectedTicketDetails] = useState<TicketsRouteSelectedTicketDetail[]>([]);
   const [selectedTicketsSharedBoardId, setSelectedTicketsSharedBoardId] = useState<string | null>(null);
   const [isResolvingSelectedBoards, setIsResolvingSelectedBoards] = useState(false);
@@ -137,6 +147,8 @@ export function TicketsRouteProvider({ children }: { children: React.ReactNode }
       setSelectedTicketDetails([]);
       setSelectedTicketsSharedBoardId(null);
     },
+    selectedMatchingFilters: matchingSelection?.ids === selectedTicketIds ? matchingSelection.filters : null,
+    setMatchingSelection,
     selectionHydrated,
     selectedTicketDetails,
     setSelectedTicketDetails,
@@ -146,7 +158,7 @@ export function TicketsRouteProvider({ children }: { children: React.ReactNode }
     setIsResolvingSelectedBoards,
     priorityOptions,
     setPriorityOptions,
-  }), [filters, isResolvingSelectedBoards, priorityOptions, selectedTicketDetails, selectedTicketIds, selectedTicketsSharedBoardId, selectionHydrated, totalCount]);
+  }), [filters, isResolvingSelectedBoards, matchingSelection, priorityOptions, selectedTicketDetails, selectedTicketIds, selectedTicketsSharedBoardId, selectionHydrated, totalCount]);
 
   return (
     <TicketsRouteContext.Provider value={value}>
@@ -160,6 +172,7 @@ export function useTicketsRouteState(): TicketsRouteState {
   const [fallbackFilters, setFallbackFilters] = useState<ITicketListFilters>(EMPTY_FILTERS);
   const [fallbackTotalCount, setFallbackTotalCount] = useState(0);
   const [fallbackSelectedTicketIds, setFallbackSelectedTicketIds] = useState<Set<string>>(() => new Set());
+  const [fallbackMatchingSelection, setFallbackMatchingSelection] = useState<TicketsRouteMatchingSelection | null>(null);
   const [fallbackSelectedTicketDetails, setFallbackSelectedTicketDetails] = useState<TicketsRouteSelectedTicketDetail[]>([]);
   const [fallbackSelectedTicketsSharedBoardId, setFallbackSelectedTicketsSharedBoardId] = useState<string | null>(null);
   const [fallbackIsResolvingSelectedBoards, setFallbackIsResolvingSelectedBoards] = useState(false);
@@ -174,6 +187,8 @@ export function useTicketsRouteState(): TicketsRouteState {
     selectedTicketIdsArray: Array.from(fallbackSelectedTicketIds),
     setSelectedTicketIds: setFallbackSelectedTicketIds,
     clearSelectedTicketIds: () => setFallbackSelectedTicketIds(new Set()),
+    selectedMatchingFilters: fallbackMatchingSelection?.ids === fallbackSelectedTicketIds ? fallbackMatchingSelection.filters : null,
+    setMatchingSelection: setFallbackMatchingSelection,
     selectionHydrated: true,
     selectedTicketDetails: fallbackSelectedTicketDetails,
     setSelectedTicketDetails: setFallbackSelectedTicketDetails,

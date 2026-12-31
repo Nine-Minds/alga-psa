@@ -1392,7 +1392,7 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
       const discovery = createCommentRecoveryScheduleDiscovery(initializeJobRunner);
       await discovery.tick(); await discovery.tick(); await discovery.tick();
       for (const name of JobHandlerRegistry.getAll().keys()) {
-        expect(registrations.mock.calls.filter(([queue]) => queue === name), name).toHaveLength(1);
+        expect(registrations.mock.calls.filter(([queue]) => queue === name), name).toHaveLength(JobHandlerRegistry.get(name)?.config.concurrency ?? 1);
       }
       const publish = vi.spyOn(publishers, 'publishStoredWorkflowEvent')
         .mockRejectedValueOnce(new Error('Recoverable publication transport outage'))
