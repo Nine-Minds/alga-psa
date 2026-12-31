@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { BaseEmailParams, type EmailSendResult } from './BaseEmailService';
 import { reviveQueuedAttachmentParams } from './queuedAttachments';
-import { StaticTemplateProcessor } from './templateProcessors';
 
 /**
  * Delayed email entry stored in Redis
@@ -328,11 +327,14 @@ export class DelayedEmailQueue {
     const delay = this.calculateDelayInternal(retryCount);
     const readyAt = now + delay;
 
-    // Persist rendered content, since JSON cannot round-trip a processor's methods.
-    const { templateProcessor, ...message } = params;
-    const queuedParams = templateProcessor instanceof StaticTemplateProcessor
-      ? { ...message, ...await templateProcessor.process({ templateData: params.templateData, tenantId, locale: params.locale }) }
-      : params;
+    // Render by the processor interface. The action and worker can load
+    // different copies of the same class, and Redis stores content as JSON.
+    const { templateProcessor, templateData, ...message } = params;
+    const content = templateProcessor
+      ? await templateProcessor.process({ templateData, tenantId, locale: params.locale })
+      : message;
+    const { subject, html, text } = content;
+    const queuedParams = { ...message, subject, html, text };
     const entry: DelayedEmailEntry = {
       id,
       params: queuedParams,

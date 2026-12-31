@@ -46,9 +46,6 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 
 vi.mock('@alga-psa/email', async (original) => ({
   ...await original<typeof import('@alga-psa/email')>(),
-  StaticTemplateProcessor: class {
-    constructor(public subject: string, public html: string, public text: string) {}
-  },
   TenantEmailService: {
     getInstance: vi.fn(() => ({
       sendEmail: async (params: BaseEmailParams, begin?: () => Promise<boolean>, observe?: PdfProviderResult) => {
@@ -906,7 +903,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       testRuntime.userId = userId;
       await seedLocalSmtpSender(tenant);
       const { connectionId } = await connectTenant(tenant);
-      const { invoiceId } = await seedDraftInvoice(tenant, {
+      const { invoiceId, invoiceNumber } = await seedDraftInvoice(tenant, {
         billingEmail: 'recovery@example.test', totalAmount: 4500,
       });
       const delegation = await finalizeAndPublish(tenant, connectionId, invoiceId);
@@ -951,6 +948,14 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
         await db.raw('ALTER TABLE algapay_delivery_records DROP CONSTRAINT IF EXISTS fixture_ack_outage');
       }
       const params = testRuntime.sentEmails[0];
+      if (mode === 'delayed') {
+        expect(params).not.toHaveProperty('templateProcessor');
+        expect(params).toMatchObject({
+          subject: expect.stringContaining(invoiceNumber),
+          html: expect.stringContaining(invoiceNumber),
+          text: expect.stringContaining(invoiceNumber),
+        });
+      }
       await expect(sendInvoiceEmailAction([invoiceId], undefined, undefined, { isResend: true }))
         .resolves.toMatchObject({ pendingCount: 1 });
       await expect(InvoiceEmailHandler.handle('intervening-resend', { ...job, isResend: true }))

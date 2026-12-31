@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTes
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
+import { runInNewContext } from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -1095,7 +1096,19 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         email.sendEmail(params, beforeProviderDispatch, observe),
       ).mockImplementationOnce(async (params: BaseEmailParams) => {
         queuedParams = params;
-        await worker.enqueue(TENANT, params);
+        if (outcome === 'success') {
+          // The live action and worker may load processors from separate
+          // module graphs. A foreign class exposes the same process contract.
+          const templateProcessor = params.templateProcessor!;
+          const foreignProcessor = runInNewContext(`
+            (render) => new class {
+              process(options) { return render(options); }
+            }()
+          `)(templateProcessor.process.bind(templateProcessor)) as typeof templateProcessor;
+          await worker.enqueue(TENANT, { ...params, templateProcessor: foreignProcessor });
+        } else {
+          await worker.enqueue(TENANT, params);
+        }
         return { success: true, queued: true };
       });
       if (outcome === 'success') {
@@ -1165,6 +1178,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         expect(providerSend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
           subject: expect.stringContaining(options.invoiceNumber),
           html: expect.stringContaining(options.invoiceNumber),
+          text: expect.stringContaining(options.invoiceNumber),
           attachments: [expect.objectContaining({ content: bytes })],
         }), TENANT);
         expect(await worker.getStats()).toMatchObject({ pendingCount: 0 });
@@ -1180,6 +1194,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
           : [attemptId, overlapping.attemptId],
       });
       if (acknowledged) {
+        expect(sendEmail.mock.calls.at(-1)?.[0]).not.toHaveProperty('templateProcessor');
         expect(await storage.download(before.storage_path)).toEqual(bytes);
         expect(await db('email_sending_logs').where({ tenant: TENANT, pdf_delivery_attempt_id: attemptId }).first())
           .toMatchObject({ status: 'sent', entity_id: options.invoiceId });

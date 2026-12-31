@@ -349,5 +349,13 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T040",
+    "description": "Enqueue an invoice using the processor exported to the compiled billing action in each edition. Verify the Redis JSON stores rendered subject, HTML and text, omits the processor, and preserves the reservation and PDF bytes. Verify one provider call, completed settlement and exact publication for an invoice with a processor from another JavaScript realm and for a delayed local AlgaPay invoice using the real processor.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]
