@@ -1402,7 +1402,7 @@
     },
     "externalSystems": {
       "title": "Externe Systeme",
-      "subtitle": "Fügen Sie benutzerdefinierte externe Systeme hinzu, damit Tickets auf Datensätze außerhalb des integrierten Katalogs verweisen können.",
+      "subtitle": "Fügen Sie benutzerdefinierte externe Systeme hinzu, damit Tickets auf Datensätze außerhalb des integrierten Katalogs verweisen können. Tickets und Projekte verwenden dieselbe Liste.",
       "addButton": "System hinzufügen",
       "builtInTitle": "Integrierte Systeme",
       "builtInSubtitle": "Für jeden Mandanten verfügbar; URLs werden aus der Systemvorlage erzeugt.",

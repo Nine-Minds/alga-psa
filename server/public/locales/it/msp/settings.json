@@ -1402,7 +1402,7 @@
     },
     "externalSystems": {
       "title": "Sistemi esterni",
-      "subtitle": "Aggiungi sistemi esterni personalizzati per consentire ai ticket di collegarsi a record esterni al catalogo integrato.",
+      "subtitle": "Aggiungi sistemi esterni personalizzati per consentire ai ticket di collegarsi a record esterni al catalogo integrato. Ticket e progetti condividono questo elenco.",
       "addButton": "Aggiungi sistema",
       "builtInTitle": "Sistemi integrati",
       "builtInSubtitle": "Disponibili per tutti i tenant; i relativi URL vengono generati dal modello del sistema.",

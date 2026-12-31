@@ -1402,7 +1402,7 @@
     },
     "externalSystems": {
       "title": "Systèmes externes",
-      "subtitle": "Ajoutez des systèmes externes personnalisés pour que les tickets puissent pointer vers des enregistrements hors du catalogue intégré.",
+      "subtitle": "Ajoutez des systèmes externes personnalisés pour que les tickets puissent pointer vers des enregistrements hors du catalogue intégré. Les tickets et les projets partagent cette liste.",
       "addButton": "Ajouter un système",
       "builtInTitle": "Systèmes intégrés",
       "builtInSubtitle": "Disponibles pour tous les locataires ; leurs URL sont générées à partir du modèle du système.",
