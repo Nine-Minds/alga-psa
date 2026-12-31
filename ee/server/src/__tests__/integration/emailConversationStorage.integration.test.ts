@@ -1905,6 +1905,7 @@ describe('S25 inbound email conversations', () => {
   const htmlReply = (token: string) => [
     `<div dir="ltr"><p>Parts &amp; labour<br>arrive Tuesday. <span>[ALGA-REPLY-TOKEN ${token}]</span></p>`,
     `<p>Use <span>[ALGA-REPLY-TOKEN ${token}]</span> <strong>part</strong>wise &#60;A&#62; &copy;.</p>`,
+    `<p>The <span>ALGA-REPLY-TOKEN:${token}</span> packing slip<br>is <span>ALGA-REPLY-TOKEN: ${token}</span> attached.</p>`,
     `<div style="display:none" data-alga-reply-token="${token}">Private routing metadata</div>`,
     `<!-- alga:reply-token: ${token} --></div>`,
     '<div class="gmail_quote"><div class="gmail_attr">On Mon, Dec 28, 2026 at 1:00 PM Vendor &lt;vendor@example.test&gt; wrote:</div>',
@@ -1919,7 +1920,7 @@ describe('S25 inbound email conversations', () => {
     const comment = await f.table('comments').where({ comment_id: publication.comment_id }).first();
     expect(comment).toMatchObject({ ticket_id: ticketId, is_internal: true });
     const actual = JSON.parse(comment.note).map((block: { content: { text: string }[] }) => block.content.map(({ text }) => text).join(''));
-    expect(actual).toEqual(['Parts & labour', 'arrive Tuesday.', '', 'Use partwise <A> ©.']);
+    expect(actual).toEqual(['Parts & labour', 'arrive Tuesday.', '', 'Use partwise <A> ©.', '', 'The packing slip', 'is attached.']);
     expect(await f.table('comment_threads').where({ thread_id: comment.thread_id }).first('conversation_id'))
       .toEqual({ conversation_id: conversationId });
     expect(await f.table('conversation_message_events').where({ comment_id: comment.comment_id }).select('origin'))

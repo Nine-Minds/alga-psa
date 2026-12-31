@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { getDefaultReplyParserConfig, htmlToVisibleText, parseEmailReply } from '../replyParser';
+import { getDefaultReplyParserConfig, htmlReplyToPlainText, htmlToVisibleText, parseEmailReply } from '../replyParser';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +13,13 @@ function readFixture(file: string): string {
 }
 
 describe('replyParser', () => {
+  it.each(['', ' '])('preserves HTML text around a colon routing marker with spacing %j', async (spacing) => {
+    const marker = `<span>ALGA-REPLY-TOKEN:${spacing}tc1:${'a'.repeat(64)}</span>`;
+
+    await expect(htmlReplyToPlainText(`<p>Parts arrive Tuesday. ${marker}</p>`)).resolves.toBe('Parts arrive Tuesday.');
+    await expect(htmlReplyToPlainText(`<p>Parts arrive ${marker} Tuesday.</p>`)).resolves.toBe('Parts arrive Tuesday.');
+  });
+
   it('honours explicit reply boundaries and extracts hidden tokens', () => {
     const text = readFixture('gmail-top-post.txt');
     const html = readFixture('gmail-top-post.html');
