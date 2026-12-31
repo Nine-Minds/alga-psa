@@ -466,15 +466,16 @@ export async function filterEchoes(
       const owner = bindingForEffect(match.alga_entity_id.toLowerCase());
       return owner && inDestination(owner) && match.metadata?.organisationId === organisation ? [owner] : [];
     });
-    const orphaned = matches.some(match => match.metadata?.organisationId === organisation &&
-      !bindingForEffect(match.alga_entity_id.toLowerCase()));
+    // An in-realm mapping can suppress generic import without proving who
+    // owns the record. Quarantine the attested owner even when the mapping
+    // has no organisation metadata or its local effect no longer resolves.
     if (referenceOwner && inDestination(referenceOwner) &&
-      ((!mappedOwners.length && orphaned) || mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id))) {
+      (!mappedOwners.length || mappedOwners.some(owner => owner.op_id !== referenceOwner.op_id))) {
       await review(change, {
         organisation, conflictingOwners: { mapped: mappedOwners, reference: referenceOwner },
         reason: 'inbound_adjustment_identity_conflict',
       });
-      if (orphaned) {
+      if (matches.some(match => !bindingForEffect(match.alga_entity_id.toLowerCase()))) {
         await review(change, { organisation, reason: 'inbound_adjustment_orphaned_mapping' });
       }
       continue;

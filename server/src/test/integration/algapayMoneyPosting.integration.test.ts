@@ -2731,7 +2731,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
-  it.each(['available', 'outage', 'orphan'] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
+  it.each(['available', 'outage', 'orphan', 'orphan-without-organisation'] as const)('T025 quarantines disputed attested owners (%s)', async identity => {
     const f = await reconciliationFixture('split');
     const [a, b] = f.operations;
     await f.run();
@@ -2741,7 +2741,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(outside).toMatchObject({ state: 'synced' });
     for (const operation of [a, b]) expect(await f.state(operation)).toMatchObject({ state: 'synced' });
 
-    const [mapped, attested] = identity === 'orphan' ? [a, b] : [b, a];
+    const orphan = identity === 'orphan' || identity === 'orphan-without-organisation';
+    const [mapped, attested] = orphan ? [a, b] : [b, a];
     const note = f.remote.get(mapped.algapay_effect_id!)!;
     const change = {
       entityType: note.entityType, externalId: note.remoteId, deleted: false, syncToken: note.version,
@@ -2780,8 +2781,11 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', external_entity_id: note.remoteId,
       integration_type: f.scope.adapterType, external_realm_id: f.scope.targetRealm,
     });
-    if (identity === 'orphan') {
-      await mapping().update({ alga_entity_id: randomUUID() });
+    const originalMapping = await mapping().first('metadata');
+    if (orphan) {
+      const metadata = { ...originalMapping.metadata };
+      if (identity === 'orphan-without-organisation') delete metadata.organisationId;
+      await mapping().update({ alga_entity_id: randomUUID(), metadata });
     }
     await updateAccountingSyncSettings(db, f.tenant, { autoSyncEnabled: true });
     let changes: AccountingExternalChange[] = [];
@@ -2816,8 +2820,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       .toMatchObject({ cursor_after: new Date(fetchedAt) });
     if (identity === 'outage') expect(fetchChanges.mock.calls[2][1]).toBe(fetchChanges.mock.calls[1][1]);
     await Promise.all([f.run(), f.run()]);
-    await assertConflict(identity === 'orphan');
-    if (identity === 'orphan') {
+    await assertConflict(orphan);
+    if (orphan) {
       expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
         .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']))
         .toMatchObject([{ context_data: { remote: { id: note.remoteId } } }]);
@@ -2825,9 +2829,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       expect(await unrelated.rows().first()).toEqual(outside);
       // Restore the orphaned local mapping from its original durable step.
       // The disputed observation remains in quarantine without another poll of it.
-      await mapping().update({ alga_entity_id: mapped.algapay_effect_id });
+      await mapping().update({ alga_entity_id: mapped.algapay_effect_id, metadata: originalMapping.metadata });
     }
-    await assertConflict(identity === 'orphan');
+    await assertConflict(orphan);
     expect(await unrelated.rows().first()).toEqual(outside);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
@@ -2841,13 +2845,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       lookup: async request => request.binding.operationId === attested.op_id
         ? { kind: 'unavailable' } : f.provider.lookup(request),
     });
-    await assertConflict(identity === 'orphan');
+    await assertConflict(orphan);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
 
     captureReconciliationEvidence({
       scenario: 'conflicting operation owners', identity,
-      cursorRetained: identity === 'outage', orphanQuarantined: identity === 'orphan',
+      cursorRetained: identity === 'outage', orphanQuarantined: orphan,
       mappedOwner: mapped === a ? 'A' : 'B', attestedReferenceOwner: attested === a ? 'A' : 'B', genericImports: 0, writesBefore: writes.length, writesAfter: f.writes.length,
       owners: await Promise.all([a, b].map(async (owner, index) => {
         const row = await f.rows().where({ op_id: owner.op_id }).first();
