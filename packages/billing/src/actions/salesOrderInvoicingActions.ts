@@ -27,6 +27,7 @@ import { generateInvoiceNumber } from './invoiceGeneration';
 import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
+import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { TaxService } from '../services/taxService';
 import * as invoiceService from '../services/invoiceService';
 
@@ -227,6 +228,7 @@ export const generateInvoiceForSalesOrder = withAuth(
     let client: any;
     let invoiceDate: string;
     let taxSource: any;
+    let taxProviderStamp: { tax_provider?: string } = {};
     try {
       ({ session } = await invoiceService.validateSessionAndTenant());
       client = await invoiceService.getClientDetails(db, tenant, header.client_id);
@@ -253,6 +255,7 @@ export const generateInvoiceForSalesOrder = withAuth(
         return { success: false, invoiced: 0, error: getErrorMessage(source) };
       }
       taxSource = source;
+      taxProviderStamp = await resolveTaxProviderStamp(db, tenant, header.client_id, source as string);
     } catch (error) {
       const expected = expectedSalesOrderInvoiceErrorMessage(error);
       if (expected) {
@@ -405,6 +408,7 @@ export const generateInvoiceForSalesOrder = withAuth(
             is_manual: true,
             is_prepayment: false,
             tax_source: taxSource,
+            ...taxProviderStamp,
           });
           await invoiceService.persistManualInvoiceCharges(trx, invoiceId, items as any, client, session, tenant);
           await invoiceService.calculateAndDistributeTax(trx, invoiceId, client, taxService, tenant);
