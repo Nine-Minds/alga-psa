@@ -39,7 +39,8 @@ describe('client portal phase status contracts', () => {
     expect(kanbanSource).toContain('const phaseTasks = selectedPhaseId');
     expect(kanbanSource).toContain('const tasksByStatus = phaseTasks.reduce((acc, task) => {');
     expect(listViewSource).toContain("// Group by effective status label for the task's phase");
-    expect(listViewSource).toContain('const statusName = task.custom_name || task.status_name || \'Unknown\';');
+    expect(listViewSource).toContain('const statusName = task.custom_name || task.status_name || unknownStatusLabel;');
+    expect(listViewSource).toContain("t('projectList.statusUnknown', { defaultValue: 'Unknown' })");
     expect(listViewSource).toContain('statusGroups: Array.from(statusMap.values()).sort((a, b) => a.display_order - b.display_order)');
   });
 });

@@ -35,22 +35,22 @@ export default function KBArticleFilters({
   const { t } = useTranslation('msp/knowledge-base');
 
   const statusOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.status.all', { defaultValue: 'All Statuses' }) },
+    { value: '', label: t('filters.options.status.all', { defaultValue: 'All statuses' }) },
     ...useArticleStatusOptions(),
   ];
 
   const audienceOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All Audiences' }) },
+    { value: '', label: t('filters.options.audience.all', { defaultValue: 'All audiences' }) },
     ...useArticleAudienceOptions(),
   ];
 
   const typeOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All Types' }) },
+    { value: '', label: t('filters.options.articleType.all', { defaultValue: 'All types' }) },
     ...useArticleTypeOptions(),
   ];
 
   const categoryOptions: SelectOption[] = [
-    { value: '', label: t('filters.options.category.all', { defaultValue: 'All Categories' }) },
+    { value: '', label: t('filters.options.category.all', { defaultValue: 'All categories' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
 
@@ -134,7 +134,7 @@ export default function KBArticleFilters({
         {/* Article Type */}
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-            {t('filters.labels.articleType', { defaultValue: 'Article Type' })}
+            {t('filters.labels.articleType', { defaultValue: 'Article type' })}
           </label>
           <CustomSelect
             options={typeOptions}

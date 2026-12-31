@@ -238,7 +238,7 @@ describe('T010: /msp/projects list page i18n coverage', () => {
     const source = read('./DeadlineFilter.tsx');
     expect(source).toContain("useTranslation");
     expect(source).toContain("features/projects");
-    expect(getLeaf(pseudo, 'filters.deadline.placeholder')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'filters.deadline.filterTypeLabel')).toMatch(pseudoPattern('xx'));
   });
 });
 
@@ -272,7 +272,6 @@ describe('T011: /msp/projects/[id] detail page i18n coverage', () => {
       'projectInfo.client',
       'projectInfo.contact',
       'projectInfo.budget',
-      'backToProjects',
       'hoursUsage',
     ];
     for (const key of keys) {
@@ -416,7 +415,7 @@ describe('T013: /msp/settings/project-settings i18n coverage', () => {
   it('ProjectSettings.tsx wires settings keys', () => {
     const source = read('./settings/ProjectSettings.tsx');
     expect(source).toContain("useTranslation");
-    expect(getLeaf(pseudo, 'settings.page.title')).toMatch(pseudoPattern('xx'));
+    expect(getLeaf(pseudo, 'settings.page.tabs.projectNumbering')).toMatch(pseudoPattern('xx'));
   });
 
   it('ProjectStatusSettings.tsx wires status config keys', () => {

@@ -212,7 +212,7 @@ describe('MicrosoftAppRegistrationPicker', () => {
 
     render(<MicrosoftAppRegistrationPicker onBound={onBound} />);
 
-    const addButton = await screen.findByRole('button', { name: 'Add app registration' });
+    const addButton = await screen.findByRole('button', { name: 'New app registration' });
     expect(document.getElementById('mock-profile-form-dialog')).toBeNull();
 
     fireEvent.click(addButton);

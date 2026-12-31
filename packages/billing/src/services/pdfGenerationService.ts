@@ -22,7 +22,7 @@ import {
   getUserInfoForEmail,
   resolveEmailLocale,
 } from '@alga-psa/notifications/notifications/emailLocaleResolver';
-import { configureIsolatedPage, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
+import { configureIsolatedPage, omitUndecodableImages, prepareHtmlForIsolatedRendering } from '@alga-psa/core/rendering/isolatedRendering';
 import { sanitizeEmailHtml } from '@alga-psa/shared/lib/email/sanitizeEmailHtml';
 
 import { enrichContractChangeDescriptions } from '../lib/billing/contractChangeInvoiceProjection.server';
@@ -31,6 +31,7 @@ import { enrichInvoiceViewModelWithLocations } from '../lib/adapters/invoiceAdap
 import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { attachQuoteLineImages } from './quoteLineImageService';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
 import { templateUsesComponentPricing } from '../lib/invoice-template-ast/componentPricing';
 import { templateBindsLicenseBreakdown } from '../lib/invoice-template-ast/licenseBreakdown';
@@ -1078,6 +1079,7 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available');
       }
+      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
       const evaluation = evaluateTemplateAst(
         templateAst,
@@ -1421,6 +1423,7 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available for PDF generation');
       }
+      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
       const evaluation = evaluateTemplateAst(
         templateAst,
@@ -1599,7 +1602,9 @@ ${PDF_FONT_FACE_CSS}
   // ---- Puppeteer -----------------------------------------------------------
 
   private async generatePDFBuffer(htmlContent: string, templateAst?: TemplateAst | null): Promise<Buffer> {
-    const isolatedHtml = await prepareHtmlForIsolatedRendering(htmlContent);
+    // A template's picture that cannot be embedded is left out; a stored document keeps its marker.
+    const unembeddableImages = templateAst ? 'omit' : 'placeholder';
+    const isolatedHtml = await prepareHtmlForIsolatedRendering(htmlContent, { unembeddableImages });
     const browser = await browserPoolService.getBrowser();
     let context: BrowserContext | null = null;
     let page: Page | null = null;
@@ -1611,6 +1616,7 @@ ${PDF_FONT_FACE_CSS}
       page = await context.newPage();
       await configureIsolatedPage(page);
       await page.setContent(isolatedHtml, { waitUntil: 'load' });
+      if (unembeddableImages === 'omit') await omitUndecodableImages(page);
       const pdfBuffer = await page.pdf(
         templateAst ? resolvePdfPrintOptionsFromAst(templateAst) : DEFAULT_DOCUMENT_PDF_OPTIONS
       );

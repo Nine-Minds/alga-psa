@@ -85,7 +85,6 @@ describe('ManualInvoices i18n wiring contract', () => {
     const directKeyChecks = [
       'manualInvoices.actions.addCharge',
       'manualInvoices.actions.addDiscount',
-      'manualInvoices.actions.saveChanges',
       'manualInvoices.actions.generate',
       'manualInvoices.actions.generateSalesOrderInvoice',
       'manualInvoices.actions.clearSalesOrderSource',

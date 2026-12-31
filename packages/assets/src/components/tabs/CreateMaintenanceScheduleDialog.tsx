@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -256,8 +258,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               ? t('createMaintenanceScheduleDialog.actions.updating', { defaultValue: 'Updating...' })
               : t('createMaintenanceScheduleDialog.actions.creating', { defaultValue: 'Creating...' }))
           : (isEditing
-              ? t('createMaintenanceScheduleDialog.actions.update', { defaultValue: 'Update Schedule' })
-              : t('createMaintenanceScheduleDialog.actions.create', { defaultValue: 'Create Schedule' }))}
+              ? t('createMaintenanceScheduleDialog.actions.update', { defaultValue: 'Update schedule' })
+              : t('createMaintenanceScheduleDialog.actions.create', { defaultValue: 'Create schedule' }))}
       </Button>
     </div>
   );
@@ -267,8 +269,8 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
       isOpen={isOpen}
       onClose={handleClose}
       title={isEditing
-        ? t('createMaintenanceScheduleDialog.titles.edit', { defaultValue: 'Edit Maintenance Schedule' })
-        : t('createMaintenanceScheduleDialog.titles.create', { defaultValue: 'Schedule Maintenance' })}
+        ? t('createMaintenanceScheduleDialog.titles.edit', { defaultValue: 'Edit maintenance schedule' })
+        : t('createMaintenanceScheduleDialog.titles.create', { defaultValue: 'Schedule maintenance' })}
       id={isEditing ? 'edit-maintenance-schedule-dialog' : 'create-maintenance-schedule-dialog'}
       footer={footer}
     >
@@ -282,14 +284,14 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
 
           <div>
             <Label htmlFor="schedule-name">
-              {t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule Name *' })}
+              {t('createMaintenanceScheduleDialog.fields.scheduleName', { defaultValue: 'Schedule name *' })}
             </Label>
             <Input
               id="schedule-name"
               value={scheduleName}
               onChange={(e) => setScheduleName(e.target.value)}
               placeholder={t('createMaintenanceScheduleDialog.placeholders.scheduleName', {
-                defaultValue: 'e.g., Monthly Server Maintenance'
+                defaultValue: 'e.g., Monthly server maintenance'
               })}
               className="mt-1"
               required
@@ -315,7 +317,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
           <div>
             <Label htmlFor="maintenance-type">
               {t('createMaintenanceScheduleDialog.fields.maintenanceType', {
-                defaultValue: 'Maintenance Type *'
+                defaultValue: 'Maintenance type *'
               })}
             </Label>
             <CustomSelect
@@ -353,15 +355,14 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
               <Label htmlFor="frequency-interval">
                 {t('createMaintenanceScheduleDialog.fields.interval', { defaultValue: 'Interval *' })}
               </Label>
-              <Input
+              <NumericInput
                 id="frequency-interval"
-                type="number"
-                min="1"
-                value={frequencyInterval}
-                onChange={(e) => setFrequencyInterval(e.target.value)}
-                placeholder={t('createMaintenanceScheduleDialog.placeholders.interval', { defaultValue: '1' })}
                 className="mt-1"
                 required
+                maxDecimals={0}
+                min={1}
+                value={textToNumber(frequencyInterval)}
+                onChange={(value) => setFrequencyInterval(numberToText(value))}
               />
               <p className="text-xs text-[rgb(var(--color-text-500))] mt-1">{cadencePreview}</p>
             </div>
@@ -441,7 +442,7 @@ export const CreateMaintenanceScheduleDialog: React.FC<CreateMaintenanceSchedule
           <div>
             <Label htmlFor="next-maintenance">
               {t('createMaintenanceScheduleDialog.fields.nextMaintenanceDate', {
-                defaultValue: 'Next Maintenance Date *'
+                defaultValue: 'Next maintenance date *'
               })}
             </Label>
             <DatePicker

@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Benoemde betalingsvoorwaardes",
     "help": "Wysigings geld vir toekomstige fakture. Geargiveerde voorwaardes bly van krag waar dit reeds toegeken is. U kan ’n geargiveerde naam hergebruik.",
-    "add": "Voeg voorwaarde by",
+    "add": "Nuwe betalingsvoorwaarde",
     "name": "Naam van voorwaarde",
     "rule": "Reël vir vervaldatum",
     "days": "Dae ná faktuurdatum",
@@ -18,8 +18,6 @@
     "edit": "Wysig",
     "archive": "Argiveer",
     "archived": "Geargiveer",
-    "save": "Stoor",
-    "cancel": "Kanselleer",
     "invalid": "Kies ’n unieke naam en ’n geldige reël.",
     "loadFailed": "Kon nie betalingsvoorwaardes laai nie. Gaan die kliënt en faktureringsprofiel na en probeer weer.",
     "failed": "Kon nie die betalingsvoorwaarde stoor nie.",
@@ -78,6 +76,8 @@
     "partial": "Gedeeltelik betaal",
     "draft": "Konsep",
     "finalized": "Gefinaliseer",
+    "voided": "Nietig verklaar",
+    "voidedNotPayable": "Nietig verklaar – nie betaalbaar nie",
     "sendEmail": "Stuur per e-pos",
     "sendEmailFailed": "Die faktuur kon nie per e-pos gestuur word nie. Probeer asseblief weer.",
     "loadFailed": "Die faktuurbesonderhede kon nie gelaai word nie. Probeer asseblief weer.",
@@ -123,7 +123,12 @@
       "adjustment": "Aanpassing",
       "prorated": "Proporsioneel",
       "proratedDays": "Proporsioneel · {{coveredDays}}/{{periodDays}} dae"
-    }
+    },
+    "creditAppliedAmount": "Krediet toegepas: {{amount}}",
+    "sending": "Word gestuur...",
+    "preparing": "Voorbereiding is aan die gang...",
+    "productBadge": "Produk",
+    "sendEmailShort": "Stuur e-pos"
   },
   "invoices": {
     "locations": {
@@ -131,7 +136,6 @@
       "subtotal": "Subtotaal vir ligging",
       "unassigned": "Items sonder ’n ligging",
       "pickerPlaceholder": "Kies ’n ligging",
-      "addLocationButton": "+ Voeg ligging by",
       "removeGroup": "Verwyder ligging",
       "emptyGroup": "Daar is nog geen items vir hierdie ligging nie.",
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om vir meer as een ligging te kan faktureer.",
@@ -211,8 +215,8 @@
     "backToBilling": "Terug na rekeningadministrasie",
     "retryFailed": "Ons kon steeds nie die betaling begin nie. Probeer asseblief oor ’n oomblik weer.",
     "loading": "Laai tans...",
-    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur.",
-    "provisioningPending": "U betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+    "provisioningPending": "U betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer.",
+    "offlinePaymentMethod": "Hierdie faktuur is per tjek of bankoorplasing betaalbaar. Aanlynbetaling is dus nie beskikbaar nie. Volg asseblief die betaalinstruksies op die faktuur."
   },
   "quotes": {
     "pendingQuotes": "Hangende kwotasies",
@@ -222,11 +226,9 @@
     "locations": {
       "primaryLocationHeading": "Ligging vir kwotasie",
       "changeButton": "Verander",
-      "cancelChange": "Kanselleer",
       "notSet": "Geen ligging gekies nie",
       "groupHeading": "Ligging",
       "pickerPlaceholder": "Kies ’n ligging",
-      "addLocationButton": "+ Voeg ligging by",
       "removeGroup": "Verwyder ligging",
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "emptyGroup": "Daar is nog geen items vir hierdie ligging nie.",
@@ -243,7 +245,6 @@
       "acceptQuote": "Aanvaar kwotasie",
       "acceptedBanner": "Kwotasie aanvaar.",
       "acceptedBannerOptional": "Kwotasie aanvaar. Die opsionele items wat u gekies het, is met die MSP gedeel.",
-      "backToQuotes": "Terug na kwotasies",
       "cancel": "Kanselleer",
       "columns": {
         "amount": "Bedrag",
@@ -289,7 +290,10 @@
       "tax": "Belasting",
       "termsAndConditions": "Bepalings en voorwaardes",
       "total": "Totaal",
-      "validUntil": "Geldig tot"
+      "validUntil": "Geldig tot",
+      "loadFailed": "Kon nie die kwotasiebesonderhede laai nie. U het moontlik nie toegang tot hierdie kwotasie nie.",
+      "acceptFailed": "Kon nie die kwotasie aanvaar nie. Probeer weer.",
+      "rejectFailed": "Kon nie die kwotasie afkeur nie. Probeer weer."
     },
     "publicDecision": {
       "accepted": {
@@ -307,7 +311,7 @@
       },
       "changed": {
         "title": "Hierdie kwotasie het verander",
-        "body": "Hierdie kwotasie het verander sedert u dit oopgemaak het. Kontak ons asseblief."
+        "body": "Hierdie kwotasie het verander sedert u dit oopgemaak het. Herlaai asseblief die bladsy om die bygewerkte totaal te sien."
       },
       "optionalItems": "Opsionele items",
       "optionalHint": "Kies die opsionele items wat u wil hê. U keuses word gestuur wanneer u die kwotasie aanvaar.",
@@ -363,6 +367,10 @@
         "signIn": "Meld by die kliënteportaal aan",
         "signInHint": "Het u reeds ’n rekening op die kliënteportaal?"
       }
+    },
+    "document": {
+      "notAvailable": "N.v.t.",
+      "invalidDate": "Ongeldige datum"
     }
   },
   "quoteForm": {
@@ -391,10 +399,8 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "moreActions": "Meer aksies",
-      "saving": "Word gestoor…",
       "saveQuote": "Stoor kwotasie",
       "saveTemplate": "Stoor sjabloon",
       "sendToClient": "Stuur aan kliënt",
@@ -443,7 +449,6 @@
       "mixBoth": "herhalend en eenmalig",
       "mixRecurring": "herhalend",
       "mixOneTime": "eenmalig",
-      "addLocation": "+ Voeg ligging by",
       "fromTemplate": "+ Uit sjabloon"
     },
     "clientFacing": {
@@ -464,7 +469,6 @@
     },
     "footer": {
       "savedAgo": "Wysigings gestoor · {{ago}}",
-      "saving": "Word gestoor…",
       "unsaved": "Wysigings wat nog nie gestoor is nie"
     },
     "sidebar": {
@@ -617,5 +621,11 @@
       "creditCard": "Kredietkaart"
     },
     "tenantDefault": "Huurderverstek ({{value}})"
+  },
+  "dates": {
+    "notAvailable": "n.v.t.",
+    "invalidDate": "Ongeldige datum",
+    "unknownStart": "Begindatum onbekend",
+    "unknownEnd": "Einddatum onbekend"
   }
 }

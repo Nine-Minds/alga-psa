@@ -46,7 +46,7 @@ export function buildGhostUsageCsv(
     filename: csvFilename(['ghost-usage', window.from || 'all-time', window.to || 'today']),
     sections: [
       {
-        title: t('ghostUsage.title', 'Ghost Usage'),
+        title: t('ghostUsage.title', 'Ghost usage'),
         headers: [
           t('ghostUsage.funnel.closedInWindow', 'Closed in window'),
           t('ghostUsage.funnel.inHardwareScope', 'In hardware scope'),

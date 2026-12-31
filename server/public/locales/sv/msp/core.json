@@ -128,7 +128,6 @@
   "marketing": {
     "dialogs": {
       "cancel": "Avbryt",
-      "save": "Spara",
       "create": "Skapa"
     },
     "actions": {
@@ -489,7 +488,9 @@
     "collapseSection": "Fäll ihop {{section}}",
     "expandSection": "Expandera {{section}}",
     "appLogoAlt": "Logotyp för {{appName}}",
-    "poweredBy": "Drivs av"
+    "poweredBy": "Drivs av",
+    "version": "Version {{version}}",
+    "poweredByVersion": "Drivs av AlgaPSA v{{version}}"
   },
   "settings": {
     "sections": {
@@ -540,7 +541,7 @@
     "quickAsk": {
       "ariaLabel": "Fråga AI om det här arbetsflödet",
       "title": "Fråga AI",
-      "shortcutHint": "Öppna Fråga AI för vägledning om arbetsflöden"
+      "shortcutHint": "Öppna snabbfråga för vägledning om arbetsflöden"
     },
     "quickCreate": {
       "ariaLabel": "Öppna snabbregistrering",
@@ -630,12 +631,13 @@
       "openJobCenter": "Öppna jobbcentret"
     },
     "breadcrumb": {
-      "label": "Navigeringssökväg",
       "dashboard": "Översikt",
       "home": "Hem"
     },
-    "tenantBadge": {
-      "ariaLabel": "Aktiv organisation {{tenant}}"
+    "tenantId": {
+      "label": "Organisations-ID",
+      "copyAriaLabel": "Kopiera organisations-ID",
+      "copied": "Kopierad"
     },
     "themeToggle": {
       "ariaLabel": "Växla tema",
@@ -733,7 +735,8 @@
       "opportunity": "Ny affärsmöjlighet",
       "project": "Lägg till nytt projekt",
       "service": "Lägg till ny tjänst"
-    }
+    },
+    "contactFallbackName": "Kontakt"
   },
   "rightSidebar": {
     "title": "Chatt",
@@ -762,6 +765,7 @@
     "emptyBroadenQuery": "Prova en bredare sökning.",
     "emptyRemoveFilter": "Prova att ta bort typfiltret.",
     "error": "Sökningen misslyckades. Försök igen.",
+    "unnamedRequest": "Namnlös förfrågan",
     "filters": {
       "all": "Alla",
       "client": "Kunder",
@@ -886,6 +890,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Samtal",
+        "Email": "E-post",
+        "Meeting": "Möte",
+        "Note": "Anteckning",
+        "General": "Allmänt",
+        "Chat": "Chatt",
+        "OnlineMeeting": "Onlinemöte",
+        "MarketingPostPublished": "Marknadsföringsinlägg publicerat",
+        "MarketingEmailSent": "Marknadsföringsmejl skickat",
+        "MarketingEmailOpened": "Marknadsföringsmejl öppnat",
+        "MarketingEmailClicked": "Klick i marknadsföringsmejl",
+        "MarketingFormSubmitted": "Marknadsföringsformulär inskickat"
+      },
       "title": "Inkommande samtal",
       "unknownCaller": "Okänd uppringare",
       "noNumber": "Dolt nummer",
@@ -895,7 +913,7 @@
       "openContact": "Öppna kontakt",
       "openClient": "Öppna kund",
       "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
+      "createContact": "Ny kontakt",
       "dismiss": "Avfärda",
       "answer": "Svara",
       "answerFailed": "PBX kunde inte besvara samtalet",
@@ -953,10 +971,10 @@
       "assignedTo": "Tilldelad till",
       "timeMinutes": "Tid att logga (minuter)",
       "timeFromCall": "Förifyllt från samtalet. Ange 0 för att inte logga någon tid.",
-      "save": "Spara",
       "saveAndClose": "Spara och stäng",
       "saveFailed": "Samtalet kunde inte sparas.",
       "ticketExists": "Ärende {{number}} är sparat — tryck på Spara för att slutföra resten.",
+      "callNotLinked": "Ärendet sparades. Samtalet är inte kopplat till det eftersom det tillhör en annan kund.",
       "alreadyTicketed": "Samtalet har redan ett ärende. Dina anteckningar och din tid läggs till där.",
       "signInRequired": "Logga in för att logga samtalet.",
       "noTicketPermission": "Du har inte behörighet att skapa ärenden.",

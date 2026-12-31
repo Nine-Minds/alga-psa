@@ -12,7 +12,8 @@ import { createTenantKnex } from '@alga-psa/db';
 import { toISODate } from '@alga-psa/core';
 import { writeInvoiceAudit } from '@alga-psa/db';
 import { applyCreditToInvoiceInternal, resolveCreditExpirationDate, resolveCreditDrawdownPolicy } from './creditActions';
-import { getAvailableCredit } from '../lib/creditBalance';
+import { numberCreditNote, postNegativeInvoiceCredit } from '../lib/negativeInvoiceCredit';
+import { getInvoiceAvailableCredit } from '../lib/creditBalance';
 import { computeBalanceDue, deriveInvoiceStatus } from '../lib/balanceDue';
 import { reverseCreditApplicationsForInvoice } from '../lib/creditReversal';
 import { clearPrepaidReplenishmentForInvoice } from '../lib/prepaidAutoReplenishment';
@@ -49,7 +50,6 @@ import { startInvoiceAutopay } from '../services/autopayBridge';
 import {
   activateHourBlocksForFinalizedInvoice as activateHourBlocksForFinalizedInvoiceCore,
   classifyInvoiceCreditHandling,
-  settlePrepaidReplenishmentInvoice as settlePrepaidReplenishmentInvoiceCore,
 } from '../services/prepaidReplenishmentSettlement';
 import {
   lockInvoiceBlocksWithLineSiblings,
@@ -1242,6 +1242,7 @@ export async function finalizeInvoiceWithKnex(
 ): Promise<{ warnings: FinalizeWarning[] }> {
   const warnings: FinalizeWarning[] = [];
   let invoice: any;
+  let refundCreditFinalizedAt: string | undefined;
   let projectDepositCreditEvents: ProjectDepositCreditEvent[] = [];
   let createdCreditNote: {
     creditNoteId: string;
@@ -1363,18 +1364,16 @@ export async function finalizeInvoiceWithKnex(
     const handlingKind = classifyInvoiceCreditHandling(invoice);
     const identityUpdates: Record<string, unknown> = {};
     if (handlingKind === 'negative_total') {
-      identityUpdates.invoice_type = 'credit_note';
-      const { SharedNumberingService } = await import('@alga-psa/shared/services/numberingService');
-      identityUpdates.invoice_number = await SharedNumberingService.getNextNumber('CREDIT_NOTE', {
-        knex: trx,
-        tenant
-      });
+      Object.assign(identityUpdates, await numberCreditNote(trx, tenant));
     } else if (handlingKind === 'prepayment') {
       identityUpdates.invoice_type = 'prepayment';
     }
 
     const previousStatus = invoice.status ?? null;
     const previousFinalizedAt = invoice.finalized_at ?? null;
+    // Issuance and finalization share the tenant billing lock. Capture the
+    // actual transition time independently of the invoice's business date.
+    refundCreditFinalizedAt = new Date().toISOString();
     const finalizedAtValue = options.finalizedAt || toISODate(Temporal.Now.plainDateISO());
 
     // Payments survive unfinalize, so the post-finalize status is derived from
@@ -1385,11 +1384,25 @@ export async function finalizeInvoiceWithKnex(
       .sum('amount as total')
       .first();
     const netPaymentsTotal = parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0;
+    const fullyCredited = algaPayFinalizationEnabled && handlingKind === 'standard' &&
+      netPaymentsTotal === 0 && Number(invoice.total_amount) > 0 &&
+      Number(invoice.credit_applied ?? 0) >= Number(invoice.total_amount);
+    const settlementEligibility = fullyCredited
+      ? await recordAlgaPayFinalizationIntentInTx({
+          trx,
+          tenant,
+          invoice: { ...invoice, status: 'sent', finalized_at: finalizedAtValue },
+          totalPaid: netPaymentsTotal,
+          checkFullyCredited: true,
+        })
+      : null;
     derivedStatus = deriveInvoiceStatus({
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
       totalPaid: netPaymentsTotal,
-      currentStatus: 'sent'
+      currentStatus: 'sent',
+      settleFullyCredited: settlementEligibility?.delegated === false &&
+        settlementEligibility.reason === 'fully_credited',
     });
 
     await tenantScopedTable(trx, tenant, 'invoices')
@@ -1504,49 +1517,9 @@ export async function finalizeInvoiceWithKnex(
 
       console.log(`Issued prepayment credit of ${invoice.subtotal} for client ${invoice.client_id} from invoice ${invoiceId}`);
     } else if (invoiceCreditHandlingKind === 'negative_total') {
-      // Get absolute value of negative total
-      const creditAmount = Math.abs(invoice.total_amount);
-      const now = new Date().toISOString();
-      const expirationDate = await resolveCreditExpirationDate(trx, tenant, invoice.client_id);
-
-      const lastTransaction = await tenantScopedTable(trx, tenant, 'transactions')
-        .where({ client_id: invoice.client_id })
-        .orderBy('created_at', 'desc')
-        .first();
-
-      const transactionId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'transactions').insert({
-        transaction_id: transactionId,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        invoice_id: invoiceId,
-        amount: creditAmount,
-        type: 'credit_issuance_from_negative_invoice',
-        status: 'completed',
-        description: `Credit issued from negative invoice ${invoice.invoice_number}`,
-        created_at: now,
-        balance_after: (lastTransaction?.balance_after || 0) + creditAmount,
-        tenant,
-        expiration_date: expirationDate,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
-
-      // Create credit tracking entry
-      const creditNoteId = uuidv4();
-      await tenantScopedTable(trx, tenant, 'credit_tracking').insert({
-        credit_id: creditNoteId,
-        tenant,
-        client_id: invoice.client_id,
-        billing_profile_id: invoice.billing_profile_id ?? null,
-        transaction_id: transactionId,
-        amount: creditAmount,
-        remaining_amount: creditAmount, // Initially, remaining amount equals the full amount
-        created_at: now,
-        expiration_date: expirationDate,
-        is_expired: false,
-        updated_at: now,
-        currency_code: String(invoice.currency_code ?? 'USD')
-      });
+      const { creditId: creditNoteId, amount: creditAmount, currency, createdAt: now } =
+        await postNegativeInvoiceCredit(trx, tenant, invoice,
+          () => resolveCreditExpirationDate(trx, tenant, invoice.client_id));
 
       createdCreditNote = {
         creditNoteId,
@@ -1554,7 +1527,7 @@ export async function finalizeInvoiceWithKnex(
         createdAt: now,
         createdByUserId: userId,
         amount: creditAmount,
-        currency: String(invoice.currency_code ?? 'USD'),
+        currency,
         sourceDocumentKind: 'negative_invoice',
         sourceInvoiceId: invoiceId,
         sourceInvoiceNumber: invoice.invoice_number ?? null,
@@ -1570,7 +1543,7 @@ export async function finalizeInvoiceWithKnex(
     // Atomically record one AlgaPay delegation intent + one outbox command for
     // eligible positive finalized invoices (zero remote calls inside trx; rolls
     // back with the invoice if anything later in this transaction fails).
-    if (algaPayFinalizationEnabled) {
+    if (algaPayFinalizationEnabled && derivedStatus !== 'paid') {
       await recordAlgaPayFinalizationIntentInTx({
         trx,
         tenant,
@@ -1616,15 +1589,15 @@ export async function finalizeInvoiceWithKnex(
       const policy = await resolveCreditDrawdownPolicy(knex, tenant, invoice.client_id);
       if (policy.autoApplyEnabled === false) return;
 
-      const availableCredit = await getAvailableCredit(knex, tenant, invoice.client_id, invoice.currency_code ?? undefined);
-      if (availableCredit <= 0) return;
-
       const updatedInvoice = await withTransaction(knex, async (trx: Knex.Transaction) => {
         return await tenantScopedTable(trx, tenant, 'invoices')
           .where({ invoice_id: invoiceId })
           .first();
       });
       if (!updatedInvoice) return;
+
+      const availableCredit = await getInvoiceAvailableCredit(knex, tenant, invoice.client_id, updatedInvoice);
+      if (availableCredit <= 0) return;
 
       // Headroom is net of recorded payments: a re-finalized paid invoice owes nothing.
       const netPaid = await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -1647,7 +1620,7 @@ export async function finalizeInvoiceWithKnex(
           invoice.client_id,
           invoiceId,
           creditToApply,
-          { systemPolicy: true },
+          { systemPolicy: true, refundCreditFinalizedAt },
         );
       }
     });
@@ -1795,15 +1768,6 @@ async function runPostCommitStep(
   }
 }
 
-export async function settlePrepaidReplenishmentInvoice(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  invoiceId: string,
-  userId: string | null = null,
-): Promise<void> {
-  await settlePrepaidReplenishmentInvoiceCore(knex, tenant, invoiceId, userId);
-}
-
 export const unfinalizeInvoice = withAuth(async (
   user,
   { tenant },
@@ -1885,10 +1849,8 @@ export const unfinalizeInvoice = withAuth(async (
     // blocks return to pending; used blocks abort the whole unfinalization.
     await deactivateHourBlocksForUnfinalizedInvoice(trx, tenant, invoiceId, user.user_id);
 
-    // A draft invoice carries no applied credit: reverse the credit
-    // applications (repeat-safe — already-reversed applications are skipped)
-    // so re-finalizing re-applies credit under the then-current draw-down
-    // policy, symmetric with finalize auto-apply.
+    // Release spendable credit applications so a later finalization can
+    // apply credit under the policy in effect at that time.
     await reverseCreditApplicationsForInvoice(trx, tenant, invoiceId, user.user_id, 'invoice_unfinalized');
 
     // When unfinalizing make sure the invoice returns to draft status even if some
@@ -2948,6 +2910,20 @@ export async function deleteInvoiceWithKnex(
     ) {
       throw expectedInvoiceActionError(
         `Cannot delete invoice ${invoiceId}: canonical recurring detail periods already exist. Cancel the invoice instead of deleting it.`
+      );
+    }
+
+    // The invoice lock serializes this check with new credit applications.
+    // Follow the required transaction link because Citus may lack the allocation FK.
+    const refundCreditHistory = await tenantScopedTable(trx, tenant, 'algapay_adjustment_effects')
+      .where({ effect_kind: 'credit_application' })
+      .whereIn('transaction_id', tenantScopedTable(trx, tenant, 'transactions')
+        .where({ invoice_id: invoiceId })
+        .select('transaction_id'))
+      .first('effect_id');
+    if (refundCreditHistory) {
+      throw expectedInvoiceActionError(
+        'This invoice has refund credit application history. Keep the invoice for your accounting records.'
       );
     }
 

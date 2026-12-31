@@ -145,7 +145,7 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('addLines.title', { defaultValue: 'Add Contract Lines from Presets' })}
+      title={t('addLines.title', { defaultValue: 'Add contract lines from presets' })}
       className="max-w-4xl"
       footer={(
         <div className="flex justify-end space-x-2">
@@ -165,8 +165,8 @@ export const AddContractLinesDialog: React.FC<AddContractLinesDialogProps> = ({
             {isAdding
               ? t('addLines.actions.adding', { defaultValue: 'Adding...' })
               : selectedPresetIds.size === 1
-              ? t('addLines.actions.addSingle', { defaultValue: 'Add ({{count}}) Preset', count: selectedPresetIds.size })
-              : t('addLines.actions.addPlural', { defaultValue: 'Add ({{count}}) Presets', count: selectedPresetIds.size })}
+              ? t('addLines.actions.addSingle', { defaultValue: 'Add ({{count}}) preset', count: selectedPresetIds.size })
+              : t('addLines.actions.addPlural', { defaultValue: 'Add ({{count}}) presets', count: selectedPresetIds.size })}
           </Button>
         </div>
       )}

@@ -13,7 +13,6 @@ import {
   IBucketUsage,
   IQuote,
   IService,
-  IQuoteWithClient,
   IUserWithRoles
 } from '@alga-psa/types';
 import {
@@ -28,7 +27,7 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import {
   isEnterpriseMarketplaceBuild,
   isMarketplaceCoreFlagEnabled,
@@ -39,6 +38,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { loadLineCycleOverrides } from '@alga-psa/shared/billingClients/billingProfileCadence';
 import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
@@ -57,6 +57,12 @@ import {
 } from './clientBillingPermissions';
 import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { selectJobArtifactFileId } from './jobArtifact';
+import {
+  projectClientQuoteDetail,
+  projectClientQuoteListItem,
+  type ClientQuoteDetail,
+  type ClientQuoteListItem,
+} from './clientQuoteProjection';
 
 export type ClientBillingActionError =
   | ActionMessageErrorShape
@@ -227,6 +233,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
+          'cl.is_active': true,
         })
         .select(
           'cl.contract_line_id',
@@ -248,10 +255,7 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
           // frequency can state the one the customer is charged on.
           'cli.billing_cycle as client_billing_cycle'
         )
-        .orderBy([
-          { column: 'cl.is_active', order: 'desc' },
-          { column: 'cc.start_date', order: 'desc' },
-        ])
+        .orderBy('cc.start_date', 'desc')
         .first();
       scopedDb.tenantJoin(planQuery, 'contracts as c', 'cc.contract_id', 'c.contract_id');
       scopedDb.tenantJoin(planQuery, 'contract_lines as cl', 'c.contract_id', 'cl.contract_id');
@@ -264,7 +268,13 @@ export const getClientContractLine = withAuth(async (user, { tenant }): Promise<
       return plan;
     }
 
-    return plan ? normalizeLiveRecurringStorage(plan as any) as IClientContractLine : null;
+    if (!plan) return null;
+    // A billing profile with its own cycle bills the line on that one.
+    const cycleOverrides = await loadLineCycleOverrides(knex, tenant, { contractLineIds: [plan.contract_line_id] });
+    return normalizeLiveRecurringStorage({
+      ...(plan as any),
+      client_billing_cycle: cycleOverrides.get(plan.contract_line_id) ?? (plan as any).client_billing_cycle,
+    }) as IClientContractLine;
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -492,7 +502,7 @@ export const getClientCreditHistory = withAuth(async (user, { tenant }): Promise
   }
 });
 
-export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<IQuoteWithClient[]>> => {
+export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientQuoteListItem[]>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -515,7 +525,9 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
     }
 
     const quotes = await Quote.listByClient(knex, tenant, clientId);
-    return quotes.filter((quote) => quote.status && quote.status !== 'draft');
+    return quotes
+      .filter((quote) => quote.status && quote.status !== 'draft')
+      .map(projectClientQuoteListItem);
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -526,7 +538,7 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   }
 });
 
-export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<IQuote>> => {
+export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -585,7 +597,7 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         });
       }
 
-      return updatedQuote;
+      return projectClientQuoteDetail(updatedQuote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -597,12 +609,29 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
   }
 });
 
+/**
+ * Small copies of the line pictures as embedded data, by quote_item_id. The browser gets no document
+ * id or file id, and the product documents stay internal.
+ */
+export const getClientQuoteImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string
+): Promise<ClientBillingActionResult<Record<string, string>>> => {
+  const knex = await getConnection(tenant);
+  const quote = await withTransaction(knex, (trx: Knex.Transaction) => getAuthorizedClientQuote(trx, user, tenant, quoteId));
+  if (isClientBillingActionError(quote)) {
+    return quote;
+  }
+  return loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []);
+});
+
 export const acceptClientQuote = withAuth(async (
   user,
   { tenant },
   quoteId: string,
   selectedOptionalQuoteItemIds: string[] = []
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -618,7 +647,7 @@ export const acceptClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -635,7 +664,7 @@ export const rejectClientQuote = withAuth(async (
   { tenant },
   quoteId: string,
   rejectionReason: string
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
   const trimmedReason = rejectionReason.trim();
 
@@ -656,7 +685,7 @@ export const rejectClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -1105,6 +1134,8 @@ export const sendClientInvoiceEmail = withAuth(async (user, { tenant }, invoiceI
       tenant,
       userId: user.user_id,
       invoiceIds: [invoiceId],
+      // The person asking wants the invoice; the client's other copy recipients did not ask again.
+      includeCopies: false,
     });
     const { jobId, scheduledJobId } = await enqueueImmediateJob('invoice_email', jobData);
 
@@ -1259,9 +1290,21 @@ export const getClientJobStatus = withAuth(async (user, { tenant }, jobId: strin
   }
 });
 
+const currentUsageServiceFields = [
+  'tenant', 'service_id', 'service_name', 'description',
+  'default_rate', 'unit_of_measure', 'category_id', 'billing_method',
+  'custom_service_type_id', 'tax_rate_id', 'item_kind', 'is_active',
+  'sku', 'vendor', 'manufacturer', 'product_category',
+  'is_license', 'license_term', 'license_billing_cadence', 'barcode',
+  'unit_code', 'available_from_price_book_id', 'available_from', 'available_requested_active',
+  'created_at',
+] as const;
+
+export type CurrentUsageService = Pick<IService, Extract<(typeof currentUsageServiceFields)[number], keyof IService>>;
+
 export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<{
   bucketUsage: IBucketUsage | null;
-  services: IService[];
+  services: CurrentUsageService[];
 }>> => {
   const knex = await getConnection(tenant);
 
@@ -1293,10 +1336,11 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
 
       // Get all services associated with the client's plan
       const servicesQuery = scopedDb.table('service_catalog')
-        .select('service_catalog.*')
+        .select(currentUsageServiceFields.map((field) => `service_catalog.${field}`))
         .where({
           'cc.client_id': clientId,
           'cc.is_active': true,
+          'cl.is_active': true,
         });
       scopedDb.tenantJoin(servicesQuery, 'contract_line_services', 'service_catalog.service_id', 'contract_line_services.service_id');
       scopedDb.tenantJoin(servicesQuery, 'contract_lines as cl', 'contract_line_services.contract_line_id', 'cl.contract_line_id');
@@ -1305,7 +1349,7 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
 
       return {
         bucketUsage: (bucketUsage ?? null) as IBucketUsage | null,
-        services: services as unknown as IService[]
+        services: services as unknown as CurrentUsageService[]
       };
     });
 

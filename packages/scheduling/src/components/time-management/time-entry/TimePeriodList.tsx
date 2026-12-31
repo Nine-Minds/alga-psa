@@ -1,5 +1,5 @@
 import React from 'react';
-import { ITimePeriodWithStatusView, TimeSheetStatus } from '@alga-psa/types';
+import { type ColumnDefinition, ITimePeriodWithStatusView, TimeSheetStatus } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -7,6 +7,7 @@ import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { Settings, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { formatISO, parseISO } from 'date-fns';
@@ -36,6 +37,8 @@ interface TimePeriodListProps {
   canManagePeriods?: boolean;
   /** Whether the viewer can open the time settings route. */
   showTimeSettingsLink?: boolean;
+  /** Whose time periods these are; shown between the heading and the list. */
+  subjectPicker?: React.ReactNode;
 }
 
 function formatPeriodRange(startDate: string, endDate: string): string {
@@ -49,6 +52,7 @@ export function TimePeriodList({
   onDeletePeriods,
   canManagePeriods = false,
   showTimeSettingsLink = true,
+  subjectPicker,
 }: TimePeriodListProps) {
   const { t } = useTranslation('msp/time-entry');
   const { formatDate, formatNumber } = useFormatters();
@@ -205,7 +209,7 @@ export function TimePeriodList({
     const statusBadgeConfig: Record<string, { variant: 'outline' | 'secondary' | 'success' | 'warning'; label: string }> = {
       DRAFT: {
         variant: 'outline',
-        label: t('common.states.inProgress', { defaultValue: 'In Progress' })
+        label: t('common.states.inProgress', { defaultValue: 'In progress' })
       },
       SUBMITTED: {
         variant: 'secondary',
@@ -217,7 +221,7 @@ export function TimePeriodList({
       },
       CHANGES_REQUESTED: {
         variant: 'warning',
-        label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' })
+        label: t('common.states.changesRequested', { defaultValue: 'Changes requested' })
       },
     };
 
@@ -259,7 +263,7 @@ export function TimePeriodList({
     router.push('/msp/settings?tab=time-entry&subtab=time-periods');
   };
 
-  const selectionColumn = {
+  const selectionColumn: ColumnDefinition<ITimePeriodWithStatusView> = {
     title: (
       <div className="flex items-center justify-center" onClick={(event: React.MouseEvent) => event.stopPropagation()}>
         <Checkbox
@@ -278,7 +282,7 @@ export function TimePeriodList({
       </div>
     ),
     dataIndex: 'selection',
-    width: '4%',
+    kind: 'selection',
     sortable: false,
     render: (_: unknown, record: ITimePeriodWithStatusView) => {
       if (getRowRemoval(record) === null) {
@@ -303,17 +307,18 @@ export function TimePeriodList({
     }
   };
 
-  const baseColumns = [
+  const baseColumns: ColumnDefinition<ITimePeriodWithStatusView>[] = [
     {
       title: t('timePeriodList.columns.period', { defaultValue: 'Period' }),
       dataIndex: 'start_date',
-      width: '30%',
+      kind: 'text',
       render: (_: unknown, record: ITimePeriodWithStatusView) => formatPeriodRange(record.start_date, record.end_date)
     },
     {
       title: t('timePeriodList.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'timeSheetStatus',
-      width: '20%',
+      kind: 'status',
+      keep: 1,
       render: (status: TimeSheetStatus, record: ITimePeriodWithStatusView) => {
         const config = getStatusBadgeConfig(status);
         return (
@@ -329,27 +334,30 @@ export function TimePeriodList({
       }
     },
     {
-      title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours Entered' }),
+      title: t('timePeriodList.columns.hoursEntered', { defaultValue: 'Hours entered' }),
       dataIndex: 'hoursEntered',
-      width: '12%',
+      kind: 'number',
+      keep: 2,
       render: (hoursEntered: number) => formatHoursEntered(hoursEntered)
     },
     {
-      title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days Logged' }),
+      title: t('timePeriodList.columns.daysLogged', { defaultValue: 'Days logged' }),
       dataIndex: 'daysLogged',
-      width: '10%',
+      kind: 'number',
+      keep: 3,
       render: (daysLogged: number) => formatDaysLogged(daysLogged)
     },
     {
-      title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last Entry' }),
+      title: t('timePeriodList.columns.lastEntry', { defaultValue: 'Last entry' }),
       dataIndex: 'lastEntryDate',
-      width: '14%',
+      kind: 'date',
+      keep: 4,
       render: (lastEntryDate?: string) => formatLastEntryDate(lastEntryDate)
     },
     {
       title: t('timePeriodList.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'action',
-      width: '10%',
+      kind: 'actions',
       // Removal is selection-driven (checkbox + floating bulk bar); no per-row delete here.
       render: (_: unknown, record: ITimePeriodWithStatusView) => (
         <Button
@@ -366,23 +374,21 @@ export function TimePeriodList({
   const columns = removalEnabled ? [selectionColumn, ...baseColumns] : baseColumns;
 
   return (
-    <div className="space-y-4 w-full">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="text-2xl font-bold">
-          {t('timePeriodList.title', { defaultValue: 'Select a Time Period' })}
-        </h2>
-        {showTimeSettingsLink && (
+    <ListPage>
+      <ListPageHeading
+        title={t('timePeriodList.title', { defaultValue: 'Select a time period' })}
+        actions={showTimeSettingsLink && (
           <Button
             id="manage-time-periods-button"
             onClick={navigateToTimeSettings}
             variant="soft"
-            className="flex items-center gap-2"
           >
-            <Settings className="h-4 w-4" />
-            {t('common.actions.manageTimePeriods', { defaultValue: 'Manage Time Periods' })}
+            <Settings className="mr-2 h-4 w-4" />
+            {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}
-      </div>
+      />
+      {subjectPicker && <div className="mb-head">{subjectPicker}</div>}
       <DataTable
         id="time-periods-list"
         data={timePeriods}
@@ -452,6 +458,6 @@ export function TimePeriodList({
           confirmLabel={t('common.actions.remove', { defaultValue: 'Remove' })}
         />
       )}
-    </div>
+    </ListPage>
   );
 }

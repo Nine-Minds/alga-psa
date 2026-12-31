@@ -174,6 +174,13 @@ describe('descriptor-driven checklist rule editor', () => {
     });
   });
 
+  it('leaves the value list its own height, so several choices show at once', () => {
+    render(<ChecklistRuleMatchers {...props({ join: 'and', clauses: [{ path: 'client.tags', operator: 'in', value: [tag] }] })} />);
+    const list = screen.getByLabelText(`${P}.value`) as HTMLSelectElement;
+    expect(list.multiple).toBe(true);
+    expect(list.className).not.toMatch(/(^|\s)(max-)?h-/);
+  });
+
   it('preserves unavailable tag ids when another tag is selected', () => {
     const input = props({ join: 'and', clauses: [{ path: 'client.tags', operator: 'in', value: [other] }] });
     render(<ChecklistRuleMatchers {...input} />);

@@ -37,7 +37,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   };
   const openTransforms = async () => {
     await page.locator('[data-automation-id="invoice-designer-transforms-tab"]').click();
-    await choose('#invoice-designer-transforms-sample-select', 'Ticket Time Detail');
+    await choose('#invoice-designer-transforms-sample-select', 'Ticket time detail');
   };
   const assertDates = async () => {
     const output = page.locator('section').filter({ has: page.getByText('Output preview', { exact: true }) });
@@ -50,10 +50,10 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   await page.goto('/msp/billing?tab=invoice-templates&templateId=new');
   await page.locator('#templateName').fill(name);
   await openTransforms();
-  await choose('#invoice-designer-transforms-source-binding', /^Billed Time Entries(?: \(timeEntries\))?$/);
+  await choose('#invoice-designer-transforms-source-binding', /^Billed time entries(?: \(timeEntries\))?$/);
   await page.locator('#invoice-designer-transforms-output-binding').fill(outputBinding);
   await page.locator('#invoice-designer-transforms-output-binding').press('Tab');
-  await page.getByRole('button', { name: '+ Sort', exact: true }).first().click();
+  await page.locator('#transform-add-sort').click();
   await choose('[role="combobox"][id^="transform-sort-field-"]', 'date');
   await choose('[role="combobox"][id^="transform-sort-direction-"]', 'Descending');
   await assertDates();
@@ -62,7 +62,7 @@ test('an administrator authors a billed-time date sort and reopens its persisted
   // table so billed time does not replace the invoice's charge presentation.
   await page.locator('#designer-palette-add-table').click();
   await page.locator('#designer-palette-add-dynamic-table').click();
-  await choose('#designer-table-source-binding', `${outputBinding} (Transforms output)`);
+  await choose('#designer-table-source-binding', `${outputBinding} (transforms output)`);
   const removeColumns = page.locator('button[id^="designer-remove-column-"]');
   for (let remaining = await removeColumns.count(); remaining > 0; remaining--) {
     await removeColumns.first().click();
@@ -343,10 +343,10 @@ test('an administrator authors a billed-time date sort and reopens its persisted
       await page.goto(`/msp/time-entry/timesheet/${block.sheetId}`);
       for (const [index, hours] of [1, 3].entries()) {
         await page.locator('#add-work-item-button').click();
-        const picker = page.getByRole('dialog', { name: 'Add Work Item', exact: true });
+        const picker = page.getByRole('dialog', { name: 'Add work item', exact: true });
         await picker.getByPlaceholder('Search work items...').fill(block.tickets[index].ticket_number);
         await picker.getByRole('listitem').filter({ hasText: block.tickets[index].ticket_number }).click();
-        const editor = page.getByRole('dialog', { name: /Time Entry/ });
+        const editor = page.getByRole('dialog', { name: /time entry/i });
         await editor.getByRole('combobox').filter({ hasText: 'Select a service' }).click();
         await page.getByRole('option', { name: block.serviceName, exact: true }).click();
         await page.locator('#time-entry-dialog-duration-hours-0').fill(String(hours));
@@ -370,21 +370,15 @@ test('an administrator authors a billed-time date sort and reopens its persisted
       // Select the complete client/window through the real UI so the
       // recurring lines and the non-contract overage are invoiced together.
       const client = await database('clients').where({ tenant: tenant.tenantId, client_id: blockIds.clientId }).first();
-      await page.goto('/msp/billing?tab=invoicing&subtab=generate');
-      await page.locator('#automatic-invoices-filters-button').click();
-      const throughDate = page.locator('#billing-period-date-range-to');
-      await throughDate.fill('10/02/2026');
-      await throughDate.press('Tab');
-      await page.locator('#apply-billing-period-date-filter').click();
-      await page.keyboard.press('Escape');
-      await page.locator('#filter-clients-input').fill(client.client_name);
+      await page.goto('/msp/billing?tab=invoicing&subtab=generate&generate.period=&generate.period=2026-10-02');
+      await page.locator('#automatic-invoices-search').fill(client.client_name);
       const dueRow = page.locator('[data-automation-id="automatic-invoices-table"]').getByRole('row')
         .filter({ hasText: client.client_name })
         .filter({ has: page.locator('input[type="checkbox"][id^="select-"]:not([id^="select-child-"])') });
       await expect(dueRow).toHaveCount(1);
       await dueRow.getByRole('checkbox').check();
       await page.locator('#preview-selected-button').click();
-      const preview = page.getByRole('dialog', { name: 'Invoice Preview', exact: true });
+      const preview = page.getByRole('dialog', { name: 'Invoice preview', exact: true });
       await expect(preview).toContainText('$1,127.50');
       await page.locator('#generate-invoice-from-preview-button').click();
       await expect(preview).toBeHidden();

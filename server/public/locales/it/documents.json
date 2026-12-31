@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "{{count}} core",
       "cpuCoreCount_other": "{{count}} core",
       "cpuCoreCount_many": "{{count}} core"
+    },
+    "orderImport": {
+      "setupFee": "Configurazione iniziale: {{item}}",
+      "discount": "Sconto",
+      "imported": "L’ordine è stato importato come preventivo {{quote}}.",
+      "importedNumbered": "L’ordine {{order}} è stato importato come preventivo {{quote}}."
     }
   },
   "errors": {
@@ -221,6 +227,9 @@
       "typeNotAllowed": "Questo tipo di file non è consentito.",
       "contentMismatch": "Il contenuto di questo file non corrisponde al suo tipo di file, quindi non è stato caricato. Verificare di aver scelto il file corretto.",
       "sessionRequired": "Per caricare documenti è necessaria la sessione. Effettuare di nuovo l’accesso."
+    },
+    "productImage": {
+      "notAnImage": "Solo un'immagine JPEG, PNG o un'altra immagine leggibile può essere l'immagine del prodotto."
     }
   },
   "time": {

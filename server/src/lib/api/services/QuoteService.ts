@@ -16,6 +16,7 @@ import {
   convertQuoteToDraftInvoice,
   convertQuoteToDraftContractAndInvoice,
   convertQuoteToDraftSalesOrder,
+  generatePendingQuoteImagePreviews,
   importOrderedQuote,
   OrderedQuoteImportError,
   type OrderedQuoteImportAuthorizer,
@@ -88,6 +89,7 @@ function throwQuoteApiError(error: unknown): never {
     message === 'Quote templates do not participate in status transitions' ||
     message.startsWith('Invalid quote status transition from ') ||
     message === 'Quote templates cannot be revised' ||
+    message === 'Quote content can only be edited in draft status' ||
     message === 'Only sent or rejected quotes can be revised' ||
     message.startsWith('Quote templates cannot be converted') ||
     message.startsWith('Only accepted quotes can be converted') ||
@@ -583,6 +585,7 @@ export class QuoteService extends BaseService<IQuote> {
 
   async send(quoteId: string, data: SendQuoteApi, context: ServiceContext): Promise<IQuote> {
     const { knex } = await this.getKnex();
+    await generatePendingQuoteImagePreviews(knex, context.tenant, quoteId);
 
     return withTransaction(knex, async (trx) => {
       const quote = await Quote.getById(trx, context.tenant, quoteId);

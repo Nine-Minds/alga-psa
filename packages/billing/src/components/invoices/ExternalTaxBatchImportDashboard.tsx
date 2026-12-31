@@ -187,6 +187,7 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.invoice', { defaultValue: 'Invoice' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
@@ -196,16 +197,22 @@ export function ExternalTaxBatchImportDashboard() {
     },
     {
       title: t('externalTax.columns.client', { defaultValue: 'Client' }),
-      dataIndex: 'client_name'
+      dataIndex: 'client_name',
+      kind: 'text',
+      keep: 1
     },
     {
       title: t('externalTax.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
+      keep: 2,
       render: (value) => formatCurrency(Number(value) / 100, tenantCurrency)
     },
     {
       title: t('externalTax.columns.system', { defaultValue: 'System' }),
       dataIndex: 'adapter_type',
+      kind: 'status',
+      keep: 3,
       render: (value) => (
         <div className="flex items-center gap-1">
           <Cloud className="h-3 w-3 text-blue-600" />
@@ -216,6 +223,8 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
+      keep: 4,
       render: (value) => formatDate(value, {
         year: 'numeric',
         month: 'short',
@@ -225,6 +234,8 @@ export function ExternalTaxBatchImportDashboard() {
     {
       title: t('externalTax.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'invoice_id',
+      kind: 'actions',
+      keep: 'always',
       render: (value, record) => (
         <Button
           id={`import-tax-${record.invoice_id}`}
@@ -244,7 +255,7 @@ export function ExternalTaxBatchImportDashboard() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Cloud className="h-5 w-5 text-blue-600" />
-          {t('externalTax.title', { defaultValue: 'External Tax Import' })}
+          {t('externalTax.title', { defaultValue: 'External tax import' })}
         </CardTitle>
         <CardDescription>
           {t('externalTax.description', {
@@ -299,7 +310,7 @@ export function ExternalTaxBatchImportDashboard() {
               ) : (
                 <>
                   <Download className="h-4 w-4 mr-2" />
-                  {t('externalTax.actions.importAll', { defaultValue: 'Import All' })}
+                  {t('externalTax.actions.importAll', { defaultValue: 'Import all' })}
                 </>
               )}
             </Button>

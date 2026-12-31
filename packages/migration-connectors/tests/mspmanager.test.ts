@@ -519,6 +519,33 @@ describe('mspmanager-odata', () => {
     expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
   });
 
+  it('reads times and rates with the decimal mark of their file, and reports one with two meanings once, on its row', async () => {
+    const inputDir = join(workDir, 'decimal-commas');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    const TicketId = 'e1111111-1111-4111-8111-111111111111';
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId;TicketId;UserId;StartTime;EndTime;TimeActualHrs;TimeActual',
+      `1;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;1,25;75`, '',
+      `2;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;1.234;75`,
+      `3;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;;90,0`,
+      `4;${TicketId};u;2026-03-02T15:00:00Z;2026-03-02T17:00:00Z;;`,
+    ].join('\n'));
+    await writeFile(join(inputDir, 'ServiceItems.csv'), [
+      'ServiceItemId;ServiceItemName;CustomerId;IsActive;HourlyRate;Currency',
+      'a;Support;11111111-1111-4111-8111-111111111111;true;15,25;EUR',
+      'b;Backup;11111111-1111-4111-8111-111111111111;true;1.234;EUR',
+    ].join('\n'));
+    const result = await produce(inputDir, 'decimal-commas');
+    const reader = new AmpSqliteReader(result.outputPath);
+    try {
+      expect(reader.allRows('time_entries').map((row) => row.duration_minutes)).toEqual([75, null, 90, 120]);
+      expect(reader.allRows('contracts').map((row) => JSON.parse(String(row.extension_json)).rate_minor)).toEqual(['1525', undefined]);
+    } finally { reader.close(); }
+    expect(result.diagnostics?.filter(({ code }) => code === 'CSV_AMBIGUOUS_VALUE').map(({ sourceRow, params }: any) => [params?.feed, params?.column, sourceRow]).sort()).toEqual([
+      ['ServiceItems.csv', 'HourlyRate', 3], ['TicketTimeEntriesView.csv', 'TimeActualHrs', 4],
+    ]);
+  });
+
   it('counts cleared links per column so they cannot hide a skipped row', async () => {
     const inputDir = join(workDir, 'many-links');
     await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
@@ -581,6 +608,48 @@ describe('mspmanager-odata', () => {
       const names = reader.allRows('custom_field_values').map(row => row.field_name);
       expect(names).toContain('Asset Label');
       expect(names.filter(name => columns.includes(String(name)))).toEqual([]);
+    } finally {
+      reader.close();
+    }
+  });
+
+  it.each(['single-feed', 'combined'])('uses the last repeated Excel cell in a %s workbook', async (layout) => {
+    const dir = join(workDir, `repeated-${layout}`);
+    await writeWorkbook(dir);
+    const path = join(dir, 'mspmanagerdata1.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(path);
+    const customers = workbook.getWorksheet('Customers')!;
+    const headers = customers.getRow(1);
+    const nameColumn = headers.values instanceof Array ? headers.values.indexOf('Customer Name') : -1;
+    expect(nameColumn).toBeGreaterThan(0);
+    const duplicate = headers.cellCount + 1;
+    headers.getCell(duplicate).value = 'Customer Name';
+    customers.eachRow((row, index) => {
+      if (index === 1) return;
+      row.getCell(nameColumn).value = `First customer ${index}`;
+      row.getCell(duplicate).value = `Last customer ${index}`;
+    });
+    if (layout === 'combined') {
+      await workbook.xlsx.writeFile(path);
+    } else {
+      await cp(fixturesDir, dir, { recursive: true });
+      await rm(path);
+      await rm(join(dir, 'Customers.json'));
+      const feedWorkbook = new ExcelJS.Workbook();
+      const feedSheet = feedWorkbook.addWorksheet('Customers');
+      customers.eachRow((row) => {
+        const cells = Array.from({ length: duplicate }, (_, index) => row.getCell(index + 1).value);
+        feedSheet.addRow(cells);
+      });
+      await feedWorkbook.xlsx.writeFile(join(dir, 'Customers.xlsx'));
+    }
+    const { outputPath } = await produce(dir, `repeated-${layout}`);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('organizations').map(({ name }) => name).sort()).toEqual(
+        Array.from({ length: customers.actualRowCount - 1 }, (_, index) => `Last customer ${index + 2}`).sort(),
+      );
     } finally {
       reader.close();
     }

@@ -93,7 +93,7 @@ describe('DesignerShell field display controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Display Format')).toBeTruthy();
+    expect(screen.getByText('Display format')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Display format: Multiline' }));
 
@@ -106,7 +106,7 @@ describe('DesignerShell field display controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Display Format')).toBeTruthy();
+    expect(screen.getByText('Display format')).toBeTruthy();
   });
 
   it('shows address display controls for imported tenantClient.address bindings', () => {
@@ -114,7 +114,7 @@ describe('DesignerShell field display controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Display Format')).toBeTruthy();
+    expect(screen.getByText('Display format')).toBeTruthy();
   });
 
   it('shows address display controls for contact.address', () => {
@@ -122,7 +122,7 @@ describe('DesignerShell field display controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Display Format')).toBeTruthy();
+    expect(screen.getByText('Display format')).toBeTruthy();
   });
 
   it('does not show address display controls for non-address bindings', () => {
@@ -130,6 +130,6 @@ describe('DesignerShell field display controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.queryByText('Display Format')).toBeNull();
+    expect(screen.queryByText('Display format')).toBeNull();
   });
 });

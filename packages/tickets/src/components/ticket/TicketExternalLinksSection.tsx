@@ -18,13 +18,13 @@ import {
   MessagesSquare,
   MoreVertical,
   Plug,
-  Plus,
   SquareKanban,
   Ticket,
   Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -44,7 +44,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { ExternalLinkRelationship, ExternalSystemActor } from '@alga-psa/types';
+import { externalRecordReference, type ExternalLinkRelationship, type ExternalSystemActor } from '@alga-psa/types';
 import { ExternalLinkFields, resolveExternalLinkPreview } from './ExternalLinkFields';
 import type {
   ExternalSystemOption,
@@ -328,7 +328,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
       if (!form.externalId.trim()) {
-        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
         return;
       }
     }
@@ -449,7 +449,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
       >
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
         {editingLink
-          ? t('externalLinks.actions.save', 'Save')
+          ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
       </Button>
     </div>
@@ -493,9 +493,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
           <div className="space-y-1">
             {ticketLevelLinks.map((link) => {
               const systemLabel = link.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : link.display.label;
-              const labelText = link.realm
-                ? `${link.realm}/${link.external_id}`
-                : link.external_id;
+              const labelText = externalRecordReference(link);
               return (
                 <div
                   key={link.link_id}
@@ -588,16 +586,14 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         )}
 
         {!isLoading && ticketLevelLinks.length === 0 && !disabled ? (
-          <Button
+          <CreateButton
             id={`${id}-empty-add-button`}
             type="button"
             variant="outline"
             size="sm"
             onClick={openAdd}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('externalLinks.actions.add', 'Add link')}
-          </Button>
+            label={t('externalLinks.actions.add', 'Add link')}
+          />
         ) : null}
       </div>
 

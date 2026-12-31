@@ -2,11 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { bootstrapIframe } from '@ee/lib/extensions/ui/iframeBridge';
+import { isDomainUnderRoot } from '@alga-psa/shared/extensions/domain';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 type Props = {
   domain: string;
+  /** This deployment's EXT_DOMAIN_ROOT. Only domains under it may talk to the host page. */
+  domainRoot: string;
   extensionId: string;
   contentHash?: string | null;
 };
@@ -20,6 +23,7 @@ function extractThemeVariables(): Record<string, string> {
 
   const root = document.documentElement;
   const computed = getComputedStyle(root);
+  const isDark = root.classList.contains('dark');
 
   // Helper to get RGB variable and convert to hex
   // Handles both space-separated (e.g. "255 255 255") and comma-separated (e.g. "0, 0, 0") values
@@ -81,6 +85,11 @@ function extractThemeVariables(): Record<string, string> {
     '--alga-primary-soft-hover': rgbToHex(getVar('--color-primary-100')),
     '--alga-primary-border': rgbToHex(getVar('--color-primary-300')),
 
+    // Tint of the chosen ViewSwitcher option; stronger on dark grounds.
+    // Same values as lightTokens / darkTokens in packages/ui-kit/src/theme/tokens.ts.
+    '--alga-selected-tint': isDark ? '30%' : '18%',
+    '--alga-selected-tint-hover': isDark ? '38%' : '26%',
+
     // Success/Warning
     '--alga-success': rgbToHex(getVar('--color-status-success')),
     '--alga-warning': rgbToHex(getVar('--color-status-warning')),
@@ -91,7 +100,7 @@ function extractThemeVariables(): Record<string, string> {
   };
 }
 
-export default function ExtensionIframe({ domain, extensionId, contentHash }: Props) {
+export default function ExtensionIframe({ domain, domainRoot, extensionId, contentHash }: Props) {
   const { t } = useTranslation('msp/extensions');
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -112,8 +121,7 @@ export default function ExtensionIframe({ domain, extensionId, contentHash }: Pr
     const iframe = iframeRef.current;
     if (!iframe || !src) return;
 
-    const isAllowedDomain = domain === 'apps.algapsa.com' || domain.endsWith('.apps.algapsa.com');
-    if (!isAllowedDomain) {
+    if (!isDomainUnderRoot(domain, domainRoot)) {
       console.warn('ExtensionIframe: refusing to bootstrap non-allowed domain', { domain });
       return;
     }
@@ -166,7 +174,7 @@ export default function ExtensionIframe({ domain, extensionId, contentHash }: Pr
       observer.disconnect();
       cleanupBridge();
     };
-  }, [src, domain, extensionId]);
+  }, [src, domain, domainRoot, extensionId]);
 
   useEffect(() => {
     // Reset state whenever the domain changes so we show the loading state again.

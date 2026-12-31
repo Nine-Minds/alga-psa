@@ -49,6 +49,14 @@
       "import": "./dist/models/index.js",
       "require": "./dist/models/index.js"
     },
+    "./lib/durationHelpers": {
+      "types": "./src/lib/durationHelpers.ts",
+      "import": "./src/lib/durationHelpers.ts"
+    },
+    "./lib/callArtifactAccess": {
+      "types": "./src/lib/callArtifactAccess.ts",
+      "import": "./src/lib/callArtifactAccess.ts"
+    },
     "./lib/onlineMeetingArtifactCapture": {
       "types": "./src/lib/onlineMeetingArtifactCapture.ts",
       "import": "./src/lib/onlineMeetingArtifactCapture.ts"
@@ -76,6 +84,10 @@
     "./lib/contactActionErrorCodes": {
       "import": "./src/lib/contactActionErrorCodes.ts",
       "types": "./src/lib/contactActionErrorCodes.ts"
+    },
+    "./lib/contactGroupRecords": {
+      "import": "./src/lib/contactGroupRecords.ts",
+      "types": "./src/lib/contactGroupRecords.ts"
     },
     "./lib/createContactRoute": {
       "import": "./src/lib/createContactRoute.ts",

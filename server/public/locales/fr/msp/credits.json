@@ -38,6 +38,7 @@
     "edit": "Modifier",
     "expire": "Expirer",
     "addCredit": "Ajouter un crédit",
+    "newCredit": "Nouveau crédit",
     "cancel": "Annuler",
     "viewAllCredits": "Voir tous les crédits",
     "running": "En cours...",
@@ -46,8 +47,6 @@
     "applying": "Application...",
     "select": "Sélectionner",
     "selected": "Sélectionné",
-    "saveChanges": "Enregistrer les modifications",
-    "saving": "Enregistrement...",
     "transfer": "Transférer"
   },
   "settings": {
@@ -180,7 +179,6 @@
       "expirationDate": "Date d'expiration (facultatif)"
     },
     "placeholders": {
-      "amount": "Saisissez le montant",
       "description": "Motif du crédit",
       "expirationDate": "Sélectionnez la date d'expiration"
     },

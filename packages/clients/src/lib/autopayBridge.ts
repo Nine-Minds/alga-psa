@@ -11,6 +11,9 @@
  * responsible for authenticating the user and checking permissions first.
  */
 
+import type { AutopayOverviewResult } from '@alga-psa/types';
+import { isMissingEnterprisePaymentsModule } from '@alga-psa/shared/billingClients/billingProfilePayments';
+
 function isEnterpriseBuild(): boolean {
   return process.env.EDITION === 'ee' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
 }
@@ -33,10 +36,14 @@ export async function startSavedPaymentMethodSetup(tenantId: string, clientId: s
   return (await ee.SavedPaymentMethodService.create(tenantId)).startSetup(clientId, billingProfileId, returnTo, publicConfirmation);
 }
 
-export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<Record<string, unknown> | null> {
-  const ee = await loadEnterpriseAutopay();
-  if (!ee?.AutopayService) return null;
-  return (await ee.AutopayService.create(tenantId)).getProfileOverview(billingProfileId);
+export async function getAutopayProfileOverview(tenantId: string, billingProfileId: string): Promise<AutopayOverviewResult | null> {
+  const ee = await loadEnterpriseAutopay().catch((error: unknown) => {
+    if (isMissingEnterprisePaymentsModule(error)) return null;
+    throw error;
+  });
+  if (!ee?.AutopayService) return { enabled: false, status: 'unavailable' };
+  const service: { getProfileOverview(id: string): Promise<AutopayOverviewResult | null> } = await ee.AutopayService.create(tenantId);
+  return service.getProfileOverview(billingProfileId);
 }
 
 export async function enrollBillingProfileAutopay(tenantId: string, billingProfileId: string, paymentMethodId: string, authorization: Record<string, unknown>): Promise<boolean> {

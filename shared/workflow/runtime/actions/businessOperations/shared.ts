@@ -9,6 +9,7 @@ import type { ActionContext } from '../../registries/actionRegistry';
 import type { ContactCreateActor } from '../../../../models/contactCreateCommand';
 import { coManagedWorkflowTicketSeam } from '../../../../lib/coManagedDelivery';
 import { isBoardFieldRuleError } from '../../../../lib/tickets/boardFieldRules';
+import { isTicketContactGroupError } from '../../../../lib/tickets/ticketContactGroup';
 import {
   createHostPolicy,
   FetchHostNotAllowedError,
@@ -87,10 +88,10 @@ export function rethrowAsStandardError(ctx: ActionContext, error: unknown): neve
       details: { ...error.details, messageKey: key, messageParams: params },
     });
   }
-  // R6: a board-owned field the rules refused. The workflow author picked that priority or
+  // A contact group that is not one of the ticket's client, or, R6, a board-owned field the rules refused. The workflow author picked that priority or
   // category, so it reads as a validation error naming the field — the way a server action reports
   // it — instead of collapsing to INTERNAL_ERROR below.
-  if (isBoardFieldRuleError(error)) {
+  if (isBoardFieldRuleError(error) || isTicketContactGroupError(error)) {
     throwActionError(ctx, {
       category: 'ValidationError',
       code: 'VALIDATION_ERROR',
@@ -379,6 +380,11 @@ export async function withTenantTransaction<T>(
   });
 }
 
+/** What an event published by this run must carry so the worker can refuse to start a workflow already in its chain. */
+export function workflowProvenance(ctx: ActionContext, tx: TenantTxContext): { workflowRunId: string; workflowLineage: string[] } {
+  return { workflowRunId: ctx.runId, workflowLineage: [...tx.lineage, tx.workflowId] };
+}
+
 /**
  * The run's actor as the contact create command reads it. The run actor is always a user row (resolveRunContext);
  * the command resolves roles, bundles and scope from the ids itself.
@@ -486,7 +492,8 @@ export async function attachDocumentToTicket(
   let unclaimedObject: { delete(path: string): Promise<void>; path: string } | null = null;
   if (input.source.file_id) {
     fileRecord = await db.table('external_files').where({ file_id: input.source.file_id, is_deleted: false }).first();
-    if (!fileRecord) {
+    const { productArtifactFileIds } = await import('@alga-psa/storage/productArtifacts');
+    if (!fileRecord || (await productArtifactFileIds(tx.trx, tx.tenantId, [fileRecord.file_id])).size > 0) {
       throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'File not found', details: { file_id: input.source.file_id } });
     }
     if (typeof fileRecord.file_size === 'number' && fileRecord.file_size > getMaxAttachmentBytes()) {

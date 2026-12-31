@@ -1,16 +1,18 @@
 import path from 'node:path';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}'],
+    exclude: [...configDefaults.exclude, '**/*.db.test.ts'],
     passWithNoTests: true,
     testTimeout: 10000,
   },
   resolve: {
     alias: [
+      { find: '@alga-psa/telephony/services/incomingCallPayload', replacement: path.resolve(__dirname, '../telephony/src/services/incomingCallPayload.ts') },
       // The hour-block handler suites in tests/ import workspace packages whose
       // exports maps point at dist builds that this package's test runs do not
       // produce; resolve them to source like the other package vitest configs.

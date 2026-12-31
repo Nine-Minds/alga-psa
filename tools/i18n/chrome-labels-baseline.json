@@ -1,255 +1,234 @@
 {
   "client-portal": {
-    "saveChanges": 2,
-    "saving": 1,
-    "cancel": 4,
-    "back": 4,
-    "arrow": 1
+    "cancel": 2,
+    "back": 3,
+    "arrow": 1,
+    "addNew": 1,
+    "createA": 2
   },
-  "client-portal/service-requests": {
-    "back": 1
+  "common": {
+    "addNew": 2,
+    "createNew": 2,
+    "createA": 2,
+    "requiredStar": 3
   },
   "features/appointments": {
-    "cancel": 1,
-    "back": 1
-  },
-  "features/billing": {
-    "save": 1,
-    "saving": 2,
-    "cancel": 5,
-    "back": 3
-  },
-  "features/documents": {
-    "save": 1,
-    "saving": 2,
-    "cancel": 1,
-    "back": 1
-  },
-  "features/inventory": {
-    "save": 1,
-    "saving": 1,
     "cancel": 1
   },
+  "features/billing": {
+    "cancel": 2,
+    "back": 2,
+    "typedPlus": 1,
+    "createNew": 1
+  },
+  "features/documents": {
+    "cancel": 1,
+    "createNew": 2,
+    "requiredStar": 5
+  },
+  "features/inventory": {
+    "cancel": 1,
+    "createA": 3,
+    "requiredStar": 1
+  },
   "features/projects": {
-    "save": 4,
-    "saveChanges": 2,
-    "saving": 6,
     "cancel": 4,
-    "back": 4,
-    "arrow": 3
+    "back": 3,
+    "arrow": 1,
+    "addNew": 2,
+    "createNew": 4,
+    "requiredStar": 17
   },
   "features/tickets": {
-    "save": 7,
-    "saveChanges": 2,
-    "saving": 5,
     "cancel": 10,
-    "back": 6
+    "back": 4,
+    "createNew": 2,
+    "requiredStar": 9
   },
   "msp/account": {
-    "saving": 1,
     "cancel": 1
   },
   "msp/admin": {
-    "saving": 3,
     "cancel": 2,
-    "back": 1
+    "createA": 1
   },
   "msp/assets": {
-    "save": 5,
-    "saveChanges": 2,
-    "saving": 5,
-    "cancel": 6,
-    "back": 5
+    "cancel": 5,
+    "back": 2,
+    "createA": 2,
+    "requiredStar": 10
   },
   "msp/auth": {
-    "arrow": 1
+    "arrow": 1,
+    "createA": 1
   },
   "msp/billing-settings": {
-    "save": 11,
-    "saveChanges": 3,
-    "saving": 11,
-    "cancel": 15,
-    "back": 1
+    "cancel": 12,
+    "back": 1,
+    "addNew": 2,
+    "createNew": 1,
+    "createA": 2,
+    "requiredStar": 20
   },
   "msp/billing": {
-    "save": 1,
-    "saveChanges": 1,
-    "saving": 4,
     "cancel": 5,
-    "back": 2
+    "back": 1,
+    "createNew": 1
   },
   "msp/calendar": {
-    "saving": 1,
-    "cancel": 1
+    "cancel": 1,
+    "requiredStar": 6
   },
   "msp/chat": {
-    "save": 1,
-    "cancel": 2
+    "cancel": 1
   },
   "msp/clients": {
-    "save": 8,
-    "saving": 4,
-    "cancel": 8,
-    "back": 3
+    "cancel": 7,
+    "back": 1,
+    "addNew": 3,
+    "createNew": 1,
+    "createA": 2,
+    "requiredStar": 12
   },
   "msp/co-managed-lifecycle": {
     "cancel": 2,
     "back": 1
   },
   "msp/contacts": {
-    "save": 1,
-    "saveChanges": 1,
-    "saving": 1,
     "cancel": 3,
-    "back": 2
+    "back": 1,
+    "addNew": 2,
+    "requiredStar": 5
   },
   "msp/contract-lines": {
-    "save": 1,
-    "saveChanges": 1,
-    "saving": 2,
-    "cancel": 2
+    "cancel": 1,
+    "createA": 1,
+    "requiredStar": 18
   },
   "msp/contracts": {
-    "save": 3,
-    "saveChanges": 3,
-    "saving": 6,
-    "cancel": 10,
-    "back": 4,
-    "arrow": 1
+    "cancel": 7,
+    "back": 2,
+    "typedPlus": 1,
+    "createNew": 1,
+    "createA": 3,
+    "requiredStar": 15
   },
   "msp/core": {
-    "save": 2,
     "cancel": 2,
-    "back": 1
+    "back": 1,
+    "addNew": 3,
+    "createA": 4
   },
   "msp/credentials": {
-    "save": 1,
-    "saving": 2,
-    "cancel": 2,
-    "back": 1
+    "cancel": 2
   },
   "msp/credits": {
-    "saveChanges": 1,
-    "saving": 1,
     "cancel": 1
   },
   "msp/email-providers": {
-    "save": 1,
-    "saving": 5,
-    "cancel": 9,
-    "back": 2
+    "cancel": 7,
+    "back": 2,
+    "createA": 2,
+    "requiredStar": 12
   },
   "msp/extensions": {
-    "save": 1,
-    "saveChanges": 1,
-    "cancel": 6,
-    "back": 2
+    "cancel": 6
   },
   "msp/hour-blocks": {
-    "save": 1,
     "cancel": 1
   },
   "msp/integrations": {
-    "save": 4,
-    "saveChanges": 2,
-    "saving": 24,
-    "cancel": 17,
-    "back": 5
+    "save": 1,
+    "cancel": 16,
+    "back": 4,
+    "createNew": 1,
+    "createA": 13,
+    "requiredStar": 1
   },
   "msp/invoicing": {
-    "save": 2,
-    "saveChanges": 1,
-    "saving": 4,
-    "cancel": 12,
-    "back": 2,
-    "arrow": 1
+    "cancel": 11,
+    "arrow": 1,
+    "typedPlus": 3,
+    "createNew": 1,
+    "createA": 1
   },
   "msp/jobs": {
     "cancel": 1
   },
   "msp/keyboard-shortcuts": {
-    "back": 1
+    "back": 1,
+    "createA": 1
   },
   "msp/knowledge-base": {
-    "save": 1,
-    "saving": 1,
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "msp/licensing": {
-    "save": 3,
-    "saving": 1,
     "cancel": 7,
-    "back": 2
+    "back": 1
   },
   "msp/onboarding": {
-    "save": 2,
-    "saving": 3,
     "cancel": 1,
-    "back": 1
+    "back": 1,
+    "addNew": 5,
+    "createA": 1,
+    "requiredStar": 11
   },
   "msp/opportunities": {
-    "save": 2,
-    "saveChanges": 1,
     "cancel": 1,
-    "back": 2,
-    "arrow": 1
+    "back": 1,
+    "arrow": 1,
+    "typedPlus": 2,
+    "createA": 1
   },
   "msp/profile": {
-    "save": 1,
-    "saveChanges": 3,
-    "saving": 1,
     "cancel": 3,
-    "back": 2
+    "requiredStar": 3
   },
   "msp/quotes": {
-    "save": 1,
-    "saving": 3,
     "cancel": 2,
-    "back": 8
+    "back": 3,
+    "typedPlus": 1,
+    "createNew": 1,
+    "createA": 1
+  },
+  "msp/reports": {
+    "typedPlus": 1
   },
   "msp/schedule": {
-    "save": 3,
-    "saving": 3,
     "cancel": 4,
-    "arrow": 1
+    "requiredStar": 7
   },
   "msp/service-catalog": {
-    "saving": 3,
     "cancel": 4,
-    "back": 1
+    "addNew": 1,
+    "requiredStar": 3
   },
   "msp/service-requests": {
-    "cancel": 1,
-    "back": 1
+    "cancel": 1
   },
   "msp/settings": {
-    "save": 6,
-    "saveChanges": 12,
-    "saving": 13,
-    "cancel": 29,
-    "back": 3
+    "cancel": 24,
+    "addNew": 1,
+    "createNew": 5,
+    "createA": 1,
+    "requiredStar": 16
   },
   "msp/surveys": {
-    "saveChanges": 2
+    "createA": 2
   },
   "msp/time-entry": {
-    "save": 1,
-    "saving": 1,
     "cancel": 2,
-    "back": 2
+    "back": 1,
+    "addNew": 1
   },
   "msp/user-activities": {
-    "save": 1,
-    "saving": 1,
-    "cancel": 2,
-    "back": 1
+    "cancel": 1
   },
   "msp/workflows": {
-    "saveChanges": 1,
-    "saving": 3,
-    "cancel": 12,
-    "back": 5,
-    "arrow": 4
+    "cancel": 11,
+    "back": 1,
+    "arrow": 2,
+    "createNew": 1,
+    "createA": 3
   }
 }

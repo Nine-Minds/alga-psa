@@ -82,15 +82,26 @@ function assertTransaction(trx: Knex.Transaction | Knex, caller: string): assert
 }
 
 /**
- * The built-in MSP Admin role of a tenant, identified the way the rest of the
- * codebase does (`roles.msp = true` and a role named "admin", case-insensitive;
- * see policyActions.deleteRole). Returned as a list so a tenant carrying more
- * than one casing variant is handled, never as a single assumed row.
+ * `roles.system_role_key` value that marks a tenant's built-in MSP Admin role.
+ * Set at tenant creation and by migration 20261222090000; never accepted from a
+ * caller and never changed afterwards.
+ */
+export const MSP_ADMIN_SYSTEM_ROLE_KEY = 'msp_admin';
+
+/**
+ * The built-in MSP Admin role of a tenant, identified ONLY by its immutable
+ * `system_role_key`. The name is deliberately not consulted: a role manager can
+ * create any role called "Admin", and counting its holders as admins let the
+ * real admin be demoted (alga-2026-0003730). Returned as a list; the unique
+ * index (tenant, system_role_key) means it holds at most one id.
+ *
+ * A tenant with no keyed role yields [] and the floor does not apply to it
+ * (there is no admin role to protect). The backfill migration makes that
+ * impossible for any tenant that had an MSP "Admin" role.
  */
 async function mspAdminRoleIds(trx: Knex.Transaction, tenant: string): Promise<string[]> {
   return await tenantDb(trx, tenant).table('roles')
-    .where({ msp: true })
-    .whereRaw('lower(role_name) = ?', ['admin'])
+    .where({ system_role_key: MSP_ADMIN_SYSTEM_ROLE_KEY })
     .pluck('role_id');
 }
 

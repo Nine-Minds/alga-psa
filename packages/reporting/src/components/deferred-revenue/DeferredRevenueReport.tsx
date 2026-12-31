@@ -577,7 +577,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
         [label('applied', 'Applied'), movement.applied],
         [label('expired', 'Expired'), movement.expired],
       ];
-      if (showAdjustments) defs.push([label('adjustments', 'Adjustments'), movement.adjustments]);
+      if (showAdjustments) defs.push([label('adjustments', 'Adj.'), movement.adjustments]);
       defs.push([label('closing', 'Closing'), movement.closing]);
       return defs;
     };
@@ -588,7 +588,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
       { key: 'currency', header: t('deferredRevenue.csv.currency', { defaultValue: 'Currency' }), render: (row) => row.currencyCode },
       ...creditCells.map((header, index): PrintableTableColumn<ClientCsvRow> => ({
         key: `credits.${header}`,
-        header: `Credits ${header}`,
+        header: t('deferredRevenue.printColumns.credits', { defaultValue: 'Credits {{column}}', column: header }),
         render: (row) => {
           const movement = row.credits;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : index === 4 ? movement.adjustments : movement.closing;
@@ -597,7 +597,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
       })),
       ...hourCells.map((header, index): PrintableTableColumn<ClientCsvRow> => ({
         key: `hours.${header}`,
-        header: `Hours ${header}`,
+        header: t('deferredRevenue.printColumns.hours', { defaultValue: 'Hours {{column}}', column: header }),
         render: (row) => {
           const movement = row.hours;
           const value = index === 0 ? movement.opening : index === 1 ? movement.issued : index === 2 ? movement.applied : index === 3 ? movement.expired : movement.closing;
@@ -682,7 +682,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
             <>
               <SummaryCards sections={report.sections} money={money} />
               {report.sections.map((section) => (
-                <section key={section.currencyCode} aria-label={`${section.currencyCode} rollforward`}>
+                <section key={section.currencyCode} aria-label={t('deferredRevenue.table.sectionLabel', { defaultValue: '{{currency}} rollforward', currency: section.currencyCode })}>
                   <h3 className="mb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                     {t('deferredRevenue.table.currencyHeading', { defaultValue: 'Currency' })}: {section.currencyCode}
                   </h3>

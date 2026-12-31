@@ -6,7 +6,7 @@ import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
-import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { getContractLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
 import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
 import { assertProtectedContractLineCadenceUnchanged } from '../lib/billing/contractLineUpdate';
@@ -168,7 +168,7 @@ const ContractLineMapping = {
         sourceCadenceOwner: contractLine.cadence_owner,
         sourceBillingFrequency: contractLine.billing_frequency,
         authoredRate: customRate ?? contractLine.custom_rate,
-        clientBillingCycle: await getOwnerClientBillingCycleForContract(db, tenant, contractId),
+        clientBillingCycle: await getContractLineBillingCycle(db, tenant, contractId, { contractLineId }),
         resolution: divergentFrequencyResolution,
       });
       const policy = resolveRecurringAuthoringPolicy({
@@ -311,7 +311,10 @@ const ContractLineMapping = {
         billingFrequency: dataToUpdate.billing_frequency,
         fallbackBillingFrequency: existingLine?.billing_frequency,
         clientBillingCycle: existingLine
-          ? await getOwnerClientBillingCycleForContract(db, tenant, contractId)
+          ? await getContractLineBillingCycle(db, tenant, contractId, {
+            contractLineId,
+            billingProfileId: dataToUpdate.billing_profile_id,
+          })
           : null,
         cadenceOwner: dataToUpdate.cadence_owner,
         fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
@@ -463,6 +466,7 @@ const ContractLineMapping = {
           'cl.end_date',
           'cl.created_at',
           'cl.contract_line_name',
+          'cl.is_active',
           'cl.invoice_line_description',
           'cl.invoice_line_subtitle',
           'cl.billing_frequency',

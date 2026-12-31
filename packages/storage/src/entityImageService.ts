@@ -590,6 +590,46 @@ export async function linkEntityImageFromDocument(
   }
 }
 
+export interface EntityLogoFile {
+  documentId: string;
+  fileId: string;
+  fileName: string | null;
+  mimeType: string | null;
+}
+
+/** The stored file behind an entity's logo, for server code that needs the bytes and not a URL. */
+export async function getEntityLogoFile(
+  entityType: EntityType,
+  entityId: string,
+  tenant: string,
+  logoVariant: EntityLogoVariant = 'default',
+): Promise<EntityLogoFile | null> {
+  const { knex } = await createTenantKnex(tenant);
+  const association = await tenantScopedTable(knex, 'document_associations', tenant)
+    .select('document_id')
+    .where({
+      entity_id: entityId,
+      entity_type: entityType,
+      is_entity_logo: true,
+      entity_logo_variant: logoVariant,
+    })
+    .first();
+  if (!association?.document_id) return null;
+
+  const document = await tenantScopedTable(knex, 'documents', tenant)
+    .select('file_id', 'document_name', 'mime_type')
+    .where({ document_id: association.document_id })
+    .first();
+  if (!document?.file_id) return null;
+
+  return {
+    documentId: association.document_id,
+    fileId: document.file_id,
+    fileName: document.document_name ?? null,
+    mimeType: document.mime_type ?? null,
+  };
+}
+
 export async function deleteEntityImage(
   entityType: EntityType,
   entityId: string,

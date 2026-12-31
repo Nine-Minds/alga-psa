@@ -199,6 +199,11 @@ describe('POST /api/v1/quotes/import-ordered', () => {
       [{ lines: [{ ...line, discount: { type: 'fixed', amount: 101 } }] }, ['lines', 0, 'discount', 'amount']],
       [{ options: { create_missing_products: true } }, ['options', 'product_service_type_id']],
       [{ options: { one_time_products: 'ticket_materials' } }, ['options', 'ticket_id']],
+      [{ options: { one_time_products: 'ticket_materials', ticket_id: randomUUID(), new_ticket: { board_id: randomUUID() } } }, ['options', 'ticket_id']],
+      [{ options: { one_time_products: 'sales_order', new_ticket: { board_id: randomUUID() } } }, ['options', 'new_ticket']],
+      [{ lines: [{ ...line, custom: true }] }, ['lines', 0]],
+      [{ lines: [{ custom: true, description: 'Care', quantity: 1, unit_price: 100, is_recurring: true, billing_frequency: 'monthly' }] }, ['lines', 0, 'custom']],
+      [{ discount: { type: 'fixed', amount: 8001 } }, ['discount', 'amount']],
       [{ options: { win_opportunity: true } }, ['options', 'win_opportunity']],
     ];
     for (const [overrides, path] of cases) {

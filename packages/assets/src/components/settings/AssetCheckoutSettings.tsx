@@ -5,10 +5,11 @@ import { toast } from 'react-hot-toast';
 import type { AssetCheckoutSettings as AssetCheckoutSettingsData } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Label } from '@alga-psa/ui/components/Label';
-import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
+import { SettingsField, SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -219,30 +220,22 @@ export default function AssetCheckoutSettings() {
   const formattedUpdatedDate = formatUpdatedDate(form.agreementUpdatedAt);
 
   return (
-    <section
+    <SettingsSection
       id="asset-checkout-settings-section"
-      className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-5"
+      title={t('assets.checkout.title', { defaultValue: 'Checkout settings' })}
+      description={t('assets.checkout.description', {
+        defaultValue:
+          'Configure default return periods, holder notifications, and the versioned acceptance agreement for asset checkouts.',
+      })}
     >
-      <div className="mb-4">
-        <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('assets.checkout.title', { defaultValue: 'Checkout settings' })}
-        </h2>
-        <p className="mt-1 text-sm text-[rgb(var(--color-text-600))]">
-          {t('assets.checkout.description', {
-            defaultValue:
-              'Configure default return periods, holder notifications, and the versioned acceptance agreement for asset checkouts.',
-          })}
-        </p>
-      </div>
-
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {!loading && !error && !canManage && (
-        <Alert className="mb-4">
+        <Alert>
           <AlertDescription>
             {t('assets.checkout.readOnly', {
               defaultValue:
@@ -252,158 +245,127 @@ export default function AssetCheckoutSettings() {
         </Alert>
       )}
 
-      <form id="asset-checkout-settings-form" onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Input
+      <form id="asset-checkout-settings-form" onSubmit={handleSubmit} className="space-y-field">
+        <div className="grid grid-cols-1 gap-x-block gap-y-field sm:grid-cols-2">
+          <SettingsField
+            help={t('assets.checkout.defaultPeriodHelp', {
+              defaultValue: 'Leave blank for open-ended checkouts with no default return date.',
+            })}
+          >
+            <NumericInput
               id="asset-checkout-settings-default-period"
-              type="number"
-              min={1}
-              max={MAX_DEFAULT_CHECKOUT_PERIOD_DAYS}
-              step={1}
               label={t('assets.checkout.defaultPeriodLabel', {
                 defaultValue: 'Default checkout period (days)',
               })}
               placeholder={t('assets.checkout.defaultPeriodPlaceholder', {
                 defaultValue: 'Open-ended',
               })}
-              value={form.defaultCheckoutPeriodDays}
               disabled={disabled}
-              onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  defaultCheckoutPeriodDays: event.target.value,
-                }));
+              maxDecimals={0}
+              min={1}
+              max={MAX_DEFAULT_CHECKOUT_PERIOD_DAYS}
+              value={textToNumber(form.defaultCheckoutPeriodDays)}
+              onChange={(value) => {
+                setForm((prev) => ({ ...prev, defaultCheckoutPeriodDays: numberToText(value) }));
                 setError(null);
               }}
             />
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.defaultPeriodHelp', {
-                defaultValue: 'Leave blank for open-ended checkouts with no default return date.',
-              })}
-            </p>
-          </div>
+          </SettingsField>
 
-          <div>
-            <Input
+          <SettingsField
+            help={t('assets.checkout.reminderLeadHelp', {
+              defaultValue:
+                'Send check-in reminders this many days before the due date. Leave blank to disable reminders.',
+            })}
+          >
+            <NumericInput
               id="asset-checkout-settings-reminder-lead"
-              type="number"
-              min={1}
-              max={MAX_REMINDER_LEAD_DAYS}
-              step={1}
               label={t('assets.checkout.reminderLeadLabel', {
                 defaultValue: 'Reminder lead time (days before due)',
               })}
               placeholder={t('assets.checkout.reminderLeadPlaceholder', {
                 defaultValue: 'Disabled',
               })}
-              value={form.reminderLeadDays}
               disabled={disabled}
-              onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  reminderLeadDays: event.target.value,
-                }));
+              maxDecimals={0}
+              min={1}
+              max={MAX_REMINDER_LEAD_DAYS}
+              value={textToNumber(form.reminderLeadDays)}
+              onChange={(value) => {
+                setForm((prev) => ({ ...prev, reminderLeadDays: numberToText(value) }));
                 setError(null);
               }}
             />
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.reminderLeadHelp', {
-                defaultValue:
-                  'Send check-in reminders this many days before the due date. Leave blank to disable reminders.',
-              })}
-            </p>
-          </div>
+          </SettingsField>
         </div>
 
-        <div className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-4">
-          <div className="space-y-1">
-            <SwitchWithLabel
-              id="asset-checkout-settings-default-requires-acceptance"
-              label={t('assets.checkout.defaultRequiresAcceptanceLabel', {
-                defaultValue: 'Default "Requires acceptance"',
-              })}
-              checked={form.defaultRequiresAcceptance}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, defaultRequiresAcceptance: checked }))
-              }
-            />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.defaultRequiresAcceptanceHelp', {
-                defaultValue:
-                  'When enabled, new checkouts default to requiring the holder to accept the agreement.',
-              })}
-            </p>
-          </div>
+        <SettingsSwitchField
+          id="asset-checkout-settings-default-requires-acceptance"
+          label={t('assets.checkout.defaultRequiresAcceptanceLabel', {
+            defaultValue: 'Default "Requires acceptance"',
+          })}
+          checked={form.defaultRequiresAcceptance}
+          disabled={disabled}
+          onCheckedChange={(checked) =>
+            setForm((prev) => ({ ...prev, defaultRequiresAcceptance: checked }))
+          }
+          help={t('assets.checkout.defaultRequiresAcceptanceHelp', {
+            defaultValue:
+              'When enabled, new checkouts default to requiring the holder to accept the agreement.',
+          })}
+        />
+        <SettingsSwitchField
+          id="asset-checkout-settings-email-on-checkout"
+          label={t('assets.checkout.emailOnCheckoutLabel', {
+            defaultValue: 'Email holders on checkout',
+          })}
+          checked={form.emailHoldersOnCheckout}
+          disabled={disabled}
+          onCheckedChange={(checked) =>
+            setForm((prev) => ({ ...prev, emailHoldersOnCheckout: checked }))
+          }
+          help={t('assets.checkout.emailOnCheckoutHelp', {
+            defaultValue: 'Send a receipt email to contact and staff holders when an item is checked out.',
+          })}
+        />
+        <SettingsSwitchField
+          id="asset-checkout-settings-email-on-checkin"
+          label={t('assets.checkout.emailOnCheckinLabel', {
+            defaultValue: 'Email holders on check-in',
+          })}
+          checked={form.emailHoldersOnCheckin}
+          disabled={disabled}
+          onCheckedChange={(checked) =>
+            setForm((prev) => ({ ...prev, emailHoldersOnCheckin: checked }))
+          }
+          help={t('assets.checkout.emailOnCheckinHelp', {
+            defaultValue: 'Send a receipt email to contact and staff holders when an item is checked back in.',
+          })}
+        />
+        <SettingsSwitchField
+          id="asset-checkout-settings-notify-effective-holder"
+          label={t('assets.checkout.notifyEffectiveHolderLabel', {
+            defaultValue: 'Notify effective holder',
+          })}
+          checked={form.notifyEffectiveHolder}
+          disabled={disabled}
+          onCheckedChange={(checked) =>
+            setForm((prev) => ({ ...prev, notifyEffectiveHolder: checked }))
+          }
+          help={t('assets.checkout.notifyEffectiveHolderHelp', {
+            defaultValue:
+              'Applies to asset- and location-held items: also notify the resolved effective contact when one exists.',
+          })}
+        />
 
-          <div className="space-y-1">
-            <SwitchWithLabel
-              id="asset-checkout-settings-email-on-checkout"
-              label={t('assets.checkout.emailOnCheckoutLabel', {
-                defaultValue: 'Email holders on checkout',
-              })}
-              checked={form.emailHoldersOnCheckout}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, emailHoldersOnCheckout: checked }))
-              }
-            />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.emailOnCheckoutHelp', {
-                defaultValue: 'Send a receipt email to contact and staff holders when an item is checked out.',
-              })}
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <SwitchWithLabel
-              id="asset-checkout-settings-email-on-checkin"
-              label={t('assets.checkout.emailOnCheckinLabel', {
-                defaultValue: 'Email holders on check-in',
-              })}
-              checked={form.emailHoldersOnCheckin}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, emailHoldersOnCheckin: checked }))
-              }
-            />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.emailOnCheckinHelp', {
-                defaultValue: 'Send a receipt email to contact and staff holders when an item is checked back in.',
-              })}
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            <SwitchWithLabel
-              id="asset-checkout-settings-notify-effective-holder"
-              label={t('assets.checkout.notifyEffectiveHolderLabel', {
-                defaultValue: 'Notify effective holder',
-              })}
-              checked={form.notifyEffectiveHolder}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                setForm((prev) => ({ ...prev, notifyEffectiveHolder: checked }))
-              }
-            />
-            <p className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('assets.checkout.notifyEffectiveHolderHelp', {
-                defaultValue:
-                  'Applies to asset- and location-held items: also notify the resolved effective contact when one exists.',
-              })}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="mb-label flex flex-wrap items-center justify-between gap-toolbar">
             <Label htmlFor="asset-checkout-settings-agreement-text">
               {t('assets.checkout.agreementTextLabel', {
                 defaultValue: 'Acceptance agreement text',
               })}
             </Label>
-            <div className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-500))]">
+            <div className="flex items-center gap-toolbar text-xs text-muted-foreground">
               <Badge id="asset-checkout-settings-agreement-version" variant="secondary">
                 {t('assets.checkout.agreementVersion', {
                   defaultValue: 'v{{version}}',
@@ -426,6 +388,7 @@ export default function AssetCheckoutSettings() {
             value={form.agreementText}
             disabled={disabled}
             rows={5}
+            wrapperClassName="mb-0 px-0"
             maxLength={MAX_AGREEMENT_TEXT_LENGTH}
             placeholder={t('assets.checkout.agreementTextPlaceholder', {
               defaultValue: 'Enter the agreement wording shown to holders when acceptance is required...',
@@ -435,7 +398,7 @@ export default function AssetCheckoutSettings() {
               setError(null);
             }}
           />
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mt-help max-w-prose text-sm text-muted-foreground">
             {t('assets.checkout.agreementTextHelp', {
               defaultValue:
                 'Editing the agreement text increments its version. Each acceptance request records the exact version and wording shown.',
@@ -443,14 +406,13 @@ export default function AssetCheckoutSettings() {
           </p>
         </div>
 
-        <div className="flex justify-end">
-          <Button id="asset-checkout-settings-save" type="submit" disabled={disabled}>
-            {saving
-              ? t('actions.saving', { ns: 'common', defaultValue: 'Saving...' })
-              : t('actions.save', { ns: 'common', defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="asset-checkout-settings"
+          mode="edit"
+          isSaving={saving}
+          saveDisabled={disabled}
+        />
       </form>
-    </section>
+    </SettingsSection>
   );
 }

@@ -91,7 +91,7 @@ describe('Spanish shared UI messages resolve without falling back to English', (
     ['pickers.activeBoards', 'Tableros activos'],
     ['documents.folders.show', 'Mostrar carpetas'],
     ['documents.selectOrCreate', 'Seleccione un documento o cree uno nuevo.'],
-    ['documents.actions.save', 'Guardar'],
+    ['actions.save', 'Guardar'],
     ['documents.viewMode.grid', 'Cuadrícula'],
     ['documents.unsavedChanges.message', '¿Está seguro de que desea cancelar? Se perderán los cambios sin guardar.'],
     ['labels.dialog.copiesPerAsset', 'Copias por activo'],

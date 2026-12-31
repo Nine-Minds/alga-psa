@@ -369,23 +369,29 @@ const recurringCadenceOwnerSchema = z.enum(['client', 'contract']);
 
 const recurringExecutionWindowIdentitySchema = z.object({
   kind: recurringExecutionWindowKindSchema,
-  scheduleKey: z.string().min(1).nullable().optional(),
-  periodKey: z.string().min(1).nullable().optional(),
+  scheduleKey: z.string().min(1).nullable().optional()
+    .describe('Schedule of the obligation. Required when kind is client_cadence_window.'),
+  periodKey: z.string().min(1).nullable().optional()
+    .describe('Service period of the obligation. Required when kind is client_cadence_window.'),
   identityKey: z.string().min(1),
   cadenceOwner: recurringCadenceOwnerSchema,
   clientId: uuidSchema.optional(),
-  billingCycleId: uuidSchema.nullable().optional(),
+  billingCycleId: uuidSchema.nullable().optional()
+    .describe('Not accepted: only null or an absent field is valid.'),
   contractId: uuidSchema.nullable().optional(),
   contractLineId: uuidSchema.nullable().optional(),
   windowStart: isoDateSchema.nullable().optional(),
   windowEnd: isoDateSchema.nullable().optional(),
+  chargeStream: z.enum(['prepaid_block']).nullable().optional()
+    .describe('Set for the advance fee of a prepaid block line; keep it as returned.'),
 });
 
-const recurringDueSelectionInputSchema = z.object({
+export const recurringDueSelectionInputSchema = z.object({
   clientId: uuidSchema,
   windowStart: isoDateSchema,
   windowEnd: isoDateSchema,
-  billingCycleId: uuidSchema.nullable().optional(),
+  billingCycleId: uuidSchema.nullable().optional()
+    .describe('Not accepted: only null or an absent field is valid.'),
   executionWindow: recurringExecutionWindowIdentitySchema,
 }).superRefine((value, ctx) => {
   if (value.executionWindow.kind === 'client_cadence_window') {
@@ -438,9 +444,74 @@ const recurringDueSelectionInputSchema = z.object({
   }
 });
 
-const recurringInvoiceSelectionRequestSchema = z.object({
-  selector_input: recurringDueSelectionInputSchema,
-}, { error: (issue) => (issue.code === 'unrecognized_keys' ? 'Recurring preview and generate requests require selector_input and do not accept billing_cycle_id.' : undefined) }).strict();
+/** Lines of one client and one invoice window that go on the same invoice. */
+export const MAX_SELECTOR_INPUTS = 500;
+
+export const recurringInvoiceSelectionRequestSchema = z.object({
+  selector_input: recurringDueSelectionInputSchema.optional()
+    .describe('One obligation. Send either this or selector_inputs.'),
+  selector_inputs: z.array(recurringDueSelectionInputSchema).min(1).max(MAX_SELECTOR_INPUTS).optional()
+    .describe('Several obligations for one invoice: same client, same invoice window and same billing profile. Post the selector_inputs of a GET /api/v1/invoices/billable-periods entry unchanged.'),
+}, { error: (issue) => (issue.code === 'unrecognized_keys' ? 'Recurring preview and generate requests require selector_input and do not accept billing_cycle_id.' : undefined) }).strict().superRefine((value, ctx) => {
+  if (Boolean(value.selector_input) === Boolean(value.selector_inputs)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Send exactly one of selector_input or selector_inputs.',
+      path: ['selector_input'],
+    });
+  }
+});
+
+export const billablePeriodsQuerySchema = z.object({
+  client_id: uuidSchema.describe('Client whose uninvoiced periods to list.'),
+  from: isoDateSchema.optional().describe('YYYY-MM-DD. Leaves out obligations whose service period starts earlier.'),
+  to: isoDateSchema.optional().describe('YYYY-MM-DD, default today. Leaves out obligations whose service period starts later. It is also the day the periods are judged due against, so a later date lists upcoming invoices. For time and usage outside every contract line, from and to compare with the end of the invoice window instead: work of April is listed with a to of May 1 or later.'),
+  page: z.coerce.number().int().min(1).optional().default(1),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(25),
+}).strict();
+
+const billingProfileRefSchema = z.object({ billing_profile_id: uuidSchema, name: z.string() });
+
+export const billablePeriodResponseSchema = z.object({
+  billing_profile: billingProfileRefSchema.nullable()
+    .describe('Profile the invoice is issued for, also for time and usage outside every contract line. null only when the contract of the lines is no longer assigned to the client.'),
+  invoice_window_start: isoDateSchema,
+  invoice_window_end: isoDateSchema.describe('Exclusive.'),
+  service_period_start: isoDateSchema,
+  service_period_end: isoDateSchema.describe('Exclusive.'),
+  currency_code: z.string().nullable(),
+  can_generate: z.boolean(),
+  not_yet_due: z.boolean().describe('Nothing is wrong; the invoice window has not opened yet.'),
+  available_on: isoDateSchema.nullable().describe('With not_yet_due: the day the invoice can be generated.'),
+  blocked_reason: z.string().nullable(),
+  warnings: z.array(z.string()),
+  known_amount_cents: z.number().nullable()
+    .describe('Sum of the line amounts that are known before generation, without tax and discounts. null when none is.'),
+  lines: z.array(z.object({
+    contract_id: uuidSchema.nullable(),
+    contract_name: z.string().nullable(),
+    contract_line_id: uuidSchema.nullable(),
+    contract_line_name: z.string().nullable(),
+    charge_type: z.enum(['Fixed', 'Hourly', 'Usage', 'Bucket', 'PrepaidBlock']).nullable(),
+    service_period_start: isoDateSchema,
+    service_period_end: isoDateSchema,
+    amount_cents: z.number().nullable().describe('null when the amount is only calculated at generation (time, usage).'),
+    can_generate: z.boolean(),
+    blocked_reason: z.string().nullable(),
+  })),
+  selector_inputs: z.array(recurringDueSelectionInputSchema)
+    .describe('Post unchanged as selector_inputs to /api/v1/invoices/preview or /api/v1/invoices/generate.'),
+});
+
+export const billablePeriodGapSchema = z.object({
+  contract_line_id: uuidSchema.nullable(),
+  invoice_window_start: isoDateSchema,
+  invoice_window_end: isoDateSchema,
+  service_period_start: isoDateSchema,
+  service_period_end: isoDateSchema,
+  reason: z.string(),
+  detail: z.string(),
+});
 
 // Generate invoice schema
 const generateInvoiceSchema = recurringInvoiceSelectionRequestSchema;
@@ -835,6 +906,9 @@ export type InvoiceTemplate = z.infer<typeof invoiceTemplateSchema>;
 export type CreateInvoiceTemplate = z.infer<typeof createTemplateSchema>;
 export type UpdateInvoiceTemplate = z.infer<typeof updateTemplateSchema>;
 export type GenerateInvoice = z.infer<typeof generateInvoiceSchema>;
+export type BillablePeriodsQuery = z.infer<typeof billablePeriodsQuerySchema>;
+export type BillablePeriod = z.infer<typeof billablePeriodResponseSchema>;
+export type BillablePeriodGap = z.infer<typeof billablePeriodGapSchema>;
 export type ManualInvoiceRequest = z.infer<typeof manualInvoiceRequestSchema>;
 export type UpdateManualInvoice = z.infer<typeof updateManualInvoiceSchema>;
 export type FinalizeInvoice = z.infer<typeof finalizeInvoiceSchema>;

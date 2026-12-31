@@ -371,7 +371,7 @@ describe('pull', () => {
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
     expect(result).toMatchObject({ state: 'ok', updated: 1, created: 0 });
-    expect(updateContactMock).toHaveBeenCalledWith('contact-1', { role: 'Finance Manager' }, TENANT, expect.anything());
+    expect(updateContactMock).toHaveBeenCalledWith('contact-1', { role: 'Finance Manager' }, TENANT, expect.anything(), expect.objectContaining({ source: 'hudu_sync' }));
   });
 
   /**
@@ -439,7 +439,8 @@ describe('pull', () => {
       'contact-1',
       { email: 'sarah.chen@example.com' },
       TENANT,
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'hudu_sync' })
     );
   });
 
@@ -635,7 +636,8 @@ describe('pull', () => {
       'contact-1',
       { is_inactive: false },
       TENANT,
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'hudu_sync' })
     );
   });
 
@@ -686,7 +688,8 @@ describe('pull', () => {
         ],
       },
       TENANT,
-      expect.anything()
+      expect.anything(),
+      expect.objectContaining({ source: 'hudu_sync' })
     );
     // A phone-only change must still be ANNOUNCED. `phone_numbers` is the key
     // the UI's own update action passes, and the payload builder drops
@@ -851,7 +854,7 @@ describe('pull', () => {
     const result = await syncHuduClientContactsCore(TENANT, ACTOR, CLIENT, { config: config('pull') });
 
     expect(result).toMatchObject({ state: 'ok', stale: 1, updated: 1 });
-    expect(updateContactMock).toHaveBeenCalledWith('contact-1', { is_inactive: true }, TENANT, expect.anything());
+    expect(updateContactMock).toHaveBeenCalledWith('contact-1', { is_inactive: true }, TENANT, expect.anything(), expect.objectContaining({ source: 'hudu_sync' }));
   });
 
   it('archived in Hudu leaves the contact alone under the ignore policy', async () => {

@@ -229,7 +229,7 @@ describe('report CSV builders', () => {
     expect(toCsv(buildEmailCsv({ ...report, byStatus: [{ label: 'skipped', count: 3 }] }, translate)))
       .toContain('Übersprungen,3');
 
-    expect(csv).toContain('Avg. ticket creation time,n/a');
+    expect(csv).toContain('Avg. email-to-ticket time,n/a');
     expect(csv).toContain('support@acme.test,Microsoft 365,connected,100,70,1,2026-02-01T10:00:00.000Z');
   });
 

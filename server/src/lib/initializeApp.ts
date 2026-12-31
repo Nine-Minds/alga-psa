@@ -10,6 +10,7 @@ import type { InvoiceZipJobData } from 'server/src/lib/jobs/handlers/invoiceZipH
 import { initializeJobRunner, stopJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import { registerContractCadenceReplenishmentSchedule } from 'server/src/lib/jobs/scheduleContractCadenceReplenishment';
 import { getConnection } from 'server/src/lib/db/db';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { initializeScheduler } from 'server/src/lib/jobs';
 import { validateEmailConfiguration, logEmailConfigWarnings } from './validation/emailConfigValidation';
 import { initializeNotificationAccumulator, shutdownNotificationAccumulator } from './eventBus/subscribers/ticketEmailSubscriber';
@@ -20,7 +21,7 @@ import { EventEmailRetryQueue } from './notifications/EventEmailRetryQueue';
 import { registerAuthEmailProvider } from '@alga-psa/auth';
 import { broadcastNotification, runPostCreationHooks } from '@alga-psa/notifications';
 import { registerWorkflowInAppNotificationDispatcher } from '@alga-psa/shared/workflow/runtime';
-import { registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
+import { registerWorkflowDocumentPreviewGenerator, registerWorkflowEmailProvider } from '@alga-psa/workflows/runtime';
 import { registerWorkflowScheduleJobRunner } from '@alga-psa/workflows/lib/jobRunnerProvider';
 import { getRedisClient } from '../config/redisConfig';
 import { registerEnterpriseStorageProviders } from './storage/registerEnterpriseStorageProviders';
@@ -217,6 +218,10 @@ export async function initializeApp() {
       EmailProviderManager: EmailProviderManager as any,
       buildTenantPortalUrl,
     });
+    registerWorkflowDocumentPreviewGenerator(async (documentId) => {
+      const { generatePreviewsForDocument } = await import('@alga-psa/documents/lib/documentPreviewGenerator');
+      return generatePreviewsForDocument(documentId);
+    });
     registerWorkflowInAppNotificationDispatcher(async (notification) => {
       await broadcastNotification(notification).catch((err) => {
         logger.error('[WorkflowNotifications] Failed to broadcast notification', {
@@ -243,6 +248,9 @@ export async function initializeApp() {
           : typeof payload.userId === 'string'
             ? payload.userId
             : undefined;
+      // A held tenant's runner skips the job and reports success, so the caller would show it as done.
+      const tenantId = payload.tenantId;
+      if (typeof tenantId === 'string' && await isHeldForTenantImport(await getConnection(tenantId), tenantId)) throw new TenantImportActiveError();
       const result = await runner.scheduleJob(
         jobName,
         data as never,

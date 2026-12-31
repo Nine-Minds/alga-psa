@@ -137,7 +137,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: '',
         dataIndex: 'contractLineId',
-        width: '40px',
+        keep: 'always',
+        kind: 'selection',
         render: (_value: unknown, record: RateReviewRow, index: number) => (
           <Checkbox
             id={`rate-review-row-select-${index}`}
@@ -152,23 +153,31 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.contract', { defaultValue: 'Contract' }),
         dataIndex: 'contractName',
+        kind: 'name',
+        keep: 'always',
         render: (_value: unknown, record: RateReviewRow) => record.contractName ?? '—',
       },
       {
         title: t('rateReview.columns.currentRate', { defaultValue: 'Current rate' }),
         dataIndex: 'storedRateCents',
+        kind: 'number',
+        keep: 3,
         render: (_value: unknown, record: RateReviewRow) =>
           record.storedRateCents === null ? '—' : money(record.storedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.catalogRate', { defaultValue: 'Catalog rate' }),
         dataIndex: 'resolvedRateCents',
+        kind: 'number',
+        keep: 2,
         render: (_value: unknown, record: RateReviewRow) =>
           record.resolvedRateCents === null ? '—' : money(record.resolvedRateCents, record.currency),
       },
       {
         title: t('rateReview.columns.proposed', { defaultValue: 'Proposed' }),
         dataIndex: 'proposed',
+        kind: 'status',
+        keep: 1,
         render: (_value: unknown, record: RateReviewRow) => (
           <Badge
             variant={
@@ -186,6 +195,8 @@ export default function RateReviewDialog({ isOpen, onClose }: RateReviewDialogPr
       {
         title: t('rateReview.columns.confidence', { defaultValue: 'Confidence' }),
         dataIndex: 'reason',
+        kind: 'text',
+        keep: 4,
         render: (_value: unknown, record: RateReviewRow) => confidenceLabel(record, t),
       },
     ],

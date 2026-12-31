@@ -9,7 +9,7 @@ import ProjectStagingPage from '@alga-psa/projects/components/staging/ProjectSta
  */
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.projects.detail.staging.title', { defaultValue: 'Project Staging' }) };
+  return { title: t('msp.projects.detail.staging.title', { defaultValue: 'Project staging' }) };
 }
 
 export default async function ProjectStagingRoute({

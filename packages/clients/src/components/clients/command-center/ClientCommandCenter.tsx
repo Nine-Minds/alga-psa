@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { Globe, Mail, MapPin, Phone, type LucideIcon } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { BentoTile, BentoTileEmpty, BentoTileSkeleton, useTileData } from '@alga-psa/ui/components/bento';
+import { Button } from '@alga-psa/ui/components/Button';
+import { BentoBoard, BentoTile, BentoTileEmpty, BentoTileSkeleton, useTileData } from '@alga-psa/ui/components/bento';
 import type { TabContent } from '@alga-psa/ui/components/CustomTabs';
 import type { SurveyClientSatisfactionSummary } from '@alga-psa/types';
 import { getClientPulse } from '../../../actions/clientPulseActions';
@@ -76,13 +77,12 @@ interface ClientCommandCenterProps {
 // dirty is the silent-data-loss path the close guard exists for.
 const RECORD_FORM_TAB_IDS = new Set(['details', 'additional-info']);
 
-// Tile widths across the mosaic's breakpoints. The six-column canvas only
-// opens at lg: between 640 and 1023px a 2-of-6 tile is under 200px, well below
-// the 280px width the tile type scale is truncation-safe at.
-const SPAN_FULL = 'sm:col-span-2 md:col-span-4 lg:col-span-6';
-const SPAN_HERO = 'sm:col-span-2 md:col-span-4 lg:col-span-4';
-const SPAN_HALF = 'sm:col-span-1 md:col-span-2 lg:col-span-3';
-const SPAN_THIRD = 'sm:col-span-1 md:col-span-2 lg:col-span-2';
+// Tile widths by the width of the mosaic itself, because the menu and the timeline take a part of the
+// window that differs. The loading page (`[id]/loading.tsx`) has the same widths.
+const SPAN_FULL = '@[400px]:col-span-2 @[520px]:col-span-4 @[720px]:col-span-6';
+const SPAN_HERO = '@[400px]:col-span-2 @[520px]:col-span-4 @[720px]:col-span-4';
+const SPAN_HALF = '@[520px]:col-span-2 @[720px]:col-span-3';
+const SPAN_THIRD = '@[520px]:col-span-2 @[720px]:col-span-2';
 
 const IDENTITY_ICON_CLASS = 'inline w-3.5 h-3.5 -mt-0.5 mr-1 text-[rgb(var(--color-text-500))]';
 
@@ -300,7 +300,7 @@ export default function ClientCommandCenter({
   return (
     <div id={`${idPrefix}-command-center`} className="min-w-0">
       {identityItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3 text-sm text-[rgb(var(--color-text-600))]">
+        <div className="mb-head flex flex-wrap items-center gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-600))]">
           <span id={`${idPrefix}-identity`} className="contents">
             {identityItems.map((item) => item.href ? (
               <a
@@ -323,30 +323,27 @@ export default function ClientCommandCenter({
         <nav
           id={`${idPrefix}-quick-links`}
           aria-label={t('clientCommandCenter.quickLinks.label', { defaultValue: 'Quick links' })}
-          className="flex flex-wrap items-center gap-2 mb-4"
+          className="mb-block flex flex-wrap items-center gap-toolbar"
         >
           {quickLinks.map((link) => (
-            <button
-              key={link.key}
-              id={link.id ?? `${idPrefix}-quick-link-${link.key}`}
-              type="button"
-              onClick={link.onClick}
-              className="rounded-full border border-[rgb(var(--color-border-200))] px-3 py-1 text-sm font-semibold text-primary-700 hover:bg-primary-50"
-            >
+            <Button key={link.key} id={link.id ?? `${idPrefix}-quick-link-${link.key}`} type="button" size="xs" variant="outline" onClick={link.onClick}>
               {link.label}
-            </button>
+            </Button>
           ))}
         </nav>
       )}
 
       {pulseError && (
-        <p id={`${idPrefix}-pulse-error`} className="text-sm text-red-600 dark:text-red-400 mb-4">{pulseError}</p>
+        <p id={`${idPrefix}-pulse-error`} className="text-sm text-red-600 dark:text-red-400 mb-block">{pulseError}</p>
       )}
 
       {/* Bento mosaic: a 6-column canvas where tiles earn different widths —
           Concerns full-bleed, Service the hero, halves and thirds below. */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      <BentoBoard
+        id={`${idPrefix}-board`}
+        main={
+        <div className="@container">
+        <div className="grid grid-cols-1 gap-block @[400px]:grid-cols-2 @[520px]:grid-cols-4 @[720px]:grid-cols-6">
           {!pulse && !pulseError && (
             <>
               <BentoTileSkeleton id={`${idPrefix}-skeleton-hero`} lines={2} className={SPAN_HERO} />
@@ -483,19 +480,25 @@ export default function ClientCommandCenter({
             )
           )}
         </div>
-
-        <div className="lg:col-span-1 min-w-0 lg:sticky lg:top-4">
-          <ClientTimelinePanel
-            idPrefix={idPrefix}
-            clientId={clientId}
-            formatMoney={formatMoney}
-            onEventClick={handleTimelineEventClick}
-            isAlgaDeskMode={isAlgaDeskMode}
-            initial={initialTimeline}
-            t={t}
-          />
         </div>
-      </div>
+        }
+        tiles={[{
+          key: 'timeline',
+          zone: 'end',
+          rank: 10,
+          node: (
+            <ClientTimelinePanel
+              idPrefix={idPrefix}
+              clientId={clientId}
+              formatMoney={formatMoney}
+              onEventClick={handleTimelineEventClick}
+              isAlgaDeskMode={isAlgaDeskMode}
+              initial={initialTimeline}
+              t={t}
+            />
+          ),
+        }]}
+      />
 
       <FocusViewHost
         idPrefix={idPrefix}

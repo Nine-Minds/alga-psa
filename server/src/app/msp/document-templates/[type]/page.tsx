@@ -14,7 +14,7 @@ export async function generateMetadata(
   const { t } = await getServerTranslation(undefined, 'metadata');
   if (!isDocumentType(type)) {
     return {
-      title: t('msp.documentTemplates.detail.fallbackTitle', { defaultValue: 'Document Layouts' }),
+      title: t('msp.documentTemplates.detail.fallbackTitle', { defaultValue: 'Document layouts' }),
     };
   }
   // The registry label itself still comes from packages/billing in English —
@@ -22,7 +22,7 @@ export async function generateMetadata(
   return {
     title: t('msp.documentTemplates.detail.title', {
       documentType: getDocumentTypeRegistryEntry(type).label,
-      defaultValue: '{{documentType}} Layouts',
+      defaultValue: '{{documentType}} layouts',
     }),
   };
 }

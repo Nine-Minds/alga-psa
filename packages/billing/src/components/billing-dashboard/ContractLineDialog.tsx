@@ -5,7 +5,10 @@ import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -22,7 +25,7 @@ import {
 } from '@alga-psa/billing/actions/contractLinePresetActions';
 import { IContractLinePreset } from '@alga-psa/types';
 import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
-import { Package, Clock, Activity, Plus, X, Coins } from 'lucide-react';
+import { Package, Clock, Activity, X, Coins } from 'lucide-react';
 import { useBillingFrequencyOptions } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { getServiceById } from '@alga-psa/billing/actions/serviceActions';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -35,7 +38,6 @@ import {
   hasBundleFixedService,
   isUnitFixedService,
 } from '../../lib/fixedServiceBasis';
-import { reindexRateInputs } from '../../lib/serviceRateInputs';
 import { DEFAULT_HOURLY_MINUTES } from '../../constants/billing';
 import { wholeMinutes } from '../../lib/billing/compute/hourlyTerms';
 import { resolveBillingCycleAlignmentForCompatibility } from '@alga-psa/shared/billingClients/billingCycleAlignmentCompatibility';
@@ -75,7 +77,7 @@ interface ContractLineDialogProps {
 
 export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerButton }: ContractLineDialogProps) {
   const { t } = useTranslation('msp/contract-lines');
-  const { symbol, money } = useCurrencyFormat();
+  const { money } = useCurrencyFormat();
   const billingFrequencyOptions = useBillingFrequencyOptions();
   const [open, setOpen] = useState(false);
   const [planName, setPlanName] = useState('');
@@ -85,7 +87,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
 
   // Fixed plan state
   const [baseRate, setBaseRate] = useState<number | undefined>(undefined);
-  const [baseRateInput, setBaseRateInput] = useState<string>('');
   const [enableProration, setEnableProration] = useState<boolean>(false);
   const [billingCycleAlignment, setBillingCycleAlignment] = useState<'start' | 'end' | 'prorated'>('start');
 
@@ -107,7 +108,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     hourly_rate: number | undefined;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [hourlyServiceRateInputs, setHourlyServiceRateInputs] = useState<Record<number, string>>({});
   const [usageServices, setUsageServices] = useState<Array<{
     service_id: string;
     service_name: string;
@@ -115,7 +115,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     unit_of_measure: string;
     bucket_overlay?: BucketOverlayInput | null;
   }>>([]);
-  const [usageServiceRateInputs, setUsageServiceRateInputs] = useState<Record<number, string>>({});
 
   // Hourly plan state: prefilled with the default a line is created with, so the
   // preset never stores a value the user was not shown.
@@ -197,7 +196,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 })
               );
             } else if (editingPlan.contract_line_type === 'Hourly') {
-              const next = resolved.map(({ preset, serviceName }) => ({
+              setHourlyServices(resolved.map(({ preset, serviceName }) => ({
                 service_id: preset.service_id,
                 service_name: serviceName,
                 hourly_rate: preset.custom_rate ?? undefined,
@@ -212,16 +211,9 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         billing_period: editingPlan.billing_frequency as 'weekly' | 'monthly',
                       }
                     : null,
-              }));
-              setHourlyServices(next);
-              setHourlyServiceRateInputs(
-                next.reduce<Record<number, string>>((acc, s, idx) => {
-                  if (s.hourly_rate) acc[idx] = (s.hourly_rate / 100).toFixed(2);
-                  return acc;
-                }, {})
-              );
+              })));
             } else if (editingPlan.contract_line_type === 'Usage') {
-              const next = resolved.map(({ preset, serviceName }) => ({
+              setUsageServices(resolved.map(({ preset, serviceName }) => ({
                 service_id: preset.service_id,
                 service_name: serviceName,
                 unit_rate: preset.custom_rate ?? undefined,
@@ -237,14 +229,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         billing_period: editingPlan.billing_frequency as 'weekly' | 'monthly',
                       }
                     : null,
-              }));
-              setUsageServices(next);
-              setUsageServiceRateInputs(
-                next.reduce<Record<number, string>>((acc, s, idx) => {
-                  if (s.unit_rate) acc[idx] = (s.unit_rate / 100).toFixed(2);
-                  return acc;
-                }, {})
-              );
+              })));
             }
           })
           .catch(() => {});
@@ -542,16 +527,13 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     setBillingFrequency('monthly');
     setBillingTiming('arrears');
     setBaseRate(undefined);
-    setBaseRateInput('');
     setEnableProration(false);
     setBillingCycleAlignment('start');
     setMinimumBillableTime(DEFAULT_HOURLY_MINUTES);
     setRoundUpToNearest(DEFAULT_HOURLY_MINUTES);
     setFixedServices([]);
     setHourlyServices([]);
-    setHourlyServiceRateInputs({});
     setUsageServices([]);
-    setUsageServiceRateInputs({});
     setValidationErrors([]);
     setHasAttemptedSubmit(false);
     setIsDirty(false);
@@ -620,7 +602,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           <AlertDescription className="text-sm">
             <strong>
               {t('dialog.fixed.alertTitle', {
-                defaultValue: 'Fixed Fee Services:',
+                defaultValue: 'Fixed fee services:',
               })}
             </strong>{' '}
             {t('dialog.fixed.alertBody', {
@@ -638,7 +620,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           <Label className="flex items-center gap-2">
             <Package className="h-4 w-4" />
             {t('dialog.fixed.servicesAndProducts', {
-              defaultValue: 'Services & Products',
+              defaultValue: 'Services & products',
             })}
           </Label>
 
@@ -682,21 +664,15 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       ? t('dialog.fixed.recurringQuantity', { defaultValue: 'Recurring quantity' })
                       : t('dialog.common.quantity', { defaultValue: 'Quantity' })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`quantity-${index}`}
-                    type="number"
-                    step="1"
-                    value={service.quantity}
-                    onChange={(e) => {
-                      const parsed = parseInt(e.target.value);
-                      handleQuantityChange(
-                        index,
-                        isUnitFixedService(service) ? (Number.isNaN(parsed) ? 0 : Math.max(0, parsed)) : parsed || 1,
-                      );
-                    }}
-                    min={isUnitFixedService(service) ? '0' : '1'}
-                    onWheel={(e) => (e.target as HTMLInputElement).blur()}
                     className="w-24"
+                    maxDecimals={0}
+                    min={isUnitFixedService(service) ? 0 : 1}
+                    value={service.quantity}
+                    onChange={(quantity) =>
+                      handleQuantityChange(index, isUnitFixedService(service) ? quantity ?? 0 : quantity || 1)
+                    }
                   />
                   {isUnitFixedService(service) && (
                     <p className="text-xs text-muted-foreground" id={`fixed-unit-help-${index}`}>
@@ -733,23 +709,21 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-fixed-service-button"
             type="button"
             variant="outline"
             onClick={handleAddFixedService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.fixed.addItem', { defaultValue: 'Add Item' })}
-          </Button>
+            label={t('dialog.fixed.addItem', { defaultValue: 'Add item' })}
+          />
         </div>
 
         {fixedServices.length === 0 && (
           <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.fixed.emptyState', {
-                defaultValue: 'No fixed fee items added yet. Click "Add Item" above to get started.',
+                defaultValue: 'No fixed fee items added yet. Click "Add item" above to get started.',
               })}
             </p>
           </div>
@@ -767,7 +741,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     const handleRemoveHourlyService = (index: number) => {
       const newServices = hourlyServices.filter((_, i) => i !== index);
       setHourlyServices(newServices);
-      setHourlyServiceRateInputs((prev) => reindexRateInputs(prev, index));
       markDirty();
     };
 
@@ -784,7 +757,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           <AlertDescription className="text-sm">
             <strong>
               {t('dialog.hourly.alertTitle', {
-                defaultValue: 'What are Hourly Services?',
+                defaultValue: 'What are hourly services?',
               })}
             </strong>{' '}
             {t('dialog.hourly.alertBody', {
@@ -800,19 +773,17 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <Label htmlFor="minimum-billable-time" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('dialog.hourly.minimumBillableTimeLabel', {
-                  defaultValue: 'Minimum Billable Time (minutes)',
+                  defaultValue: 'Minimum billable time (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="minimum-billable-time"
-                type="number"
-                value={minimumBillableTime}
-                onChange={(e) => setMinimumBillableTime(wholeMinutes(e.target.value))}
-                placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={minimumBillableTime || undefined}
+                onChange={(minutes) => setMinimumBillableTime(wholeMinutes(minutes))}
               />
               <p className="text-xs text-muted-foreground">
                 {t('dialog.hourly.minimumBillableTimeHelp', {
@@ -825,19 +796,17 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <Label htmlFor="round-up-to-nearest" className="flex items-center gap-2">
                 <Clock className="h-4 w-4" />
                 {t('dialog.hourly.roundUpToNearestLabel', {
-                  defaultValue: 'Round Up To Nearest (minutes)',
+                  defaultValue: 'Round up to nearest (minutes)',
                 })}
               </Label>
-              <Input
+              <NumericInput
                 id="round-up-to-nearest"
-                type="number"
-                value={roundUpToNearest}
-                onChange={(e) => setRoundUpToNearest(wholeMinutes(e.target.value))}
-                placeholder={t('dialog.hourly.minutesPlaceholder', { defaultValue: '15' })}
-                min="0"
-                step="15"
-                onWheel={(e) => (e.target as HTMLInputElement).blur()}
                 className="w-32"
+                maxDecimals={0}
+                min={0}
+                step={15}
+                value={roundUpToNearest || undefined}
+                onChange={(minutes) => setRoundUpToNearest(wholeMinutes(minutes))}
               />
               <p className="text-xs text-muted-foreground">
                 {t('dialog.hourly.roundUpToNearestHelp', {
@@ -851,7 +820,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         <div className="space-y-4">
           <Label className="flex items-center gap-2">
             <Clock className="h-4 w-4" />
-            {t('dialog.hourly.servicesHeading', { defaultValue: 'Hourly Services' })}
+            {t('dialog.hourly.servicesHeading', { defaultValue: 'Hourly services' })}
           </Label>
 
           {hourlyServices.map((service, index) => (
@@ -876,12 +845,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                         hourly_rate: item.default_rate || undefined
                       };
                       setHourlyServices(next);
-                      if (item.default_rate) {
-                        setHourlyServiceRateInputs((prev) => ({
-                          ...prev,
-                          [index]: (item.default_rate / 100).toFixed(2)
-                        }));
-                      }
                       markDirty();
                     }}
                     itemKinds={['service']}
@@ -895,38 +858,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 <div className="space-y-2">
                   <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
                     <Coins className="h-3 w-3" />
-                    {t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly Rate' })}
+                    {t('dialog.hourly.hourlyRateLabel', { defaultValue: 'Hourly rate' })}
                   </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                    <Input
-                      id={`hourly-rate-${index}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={hourlyServiceRateInputs[index] || ''}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/[^0-9.]/g, '');
-                        const decimalCount = (value.match(/\./g) || []).length;
-                        if (decimalCount <= 1) {
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                        }
-                      }}
-                      onBlur={() => {
-                        const inputValue = hourlyServiceRateInputs[index] || '';
-                        if (inputValue.trim() === '' || inputValue === '.') {
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                          handleHourlyRateChange(index, 0);
-                        } else {
-                          const dollars = parseFloat(inputValue) || 0;
-                          const cents = Math.round(dollars * 100);
-                          handleHourlyRateChange(index, cents);
-                          setHourlyServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                        }
-                      }}
-                      placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                      className="pl-10"
-                    />
-                  </div>
+                  <CurrencyInput
+                    id={`hourly-rate-${index}`}
+                    min={0}
+                    value={service.hourly_rate ? service.hourly_rate / 100 : undefined}
+                    onChange={(rate) => handleHourlyRateChange(index, Math.round((rate ?? 0) * 100))}
+                  />
                   <p className="text-xs text-muted-foreground">
                     {service.hourly_rate
                       ? t('dialog.hourly.hourlyRateSummary', {
@@ -999,23 +938,21 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-hourly-service-button"
             type="button"
             variant="outline"
             onClick={handleAddHourlyService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.hourly.addHourlyService', { defaultValue: 'Add Hourly Service' })}
-          </Button>
+            label={t('dialog.hourly.addHourlyService', { defaultValue: 'Add hourly service' })}
+          />
         </div>
 
         {hourlyServices.length === 0 && (
           <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.hourly.emptyState', {
-                defaultValue: 'No hourly services added yet. Click "Add Hourly Service" above to get started.',
+                defaultValue: 'No hourly services added yet. Click "Add hourly service" above to get started.',
               })}
             </p>
           </div>
@@ -1036,7 +973,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
     const handleRemoveUsageService = (index: number) => {
       const newServices = usageServices.filter((_, i) => i !== index);
       setUsageServices(newServices);
-      setUsageServiceRateInputs((prev) => reindexRateInputs(prev, index));
       markDirty();
     };
 
@@ -1050,10 +986,6 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         unit_of_measure: item.unit_of_measure || resolveUnitOfMeasure({ fallback: 'C62' }).label
       };
       setUsageServices(newServices);
-
-      if (item.default_rate) {
-        setUsageServiceRateInputs(prev => ({ ...prev, [index]: (item.default_rate / 100).toFixed(2) }));
-      }
       markDirty();
     };
 
@@ -1077,7 +1009,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
           <AlertDescription className="text-sm">
             <strong>
               {t('dialog.usage.alertTitle', {
-                defaultValue: 'What are Usage-Based Services?',
+                defaultValue: 'What are usage-based services?',
               })}
             </strong>{' '}
             {t('dialog.usage.alertBody', {
@@ -1090,7 +1022,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         <div className="space-y-4">
           <Label className="flex items-center gap-2">
             <Activity className="h-4 w-4" />
-            {t('dialog.usage.servicesHeading', { defaultValue: 'Usage-Based Services' })}
+            {t('dialog.usage.servicesHeading', { defaultValue: 'Usage-based services' })}
           </Label>
 
           {usageServices.map((service, index) => (
@@ -1128,38 +1060,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                   <div className="space-y-2">
                     <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2">
                       <Coins className="h-3 w-3" />
-                      {t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per Unit' })}
+                      {t('dialog.usage.ratePerUnitLabel', { defaultValue: 'Rate per unit' })}
                     </Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                      <Input
-                        id={`unit-rate-${index}`}
-                        type="text"
-                        inputMode="decimal"
-                        value={usageServiceRateInputs[index] || ''}
-                        onChange={(e) => {
-                          const value = e.target.value.replace(/[^0-9.]/g, '');
-                          const decimalCount = (value.match(/\./g) || []).length;
-                          if (decimalCount <= 1) {
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: value }));
-                          }
-                        }}
-                        onBlur={() => {
-                          const inputValue = usageServiceRateInputs[index] || '';
-                          if (inputValue.trim() === '' || inputValue === '.') {
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: '' }));
-                            handleUsageRateChange(index, 0);
-                          } else {
-                            const dollars = parseFloat(inputValue) || 0;
-                            const cents = Math.round(dollars * 100);
-                            handleUsageRateChange(index, cents);
-                            setUsageServiceRateInputs(prev => ({ ...prev, [index]: (cents / 100).toFixed(2) }));
-                          }
-                        }}
-                        placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                        className="pl-10"
-                      />
-                    </div>
+                    <CurrencyInput
+                      id={`unit-rate-${index}`}
+                      min={0}
+                      value={service.unit_rate ? service.unit_rate / 100 : undefined}
+                      onChange={(rate) => handleUsageRateChange(index, Math.round((rate ?? 0) * 100))}
+                    />
                     <p className="text-xs text-muted-foreground">
                       {service.unit_rate
                         ? t('dialog.usage.rateSummary', {
@@ -1173,7 +1081,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
 
                   <div className="space-y-2">
                     <Label htmlFor={`unit-measure-${index}`} className="text-sm">
-                      {t('dialog.usage.unitOfMeasureLabel', { defaultValue: 'Unit of Measure' })}
+                      {t('dialog.usage.unitOfMeasureLabel', { defaultValue: 'Unit of measure' })}
                     </Label>
                     <UnitOfMeasureInput
                       id={`unit-measure-${index}`}
@@ -1253,16 +1161,14 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="add-usage-service-button"
             type="button"
             variant="outline"
             onClick={handleAddUsageService}
             className="w-full"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            {t('dialog.usage.addUsageService', { defaultValue: 'Add Usage-Based Service' })}
-          </Button>
+            label={t('dialog.usage.addUsageService', { defaultValue: 'Add usage-based service' })}
+          />
         </div>
 
         {usageServices.length === 0 && (
@@ -1270,7 +1176,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             <p className="text-sm text-muted-foreground text-center">
               {t('dialog.usage.emptyState', {
                 defaultValue:
-                  'No usage-based services added yet. Click "Add Usage-Based Service" above to get started.',
+                  'No usage-based services added yet. Click "Add usage-based service" above to get started.',
               })}
             </p>
           </div>
@@ -1300,8 +1206,8 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
         isOpen={open}
         onClose={() => handleCloseRequest(false)}
         title={editingPlan
-          ? t('dialog.title.edit', { defaultValue: 'Edit Contract Line Preset' })
-          : t('dialog.title.add', { defaultValue: 'Add Contract Line Preset' })}
+          ? t('dialog.title.edit', { defaultValue: 'Edit contract line preset' })
+          : t('dialog.title.add', { defaultValue: 'Add contract line preset' })}
         className="max-w-3xl"
         hideCloseButton={!!editingPlan}
         footer={(
@@ -1317,10 +1223,10 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               className={!planName.trim() || !planType || !billingFrequency ? 'opacity-50' : ''}
             >
               {isSaving
-                ? t('dialog.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : editingPlan
-                  ? t('dialog.actions.updatePreset', { defaultValue: 'Update Contract Line Preset' })
-                  : t('dialog.actions.createPreset', { defaultValue: 'Create Contract Line Preset' })}
+                  ? t('dialog.actions.updatePreset', { defaultValue: 'Update contract line preset' })
+                  : t('dialog.actions.createPreset', { defaultValue: 'Create contract line preset' })}
             </Button>
           </div>
         )}
@@ -1347,7 +1253,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             <section className="space-y-4">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('dialog.basics.heading', { defaultValue: 'Contract Line Preset Basics' })}
+                  {t('dialog.basics.heading', { defaultValue: 'Contract line preset basics' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('dialog.basics.description', {
@@ -1359,7 +1265,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <div className="space-y-3">
                 <div>
                   <Label htmlFor="name">
-                    {t('dialog.basics.nameLabel', { defaultValue: 'Contract Line Preset Name *' })}
+                    {t('dialog.basics.nameLabel', { defaultValue: 'Contract line preset name *' })}
                   </Label>
                   <Input
                     id="name"
@@ -1370,7 +1276,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       markDirty();
                     }}
                     placeholder={t('dialog.basics.namePlaceholder', {
-                      defaultValue: 'e.g. Managed Support - Gold',
+                      defaultValue: 'e.g. Managed support - Gold',
                     })}
                     required
                     className={hasAttemptedSubmit && !planName.trim() ? 'border-red-500' : ''}
@@ -1378,7 +1284,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 </div>
                 <div>
                   <Label htmlFor="frequency">
-                    {t('dialog.basics.billingFrequencyLabel', { defaultValue: 'Billing Frequency *' })}
+                    {t('dialog.basics.billingFrequencyLabel', { defaultValue: 'Billing frequency *' })}
                   </Label>
                   <CustomSelect
                     id="frequency"
@@ -1397,7 +1303,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                 </div>
                 <div>
                   <Label htmlFor="billing-timing">
-                    {t('dialog.basics.billingTimingLabel', { defaultValue: 'Billing Timing *' })}
+                    {t('dialog.basics.billingTimingLabel', { defaultValue: 'Billing timing *' })}
                   </Label>
                   <CustomSelect
                     id="billing-timing"
@@ -1439,7 +1345,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
             <section className="space-y-4">
               <div>
                 <h3 className="text-lg font-semibold">
-                  {t('dialog.billingModel.heading', { defaultValue: 'Choose a Billing Model *' })}
+                  {t('dialog.billingModel.heading', { defaultValue: 'Choose a billing model *' })}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   {t('dialog.billingModel.description', {
@@ -1454,7 +1360,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     {
                       key: 'Fixed' as PlanType,
                       title: t('dialog.billingModel.cards.fixed.title', {
-                        defaultValue: 'Fixed Fee',
+                        defaultValue: 'Fixed fee',
                       }),
                       description: t('dialog.billingModel.cards.fixed.description', {
                         defaultValue: 'Charge a flat amount every billing period.',
@@ -1476,7 +1382,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     {
                       key: 'Usage' as PlanType,
                       title: t('dialog.billingModel.cards.usage.title', {
-                        defaultValue: 'Usage-Based',
+                        defaultValue: 'Usage-based',
                       }),
                       description: t('dialog.billingModel.cards.usage.description', {
                         defaultValue: 'Invoice for units consumed such as devices or licenses.',
@@ -1514,7 +1420,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <section className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">
-                    {t('dialog.fixed.heading', { defaultValue: 'Fixed Fee Services' })}
+                    {t('dialog.fixed.heading', { defaultValue: 'Fixed fee services' })}
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {t('dialog.fixed.description', {
@@ -1531,39 +1437,18 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                     <div className="space-y-2 pt-4 border-t">
                       <Label htmlFor="base-rate">
                         {t('dialog.fixed.baseRateLabel', {
-                          defaultValue: 'Recurring Base Rate (Optional)',
+                          defaultValue: 'Recurring base rate (optional)',
                         })}
                       </Label>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">{symbol()}</span>
-                        <Input
-                          id="base-rate"
-                          type="text"
-                          inputMode="decimal"
-                          value={baseRateInput}
-                          onChange={(e) => {
-                            const value = e.target.value.replace(/[^0-9.]/g, '');
-                            const decimalCount = (value.match(/\./g) || []).length;
-                            if (decimalCount <= 1) {
-                              setBaseRateInput(value);
-                              markDirty();
-                            }
-                          }}
-                          onBlur={() => {
-                            if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                              setBaseRateInput('');
-                              setBaseRate(undefined);
-                            } else {
-                              const dollars = parseFloat(baseRateInput) || 0;
-                              const cents = Math.round(dollars * 100);
-                              setBaseRate(cents);
-                              setBaseRateInput((cents / 100).toFixed(2));
-                            }
-                          }}
-                          placeholder={t('dialog.common.moneyPlaceholder', { defaultValue: '0.00' })}
-                          className="pl-10"
-                        />
-                      </div>
+                      <CurrencyInput
+                        id="base-rate"
+                        min={0}
+                        value={baseRate === undefined ? undefined : baseRate / 100}
+                        onChange={(rate) => {
+                          setBaseRate(rate === undefined ? undefined : Math.round(rate * 100));
+                          markDirty();
+                        }}
+                      />
                       <p className="text-xs text-muted-foreground">
                         {t('dialog.fixed.baseRateHelp', {
                           defaultValue:
@@ -1577,7 +1462,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
                       <div className="flex items-center justify-between">
                         <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                           {t('dialog.fixed.adjustForPartialPeriodsLabel', {
-                            defaultValue: 'Adjust for Partial Periods',
+                            defaultValue: 'Adjust for partial periods',
                           })}
                         </Label>
                         <Switch
@@ -1612,12 +1497,12 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <section className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">
-                    {t('dialog.hourly.heading', { defaultValue: 'Hourly Services' })}
+                    {t('dialog.hourly.heading', { defaultValue: 'Hourly services' })}
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {t('dialog.hourly.description', {
                       defaultValue:
-                        'Configure services that are billed based on time tracked. Perfect for T&M (Time & Materials) work.',
+                        'Configure services that are billed based on time tracked. Perfect for T&M (time & materials) work.',
                     })}
                   </p>
                 </div>
@@ -1629,7 +1514,7 @@ export function ContractLineDialog({ onPlanAdded, editingPlan, onClose, triggerB
               <section className="space-y-4">
                 <div>
                   <h3 className="text-lg font-semibold">
-                    {t('dialog.usage.heading', { defaultValue: 'Usage-Based Services' })}
+                    {t('dialog.usage.heading', { defaultValue: 'Usage-based services' })}
                   </h3>
                   <p className="text-sm text-muted-foreground">
                     {t('dialog.usage.description', {

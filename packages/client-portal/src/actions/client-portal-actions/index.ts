@@ -1,6 +1,7 @@
 export * from './appointmentRequestActions';
 export * from './client-billing-metrics';
 export * from './client-billing';
+export type { ClientQuoteDetail, ClientQuoteItem, ClientQuoteListItem } from './clientQuoteProjection';
 export * from './clientAlgaPayActions';
 export * from './client-billing-segments';
 export * from './client-client';
@@ -19,4 +20,5 @@ export * from './notificationActivities';
 export * from './client-assets';
 export * from './client-checkout-ledger';
 export * from './clientPortalFeatureSettingsActions';
+export * from './clientPortalNoticeActions';
 export * from './client-equipment';

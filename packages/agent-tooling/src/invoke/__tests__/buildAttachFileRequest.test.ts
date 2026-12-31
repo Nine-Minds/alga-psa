@@ -133,7 +133,7 @@ describe('attach_file tool definition', () => {
   it('instructions and tool copy explain the download-host allowlist', () => {
     expect(MCP_SERVER_INSTRUCTIONS).toMatch(/FETCH_HOST_NOT_ALLOWED/);
     expect(MCP_SERVER_INSTRUCTIONS).toMatch(/allowed download hosts/i);
-    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/Settings > MCP Server/);
+    expect(MCP_SERVER_INSTRUCTIONS).toMatch(/Settings > MCP server/);
     expect(tool.description).toMatch(/allowed download hosts/i);
   });
 });

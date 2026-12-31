@@ -180,6 +180,12 @@
       "cpuCoreCount_one": "{{count}} kern",
       "cpuCoreCount_other": "{{count}} kernen",
       "cpuCoreCount_many": "{{count}} kernen"
+    },
+    "orderImport": {
+      "setupFee": "Installatie: {{item}}",
+      "discount": "Korting",
+      "imported": "De bestelling is geïmporteerd als offerte {{quote}}.",
+      "importedNumbered": "Bestelling {{order}} is geïmporteerd als offerte {{quote}}."
     }
   },
   "errors": {
@@ -221,6 +227,9 @@
       "typeNotAllowed": "Dit bestandstype is niet toegestaan.",
       "contentMismatch": "De inhoud van dit bestand komt niet overeen met het bestandstype, dus het is niet geüpload. Controleer of u het juiste bestand hebt gekozen.",
       "sessionRequired": "Uw sessie is vereist om documenten te uploaden. Meld u opnieuw aan."
+    },
+    "productImage": {
+      "notAnImage": "Alleen een JPEG, PNG of een andere leesbare afbeelding kan de productafbeelding zijn."
     }
   },
   "time": {

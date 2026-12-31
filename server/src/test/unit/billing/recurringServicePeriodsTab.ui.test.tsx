@@ -235,7 +235,7 @@ describe('RecurringServicePeriodsTab UI', () => {
         expect.objectContaining({
           value: 'service-periods',
           href: '/msp/billing?tab=service-periods',
-          label: 'Service Periods',
+          label: 'Service periods',
         }),
       ]),
     );
@@ -371,7 +371,7 @@ describe('RecurringServicePeriodsTab UI', () => {
     const repairState = await screen.findByTestId('recurring-service-period-repair-state');
     expect(within(repairState).getByText('Missing persisted service periods')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Repair Missing Service Periods' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Repair missing service periods' }));
 
     await waitFor(() => {
       expect(mocks.repairMissingRecurringServicePeriods).toHaveBeenCalledWith(

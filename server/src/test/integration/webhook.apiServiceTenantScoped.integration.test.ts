@@ -248,6 +248,31 @@ describe('v1 webhooks API on the tenant-scoped webhookModel', () => {
     await expect(service.updateWebhookTemplate(uuidv4(), {}, tenantA)).rejects.toMatchObject({ statusCode: 501 });
   });
 
+  it('listForEventType skips expired rows and keeps future and never-expiring ones', async () => {
+    const make = async (name: string, expiresAt: Date | null) =>
+      (
+        await webhookModel.insert({
+          tenant: tenantA,
+          name,
+          url: 'https://example.test/expiry',
+          eventTypes: ['ticket.closed'],
+          signingSecret: 'x',
+          createdByUserId: userA,
+          expiresAt,
+        })
+      ).webhookId;
+    const ids = [
+      await make('expired', new Date(Date.now() - 1_000)),
+      await make('future', new Date(Date.now() + 60_000)),
+      await make('forever', null),
+    ];
+
+    const listed = await webhookModel.listForEventType(tenantA, 'ticket.closed');
+    expect(listed.map((w) => w.name).sort()).toEqual(['forever', 'future']);
+
+    for (const id of ids) await webhookModel.delete(id, tenantA);
+  });
+
   it('deleteWebhook removes only the caller tenant\'s webhook and deliveries', async () => {
     const service = new WebhookService();
 

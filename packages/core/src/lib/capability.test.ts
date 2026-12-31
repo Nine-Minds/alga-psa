@@ -560,7 +560,7 @@ describe('FORCE_CAPABILITIES parser and client/server forced-value parity', () =
 
 describe('ticket-conversations', () => {
   const env = { ...process.env };
-  const TC_FLAG = 'release-v2-0-feature';
+  const TC_FLAG = 'ticket-conversations';
   const TC: CapabilityKey = 'ticket-conversations';
   const CM: CapabilityKey = 'co-managed';
   const T = 'tenant-1';
@@ -590,12 +590,20 @@ describe('ticket-conversations', () => {
     resetCapabilityRegistry();
   });
 
-  it('is gated by release-v2-0-feature; co-managed no longer carries a flag', () => {
+  it('is gated by its own ticket-conversations flag; co-managed no longer carries a flag', () => {
     expect(capabilityFeatureFlag(TC)).toBe(TC_FLAG);
     expect(CAPABILITY_KEYS).toEqual(['co-managed', 'co-managed-seat', 'ticket-conversations']);
     expect(isCapabilityKey(TC)).toBe(true);
     expect(isCapabilityKey('nope')).toBe(false);
     expect(isCapabilityKey(undefined)).toBe(false);
+  });
+
+  it.each([
+    ['release-v2-0-feature', false],
+    [TC_FLAG, true],
+  ])('with only %s on, admitted is %s', async (onlyFlag, admitted) => {
+    flagChecker.mockImplementation(async (name: string) => name === onlyFlag);
+    expect(await admits(TC, T)).toMatchObject({ admitted });
   });
 
   it('flag off: not admitted (flag-off), not served (resolver-unregistered)', async () => {
@@ -740,5 +748,21 @@ describe('snapshotCapabilityRegistry', () => {
     const after = await evaluateCapability(CAP, 't1');
     expect(after.reasons).toEqual(before.reasons);
     expect(eligibility).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('participation read overlapping an invalidation', () => {
+  it('answers that call but does not cache the now stale answer', async () => {
+    let release!: (served: string[]) => void;
+    let calls = 0;
+    registerCapabilityParticipation('ticket-conversations', () => {
+      calls += 1;
+      return calls === 1 ? new Promise((resolve) => { release = resolve; }) : Promise.resolve(['t-race']);
+    });
+    const stale = serves('ticket-conversations', 't-race');
+    invalidateCapability('ticket-conversations', 't-race'); // the first conversation committed
+    release([]);
+    expect((await stale).served).toBe(false);
+    expect((await serves('ticket-conversations', 't-race')).served).toBe(true);
   });
 });

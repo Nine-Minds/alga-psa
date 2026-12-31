@@ -114,6 +114,16 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
         mod.setYeastarAutoTicketDirections(tenantId, directions),
     };
   },
+  'zoom-phone': async () => {
+    const zoom = await import('@alga-psa/ee-zoom-phone');
+    return {
+      getProviderState: zoom.getZoomPhoneProviderSummary,
+      activateProvider: zoom.activateZoomPhoneProvider,
+      deactivateProvider: zoom.deactivateZoomPhoneProvider,
+      setAutoTicketDirections: zoom.setZoomPhoneAutoTicketDirections,
+      setAutoCreateTickets: zoom.setZoomPhoneAutoCreateTickets,
+    };
+  },
 };
 
 /** Loads the provider's EE module, normalized to the adapter interface. */

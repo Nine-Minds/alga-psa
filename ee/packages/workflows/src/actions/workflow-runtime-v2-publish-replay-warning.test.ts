@@ -1,6 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { hasPermission } from '@alga-psa/auth';
+import { registerFeatureFlagChecker } from '@alga-psa/core/features';
+import { invalidateCapability, registerCapabilityParticipation } from '@alga-psa/core/capability';
+
+const namedEvent = 'TICKET_CONVERSATION_MESSAGE_ADDED';
+const namedSchema = 'payload.TicketConversationMessageAdded.v1';
 
 type RuntimeEventRow = {
   event_id: string;
@@ -60,7 +65,12 @@ vi.mock('@alga-psa/analytics', () => ({
 
 vi.mock('../models/eventCatalog', () => ({
   EventCatalogModel: {
-    getByEventType: vi.fn(async () => ({ payload_schema_ref: 'payload.Event.v1' }))
+    getByEventType: vi.fn(async (_knex: unknown, name: string) => {
+      if (name === namedEvent) return { payload_schema_ref: namedSchema };
+      if (name === 'ticket.created') return { payload_schema_ref: 'payload.Event.v1' };
+      return null;
+    }),
+    getAll: vi.fn(async () => [{ event_type: namedEvent }]),
   }
 }));
 
@@ -136,10 +146,10 @@ vi.mock('@alga-psa/workflows/runtime', async () => ({
   getActionRegistryV2: vi.fn(() => ({ list: () => [] })),
   getNodeTypeRegistry: vi.fn(() => ({ list: () => [] })),
   getSchemaRegistry: vi.fn(() => ({
-    has: (ref: string) => ref === 'payload.Event.v1' || ref === 'payload.Other.v1',
+    has: (ref: string) => ['payload.Event.v1', 'payload.Other.v1', namedSchema].includes(ref),
     get: () => z.object({ ticket_id: z.string() }),
     toJsonSchema: () => ({ type: 'object', properties: { ticket_id: { type: 'string' } } }),
-    listRefs: () => ['payload.Event.v1', 'payload.Other.v1']
+    listRefs: () => ['payload.Event.v1', 'payload.Other.v1', namedSchema]
   })),
   applyRedactions: (await import('../../../../../shared/workflow/runtime/utils/redactionUtils')).applyRedactions,
   isWorkflowEventTrigger: vi.fn((trigger) => trigger?.type === 'event'),
@@ -156,7 +166,7 @@ vi.mock('@alga-psa/workflows/runtime', async () => ({
   resolveInputMapping: vi.fn(async () => ({})),
   createSecretResolverFromProvider: vi.fn(() => vi.fn()),
   verifySecretsExist: vi.fn(async () => ({ missing: [] })),
-  simulateWorkflowDefinition: vi.fn(),
+  simulateWorkflowDefinition: vi.fn(async () => ({ status: 'completed', warnings: [] })),
   applyTriggerPayloadMapping: vi.fn(async ({ definition, eventPayload }: any) => {
     if (definition.trigger?.payloadMapping) {
       return { payload: { ticket_id: eventPayload.ticket_id }, mappingApplied: true };
@@ -165,12 +175,16 @@ vi.mock('@alga-psa/workflows/runtime', async () => ({
   }),
   buildSampleFromJsonSchema: vi.fn(() => ({})),
   buildWorkflowAuthoringGuide: vi.fn(() => ({})),
-  didYouMean: vi.fn(() => [])
+  didYouMean: vi.fn((_query: string, candidates: string[]) => candidates[0] ?? null)
 }));
 
 import { WorkflowRuntimeEventModelV2 } from '@alga-psa/workflows/persistence';
 import { validateWorkflowDefinition } from '@alga-psa/workflows/runtime';
-import { publishWorkflowDefinitionAction } from './workflow-runtime-v2-actions';
+import {
+  publishWorkflowDefinitionAction, simulateWorkflowDefinitionDraftAction,
+  submitWorkflowEventAction, validateWorkflowDefinitionDraftAction,
+} from './workflow-runtime-v2-actions';
+import { EventCatalogModel } from '../models/eventCatalog';
 
 const eventTriggerDefinition = {
   id: 'wf-1',
@@ -211,6 +225,72 @@ describe('publishWorkflowDefinitionAction latest-event replay warning', () => {
     };
     vi.mocked(WorkflowRuntimeEventModelV2.getLatestByEventName).mockClear();
     vi.mocked(validateWorkflowDefinition).mockReturnValue({ errors: [], warnings: [], secretRefs: new Set<string>() } as any);
+  });
+
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it.each([
+    { state: 'disabled', rollout: false, existing: false, killed: false, visible: false },
+    { state: 'admitted', rollout: true, existing: false, killed: false, visible: true },
+    { state: 'serving', rollout: false, existing: true, killed: false, visible: true },
+    { state: 'kill switch', rollout: true, existing: true, killed: true, visible: false },
+  ])('gates runtime event and schema resolution for a $state tenant', async ({ rollout, existing, killed, visible }) => {
+    vi.stubEnv('FORCE_CAPABILITIES', killed ? 'ticket-conversations:off' : '');
+    registerFeatureFlagChecker(async (flag) => flag === 'ticket-conversations' && rollout);
+    registerCapabilityParticipation('ticket-conversations', async ({ tenantIds }) =>
+      new Set(existing ? tenantIds.filter((id) => id === fixture.tenant) : [])
+    );
+    invalidateCapability('ticket-conversations');
+
+    const trigger = { type: 'event', eventName: namedEvent };
+    const definition = { ...eventTriggerDefinition, payloadSchemaRef: namedSchema, trigger };
+    const eventId = '11111111-1111-4111-8111-111111111111';
+    vi.mocked(WorkflowRuntimeEventModelV2.getById).mockResolvedValueOnce({ event_id: eventId } as any);
+    vi.mocked(EventCatalogModel.getByEventType).mockClear();
+    fixture.workflow!.payload_schema_mode = 'inferred';
+
+    const validate = (input: Record<string, unknown>) => validateWorkflowDefinitionDraftAction({ definition: input });
+    const simulate = (input: Record<string, unknown>, options: object = {}) =>
+      simulateWorkflowDefinitionDraftAction({ definition: input, ...options });
+    const submit = () => submitWorkflowEventAction({ eventName: namedEvent, eventId });
+    const overrideOnly = { ...eventTriggerDefinition, trigger: {
+      ...eventTriggerDefinition.trigger, sourcePayloadSchemaRef: namedSchema,
+    } };
+
+    if (visible) {
+      expect(await validate(definition)).toMatchObject({ contextJson: { triggerSourceSchemaRef: namedSchema } });
+      expect(await simulate(definition)).toMatchObject({ payloadSource: 'synthesized-from-event' });
+      expect(await publish({ ...definition, payloadSchemaRef: '' })).toMatchObject({ ok: true });
+      expect(await submit()).toMatchObject({ status: 'duplicate', eventId });
+    } else {
+      const unavailable = { errors: [expect.objectContaining({ code: 'WORKFLOW_EVENT_CONTRACT_UNAVAILABLE' })] };
+      expect(await validate(definition)).toMatchObject(unavailable);
+      expect(await validate(overrideOnly)).toMatchObject(unavailable);
+      await expect(simulate(definition)).rejects.toMatchObject({ status: 404 });
+      await expect(simulate(eventTriggerDefinition, { eventType: namedEvent })).rejects.toMatchObject({ status: 404 });
+      await expect(simulate(overrideOnly, { payload: {} })).rejects.toMatchObject({ status: 404 });
+      await expect(simulate({ ...eventTriggerDefinition, payloadSchemaRef: namedSchema })).rejects.toMatchObject({ status: 404 });
+      expect(await publish({ ...definition, payloadSchemaRef: '' })).toMatchObject({ ok: false, ...unavailable });
+      expect(await publish(overrideOnly)).toMatchObject({ ok: false, ...unavailable });
+      await expect(submit()).rejects.toMatchObject({ status: 404 });
+      vi.mocked(WorkflowRuntimeEventModelV2.getById).mockReset().mockResolvedValueOnce(eventRow({
+        event_name: namedEvent, payload_schema_ref: namedSchema,
+      }) as any);
+      await expect(submitWorkflowEventAction({ eventName: 'ticket.created', eventId }))
+        .rejects.toMatchObject({ status: 404 });
+      await expect(submitWorkflowEventAction({ eventName: 'ticket.created', payloadSchemaRef: namedSchema }))
+        .rejects.toMatchObject({ status: 404 });
+      expect(EventCatalogModel.getByEventType).not.toHaveBeenCalled();
+      expect(fixture.created).toHaveLength(0);
+    }
+    vi.mocked(WorkflowRuntimeEventModelV2.getById).mockReset();
+
+    const typo = await validate({
+      ...definition, payloadSchemaRef: 'payload.TicketConversation',
+      trigger: { ...trigger, eventName: 'TICKET_CONVERSATION_MESSAGE_ADD' },
+    });
+    expect(JSON.stringify(typo.errors).includes(namedEvent)).toBe(visible);
+    expect(JSON.stringify(typo.errors).includes(namedSchema)).toBe(visible);
   });
 
   it('warns (without blocking) when the latest stored event carries a different source schema ref', async () => {

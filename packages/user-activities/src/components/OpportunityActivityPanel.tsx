@@ -28,7 +28,7 @@ function formatDate(value?: string | null): string | null {
 
 function humanize(value?: string | null): string {
   if (!value) return '';
-  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  return value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -167,7 +167,7 @@ export function OpportunityActivityPanel({ opportunityId, onClose }: Opportunity
       <div className="flex-shrink-0 border-t border-border p-4">
         <Button id="opportunity-drawer-open-opportunity" asChild className="w-full">
           <Link href={opportunityUrl} onClick={onClose}>
-            {t('drawer.openOpportunity', { defaultValue: 'Open Opportunity' })}
+            {t('drawer.openOpportunity', { defaultValue: 'Open opportunity' })}
           </Link>
         </Button>
       </div>
