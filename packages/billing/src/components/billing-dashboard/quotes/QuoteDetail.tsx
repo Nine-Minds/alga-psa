@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { quoteActivityTypeLabel } from './quoteActivityTypeLabel';
@@ -114,7 +115,7 @@ function renderAvailabilityChip(
 function renderQuoteDetailRow(
   quote: IQuote,
   item: NonNullable<IQuote['quote_items']>[number],
-  formatAmountFn: (amount: number | null | undefined, currencyCode: string) => string,
+  formatAmountFn: (minorUnits: number | null | undefined, currencyCode: string) => string,
   t: (key: string, options?: Record<string, unknown>) => string,
   formatBillingFrequency: (frequency: string) => string,
   availability?: ProductAvailability | null,
@@ -148,10 +149,13 @@ function renderQuoteDetailRow(
       <td className="px-3 py-3 align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">{item.quantity}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">
-        {formatAmountFn(item.unit_price, quote.currency_code || 'USD')}
+        {item.is_discount && item.discount_type === 'percentage'
+          // A percentage the user cannot read is missing, not 0%.
+          ? (item.discount_percentage != null ? `${item.discount_percentage}%` : formatAmountFn(undefined, quote.currency_code || 'USD'))
+          : formatAmountFn(item.unit_price, quote.currency_code || 'USD')}
       </td>
       <td className="px-3 py-3 align-top font-medium text-foreground">
-        {formatAmountFn(item.total_price, quote.currency_code || 'USD')}
+        {item.is_discount && item.total_price != null ? '-' : ''}{formatAmountFn(item.total_price, quote.currency_code || 'USD')}
       </td>
     </tr>
   );
@@ -176,11 +180,14 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
 const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
+  // Quote amounts are stored in minor units; formatCurrency takes major units.
+  const formatMinorAmount = (minorUnits: number | null | undefined, currencyCode: string): string =>
+    formatCurrency(fromMinorUnits(Number(minorUnits) || 0, undefined, currencyCode), currencyCode);
   const formatBillingFrequency = useFormatBillingFrequency();
   // A missing amount is one the user cannot read; only a real number is money.
   const hiddenAmountLabel = t('quoteForm.sidebar.hidden', { defaultValue: 'Hidden' });
   const formatAmount = (amount: number | null | undefined, currencyCode: string): string =>
-    amount == null ? hiddenAmountLabel : formatCurrency(amount, currencyCode);
+    amount == null ? hiddenAmountLabel : formatMinorAmount(amount, currencyCode);
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
   useRecordCrumb(quote && (quote.title || quote.quote_number), {
@@ -1035,10 +1042,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
     );
   }
 
-  // Quote summary amounts are persisted in minor units; the major-unit
-  // formatter would inflate them 100x if passed directly, so convert once here.
   const formatSummaryAmount = (minorUnits: number | null | undefined): string =>
-    formatAmount(minorUnits == null ? minorUnits : (Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
+    formatAmount(minorUnits, quote.currency_code || 'USD');
 
   return (
     <Card>
