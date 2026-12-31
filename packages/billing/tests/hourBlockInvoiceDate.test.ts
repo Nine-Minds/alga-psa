@@ -139,7 +139,7 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date and due_date', () 
     });
   });
 
-  it('automated replenishment uses tenant-local invoice_date, client payment-terms due_date, and stores payment term snapshot', async () => {
+  it('uses tenant-local invoice_date, client payment-terms due_date, and stores payment term snapshot when dueDate is omitted', async () => {
     state.settings = { timezone: 'Australia/Sydney' };
     state.clientPaymentTerms = 'net_30';
 
@@ -155,6 +155,28 @@ describe('createHourBlockPurchaseInvoiceInternal invoice_date and due_date', () 
       payment_term_source: 'client',
       billing_profile_id: 'profile-default',
       payment_method: 'credit_card',
+    });
+  });
+
+  it('supports due-on-receipt override (dueDate === invoiceDate) while preserving the resolved payment term snapshot', async () => {
+    state.settings = { timezone: 'Australia/Sydney' };
+    state.clientPaymentTerms = 'net_30';
+
+    await createHourBlockPurchaseInvoiceInternal({
+      ...baseInput(),
+      createdBy: null,
+      invoiceDate: '2026-10-19',
+      dueDate: '2026-10-19',
+    });
+
+    expect(state.insertedInvoices[0]).toMatchObject({
+      invoice_date: '2026-10-19',
+      due_date: '2026-10-19',
+      due_date_overridden: true,
+      payment_term_id: 'net_30',
+      payment_term_name: 'Net 30',
+      payment_term_rule: { kind: 'days', days: 30 },
+      payment_term_source: 'client',
     });
   });
 

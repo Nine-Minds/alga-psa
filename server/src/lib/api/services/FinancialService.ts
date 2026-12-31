@@ -833,7 +833,7 @@ export class FinancialService extends BaseService<ITransaction> {
           payment_method: billingTerms!.paymentMethod,
           tenant,
           invoice_date: invoiceDate,
-          ...invoiceTermSnapshot(billingTerms!),
+          ...invoiceTermSnapshot(billingTerms!, invoiceDate),
           subtotal: request.amount,
           tax: 0,
           total_amount: request.amount,

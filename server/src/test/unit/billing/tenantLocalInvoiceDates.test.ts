@@ -3,8 +3,8 @@ import { Temporal } from '@js-temporal/polyfill';
 
 // Behavioural tests for remaining invoice-creating paths at 2026-10-18T22:00:00Z:
 // - Prepaid-block follow-on invoice (tenant-local invoice_date + client payment-terms due_date)
-// - Bucket auto-replenishment invoice (tenant-local invoice_date + client payment-terms due_date)
-// - Credit auto-replenishment / prepayment invoice (tenant-local invoice_date + client payment-terms due_date)
+// - Bucket auto-replenishment invoice (tenant-local invoice_date, due-on-receipt override, preserved payment-term snapshot)
+// - Credit auto-replenishment / prepayment invoice (tenant-local invoice_date, due-on-receipt override, preserved payment-term snapshot)
 // - Prepaid-block issuance row (tenant-local today due_date, no payment terms)
 
 const SYDNEY_BOUNDARY = Temporal.Instant.from('2026-10-18T22:00:00Z');
@@ -242,7 +242,7 @@ describe('tenant-local invoice dates across prepaid follow-on, auto-replenishmen
   });
 
   describe('bucket auto-replenishment invoice', () => {
-    it('Sydney tenant at 2026-10-18T22:00Z gets invoice_date 2026-10-19 and client net-30 due_date 2026-11-18 (not due-on-receipt)', async () => {
+    it('Sydney tenant at 2026-10-18T22:00Z gets invoice_date 2026-10-19, due-on-receipt due_date 2026-10-19 with due_date_overridden, and preserved net-30 snapshot', async () => {
       state.settings = { timezone: 'Australia/Sydney' };
       state.clientPaymentTerms = 'net_30';
 
@@ -259,13 +259,13 @@ describe('tenant-local invoice dates across prepaid follow-on, auto-replenishmen
       expect(state.insertedInvoices).toHaveLength(1);
       expect(state.insertedInvoices[0]).toMatchObject({
         invoice_date: '2026-10-19',
-        due_date: '2026-11-18',
-        due_date_overridden: false,
+        due_date: '2026-10-19',
+        due_date_overridden: true,
         payment_term_id: 'net_30',
       });
     });
 
-    it('no saved timezone falls back to UTC date 2026-10-18 and net-30 due_date 2026-11-17', async () => {
+    it('no saved timezone falls back to UTC date 2026-10-18 with due-on-receipt override', async () => {
       await createPrepaidReplenishmentInvoice(makeDb(), {
         tenant: 'tenant-1',
         clientId: 'client-1',
@@ -278,13 +278,14 @@ describe('tenant-local invoice dates across prepaid follow-on, auto-replenishmen
 
       expect(state.insertedInvoices[0]).toMatchObject({
         invoice_date: '2026-10-18',
-        due_date: '2026-11-17',
+        due_date: '2026-10-18',
+        due_date_overridden: true,
       });
     });
   });
 
   describe('credit auto-replenishment / prepayment invoice', () => {
-    it('Sydney tenant at 2026-10-18T22:00Z gets plain YYYY-MM-DD invoice_date 2026-10-19 and client payment-terms due_date 2026-11-18', async () => {
+    it('Sydney tenant at 2026-10-18T22:00Z gets plain YYYY-MM-DD invoice_date 2026-10-19, due-on-receipt due_date 2026-10-19 with due_date_overridden, and preserved net-30 snapshot', async () => {
       state.settings = { timezone: 'Australia/Sydney' };
       state.clientPaymentTerms = 'net_30';
 
@@ -299,8 +300,8 @@ describe('tenant-local invoice dates across prepaid follow-on, auto-replenishmen
       expect(state.insertedInvoices).toHaveLength(1);
       expect(state.insertedInvoices[0]).toMatchObject({
         invoice_date: '2026-10-19',
-        due_date: '2026-11-18',
-        due_date_overridden: false,
+        due_date: '2026-10-19',
+        due_date_overridden: true,
         payment_term_id: 'net_30',
       });
     });

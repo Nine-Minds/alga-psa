@@ -494,7 +494,11 @@ describe.runIf(enabled)('Bucket auto-replenishment across usage periods', () => 
     const period1Invoice = await db('invoices').where({ tenant, invoice_id: period1InvoiceId }).first();
     expect(period1Invoice.status).not.toBe('paid');
     expect(new Date(period1Invoice.invoice_date).toISOString().slice(0, 10)).toBe('2026-06-15');
-    expect(new Date(period1Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-07-15');
+    expect(new Date(period1Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-06-15');
+    expect(period1Invoice).toMatchObject({
+      due_date_overridden: true,
+      payment_term_id: 'net_30',
+    });
 
     // Re-running evaluation and replenishment for period 1 does not create a duplicate invoice.
     const eval1Again = await evaluatePrepaidBalanceAlertsForTenant(db, tenant, clientId);
@@ -546,7 +550,11 @@ describe.runIf(enabled)('Bucket auto-replenishment across usage periods', () => 
     const period2Invoice = await db('invoices').where({ tenant, invoice_id: period2InvoiceId }).first();
     expect(period2Invoice.status).not.toBe('paid');
     expect(new Date(period2Invoice.invoice_date).toISOString().slice(0, 10)).toBe('2026-07-15');
-    expect(new Date(period2Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-08-14');
+    expect(new Date(period2Invoice.due_date).toISOString().slice(0, 10)).toBe('2026-07-15');
+    expect(period2Invoice).toMatchObject({
+      due_date_overridden: true,
+      payment_term_id: 'net_30',
+    });
 
     // Both blocks remain pending while their invoices are unpaid.
     expect(await db('hour_blocks').where({ tenant, status: 'pending' })).toHaveLength(2);

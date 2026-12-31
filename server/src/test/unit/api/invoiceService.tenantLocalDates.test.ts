@@ -240,7 +240,7 @@ describe('REST API invoice services tenant-local invoice dates', () => {
     });
   });
 
-  it('FinancialService.createPrepaymentInvoice uses tenant-local today and client payment terms', async () => {
+  it('FinancialService.createPrepaymentInvoice uses tenant-local today as due-on-receipt override while preserving payment term snapshot', async () => {
     state.settings = { timezone: 'Australia/Sydney' };
     state.clientPaymentTerms = 'net_30';
 
@@ -252,8 +252,8 @@ describe('REST API invoice services tenant-local invoice dates', () => {
     expect(state.insertedInvoices).toHaveLength(1);
     expect(state.insertedInvoices[0]).toMatchObject({
       invoice_date: '2026-10-19',
-      due_date: '2026-11-18',
-      due_date_overridden: false,
+      due_date: '2026-10-19',
+      due_date_overridden: true,
       payment_term_id: 'net_30',
       is_prepayment: true,
     });

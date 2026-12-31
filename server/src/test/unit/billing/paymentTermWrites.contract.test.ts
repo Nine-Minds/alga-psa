@@ -40,10 +40,12 @@ it.each([
   expect(source(file)).toContain('invoiceTermSnapshot(');
 });
 
-it('routes bucket auto-replenishment through createHourBlockPurchaseInvoiceInternal without overriding dueDate', () => {
+it('routes bucket auto-replenishment through createHourBlockPurchaseInvoiceInternal with tenant-local due-on-receipt override', () => {
   const code = source('packages/billing/src/lib/prepaidAutoReplenishment.ts');
+  expect(code).toContain('resolveTenantToday(');
   expect(code).toContain('createHourBlockPurchaseInvoiceInternal(');
-  expect(code).not.toMatch(/\bdueDate\s*:/);
+  expect(code).toMatch(/\binvoiceDate\b/);
+  expect(code).toMatch(/\bdueDate\s*:\s*invoiceDate\b/);
 });
 
 it.each([

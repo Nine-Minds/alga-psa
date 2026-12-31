@@ -872,7 +872,7 @@ export async function createPrepaymentInvoiceInternal(
             payment_method: billingTerms!.paymentMethod,
             tenant,
             invoice_date: invoiceDate,
-            ...invoiceTermSnapshot(billingTerms!),
+            ...invoiceTermSnapshot(billingTerms!, invoiceDate),
             subtotal: amount,
             tax: 0,
             total_amount: amount,
