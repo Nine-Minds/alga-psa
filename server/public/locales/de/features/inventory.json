@@ -2005,7 +2005,7 @@
     "fromSource": "Von (Quellregal)",
     "keepTransfer": "Umlagerung behalten",
     "lineRequired": "Mindestens eine Position mit einem Service ist erforderlich",
-    "linesLabel": "Positionen *",
+    "linesLabel": "Positionen",
     "loadDestination": "Laden (Zielstandort)",
     "loadDispatchedMany": "Ladung versendet ({{n}} Positionen)",
     "loadDispatchedOne": "Ladung versendet ({{n}} Position)",

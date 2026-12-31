@@ -2005,7 +2005,7 @@
     "fromSource": "Z (półka źródłowa)",
     "keepTransfer": "Pozostaw transfer",
     "lineRequired": "Wymagana jest co najmniej jedna linia z usługą",
-    "linesLabel": "Linie *",
+    "linesLabel": "Linie",
     "loadDestination": "Załadunek (docelowy)",
     "loadDispatchedMany": "Załadunek wysłany ({{n}} linii)",
     "loadDispatchedOne": "Załadunek wysłany ({{n}} linia)",

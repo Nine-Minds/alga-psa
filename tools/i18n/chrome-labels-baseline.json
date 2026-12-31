@@ -28,8 +28,7 @@
   },
   "features/inventory": {
     "cancel": 1,
-    "createA": 3,
-    "requiredStar": 1
+    "createA": 3
   },
   "features/projects": {
     "cancel": 4,

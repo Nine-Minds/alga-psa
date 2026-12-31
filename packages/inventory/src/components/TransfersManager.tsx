@@ -3,6 +3,7 @@
 import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -250,12 +251,9 @@ export function TransfersManager({
   };
 
   const dispatchLoadList = async () => {
-    if (!loadListResult) return;
+    if (!loadListResult || loadListComputing || loadListDispatching) return;
     const lines = buildLoadListLines();
-    if (lines.length === 0) {
-      toast.error(t('transfers.loadQtyRequired', 'At least one load quantity is required'));
-      return;
-    }
+    if (!lines.length) return;
 
     setLoadListDispatching(true);
     try {
@@ -286,21 +284,9 @@ export function TransfersManager({
 
   const save = async () => {
     if (saving) return;
-    if (!form.from_location_id || !form.to_location_id) {
-      toast.error(t('transfers.locationsRequired', 'Source and destination locations are required'));
-      return;
-    }
-    if (form.from_location_id === form.to_location_id) {
-      toast.error(t('transfers.locationsMustDiffer', 'Source and destination must differ'));
-      return;
-    }
     const lines = form.lines
       .filter((l) => l.service_id.trim())
       .map((l) => ({ service_id: l.service_id.trim(), quantity: l.quantity ?? 0 }));
-    if (lines.length === 0) {
-      toast.error(t('transfers.lineRequired', 'At least one line with a service is required'));
-      return;
-    }
     setSaving(true);
     try {
       const result = await dispatchTransfer({
@@ -386,7 +372,6 @@ export function TransfersManager({
   );
 
   const locationOptions = locations.map((l) => ({ value: l.location_id, label: l.name }));
-  const loadListHasQty = loadListResult?.rows.some((row) => Number(row.load_qty) > 0) ?? false;
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
     { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', kind: 'text', render: (v: any) => locationName(v) },
@@ -513,7 +498,15 @@ export function TransfersManager({
             options={locationOptions}
           />
           </FormField>
-          <FormField label={t('transfers.toLocation', 'To location')} required error={String((form.to_location_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
+          <FormField
+            label={t('transfers.toLocation', 'To location')}
+            required
+            error={!form.to_location_id.trim()
+              ? t('common:form.missing.enterValue')
+              : form.from_location_id === form.to_location_id
+                ? t('transfers.locationsMustDiffer', 'Source and destination must differ')
+                : null}
+          >
             <CustomSelect
             id="transfer-to-location"
             placeholder={t('transfers.selectLocation', 'Select a location…')}
@@ -523,46 +516,50 @@ export function TransfersManager({
           />
           </FormField>
 
-          <div className="space-y-field">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
+          <FormField
+            label={t('transfers.linesLabel', 'Lines')}
+            required
+            error={form.lines.some(line => line.service_id.trim())
+              ? null
+              : t('transfers.lineRequired', 'At least one line with a service is required')}
+          >
+            <div className="space-y-field">
+              {form.lines.map((line, idx) => (
+                <div key={idx} className="flex items-end gap-field">
+                  <div className="flex-1">
+                    <FormField label={t('transfers.serviceId', 'Service ID')}>
+                      <Input
+                      id={`transfer-line-service-${idx}`}
+                      value={line.service_id}
+                      onChange={(e) => setLine(idx, { service_id: e.target.value })}
+                    />
+                    </FormField>
+                  </div>
+                  <div className="w-28">
+                    <FormField label={t('common.quantity', 'Quantity')}>
+                      <NumericInput
+                      id={`transfer-line-quantity-${idx}`}
+                      maxDecimals={0}
+                      min={1}
+                      value={line.quantity}
+                      onChange={(quantity) => setLine(idx, { quantity })}
+                    />
+                    </FormField>
+                  </div>
+                  <Button
+                    id={`transfer-line-remove-${idx}`}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeLine(idx)}
+                    disabled={form.lines.length <= 1}
+                  >
+                    {t('common.remove', 'Remove')}
+                  </Button>
+                </div>
+              ))}
               <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
-            {form.lines.map((line, idx) => (
-              <div key={idx} className="flex items-end gap-field">
-                <div className="flex-1">
-                  <FormField label={t('transfers.serviceId', 'Service ID')}>
-                    <Input
-                    id={`transfer-line-service-${idx}`}
-                    value={line.service_id}
-                    onChange={(e) => setLine(idx, { service_id: e.target.value })}
-                  />
-                  </FormField>
-                </div>
-                <div className="w-28">
-                  <FormField label={t('common.quantity', 'Quantity')}>
-                    <NumericInput
-                    id={`transfer-line-quantity-${idx}`}
-                    maxDecimals={0}
-                    min={1}
-                    value={line.quantity}
-                    onChange={(quantity) => setLine(idx, { quantity })}
-                  />
-                  </FormField>
-                </div>
-                <Button
-                  id={`transfer-line-remove-${idx}`}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => removeLine(idx)}
-                  disabled={form.lines.length <= 1}
-                >
-                  {t('common.remove', 'Remove')}
-                </Button>
-              </div>
-            ))}
-          </div>
-
+          </FormField>
         </Form>
       </Dialog>
 
@@ -581,7 +578,7 @@ export function TransfersManager({
             saveLabel={loadListDispatching ? t('transfers.dispatchingLoad', 'Dispatching...') : t('transfers.dispatchLoad', 'Dispatch load')}
             onCancel={() => setLoadListOpen(false)}
             isSaving={loadListDispatching}
-            saveDisabled={loadListComputing || !loadListHasQty}
+            saveDisabled={loadListComputing || !loadListResult?.rows.length}
           />
         }
       >
@@ -631,71 +628,79 @@ export function TransfersManager({
                   {t('transfers.noLowStock', 'No low-stock lines found for this destination.')}
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded border" id="load-list-results">
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-50">
-                      <tr>
-                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
-                        <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
-                        <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 bg-white">
-                      {loadListResult.rows.map((row) => (
-                        <tr key={row.service_id}>
-                          <td className="px-3 py-list-row align-top">
-                            <div className="font-medium text-gray-900">{row.service_name || row.service_id}</div>
-                            {row.sku && <div className="text-xs text-gray-500">{row.sku}</div>}
-                          </td>
-                          <td className="px-3 py-list-row text-right align-top">{row.needed}</td>
-                          <td className="px-3 py-list-row text-right align-top">
-                            <div>{row.source_available}</div>
-                            {row.short_at_source > 0 && (
-                              <div className="text-xs text-amber-700">{t('transfers.shortAtSource', 'short {{n}} at source', { n: row.short_at_source })}</div>
-                            )}
-                          </td>
-                          <td className="px-3 py-list-row text-right align-top">
-                            {row.is_serialized ? (
-                              <div>
-                                <div>{row.load_qty}</div>
-                                {row.load_qty > 0 && <div className="text-xs text-gray-500">{t('transfers.fifoPicked', 'FIFO picked')}</div>}
-                              </div>
-                            ) : (
-                              <NumericInput
-                                id={`load-list-qty-${row.service_id}`}
-                                className="ml-auto w-24 text-right"
-                                maxDecimals={0}
-                                min={0}
-                                max={Math.max(0, row.source_available)}
-                                value={row.load_qty}
-                                onChange={(value) => setLoadListQty(row.service_id, value ?? 0)}
-                              />
-                            )}
-                          </td>
-                          <td className="px-3 py-list-row align-top">
-                            {row.is_serialized ? (
-                              row.units.length > 0 ? (
-                                <div className="space-y-fact">
-                                  {row.units.map((unit) => (
-                                    <div key={unit.unit_id} className="font-mono text-xs text-gray-700">
-                                      {unit.serial_number}
+                <FormField
+                  label={t('transfers.columns.loadQty', 'Load qty')}
+                  required
+                  error={buildLoadListLines().length ? null : t('transfers.loadQtyRequired', 'At least one load quantity is required')}
+                >
+                  <FormFieldBoundary>
+                    <div className="overflow-x-auto rounded border" id="load-list-results">
+                      <table className="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.product', 'Product')}</th>
+                            <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.needed', 'Needed')}</th>
+                            <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.atSource', 'At source')}</th>
+                            <th className="px-3 py-list-row text-right font-medium text-gray-600">{t('transfers.columns.loadQty', 'Load qty')}</th>
+                            <th className="px-3 py-list-row text-left font-medium text-gray-600">{t('transfers.columns.serials', 'Serials')}</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                          {loadListResult.rows.map((row) => (
+                            <tr key={row.service_id}>
+                              <td className="px-3 py-list-row align-top">
+                                <div className="font-medium text-gray-900">{row.service_name || row.service_id}</div>
+                                {row.sku && <div className="text-xs text-gray-500">{row.sku}</div>}
+                              </td>
+                              <td className="px-3 py-list-row text-right align-top">{row.needed}</td>
+                              <td className="px-3 py-list-row text-right align-top">
+                                <div>{row.source_available}</div>
+                                {row.short_at_source > 0 && (
+                                  <div className="text-xs text-amber-700">{t('transfers.shortAtSource', 'short {{n}} at source', { n: row.short_at_source })}</div>
+                                )}
+                              </td>
+                              <td className="px-3 py-list-row text-right align-top">
+                                {row.is_serialized ? (
+                                  <div>
+                                    <div>{row.load_qty}</div>
+                                    {row.load_qty > 0 && <div className="text-xs text-gray-500">{t('transfers.fifoPicked', 'FIFO picked')}</div>}
+                                  </div>
+                                ) : (
+                                  <NumericInput
+                                    id={`load-list-qty-${row.service_id}`}
+                                    className="ml-auto w-24 text-right"
+                                    maxDecimals={0}
+                                    min={0}
+                                    max={Math.max(0, row.source_available)}
+                                    value={row.load_qty}
+                                    onChange={(value) => setLoadListQty(row.service_id, value ?? 0)}
+                                  />
+                                )}
+                              </td>
+                              <td className="px-3 py-list-row align-top">
+                                {row.is_serialized ? (
+                                  row.units.length > 0 ? (
+                                    <div className="space-y-fact">
+                                      {row.units.map((unit) => (
+                                        <div key={unit.unit_id} className="font-mono text-xs text-gray-700">
+                                          {unit.serial_number}
+                                        </div>
+                                      ))}
                                     </div>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-xs text-gray-500">{t('transfers.noSerials', 'No serials')}</span>
-                              )
-                            ) : (
-                              <span className="text-xs text-gray-500">{t('transfers.dash', '-')}</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                                  ) : (
+                                    <span className="text-xs text-gray-500">{t('transfers.noSerials', 'No serials')}</span>
+                                  )
+                                ) : (
+                                  <span className="text-xs text-gray-500">{t('transfers.dash', '-')}</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </FormFieldBoundary>
+                </FormField>
               )}
             </div>
           )}

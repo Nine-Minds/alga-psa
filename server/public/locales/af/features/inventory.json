@@ -2055,7 +2055,7 @@
     "fromSource": "Van (bronrak)",
     "keepTransfer": "Behou oorplasing",
     "lineRequired": "Minstens een reël met ’n diens word vereis.",
-    "linesLabel": "Reëls *",
+    "linesLabel": "Reëls",
     "loadDestination": "Laaibestemming",
     "loadDispatchedMany": "Vrag versend ({{n}} reëls)",
     "loadDispatchedOne": "Vrag versend ({{n}} reël)",

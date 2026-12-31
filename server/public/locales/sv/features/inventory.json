@@ -2005,7 +2005,7 @@
     "fromSource": "Från (hylla)",
     "keepTransfer": "Behåll överföring",
     "lineRequired": "Minst en rad med en tjänst krävs",
-    "linesLabel": "Rader *",
+    "linesLabel": "Rader",
     "loadDestination": "Lasta (destination)",
     "loadDispatchedMany": "Lasten har skickats ({{n}} rader)",
     "loadDispatchedOne": "Lasten har skickats ({{n}} rad)",

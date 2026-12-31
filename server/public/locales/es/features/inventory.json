@@ -2005,7 +2005,7 @@
     "fromSource": "Desde (estante de origen)",
     "keepTransfer": "Mantener transferencia",
     "lineRequired": "Se requiere al menos una línea con un servicio",
-    "linesLabel": "Líneas *",
+    "linesLabel": "Líneas",
     "loadDestination": "Cargar (destino)",
     "loadDispatchedMany": "Carga despachada ({{n}} líneas)",
     "loadDispatchedOne": "Carga despachada ({{n}} línea)",

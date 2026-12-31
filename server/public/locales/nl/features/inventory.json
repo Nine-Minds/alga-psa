@@ -2005,7 +2005,7 @@
     "fromSource": "Van (bronschap)",
     "keepTransfer": "Overboeking behouden",
     "lineRequired": "Er is minstens één regel met een service vereist",
-    "linesLabel": "Regels *",
+    "linesLabel": "Regels",
     "loadDestination": "Laden (bestemming)",
     "loadDispatchedMany": "Lading verzonden ({{n}} regels)",
     "loadDispatchedOne": "Lading verzonden ({{n}} regel)",

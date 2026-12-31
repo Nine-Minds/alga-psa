@@ -2005,7 +2005,7 @@
     "fromSource": "De (étagère source)",
     "keepTransfer": "Conserver le transfert",
     "lineRequired": "Au moins une ligne avec un service est requise",
-    "linesLabel": "Lignes *",
+    "linesLabel": "Lignes",
     "loadDestination": "Charger (destination)",
     "loadDispatchedMany": "Chargement expédié ({{n}} lignes)",
     "loadDispatchedOne": "Chargement expédié ({{n}} ligne)",

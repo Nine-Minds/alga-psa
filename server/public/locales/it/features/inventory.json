@@ -2005,7 +2005,7 @@
     "fromSource": "Da (scaffale di origine)",
     "keepTransfer": "Mantieni trasferimento",
     "lineRequired": "È richiesta almeno una riga con un servizio",
-    "linesLabel": "Righe *",
+    "linesLabel": "Righe",
     "loadDestination": "Carico (destinazione)",
     "loadDispatchedMany": "Carico spedito ({{n}} righe)",
     "loadDispatchedOne": "Carico spedito ({{n}} riga)",

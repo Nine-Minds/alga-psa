@@ -2005,7 +2005,7 @@
     "fromSource": "From (source shelf)",
     "keepTransfer": "Keep transfer",
     "lineRequired": "At least one line with a service is required",
-    "linesLabel": "Lines *",
+    "linesLabel": "Lines",
     "loadDestination": "Load (destination)",
     "loadDispatchedMany": "Load dispatched ({{n}} lines)",
     "loadDispatchedOne": "Load dispatched ({{n}} line)",
