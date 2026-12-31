@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast';
 import { Upload } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -28,9 +28,9 @@ import {
 import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
 import { StripeImportChoice } from './StripeImportChoice';
 import {
-  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, indexBillingEmailGaps, initialChoice, initialOrder,
-  missingBillingEmail, rowStatus, stubCustomer,
-  type ReadState, type RowStatus, type StatusFilter,
+  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, importOutcome, indexBillingEmailGaps, initialChoice,
+  initialOrder, missingBillingEmail, rowStatus, stubCustomer,
+  type ImportOutcome, type ReadState, type RowStatus, type StatusFilter,
 } from './stripeImportReviewModel';
 
 /** Customers per request: small enough that progress moves, large enough to use the server's fan-out. */
@@ -223,7 +223,10 @@ const StripeImportReview: React.FC = () => {
       setReport(rows.filter((row) => outcome.has(row.id) || (!row.linked && row.status !== 'linked'))
         .map((row) => ({ id: row.id, result: outcome.get(row.id) })));
       setAttested((previous) => new Set([...previous].filter((id) => !outcome.has(id))));
-      toast.success(t('payment.import.done', { defaultValue: 'Import finished' }));
+      const summary = importOutcome(res.data.results);
+      if (summary.kind === 'succeeded') toast.success(t('payment.import.done', { defaultValue: 'Import finished' }));
+      else if (summary.kind === 'partial') toast(outcomeText(summary), { icon: '⚠️' });
+      else toast.error(outcomeText(summary));
       imported = true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('payment.import.errors.execute', { defaultValue: 'Import failed' }));
@@ -321,6 +324,12 @@ const StripeImportReview: React.FC = () => {
     result.bankMethodsRequireUsd ? t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' }) : null,
     result.error ?? null,
   ].filter(Boolean).join(' · ');
+
+  const outcomeText = ({ kind, succeeded, failed }: ImportOutcome) => kind === 'none'
+    ? t('payment.import.noneImported', { defaultValue: 'Import failed. No customers were imported. Failed: {{failed}}.', failed })
+    : t('payment.import.doneWithFailures', { defaultValue: 'Import finished with failures. Succeeded: {{succeeded}}. Failed: {{failed}}.', succeeded, failed });
+
+  const reportOutcome = importOutcome(report?.flatMap(({ result }) => result ?? []) ?? []);
 
   const columns: ColumnDefinition<Row>[] = [
     {
@@ -476,7 +485,8 @@ const StripeImportReview: React.FC = () => {
       </SettingsRow>
 
       {report && (
-        <Alert>
+        <Alert variant={reportOutcome.kind === 'partial' ? 'warning' : reportOutcome.kind === 'none' ? 'destructive' : undefined}>
+          {reportOutcome.kind !== 'succeeded' && <AlertTitle id="stripe-import-summary">{outcomeText(reportOutcome)}</AlertTitle>}
           <AlertDescription>
             <div id="stripe-import-results" className="space-y-1 max-h-80 overflow-y-auto">
               {report.map(({ id, result }) => {

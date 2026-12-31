@@ -2190,6 +2190,7 @@
     "cardOnFileLabel": "Saved card on file",
     "cardOnFileHint": "Saved cards are managed by the client in the client portal.",
     "noCardOnFile": "No card on file",
+    "cardOnFileStopped": "This card can't be charged. The client must add this card again or use another one in the client portal.",
     "cardType": {
       "card": "Card",
       "bankAccount": "Bank account"
