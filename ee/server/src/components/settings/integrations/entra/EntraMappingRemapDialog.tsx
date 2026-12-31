@@ -29,8 +29,6 @@ interface EntraMappingRemapDialogProps {
   onCompleted: () => void | Promise<void>;
 }
 
-const MAX_VISIBLE_LINKS = 10;
-
 function readableContactLabel(
   contact: { fullName?: string | null; email?: string | null },
   fallback: string
@@ -245,7 +243,8 @@ export function EntraMappingRemapDialog({
   );
 
   return (
-    <Dialog width="small"
+    <Dialog
+      width={requiresChoice || ambiguousLinks.length > 0 ? 'ordinary' : 'small'}
       id="entra-mapping-remap-dialog"
       isOpen={isOpen}
       onClose={onClose}
@@ -333,11 +332,11 @@ export function EntraMappingRemapDialog({
                   </div>
                 ) : null}
 
-                <ul className="max-h-36 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
-                  {affectedLinks.slice(0, MAX_VISIBLE_LINKS).map((link) => (
+                <ul className="max-h-36 space-y-fact overflow-y-auto [overflow-wrap:anywhere] rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2 text-sm">
+                  {affectedLinks.map((link) => (
                     <li
                       key={link.linkId}
-                      className="flex items-center justify-between gap-toolbar rounded px-2 py-1"
+                      className="flex flex-wrap items-center justify-between gap-toolbar rounded px-2 py-1"
                     >
                       <div className="min-w-0">
                         <span className="font-medium text-[rgb(var(--color-text-700))]">
@@ -357,13 +356,6 @@ export function EntraMappingRemapDialog({
                       ) : null}
                     </li>
                   ))}
-                  {affectedLinks.length > MAX_VISIBLE_LINKS ? (
-                    <li className="px-2 py-1 text-xs text-muted-foreground">
-                      {t('integrations.entra.sharedDirectory.moreContacts', {
-                        count: affectedLinks.length - MAX_VISIBLE_LINKS,
-                      })}
-                    </li>
-                  ) : null}
                 </ul>
 
                 <FormField label={t('integrations.entra.sharedDirectory.remap.chooseStrategy')}>
@@ -417,7 +409,7 @@ export function EntraMappingRemapDialog({
                 })}
               </p>
               <p>{t('integrations.entra.sharedDirectory.remap.ambiguousHint')}</p>
-              <ul className="space-y-board-card pt-1">
+              <ul className="max-h-60 space-y-board-card overflow-y-auto [overflow-wrap:anywhere] pt-1">
                 {ambiguousLinks.map((item) => (
                   <li
                     key={item.linkId}
