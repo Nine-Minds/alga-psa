@@ -90,7 +90,8 @@ export const calculateZoomScales = (zoomLevel: number): ZoomScales => {
   // Scale factor: 0.7 at zoom 0, 1.0 at zoom 50, 1.3 at zoom 100
   const scale = 0.7 + (zoomLevel / 100) * 0.6;
 
-  // Determine size classes based on zoom level
+  // Determine size classes based on zoom level. The top padding is the strip across the card that
+  // holds the checkbox, type icon and menu (h-5, else h-7): the title starts where it ends.
   let titleSize: string;
   let descSize: string;
   let metaSize: string;
@@ -103,7 +104,7 @@ export const calculateZoomScales = (zoomLevel: number): ZoomScales => {
     titleSize = 'text-sm';
     descSize = 'text-xs';
     metaSize = 'text-[10px]';
-    cardPadding = 'p-1.5';
+    cardPadding = 'p-1.5 pt-5';
     cardGap = 'gap-0.5';
     showDescription = false;
   } else if (zoomLevel <= 30) {
@@ -111,7 +112,7 @@ export const calculateZoomScales = (zoomLevel: number): ZoomScales => {
     titleSize = 'text-base';
     descSize = 'text-sm';
     metaSize = 'text-xs';
-    cardPadding = 'p-2';
+    cardPadding = 'p-2 pt-7';
     cardGap = 'gap-0.5';
     showDescription = true;
   } else if (zoomLevel <= 70) {
@@ -119,7 +120,7 @@ export const calculateZoomScales = (zoomLevel: number): ZoomScales => {
     titleSize = 'text-lg';
     descSize = 'text-sm';
     metaSize = 'text-xs';
-    cardPadding = 'p-3';
+    cardPadding = 'p-3 pt-7';
     cardGap = 'gap-1';
     showDescription = true;
   } else {
@@ -127,7 +128,7 @@ export const calculateZoomScales = (zoomLevel: number): ZoomScales => {
     titleSize = 'text-xl';
     descSize = 'text-base';
     metaSize = 'text-sm';
-    cardPadding = 'p-4';
+    cardPadding = 'p-4 pt-7';
     cardGap = 'gap-2';
     showDescription = true;
   }

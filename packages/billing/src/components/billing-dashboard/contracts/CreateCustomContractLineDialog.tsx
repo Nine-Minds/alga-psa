@@ -444,7 +444,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -462,8 +462,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('createCustomLine.servicesAndProductsLabel', {
               defaultValue: 'Services & products',
@@ -471,9 +471,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </Label>
 
           {fixedServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`fixed-service-${index}`} className="text-sm">
                     {t('createCustomLine.itemLabel', {
                       defaultValue: 'Item {{index}}',
@@ -500,7 +500,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`quantity-${index}`} className="text-sm">
                     {t(service.pricing_basis === 'unit' ? 'createCustomLine.recurringQuantity' : 'createCustomLine.allocationQuantity', {
                       defaultValue: service.pricing_basis === 'unit' ? 'Recurring quantity' : 'Allocation quantity',
@@ -545,7 +545,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveFixedService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -563,7 +563,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         </div>
 
         {fixedServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noFixedItems', {
                 defaultValue: 'No fixed fee items added yet. Click "Add item" above to get started.',
@@ -592,7 +592,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -609,8 +609,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
         {hourlyServices.length > 0 && (
           <>
-            <div className="space-y-2">
-              <Label htmlFor="minimum-billable-time" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="minimum-billable-time" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.minimumBillableTimeLabel', {
                   defaultValue: 'Minimum billable time (minutes)',
@@ -627,8 +627,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-2">
+            <div className="space-y-label">
+              <Label htmlFor="round-up-to-nearest" className="flex items-center gap-toolbar">
                 <Clock className="h-4 w-4" />
                 {t('createCustomLine.roundUpToNearestLabel', {
                   defaultValue: 'Round up to nearest (minutes)',
@@ -652,8 +652,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </>
         )}
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Clock className="h-4 w-4" />
             {t('createCustomLine.hourlyServicesLabel', {
               defaultValue: 'Hourly services',
@@ -661,9 +661,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </Label>
 
           {hourlyServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`hourly-service-${index}`} className="text-sm">
                     {t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -691,8 +691,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="space-y-label">
+                  <Label htmlFor={`hourly-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                     <Coins className="h-3 w-3" />
                     {t('createCustomLine.hourlyRateLabel', {
                       defaultValue: 'Hourly rate',
@@ -719,7 +719,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
                 {/* Bucket Overlay Section: not offered on Prepaid Block lines (one ledger: hour blocks) */}
                 {planType !== 'PrepaidBlock' && (
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('createCustomLine.addBucketOfHours', {
                       defaultValue: 'Add bucket of hours',
@@ -773,7 +773,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveHourlyService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -791,7 +791,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         </div>
 
         {hourlyServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noHourlyServices', {
                 defaultValue: 'No hourly services added yet. Click "Add hourly service" above to get started.',
@@ -820,7 +820,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
     };
 
     return (
-      <div className="space-y-4">
+      <div className="space-y-field">
         <Alert variant="info">
           <AlertDescription className="text-sm">
             <strong>
@@ -835,8 +835,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </AlertDescription>
         </Alert>
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Activity className="h-4 w-4" />
             {t('createCustomLine.usageServicesLabel', {
               defaultValue: 'Usage-based services',
@@ -844,9 +844,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </Label>
 
           {usageServices.map((service, index) => (
-            <div key={index} className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+            <div key={index} className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-muted">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`usage-service-${index}`} className="text-sm">
                     {t('createCustomLine.serviceLabel', {
                       defaultValue: 'Service {{index}}',
@@ -875,9 +875,9 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-2">
+                <div className="grid grid-cols-2 gap-field">
+                  <div className="space-y-label">
+                    <Label htmlFor={`unit-rate-${index}`} className="text-sm flex items-center gap-toolbar">
                       <Coins className="h-3 w-3" />
                       {t('createCustomLine.ratePerUnitLabel', {
                         defaultValue: 'Rate per unit',
@@ -915,7 +915,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 />
 
                 {/* Bucket Overlay Section */}
-                <div className="space-y-3 pt-3 border-t border-dashed border-[rgb(var(--color-border-200))]">
+                <div className="space-y-field pt-block border-t border-dashed border-[rgb(var(--color-border-200))]">
                   <SwitchWithLabel
                     label={t('createCustomLine.addBucketOfConsumption', {
                       defaultValue: 'Add bucket of consumption',
@@ -969,7 +969,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveUsageService(index)}
-                className="mt-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                className="mt-6 text-destructive hover:text-destructive hover:bg-destructive/10"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -987,7 +987,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
         </div>
 
         {usageServices.length === 0 && (
-          <div className="p-4 bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
+          <div className="p-tile bg-muted border border-[rgb(var(--color-border-200))] rounded-md">
             <p className="text-sm text-muted-foreground text-center">
               {t('createCustomLine.noUsageServices', {
                 defaultValue: 'No usage-based services added yet. Click "Add usage-based service" above to get started.',
@@ -1006,7 +1006,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       title={t('createCustomLine.title', { defaultValue: 'Create custom contract line' })}
       className="max-w-3xl"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="custom-contract-line-cancel" variant="outline" onClick={onClose}>
             {t('common.actions.cancel', { defaultValue: 'Cancel' })}
           </Button>
@@ -1025,7 +1025,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
       )}
     >
       <DialogContent>
-        <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-6" noValidate>
+        <form id="custom-contract-line-form" onSubmit={handleSubmit} className="space-y-block" noValidate>
           {/* Save is disabled while the cycle is unknown, so the reason is said
               here. An unassigned contract has no schedule to read at all, which
               no administrator can grant: it gets its own sentence instead of the
@@ -1040,12 +1040,12 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           {hasAttemptedSubmit && validationErrors.length > 0 && (
             <Alert variant="destructive">
               <AlertDescription>
-                <p className="font-medium mb-2">
+                <p className="font-medium mb-head">
                   {t('common.errors.validationPrefix', {
                     defaultValue: 'Please correct the following:',
                   })}
                 </p>
-                <ul className="list-disc list-inside space-y-1">
+                <ul className="list-disc list-inside space-y-fact">
                   {validationErrors.map((err, idx) => (
                     <li key={idx}>{err}</li>
                   ))}
@@ -1054,7 +1054,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </Alert>
           )}
 
-          <section className="space-y-4">
+          <section className="space-y-field">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('createCustomLine.basicsTitle', { defaultValue: 'Contract line basics' })}
@@ -1065,7 +1065,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 })}
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="name">
                   {t('createCustomLine.contractLineNameLabel', { defaultValue: 'Contract line name *' })}
@@ -1163,13 +1163,13 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     defaultValue: 'Printed on the invoice; defaults to the line name',
                   })}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('createCustomLine.invoiceTextHelp', {
                     defaultValue: 'This text prints verbatim on the recurring invoice line.',
                   })}
                 </p>
                 {planType === 'Fixed' && (
-                  <div className="mt-2">
+                  <div className="mt-head">
                     <ArrearsFirstInvoiceHint
                       id="create-custom-line-first-invoice-hint"
                       lineType="Fixed"
@@ -1182,7 +1182,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-field">
                 <div>
                   <Label htmlFor="line-start-date">
                     {t('createCustomLine.startDateLabel', { defaultValue: 'Line start date' })}
@@ -1209,7 +1209,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
             </div>
           </section>
 
-          <section className="space-y-4">
+          <section className="space-y-block">
             <div>
               <h3 className="text-lg font-semibold">
                 {t('createCustomLine.chooseBillingModel', { defaultValue: 'Choose a billing model *' })}
@@ -1220,7 +1220,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                 })}
               </p>
             </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-block md:grid-cols-2 lg:grid-cols-4">
               {([
                 {
                   key: 'Fixed' as PlanType,
@@ -1270,14 +1270,14 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     }
                     clearErrorIfSubmitted();
                   }}
-                  className={`text-left p-4 border-2 rounded-lg transition-all focus:outline-none ${
+                  className={`text-left p-tile border-2 rounded-lg transition-all focus:outline-none ${
                     planType === key ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 dark:border-blue-400' : 'border-[rgb(var(--color-border-200))] hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-500/15 dark:hover:border-blue-400'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <Icon className={`h-8 w-8 mt-1 flex-shrink-0 ${accent}`} />
                     <div>
-                      <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-1">{title}</h4>
+                      <h4 className="font-semibold text-[rgb(var(--color-text-900))] mb-title">{title}</h4>
                       <p className="text-sm text-muted-foreground">{description}</p>
                     </div>
                   </div>
@@ -1287,7 +1287,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           </section>
 
           {planType === 'Fixed' && (
-            <section className="space-y-4">
+            <section className="space-y-field">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('createCustomLine.fixedServicesTitle', { defaultValue: 'Fixed fee services' })}
@@ -1302,8 +1302,8 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
 
               {fixedServices.some(service => service.pricing_basis === 'bundle') && (
                 <>
-                  <div className="space-y-2 pt-4 border-t">
-                    <Label htmlFor="base-rate" className="flex items-center gap-2">
+                  <div className="space-y-label pt-field border-t">
+                    <Label htmlFor="base-rate" className="flex items-center gap-toolbar">
                       {t('createCustomLine.recurringBaseRateLabel', { defaultValue: 'Recurring base rate' })}
                       {followsClientSchedule ? (
                         <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
@@ -1325,7 +1325,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
                     </p>
                   </div>
 
-                  <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-card space-y-3">
+                  <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-card space-y-field">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="enable-proration" className="font-medium text-[rgb(var(--color-text-800))]">
                         {t('createCustomLine.adjustForPartialPeriods', {
@@ -1350,7 +1350,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {(planType === 'Hourly' || planType === 'PrepaidBlock') && (
-            <section className="space-y-4">
+            <section className="space-y-block">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('createCustomLine.hourlyServicesTitle', { defaultValue: 'Hourly services' })}
@@ -1366,7 +1366,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {planType === 'PrepaidBlock' && (
-            <section className="space-y-4" id="custom-line-prepaid-block-section">
+            <section className="space-y-field" id="custom-line-prepaid-block-section">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('createCustomLine.prepaidBlockTitle', { defaultValue: 'Prepaid block' })}
@@ -1407,7 +1407,7 @@ export const CreateCustomContractLineDialog: React.FC<CreateCustomContractLineDi
           )}
 
           {planType === 'Usage' && (
-            <section className="space-y-4">
+            <section className="space-y-block">
               <div>
                 <h3 className="text-lg font-semibold">
                   {t('createCustomLine.usageServicesTitle', { defaultValue: 'Usage-based services' })}

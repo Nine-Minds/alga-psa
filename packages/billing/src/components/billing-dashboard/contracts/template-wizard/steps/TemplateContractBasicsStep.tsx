@@ -26,9 +26,9 @@ export function TemplateContractBasicsStep({
   const billingFrequencyOptions = useBillingFrequencyOptions();
 
   return (
-    <div className="space-y-6" data-automation-id="template-contract-basics-step">
-      <div className="mb-6">
-        <h3 className="text-lg font-semibold mb-2">
+    <div className="space-y-field" data-automation-id="template-contract-basics-step">
+      <div className="mb-block">
+        <h3 className="text-lg font-semibold mb-title">
           {t('templateBasics.heading', { defaultValue: 'Template basics' })}
         </h3>
         <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -39,8 +39,8 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-name" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-name" className="flex items-center gap-toolbar">
           <FileText className="h-4 w-4" />
           {t('templateBasics.fields.templateName', { defaultValue: 'Template name *' })}
         </Label>
@@ -66,8 +66,8 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-description" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-description" className="flex items-center gap-toolbar">
           <StickyNote className="h-4 w-4" />
           {t('templateBasics.fields.internalNotes', { defaultValue: 'Internal notes' })}
         </Label>
@@ -89,8 +89,8 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-billing-frequency" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-billing-frequency" className="flex items-center gap-toolbar">
           <Repeat className="h-4 w-4" />
           {t('templateBasics.fields.recommendedBillingFrequency', {
             defaultValue: 'Recommended billing frequency *',
@@ -126,8 +126,8 @@ export function TemplateContractBasicsStep({
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="template-currency" className="flex items-center gap-2">
+      <div className="space-y-label">
+        <Label htmlFor="template-currency" className="flex items-center gap-toolbar">
           <Coins className="h-4 w-4" />
           {t('templateWizard.currency', { defaultValue: 'Base currency *' })}
         </Label>

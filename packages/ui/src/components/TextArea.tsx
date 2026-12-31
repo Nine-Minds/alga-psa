@@ -147,7 +147,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
   };
 
   return (
-    <div className={cn(!field.inField && 'mb-field px-0.5', wrapperClassName)}>
+    <div className={cn(!field.inField && 'px-0.5', wrapperClassName)}>
       {label && !field.inField && (
         <label htmlFor={textAreaId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
           {required && <RequiredMark />}

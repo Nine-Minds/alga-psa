@@ -96,8 +96,8 @@ export const WorkflowStepSaveOutputSection: React.FC<{
       </div>
 
       {isSaveEnabled && (
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
+        <div className="space-y-fact">
+          <div className="flex items-center gap-toolbar">
             <Input
               id={`workflow-step-saveAs-${stepId}`}
               placeholder={t('stepSaveOutput.placeholder', { defaultValue: 'e.g., ticketDefaults' })}

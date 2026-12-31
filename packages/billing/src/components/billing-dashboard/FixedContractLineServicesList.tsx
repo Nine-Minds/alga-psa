@@ -327,7 +327,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
       dataIndex: 'service_name',
       kind: 'name',
       render: (_value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span>{record.service_name}</span>
           {record.item_kind === 'product' ? (
             <Badge variant="secondary">
@@ -421,7 +421,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
             <Button
               id={`fixed-plan-service-actions-${value}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('common.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -471,19 +471,19 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
     // Removed TooltipProvider wrapper
     <div>
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
-        <div className="text-center py-4">
+        <div className="text-center py-empty">
           {t('contractLineServices.states.loading', { defaultValue: 'Loading services...' })}
         </div>
       ) : (
         <>
-          <div className="mb-4">
+          <div className="mb-block">
             <DataTable
               id="fixed-contract-line-services-table"
               data={planServices}
@@ -500,8 +500,8 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
              )}
           </div>
 
-          <div className="mt-6 border-t pt-4">
-            <h4 className="text-md font-medium mb-2">
+          <div className="mt-block border-t pt-block">
+            <h4 className="text-md font-medium mb-title">
               {t('contractLineServices.addSection.title', { defaultValue: 'Add services to contract line' })}
             </h4>
              {servicesAvailableToAdd.length === 0 ? (
@@ -512,7 +512,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                  </p>
              ) : (
                  <>
-                    <div className="mb-3">
+                    <div className="mb-block">
                         <div className="grid grid-cols-1 gap-2 max-h-60 overflow-y-auto border rounded p-2">
                         {servicesAvailableToAdd.map(service => {
                             // Use service_type_name directly from the service object
@@ -525,7 +525,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                             return (
                                 <div
                                 key={service.service_id}
-                                className="flex items-center space-x-2 p-1 hover:bg-muted/50 rounded"
+                                className="flex items-center space-x-toolbar p-1 hover:bg-muted/50 rounded"
                                 >
                                 <div>
                                     <Checkbox
@@ -542,7 +542,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                     />
                                 </div>
                                 <div className="flex-grow flex flex-col text-sm">
-                                    <span className="flex items-center gap-2">
+                                    <span className="flex items-center gap-toolbar">
                                       {service.service_name}
                                       {isProduct ? (
                                         <Badge variant="secondary">
@@ -585,7 +585,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                                     )}
                                     </span>
                                     {isProduct && catalogRateCents == null && selectedServicesToAdd.includes(service.service_id!) && (
-                                      <div className="mt-2 flex items-center gap-2">
+                                      <div className="mt-head flex items-center gap-toolbar">
                                         <span className="text-xs text-muted-foreground">
                                           {t('contractLineServices.addSection.customRate', {
                                             defaultValue: 'Custom {{currency}} rate',
@@ -615,7 +615,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                         disabled={selectedServicesToAdd.length === 0}
                         className="w-full sm:w-auto" // Adjust width
                     >
-                        <Plus className="h-4 w-4 mr-2" />
+                        <Plus className="h-4 w-4 mr-toolbar" />
                         {selectedServicesToAdd.length > 0
                           ? t('contractLineServices.actions.addSelectedServicesWithCount', {
                               defaultValue: 'Add selected services ({{count}})',

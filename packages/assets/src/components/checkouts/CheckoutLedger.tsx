@@ -215,7 +215,7 @@ export function CheckoutLedger() {
       kind: 'date',
       keep: 2,
       render: (_v: unknown, row: CheckoutLedgerRow) => (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <span>{formatExpectedCheckinDate(row.expected_checkin_at) ?? ''}</span>
           {row.is_overdue ? (
             <Badge id={`checkout-ledger-overdue-${row.checkout_id}`} variant="error">
@@ -332,7 +332,7 @@ export function CheckoutLedger() {
             disabled={isExporting || isLoading || Boolean(error)}
             label={exportLabel}
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-toolbar h-4 w-4" />
             {exportLabel}
           </Button>
         }
