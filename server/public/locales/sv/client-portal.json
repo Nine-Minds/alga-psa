@@ -618,6 +618,7 @@
         "update": "Uppdatera eller förnya medgivandet",
         "usdOnly": "Automatisk betalning kräver fakturering i USD"
       },
+      "cardStopped": "Kan inte debiteras. Lägg till kortet igen eller använd ett annat.",
       "loadError": "Det gick inte att läsa in faktureringsuppgifterna",
       "addPaymentError": "Det gick inte att lägga till betalningsmetoden",
       "removePaymentError": "Det gick inte att ta bort betalningsmetoden",

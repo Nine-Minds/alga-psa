@@ -17,7 +17,8 @@ import { FormFieldComponent, ButtonComponent } from '@alga-psa/ui/ui-reflection/
 import { CommonActions } from '@alga-psa/ui/ui-reflection/actionBuilders';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { PhoneText } from '@alga-psa/ui/components/PhoneText';
-import { OPTIONAL_CLIENT_COLUMNS, type ListColumnPreferences } from '../../lib/clientListColumns';
+import type { ListColumnState } from '@alga-psa/list-views';
+import { OPTIONAL_CLIENT_COLUMNS } from '../../lib/clientListColumns';
 
 
 interface ClientsListProps {
@@ -47,7 +48,7 @@ interface ClientsListProps {
     /** From the list: a link to a client, and opening it, with the way back to this list. */
     recordHref: (href: string) => string;
     openRecord: (href: string) => void;
-    tableColumns: ListColumnPreferences;
+    tableColumns: ListColumnState;
 }
 
 // Component for client selection checkbox
@@ -104,7 +105,7 @@ const ClientLink: React.FC<ClientLinkProps> = ({ client, href, onClick }) => {
    });
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-toolbar">
       <a
         data-automation-id={linkId}
         href={href}
@@ -222,7 +223,7 @@ const ClientsList = ({
                         clientName={record.client_name}
                         logoUrl={record.logoUrl ?? null}
                         size="sm"
-                        className="mr-2 flex-shrink-0"
+                        className="mr-toolbar flex-shrink-0"
                     />
                     <ClientLink
                       client={record}
@@ -348,7 +349,7 @@ const ClientsList = ({
                                 variant="ghost"
                                 id="clients-actions-menu"
                                 size="sm"
-                                className="h-8 w-8 p-0"
+                                className="h-control w-control p-0"
                             >
                                 <span className="sr-only">{t('clientsList.openMenu', { defaultValue: 'Open menu' })}</span>
                                 <MoreVertical className="h-4 w-4" />
@@ -363,7 +364,7 @@ const ClientsList = ({
                                     className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                     onSelect={() => onQuickView(record)}
                                 >
-                                    <ExternalLink size={14} className="mr-2" />
+                                    <ExternalLink size={14} className="mr-toolbar" />
                                     {t('clientsList.quickView', { defaultValue: 'Quick view' })}
                                 </DropdownMenu.Item>
                             )}
@@ -371,7 +372,7 @@ const ClientsList = ({
                                 className="px-2 py-1 text-sm cursor-pointer hover:bg-[rgb(var(--color-border-100))] flex items-center rounded"
                                 onSelect={() => handleEditClient(record.client_id)}
                             >
-                                <Pencil size={14} className="mr-2" />
+                                <Pencil size={14} className="mr-toolbar" />
                                 {t('common.actions.edit', { defaultValue: 'Edit' })}
                             </DropdownMenu.Item>
                             {!(record as any).is_default && (
@@ -379,7 +380,7 @@ const ClientsList = ({
                                     className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
                                     onSelect={() => handleDeleteClient(record)}
                                 >
-                                    <Trash2 size={14} className="mr-2" />
+                                    <Trash2 size={14} className="mr-toolbar" />
                                     {t('common.actions.delete', { defaultValue: 'Delete' })}
                                 </DropdownMenu.Item>
                             )}

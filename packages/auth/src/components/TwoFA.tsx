@@ -95,19 +95,19 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
       hideCloseButton={true}
     >
       <DialogContent className="p-0">
-        <div className="p-8">
-            <div className="flex justify-center mb-4">
+        <div>
+            <div className="flex justify-center mb-head">
               <div className="bg-[rgb(var(--color-primary-100))] p-3 rounded-full">
                 <Lock className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-center mb-2">
+            <h2 className="text-2xl font-bold text-center mb-title">
               {t('auth.twoFactor.title')}
             </h2>
-            <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-6">
+            <p className="text-sm text-[rgb(var(--color-text-500))] text-center mb-block">
               {t('auth.twoFactor.instructions')}
             </p>
-            <div className="flex justify-between mb-4">
+            <div className="flex justify-between mb-head">
               {code.map((digit, index): React.JSX.Element => (
                 <Input
                   key={index}

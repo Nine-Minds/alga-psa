@@ -1075,10 +1075,10 @@
         "pinLabel": "Przypnij do ekranu zgłoszeń",
         "pinHelp": "Przypięte tablice mają stałą kartę na ekranie zgłoszeń. Nieprzypięte tablice pozostają dostępne z widoku \"Wszystkie zgłoszenia\" oraz z filtra tablic.",
         "savedView": "Zapisany widok",
-        "inheritsTenant": "Dziedziczy domyślne ustawienia organizacji",
+        "inheritsTenant": "Domyślny dla wszystkich",
         "openBoard": "Otwórz tę tablicę",
-        "resetToTenant": "Przywróć domyślny widok organizacji",
-        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie zapisz go w menu \"Widok\".",
+        "resetToTenant": "Przywróć tej tablicy widok domyślny dla wszystkich",
+        "arrangeNote": "Ustaw widok tej tablicy bezpośrednio na tablicy, a następnie otwórz tam przycisk widoku i wybierz \"Zapisz jako domyślny dla tej tablicy\".",
         "preview": "Podgląd",
         "summary": {
           "openOnly": "Tylko otwarte",
@@ -2591,20 +2591,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Utwórz sekret",
+      "createTitle": "Nowy sekret",
       "editTitle": "Edytuj sekret",
       "deleteTitle": "Usuń sekret",
       "fields": {
         "name": {
-          "label": "Nazwa *",
+          "label": "Nazwa",
           "placeholder": "MY_API_KEY",
           "help": "Używaj tylko wielkich liter, cyfr i znaków podkreślenia"
         },
         "value": {
-          "label": "Wartość *",
+          "label": "Wartość",
           "placeholder": "Wprowadź wartość sekretu",
           "editPlaceholder": "Wprowadź nową wartość, aby zaktualizować",
-          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość"
+          "editHelp": "Pozostaw puste, aby zachować bieżącą wartość",
+          "show": "Pokaż wartość",
+          "hide": "Ukryj wartość"
         },
         "description": {
           "label": "Opis",
@@ -2621,8 +2623,6 @@
       },
       "actions": {
         "cancel": "Anuluj",
-        "create": "Utwórz sekret",
-        "update": "Zaktualizuj sekret",
         "delete": "Usuń sekret",
         "deleting": "Usuwanie..."
       }
@@ -2637,10 +2637,9 @@
         "loadFailed": "Nie udało się załadować sekretów",
         "deleteFailed": "Nie udało się usunąć sekretu",
         "saveFailed": "Nie udało się zapisać sekretu",
-        "nameRequired": "Nazwa sekretu jest wymagana",
-        "valueRequired": "Wartość sekretu jest wymagana",
-        "noChanges": "Brak zmian do zapisania",
-        "fixValidation": "Popraw błędy walidacji"
+        "nameRequired": "Wpisz nazwę sekretu.",
+        "valueRequired": "Wpisz wartość sekretu.",
+        "noChanges": "Nic się nie zmieniło. Wpisz nową wartość lub opis albo anuluj."
       },
       "permissionDenied": "Nie masz uprawnień do wyświetlania sekretów."
     }
@@ -2915,6 +2914,7 @@
         "saved_views": "Raporty niestandardowe i zapisane widoki",
         "report_schedules": "Zaplanowane raporty",
         "report_runs": "Dziennik wcześniejszych uruchomień raportów",
+        "tax_provider_records": "Rekordy zewnętrznej usługi obliczania podatków",
         "email_setup": "Szablony wiadomości e-mail i reguły poczty przychodzącej",
         "email_senders": "Adresy nadawców e-mail i ich routing",
         "notification_settings": "Ustawienia powiadomień",
@@ -2935,7 +2935,8 @@
         "extensions": "Rozszerzenie instaluje się osobno w każdym obszarze roboczym, a jego dane należą do tej instalacji.",
         "monitoring_alerts": "Alerty i ich reguły należą do połączenia monitorującego, które w każdym obszarze roboczym tworzy się od nowa. Okna serwisowe jedynie wyciszają te alerty.",
         "email_senders": "Adres jest weryfikowany dla jednego obszaru roboczego, a routing zależy od zweryfikowanych adresów.",
-        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia."
+        "report_runs": "Zapisuje tylko wcześniejsze uruchomienia.",
+        "tax_provider_records": "Opisują dokumenty na koncie źródłowym w tej usłudze, a powtórzenie ich w innym miejscu mogłoby zatwierdzić lub unieważnić te dokumenty."
       },
       "uncarriedDetails": {
         "notes": "notatki",
@@ -6056,13 +6057,19 @@
       "empty": "Brak połączonych klientów.",
       "meta": "{{host}} · połączono {{date}}",
       "disconnect": "Odłącz",
+      "serverUrl": {
+        "label": "Adres serwera MCP",
+        "help": "Dodaj ten adres w swojej aplikacji AI, aby ją połączyć.",
+        "copied": "Adres skopiowany",
+        "copyFailed": "Nie można skopiować adresu."
+      },
       "errors": {
         "load": "Nie udało się załadować połączeń.",
         "disconnect": "Nie udało się rozłączyć."
       },
       "dialog": {
         "title": "Odłącz klienta",
-        "message": "Czy chcesz odłączyć klienta „{{name}}”? Natychmiast utraci dostęp i przed ponownym połączeniem będzie wymagać ponownej autoryzacji.",
+        "message": "Odłączyć klienta „{{name}}”? Natychmiast straci dostęp, a jego subskrypcje zdarzeń zostaną usunięte. Ponowne połączenie wymaga ponownej autoryzacji.",
         "confirm": "Odłącz",
         "cancel": "Anuluj"
       }

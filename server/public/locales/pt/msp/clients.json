@@ -1701,7 +1701,7 @@
       "transcriptPermissionDenied": "A Microsoft negou o acesso à transcrição. Peça ao administrador do Teams para verificar as permissões."
     },
     "quickAdd": {
-      "clientRequired": "Selecione um cliente para esta interação",
+      "clientRequired": "Selecione um cliente.",
       "contactPlaceholder": "Selecionar contato",
       "selectClientFirst": "Selecione primeiro um cliente",
       "teams": {
@@ -1731,7 +1731,7 @@
         "checkingCapability": "Verificando a disponibilidade de reuniões do Teams...",
         "createFailed": "Falha ao criar reunião do Teams",
         "createToggle": "Criar reunião do Teams",
-        "endRequired": "O horário de término é necessário para criar uma reunião do Teams",
+        "endRequired": "Insira uma hora de término. A reunião do Teams precisa dela.",
         "invitesDisabled": "Os convites por e-mail estão desativados nas configurações da integração do Teams: a Microsoft não notificará os participantes.",
         "invitesSummary": "A Microsoft enviará convites de calendário por e-mail para: {{recipients}}.",
         "invitesSummaryYou": "você (criador)",
@@ -1742,7 +1742,7 @@
           "not_configured": "A integração do Teams não foi configurada."
         },
         "scheduleSummary": "Uma entrada de agendamento será adicionada ao seu calendário do AlgaPSA.",
-        "startRequired": "A hora de início é necessária para criar uma reunião do Teams",
+        "startRequired": "Insira uma hora de início. A reunião do Teams precisa dela.",
         "unavailable": "A criação de reuniões do Teams não está disponível para este locatário."
       },
       "loadFailed": "Não foi possível carregar as opções de interação. Tente novamente.",
@@ -1759,24 +1759,16 @@
         "placeholder": "Selecionar usuário"
       },
       "endBeforeStart": "O horário de término deve ser igual ou posterior ao horário de início.",
-      "endBeforeStartShort": "O horário de término deve ser igual ou posterior ao horário de início",
       "rangeTooLong": "As interações não podem durar mais de 24 horas.",
       "reflectionLabel": "Adição rápida de interação",
-      "validationIntro": "Corrija os seguintes erros:",
-      "typeRequired": "Selecione um tipo de interação",
-      "titleRequired": "O título é obrigatório",
+      "typeRequired": "Selecione um tipo de interação.",
+      "titleRequired": "Insira um título.",
       "loadingEditor": "Carregando editor...",
       "dialog": {
-        "createTitle": "Adicionar nova interação",
+        "createTitle": "Nova interação",
         "editTitle": "Editar interação"
       },
       "actions": {
-        "cancel": "Cancelar",
-        "cancelHelper": "Cancelar a criação/edição desta interação",
-        "save": "Salvar interação",
-        "saveHelper": "Criar esta nova interação",
-        "update": "Atualizar interação",
-        "updateHelper": "Salvar as alterações desta interação",
         "close": "Fechar caixa de diálogo",
         "closeHelper": "Fechar a caixa de diálogo da interação"
       },
@@ -1788,9 +1780,9 @@
         },
         "title": {
           "label": "Título da interação",
-          "helper": "Insira um título descritivo para esta interação",
-          "placeholder": "Título"
+          "helper": "Insira um título descritivo para esta interação"
         },
+        "titleShort": "Título",
         "notes": {
           "label": "Notas da interação",
           "helper": "Adicione notas detalhadas sobre esta interação"
@@ -2138,6 +2130,7 @@
     "cardOnFileLabel": "Cartão guardado",
     "cardOnFileHint": "Os cartões guardados são geridos pelo cliente no portal do cliente.",
     "noCardOnFile": "Nenhum cartão guardado",
+    "cardOnFileStopped": "Não é possível cobrar neste cartão. O cliente precisa adicionar este cartão novamente ou usar outro no portal do cliente.",
     "cardType": {
       "card": "Cartão",
       "bankAccount": "Conta bancária"

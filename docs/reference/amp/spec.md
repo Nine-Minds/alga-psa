@@ -1,4 +1,4 @@
-# AMP format v2.15.0
+# AMP format v2.17.0
 
 ## Container
 
@@ -33,8 +33,9 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-(`2.15.0` for a package in which a document or folder names its `audience`, else `2.14.0` for one with
-`protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
+(`2.17.0` for a package in which a quote line's description was edited for its quote, else
+`2.16.0` for one in which a record holds a tax provider setting, else `2.15.0` for one in which a
+document or folder names its `audience`, else `2.14.0` for one with `protected_files` rows, otherwise `2.13.0`), package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -100,7 +101,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x` through `2.15.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.17.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -146,6 +147,21 @@ does not say who may read the record, so only for `shared_it`, and only such a p
 An older destination refuses that package and keeps importing every other one. Without an audience, a
 reader takes `client_visible`: `requester` when it is set, otherwise `organization_private`. When the two
 contradict each other, the narrower one holds.
+
+AMP 2.16 adds the tax provider settings as optional columns: `workspaces.default_tax_provider` and
+`default_provider_tax_code`, `client_tax_settings.tax_provider`, `invoices.tax_provider` and
+`services.provider_tax_code`. Only a package in which one of them holds a value declares `2.16.0`; every
+other package is written without them. An older destination refuses a package that declares it, because
+dropping the provider would bill with internal tax. `client_tax_settings.tax_provider` distinguishes an
+absent value, which inherits the workspace default, from `none`. The values are not checked against a list
+of providers. Credentials are never exported, and neither are the provider's documents, queued operations
+and line results. So an imported invoice can name a `tax_provider` without any document record for it.
+
+AMP 2.17 adds the optional column `quote_items.catalog_description_edited`: the line's description was edited
+for its quote and differs from the product's text. Only a package in which a quote line has it set declares
+`2.17.0`; every other package is written without the column. An older destination refuses such a package,
+because it would show the line with the product's text again. A package without the column restores every
+line as not edited.
 
 A minor version can add optional tables or columns while preserving the
 meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is

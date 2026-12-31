@@ -2,6 +2,66 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — Assets can only be linked to tickets of the same client
+
+**Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
+
+These endpoints only checked that the asset existed in the tenant, so an asset of one client could be linked to another client's ticket.
+
+**Changes:**
+
+- **Same client.** An asset that belongs to a different client than the ticket returns `400` (`VALIDATION_ERROR`). On the create endpoints no ticket is created.
+- **Record access.** The caller must be allowed to read the asset. One they may not read is answered exactly like one that does not exist: `404` on `from-asset` and `{id}/assets`, `400` on `POST /tickets`.
+- **Existing links** are not changed.
+
+## 2026-12-31 — Changing a quote's client matches its tax to the new client
+
+**Affected endpoints:** `PUT /api/v1/quotes/{id}`
+
+Changing `client_id` used to move a quote to the new client but keep the old client's tax areas on its lines, so tax was charged at the old client's rate.
+
+**Changes:**
+
+- **Drafts only.** A different `client_id` on a quote that is not a `draft` returns `409` and nothing is saved. Previously the quote was recalculated. Sending the same `client_id` is not a change.
+- **Tax areas.** A line whose `tax_region` belonged to the old client, or to one of its locations, is resolved again for the new client. Any other `tax_region` is kept.
+- **Locations.** A line `location_id` that the new client does not own is cleared.
+- **Report.** When the client changed, the response carries `tax_area_changes`: `changed` (`quote_item_id`, `from`, `to`) and `kept` (`quote_item_id`, `tax_region`). To override either result, update the line's `tax_region`; `null` means automatic. Values the caller may not see are `null`.
+- **Clearing the client** counts as a change: the old areas and all line locations are released and tax becomes 0 until a client is set.
+
+**Migration note:** An integration that changes the client of a sent or approved quote now gets a `409`.
+
+## 2026-12-31 — A quote line's product description can be written
+
+**Affected endpoints:** `POST /api/v1/quotes/{id}/items`, `PUT /api/v1/quotes/{id}/items/{itemId}`
+
+`catalog_description`, the product description printed under a quote line, used to be a server-captured snapshot that was ignored when sent. It is now accepted (string, up to 4000 characters, or `null`) so an integration can edit it for one quote or refresh it to the product's current catalog text.
+
+**Changes:**
+
+- **When it is honoured.** Only on a catalog-backed line: `service_id` set, and not changed by the same request. Custom, discount and deleted-product lines ignore it. Omitting the key leaves the stored text unchanged.
+- **Derived flag.** The server sets `catalog_description_edited` to `true` when the saved text differs from the product's current catalog text. Callers cannot set it; a value sent in the body is dropped. Writing the product's current text resets the line to match the product.
+- **Product changes.** Changing or clearing `service_id` captures the new product's text and resets the flag, as before.
+- **Copies.** Duplicating a quote, revisions and quote templates keep the edited text and the flag.
+
+## 2026-12-31 — A custom rate stored only on a bundled service is refused
+
+**Affected endpoints:** `POST /api/v1/contract-lines/{id}/services`, `PUT /api/v1/contract-lines/{id}/services/{serviceId}`, `POST /api/v1/contract-lines/bulk/add-services`, `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`
+
+Billing prices a fixed-fee bundle from the line rate, the contract assignment rate, the members' `base_rate`, or the catalog. It never reads a bundled member's own `custom_rate`, so a price stored only there was silently ignored.
+
+**Changes:**
+
+- **Refusal.** A write that would leave such a rate returns `400` with code `BUNDLED_SERVICE_RATE_NOT_ALLOWED`. The check runs inside the same transaction, so nothing from the refused request is saved. Set the bundle price on the contract line instead.
+- **Still accepted:** a line rate with member shares, a member `base_rate`, per-unit pricing, products, hourly and usage services, clearing a rate, and resending an unchanged stored rate.
+- **Assigning a line to a client.** On `POST /client-contract-lines`, member rates that only repeat a catalog price are cleared on the copied line, and no price is stored in their place, so the contract keeps following the catalog. A member rate that is a chosen price refuses the whole request.
+- **Copies.** Copying a line that already carries an ignored member rate is refused.
+
+## 2026-12-30 — Invoice and service reads carry empty tax provider fields
+
+**Affected endpoints:** REST reads that return whole invoice or service rows
+
+Schema groundwork for outside tax providers adds `tax_provider` to invoices and `provider_tax_code` to services. Nothing sets them yet, so responses that return whole rows now include `tax_provider: null` or `provider_tax_code: null`. No request accepts them yet.
+
 ## 2026-12-29 — External links are identified by site as well; the lookup can answer `ambiguous_external_link`
 
 **Affected endpoints:** `GET /api/v1/tickets/by-external-link`, `GET /api/v1/tickets`, `POST /api/v1/tickets/{id}/external-links`, `PATCH /api/v1/tickets/{id}/external-links/{linkId}`

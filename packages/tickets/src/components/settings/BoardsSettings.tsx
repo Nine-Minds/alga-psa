@@ -86,6 +86,7 @@ import {
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
 import {
@@ -268,7 +269,7 @@ function getManagedTicketStatusValidationError(
  * One line describing what a board's stored view actually does, e.g.
  * "Open only \u00b7 sorted by Due date \u00b7 6 columns \u00b7 density 40".
  *
- * The explicit "Inherits tenant defaults" for a NULL document matters: an empty
+ * The explicit "Default for everyone" for a NULL document matters: an empty
  * summary would read as "this board has no view", which is indistinguishable to
  * a reader from "this board's view is empty". Inheriting is a decision, and the
  * summary says so.
@@ -285,7 +286,7 @@ function describeBoardSavedView(
   tTickets: TranslateWithOptions
 ): string {
   const inherits = () =>
-    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Inherits tenant defaults' });
+    t('ticketing.boards.appearance.inheritsTenant', { defaultValue: 'Default for everyone' });
 
   if (!view) {
     return inherits();
@@ -303,7 +304,7 @@ function describeBoardSavedView(
     // the way the list header does, in the reader's language.
     const column = TICKET_COLUMNS.find((c) => c.dataIndex === filters.sortBy);
     const fieldLabel = column
-      ? tTickets(column.titleKey, { defaultValue: column.titleFallback })
+      ? tTickets(column.labelKey, { defaultValue: column.label })
       : (filters.sortBy as string);
     const direction = filters.sortDirection === 'asc' ? '\u2191' : '\u2193';
     parts.push(
@@ -314,7 +315,7 @@ function describeBoardSavedView(
     const stored = view.columnVisibility as Partial<Record<TicketListColumnKey, boolean>>;
     const visibility = resolveTicketColumnVisibility(stored);
     // A folded column shows inside another cell, whatever an older view stored for it.
-    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.key]).length;
+    const visible = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && visibility[column.id]).length;
     parts.push(
       // `columns`, not `count`: `count` is reserved by i18next for plural
       // resolution, and we have declared no plural forms for this key.
@@ -2424,7 +2425,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   <p className="mt-2 text-xs text-muted-foreground">
                     {t(
                       'ticketing.boards.appearance.arrangeNote',
-                      "Arrange this board's view on the board itself, then save it from the View menu."
+                      "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\"."
                     )}
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -2451,7 +2452,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         await fetchBoards();
                       }}
                     >
-                      {t('ticketing.boards.appearance.resetToTenant', 'Reset to tenant default')}
+                      {t('ticketing.boards.appearance.resetToTenant', 'Reset this board to the default for everyone')}
                     </Button>
                   </div>
                 </div>
@@ -3424,7 +3425,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }}
         title={t('ticketing.boards.dialog.importTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-dialog"
               variant="outline"
@@ -3447,7 +3448,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {!availableReferenceBoards || availableReferenceBoards.length === 0 ? (
               <p className="text-muted-foreground">{t('ticketing.boards.dialog.importEmpty')}</p>
             ) : (
@@ -3456,7 +3457,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                   {t('ticketing.boards.dialog.importDescription')}
                 </p>
                 <div className="border rounded-md">
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8">
                       <Checkbox
                         id="select-all-boards"
@@ -3493,7 +3494,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     {availableReferenceBoards.map((board) => (
                       <div 
                         key={board.id} 
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/30 border-b"
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -3560,7 +3561,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         }}
         title={t('ticketing.boards.dialog.conflictsTitle')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-conflict-dialog"
               variant="outline"
@@ -3578,28 +3579,28 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('ticketing.boards.dialog.conflictsDescription')}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.id;
                 const resolution = conflictResolutions[itemId];
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div className="font-medium">{conflict.referenceItem.board_name}</div>
                     
                     {conflict.conflictType === 'name' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('ticketing.boards.dialog.nameConflict')}
                         </p>
-                        <div className="space-y-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                        <div className="space-y-field">
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -3609,9 +3610,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                             />
                             <span>{t('ticketing.boards.dialog.skipItem')}</span>
                           </label>
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="radio"
+                          <label className="flex items-center space-x-toolbar">
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -3636,13 +3637,13 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                     )}
                     
                     {conflict.conflictType === 'order' && (
-                      <div className="space-y-2">
+                      <div className="space-y-head">
                         <p className="text-sm text-muted-foreground">
                           {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
                         </p>
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({
@@ -3668,7 +3669,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         onClose={() => setShowItilInfoModal(false)}
         title={t('ticketing.boards.itilInfo.title')}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="close-itil-info" onClick={() => setShowItilInfoModal(false)}>
               {t('ticketing.boards.actions.close')}
             </Button>
@@ -3676,16 +3677,16 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         )}
       >
         <DialogContent className="max-w-4xl">
-          <div className="space-y-6">
+          <div className="space-y-block">
             {/* ITIL Categories Section */}
             <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
 
                 {/* Hardware */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
                     <li>• {t('ticketing.boards.itilInfo.subcategories.server')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.desktopLaptop')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.networkEquipment')}</li>
@@ -3696,9 +3697,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 </div>
 
                 {/* Software */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.software')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.software')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
                     <li>• {t('ticketing.boards.itilInfo.subcategories.operatingSystem')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.businessApplication')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.database')}</li>
@@ -3709,9 +3710,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 </div>
 
                 {/* Network */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.network')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.network')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
                     <li>• {t('ticketing.boards.itilInfo.subcategories.connectivity')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.vpn')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.wiFi')}</li>
@@ -3722,9 +3723,9 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 </div>
 
                 {/* Security */}
-                <div className="border rounded-lg p-4">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.security')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-1">
+                <div className="border rounded-lg p-tile">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.security')}</h4>
+                  <ul className="text-sm text-gray-600 space-y-fact">
                     <li>• {t('ticketing.boards.itilInfo.subcategories.malwareVirus')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.unauthorizedAccess')}</li>
                     <li>• {t('ticketing.boards.itilInfo.subcategories.dataBreach')}</li>
@@ -3735,15 +3736,15 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                 </div>
 
                 {/* Service Request */}
-                <div className="border rounded-lg p-4 md:col-span-2">
-                  <h4 className="font-medium text-blue-800 mb-2">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <ul className="text-sm text-gray-600 space-y-1">
+                <div className="border rounded-lg p-tile md:col-span-2">
+                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
+                  <div className="grid grid-cols-2 gap-block">
+                    <ul className="text-sm text-gray-600 space-y-fact">
                       <li>• {t('ticketing.boards.itilInfo.subcategories.accessRequest')}</li>
                       <li>• {t('ticketing.boards.itilInfo.subcategories.newUserSetup')}</li>
                       <li>• {t('ticketing.boards.itilInfo.subcategories.softwareInstallation')}</li>
                     </ul>
-                    <ul className="text-sm text-gray-600 space-y-1">
+                    <ul className="text-sm text-gray-600 space-y-fact">
                       <li>• {t('ticketing.boards.itilInfo.subcategories.equipmentRequest')}</li>
                       <li>• {t('ticketing.boards.itilInfo.subcategories.informationRequest')}</li>
                       <li>• {t('ticketing.boards.itilInfo.subcategories.changeRequest')}</li>
@@ -3755,64 +3756,64 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
 
             {/* ITIL Priority Matrix Section */}
             <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
+              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-xs border border-gray-500/30">
                   <thead>
                     <tr>
-                      <th className="px-3 py-2 text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
-                      <th className="px-3 py-2 text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
+                      <th className="px-3 py-list-row text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
+                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
+                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
+                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
+                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
+                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
-                      <td className="px-3 py-2 text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
+                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
+                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
-                      <td className="px-3 py-2 text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
-                      <td className="px-3 py-2 text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <div className="mt-4 text-sm text-gray-600 space-y-1">
+              <div className="mt-block text-sm text-gray-600 space-y-fact">
                 <p>{t('ticketing.boards.itilInfo.impactDescription')}</p>
                 <p>{t('ticketing.boards.itilInfo.urgencyDescription')}</p>
                 <p>{t('ticketing.boards.itilInfo.priorityDescription')}</p>

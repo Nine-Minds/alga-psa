@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState, type RefObject } from 'react';
 import type { PartialBlock } from '@blocknote/core';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { ReactionDisplay } from '@alga-psa/ui/components/ReactionDisplay';
@@ -11,6 +12,7 @@ import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TicketConversationViewMessage } from '../../../actions/ticketConversationActions';
+import { TicketMessageSharing } from './TicketMessageSharing';
 import { extractTicketRichTextPlainText } from '../../../lib/ticketRichText';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { ConversationFileList } from './ConversationFileList';
@@ -22,6 +24,8 @@ const editsInProgress = new Map<string, string>();
 
 interface MessagesProps {
   id: string;
+  conversationId?: string;
+  readOnly?: boolean;
   messages: TicketConversationViewMessage[];
   userNames?: Record<string, string>;
   /** The viewer may write here: offers edit and delete of their own messages, and reactions. */
@@ -86,7 +90,7 @@ function ReplyParent({ elementId, parent, onJump }: {
   );
 }
 
-function Message({ id, message, parent, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
+function Message({ id, message, parent, conversationId, readOnly, userNames, writable, onReply, searchMentions, onChanged, isInDrawer, focusedId, anchor }:
   Omit<MessagesProps, 'messages'> & {
     message: TicketConversationViewMessage;
     /** Undefined when the message is not a reply. */
@@ -145,7 +149,7 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
       className={`space-y-line py-list-row focus:-mx-1 focus:rounded focus:px-1 focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
-        <span className="text-sm font-medium">{message.authorName || t('navigator.messages.unknownAuthor')}</span>
+        <span className="text-sm font-medium">{message.author_type === 'ai' ? t('navigator.messages.aiAuthor') : message.authorName || t('navigator.messages.unknownAuthor')}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
           {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
@@ -206,7 +210,14 @@ function Message({ id, message, parent, userNames, writable, onReply, searchMent
           )}
         </div>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{t(`navigator.messages.${error}Failed`)}</p>}
+      {conversationId && !editing && (
+        <TicketMessageSharing id={elementId} commentId={commentId} conversationId={conversationId} readOnly={readOnly} />
+      )}
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(`navigator.messages.${error}Failed`)}</AlertDescription>
+        </Alert>
+      )}
       <ConfirmationDialog
         id={`${elementId}-delete-dialog`}
         isOpen={confirming}

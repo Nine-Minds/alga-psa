@@ -1069,10 +1069,10 @@
         "pinLabel": "Fäst i ärendevyn",
         "pinHelp": "Fästa tavlor får en permanent flik i ärendevyn. Tavlor som inte är fästa kan nås från Alla ärenden och tavelfiltret.",
         "savedView": "Sparad vy",
-        "inheritsTenant": "Ärver organisationens standardinställningar",
+        "inheritsTenant": "Standard för alla",
         "openBoard": "Öppna denna tavla",
-        "resetToTenant": "Återställ till organisationens standardinställning",
-        "arrangeNote": "Anpassa tavlans vy direkt på tavlan och spara den sedan från menyn Visa.",
+        "resetToTenant": "Återställ den här tavlan till standard för alla",
+        "arrangeNote": "Anpassa tavlans vy direkt på tavlan, öppna sedan vyknappen där och välj ”Spara som standard för den här tavlan”.",
         "preview": "Förhandsgranskning",
         "summary": {
           "openOnly": "Endast öppna",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Skapa hemlighet",
+      "createTitle": "Ny hemlighet",
       "editTitle": "Redigera hemlighet",
       "deleteTitle": "Radera hemlighet",
       "fields": {
         "name": {
-          "label": "Namn *",
+          "label": "Namn",
           "placeholder": "MY_API_KEY",
           "help": "Använd endast versaler, siffror och understreck"
         },
         "value": {
-          "label": "Värde *",
+          "label": "Värde",
           "placeholder": "Ange hemlighetens värde",
           "editPlaceholder": "Ange ett nytt värde för att uppdatera",
-          "editHelp": "Lämna tomt för att behålla det nuvarande värdet"
+          "editHelp": "Lämna tomt för att behålla det nuvarande värdet",
+          "show": "Visa värde",
+          "hide": "Dölj värde"
         },
         "description": {
           "label": "Beskrivning",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Avbryt",
-        "create": "Skapa hemlighet",
-        "update": "Uppdatera hemlighet",
         "delete": "Radera hemlighet",
         "deleting": "Raderar…"
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Det gick inte att läsa in hemligheter",
         "deleteFailed": "Det gick inte att radera hemligheten",
         "saveFailed": "Det gick inte att spara hemligheten",
-        "nameRequired": "Hemlighetens namn krävs",
-        "valueRequired": "Hemlighetens värde krävs",
-        "noChanges": "Inga ändringar att spara",
-        "fixValidation": "Åtgärda valideringsfelen"
+        "nameRequired": "Ange ett namn på hemligheten.",
+        "valueRequired": "Ange ett värde för hemligheten.",
+        "noChanges": "Inget har ändrats. Ange ett nytt värde eller en ny beskrivning, eller avbryt."
       },
       "permissionDenied": "Du har inte behörighet att visa hemligheter."
     }
@@ -2909,6 +2908,7 @@
         "saved_views": "Anpassade rapporter och sparade vyer",
         "report_schedules": "Schemalagda rapporter",
         "report_runs": "Logg över tidigare rapportkörningar",
+        "tax_provider_records": "Poster från den externa tjänsten för skatteberäkning",
         "email_setup": "E-postmallar och regler för inkommande e-post",
         "email_senders": "Avsändaradresser för e-post och deras dirigering",
         "notification_settings": "Aviseringsinställningar",
@@ -2929,7 +2929,8 @@
         "extensions": "Ett tillägg installeras separat i varje arbetsyta, och dess data hör till den installationen.",
         "monitoring_alerts": "Varningar och deras regler hör till en övervakningsanslutning, som skapas på nytt i varje arbetsyta. Underhållsfönster tystar bara dessa varningar.",
         "email_senders": "En adress verifieras för en enda arbetsyta, och dirigeringen beror på de verifierade adresserna.",
-        "report_runs": "Den innehåller bara tidigare körningar."
+        "report_runs": "Den innehåller bara tidigare körningar.",
+        "tax_provider_records": "De beskriver dokument i källans konto hos tjänsten, och om de upprepas någon annanstans kan dokumenten bokföras eller makuleras."
       },
       "uncarriedDetails": {
         "notes": "anteckningar",
@@ -6026,13 +6027,19 @@
       "empty": "Inga anslutna klienter.",
       "meta": "{{host}} · ansluten {{date}}",
       "disconnect": "Koppla från",
+      "serverUrl": {
+        "label": "MCP-serveradress",
+        "help": "Lägg till den här adressen i din AI-app för att ansluta den.",
+        "copied": "Adressen har kopierats",
+        "copyFailed": "Det gick inte att kopiera adressen."
+      },
       "errors": {
         "load": "Det gick inte att läsa in anslutningar.",
         "disconnect": "Det gick inte att koppla från."
       },
       "dialog": {
         "title": "Koppla från klient",
-        "message": "Koppla från ”{{name}}”? Den förlorar åtkomsten omedelbart och måste godkännas på nytt för att ansluta igen.",
+        "message": "Koppla från ”{{name}}”? Åtkomsten återkallas omedelbart och klientens händelseprenumerationer tas bort. Du måste godkänna klienten på nytt för att ansluta igen.",
         "confirm": "Koppla från",
         "cancel": "Avbryt"
       }

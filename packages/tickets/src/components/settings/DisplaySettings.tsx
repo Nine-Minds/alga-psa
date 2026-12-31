@@ -40,8 +40,8 @@ const DisplaySettings = (): React.JSX.Element => {
   // Only user-toggleable columns appear here. Title is always shown; ticket
   // number and category fold into the Title cell, so they're not toggles.
   const columnOptions = TOGGLEABLE_TICKET_COLUMNS.map((c) => ({
-    key: c.key,
-    label: t(c.titleKey, c.titleFallback),
+    key: c.id,
+    label: t(c.labelKey, c.label),
   }));
 
   // Track original values to detect changes

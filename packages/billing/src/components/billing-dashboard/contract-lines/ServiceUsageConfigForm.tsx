@@ -71,9 +71,9 @@ export function ServiceUsageConfigForm({
     const unit = config.unit_of_measure || '';
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-field">
             {/* Basic Usage Settings */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
                 <div>
                     <Label htmlFor={`usage-contract-line-base-rate-${serviceId}`} className="inline-flex items-center">
                         {t('forms.usageConfig.labels.defaultRatePerUnit', { defaultValue: 'Default rate per unit' })} { !isTiered && <span className="text-destructive">*</span>}
@@ -92,7 +92,7 @@ export function ServiceUsageConfigForm({
                         value={config.base_rate == null ? undefined : config.base_rate / 100}
                         onChange={(rate) => onConfigChange(serviceId, 'base_rate', rate === undefined ? undefined : Math.round(rate * 100))}
                     />
-                    {saveAttempted && validationErrors.base_rate && <p className="text-sm text-red-500 mt-1">{validationErrors.base_rate}</p>}
+                    {saveAttempted && validationErrors.base_rate && <p className="text-sm text-red-500 mt-help">{validationErrors.base_rate}</p>}
                 </div>
                 <div>
                     <Label htmlFor={`usage-contract-line-unit-of-measure-${serviceId}`} className="inline-flex items-center">
@@ -114,8 +114,8 @@ export function ServiceUsageConfigForm({
                         serviceType="Usage" // Assuming Usage type for now
                         className={saveAttempted && validationErrors.unit_of_measure ? 'border-red-500' : ''}
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">{t('forms.usageConfig.catalogUnitPrecedence', { defaultValue: 'The catalog unit takes precedence over this usage-config unit.' })}</p>
-                    {saveAttempted && validationErrors.unit_of_measure && <p className="text-sm text-red-500 mt-1">{validationErrors.unit_of_measure}</p>}
+                    <p className="mt-help text-xs text-muted-foreground">{t('forms.usageConfig.catalogUnitPrecedence', { defaultValue: 'The catalog unit takes precedence over this usage-config unit.' })}</p>
+                    {saveAttempted && validationErrors.unit_of_measure && <p className="text-sm text-red-500 mt-fact">{validationErrors.unit_of_measure}</p>}
                 </div>
                 <div>
                     <Label htmlFor={`minimum-usage-${serviceId}`} className="inline-flex items-center">
@@ -135,7 +135,7 @@ export function ServiceUsageConfigForm({
                         value={config.minimum_usage}
                         onChange={(usage) => onConfigChange(serviceId, 'minimum_usage', usage)}
                     />
-                    {saveAttempted && validationErrors.minimum_usage && <p className="text-sm text-red-500 mt-1">{validationErrors.minimum_usage}</p>}
+                    {saveAttempted && validationErrors.minimum_usage && <p className="text-sm text-red-500 mt-help">{validationErrors.minimum_usage}</p>}
                 </div>
             </div>
              <p className="text-xs text-muted-foreground pt-2">
@@ -144,8 +144,8 @@ export function ServiceUsageConfigForm({
              </p>
 
             {/* Tiered Pricing Section */}
-            <div className="space-y-3 pt-3">
-                <div className="flex items-center space-x-2">
+            <div className="space-y-field pt-block">
+                <div className="flex items-center space-x-toolbar">
                     <Switch
                         id={`enable-tiered-pricing-${serviceId}`}
                         checked={isTiered}

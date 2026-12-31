@@ -68,11 +68,11 @@ export function TagFilter({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={`w-[300px] p-4 bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
+          className={`w-[300px] p-card bg-[rgb(var(--color-card))] rounded-lg shadow-lg border border-[rgb(var(--color-border-200))] z-50 ${contentClassName}`}
           sideOffset={5}
           align={align}
         >
-          <div className="space-y-4">
+          <div className="space-y-field">
             <Input
               placeholder={resolvedPlaceholder}
               value={searchQuery}

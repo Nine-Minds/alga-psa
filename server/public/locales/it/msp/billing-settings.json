@@ -1509,6 +1509,8 @@
       "reset": "Ricomincia",
       "default": "predefinita",
       "done": "Importazione completata",
+      "doneWithFailures": "Importazione completata con errori. Riusciti: {{succeeded}}. Non riusciti: {{failed}}.",
+      "noneImported": "Importazione non riuscita. Nessun cliente è stato importato. Non riusciti: {{failed}}.",
       "methodAttest": "Il cliente ha autorizzato pagamenti ricorrenti con questo metodo di pagamento",
       "alreadyEnrolled": "Già iscritto",
       "scaRisk": "Rischio SCA: nessuna prova che la carta sia stata salvata per l'uso off-session",
@@ -1580,7 +1582,8 @@
       "warnings": {
         "no-payment-methods": "Il cliente non ha metodi di pagamento",
         "customer-currency-mismatch": "La valuta del cliente Stripe è diversa dalla valuta di fatturazione",
-        "no-importable-method": "Nessun metodo di pagamento è importabile"
+        "no-importable-method": "Nessun metodo di pagamento è importabile",
+        "no-billing-email": "Nessuna e-mail di fatturazione trovata. I link di pagamento non funzioneranno finché non ne aggiungi una."
       },
       "resultStatus": {
         "imported": "Importato",

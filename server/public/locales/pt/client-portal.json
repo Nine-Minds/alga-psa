@@ -602,6 +602,7 @@
         "update": "Atualizar ou renovar a autorização",
         "usdOnly": "O pagamento automático exige faturamento em USD"
       },
+      "cardStopped": "Não é possível cobrar. Adicione este cartão novamente ou use outro.",
       "loadError": "Falha ao carregar dados de faturamento",
       "addPaymentError": "Falha ao adicionar forma de pagamento",
       "removePaymentError": "Falha ao remover a forma de pagamento",

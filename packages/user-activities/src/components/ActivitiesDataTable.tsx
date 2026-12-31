@@ -5,7 +5,9 @@ import React, { useState, useMemo, useCallback } from 'react';
 import {
   Activity,
   ActivityType,
+  ProjectTaskActivity,
   ScheduleActivity,
+  TicketActivity,
   NotificationActivity
 } from '@alga-psa/types';
 import { useActivityDrawer } from './ActivityDrawerProvider';
@@ -16,9 +18,11 @@ import { ActivityActionMenu } from './ActivityActionMenu';
 import { InlinePriorityPicker } from './InlinePriorityPicker';
 import { InlineStatusPicker } from './InlineStatusPicker';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { normalizeListColumns, type ListColumnState } from '@alga-psa/list-views';
 import { Calendar, Layers, Ticket, Clock, GitBranch, Repeat, Bell } from 'lucide-react';
 import { getActivityTypeColor } from './constants';
+import { ACTIVITY_LIST_COLUMNS } from '../lib/activityListColumns';
 
 interface ActivitiesDataTableProps {
   activities: Activity[];
@@ -33,7 +37,16 @@ interface ActivitiesDataTableProps {
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
+  /** Which columns are shown, in which order. The default columns when left out. */
+  columnState?: ListColumnState;
+  /** The table remembers the widths itself when left out. */
+  columnSizing?: Record<string, number>;
+  onColumnSizingChange?: (sizing: Record<string, number>) => void;
+  /** False while a saved view sets the page size: the remembered one must not replace it. */
+  persistPageSize?: boolean;
 }
+
+const DEFAULT_COLUMNS = normalizeListColumns(ACTIVITY_LIST_COLUMNS.columns);
 
 // Format date to a readable format
 const formatDate = (dateString?: string) => {
@@ -106,6 +119,10 @@ const getActivityTypeLabel = (type: ActivityType, t: TFn) => {
   }
 };
 
+const textCell = (text: string | undefined, t: TFn) => (text
+  ? <span className="break-words">{text}</span>
+  : <span className="text-muted-foreground">{t('table.values.emDash', { defaultValue: '—' })}</span>);
+
 // Wrap the entire component in React.memo for top-level memoization
 export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
   activities,
@@ -119,9 +136,14 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
   onItemsPerPageChange,
   sortBy,
   sortDirection,
-  onSortChange
+  onSortChange,
+  columnState = DEFAULT_COLUMNS,
+  columnSizing,
+  onColumnSizingChange,
+  persistPageSize = true,
 }: ActivitiesDataTableProps) {
   const { t } = useTranslation('msp/user-activities');
+  const { formatDate: formatUserDate } = useFormatters();
   const { openActivityDrawer } = useActivityDrawer();
 
   // Define columns for the DataTable - memoized to prevent unnecessary re-renders.
@@ -133,7 +155,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       keep: 4,
       cellClassName: 'relative',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {/* Left-edge color accent for the activity type — flush to the row's left
               border, full height. Positioned inline because this file's Tailwind classes
               aren't all in the scanned content globs. */}
@@ -153,7 +175,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       kind: 'name',
       keep: 'always',
       render: (value, record) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {record.type === ActivityType.SCHEDULE && (record as ScheduleActivity).workItemType === 'ad_hoc' && (
             <span className="px-1.5 py-0.5 text-xs font-medium bg-gray-500/15 text-gray-600 dark:text-gray-400 rounded flex-shrink-0">
               {t('table.values.adHocBadge', { defaultValue: 'Ad hoc' })}
@@ -203,7 +225,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
           return <span className="text-muted-foreground">—</span>;
         }
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {getPriorityIcon(record.priorityColor, record.priorityName)}
             <span>{record.priorityName || (value as string)}</span>
           </div>
@@ -229,6 +251,41 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       ),
     },
     {
+      title: t('table.columns.client', { defaultValue: 'Client' }),
+      dataIndex: 'clientName',
+      kind: 'text',
+      keep: 5,
+      render: (_value, record) => textCell(record.clientName, t),
+    },
+    {
+      title: t('table.columns.assignee', { defaultValue: 'Assignee' }),
+      dataIndex: 'assignedToNames',
+      kind: 'person',
+      keep: 6,
+      sortable: false,
+      render: (_value, record) => textCell(record.assignedToNames?.join(', '), t),
+    },
+    {
+      title: t('table.columns.boardOrProject', { defaultValue: 'Board / project' }),
+      dataIndex: 'boardOrProject',
+      kind: 'text',
+      keep: 7,
+      sortable: false,
+      render: (_value, record) => textCell(
+        record.type === ActivityType.TICKET ? (record as TicketActivity).boardName
+          : record.type === ActivityType.PROJECT_TASK ? (record as ProjectTaskActivity).projectName
+            : undefined,
+        t
+      ),
+    },
+    {
+      title: t('table.columns.created', { defaultValue: 'Created' }),
+      dataIndex: 'createdAt',
+      kind: 'date',
+      keep: 8,
+      render: (_value, record) => formatUserDate(record.createdAt, { month: 'short', day: 'numeric', year: 'numeric' }),
+    },
+    {
       title: t('table.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'actions',
       kind: 'actions',
@@ -241,7 +298,7 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
         />
       ),
     },
-  ], [onActionComplete, onViewDetails, t]);  // Add dependencies that are used in the columns
+  ], [formatUserDate, onActionComplete, onViewDetails, t]);  // Add dependencies that are used in the columns
 
   // Handle row click to view details - memoized to prevent unnecessary re-renders
   const handleRowClick = useCallback((record: Activity) => {
@@ -266,6 +323,10 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
       sortBy={sortBy}
       sortDirection={sortDirection}
       onSortChange={onSortChange}
+      {...columnState}
+      columnSizing={columnSizing}
+      onColumnSizingChange={onColumnSizingChange}
+      persistPageSize={persistPageSize}
     />
   ), [
     activities,
@@ -278,7 +339,11 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     onItemsPerPageChange,
     sortBy,
     sortDirection,
-    onSortChange
+    onSortChange,
+    columnState,
+    columnSizing,
+    onColumnSizingChange,
+    persistPageSize
   ]);
   
   return MemoizedDataTable;
@@ -305,10 +370,13 @@ export const ActivitiesDataTable = React.memo(function ActivitiesDataTable({
     return false; // Re-render if loading state changed
   }
 
-  // Check if sort props changed
+  // Check if sort or column props changed
   if (
     prevProps.sortBy !== nextProps.sortBy ||
-    prevProps.sortDirection !== nextProps.sortDirection
+    prevProps.sortDirection !== nextProps.sortDirection ||
+    prevProps.columnState !== nextProps.columnState ||
+    prevProps.columnSizing !== nextProps.columnSizing ||
+    prevProps.persistPageSize !== nextProps.persistPageSize
   ) {
     return false;
   }

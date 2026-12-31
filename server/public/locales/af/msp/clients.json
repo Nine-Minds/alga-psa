@@ -1753,7 +1753,7 @@
       "transcriptPermissionDenied": "Microsoft het toegang tot die transkripsie geweier. Vra u Teams-administrateur om die toestemmings na te gaan."
     },
     "quickAdd": {
-      "clientRequired": "Kies ’n kliënt vir hierdie interaksie",
+      "clientRequired": "Kies ’n kliënt.",
       "contactPlaceholder": "Kies kontakpersoon",
       "selectClientFirst": "Kies eers ’n kliënt",
       "teams": {
@@ -1783,7 +1783,7 @@
         "checkingCapability": "Gaan tans na of Teams-vergaderings beskikbaar is...",
         "createFailed": "Die Teams-vergadering kon nie geskep word nie.",
         "createToggle": "Skep Teams-vergadering",
-        "endRequired": "’n Eindtyd word vereis om ’n Teams-vergadering te skep.",
+        "endRequired": "Voer ’n eindtyd in. ’n Teams-vergadering het een nodig.",
         "invitesDisabled": "E-posuitnodigings is in die instellings vir Teams-integrasie afgeskakel. Microsoft sal deelnemers nie in kennis stel nie.",
         "invitesSummary": "Microsoft sal kalenderuitnodigings per e-pos aan die volgende ontvangers stuur: {{recipients}}.",
         "invitesSummaryYou": "u (skepper)",
@@ -1794,7 +1794,7 @@
           "not_configured": "Die Teams-integrasie is nie opgestel nie."
         },
         "scheduleSummary": "’n Skedule-inskrywing sal by u AlgaPSA-kalender gevoeg word.",
-        "startRequired": "’n Begintyd word vereis om ’n Teams-vergadering te skep.",
+        "startRequired": "Voer ’n begintyd in. ’n Teams-vergadering het een nodig.",
         "unavailable": "Hierdie huurder kan nie Teams-vergaderings skep nie."
       },
       "loadFailed": "Die interaksieopsies kon nie gelaai word nie. Probeer weer.",
@@ -1811,24 +1811,16 @@
         "placeholder": "Kies gebruiker"
       },
       "endBeforeStart": "Die eindtyd moet dieselfde as die begintyd of later wees.",
-      "endBeforeStartShort": "Die eindtyd moet dieselfde as die begintyd of later wees.",
       "rangeTooLong": "Interaksies mag nie langer as 24 uur duur nie.",
       "reflectionLabel": "Voeg interaksie vinnig by",
-      "validationIntro": "Stel die volgende foute reg:",
       "typeRequired": "Kies ’n interaksietipe.",
-      "titleRequired": "’n Titel word vereis.",
+      "titleRequired": "Voer ’n titel in.",
       "loadingEditor": "Laai tans die redigeerder...",
       "dialog": {
-        "createTitle": "Voeg nuwe interaksie by",
+        "createTitle": "Nuwe interaksie",
         "editTitle": "Wysig interaksie"
       },
       "actions": {
-        "cancel": "Kanselleer",
-        "cancelHelper": "Kanselleer die skep of wysiging van hierdie interaksie",
-        "save": "Stoor interaksie",
-        "saveHelper": "Skep hierdie nuwe interaksie",
-        "update": "Werk interaksie by",
-        "updateHelper": "Stoor wysigings aan hierdie interaksie",
         "close": "Sluit dialoogvenster",
         "closeHelper": "Sluit die interaksiedialoogvenster"
       },
@@ -1840,9 +1832,9 @@
         },
         "title": {
           "label": "Interaksietitel",
-          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in.",
-          "placeholder": "Titel"
+          "helper": "Voer ’n beskrywende titel vir hierdie interaksie in."
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interaksienotas",
           "helper": "Voeg uitvoerige notas oor hierdie interaksie by."
@@ -2190,6 +2182,7 @@
     "cardOnFileLabel": "Gestoorde kaart",
     "cardOnFileHint": "Die kliënt bestuur gestoorde kaarte in die kliënteportaal.",
     "noCardOnFile": "Geen kaart op rekord nie",
+    "cardOnFileStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"

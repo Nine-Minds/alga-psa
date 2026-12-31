@@ -25,7 +25,6 @@ import {
 import { toCalendarDateString } from '@alga-psa/core';
 import { settleManualExpirationDate } from '../lib/hourBlockExpiration';
 import { generateInvoiceNumber } from './invoiceGeneration';
-import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
 import { createHourBlockPurchaseInvoiceInternal } from '../services/hourBlockPurchaseInvoice';
 import {
@@ -208,8 +207,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
       }
 
       const currencyCode = client.default_currency_code || 'USD';
-      const currentDate = (await resolveTenantToday(trx, tenant)).toString();
-      const billingTerms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate);
       const taxSource = await getInitialInvoiceTaxSource(clientId);
       if (isActionError(taxSource)) throw new Error(getErrorMessage(taxSource));
 
@@ -226,9 +223,6 @@ export const createHourBlockPurchaseInvoice = withAuth(async (
         client,
         service,
         currencyCode,
-        billingTerms,
-        dueDate: billingTerms.dueDate,
-        invoiceDate: currentDate,
         taxSource,
         invoiceNumber: await generateInvoiceNumber(),
         createdBy: user.user_id,

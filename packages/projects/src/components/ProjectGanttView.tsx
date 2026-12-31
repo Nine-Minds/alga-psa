@@ -4,12 +4,10 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import type { IProjectPhase, IProjectTask, ProjectStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
-import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import {
   Ban,
@@ -21,7 +19,6 @@ import {
   Download,
   GanttChart,
   HelpCircle,
-  SlidersHorizontal,
   Unlink,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -152,7 +149,6 @@ export interface ProjectGanttViewProps {
   checklistSummary?: Record<string, { total: number; completed: number }>;
   users?: GanttUser[];
   settings?: Partial<GanttSettings> | null;
-  onSettingsChange?: (settings: GanttSettings) => void;
   /** Gates dragging bars and drawing dependencies. */
   canEdit?: boolean;
   onTaskClick?: (task: IProjectTask) => void;
@@ -256,8 +252,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
   taskDependencies,
   checklistSummary = {},
   users = [],
-  settings: settingsProp,
-  onSettingsChange,
+  settings,
   canEdit = false,
   onTaskClick,
   onTaskDatesChange,
@@ -273,21 +268,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     [t],
   );
 
-  // Uncontrolled fallback so the view still works without a preference store.
-  const [localSettings, setLocalSettings] = useState<GanttSettings>(DEFAULT_GANTT_SETTINGS);
-  const settings = useMemo<GanttSettings>(
-    () => ({ ...DEFAULT_GANTT_SETTINGS, ...(onSettingsChange ? settingsProp ?? {} : localSettings) }),
-    [settingsProp, localSettings, onSettingsChange],
-  );
-  const updateSettings = useCallback(
-    (patch: Partial<GanttSettings>) => {
-      const next = { ...settings, ...patch };
-      if (onSettingsChange) onSettingsChange(next);
-      else setLocalSettings(next);
-    },
-    [settings, onSettingsChange],
-  );
-  const { zoom, showBlocking, showRelated, showCriticalPath, hideClosed } = settings;
+  const { zoom, showBlocking, showRelated, showCriticalPath, hideClosed } = { ...DEFAULT_GANTT_SETTINGS, ...settings };
 
   const [collapsedPhaseIds, setCollapsedPhaseIds] = useState<Set<string>>(new Set());
   // Hover emphasis is written straight into a scoped <style> tag. Keeping it in
@@ -654,15 +635,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     }));
   }, [showBlocking, showRelated, edges, rowIndexByTaskId, bars, xOf, widthOf, violatedEdges, criticalPath]);
 
-  const zoomOptions = useMemo(
-    () => [
-      { value: 'day' as GanttZoom, label: ganttT('zoomDay', 'Day'), id: 'gantt-zoom-day' },
-      { value: 'week' as GanttZoom, label: ganttT('zoomWeek', 'Week'), id: 'gantt-zoom-week' },
-      { value: 'month' as GanttZoom, label: ganttT('zoomMonth', 'Month'), id: 'gantt-zoom-month' },
-    ],
-    [ganttT],
-  );
-
   const editable = canEdit && Boolean(onTaskDatesChange);
   const linkable = canEdit && Boolean(onAddDependency);
 
@@ -976,33 +948,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     },
   ];
 
-  const displayToggles: { key: keyof GanttSettings; id: string; label: string; hint: string }[] = [
-    {
-      key: 'showBlocking',
-      id: 'gantt-show-blocking',
-      label: ganttT('showBlocking', 'Blocking links'),
-      hint: ganttT('showBlockingHint', 'Arrows between tasks that must finish in order'),
-    },
-    {
-      key: 'showRelated',
-      id: 'gantt-show-related',
-      label: ganttT('showRelated', 'Related links'),
-      hint: ganttT('showRelatedHint', 'Dotted lines between related tasks'),
-    },
-    {
-      key: 'showCriticalPath',
-      id: 'gantt-show-critical-path',
-      label: ganttT('showCriticalPath', 'Critical path'),
-      hint: ganttT('showCriticalPathHint', 'Highlight the tasks that set the finish date'),
-    },
-    {
-      key: 'hideClosed',
-      id: 'gantt-hide-closed',
-      label: ganttT('hideClosed', 'Hide completed tasks'),
-      hint: ganttT('hideClosedHint', 'Show only work that is still open'),
-    },
-  ];
-
   const linkSource = link ? rowIndexByTaskId.get(link.fromTaskId) : undefined;
   const selectedArrow = selectedEdge ? arrows.find((arrow) => arrow.key === selectedEdge.dependencyId) : undefined;
 
@@ -1010,16 +955,10 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     <div className="flex flex-col h-full min-h-0" data-gantt-root={hoverScope}>
       <style>{`[data-gantt-root="${hoverScope}"] [data-gantt-edge-group]:hover > path[data-gantt-edge]{stroke-width:3px;}[data-gantt-root="${hoverScope}"] [data-gantt-bar],[data-gantt-root="${hoverScope}"] [data-gantt-edge]{transition:opacity 150ms ease-out;}`}</style>
       <style ref={hoverStyleRef} />
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <ViewSwitcher
-            currentView={zoom}
-            onChange={(value) => updateSettings({ zoom: value as GanttZoom })}
-            options={zoomOptions}
-            aria-label={ganttT('zoomLabel', 'Timeline scale')}
-          />
+      <div className="flex flex-wrap items-center justify-between gap-toolbar mb-head flex-shrink-0">
+        <div className="flex items-center gap-toolbar">
           <Button id="gantt-today-button" variant="outline" size="sm" onClick={scrollToToday} disabled={todayX === null}>
-            <CalendarClock className="h-4 w-4 mr-2" />
+            <CalendarClock className="h-4 w-4 mr-toolbar" />
             {ganttT('today', 'Today')}
           </Button>
           {editable && (
@@ -1029,44 +968,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Popover>
-            <Tooltip content={ganttT('displayOptions', 'Display options')}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="gantt-display-options"
-                  variant="ghost"
-                  size="sm"
-                  className="p-1.5 h-auto w-auto text-gray-400 hover:text-gray-600"
-                  aria-label={ganttT('displayOptions', 'Display options')}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-            </Tooltip>
-            <PopoverContent align="end" className="w-72 p-3">
-              <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                {ganttT('displayOptions', 'Display options')}
-              </div>
-              <div className="space-y-3">
-                {displayToggles.map((toggle) => (
-                  <div key={toggle.key} className="flex items-start justify-between gap-3">
-                    <label htmlFor={toggle.id} className="min-w-0 cursor-pointer">
-                      <span className="block text-sm text-[rgb(var(--color-text-900))]">{toggle.label}</span>
-                      <span className="block text-xs text-gray-500">{toggle.hint}</span>
-                    </label>
-                    <Switch
-                      id={toggle.id}
-                      size="sm"
-                      checked={Boolean(settings[toggle.key])}
-                      onCheckedChange={(checked) => updateSettings({ [toggle.key]: checked } as Partial<GanttSettings>)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
-
+        <div className="flex items-center gap-toolbar">
           <Popover>
             <Tooltip content={ganttT('legend', 'Legend')}>
               <PopoverTrigger asChild>
@@ -1081,20 +983,20 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 </Button>
               </PopoverTrigger>
             </Tooltip>
-            <PopoverContent align="end" className="w-80 p-3">
+            <PopoverContent align="end" className="w-80 p-tile">
               <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                 {ganttT('legend', 'Legend')}
               </div>
-              <ul className="space-y-2">
+              <ul className="space-y-fact">
                 {legendItems.map((item) => (
-                  <li key={item.key} className="flex items-center gap-3 text-xs text-gray-600">
+                  <li key={item.key} className="flex items-center gap-toolbar text-xs text-gray-600">
                     <span className="flex w-7 flex-shrink-0 items-center justify-center">{item.swatch}</span>
                     {item.label}
                   </li>
                 ))}
               </ul>
               {editable && (
-                <p className="mt-3 border-t border-gray-200 pt-2 text-xs text-gray-500">
+                <p className="mt-block border-t border-gray-200 pt-2 text-xs text-gray-500">
                   {ganttT(
                     'keyboardHint',
                     'Keyboard: focus a bar, then Alt + ← / → moves it a day and Shift + ← / → changes its due date.',
@@ -1105,14 +1007,14 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           </Popover>
 
           <Button id="gantt-export-button" variant="outline" size="sm" onClick={handleExport} disabled={isExporting}>
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 mr-toolbar" />
             {ganttT('export', 'Export image')}
           </Button>
         </div>
       </div>
 
       {visibleTaskCount === 0 && (
-        <p className="mb-2 flex-shrink-0 text-sm text-gray-500" role="status">
+        <p className="mb-head flex-shrink-0 text-sm text-gray-500" role="status">
           {hasActiveFilters
             ? ganttT('emptyFiltered', 'No tasks match the current filters.')
             : ganttT('emptyAllClosed', 'Every task is completed. Turn off "Hide completed tasks" to see them.')}
@@ -1189,7 +1091,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   return (
                     <div
                       key={row.key}
-                      className="group flex items-center gap-2 pl-2 pr-3 border-b border-gray-100 bg-gray-50"
+                      className="group flex items-center gap-toolbar pl-2 pr-3 border-b border-gray-100 bg-gray-50"
                       style={{ height: ROW_HEIGHT }}
                     >
                       <button
@@ -1252,7 +1154,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   <div
                     key={row.key}
                     data-gantt-row={task.task_id}
-                    className={`flex items-center gap-2 pr-3 border-b border-gray-100 text-gray-600 ${
+                    className={`flex items-center gap-toolbar pr-3 border-b border-gray-100 text-gray-600 ${
                       isLinkTarget ? 'bg-[rgb(var(--color-primary-50))]' : ''
                     }`}
                     style={{ height: ROW_HEIGHT, paddingLeft: 30 }}
@@ -1758,8 +1660,8 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                   <PopoverAnchor asChild>
                     <span className="absolute h-px w-px" style={{ left: selectedEdge.x, top: selectedEdge.y }} />
                   </PopoverAnchor>
-                  <PopoverContent side="top" align="center" className="w-72 p-3">
-                    <div className="flex items-center gap-2 pb-1.5 text-sm font-semibold text-[rgb(var(--color-text-900))]">
+                  <PopoverContent side="top" align="center" className="w-72 p-tile">
+                    <div className="flex items-center gap-toolbar pb-1.5 text-sm font-semibold text-[rgb(var(--color-text-900))]">
                       <span
                         className={`inline-block w-5 border-t-2 ${selectedArrow.kind === 'related' ? 'border-dashed' : ''}`}
                         style={{
@@ -1787,12 +1689,12 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                           })}
                     </p>
                     {selectedArrow.violated && (
-                      <p className="mt-1 text-sm" style={{ color: `rgb(${TONE_OVERDUE})` }}>
+                      <p className="mt-fact text-sm" style={{ color: `rgb(${TONE_OVERDUE})` }}>
                         {ganttT('edgeConflictText', 'The current dates conflict with this dependency.')}
                       </p>
                     )}
                     {canEdit && onRemoveDependency && (
-                      <div className="mt-3 flex justify-end">
+                      <div className="mt-block flex justify-end">
                         <Button
                           id="gantt-remove-dependency"
                           variant="outline"
@@ -1803,7 +1705,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                             void onRemoveDependency(dependencyId);
                           }}
                         >
-                          <Unlink className="h-4 w-4 mr-2" />
+                          <Unlink className="h-4 w-4 mr-toolbar" />
                           {ganttT('removeDependency', 'Remove dependency')}
                         </Button>
                       </div>

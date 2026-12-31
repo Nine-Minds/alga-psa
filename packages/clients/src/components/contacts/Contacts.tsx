@@ -26,7 +26,6 @@ import {
   usePrintColumnSelection,
 } from '@alga-psa/ui/components/PrintOptionsDialog';
 import { PrintableTable } from '@alga-psa/ui/components/PrintableTable';
-import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { useClientPickerSearch } from '@alga-psa/ui/context';
 import { Pen, Eye, CloudDownload, MoreVertical, Upload, Trash2, ExternalLink, Power, RotateCcw, Printer, Settings2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -68,14 +67,13 @@ import {
   ListToolbarSurface,
 } from '@alga-psa/ui/components/ListToolbar';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
-import { customFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
+import { clientsFilter, selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
-import { pickListAddress, textListParam } from '@alga-psa/ui/lib/listAddress';
+import { pickListAddress } from '@alga-psa/ui/lib/listAddress';
 import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
-import { ListColumnChooser } from '../ListColumnChooser';
-import { CONTACT_LIST_COLUMNS, normalizeListColumns } from '../../lib/clientListColumns';
+import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import { CONTACT_LIST_COLUMNS } from '../../lib/clientListColumns';
 import {
   createContactListViewAdapter,
   DEFAULT_CONTACT_LIST_FILTERS,
@@ -186,18 +184,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
         tags: tagChoices.tags ?? [],
         onOpen: tagChoices.load,
       }),
-      customFilter({
-        ...textListParam,
-        key: 'clientIds',
-        name: t('contactsPage.table.client', { defaultValue: 'Client' }),
-        defaultValue: [],
-        valueText: (clientIds: string[], { clientName }) => clientIds.map((id) => clientName(id) || '…').join(', '),
-        clientIds: (clientIds) => clientIds,
-        texts: [t('contactsPage.table.client', { defaultValue: 'Client' }), '0000000000000000'],
-        render: ({ id, name, value, onChange }) => (
-          <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
-        ),
-      }),
+      clientsFilter({ key: 'clientIds', name: t('contactsPage.table.client', { defaultValue: 'Client' }) }),
       selectFilter({
         key: 'status',
         name: t('contactsPage.print.columns.status', { defaultValue: 'Status' }),
@@ -530,15 +517,15 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
 
   // ── Named list views ──────────────────────────────────────────────────────
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initialPage?.live.columnSizing);
-  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CONTACT_LIST_COLUMNS, initialPage?.live));
+  const tableColumns = useListColumns(CONTACT_LIST_COLUMNS, initialPage?.live);
 
   const listViewLive = useMemo<ContactListLiveState>(() => ({
     filters: { status: filterStatus, tags: selectedTags, clientIds: selectedClientIds },
     sort: { by: sortBy, direction: sortDirection },
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
     columnSizing,
-    ...tableColumns,
-  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns]);
+    ...tableColumns.value,
+  }), [filterStatus, selectedTags, selectedClientIds, sortBy, sortDirection, pageSize, columnSizing, tableColumns.value]);
 
   const { searchClients } = useClientPickerSearch();
   /** Undefined until checked: nothing is dropped. */
@@ -561,7 +548,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
     );
     setPageSize(paginated ? Math.min(next.pageSize, 100) : next.pageSize);
     setColumnSizing(next.columnSizing);
-    setTableColumns(normalizeListColumns(CONTACT_LIST_COLUMNS, next));
+    tableColumns.onChange(next);
   };
 
   const loadedViews = initialPage?.listViews;
@@ -626,13 +613,13 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
       kind: 'name',
       keep: 'always',
       render: (value, record): React.ReactNode => (
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-toolbar">
           <ContactAvatar
             contactId={record.contact_name_id}
             contactName={record.full_name}
             avatarUrl={record.avatarUrl ?? null}
             size="sm"
-            className="mr-2"
+            className="mr-toolbar"
           />
           {/* A real anchor, so Ctrl/Cmd+Click, middle-click and "Open link in
               new tab" reach the contact page the way a plain click does. */}
@@ -798,7 +785,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               variant="ghost"
               id="contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
             >
               <span className="sr-only">
                 {t('contactsPage.actionsMenuSrOnly', { defaultValue: 'Open menu' })}
@@ -814,21 +801,21 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
-              <ExternalLink size={14} className="mr-2" />
+              <ExternalLink size={14} className="mr-toolbar" />
               {t('contactsPage.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item 
               className="px-2 py-1 text-sm cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center rounded"
               onSelect={() => handleDeleteContact(record)}
             >
-              <Trash2 size={14} className="mr-2" />
+              <Trash2 size={14} className="mr-toolbar" />
               {t('common.actions.delete', { defaultValue: 'Delete' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -1036,16 +1023,11 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
             <ListFilterToolbar
               controller={list}
               end={
-                <>
-                  <ListColumnChooser
-                    id="contacts-column-chooser"
-                    namespace="msp/contacts"
-                    catalog={CONTACT_LIST_COLUMNS}
-                    columns={tableColumns}
-                    onChange={setTableColumns}
-                  />
-                  <ListViewPicker id="contacts-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />
-                </>
+                <ListViewMenu
+                  id="contacts-view-picker"
+                  controller={keepSavedViewsInAddress(listViews, list)}
+                  columns={tableColumns}
+                />
               }
             />
           </ReflectionContainer>
@@ -1071,7 +1053,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
                 totalItems={paginated ? result?.totalCount : undefined}
                 columnSizing={columnSizing}
                 onColumnSizingChange={setColumnSizing}
-                {...tableColumns}
+                {...tableColumns.value}
               />
             </div>
           </ShortcutActiveRegion>

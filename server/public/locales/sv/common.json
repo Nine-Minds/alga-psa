@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialDaysRemaining_many": "Provperioden för Pro är aktiv – {{count}} dagar kvar.",
     "trialExpiresIn_few": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
-    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna."
+    "trialExpiresIn_many": "Provperioden för Pro går ut om {{count}} dagar. Ange en licensnyckel för att behålla Pro-funktionerna.",
+    "trialWithWrongTenantLicense": "Provperioden för Pro är aktiv till {{date}}. Den sparade licensen utfärdades för en annan installation och tar inte över efter det. Aktivera rätt licens för att behålla Pro."
   },
   "nav": {
     "dashboard": "Översikt",
@@ -176,7 +177,10 @@
     "showingOfTotal": "Visar {{shown}} av {{total}} – skriv för att begränsa urvalet",
     "selected": "Vald",
     "selectedOption": "{{label}} har valts",
-    "useCustomValue": "Använd ”{{value}}”"
+    "useCustomValue": "Använd ”{{value}}”",
+    "attention_one": "{{count}} fält behöver åtgärdas",
+    "attention_other": "{{count}} fält behöver åtgärdas",
+    "helpFor": "Hjälp för {{label}}"
   },
   "pickers": {
     "addNewClient": "Ny kund",
@@ -1779,7 +1783,7 @@
       "documentTitle": "Ge {{client}} behörighet",
       "consentTitle": "Ge åtkomst",
       "consentRequest": "<strong>{{client}}</strong> begär åtkomst till AlgaPSA <em>i ditt namn</em>.",
-      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Inställningar → MCP.",
+      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Profil → API och MCP.",
       "approve": "Godkänn",
       "deny": "Neka"
     },
@@ -2140,13 +2144,31 @@
     "removeFilter": "Ta bort filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolumner",
-      "moveUp": "Flytta upp {{column}}",
-      "moveDown": "Flytta ned {{column}}"
+      "hidden": "Dolda",
+      "someHidden": "Vissa kolumner är dolda",
+      "alwaysShown": "Visas alltid",
+      "move": "Flytta {{column}}: dra eller använd uppåt- och nedåtpilen",
+      "moved": "{{column}}, plats {{position}} av {{total}}"
+    },
+    "density": "Täthet",
+    "display": {
+      "title": "Visning"
     },
     "defaultView": "Standardvy",
-    "unsavedChanges": "Den här vyn har osparade ändringar",
+    "view": "Vy",
+    "changed": {
+      "view": "Ändrad sedan den här vyn sparades",
+      "default": "Skiljer sig från standardvyn"
+    },
+    "defaults": {
+      "board": "Standard för den här tavlan",
+      "everyone": "Standard för alla",
+      "saveBoard": "Spara som standard för den här tavlan",
+      "saveEveryone": "Spara som standard för alla",
+      "resetBoard": "Återställ den här tavlan till standard för alla"
+    },
     "searchPlaceholder": "Sök vyer",
     "noMatches": "Inga matchande vyer",
     "sections": {
@@ -2156,7 +2178,7 @@
       "sharedEmpty": "Inga delade vyer ännu"
     },
     "labels": {
-      "myDefault": "Min standardvy",
+      "startView": "Min startvy",
       "sharedByYou": "Delad av dig"
     },
     "visibility": {
@@ -2166,8 +2188,8 @@
     "actions": {
       "delete": "Radera",
       "manage": "Hantera",
-      "setDefault": "Ange som min standardvy",
-      "clearDefault": "Rensa min standardvy",
+      "setStartView": "Ange som min startvy",
+      "clearStartView": "Sluta använda som min startvy",
       "copyLink": "Kopiera länk",
       "saveChangesTo": "Spara ändringar i ”{{name}}”",
       "saveAsNew": "Spara som ny vy…",
@@ -2202,8 +2224,8 @@
       "saved": "”{{name}}” har sparats",
       "updated": "”{{name}}” har uppdaterats",
       "deleted": "Vyn har raderats",
-      "defaultSet": "Standardvyn har angetts",
-      "defaultCleared": "Standardvyn har rensats",
+      "startViewSet": "Startvyn har angetts",
+      "startViewCleared": "Startvyn har rensats",
       "linkCopied": "Länken har kopierats",
       "droppedReferences": "Vissa poster i ”{{name}}” finns inte längre och hoppades över: {{fields}}"
     },
@@ -2219,7 +2241,7 @@
       "cannotReadList": "Du har inte behörighet att visa den här listan.",
       "saveFailed": "Det gick inte att spara vyn.",
       "deleteFailed": "Det gick inte att radera vyn.",
-      "defaultFailed": "Det gick inte att ändra din standardvy.",
+      "startViewFailed": "Det gick inte att ändra din startvy.",
       "copyFailed": "Det gick inte att kopiera länken."
     },
     "searchNotSavedNote": "Vyer behåller inte din söktext."
@@ -2630,7 +2652,9 @@
     "boards": "Tillbaka till tavlor",
     "clients": "Tillbaka till kunder",
     "contacts": "Tillbaka till kontakter",
+    "contact": "Tillbaka till kontakten",
     "assets": "Tillbaka till tillgångar",
+    "asset": "Tillbaka till tillgången",
     "siteAudits": "Tillbaka till inventeringar på plats",
     "licenses": "Tillbaka till licenser",
     "projects": "Tillbaka till projekt",
@@ -2656,6 +2680,8 @@
     "taxRates": "Tillbaka till skattesatser",
     "quickBooksSettings": "Tillbaka till QuickBooks-inställningar",
     "serviceRequests": "Tillbaka till tjänsteförfrågningar",
+    "serviceRequest": "Tillbaka till tjänsteförfrågan",
+    "surveyTemplates": "Tillbaka till enkätmallar",
     "myRequests": "Tillbaka till mina förfrågningar",
     "knowledgeBase": "Tillbaka till kunskapsbasen",
     "articles": "Tillbaka till artiklar",

@@ -1753,7 +1753,7 @@
       "transcriptPermissionDenied": "Microsoft denied access to the transcript. Ask your Teams administrator to check the permissions."
     },
     "quickAdd": {
-      "clientRequired": "Select a client for this interaction",
+      "clientRequired": "Select a client.",
       "contactPlaceholder": "Select contact",
       "selectClientFirst": "Select client first",
       "teams": {
@@ -1783,7 +1783,7 @@
         "checkingCapability": "Checking Teams meeting availability...",
         "createFailed": "Failed to create Teams meeting",
         "createToggle": "Create Teams meeting",
-        "endRequired": "End time is required to create a Teams meeting",
+        "endRequired": "Enter an end time. A Teams meeting needs one.",
         "invitesDisabled": "Email invites are turned off in Teams integration settings — attendees will not be notified by Microsoft.",
         "invitesSummary": "Microsoft will email calendar invites to: {{recipients}}.",
         "invitesSummaryYou": "you (creator)",
@@ -1794,7 +1794,7 @@
           "not_configured": "The Teams integration has not been configured."
         },
         "scheduleSummary": "A schedule entry will be added to your AlgaPSA calendar.",
-        "startRequired": "Start time is required to create a Teams meeting",
+        "startRequired": "Enter a start time. A Teams meeting needs one.",
         "unavailable": "Teams meeting creation is not available for this tenant."
       },
       "loadFailed": "Interaction options could not be loaded. Please try again.",
@@ -1811,24 +1811,16 @@
         "placeholder": "Select user"
       },
       "endBeforeStart": "End time must be on or after the start time.",
-      "endBeforeStartShort": "End time must be on or after the start time",
       "rangeTooLong": "Interactions can't be longer than 24 hours.",
       "reflectionLabel": "Quick add interaction",
-      "validationIntro": "Please fix the following errors:",
-      "typeRequired": "Please select an interaction type",
-      "titleRequired": "Title is required",
+      "typeRequired": "Select an interaction type.",
+      "titleRequired": "Enter a title.",
       "loadingEditor": "Loading editor...",
       "dialog": {
-        "createTitle": "Add new interaction",
+        "createTitle": "New interaction",
         "editTitle": "Edit interaction"
       },
       "actions": {
-        "cancel": "Cancel",
-        "cancelHelper": "Cancel creating/editing this interaction",
-        "save": "Save interaction",
-        "saveHelper": "Create this new interaction",
-        "update": "Update interaction",
-        "updateHelper": "Save changes to this interaction",
         "close": "Close dialog",
         "closeHelper": "Close the interaction dialog"
       },
@@ -1840,9 +1832,9 @@
         },
         "title": {
           "label": "Interaction title",
-          "helper": "Enter a descriptive title for this interaction",
-          "placeholder": "Title"
+          "helper": "Enter a descriptive title for this interaction"
         },
+        "titleShort": "Title",
         "notes": {
           "label": "Interaction notes",
           "helper": "Add detailed notes about this interaction"
@@ -2190,6 +2182,7 @@
     "cardOnFileLabel": "Saved card on file",
     "cardOnFileHint": "Saved cards are managed by the client in the client portal.",
     "noCardOnFile": "No card on file",
+    "cardOnFileStopped": "This card can't be charged. The client must add this card again or use another one in the client portal.",
     "cardType": {
       "card": "Card",
       "bankAccount": "Bank account"

@@ -113,7 +113,7 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
           <ListToolbarSearchInput
             id={`${id}-search`}
             className="w-full text-ellipsis text-sm"
-            containerClassName={cn('list-filter-search flex-1 max-w-[460px]', behindButton ? 'min-w-[260px]' : 'min-w-[180px]')}
+            containerClassName={cn('list-filter-search flex-1 max-w-[460px]', behindButton ? 'min-w-[150px]' : 'min-w-[180px]')}
             placeholder={search.placeholder}
             aria-label={search.placeholder}
             value={search.draft}
@@ -143,7 +143,8 @@ export function ListFilterToolbar({ controller, start, afterSearch, end, density
           // No control before it is known where it stands: some load their options once they are there.
           filters.length > 0 && <div className="min-h-control shrink-0">{inRow && <ListFilterRow density={density}>{cells}</ListFilterRow>}</div>
         )}
-        <div ref={resetRef} className="shrink-0">
+        {/* The filters are measured with Reset beside them. Behind the button it takes room only while it shows. */}
+        <div ref={resetRef} className={cn('shrink-0', behindButton && !controller.isFiltered && 'absolute start-0 top-0')}>
           <ListToolbarResetButton
             id={`${id}-reset`}
             active={controller.isFiltered}

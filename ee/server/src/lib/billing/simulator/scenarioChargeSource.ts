@@ -632,8 +632,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     timing: ResolvedBillingTiming,
     exclusion: PooledTimeExclusion | null,
   ): Promise<SuppliedCharge<"hourly"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const pooled = new Set(exclusion?.serviceIds ?? []);
     const hourlyServices = line.services.filter(
@@ -656,21 +655,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       if (!(assumedHours > 0)) continue;
 
       if (!hasResolvableHourlyRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} hourly rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "hourly");
         continue;
       }
 
@@ -739,8 +724,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
 
   // LEVERAGE: pattern usage-pooled-exclusion — neither source excludes pool-absorbed usage from the plain usage charge the way hourly excludes pooled time (PooledTimeExclusion is hourly-only); a Usage-line pool and its plain usage charge can both bill.
   async usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const usageServices = line.services.filter(
       (service) =>
@@ -758,21 +742,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       );
       if (!(assumedQuantity > 0)) continue;
       if (!hasResolvableUsageRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} usage rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} usage rate, so its activity is omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "usage");
         continue;
       }
       usageRecords.push(
@@ -813,6 +783,29 @@ export class ScenarioChargeSource implements ContractChargeSource {
       taxContext: this.input.taxPorts,
       metadata: { lineCycle, quantityLabel: "units" },
     };
+  }
+
+  /** An unrated hourly or usage service is said so once per line, however many periods it spans. */
+  private reportMissingRate(service: ScenarioLineService, kind: "hourly" | "usage"): void {
+    const { line, diagnostics, currencyCode } = this.input;
+    const messageKey =
+      kind === "hourly"
+        ? "contractSimulator.diagnostics.missingHourlyRate"
+        : "contractSimulator.diagnostics.missingUsageRate";
+    if (diagnostics.some(
+      (d) => d.line_key === line.key && d.service_id === service.service_id && d.message_key === messageKey,
+    )) return;
+
+    const omitted = kind === "hourly" ? "hours are" : "activity is";
+    diagnostics.push({
+      severity: "warning",
+      line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
+      message: `${service.service_name} has no ${currencyCode} ${kind} rate, so its ${omitted} omitted. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: service.service_name, currencyCode },
+    });
   }
 
   /**

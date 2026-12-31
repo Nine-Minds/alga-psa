@@ -1,5 +1,6 @@
 import path from "node:path";
 import { createRatchetRule } from "./ui-chrome-ratchet.js";
+import { isInOverlay } from "./ui-chrome-text.js";
 
 // The screens under a Settings page, and the user's own profile and account screens.
 const SETTINGS_FILE = new RegExp(
@@ -20,15 +21,6 @@ const NOT_A_SETTINGS_FILE = /\/app\/msp\/test\//;
 
 // A file that uses one of these is a settings screen, wherever it lives.
 const LAYOUT = "/^Settings(Sections?|PageFrame|Field|SwitchField|Part|Row|Facts?)$/";
-
-// Sub-headings in these belong to the dialogs and forms rules, where SettingsPart is the wrong
-// advice. The end of the name is matched, so that a <DrawerProvider> around a screen is not one.
-const OVERLAY = /(Dialog|Drawer|Alert)(Content|Description)?$/;
-
-export const isInOverlay = (context, node) =>
-  context.sourceCode
-    .getAncestors(node)
-    .some((ancestor) => ancestor.type === "JSXElement" && OVERLAY.test(ancestor.openingElement.name.name));
 
 function hasDescription({ openingElement }) {
   return openingElement.attributes.some((attribute) => {
@@ -67,9 +59,9 @@ export default createRatchetRule({
     return {
       [`ImportSpecifier[imported.name=${LAYOUT}]`]: enterScope,
       [`JSXOpeningElement[name.name=${LAYOUT}]`]: enterScope,
-      "JSXElement[openingElement.name.name=/^(CardHeader|CardTitle|CardDescription|h2|h3)$/]": count,
-      "JSXElement[openingElement.name.name=/^h[4-6]$/]"(node) {
-        if (!isInOverlay(context, node)) count(node);
+      // Headings inside a dialog, drawer or alert belong to ui-dialog-heading.
+      "JSXElement[openingElement.name.name=/^(CardHeader|CardTitle|CardDescription|h[2-6])$/]"(node) {
+        if (!isInOverlay(node)) count(node);
       },
       "JSXElement[openingElement.name.name='SettingsSection']"(node) {
         if (!hasDescription(node)) count(node);

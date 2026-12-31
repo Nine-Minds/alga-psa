@@ -237,7 +237,7 @@
     "id": "F027",
     "area": "Drafts",
     "description": "A prepared draft can be inserted into the native main-stream composer without silently replacing typed text",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 6"
     ]
@@ -516,7 +516,7 @@
     "id": "F058",
     "area": "Email receive",
     "description": "Pro: a reply lands in the conversation it answers when token and reference evidence agree",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -525,7 +525,7 @@
     "id": "F059",
     "area": "Email receive",
     "description": "Pro: an authenticated new colleague replying on the thread is accepted",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -534,7 +534,7 @@
     "id": "F060",
     "area": "Email receive",
     "description": "Pro: redelivery of one reply produces one message and one set of effects",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -561,7 +561,7 @@
     "id": "F063",
     "area": "Email receive",
     "description": "Conflicting, unknown, expired or unauthenticated conversation replies are quarantined with no comment or ticket",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 8"
     ]
@@ -687,7 +687,7 @@
     "id": "F077",
     "area": "AI",
     "description": "Pro: regenerating or a late result never overwrites newer edits without confirmation",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]
@@ -696,7 +696,7 @@
     "id": "F078",
     "area": "AI",
     "description": "AI controls are absent when AI is unavailable, and every other conversation feature still works",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "section 9"
     ]

@@ -149,11 +149,12 @@
     },
     "table": {
       "name": "Nom",
-      "tag": "Étiqueter",
-      "type": "Taper",
+      "tag": "Étiquette",
+      "type": "Type",
       "details": "Détails",
       "status": "Statut",
       "agent": "Agent",
+      "agentStatus": "Statut de l’agent",
       "client": "Client",
       "location": "Emplacement",
       "actions": "Actes",
@@ -204,7 +205,6 @@
       "status": "Statut",
       "type": "Taper",
       "agent": "Agent",
-      "columns": "Colonnes",
       "client": {
         "loading": "Chargement des clients…",
         "placeholder": "Client"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Toute acceptation"
       }
-    },
-    "columns": {
-      "select": "sélectionner",
-      "name": "nom",
-      "asset_tag": "étiquette d'actif",
-      "asset_type": "type d'actif",
-      "details": "détails",
-      "status": "statut",
-      "agent_status": "statut d'agent",
-      "client_name": "nom du client",
-      "location": "emplacement",
-      "actions": "actes",
-      "import_source": "source d’importation",
-      "held_by": "Détenu par",
-      "due": "Échéance"
     },
     "print": {
       "title": "Actifs",

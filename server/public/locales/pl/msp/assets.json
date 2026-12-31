@@ -154,6 +154,7 @@
       "details": "Szczegóły",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Status agenta",
       "client": "Klient",
       "location": "Lokalizacja",
       "actions": "Działania",
@@ -204,7 +205,6 @@
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
-      "columns": "Kolumny",
       "client": {
         "loading": "Ładowanie klientów…",
         "placeholder": "Klient"
@@ -241,21 +241,6 @@
       "acceptance": {
         "any": "Dowolna akceptacja"
       }
-    },
-    "columns": {
-      "select": "wybierz",
-      "name": "nazwa",
-      "asset_tag": "znacznik zasobu",
-      "asset_type": "typ zasobu",
-      "details": "szczegóły",
-      "status": "status",
-      "agent_status": "status agenta",
-      "client_name": "nazwa klienta",
-      "location": "lokalizacja",
-      "actions": "działania",
-      "import_source": "źródło importu",
-      "held_by": "Posiadacz",
-      "due": "Termin"
     },
     "print": {
       "title": "Zasoby",

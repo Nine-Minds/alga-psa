@@ -87,11 +87,13 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 
 // Named views have their own tests; here they only need to stay out of the way
 // (the real hook reaches the server actions and the auth stack).
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: () => ({ isLoading: false, views: [] }),
   useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -178,6 +180,7 @@ vi.mock('@alga-psa/ui/components/Checkbox', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: any) => (isOpen ? <div>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
 }));

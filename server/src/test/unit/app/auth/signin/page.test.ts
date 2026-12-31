@@ -17,6 +17,18 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   }),
 }));
 
+// The visited host, and the custom domains registered to a tenant.
+vi.mock('next/headers.js', () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers({ host: 'algapsa.com' }),
+}));
+vi.mock('@alga-psa/auth/lib/portalDomainTenant', () => ({
+  resolveActivePortalDomain: async (host: string, accept: (record: { tenant: string }) => boolean) => {
+    const record = { tenant: 'tenant-1' };
+    return host === 'support.acme.test' && accept(record) ? record : null;
+  },
+}));
+
 const { default: SignInPage } = await import('server/src/app/auth/signin/page');
 
 async function render(params: Record<string, string>) {
@@ -90,6 +102,18 @@ describe('SignIn dispatcher', () => {
     await render({});
 
     expect(redirectMock).toHaveBeenCalledWith('/msp/dashboard');
+  });
+
+  it.each([
+    ['https://support.acme.test/msp/tickets', 'https://support.acme.test/msp/tickets'],
+    ['https://unregistered.test/msp/tickets', '/msp/dashboard'],
+    ['//unregistered.test/msp', '/msp/dashboard'],
+  ])('sends a signed-in user with callback %s to %s', async (callbackUrl, expected) => {
+    getSessionMock.mockResolvedValue({ user: { id: 'user-1', user_type: 'internal', tenant: 'tenant-1' } });
+
+    await render({ callbackUrl });
+
+    expect(redirectMock).toHaveBeenNthCalledWith(1, expected);
   });
 
   it('leaves a signed-in client portal user on their callback url', async () => {

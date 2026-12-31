@@ -1069,10 +1069,10 @@
         "pinLabel": "Pin to the tickets screen",
         "pinHelp": "Pinned boards get a permanent tab on the tickets screen. Unpinned boards stay reachable from All tickets and the board filter.",
         "savedView": "Saved view",
-        "inheritsTenant": "Inherits tenant defaults",
+        "inheritsTenant": "Default for everyone",
         "openBoard": "Open this board",
-        "resetToTenant": "Reset to tenant default",
-        "arrangeNote": "Arrange this board's view on the board itself, then save it from the View menu.",
+        "resetToTenant": "Reset this board to the default for everyone",
+        "arrangeNote": "Arrange this board's view on the board itself, then open the view button there and choose \"Save as this board's default\".",
         "preview": "Preview",
         "summary": {
           "openOnly": "Open only",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Create secret",
+      "createTitle": "New secret",
       "editTitle": "Edit secret",
       "deleteTitle": "Delete secret",
       "fields": {
         "name": {
-          "label": "Name *",
+          "label": "Name",
           "placeholder": "MY_API_KEY",
           "help": "Use uppercase letters, numbers, and underscores only"
         },
         "value": {
-          "label": "Value *",
+          "label": "Value",
           "placeholder": "Enter secret value",
           "editPlaceholder": "Enter new value to update",
-          "editHelp": "Leave empty to keep the current value"
+          "editHelp": "Leave empty to keep the current value",
+          "show": "Show value",
+          "hide": "Hide value"
         },
         "description": {
           "label": "Description",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancel",
-        "create": "Create secret",
-        "update": "Update secret",
         "delete": "Delete secret",
         "deleting": "Deleting..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Failed to load secrets",
         "deleteFailed": "Failed to delete secret",
         "saveFailed": "Failed to save secret",
-        "nameRequired": "Secret name is required",
-        "valueRequired": "Secret value is required",
-        "noChanges": "No changes to save",
-        "fixValidation": "Please fix the validation errors"
+        "nameRequired": "Enter a name for the secret.",
+        "valueRequired": "Enter a value for the secret.",
+        "noChanges": "Nothing has changed. Enter a new value or description, or cancel."
       },
       "permissionDenied": "You do not have permission to view secrets."
     }
@@ -2909,6 +2908,7 @@
         "saved_views": "Custom reports and saved views",
         "report_schedules": "Scheduled reports",
         "report_runs": "Log of past report runs",
+        "tax_provider_records": "Records of the external tax calculation service",
         "email_setup": "Email templates and inbound email rules",
         "email_senders": "Email sender addresses and their routing",
         "notification_settings": "Notification settings",
@@ -2929,7 +2929,8 @@
         "extensions": "An extension is installed in each workspace separately, and its data belongs to that installation.",
         "monitoring_alerts": "Alerts and their rules belong to a monitoring connection, which is made again in each workspace. Maintenance windows only silence these alerts.",
         "email_senders": "An address is verified for one workspace, and the routing depends on the verified addresses.",
-        "report_runs": "It only records past runs."
+        "report_runs": "It only records past runs.",
+        "tax_provider_records": "They describe documents in the source account with the service, and repeating them elsewhere could commit or void those documents."
       },
       "uncarriedDetails": {
         "notes": "notes",
@@ -6026,13 +6027,19 @@
       "empty": "No connected clients.",
       "meta": "{{host}} · connected {{date}}",
       "disconnect": "Disconnect",
+      "serverUrl": {
+        "label": "MCP server address",
+        "help": "Add this address in your AI app to connect it.",
+        "copied": "Address copied",
+        "copyFailed": "The address could not be copied."
+      },
       "errors": {
         "load": "Failed to load connections.",
         "disconnect": "Failed to disconnect."
       },
       "dialog": {
         "title": "Disconnect client",
-        "message": "Disconnect \"{{name}}\"? It will lose access immediately and need to be re-authorized to reconnect.",
+        "message": "Disconnect \"{{name}}\"? This immediately revokes access and deletes its event subscriptions. You will need to authorize it again to reconnect.",
         "confirm": "Disconnect",
         "cancel": "Cancel"
       }

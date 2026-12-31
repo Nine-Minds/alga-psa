@@ -1753,7 +1753,7 @@
       "transcriptPermissionDenied": "Microsoft heeft de toegang tot de transcriptie geweigerd. Vraag uw Teams-beheerder om de machtigingen te controleren."
     },
     "quickAdd": {
-      "clientRequired": "Selecteer een klant voor deze interactie",
+      "clientRequired": "Selecteer een klant.",
       "contactPlaceholder": "Contact selecteren",
       "selectClientFirst": "Selecteer eerst een klant",
       "teams": {
@@ -1783,7 +1783,7 @@
         "checkingCapability": "Beschikbaarheid van Teams-vergaderingen controleren...",
         "createFailed": "Kan Teams-vergadering niet aanmaken",
         "createToggle": "Teams-vergadering aanmaken",
-        "endRequired": "Eindtijd is vereist om een Teams-vergadering aan te maken",
+        "endRequired": "Voer een eindtijd in. Een Teams-vergadering heeft die nodig.",
         "invitesDisabled": "E-mailuitnodigingen zijn uitgeschakeld in de instellingen van de Teams-integratie: deelnemers worden niet door Microsoft op de hoogte gebracht.",
         "invitesSummary": "Microsoft e-mailt agenda-uitnodigingen naar: {{recipients}}.",
         "invitesSummaryYou": "u (maker)",
@@ -1794,7 +1794,7 @@
           "not_configured": "De Teams-integratie is niet geconfigureerd."
         },
         "scheduleSummary": "Er wordt een planningsinvoer toegevoegd aan uw AlgaPSA-agenda.",
-        "startRequired": "Starttijd is vereist om een Teams-vergadering aan te maken",
+        "startRequired": "Voer een starttijd in. Een Teams-vergadering heeft die nodig.",
         "unavailable": "Het aanmaken van Teams-vergaderingen is niet beschikbaar voor deze tenant."
       },
       "loadFailed": "Interactieopties konden niet worden geladen. Probeer het opnieuw.",
@@ -1811,24 +1811,16 @@
         "placeholder": "Gebruiker selecteren"
       },
       "endBeforeStart": "De eindtijd moet op of na de starttijd liggen.",
-      "endBeforeStartShort": "De eindtijd moet op of na de starttijd liggen",
       "rangeTooLong": "Interacties mogen niet langer dan 24 uur duren.",
       "reflectionLabel": "Snel interactie toevoegen",
-      "validationIntro": "Corrigeer de volgende fouten:",
-      "typeRequired": "Selecteer een interactietype",
-      "titleRequired": "Titel is verplicht",
+      "typeRequired": "Selecteer een interactietype.",
+      "titleRequired": "Voer een titel in.",
       "loadingEditor": "Editor laden...",
       "dialog": {
-        "createTitle": "Nieuwe interactie toevoegen",
+        "createTitle": "Nieuwe interactie",
         "editTitle": "Interactie bewerken"
       },
       "actions": {
-        "cancel": "Annuleren",
-        "cancelHelper": "Het aanmaken of bewerken van deze interactie annuleren",
-        "save": "Interactie opslaan",
-        "saveHelper": "Deze nieuwe interactie aanmaken",
-        "update": "Interactie bijwerken",
-        "updateHelper": "Wijzigingen in deze interactie opslaan",
         "close": "Dialoogvenster sluiten",
         "closeHelper": "Het interactiedialoogvenster sluiten"
       },
@@ -1840,9 +1832,9 @@
         },
         "title": {
           "label": "Interactietitel",
-          "helper": "Voer een beschrijvende titel in voor deze interactie",
-          "placeholder": "Titel"
+          "helper": "Voer een beschrijvende titel in voor deze interactie"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interactienotities",
           "helper": "Voeg gedetailleerde notities toe over deze interactie"
@@ -2190,6 +2182,7 @@
     "cardOnFileLabel": "Opgeslagen kaart",
     "cardOnFileHint": "De klant beheert opgeslagen kaarten in het klantenportaal.",
     "noCardOnFile": "Geen kaart opgeslagen",
+    "cardOnFileStopped": "Deze kaart kan niet worden belast. De klant moet deze kaart opnieuw toevoegen of een andere gebruiken in het klantenportaal.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"

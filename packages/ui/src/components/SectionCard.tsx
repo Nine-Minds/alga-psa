@@ -15,7 +15,7 @@ interface SectionCardProps {
 }
 
 /** One page section on the app's card surface: its heading (plus optional action) over its body. */
-export function SectionCard({ id, title, actions, bodyClassName = 'space-y-4', children }: SectionCardProps) {
+export function SectionCard({ id, title, actions, bodyClassName = 'space-y-field', children }: SectionCardProps) {
   return (
     <Card id={id}>
       <CardHeader className="pb-3">

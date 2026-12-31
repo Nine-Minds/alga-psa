@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Synthétiser",
+    "description": "Créez un brouillon privé à partir de toute la conversation {{source}}. Choisissez où le relire et le modifier.",
+    "ticketDestination": "{{ticket}} · Visible par le client après l’envoi",
+    "generate": "Générer un brouillon",
+    "replaceAndGenerate": "Remplacer le brouillon et générer",
+    "reading": "Vérification du brouillon de destination…",
+    "generating": "Synthèse de toute la conversation…",
+    "savedDraft": "Brouillon enregistré actuel",
+    "replaceMessage": "La génération remplacera ce brouillon enregistré.",
+    "replaceFiles": "Le remplacement du brouillon retire les fichiers sélectionnés.",
+    "replaceReply": "Le remplacement du brouillon supprime le lien vers le message auquel il répond.",
+    "refused": "La conversation entière n’a pas pu être utilisée pour cette destination. Vérifiez le public de la destination ou consultez la source.",
+    "unavailable": "La synthèse est actuellement indisponible. Vérifiez vos droits d’accès et les paramètres d’IA de l’espace de travail.",
+    "failed": "Le brouillon n’a pas pu être généré ou ouvert. Vérifiez le brouillon de destination avant de réessayer.",
+    "discarded": "La conversation ou les droits d’accès ont changé pendant la génération. Consultez la conversation et réessayez.",
+    "conflict": "Le brouillon de destination a changé. Vérifiez sa version actuelle avant de refaire la synthèse.",
+    "editorBusy": "L’éditeur de destination contient des modifications en attente. Fermez cette boîte de dialogue, enregistrez ou résolvez les modifications, puis réessayez.",
+    "draftSaved": "Le résultat a été enregistré, mais le brouillon ou l’éditeur de destination a changé. Fermez cette boîte de dialogue pour poursuivre la modification."
+  },
+  "sharing": {
+    "action": "Partager",
+    "title": "Partager le message",
+    "destination": "Destination",
+    "chooseDestination": "Choisir une destination",
+    "loadingFiles": "Vérification des fichiers disponibles…",
+    "files": "Fichiers à inclure",
+    "filesFailed": "Impossible de vérifier les fichiers de ce message. Fermez la boîte de dialogue et réessayez.",
+    "prepare": "Préparer le brouillon",
+    "prepareFailed": "Impossible de préparer le brouillon. Vérifiez la destination et réessayez.",
+    "draftChanged": "Le message ou le brouillon a changé. Vérifiez votre choix avant de poursuivre.",
+    "replaceSaved": "Remplacer le brouillon enregistré",
+    "replaceSavedMessage": "Vous avez déjà un brouillon enregistré à cette destination. Voulez-vous le remplacer par le message partagé ?",
+    "insert": "Insérer le brouillon préparé",
+    "replaceEditorTitle": "Remplacer le texte non enregistré dans l’éditeur ?",
+    "replaceEditorMessage": "Le brouillon préparé remplacera le texte de cet éditeur.",
+    "replaceEditor": "Remplacer le texte de l’éditeur",
+    "insertedFiles_one": "{{count}} fichier sélectionné sera disponible dans le fil du ticket après publication.",
+    "insertedFiles_other": "{{count}} fichiers sélectionnés seront disponibles dans le fil du ticket après publication.",
+    "scheduledFiles": "Seule la publication du texte sera programmée. Le brouillon préparé et ses fichiers sélectionnés resteront privés.",
+    "originTicket": "Partagé depuis le fil du ticket",
+    "originNamed": "Partagé depuis une conversation",
+    "consumeFailed": "Le texte a été publié. Il a été impossible de confirmer que le brouillon préparé a été vidé.",
+    "consumeFailedFiles": "Le texte a été publié. La publication des fichiers sélectionnés n’a pas pu être confirmée.",
+    "consumeConflict": "Le texte a été publié. Le brouillon enregistré a changé et a été conservé.",
+    "consumeConflictFiles": "Le texte a été publié. Les fichiers sélectionnés n’ont pas été publiés et le brouillon modifié a été conservé.",
+    "retryConsumption": "Réessayer de vider le brouillon",
+    "retryFilePublication": "Réessayer de publier les fichiers"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priorité",
     "unmatchedPriorities_other": "{{count}} priorités",
@@ -743,13 +792,6 @@
       "selectAllMatching_few": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres",
       "selectAllMatching_many": "Sélectionnez tous les {{count}} tickets correspondant à vos filtres"
     },
-    "spacing": {
-      "compact": "Compacte",
-      "spacious": "Spacieux",
-      "decrease": "Réduire l’espacement des listes de tickets",
-      "increase": "Augmenter l'espacement des listes de tickets",
-      "reset": "Réinitialiser l'espacement de la liste de tickets"
-    },
     "print": {
       "action": "Imprimer",
       "selectedAction_one": "Imprimer la sélection ({{count}})",
@@ -811,16 +853,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Affichage",
-      "columns": "Colonnes",
-      "density": "Densité",
-      "saveBoardDefault": "Enregistrer comme vue par défaut de ce tableau",
-      "saveTenantDefault": "Enregistrer comme vue par défaut pour tout le monde",
-      "resetToTenant": "Réinitialiser à la valeur par défaut du locataire",
-      "unsavedChanges": "Cette vue diffère de la valeur par défaut enregistrée",
       "saved": "Vue par défaut enregistrée",
       "saveFailed": "Échec de l'enregistrement de la vue par défaut",
-      "reset": "Réinitialiser à la valeur par défaut du locataire",
+      "reset": "Ce tableau utilise désormais la vue par défaut pour tout le monde",
       "resetFailed": "Échec de la réinitialisation de la vue"
     },
     "allMatchingSelected_few": "Tous les {{count}} tickets correspondant à vos filtres sont sélectionnés.",
@@ -1120,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ajout rapide d'un ticket",
+    "dialogTitle": "Nouveau ticket",
     "dialogLabel": "Boîte de dialogue d'ajout rapide d'un ticket",
     "formLabel": "Formulaire d'ajout rapide d'un ticket",
-    "requiredFieldsTitle": "Veuillez remplir les champs obligatoires :",
     "descriptionLabel": "Description",
-    "clientPlaceholder": "Sélectionner le client *",
+    "clientPlaceholder": "Sélectionner l’entreprise",
     "noContactsForSelectedClient": "Aucun contact pour le client sélectionné",
     "noLocationsForSelectedClient": "Aucun emplacement pour le client sélectionné",
     "locationNone": "Aucun",
     "selectLocation": "Sélectionnez l'emplacement",
-    "selectBoard": "Sélectionner le tableau *",
     "assignedTo": "Attribué à",
     "assignToPlaceholder": "Attribuer à",
     "additionalAgents": "Agents supplémentaires",
     "additionalAgentsPlaceholder": "Agents supplémentaires...",
     "selectCategory": "Sélectionnez la catégorie",
     "selectItilCategory": "Sélectionner la catégorie ITIL",
-    "selectStatus": "Sélectionner le statut *",
-    "selectPriority": "Sélectionner la priorité *",
+    "selectPriority": "Sélectionner la priorité",
     "dueDate": "Date d'échéance",
     "selectDate": "Sélectionnez la date",
     "timePlaceholder": "Heure",
@@ -1147,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket créé mais l'affectation de l'équipe a échoué",
     "tagCreationFailed_one": "{{count}} tag n'a pas pu être créé",
     "tagCreationFailed_other": "{{count}} tags n'ont pas pu être créés",
-    "requiredFieldsHeading": "Veuillez remplir les champs obligatoires :",
-    "titlePlaceholder": "Titre du ticket *",
+    "titlePlaceholder": "Titre du ticket",
     "descriptionPlaceholder": "Description",
     "noContactsForClient": "Aucun contact pour le client sélectionné",
     "selectContact": "Sélectionnez un contact",
@@ -1156,15 +1187,13 @@
     "defaultSuffix": "(Défaut)",
     "noLocationsForClient": "Aucun emplacement pour le client sélectionné",
     "unnamedLocation": "Emplacement sans nom",
-    "boardPlaceholder": "Sélectionnez le tableau *",
+    "boardPlaceholder": "Sélectionnez le tableau",
     "assignTo": "Attribuer à",
     "addTeamMembers": "Ajouter des membres de l'équipe",
-    "statusPlaceholder": "Sélectionnez statut *",
+    "statusPlaceholder": "Sélectionnez statut",
     "priorityCalculated": "Priorité (calculée)",
     "showPriorityMatrix": "Afficher la matrice des priorités ITIL",
-    "submit": "Ajouter un ticket",
-    "submitting": "Ajout...",
-    "createAndView": "Créer + voir le ticket",
+    "saveAndOpen": "Enregistrer et ouvrir",
     "openingTicket": "Ouverture du ticket…",
     "continueEditing": "Continuer la modification",
     "clipboardDraftMessage": "Cette description de création rapide contient des images collées qui n'ont pas encore été jointes à un ticket enregistré. Continuer la modification ou supprimer les images préparées et fermer ?",
@@ -1440,7 +1469,7 @@
       "copySuccess": "{{created}} catégories copiées ; {{skipped}} déjà présentes ignorées.",
       "copyFailed": "Échec de la copie des catégories",
       "editCategory": "Modifier la catégorie",
-      "categoryName": "Nom de la catégorie *",
+      "categoryName": "Nom de la catégorie",
       "enterCategoryName": "Saisissez le nom de la catégorie",
       "selectBoard": "Sélectionnez un tableau",
       "displayOrder": "Ordre d'affichage",
@@ -1493,11 +1522,10 @@
       "noBoard": "Aucun tableau",
       "loadingBoards": "Chargement des tableaux…",
       "boardRequiredHelp": "Requis pour les catégories de niveau supérieur",
-      "parentCategoryOptional": "Catégorie parente (facultatif)",
+      "parentCategory": "Catégorie parente",
       "selectParentCategory": "Sélectionnez une catégorie parente",
       "parentHelpWithBoard": "Sélectionnez une catégorie parente pour créer une sous-catégorie, ou laissez vide pour le niveau supérieur",
       "parentHelpWithoutBoard": "Sélectionnez d'abord un tableau ou choisissez une catégorie parente pour hériter de son tableau",
-      "creating": "Création...",
       "copySourceLabel": "Sélectionner le tableau source",
       "copyTargetLabel": "Sélectionner le tableau cible",
       "copyEmpty": "Aucune catégorie sur ce tableau.",
@@ -1767,16 +1795,17 @@
     "selectBoardForImport": "Veuillez sélectionner un tableau pour les catégories importées",
     "importParentCategoriesRequired": "Impossible d'importer des sous-catégories sans leurs catégories parentes. Veuillez également sélectionner : {{parents}}",
     "quickAdd": {
-      "clientRequired": "Veuillez sélectionner un client",
-      "boardRequired": "Veuillez sélectionner un tableau",
-      "statusRequired": "Veuillez sélectionner un statut",
-      "priorityRequired": "Veuillez sélectionner une priorité",
-      "impactRequired": "Veuillez sélectionner un impact",
-      "urgencyRequired": "Veuillez sélectionner une urgence"
+      "clientRequired": "Sélectionnez une entreprise.",
+      "boardRequired": "Sélectionnez un tableau.",
+      "statusRequired": "Sélectionnez un statut.",
+      "priorityRequired": "Sélectionnez une priorité.",
+      "impactRequired": "Sélectionnez un impact.",
+      "urgencyRequired": "Sélectionnez une urgence.",
+      "titleRequired": "Saisissez un titre."
     },
     "category": {
-      "nameRequired": "Le nom de la catégorie est obligatoire",
-      "boardRequiredForTopLevel": "Un tableau est requis pour les catégories de niveau supérieur"
+      "nameRequired": "Saisissez un nom de catégorie.",
+      "boardRequiredForTopLevel": "Sélectionnez un tableau ou une catégorie parente."
     },
     "materials": {
       "productRequired": "Veuillez sélectionner un produit",
@@ -3311,20 +3340,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket mis à jour",
-    "updatedMany": "{{count}} tickets mis à jour",
-    "newOne": "1 nouveau ticket",
-    "newMany": "{{count}} nouveaux tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nouveau ticket et 1 ticket mis à jour",
-        "manyUpdated": "1 nouveau ticket et {{updatedCount}} tickets mis à jour"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nouveaux tickets et 1 ticket mis à jour",
-        "manyUpdated": "{{newCount}} nouveaux tickets et {{updatedCount}} tickets mis à jour"
-      }
-    },
+    "newCount_one": "{{count}} nouveau ticket",
+    "newCount_few": "{{count}} nouveaux tickets",
+    "newCount_many": "{{count}} nouveaux tickets",
+    "newCount_other": "{{count}} nouveaux tickets",
+    "updatedCount_one": "{{count}} ticket mis à jour",
+    "updatedCount_few": "{{count}} tickets mis à jour",
+    "updatedCount_many": "{{count}} tickets mis à jour",
+    "updatedCount_other": "{{count}} tickets mis à jour",
+    "refresh": "Actualiser la liste",
+    "focusNew_one": "Affichage de {{count}} nouveau ticket",
+    "focusNew_few": "Affichage de {{count}} nouveaux tickets",
+    "focusNew_many": "Affichage de {{count}} nouveaux tickets",
+    "focusNew_other": "Affichage de {{count}} nouveaux tickets",
+    "focusUpdated_one": "Affichage de {{count}} ticket mis à jour",
+    "focusUpdated_few": "Affichage de {{count}} tickets mis à jour",
+    "focusUpdated_many": "Affichage de {{count}} tickets mis à jour",
+    "focusUpdated_other": "Affichage de {{count}} tickets mis à jour",
+    "focusNewCapped_one": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_few": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_many": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_other": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_one": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_few": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_many": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_other": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "showAll": "Afficher tous les tickets",
     "updatedBadge": "Mis à jour",
     "boardActivity": "Nouvelle activité sur ce tableau"
   },
@@ -3566,7 +3607,8 @@
       "entries": {
         "all": "Toutes les entrées",
         "activity": "Activité uniquement",
-        "comments": "Commentaires uniquement"
+        "comments": "Commentaires uniquement",
+        "sla": "SLA uniquement"
       },
       "entryType": "Type",
       "eventType": "Événement",
@@ -3754,6 +3796,25 @@
     "readFailed": "Cette conversation est indisponible.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Interroger l’IA",
+      "audience": "La question et la réponse seront visibles pour {{audience}}.",
+      "sources": "Conversations sources",
+      "sourceCreated": "Créée le {{date}}",
+      "sourceOccurrence": "Source n° {{number}}",
+      "noSources": "Aucune conversation ne peut servir de source.",
+      "question": "Question",
+      "tooLong": "Raccourcissez la question.",
+      "pending": "Génération de la réponse…",
+      "running": "La réponse est toujours en cours de génération.",
+      "unconfirmed": "La demande n’a pas pu être confirmée. Vérifiez l’état de la réponse.",
+      "refused": "Les conversations sélectionnées ne permettent pas de répondre à cette question.",
+      "conflict": "Cette demande est en conflit avec une demande précédente. Réessayez.",
+      "failed": "L’IA n’a pas pu générer de réponse. Réessayez.",
+      "discarded": "La réponse n’a pas pu être publiée. Réessayez avec les conversations actuelles.",
+      "succeeded": "La question et la réponse ont été publiées.",
+      "check": "Vérifier l’état de la réponse"
+    },
     "composer": {
       "loading": "Chargement de votre brouillon…",
       "loadFailed": "Impossible de charger votre brouillon. Le texte enregistré est inchangé.",
@@ -3797,6 +3858,7 @@
       "general": "L'opération a échoué. Votre texte a été conservé ; réessayez."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Utilisateur inconnu",
       "reply": "Répondre",
       "replyingTo": "Réponse à {{name}}",
@@ -3809,6 +3871,42 @@
       "reactFailed": "Impossible de mettre à jour la réaction.",
       "deleteTitle": "Supprimer ce message ?",
       "deleteMessage": "Le message et ses fichiers seront supprimés."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de réponse",
+      "resolution": "SLA de résolution",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Résultat",
+      "at": "Terminé",
+      "dueAt": "Échéance"
+    },
+    "value": {
+      "none": "Non défini",
+      "met": "Respecté",
+      "breached": "Non respecté"
+    },
+    "actor": {
+      "engine": "Surveillance des SLA",
+      "unknownUser": "Un utilisateur"
+    },
+    "correction": {
+      "title": "{{actor}} a corrigé le {{phase}}",
+      "change": "{{field}} : {{from}} → {{to}}",
+      "reason": "Motif : {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} : alerte de dépassement envoyée",
+      "warning": "{{phase}} : avertissement envoyé à {{percent}} %",
+      "generic": "{{phase}} : alerte envoyée"
+    },
+    "outcome": {
+      "met": "{{phase}} : enregistré comme respecté",
+      "breached": "{{phase}} : enregistré comme non respecté",
+      "recorded": "{{phase}} : résultat enregistré"
     }
   }
 }

@@ -1069,10 +1069,10 @@
         "pinLabel": "Anclar a la pantalla de tickets",
         "pinHelp": "Los tableros anclados tienen una pestaña fija en la pantalla de tickets. Los tableros sin anclar siguen siendo accesibles desde \"Todos los tickets\" y el filtro de tableros.",
         "savedView": "Vista guardada",
-        "inheritsTenant": "Hereda los valores predeterminados del inquilino",
+        "inheritsTenant": "Vista predeterminada para todos",
         "openBoard": "Abrir este tablero",
-        "resetToTenant": "Restablecer al valor predeterminado del inquilino",
-        "arrangeNote": "Organice la vista de este tablero en el propio tablero y luego guárdela desde el menú \"Vista\".",
+        "resetToTenant": "Restablecer este tablero a la vista predeterminada para todos",
+        "arrangeNote": "Organice la vista de este tablero en el propio tablero, abra allí el botón de la vista y elija \"Guardar como vista predeterminada de este tablero\".",
         "preview": "Vista previa",
         "summary": {
           "openOnly": "Solo abiertos",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Crear secreto",
+      "createTitle": "Nuevo secreto",
       "editTitle": "Editar secreto",
       "deleteTitle": "Eliminar secreto",
       "fields": {
         "name": {
-          "label": "Nombre *",
+          "label": "Nombre",
           "placeholder": "MY_API_KEY",
           "help": "Use solo letras mayúsculas, números y guiones bajos"
         },
         "value": {
-          "label": "Valor *",
+          "label": "Valor",
           "placeholder": "Ingrese el valor del secreto",
           "editPlaceholder": "Ingrese un nuevo valor para actualizar",
-          "editHelp": "Déjelo vacío para mantener el valor actual"
+          "editHelp": "Déjelo vacío para mantener el valor actual",
+          "show": "Mostrar valor",
+          "hide": "Ocultar valor"
         },
         "description": {
           "label": "Descripción",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "create": "Crear secreto",
-        "update": "Actualizar secreto",
         "delete": "Eliminar secreto",
         "deleting": "Eliminando..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Error al cargar los secretos",
         "deleteFailed": "Error al eliminar el secreto",
         "saveFailed": "Error al guardar el secreto",
-        "nameRequired": "El nombre del secreto es obligatorio",
-        "valueRequired": "El valor del secreto es obligatorio",
-        "noChanges": "No hay cambios para guardar",
-        "fixValidation": "Corrija los errores de validación"
+        "nameRequired": "Ingrese un nombre para el secreto.",
+        "valueRequired": "Ingrese un valor para el secreto.",
+        "noChanges": "No ha cambiado nada. Ingrese un valor o una descripción nuevos, o cancele."
       },
       "permissionDenied": "No tiene permiso para ver secretos."
     }
@@ -2909,6 +2908,7 @@
         "saved_views": "Informes personalizados y vistas guardadas",
         "report_schedules": "Informes programados",
         "report_runs": "Registro de ejecuciones pasadas de informes",
+        "tax_provider_records": "Registros del servicio externo de cálculo de impuestos",
         "email_setup": "Plantillas de correo electrónico y reglas de correo entrante",
         "email_senders": "Direcciones de remitente de correo y su enrutamiento",
         "notification_settings": "Configuración de notificaciones",
@@ -2929,7 +2929,8 @@
         "extensions": "Una extensión se instala por separado en cada espacio de trabajo, y sus datos pertenecen a esa instalación.",
         "monitoring_alerts": "Las alertas y sus reglas pertenecen a una conexión de monitoreo, que se crea de nuevo en cada espacio de trabajo. Las ventanas de mantenimiento solo silencian esas alertas.",
         "email_senders": "Una dirección se verifica para un solo espacio de trabajo, y el enrutamiento depende de las direcciones verificadas.",
-        "report_runs": "Solo registra ejecuciones pasadas."
+        "report_runs": "Solo registra ejecuciones pasadas.",
+        "tax_provider_records": "Describen documentos de la cuenta de origen en el servicio, y repetirlos en otro lugar podría confirmar o anular esos documentos."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -6026,13 +6027,19 @@
       "empty": "No hay clientes conectados.",
       "meta": "{{host}} · conectado el {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Dirección del servidor MCP",
+        "help": "Añada esta dirección en su aplicación de IA para conectarla.",
+        "copied": "Dirección copiada",
+        "copyFailed": "No se pudo copiar la dirección."
+      },
       "errors": {
         "load": "No se pudieron cargar las conexiones.",
         "disconnect": "No se pudo desconectar."
       },
       "dialog": {
         "title": "Desconectar cliente",
-        "message": "¿Desconectar \"{{name}}\"? Perderá el acceso de inmediato y deberá volver a autorizarse para reconectarse.",
+        "message": "¿Desconectar «{{name}}»? Se revocará el acceso de inmediato y se eliminarán sus suscripciones a eventos. Para volver a conectarlo, tendrá que autorizarlo de nuevo.",
         "confirm": "Desconectar",
         "cancel": "Cancelar"
       }

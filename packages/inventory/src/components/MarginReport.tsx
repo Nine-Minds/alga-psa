@@ -65,9 +65,9 @@ function MarginReportBody({
       dataIndex: 'service_name',
       kind: 'name',
       render: (v: any, rec) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span>{v || t('common.emptyValue', '—')}</span>
-          {rec.sku ? <span className="font-mono text-xs text-gray-500">{rec.sku}</span> : null}
+          {rec.sku ? <span className="font-identifier text-xs text-gray-500">{rec.sku}</span> : null}
         </div>
       ),
     },

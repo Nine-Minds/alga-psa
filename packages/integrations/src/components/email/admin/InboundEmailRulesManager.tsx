@@ -199,7 +199,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
 
   if (loading) {
     return (
-      <LoadingIndicator className="py-8" layout="stacked" text={t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })} spinnerProps={{ size: 'md' }} />
+      <LoadingIndicator className="py-empty" layout="stacked" text={t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })} spinnerProps={{ size: 'md' }} />
     );
   }
 

@@ -1069,10 +1069,10 @@
         "pinLabel": "Vastzetten op het ticketscherm",
         "pinHelp": "Vastgezette borden krijgen een vast tabblad op het ticketscherm. Niet-vastgezette borden blijven bereikbaar via \"Alle tickets\" en het bordfilter.",
         "savedView": "Opgeslagen weergave",
-        "inheritsTenant": "Neemt de tenantstandaarden over",
+        "inheritsTenant": "Standaard voor iedereen",
         "openBoard": "Dit bord openen",
-        "resetToTenant": "Terugzetten naar de tenantstandaard",
-        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in en sla deze op via het menu \"Weergave\".",
+        "resetToTenant": "Dit bord terugzetten naar de standaard voor iedereen",
+        "arrangeNote": "Stel de weergave van dit bord op het bord zelf in, open daar de weergaveknop en kies \"Opslaan als standaard van dit bord\".",
         "preview": "Voorbeeld",
         "summary": {
           "openOnly": "Alleen openstaand",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Geheim aanmaken",
+      "createTitle": "Nieuw geheim",
       "editTitle": "Geheim bewerken",
       "deleteTitle": "Geheim verwijderen",
       "fields": {
         "name": {
-          "label": "Naam *",
+          "label": "Naam",
           "placeholder": "MY_API_KEY",
           "help": "Gebruik alleen hoofdletters, cijfers en underscores"
         },
         "value": {
-          "label": "Waarde *",
+          "label": "Waarde",
           "placeholder": "Geheime waarde invoeren",
           "editPlaceholder": "Nieuwe waarde invoeren om bij te werken",
-          "editHelp": "Laat leeg om de huidige waarde te behouden"
+          "editHelp": "Laat leeg om de huidige waarde te behouden",
+          "show": "Waarde tonen",
+          "hide": "Waarde verbergen"
         },
         "description": {
           "label": "Beschrijving",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Annuleren",
-        "create": "Geheim aanmaken",
-        "update": "Geheim bijwerken",
         "delete": "Geheim verwijderen",
         "deleting": "Verwijderen..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Kan geheimen niet laden",
         "deleteFailed": "Kan geheim niet verwijderen",
         "saveFailed": "Kan geheim niet opslaan",
-        "nameRequired": "Geheime naam is vereist",
-        "valueRequired": "Geheime waarde is vereist",
-        "noChanges": "Geen wijzigingen om op te slaan",
-        "fixValidation": "Corrigeer de validatiefouten"
+        "nameRequired": "Voer een naam voor het geheim in.",
+        "valueRequired": "Voer een waarde voor het geheim in.",
+        "noChanges": "Er is niets gewijzigd. Voer een nieuwe waarde of beschrijving in, of annuleer."
       },
       "permissionDenied": "U hebt geen toestemming om geheimen te bekijken."
     }
@@ -2909,6 +2908,7 @@
         "saved_views": "Aangepaste rapporten en opgeslagen weergaven",
         "report_schedules": "Geplande rapporten",
         "report_runs": "Logboek van eerdere rapportuitvoeringen",
+        "tax_provider_records": "Gegevens van de externe dienst voor belastingberekening",
         "email_setup": "E-mailsjablonen en regels voor inkomende e-mail",
         "email_senders": "E-mailafzenderadressen en hun routering",
         "notification_settings": "Meldingsinstellingen",
@@ -2929,7 +2929,8 @@
         "extensions": "Een extensie wordt in elke werkruimte apart geïnstalleerd en de gegevens horen bij die installatie.",
         "monitoring_alerts": "Waarschuwingen en hun regels horen bij een bewakingsverbinding, die in elke werkruimte opnieuw wordt gemaakt. Onderhoudsvensters dempen alleen deze waarschuwingen.",
         "email_senders": "Een adres wordt voor één werkruimte geverifieerd en de routering hangt af van de geverifieerde adressen.",
-        "report_runs": "Het legt alleen eerdere uitvoeringen vast."
+        "report_runs": "Het legt alleen eerdere uitvoeringen vast.",
+        "tax_provider_records": "Ze beschrijven documenten in het account van de bron bij de dienst. Als ze elders worden herhaald, kunnen die documenten worden vastgelegd of ongeldig gemaakt."
       },
       "uncarriedDetails": {
         "notes": "notities",
@@ -6026,13 +6027,19 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }

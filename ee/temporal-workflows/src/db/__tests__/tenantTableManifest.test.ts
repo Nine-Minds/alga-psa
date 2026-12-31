@@ -181,16 +181,21 @@ describe('tenant table manifest golden order', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     const operations = order.indexOf('email_conversation_send_operations');
     const routes = order.indexOf('email_conversation_outbound_routes');
+    const receipts = order.indexOf('email_conversation_inbound_receipts');
+    expect(receipts).toBeGreaterThanOrEqual(0);
+    for (const parent of ['email_conversation_channels', 'email_providers', 'conversation_message_publications']) {
+      expect(receipts).toBeLessThan(order.indexOf(parent));
+    }
     expect(routes).toBeGreaterThanOrEqual(0);
     expect(routes).toBeLessThan(operations);
     expect(operations).toBeGreaterThanOrEqual(0);
     expect(order.indexOf('email_conversation_channels')).toBeGreaterThan(operations);
   });
 
-  it('has 750 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations and the tax provider tables', () => {
+  it('has 751 unique ordered names, including tenant exports, contact group memberships, invoice evidence snapshots & segments, comment time entry links, report schedules, assignment-scoped recurring-unit revisions, multi-segment recurring-unit adjustments, marketplace workflow occurrences, marketplace renewal window rules, marketplace quantity applications, marketplace reconciliation issues & history, marketplace contract bindings, marketplace pricing publication/review issues, pricing policies, pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, pending Zoom Phone media, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables, Entra contact link transitions, Entra legacy co-managed seat reviews, Entra transition pending effects, the Salesbuildr connection and its inbound records, invoice copy recipients and named ticket conversations and the tax provider tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(750);
-    expect(new Set(order).size).toBe(750);
+    expect(order).toHaveLength(751);
+    expect(new Set(order).size).toBe(751);
     expect(order).toContain('conversation_lineage');
     expect(order.indexOf('conversation_lineage')).toBeLessThan(order.indexOf('tickets'));
     expect(order).toContain('conversation_drafts');

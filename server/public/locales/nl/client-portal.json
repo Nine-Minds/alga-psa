@@ -443,6 +443,7 @@
         "update": "Machtiging bijwerken of vernieuwen",
         "usdOnly": "Automatische betaling vereist facturering in USD"
       },
+      "cardStopped": "Kan niet worden belast. Voeg deze kaart opnieuw toe of gebruik een andere.",
       "loadError": "Factureringsgegevens konden niet worden geladen",
       "addPaymentError": "Betalingsmethode kon niet worden toegevoegd",
       "removePaymentError": "Betalingsmethode kon niet worden verwijderd",

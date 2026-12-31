@@ -52,30 +52,30 @@ export function SuggestedEntriesSection({
       .format(new Date(`${workDate}T12:00:00Z`));
 
   return (
-    <Card id="time-sheet-suggestions-section" className="p-4">
-      <div className="mb-1 flex items-center gap-2">
+    <Card id="time-sheet-suggestions-section" className="p-card">
+      <div className="mb-1 flex items-center gap-toolbar">
         <Lightbulb className="h-4 w-4 text-[rgb(var(--color-primary-500))]" />
         <h2 className="text-lg font-semibold">{t('suggestions.title', { defaultValue: 'Suggestions' })}</h2>
         {suggestions.length > 0 && (
           <Badge id="time-sheet-suggestions-count" variant="info">{suggestions.length}</Badge>
         )}
       </div>
-      <p className="mb-4 text-sm text-gray-600">
+      <p className="mb-block text-sm text-gray-600">
         {t('suggestions.description', {
           defaultValue: 'Tickets you worked on in this period that have no time logged yet. Nothing is logged until you choose Log time.',
         })}
       </p>
 
       {isLoading ? (
-        <div className="py-6 text-center text-sm text-gray-500">
+        <div className="py-empty text-center text-sm text-gray-500">
           {t('suggestions.loading', { defaultValue: 'Loading suggestions...' })}
         </div>
       ) : days.length === 0 ? (
-        <div className="py-6 text-center text-sm text-gray-500">
+        <div className="py-empty text-center text-sm text-gray-500">
           {t('suggestions.empty', { defaultValue: 'No suggestions for this period' })}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-block">
           {days.map(([workDate, daySuggestions]) => (
             <div key={workDate} className="rounded border">
               <div className="flex items-center justify-between border-b bg-gray-50 px-3 py-2">
@@ -100,7 +100,7 @@ export function SuggestedEntriesSection({
                     <li
                       key={rowKey}
                       id={`time-sheet-suggestion-${rowKey}`}
-                      className="flex flex-wrap items-center justify-between gap-3 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-toolbar px-tile-x py-list-row"
                     >
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium">
@@ -119,7 +119,7 @@ export function SuggestedEntriesSection({
                           })}
                         </div>
                       </div>
-                      <div className="flex shrink-0 gap-2">
+                      <div className="flex shrink-0 gap-toolbar">
                         <Button
                           id={`time-sheet-suggestion-${rowKey}-log`}
                           size="sm"

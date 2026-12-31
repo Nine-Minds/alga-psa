@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Sintetizar",
+    "description": "Crie um rascunho privado com base em toda a conversa {{source}}. Escolha onde deseja revisar e editar o rascunho.",
+    "ticketDestination": "{{ticket}} · Visível para o cliente após o envio",
+    "generate": "Gerar rascunho",
+    "replaceAndGenerate": "Substituir rascunho e gerar",
+    "reading": "Verificando o rascunho de destino…",
+    "generating": "Sintetizando toda a conversa…",
+    "savedDraft": "Rascunho salvo atual",
+    "replaceMessage": "A geração substituirá este rascunho salvo.",
+    "replaceFiles": "A substituição do rascunho remove os arquivos selecionados.",
+    "replaceReply": "A substituição do rascunho remove a referência à mensagem respondida.",
+    "refused": "Não foi possível usar toda a conversa para este destino. Verifique o público do destino ou revise a origem.",
+    "unavailable": "A síntese está indisponível no momento. Verifique seu acesso e as configurações de IA do espaço de trabalho.",
+    "failed": "Não foi possível gerar ou abrir o rascunho. Verifique o rascunho de destino antes de tentar novamente.",
+    "discarded": "A conversa ou o acesso a ela mudou durante a geração. Revise a conversa e tente novamente.",
+    "conflict": "O rascunho de destino foi alterado. Revise a versão atual antes de gerar novamente.",
+    "editorBusy": "O editor de destino tem alterações pendentes. Feche esta janela, salve ou resolva as alterações e tente novamente.",
+    "draftSaved": "O resultado foi salvo, mas o rascunho ou o editor de destino mudou. Feche esta janela para continuar editando."
+  },
+  "sharing": {
+    "action": "Compartilhar",
+    "title": "Compartilhar mensagem",
+    "destination": "Destino",
+    "chooseDestination": "Escolha um destino",
+    "loadingFiles": "Verificando os arquivos disponíveis…",
+    "files": "Arquivos a incluir",
+    "filesFailed": "Não foi possível verificar os arquivos desta mensagem. Feche a caixa de diálogo e tente novamente.",
+    "prepare": "Preparar rascunho",
+    "prepareFailed": "Não foi possível preparar o rascunho. Verifique o destino e tente novamente.",
+    "draftChanged": "A mensagem ou o rascunho mudou. Revise sua escolha antes de continuar.",
+    "replaceSaved": "Substituir rascunho salvo",
+    "replaceSavedMessage": "Você já tem um rascunho salvo neste destino. Deseja substituí-lo pela mensagem compartilhada?",
+    "insert": "Inserir rascunho preparado",
+    "replaceEditorTitle": "Substituir o texto não salvo no editor?",
+    "replaceEditorMessage": "O rascunho preparado substituirá o texto neste editor.",
+    "replaceEditor": "Substituir texto do editor",
+    "insertedFiles_one": "{{count}} arquivo selecionado ficará disponível no histórico do ticket após a publicação.",
+    "insertedFiles_other": "{{count}} arquivos selecionados ficarão disponíveis no histórico do ticket após a publicação.",
+    "scheduledFiles": "Apenas a publicação do texto será agendada. O rascunho preparado e os arquivos selecionados permanecerão privados.",
+    "originTicket": "Compartilhado a partir do histórico do ticket",
+    "originNamed": "Compartilhado a partir de uma conversa",
+    "consumeFailed": "O texto foi publicado. Não foi possível confirmar que o rascunho preparado foi limpo.",
+    "consumeFailedFiles": "O texto foi publicado. Não foi possível confirmar a publicação dos arquivos selecionados.",
+    "consumeConflict": "O texto foi publicado. O rascunho salvo foi alterado e preservado.",
+    "consumeConflictFiles": "O texto foi publicado. Os arquivos selecionados não foram publicados e o rascunho alterado foi preservado.",
+    "retryConsumption": "Tentar limpar o rascunho novamente",
+    "retryFilePublication": "Tentar publicar os arquivos novamente"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "Prioridade {{count}}",
     "unmatchedPriorities_other": "Prioridades {{count}}",
@@ -743,13 +792,6 @@
       "selectAllMatching_few": "Selecione todos os tickets {{count}} que correspondem aos seus filtros",
       "selectAllMatching_many": "Selecione todos os tickets {{count}} que correspondem aos seus filtros"
     },
-    "spacing": {
-      "compact": "Compactar",
-      "spacious": "Espaçoso",
-      "decrease": "Diminuir o espaçamento da lista de tickets",
-      "increase": "Aumentar o espaçamento da lista de tickets",
-      "reset": "Redefinir o espaçamento da lista de tickets"
-    },
     "print": {
       "action": "Imprimir",
       "selectedAction_one": "Imprimir selecionado ({{count}})",
@@ -811,16 +853,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Exibição",
-      "columns": "Colunas",
-      "density": "Densidade",
-      "saveBoardDefault": "Salvar como visualização padrão deste quadro",
-      "saveTenantDefault": "Salvar como visualização padrão para todos",
-      "resetToTenant": "Redefinir para o padrão do locatário",
-      "unsavedChanges": "Esta visualização difere do padrão salvo",
       "saved": "Visualização padrão salva",
       "saveFailed": "Falha ao salvar a visualização padrão",
-      "reset": "Redefinir para o padrão do locatário",
+      "reset": "Este quadro agora usa o padrão para todos",
       "resetFailed": "Falha ao redefinir a visualização"
     },
     "allMatchingSelected_few": "Todos os tickets {{count}} que correspondem aos seus filtros são selecionados.",
@@ -1120,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket de adição rápida",
+    "dialogTitle": "Novo ticket",
     "dialogLabel": "Caixa de diálogo de adição rápida de tickets",
     "formLabel": "Formulário de ticket de adição rápida",
-    "requiredFieldsTitle": "Por favor preencha os campos obrigatórios:",
     "descriptionLabel": "Descrição",
-    "clientPlaceholder": "Selecione cliente *",
+    "clientPlaceholder": "Selecione o cliente",
     "noContactsForSelectedClient": "Nenhum contato para o cliente selecionado",
     "noLocationsForSelectedClient": "Nenhum local para o cliente selecionado",
     "locationNone": "Nenhum",
     "selectLocation": "Selecione o local",
-    "selectBoard": "Selecione o quadro *",
     "assignedTo": "Atribuído a",
     "assignToPlaceholder": "Atribuir a",
     "additionalAgents": "Agentes adicionais",
     "additionalAgentsPlaceholder": "Agentes adicionais...",
     "selectCategory": "Selecione a categoria",
     "selectItilCategory": "Selecione a categoria ITIL",
-    "selectStatus": "Selecione estado *",
-    "selectPriority": "Selecione prioridade *",
+    "selectPriority": "Selecione prioridade",
     "dueDate": "Data de vencimento",
     "selectDate": "Selecione a data",
     "timePlaceholder": "Tempo",
@@ -1147,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket criado, mas falha na atribuição da equipe",
     "tagCreationFailed_one": "Não foi possível criar a tag {{count}}",
     "tagCreationFailed_other": "Não foi possível criar tags {{count}}",
-    "requiredFieldsHeading": "Por favor preencha os campos obrigatórios:",
-    "titlePlaceholder": "Título do ticket *",
+    "titlePlaceholder": "Título do ticket",
     "descriptionPlaceholder": "Descrição",
     "noContactsForClient": "Nenhum contato para o cliente selecionado",
     "selectContact": "Selecione o contato",
@@ -1156,15 +1187,13 @@
     "defaultSuffix": "(Padrão)",
     "noLocationsForClient": "Nenhum local para o cliente selecionado",
     "unnamedLocation": "Localização sem nome",
-    "boardPlaceholder": "Selecione o quadro *",
+    "boardPlaceholder": "Selecione o quadro",
     "assignTo": "Atribuir a",
     "addTeamMembers": "Adicionar membros da equipe",
-    "statusPlaceholder": "Selecione estado *",
+    "statusPlaceholder": "Selecione estado",
     "priorityCalculated": "Prioridade (calculada)",
     "showPriorityMatrix": "Mostrar matriz de prioridades ITIL",
-    "submit": "Adicionar ticket",
-    "submitting": "Adicionando...",
-    "createAndView": "Criar + visualizar ticket",
+    "saveAndOpen": "Salvar e abrir",
     "openingTicket": "Abrindo ticket…",
     "continueEditing": "Continuar editando",
     "clipboardDraftMessage": "Esta descrição de adição rápida inclui imagens coladas que ainda não foram anexadas a um ticket salvo. Continuar editando ou excluir as imagens preparadas e fechar?",
@@ -1440,7 +1469,7 @@
       "copySuccess": "{{created}} categorias copiadas; {{skipped}} existentes ignoradas.",
       "copyFailed": "Falha ao copiar categorias",
       "editCategory": "Editar categoria",
-      "categoryName": "Nome da categoria *",
+      "categoryName": "Nome da categoria",
       "enterCategoryName": "Digite o nome da categoria",
       "selectBoard": "Selecione um quadro",
       "displayOrder": "Ordem de exibição",
@@ -1493,11 +1522,10 @@
       "noBoard": "Sem quadro",
       "loadingBoards": "Carregando quadros…",
       "boardRequiredHelp": "Obrigatório para categorias de nível superior",
-      "parentCategoryOptional": "Categoria pai (opcional)",
+      "parentCategory": "Categoria pai",
       "selectParentCategory": "Selecione a categoria pai",
       "parentHelpWithBoard": "Selecione um pai para criar uma subcategoria ou deixe em branco para o nível superior",
       "parentHelpWithoutBoard": "Selecione um quadro primeiro ou escolha uma categoria pai para herdar seu quadro",
-      "creating": "Criando...",
       "copySourceLabel": "Selecionar quadro de origem",
       "copyTargetLabel": "Selecionar quadro de destino",
       "copyEmpty": "Não há categorias neste quadro.",
@@ -1767,16 +1795,17 @@
     "selectBoardForImport": "Selecione um quadro para as categorias importadas",
     "importParentCategoriesRequired": "Não é possível importar subcategorias sem suas categorias principais. Selecione também: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Selecione um cliente",
-      "boardRequired": "Selecione um quadro",
-      "statusRequired": "Selecione um status",
-      "priorityRequired": "Selecione uma prioridade",
-      "impactRequired": "Selecione um impacto",
-      "urgencyRequired": "Selecione uma urgência"
+      "clientRequired": "Selecione um cliente.",
+      "boardRequired": "Selecione um quadro.",
+      "statusRequired": "Selecione um status.",
+      "priorityRequired": "Selecione uma prioridade.",
+      "impactRequired": "Selecione um impacto.",
+      "urgencyRequired": "Selecione uma urgência.",
+      "titleRequired": "Insira um título."
     },
     "category": {
-      "nameRequired": "O nome da categoria é obrigatório",
-      "boardRequiredForTopLevel": "O quadro é obrigatório para categorias de nível superior"
+      "nameRequired": "Insira um nome para a categoria.",
+      "boardRequiredForTopLevel": "Selecione um quadro ou uma categoria pai."
     },
     "materials": {
       "productRequired": "Selecione um produto",
@@ -3311,20 +3340,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 chamado atualizado",
-    "updatedMany": "{{count}} chamados atualizados",
-    "newOne": "1 novo chamado",
-    "newMany": "{{count}} novos chamados",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 novo chamado e 1 chamado atualizado",
-        "manyUpdated": "1 novo chamado e {{updatedCount}} chamados atualizados"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} novos chamados e 1 chamado atualizado",
-        "manyUpdated": "{{newCount}} novos chamados e {{updatedCount}} chamados atualizados"
-      }
-    },
+    "newCount_one": "{{count}} novo chamado",
+    "newCount_few": "{{count}} novos chamados",
+    "newCount_many": "{{count}} novos chamados",
+    "newCount_other": "{{count}} novos chamados",
+    "updatedCount_one": "{{count}} chamado atualizado",
+    "updatedCount_few": "{{count}} chamados atualizados",
+    "updatedCount_many": "{{count}} chamados atualizados",
+    "updatedCount_other": "{{count}} chamados atualizados",
+    "refresh": "Atualizar lista",
+    "focusNew_one": "Mostrando {{count}} novo chamado",
+    "focusNew_few": "Mostrando {{count}} novos chamados",
+    "focusNew_many": "Mostrando {{count}} novos chamados",
+    "focusNew_other": "Mostrando {{count}} novos chamados",
+    "focusUpdated_one": "Mostrando {{count}} chamado atualizado",
+    "focusUpdated_few": "Mostrando {{count}} chamados atualizados",
+    "focusUpdated_many": "Mostrando {{count}} chamados atualizados",
+    "focusUpdated_other": "Mostrando {{count}} chamados atualizados",
+    "focusNewCapped_one": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_few": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_many": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusNewCapped_other": "Mostrando os primeiros {{count}} novos chamados (há mais não exibidos)",
+    "focusUpdatedCapped_one": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_few": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_many": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "focusUpdatedCapped_other": "Mostrando os primeiros {{count}} chamados atualizados (há mais não exibidos)",
+    "showAll": "Mostrar todos os chamados",
     "updatedBadge": "Atualizado",
     "boardActivity": "Nova atividade neste quadro"
   },
@@ -3566,7 +3607,8 @@
       "entries": {
         "all": "Todos os registros",
         "activity": "Apenas atividades",
-        "comments": "Apenas comentários"
+        "comments": "Apenas comentários",
+        "sla": "Apenas SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3754,6 +3796,25 @@
     "readFailed": "Esta conversa está indisponível.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Perguntar à IA",
+      "audience": "A pergunta e a resposta ficarão visíveis para {{audience}}.",
+      "sources": "Conversas de origem",
+      "sourceCreated": "Criada em {{date}}",
+      "sourceOccurrence": "Fonte {{number}}",
+      "noSources": "Não há conversas disponíveis como fonte.",
+      "question": "Pergunta",
+      "tooLong": "Encurte a pergunta.",
+      "pending": "Gerando uma resposta…",
+      "running": "A resposta ainda está sendo gerada.",
+      "unconfirmed": "Não foi possível confirmar a solicitação. Verifique o status da resposta.",
+      "refused": "Não foi possível responder à pergunta com as conversas selecionadas.",
+      "conflict": "A solicitação entra em conflito com outra anterior. Tente novamente.",
+      "failed": "A IA não conseguiu gerar uma resposta. Tente novamente.",
+      "discarded": "Não foi possível publicar a resposta. Tente novamente com as conversas atuais.",
+      "succeeded": "A pergunta e a resposta foram publicadas.",
+      "check": "Verificar status da resposta"
+    },
     "composer": {
       "loading": "Carregando seu rascunho…",
       "loadFailed": "Não foi possível carregar seu rascunho. O texto salvo não foi alterado.",
@@ -3797,6 +3858,7 @@
       "general": "Não deu certo. Seu texto foi mantido; tente novamente."
     },
     "messages": {
+      "aiAuthor": "IA",
       "unknownAuthor": "Usuário desconhecido",
       "reply": "Responder",
       "replyingTo": "Respondendo a {{name}}",
@@ -3809,6 +3871,42 @@
       "reactFailed": "Não foi possível atualizar a reação.",
       "deleteTitle": "Excluir esta mensagem?",
       "deleteMessage": "A mensagem e seus arquivos serão removidos."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de resposta",
+      "resolution": "SLA de resolução",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Concluído",
+      "dueAt": "Prazo"
+    },
+    "value": {
+      "none": "Não definido",
+      "met": "Cumprido",
+      "breached": "Violado"
+    },
+    "actor": {
+      "engine": "Monitoramento de SLA",
+      "unknownUser": "Um usuário"
+    },
+    "correction": {
+      "title": "{{actor}} corrigiu o {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de violação enviado",
+      "warning": "{{phase}}: aviso enviado em {{percent}}%",
+      "generic": "{{phase}}: alerta enviado"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumprido",
+      "breached": "{{phase}}: registrado como violado",
+      "recorded": "{{phase}}: resultado registrado"
     }
   }
 }

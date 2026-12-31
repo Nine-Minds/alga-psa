@@ -399,6 +399,14 @@
       "oneTimeLabel": "Título da seção avulsa",
       "monthlyPlaceholder": "Mensal",
       "oneTimePlaceholder": "Único"
+    },
+    "taxAreas": {
+      "changed_one": "Área fiscal alterada em {{count}} linha para corresponder a {{clientName}}.",
+      "changed_other": "Área fiscal alterada em {{count}} linhas para corresponder a {{clientName}}.",
+      "kept_one": "{{count}} linha mantém a própria área fiscal ({{areas}}). Verifique se está correta para {{clientName}}.",
+      "kept_other": "{{count}} linhas mantêm a própria área fiscal ({{areas}}). Verifique se estão corretas para {{clientName}}.",
+      "useClientArea": "Usar a área fiscal de {{clientName}}",
+      "newClient": "o novo cliente"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Itens de linha",
     "actions": {
       "addDiscount": "Adicionar desconto",
       "collapse": "Colapso",
@@ -641,6 +648,13 @@
       "needMoreLocations": "Este cliente possui apenas um local ativo. Adicione um segundo local nas configurações do cliente para ativar a cotação de vários sites.",
       "allLocationsInUse": "Todos os locais ativos deste cliente já têm um grupo nesta cotação.",
       "emptyGroup": "Ainda não há itens para este local."
+    },
+    "productDescription": {
+      "edited": "Editada para esta cotação",
+      "label": "Descrição do produto",
+      "matchesProduct": "Corresponde ao produto",
+      "productGone": "Produto não está mais no catálogo",
+      "useCurrent": "Usar a descrição atual do produto"
     },
     "taxUnresolved": {
       "badge": "Sem taxa de imposto para {{region}}",

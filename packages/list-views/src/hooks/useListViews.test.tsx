@@ -196,14 +196,27 @@ describe('useListViews', () => {
     await waitFor(() => expect(result.current.activeView?.view_id).toBe(VIEW_A));
 
     rerender({ live: { status: 'inactive', tags: ['vip'] } });
-    expect(result.current.isDirty).toBe(false);
+    expect(result.current.isChanged).toBe(false);
 
     rerender({ live: { status: 'active', tags: ['vip'] } });
-    expect(result.current.isDirty).toBe(true);
+    expect(result.current.isChanged).toBe(true);
 
     onApply.mockClear();
     act(() => result.current.discardChanges());
     expect(onApply).toHaveBeenCalledWith({ status: 'inactive', tags: ['vip'] }, { viewId: VIEW_A });
+  });
+
+  it('flags drift from the default view and discards back to it, with no view applied', async () => {
+    actions.listListViews.mockResolvedValue(collection());
+    const { result, onApply, rerender } = renderListViews();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.isChanged).toBe(false);
+
+    rerender({ live: { status: 'inactive', tags: [] } });
+    expect(result.current.isChanged).toBe(true);
+
+    act(() => result.current.discardChanges());
+    expect(onApply).toHaveBeenCalledWith({ status: 'active', tags: [] }, { viewId: null });
   });
 
   it('drops references that no longer resolve, says so, and compares against what was applied', async () => {
@@ -217,7 +230,7 @@ describe('useListViews', () => {
     expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('tags'));
 
     rerender({ live: { status: 'all', tags: ['vip'] } });
-    expect(result.current.isDirty).toBe(false);
+    expect(result.current.isChanged).toBe(false);
   });
 
   it('returns to the baseline when the applied view is deleted', async () => {
@@ -256,7 +269,7 @@ describe('useListViews', () => {
       settings: { filters: { status: 'all', tags: [] } },
     });
     expect(result.current.activeView?.view_id).toBe(created.view_id);
-    expect(result.current.isDirty).toBe(false);
+    expect(result.current.isChanged).toBe(false);
   });
 });
 
@@ -325,7 +338,7 @@ describe('useListViews seeded by the server', () => {
     expect(result.current.defaultViewId).toBe(VIEW_A);
     // Seeded from the sanitized settings, so drift is measured from what the
     // server applied rather than from nothing.
-    expect(result.current.isDirty).toBe(false);
+    expect(result.current.isChanged).toBe(false);
   });
 
   it('flags drift from a seeded view and discards back to it', async () => {
@@ -336,7 +349,7 @@ describe('useListViews seeded by the server', () => {
     });
 
     rerender({ live: { status: 'active', tags: ['vip'] } });
-    expect(result.current.isDirty).toBe(true);
+    expect(result.current.isChanged).toBe(true);
 
     act(() => result.current.discardChanges());
     expect(onApply).toHaveBeenCalledWith({ status: 'inactive', tags: ['vip'] }, { viewId: VIEW_A });
@@ -411,7 +424,7 @@ describe('useListViews seeded by the server', () => {
     expect(onApply).toHaveBeenCalledWith({ status: 'all', tags: ['vip'] }, { viewId: VIEW_B });
     expect(toastMock).toHaveBeenCalledTimes(1);
     expect(toastMock).toHaveBeenCalledWith(expect.stringContaining('tags'));
-    expect(result.current.isDirty).toBe(false);
+    expect(result.current.isChanged).toBe(false);
   });
 
   it('leaves a seeded view whose references all resolve exactly as it arrived', async () => {
@@ -703,7 +716,7 @@ it('starts with the server-resolved view without fetching or applying it again',
 
   expect(result.current.activeView?.view_id).toBe(VIEW_A);
   expect(result.current.isLoading).toBe(false);
-  expect(result.current.isDirty).toBe(false);
+  expect(result.current.isChanged).toBe(false);
   expect(onApply).not.toHaveBeenCalled();
   expect(actions.listListViews).not.toHaveBeenCalled();
   expect(actions.getListView).not.toHaveBeenCalled();

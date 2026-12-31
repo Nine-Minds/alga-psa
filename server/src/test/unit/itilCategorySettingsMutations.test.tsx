@@ -113,8 +113,8 @@ it.each(['itil', 'inactive-itil'])('T301: Settings renames and reorders a retain
   await clickId('edit-category-retained-button');
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.getByRole('combobox', { name: esTickets.settings.categories.selectBoard })).toHaveValue(boardId);
-  await userEvent.clear(dialog.getByLabelText(esTickets.settings.categories.categoryName));
-  await userEvent.type(dialog.getByLabelText(esTickets.settings.categories.categoryName), 'Renamed');
+  await userEvent.clear(dialog.getByRole('textbox', { name: esTickets.settings.categories.categoryName }));
+  await userEvent.type(dialog.getByRole('textbox', { name: esTickets.settings.categories.categoryName }), 'Renamed');
   await userEvent.clear(dialog.getByLabelText(esTickets.settings.categories.displayOrder));
   await userEvent.type(dialog.getByLabelText(esTickets.settings.categories.displayOrder), '7');
   await clickId('save-category-button');

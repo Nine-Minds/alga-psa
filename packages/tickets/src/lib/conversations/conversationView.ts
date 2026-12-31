@@ -14,6 +14,8 @@ export interface TicketConversationFile {
   fileId: string;
   fileName: string;
   size: number;
+  /** A ticket document, served by the documents route. Absent for a protected conversation file. */
+  source?: 'document';
 }
 
 export interface TicketConversationViewMessage extends TicketConversationMessage {

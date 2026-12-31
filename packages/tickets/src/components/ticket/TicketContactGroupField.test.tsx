@@ -23,6 +23,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   ),
 }));
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { TicketContactGroupField } from './TicketContactGroupField';
 
 const group = (id: string, name: string, members: number, blocked = 0, mailable = members) => ({
@@ -132,5 +133,21 @@ describe('TicketContactGroupField', () => {
     expect(optionLabels()).toEqual(['None', 'Approvers']);
     expect(screen.getByTestId('group')).toHaveProperty('disabled', true);
     quiet.mockRestore();
+  });
+
+  it('takes the frame of a field on a form, and draws nothing there while the client has no groups', async () => {
+    const onForm = (loadOptions: React.ComponentProps<typeof TicketContactGroupField>['loadOptions']) => (
+      <Form onSubmit={() => undefined}>
+        <TicketContactGroupField id="field" clientId="client-1" value={null} onChange={() => undefined} loadOptions={loadOptions} />
+      </Form>
+    );
+    const { unmount } = render(onForm(async () => [group('g1', 'Approvers', 1)]));
+    await waitFor(() => expect(screen.getByText('Contact group').closest('[data-form-field]')).not.toBeNull());
+    unmount();
+
+    const loadNone = vi.fn(async () => []);
+    render(onForm(loadNone));
+    await waitFor(() => expect(loadNone).toHaveBeenCalled());
+    expect(document.querySelector('[data-form-field]')).toBeNull();
   });
 });

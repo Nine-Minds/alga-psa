@@ -76,10 +76,10 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
       title={t('forms.editQuantity.dialogTitle', { defaultValue: 'Edit service quantity' })}
     >
       <form onSubmit={handleSubmit}>
-        <DialogContent className="space-y-4">
+        <DialogContent className="space-y-field">
           <div>
             <p className="text-sm text-muted-foreground">{serviceName}</p>
-            <label className="block text-sm font-medium mt-3" htmlFor="service-quantity-input">
+            <label className="block text-sm font-medium mt-block" htmlFor="service-quantity-input">
               {t('forms.editQuantity.labels.quantity', { defaultValue: 'Quantity' })}
             </label>
             <NumericInput
@@ -92,7 +92,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
 
             {currentUnitRateCents !== undefined && (
               <>
-                <label className="block text-sm font-medium mt-4" htmlFor="service-rate-input">
+                <label className="block text-sm font-medium mt-block" htmlFor="service-rate-input">
                   {t('forms.editQuantity.labels.unitPriceOverrideOptional', {
                     defaultValue: 'Unit price override (optional)',
                   })}
@@ -105,7 +105,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
                   value={rate}
                   onChange={setRate}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-help text-xs text-muted-foreground">
                   {t('forms.editQuantity.helperText', {
                     defaultValue: "Leave blank to use the product catalog price for this contract's currency.",
                   })}
@@ -113,7 +113,7 @@ export const EditPlanServiceQuantityDialog: React.FC<EditPlanServiceQuantityDial
               </>
             )}
 
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-fact text-sm text-red-600">{error}</p>}
           </div>
         </DialogContent>
         <DialogFooter>

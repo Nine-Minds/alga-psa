@@ -10,6 +10,7 @@ import { DrawerProvider, DrawerOutlet } from '@alga-psa/ui';
 import { StopwatchProvider } from '@alga-psa/scheduling/providers/StopwatchProvider';
 import { MspClientTagsProvider } from '@alga-psa/msp-composition/clients/MspClientTagsProvider';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 /** The customer workspace uses only customer-facing destinations. The consent
  * and capability boundaries wrap this component before it mounts. */
@@ -29,12 +30,12 @@ export default function CoManagedCustomerShell({ children }: { children: ReactNo
 
   if (passwordState === 'checking') return <div role="status">{t('coManagedWorkspace.loading', { defaultValue: 'Loading workspace…' })}</div>;
   if (passwordState === 'error') return <div role="alert">{t('coManagedWorkspace.passwordError', { defaultValue: 'Unable to check password status. Please reload this page.' })}</div>;
-  if (passwordState === 'required') return <div className="mx-auto max-w-xl p-6">
+  if (passwordState === 'required') return <PublicPage width="message">
     <PasswordChangeForm onSuccess={() => setPasswordState('ready')} />
-  </div>;
+  </PublicPage>;
 
   return <MspClientTagsProvider><DrawerProvider><StopwatchProvider><div className="flex h-screen flex-col">
-    <nav aria-label={t('coManagedWorkspace.navigation', { defaultValue: 'Customer workspace' })} className="flex items-center gap-6 border-b px-6 py-4">
+    <nav aria-label={t('coManagedWorkspace.navigation', { defaultValue: 'Customer workspace' })} className="flex items-center gap-toolbar border-b px-tile-x py-tile-y">
       <Link href="/msp/tickets">{t('nav.tickets', { defaultValue: 'Tickets' })}</Link>
       <Link href="/msp/co-managed">{t('nav.coManaged', { defaultValue: 'Co-managed IT' })}</Link>
       <Link href="/msp/knowledge-base">{t('nav.knowledgeBase', { defaultValue: 'Knowledge base' })}</Link>

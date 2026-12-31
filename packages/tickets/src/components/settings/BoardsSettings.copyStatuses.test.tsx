@@ -465,7 +465,7 @@ describe('BoardsSettings ticket status copy flow', () => {
     renderBoardsSettings();
     await waitFor(() => expect(document.querySelector('[id^="board-row-"]')).toBeTruthy());
     fireEvent.click(document.getElementById('board-row-board-source') as HTMLElement);
-    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && column.defaultVisible).length;
+    const shown = TICKET_COLUMNS.filter((column) => column.kind !== 'folded' && !column.hiddenByDefault).length;
     expect(await screen.findByText(`ticketing.boards.appearance.summary.columns:${shown}`)).toBeTruthy();
   });
 

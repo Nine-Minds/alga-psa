@@ -123,7 +123,6 @@
     "marketplace_stream_checkpoints",
     "marketplace_subject_mappings",
     "marketplace_workflow_occurrences",
-    "tax_provider_documents",
     "tenant_external_entity_mappings",
     "tenant_external_systems"
   ],
@@ -410,8 +409,6 @@
     "workflow_runs",
     "workflow_runtime_events",
     "workflow_step_usage_periods",
-    "zoom_phone_pending_media",
-    "tax_provider_line_results",
-    "tax_provider_operations"
+    "zoom_phone_pending_media"
   ]
 }

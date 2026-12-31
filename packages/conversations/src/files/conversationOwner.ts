@@ -25,7 +25,7 @@ export const conversationFileOwnerAdapter: ConversationFileOwnerAdapter = {
   },
   async canRead(trx, actor, conversationId) {
     const record = await recordOf(trx, actor, conversationId);
-    return record !== null && await getConversation(trx, actor, record, conversationId) !== null;
+    return record !== null && await getConversation(trx, actor, record, conversationId, { readOnly: true }) !== null;
   },
   async canWrite(trx, actor, conversationId) {
     const record = await recordOf(trx, actor, conversationId);

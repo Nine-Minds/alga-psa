@@ -57,7 +57,7 @@ import {
   type ProjectListViewFilters,
 } from '@alga-psa/list-views';
 import { useListViews, useOpenedListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import {
   collectViewClientIds,
   createProjectListViewAdapter,
@@ -770,7 +770,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               id={`project-actions-${record.project_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>
@@ -894,7 +894,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               {t('smartSearch.run', 'Smart search')}
             </Button>
           )}
-          end={<ListViewPicker id="projects-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />}
+          end={<ListViewMenu id="projects-view-picker" controller={keepSavedViewsInAddress(listViews, list)} />}
         />
       </ListToolbarSurface>
 
