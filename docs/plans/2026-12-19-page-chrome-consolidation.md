@@ -2466,7 +2466,7 @@ series gives them one look and the shared pieces that draw it. The rules are in
 |---|---|---|
 | 1 | Audit, written rules, seven lint rules and a label check. | Implemented |
 | 2 | The shared pieces `FormField`, `Form`, `FormSection` and the editor's look in a field; a far-left place in `FormActions`. Proven on five dialogs: `QuickAddCategory`, `ContractDialog`, `SecretDialog`, `QuickAddTicket` and `QuickAddInteraction`. | Implemented |
-| 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | In progress across all packages. See [current counts](#card-3-progress) |
+| 3 | Create and edit dialogs: the forms under [Create and edit dialogs](#create-and-edit-dialogs-card-3). | Migrated across all packages. [Current counts and remaining browser checks](#card-3-implementation-and-verification) |
 | 4 | Full-page and settings forms: the forms under [Full-page and settings forms](#full-page-and-settings-forms-card-4). | – |
 
 Cards 2 to 4 lower the ceilings with `npm run lint:ui-chrome:baseline` and
@@ -2768,7 +2768,7 @@ and the separate agreement dialog component. Each scanned tag supplies a title.
 The table counts Entra remap and unmap at their initial small width. Both expand
 to ordinary width for affected contacts. The shared New status dialog used by six
 project and template callers is tracked separately below.
-284 contain a `Form` directly. 39 contain an input with no direct `Form`.
+285 contain a `Form` directly. 38 contain an input with no direct `Form`.
 The remaining raw labels and body headings include group labels, list entries, previews
 and import steps. A field that depends on a choice still mounts only when applicable.
 The table reports source structure. It does not certify that every error, button state
@@ -2796,7 +2796,7 @@ or dismiss guard works in a running app.
 | `ui-dialog-heading` | 160 | 85 |
 | `ui-required-mark` | 63 | 42 |
 | `ui-native-date` | 25 | 16 |
-| `ui-overlay-spacing` | 1003 | 875 |
+| `ui-overlay-spacing` | 1003 | 862 |
 | `ui-raw-button` | 573 | 568 |
 | `ui-editor-look` | 6 | 6 |
 | `requiredStar` | 160 | 87 |
@@ -2813,7 +2813,7 @@ appearance, pinned summaries and dismiss guards.
 | Inventory receipts and counts | Ctrl/Cmd+Enter submits the focused row. Outside a row it does nothing when several forms are open. A blank count stays unrecorded. An explicit zero is valid. |
 | Inventory create and edit dialogs | Ctrl/Cmd+S and Ctrl/Cmd+Enter use the same field checks as the footer and submit once. |
 | New credit | Save waits for the client currency. A pending lookup, failed lookup or repeated shortcut cannot grant another credit. |
-| Transfer credit | The starting balance, limit, preview and submitted amount use the credit currency. A different target currency gives a field error. |
+| Transfer credit | The starting balance, limit, preview and submitted amount use the credit currency. Transfer waits for the selected client. A failed lookup or different currency gives a field error. |
 | Quick invoice | Reopening clears the selection until the current lookup succeeds. Late responses, failed refreshes and repeated submissions cannot issue another invoice. |
 | Contract assignment and recurrence | Date, renewal and recurrence errors link only to fields still on the form. |
 | Asset types and maintenance | Missing names and performed dates link to the corresponding controls. |
@@ -2823,6 +2823,13 @@ appearance, pinned summaries and dismiss guards.
 | Payments and refunds | A second submission while a request is pending does not send another request. |
 | Project templates, priorities, tax regions, interaction types, time entries and marketplace credentials | The first failed Save links to the visible invalid fields. Legacy tax codes stay read-only. |
 | Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
+| Invoice email | During refresh there is no form to submit. Only the latest selection can be sent or scheduled. The two actions share a pending request guard. |
+| Hour blocks, services, products and project statuses | Repeating a keyboard shortcut while saving does not repeat the write. |
+| Group calendars | Only managers with loaded memberships can save edits, including on archived calendars. |
+| Email template and asset creation | Empty HTML and malformed custom URLs link to their fields. The MSP client error appears once. |
+| Pricing policies and conversation drafts | Invalid rates and a missing destination appear in the summary. Changing pricing mode removes hidden fields from the summary. |
+| Close ticket | An open email conversation produces one warning. |
+| Phone types and Xero | Confirmations list affected records at ordinary width and scroll long lists inside the dialog. |
 
 #### Project status and confirmation checks
 
@@ -2931,7 +2938,7 @@ values separately in the files with remaining monospace. No new lint rule is add
 | `ee/server/src/components/chat/Chat.tsx` | Existing<br>ordinary |
 | `ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx` | Existing<br>ordinary · label |
 | `ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx` | Changed<br>ordinary |
-| `ee/server/src/components/tickets/SynthesizeConversation.tsx` | Changed<br>ordinary · fields · actions · guard |
+| `ee/server/src/components/tickets/SynthesizeConversation.tsx` | Changed<br>ordinary · form · actions · guard |
 | `ee/server/src/components/workflow-designer/WorkflowDesigner.tsx` | Changed<br>ordinary<br>ordinary<br>ordinary<br>ordinary · form · actions |
 | `packages/ee/src/components/licensing/ReduceLicensesModal.tsx` | Changed<br>small |
 | `packages/integrations/src/components/csv/CSVExportLockResetPanel.tsx` | Changed<br>ordinary · form · actions · guard |
@@ -3000,7 +3007,7 @@ Dialogs with fields, one row for each file.
 | `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 | Changed<br>ordinary · form · actions |
 | `billing: credits/ExpireCreditDialog` | none | 768 | 0/1/0 | 0/0/0 | box 2; server | delete, body | h2 | – | head 1, foot 1 | Changed<br>ordinary · form |
-| `billing: credits/TransferCreditDialog` | none | 768 | 1/2/0 | 1/1/0 | box 1; server + Save off | named, body | h2 | CurrencyInput | head 1, star 1, foot 1 | Changed<br>ordinary · form · actions |
+| `billing: credits/TransferCreditDialog` | none | 768 | 1/2/0 | 1/1/0 | box 1; server + Save off | named, body | h2 | CurrencyInput | head 1, star 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `billing: EditContractLineServiceQuantityDialog` | Edit quantity for … | 425 | 0/1/0 | 0/0/0 | field 1, box 1; typing + Save + Save off | Save, body | – | NumericInput | err 2, foot 1 | Changed<br>small · form · actions |
 | `billing: hour-blocks/AdjustHourBlockDialog` | Adjust remaining hours | 768 | 0/2/0 | 0/0/0 | box 1; Save | named, body | – | NumericInput | foot 1 | Changed<br>ordinary · form · actions |
 | `billing: hour-blocks/EditExpirationDialog` | Edit expiration | 768 | 0/1/0 | 0/0/0 | box 1; Save | Save, body | – | DatePicker | foot 1 | Changed<br>ordinary · form · actions |

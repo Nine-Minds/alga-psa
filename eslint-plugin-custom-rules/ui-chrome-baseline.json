@@ -625,9 +625,6 @@
   "ee/server/src/components/smartSearch/SmartSearchResults.tsx": {
     "ui-page-spacing": 22
   },
-  "ee/server/src/components/tickets/SynthesizeConversation.tsx": {
-    "ui-overlay-spacing": 3
-  },
   "ee/server/src/components/workflow-designer/ActionSchemaReference.tsx": {
     "ui-page-spacing": 27,
     "ui-raw-button": 7,
@@ -851,9 +848,6 @@
     "ui-dialog-footer": 1,
     "ui-list-spacing": 76,
     "ui-raw-button": 10
-  },
-  "packages/assets/src/components/QuickAddAsset.tsx": {
-    "ui-overlay-spacing": 3
   },
   "packages/assets/src/components/RemoteAccessButton.tsx": {
     "ui-page-spacing": 11
@@ -1556,18 +1550,8 @@
   "packages/billing/src/components/credits/CreditsTable.tsx": {
     "ui-table-column-fixed-width": 1
   },
-  "packages/billing/src/components/credits/EditCreditExpirationDialog.tsx": {
-    "ui-overlay-spacing": 1
-  },
   "packages/billing/src/components/credits/ExpireCreditDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1
-  },
-  "packages/billing/src/components/credits/TransferCreditDialog.tsx": {
-    "ui-overlay-spacing": 2
-  },
-  "packages/billing/src/components/hour-blocks/GrantHourBlockDialog.tsx": {
-    "ui-overlay-spacing": 1
+    "ui-dialog-footer": 1
   },
   "packages/billing/src/components/hour-blocks/HourBlockCoverageNotice.tsx": {
     "ui-page-spacing": 2
@@ -1583,7 +1567,7 @@
     "ui-dialog-footer": 1
   },
   "packages/billing/src/components/hour-blocks/SellHourBlockDialog.tsx": {
-    "ui-overlay-spacing": 3
+    "ui-overlay-spacing": 2
   },
   "packages/billing/src/components/hour-blocks/VoidHourBlockDialog.tsx": {
     "ui-dialog-footer": 1
@@ -1742,7 +1726,6 @@
   },
   "packages/billing/src/components/settings/billing/QuickAddProduct.tsx": {
     "ui-overlay-spacing": 2,
-    "ui-page-spacing": 1,
     "ui-raw-button": 1
   },
   "packages/billing/src/components/settings/billing/ServiceCatalogManager.tsx": {
@@ -3170,7 +3153,6 @@
     "ui-raw-button": 1
   },
   "packages/projects/src/components/RemoveTeamDialog.tsx": {
-    "ui-overlay-spacing": 1,
     "ui-raw-label": 1
   },
   "packages/projects/src/components/SendStatusUpdateDialog.tsx": {
