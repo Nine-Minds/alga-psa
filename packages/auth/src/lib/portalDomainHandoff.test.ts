@@ -57,6 +57,7 @@ vi.mock('./PortalDomainModel', () => {
       const row = state.portal_domains.find((r) => r.domain === hostname.toLowerCase());
       return row ? map(row) : null;
     },
+    getActivePortalDomainByCanonicalHost: async () => null,
   };
 });
 

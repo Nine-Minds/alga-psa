@@ -16,7 +16,7 @@ import {
     isSecureCookieEnvironment,
     withDevPortSuffix,
 } from "./session";
-import { isInteractiveUserType, type ProductCode } from "@alga-psa/types";
+import { isClientUserType, isInteractiveUserType, type ProductCode } from "@alga-psa/types";
 import { assertInteractiveUser } from "./assertInteractiveUser";
 import { computeVanityRedirect, isHandoffPathname, isWebUrl } from "./portalDomainHandoff";
 import { applySubscriptionClaims, mintSessionToken } from "./sessionTokenMinting";
