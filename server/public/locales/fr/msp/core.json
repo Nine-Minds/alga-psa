@@ -171,6 +171,7 @@
       "importExport": "Importation/exportation",
       "email": "E-mail",
       "integrations": "Intégrations",
+      "mcpServer": "Serveur MCP",
       "extensions": "Extensions",
       "experimentalFeatures": "Fonctionnalités expérimentales",
       "profile": "Profil",

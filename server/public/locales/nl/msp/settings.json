@@ -6027,13 +6027,19 @@
       "empty": "Geen verbonden clients.",
       "meta": "{{host}} · verbonden op {{date}}",
       "disconnect": "Verbinding verbreken",
+      "serverUrl": {
+        "label": "MCP-serveradres",
+        "help": "Voeg dit adres toe in uw AI-app om deze te verbinden.",
+        "copied": "Adres gekopieerd",
+        "copyFailed": "Het adres kon niet worden gekopieerd."
+      },
       "errors": {
         "load": "Kan verbindingen niet laden.",
         "disconnect": "Kan de verbinding niet verbreken."
       },
       "dialog": {
         "title": "Verbinding met client verbreken",
-        "message": "Wilt u de verbinding met \"{{name}}\" verbreken? De client verliest onmiddellijk de toegang en moet opnieuw worden geautoriseerd om weer verbinding te maken.",
+        "message": "‘{{name}}’ loskoppelen? De toegang wordt direct ingetrokken en de gebeurtenisabonnementen van de client worden verwijderd. U moet de client opnieuw autoriseren om weer verbinding te maken.",
         "confirm": "Verbinding verbreken",
         "cancel": "Annuleren"
       }

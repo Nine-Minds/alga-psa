@@ -86,12 +86,29 @@ function tierLabel(tier: string | null, t: TFunction) {
 function refreshErrorMessage(
   result: { error?: string; code?: string; status?: LicenseStatus },
   t: TFunction,
+  formatLocaleDate: ReturnType<typeof useFormatters>["formatDate"],
 ): string | undefined {
   if (result.code === "credential_revoked") {
     return t("managementPage.errors.credentialRevoked", {
       defaultValue:
         "This appliance’s license credential was revoked. Connect it again with a new claim code from the licensing portal.",
     });
+  }
+  if (result.code === "subscription_lapsed" && result.status?.storedLicenseWrongTenant) {
+    // What ended is the other registration's subscription, not this appliance's.
+    const { state, expiresAt } = result.status;
+    const head = t("managementPage.errors.otherRegistrationEnded", {
+      defaultValue:
+        "The Pro subscription that ended belongs to a different registration, not to this appliance.",
+    });
+    return state === "trial" && expiresAt
+      ? `${head} ${t("managementPage.errors.trialNotAffected", {
+          date: formatLocaleDate(expiresAt, { month: "short", day: "numeric", year: "numeric" }),
+          defaultValue: "Your Pro trial is not affected and keeps running until {{date}}.",
+        })}`
+      : `${head} ${t("managementPage.errors.activateCorrectLicense", {
+          defaultValue: "Activate the correct license to unlock paid features.",
+        })}`;
   }
   if (result.code === "subscription_lapsed") {
     const sub = result.status?.subscription;
@@ -133,6 +150,66 @@ function refreshErrorMessage(
         })}`;
   }
   return result.error;
+}
+
+/**
+ * Localized text for a refused claim code, keyed by `code`; anything else falls
+ * back to the action's English `error`.
+ */
+function claimCodeErrorMessage(
+  result: { error?: string; code?: string },
+  t: TFunction,
+): string | undefined {
+  switch (result.code) {
+    case "tenant_mismatch":
+      return t("managementPage.errors.claimCodeTenantMismatch", {
+        defaultValue:
+          "This activation code belongs to a different registration, so nothing was changed on this appliance. In the licensing portal, open the registration for this appliance and issue an activation code there. If Pro was bought under the other registration, contact Nine Minds support to move it.",
+      });
+    case "install_code_not_activation":
+      return t("managementPage.errors.installCodeNotActivation", {
+        defaultValue:
+          "This is an install code, not an activation code, so nothing was activated. After buying Pro, get an activation code from the licensing portal and enter it here.",
+      });
+    case "superseded_claim_code":
+      return t("managementPage.errors.claimCodeSuperseded", {
+        defaultValue:
+          "This claim code was replaced by a newer one. Use the newest code from the licensing portal.",
+      });
+    case "invalid_claim_code":
+      return t("managementPage.errors.claimCodeInvalid", {
+        defaultValue: "Invalid claim code. Check the code and try again.",
+      });
+    case "expired_claim_code":
+      return t("managementPage.errors.claimCodeExpired", {
+        defaultValue:
+          "This claim code has expired. Request a new one from the licensing portal.",
+      });
+    case "consumed_claim_code":
+      return t("managementPage.errors.claimCodeConsumed", {
+        defaultValue: "This claim code has already been used.",
+      });
+    case "invalid_license_response":
+      return t("managementPage.errors.claimCodeLicenseUnusable", {
+        defaultValue:
+          "The license service returned a license that cannot be used on this appliance, so nothing was changed. Contact Nine Minds support.",
+      });
+    case "server_error":
+      return t("managementPage.errors.licenseServiceUnavailable", {
+        defaultValue: "The license service is not available right now. Try again shortly.",
+      });
+    case "license_service_unreachable":
+      return t("managementPage.errors.licenseServiceUnreachable", {
+        defaultValue:
+          "This appliance could not reach the license service. Check the appliance’s internet connection and try again.",
+      });
+    case "registration_rejected":
+      return t("managementPage.errors.claimCodeRejected", {
+        defaultValue: "Registration failed. Check the claim code and try again.",
+      });
+    default:
+      return result.error;
+  }
 }
 
 function statusPresentation(
@@ -389,7 +466,7 @@ export default function LicenseManagementPage() {
         );
       } else {
         setError(
-          result.error ??
+          claimCodeErrorMessage(result, t) ??
             t("managementPage.errors.activateClaimCode", {
               defaultValue: "Failed to activate claim code.",
             }),
@@ -437,7 +514,7 @@ export default function LicenseManagementPage() {
       } else {
         // A soft lapse still stored new subscription context — show it.
         if (result.status) await refresh(result.status);
-        setError(refreshErrorMessage(result, t) ??
+        setError(refreshErrorMessage(result, t, formatLocaleDate) ??
             t("managementPage.errors.refreshLicense", {
               defaultValue: "Failed to refresh the license.",
             }),
@@ -482,7 +559,8 @@ export default function LicenseManagementPage() {
   const canStartTrial = !status.trialUsed && status.state !== "licensed";
   const needsLicenseAttention =
     status.state === "license_expired" ||
-    status.state === "license_wrong_tenant";
+    status.state === "license_wrong_tenant" ||
+    status.storedLicenseWrongTenant === true;
   const showCode = codeOpen ?? needsLicenseAttention;
   const showLicenseRefresh = status.connected;
   const lastCheckIn = formatDateTime(status.lastCheckinAt);
@@ -544,6 +622,27 @@ export default function LicenseManagementPage() {
         badges={<Badge variant={TONE_BADGE[presentation.tone]}>{presentation.badge}</Badge>}
         description={presentation.description}
       >
+        {status.state === "trial" && status.storedLicenseWrongTenant ? (
+          <Alert id="license-stored-wrong-tenant-alert" variant="warning">
+            <AlertDescription>
+              <p className="font-medium text-[rgb(var(--color-text-900))]">
+                {t("managementPage.status.storedLicenseWrongTenant.title", {
+                  defaultValue: "The stored license belongs to a different registration",
+                })}
+              </p>
+              <p>
+                {t("managementPage.status.storedLicenseWrongTenant.description", {
+                  date: status.expiresAt
+                    ? formatLocaleDate(status.expiresAt, { month: "short", day: "numeric", year: "numeric" })
+                    : "",
+                  defaultValue:
+                    "Your Pro trial keeps running until {{date}}, but the stored license will not take over after that. Activate the correct license before the trial ends to keep Pro.",
+                })}
+              </p>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {status.subscription ? (
           <section id="license-subscription-lapse-section">
             <Alert
