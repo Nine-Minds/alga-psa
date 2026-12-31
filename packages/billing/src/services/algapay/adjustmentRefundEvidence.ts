@@ -25,6 +25,35 @@ export interface RefundEvidence {
   failureReason: string | null;
 }
 
+type RefundIdentity = Partial<Pick<RefundEvidence,
+  'allocationId' | 'requestId' | 'transactionId' | 'amount' | 'currency' | 'paymentId' | 'originalTransactionId' |
+  'externalReference' | 'refundId' | 'snapshotReversalId'
+>>;
+
+const REFUND_IDENTITY_FIELDS = [
+  'allocationId', 'requestId', 'transactionId', 'amount', 'currency', 'paymentId', 'originalTransactionId',
+  'externalReference', 'refundId', 'snapshotReversalId',
+] as const;
+
+export function compatibleRefundIdentity(left: RefundIdentity, right: RefundIdentity) {
+  return REFUND_IDENTITY_FIELDS.every(field =>
+    left[field] == null || right[field] == null || left[field] === right[field]);
+}
+
+export function acknowledgedRefundIdentity(payload: RefundCreateCommandPayload, requestId?: string | null): RefundIdentity {
+  return {
+    allocationId: payload.remote_allocation_id,
+    requestId: payload.remote_request_id ?? requestId,
+    transactionId: payload.remote_transaction_id,
+    amount: payload.amount,
+    currency: payload.currency,
+    paymentId: payload.payment_id,
+    originalTransactionId: payload.original_transaction_id,
+    externalReference: payload.remote_external_reference,
+    refundId: payload.remote_refund_id,
+  };
+}
+
 export interface MatchedRefund {
   adjustment: AlgapayAdjustmentRow;
   attempt: AlgapayAdjustmentAttemptRow;
@@ -297,14 +326,10 @@ export async function correlateAdjustmentRefund(
 
   const [{ command, attempt, payload }] = claims;
   if (!payload.remote_refund_id || payload.remote_transaction_id !== evidence.transactionId ||
-    (evidence.refundId && payload.remote_refund_id !== evidence.refundId) ||
-    (payload.remote_allocation_id && payload.remote_allocation_id !== evidence.allocationId) ||
-    (evidence.externalReference && payload.remote_external_reference &&
-      payload.remote_external_reference !== evidence.externalReference) ||
+    !compatibleRefundIdentity(acknowledgedRefundIdentity(payload, delegation?.remote_request_id), evidence) ||
     command.idempotency_key !== adjustmentRefundCommandKey(attempt) || payload.initiator_reference !== command.idempotency_key ||
-    payload.payment_id !== evidence.paymentId || payload.original_transaction_id !== evidence.originalTransactionId ||
     evidence.transactionId === evidence.originalTransactionId || !Number.isSafeInteger(evidence.amount) ||
-    evidence.amount <= 0 || payload.amount !== evidence.amount || payload.currency !== evidence.currency) {
+    evidence.amount <= 0) {
     return { kind: 'conflict' };
   }
   // Command replay may see the same incomplete envelope after acknowledgment.

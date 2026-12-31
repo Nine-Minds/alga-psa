@@ -25,7 +25,7 @@ import { isAlgaPayConfigured, loadAlgaPayServerConfig } from './connectionConfig
 import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from './publishHandlers';
 import { deriveAlgaPayInvoiceExternalRef } from './publishPolicy';
 import {
-  CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED,
+  CONTRADICTORY_REFUND, DEFERRED_REFUND_KIND, DEFERRED_REFUND_SUCCESS, REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED,
   hasUnresolvedRefundIdentity, isRefundIdentityDedupeKey,
 } from './adjustmentRefundConflict';
 import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
@@ -595,6 +595,10 @@ async function readPostingEvidence(
   for (const txn of transactions.filter(row => REVERSALS.has(row.transaction_kind)
       || row.original_transaction_id && row.transaction_kind !== 'refund_failed'
         && !DISPUTE_LIFECYCLE.has(row.transaction_kind))) {
+    // Archived observations retain their audit row. The reconciliation
+    // journal owns any remaining hold until definitive evidence covers it.
+    if (txn.transaction_kind === DEFERRED_REFUND_KIND && !txn.applied_at && !txn.metadata?.deferred_refund &&
+      Array.isArray(txn.metadata?.archived_deferred_refunds) && txn.metadata.archived_deferred_refunds.length) continue;
     const original = sourceByTxn(txn.connection_id, txn.original_transaction_id);
     const allocation = invoiceAllocations.find(row => row.connection_id === txn.connection_id && row.transaction_id === txn.transaction_id);
     const reversalPayment = paymentRows.get(allocation?.alga_payment_id);

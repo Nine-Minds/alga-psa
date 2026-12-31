@@ -4,6 +4,7 @@ import type { Knex } from 'knex';
 
 export const REFUND_ENTITLEMENT_ALREADY_PAID = 'refund_entitlement_already_paid';
 export const CONTRADICTORY_REFUND = 'refund_contradictory_success';
+export const DEFERRED_REFUND_KIND = 'refund_awaiting_identity';
 export const DEFERRED_REFUND_SUCCESS = 'deferred_refund_success';
 const LEGACY_REFUND_IDENTITY_PREFIX = 'refund_identity:';
 export const REFUND_IDENTITY_PREFIX = 'refund_identity_v2:';

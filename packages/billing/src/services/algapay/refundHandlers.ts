@@ -253,8 +253,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
       if (preparation === 'blocked') return { outcome: 'defer', errorCode: 'refund_reconciliation_required' };
       const adjustmentCommand = Boolean(preparation);
       const payload = preparation || claimedPayload;
-      let transactionId = payload.remote_transaction_id;
-      if (!adjustmentCommand || !transactionId || !payload.remote_refund_id) {
+      if (!adjustmentCommand || !payload.remote_transaction_id || !payload.remote_refund_id) {
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,
           amount: payload.amount,
@@ -278,7 +277,6 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           return { outcome: 'park', errorCode: REFUND_ACK_IDENTITY_CONFLICT };
         }
 
-        transactionId = refund.transaction_id;
         const recorded = await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
           if (adjustmentCommand && tx.knexTx) {
             const current = await algapayTables(tx.knexTx, ctx.tenant).commandOutbox().where({
@@ -313,7 +311,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         const { replayDeferredRefund } = await import('./moneyPostingHandlers');
         // A retry after local posting failure reads the persisted acknowledgment
         // above and replays only local evidence, without another POST.
-        await replayDeferredRefund(ctx, transactionId, payload.original_transaction_id);
+        await replayDeferredRefund(ctx);
       }
 
       return { outcome: 'succeeded' };
