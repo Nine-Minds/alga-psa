@@ -356,18 +356,18 @@ export function OutboundEmailDiagnosticsDialog({
               {liveSendEnabled && (
                 <div className="flex flex-wrap items-end gap-toolbar">
                   <div className="flex-1">
-                    <FormField label={t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}>
+                    <FormField
+                      label={t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}
+                      error={recipientError}
+                    >
                       <Input
-                      id="outbound-diagnostics-recipient"
-                      type="email"
-                      value={recipient}
-                      aria-invalid={!!recipientError}
-                      aria-describedby={recipientError ? "outbound-diagnostics-recipient-error" : undefined}
-                      placeholder="you@example.com"
-                      onChange={(event) => setRecipient(event.target.value)}
-                    />
+                        id="outbound-diagnostics-recipient"
+                        type="email"
+                        value={recipient}
+                        placeholder="you@example.com"
+                        onChange={(event) => setRecipient(event.target.value)}
+                      />
                     </FormField>
-                    {recipientError && <p id="outbound-diagnostics-recipient-error" role="alert" className="text-xs text-destructive mt-help">{recipientError}</p>}
                   </div>
                   <Button
                     id="outbound-diagnostics-run-live-send"

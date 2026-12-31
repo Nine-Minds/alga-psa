@@ -2791,7 +2791,7 @@ or dismiss guard works in a running app.
 | Repository ceiling | Before | Current |
 |---|---:|---:|
 | `ui-raw-label` | 703 | 436 |
-| `ui-error-text` | 432 | 357 |
+| `ui-error-text` | 432 | 356 |
 | `ui-dialog-footer` | 367 | 112 |
 | `ui-dialog-heading` | 160 | 85 |
 | `ui-required-mark` | 63 | 42 |

@@ -204,7 +204,7 @@ describe('XeroIntegrationSettings contracts', () => {
     expect(await screen.findByTestId('xero-live-mapping-manager')).toHaveTextContent('connection-1');
     expect(screen.getByText('Live Xero mapping & configuration')).toBeInTheDocument();
 
-    fireEvent.click(document.getElementById('xero-disconnect-button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect Xero' }));
     const prompt = await screen.findByRole('dialog');
     expect(prompt).toHaveClass('max-w-3xl');
     expect(prompt.querySelector('ul')).toHaveClass('overflow-y-auto');

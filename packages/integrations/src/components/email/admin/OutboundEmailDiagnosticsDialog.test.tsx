@@ -29,14 +29,6 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
 
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: any) => <input {...props} />,
-}));
-
-vi.mock('@alga-psa/ui/components/Label', () => ({
-  Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
-}));
-
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
@@ -44,12 +36,6 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 
 vi.mock('@alga-psa/ui/components/Badge', () => ({
   Badge: ({ children }: any) => <span>{children}</span>,
-}));
-
-vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, checked, onChange }: any) => (
-    <input id={id} type="checkbox" checked={checked} onChange={onChange} />
-  ),
 }));
 
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({
@@ -175,6 +161,8 @@ describe('OutboundEmailDiagnosticsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /send test email/i }));
 
     expect(await screen.findByText('Enter a valid recipient email address.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Send to')).toHaveAccessibleDescription('Enter a valid recipient email address.');
+    expect(screen.getByLabelText('Send to')).toHaveAttribute('aria-invalid', 'true');
     expect(runOutboundEmailDiagnosticsMock).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByPlaceholderText('you@example.com'), { target: { value: 'admin@example.com' } });

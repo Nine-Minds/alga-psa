@@ -36,7 +36,8 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
-  const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
+  const t = (key: string, options?: string | { defaultValue?: string }) =>
+    typeof options === 'string' ? options : options?.defaultValue ?? key;
   return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }), useFormatters: () => ({ locale: 'en' }) };
 });
 
@@ -325,11 +326,19 @@ describe('ThreecxIntegrationSettings', () => {
     await waitFor(() => expect(mocks.ok).toHaveBeenCalledWith({ contactId: 'c1', clientId: null }));
     fireEvent.click(await idleButton('Complete'));
     // The dialog mounts at document level, outside the render container.
-    await waitFor(() => expect(document.querySelector('#threecx-complete-email')).toBeTruthy());
-    expect((screen.getByRole('button', { name: 'Create contact' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(document.querySelector('#threecx-complete-email')!, { target: { value: 'no.mail@x.com' } });
-    await waitFor(() => expect((screen.getByRole('button', { name: 'Create contact' }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Create contact' }));
+    const email = await screen.findByRole('textbox', { name: 'Email' });
+    expect(email).toHaveAttribute('id', 'threecx-complete-email');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(email).toHaveValue('');
+    expect(save).toBeEnabled();
+    mocks.ok.mockClear();
+    fireEvent.click(save);
+    expect(email).toHaveAccessibleDescription('common:messages.invalidEmail');
+    expect(mocks.ok).not.toHaveBeenCalled();
+
+    fireEvent.change(email, { target: { value: 'no.mail@x.com' } });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
     await waitFor(() => expect(mocks.ok).toHaveBeenCalledWith(expect.objectContaining({ pendingId: 'p1', email: 'no.mail@x.com', number: '+15550001111' })));
   });
 

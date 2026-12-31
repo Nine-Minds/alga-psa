@@ -2522,7 +2522,7 @@
   },
   "packages/integrations/src/components/email/admin/OutboundEmailDiagnosticsDialog.tsx": {
     "ui-dialog-footer": 1,
-    "ui-error-text": 2,
+    "ui-error-text": 1,
     "ui-overlay-spacing": 1
   },
   "packages/integrations/src/components/email/forms/InboundEmailRuleForm.tsx": {
