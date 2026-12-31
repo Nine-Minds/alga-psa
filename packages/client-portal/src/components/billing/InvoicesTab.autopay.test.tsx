@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => {
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: mocks.translate }),
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => <table><tbody>{data.map((record: any) => <tr key={record.invoice_id}>{columns.map((column: any) => <td key={column.dataIndex}>{column.render ? column.render(record[column.dataIndex], record) : record[column.dataIndex]}</td>)}</tr>)}</tbody></table>,

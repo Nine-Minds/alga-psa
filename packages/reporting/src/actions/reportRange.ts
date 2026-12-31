@@ -12,8 +12,21 @@ export type ReportRangeDays = 7 | 30 | 90;
 
 /** An inclusive custom window; both bounds are calendar days (YYYY-MM-DD). */
 export interface ReportDateRange {
+  /** Scheduled links keep the calendar that was used to render the attachment. */
+  timeZone?: string;
   from: string;
   to: string;
+}
+
+// Validate at both the URL and action boundaries. Only a zone can be supplied,
+// never the schedule's principal, tenant or reference instant.
+export function validatedReportTimeZone(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 100 || !/^[A-Za-z][A-Za-z0-9_+/-]*$/.test(value)) return undefined;
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
 }
 
 export type ReportRangeInput = number | ReportDateRange;
@@ -131,9 +144,10 @@ export function resolveReportRange(input?: ReportRangeInput): ResolvedReportRang
     }
     const problem = checkReportDateRange(input);
     if (problem) throw new ReportRangeError(problem);
+    const timeZone = validatedReportTimeZone(input.timeZone);
     return {
       rangeDays: inclusiveDayCount(input.from, input.to),
-      range: { from: input.from, to: input.to },
+      range: { from: input.from, to: input.to, ...(timeZone ? { timeZone } : {}) },
     };
   }
   return { rangeDays: normalizeRangeDays(input), range: null };
@@ -150,7 +164,7 @@ export function clampReportRangeToToday(window: ResolvedReportRange, today: stri
   if (window.range.to <= today) return window;
   return {
     rangeDays: inclusiveDayCount(window.range.from, today),
-    range: { from: window.range.from, to: today },
+    range: { ...window.range, to: today },
   };
 }
 

@@ -27,3 +27,9 @@
 
 - Do not show IDs in the authoring table; resolve client and tag names.
 - Plan artifacts must stay free of customer names and ticket content.
+
+## 2026-12-30 — S4 repair: portal gate and own-client helper
+
+- Gate: `canAccessClientPortal(user)` in `packages/client-portal/src/lib/clientAuth.ts` (`isClientUserType`), registered in `NAMED_PERMISSION_GATES`. Chosen over RBAC because no permission is held by every client-portal role and this slice adds no permissions or migrations. Both portal actions return `[]` / `not_found` when it refuses (internal/MSP users).
+- Client derivation: `getClientIdFromPortalSession(conn, user, tenant)` (null-returning, tenant-scoped via `tenantDb`, takes the contact from the session, never a client id from the request). It shares a private contact -> client lookup with `getAuthenticatedClientId`, and is registered in `CLIENT_PORTAL_OWN_CLIENT_SCOPE` (read coverage only, not a permission check). Local `resolveSessionClientId` deleted.
+- No transaction is added: the read stays at exactly 2 SQL statements.

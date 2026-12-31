@@ -113,6 +113,12 @@ describe('parseForwardedHeaderBlock', () => {
     expect(block?.subject).toBe('VPN keeps dropping');
   });
 
+  it('reports where the envelope ends so a body that follows directly is kept', () => {
+    const lines = ['From: A <a@x.example>', 'Sent: d', 'To: b@x.example', 'Subject: s', 'First body line', '', 'More'];
+    expect(parseForwardedHeaderBlock(lines)?.endIndex).toBe(4);
+    expect(parseForwardedHeaderBlock([...lines.slice(0, 4), '', 'Body'])?.endIndex).toBe(4);
+  });
+
   it('is not coherent when the first line is not From', () => {
     expect(parseForwardedHeaderBlock(['Subject: x', 'From: a@b.example'])).toBeNull();
   });

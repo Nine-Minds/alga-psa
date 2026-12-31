@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
 import { tryNormalizeDateOnly } from '@alga-psa/types';
 import type { IClientContract } from '@alga-psa/types';
 import { v4 as uuidv4 } from 'uuid';
@@ -8,6 +8,7 @@ import { assertBoardScopedTicketStatusSelection } from '../lib/boardScopedTicket
 import { deriveClientContractStatus } from './clientContractStatus';
 import { getTenantLocalToday } from './tenantLocalDate';
 import { lockTenantBilling } from './billingMutationLock';
+import { withProfileCadenceSync } from './billingProfileCadenceSync';
 
 export type ClientContractErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'INVALID';
 
@@ -701,6 +702,7 @@ export async function getDetailedClientContract(
   const contractLines = await contractLinesQuery
     .where({
       'cc.client_contract_id': clientContractId,
+      'cl.is_active': true,
     })
     .distinct({ contract_line_id: 'cl.contract_line_id', contract_line_name: 'cl.contract_line_name' });
 
@@ -924,10 +926,20 @@ export async function updateClientContractAssignment(
     sanitized.renewal_cycle_end = null;
   }
 
-  const [updated] = await tenantDb(knexOrTrx, tenant).table<IClientContract>('client_contracts')
-    .where({ client_contract_id: clientContractId })
-    .update(sanitized as any)
-    .returning('*');
+  const write = async (conn: Knex | Knex.Transaction) => {
+    const [row] = await tenantDb(conn, tenant).table<IClientContract>('client_contracts')
+      .where({ client_contract_id: clientContractId })
+      .update(sanitized as any)
+      .returning('*');
+    return row;
+  };
+  // Another profile can bill on another cycle, which moves the lines' service periods.
+  const profileChanged = updateData.billing_profile_id !== undefined
+    && (updateData.billing_profile_id ?? null) !== (existing.billing_profile_id ?? null);
+  const updated = profileChanged
+    ? await withTransaction(knexOrTrx as Knex, (trx) =>
+        withProfileCadenceSync(trx, tenant, existing.client_id, () => write(trx)))
+    : await write(knexOrTrx);
 
   if (!updated) {
     throw new ClientContractError('NOT_FOUND', `Client contract ${clientContractId} not found`);

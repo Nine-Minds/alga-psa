@@ -20,6 +20,7 @@ import { blockNoteToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { displayAddressField, displayCountry, formatPostalAddress, toISODate, toPlainDate } from '@alga-psa/core';
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { buildBundleComponents } from '../invoiceBundleComponents/components';
+import { roundInvoiceQuantity } from '../invoiceQuantity';
 // toPlainDate is likely not needed here as we format to string for Wasm
 
 // Helper function to convert DateValue (Date or ISO string or Temporal) to ISO string for Wasm
@@ -311,18 +312,35 @@ export function buildInvoiceLocationGroups(items: WasmInvoiceLineItem[]): WasmIn
   return order.map((key) => grouped.get(key)!);
 }
 
+/**
+ * Attach each item's resolved `location` and derive `groupsByLocation` /
+ * `hasMultipleLocations`. The one definition of those fields, shared by issued
+ * invoices and the contract simulator. Mutates and returns the view model.
+ */
+export function applyInvoiceLocations(
+  viewModel: WasmInvoiceViewModel,
+  locationsById: ReadonlyMap<string, WasmInvoiceLineItemLocation>,
+): WasmInvoiceViewModel {
+  const items = viewModel.items ?? [];
+  const resolvedIds = new Set<string>();
+
+  for (const item of items) {
+    if (item.location_id && locationsById.has(item.location_id)) {
+      item.location = locationsById.get(item.location_id) ?? null;
+      resolvedIds.add(item.location_id);
+    } else if (!item.location) {
+      item.location = null;
+    }
+  }
+
+  viewModel.groupsByLocation = buildInvoiceLocationGroups(items);
+  viewModel.hasMultipleLocations = resolvedIds.size >= 2;
+
+  return viewModel;
+}
+
 /** Round minutes to display hours (6dp, like invoice_charges.quantity; minutes stay authoritative). */
 const minutesToHours = (minutes: number): number => Math.round((minutes / 60) * 1e6) / 1e6;
-
-/**
- * Display rounding for invoice quantities (2dp, integers untouched — the same
- * rule as the `formatQuantity` helpers in billing/compute). Applied to the
- * by-ticket presentation rows only; the 6dp stored/derived hours and the
- * authoritative minutes are never altered.
- */
-// LEVERAGE: pattern invoice-quantity-format — formatQuantity is copy-pasted in computeBucketCharges, computeUsageBasedCharges and computeRecurringQuantityCharges; this is a 4th variant. Extract one shared invoice quantity formatter.
-const roundInvoiceQuantity = (quantity: number): number =>
-  Number.isInteger(quantity) ? quantity : Math.round(quantity * 100) / 100;
 
 /**
  * Read-time description for a by-ticket row: plain text of the ticket description
@@ -536,7 +554,8 @@ function attachTicketPresentation(
   const eligible = new Set<string>();
   const sources: InvoiceTimeCollectionSource[] = [];
   const canonicalRow = (item: WasmInvoiceViewModel['items'][number]): InvoiceTicketPresentationRow => ({
-    ...item, timePresentation: true, label: '', rate: isTime(item.id) ? null : item.unitPrice,
+    ...item, quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
+    timePresentation: true, label: '', rate: isTime(item.id) ? null : item.unitPrice,
     ...(isTime(item.id) ? { rateKind: 'unknown' as const } : {}),
     rateDisplay: isTime(item.id) ? null : item.unitPrice, amount: item.total,
     contributions: [{ itemId: item.id, entryId: null, amount: item.total }],
@@ -735,7 +754,7 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
           unit_code: item.unit_code ?? null,
           unit_label: item.unit_label ?? null,
           description: String(item.description ?? ''),
-          quantity: toFiniteNumber(item.quantity),
+          quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
           unitPrice: toMinorUnits(item.unit_price),
           total: toMinorUnits(item.net_amount ?? item.total_price),
           taxAmount: toMinorUnits(item.tax_amount),
@@ -812,7 +831,7 @@ export function mapDbInvoiceToWasmViewModel(inputData: DbInvoiceViewModel | Wasm
         // Ensure numeric types are correct in case they were strings
         viewModel.items = (viewModel.items ?? []).map(item => ({
             ...item,
-            quantity: Number(item.quantity ?? 0),
+            quantity: roundInvoiceQuantity(toFiniteNumber(item.quantity)),
             unitPrice: Number(item.unitPrice ?? 0),
             total: Number(item.total ?? 0),
             ...(item.servicePeriodLabel === undefined

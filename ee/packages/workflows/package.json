@@ -113,6 +113,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alga-psa/conversations": "*",
     "@alga-psa/core": "*",
     "@alga-psa/db": "*",
     "@alga-psa/event-bus": "*",
@@ -124,6 +125,7 @@
     "ajv-formats": "^2.1.1",
     "cron-parser": "^4.9.0",
     "@temporalio/client": "~1.14.1",
+    "undici": ">=7.30.1 <8",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

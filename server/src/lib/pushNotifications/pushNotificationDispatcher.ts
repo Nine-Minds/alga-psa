@@ -1,4 +1,5 @@
 import logger from '@alga-psa/core/logger';
+import { getConnection, isTenantSuspended } from '@alga-psa/db';
 import { getActivePushTokensForUser, meetsPushPriorityThreshold } from './pushTokenService';
 import {
   buildGenericPushMessage,
@@ -244,6 +245,7 @@ export async function triggerPushForNotification(
 ): Promise<void> {
   const target = resolvePushTarget(notification);
   if (!target) return;
+  if (await isTenantSuspended(await getConnection(notification.tenant), notification.tenant)) return;
 
   const tokens = await getActivePushTokensForUser(
     notification.tenant,

@@ -1,7 +1,11 @@
+export type { SpreadsheetParseFailure } from './parse';
 export {
   convertSpreadsheets,
   convertSpreadsheetsToAmp,
   convertPriceBookSpreadsheet,
+  extractMarketplaceRowsFromSpreadsheet,
+  fileFormatNotes,
+  inspectEntitySpreadsheet,
   inspectSpreadsheet,
   runConversion,
 } from './convert';
@@ -9,23 +13,42 @@ export type {
   CsvConvertConfig,
   CsvConvertFileEntry,
   CsvConversionResult,
+  EntitySpreadsheetInspection,
   PriceBookConvertConfig,
   RunConversionOptions,
   SpreadsheetInspection,
 } from './convert';
-export { buildEntityRows, CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './engine';
+export { ambiguousValueNote, buildEntityRows } from './engine';
 export type { CsvConversionDiagnostic, CsvValueTransform, EntityRowsInput, StreamingEntityRowsInput } from './engine';
-export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets } from './parse';
+export { fileRowOf, withFileRow } from './fileRows';
+export { CLIENT_NAME_COLUMN, FULL_NAME_COLUMN } from './mappingTargets';
+export { parseSpreadsheet, streamSpreadsheet, parseXlsxSheets, SpreadsheetReadError, SpreadsheetParseError } from './parse';
 export type { ParsedSheet, StreamingSheet, ParsedWorksheet } from './parse';
 export {
   inferSpreadsheetMapping,
+  inferSpreadsheetMappingFromHeaders,
   inferPriceBookMapping,
+  inferPriceBookMappingFromHeaders,
   isPriceBookTarget,
+  priceBookTargetForHeader,
   priceColumnCurrency,
+  describePriceBookMonetaryDestinations,
   PRICE_BOOK_TARGETS,
+  MARKETPLACE_PRICE_BOOK_TARGETS,
 } from './mapping';
-export { expandPriceBookSheet } from './priceBook';
-export type { PriceBookExpandOptions } from './priceBook';
+export type {
+  MarketplacePriceBookTarget,
+  PriceBookMappingOptions,
+  PriceBookMonetaryDestination,
+  PriceBookMonetaryDestinationKind,
+} from './mapping';
+export { decimalCommaMatters, expandPriceBookSheet, extractMarketplacePriceBookRows } from './priceBook';
+export type {
+  PriceBookExpandOptions,
+  MarketplaceSpreadsheetExtraction,
+  MarketplaceSpreadsheetRow,
+  MarketplaceSpreadsheetSellPriceCell,
+} from './priceBook';
 export {
   normalizeBooleanFlag,
   normalizeDateOnly,

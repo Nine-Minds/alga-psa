@@ -418,6 +418,40 @@ describe('bucket usage report reads the period-scoped weighted ledger (real DB)'
     expect(rowC.utilization_percentage).toBe(125);
   });
 
+  it('keeps every other pool when one client has recorded periods that conflict with its cadence', async () => {
+    const scopedDb = tenantDb(db, tenantId);
+    const CONTRACT_D = `Report conflicting contract ${randomUUID().slice(0, 8)}`;
+    const { service_id: serviceId } = await scopedDb.table('service_catalog').first('service_id');
+    const conflicted = await seedContract({
+      scopedDb, contractName: CONTRACT_D, clientName: `report-client-d-${randomUUID().slice(0, 8)}`,
+      serviceId, burnMultiplier: 1, poolMinutes: 600,
+    });
+    // A quarterly client with a line still labelled monthly. The recorded rows
+    // sit on both sides of today, inside the line's month, so neither the
+    // quarter nor the month can be opened and the resolver refuses the pool.
+    const offset = (days: number) => dateOnly(new Date(Date.now() + days * 86_400_000));
+    await scopedDb.table('clients').where({ client_id: conflicted.clientId }).update({ billing_cycle: 'quarterly' });
+    await scopedDb.table('client_contracts').where({ client_id: conflicted.clientId }).update({ start_date: offset(-10) });
+    for (const [from, to] of [[-5, -1], [1, 5]]) {
+      await scopedDb.table('bucket_usage').insert({
+        tenant: tenantId, usage_id: randomUUID(), client_id: conflicted.clientId,
+        contract_line_id: conflicted.contractLineId, service_catalog_id: serviceId, bucket_id: conflicted.bucketId,
+        period_start: offset(from), period_end: offset(to),
+        minutes_used: 60, overage_minutes: 0, rolled_over_minutes: 0,
+      });
+    }
+    await expect(db.transaction((trx) => findOrCreateCurrentBucketUsageRecord(
+      trx, conflicted.clientId, serviceId, new Date().toISOString(), conflicted.contractLineId, tenantId,
+    ))).rejects.toMatchObject({ code: 'BUCKET_USAGE_PERIOD_CONFLICT' });
+
+    const report = await getBucketUsageReport();
+
+    const names = report.map((row: any) => row.contract_name);
+    expect(names).toEqual(expect.arrayContaining([CONTRACT_A, CONTRACT_B, CONTRACT_C]));
+    // Configured allowance only: nothing is inferred for the refused period.
+    expect(report.find((row: any) => row.contract_name === CONTRACT_D)).toMatchObject({ total_hours: 10, used_hours: 0 });
+  });
+
   it('shows a client-restricted viewer their own pooled rows, and only those', async () => {
     const unrestricted = mockCurrentUser;
     mockCurrentUser = { user_id: restrictedUserId, tenant: tenantId, user_type: 'internal' };

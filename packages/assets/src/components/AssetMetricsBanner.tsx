@@ -96,7 +96,7 @@ export const AssetMetricsBanner: React.FC<AssetMetricsBannerProps> = ({
         icon: AlertTriangle,
         color: 'yellow',
         text: t('assetMetricsBanner.securityStatuses.missingPatches', {
-          defaultValue: '{{count}} Missing Patches',
+          defaultValue: '{{count}} missing patches',
           count: issuesCount
         })
       };
@@ -134,16 +134,16 @@ export const AssetMetricsBanner: React.FC<AssetMetricsBannerProps> = ({
     <Card className="mb-6 bg-white overflow-hidden p-0">
       <div className="flex flex-col lg:flex-row justify-between lg:items-center divide-y lg:divide-y-0 lg:divide-x divide-gray-200">
         <MetricItem 
-          label={t('assetMetricsBanner.labels.healthStatus', { defaultValue: 'Health Status' })}
+          label={t('assetMetricsBanner.labels.healthStatus', { defaultValue: 'Health status' })}
           value={<StatusText text={health.text} color={health.color} icon={health.icon} />} 
         />
         
         <MetricItem 
-          label={t('assetMetricsBanner.labels.openTickets', { defaultValue: 'Open Tickets' })}
+          label={t('assetMetricsBanner.labels.openTickets', { defaultValue: 'Open tickets' })}
           value={
             <span className="text-sm font-semibold text-primary-600">
               {t('assetMetricsBanner.openTickets.active', {
-                defaultValue: '[{{count}} Active]',
+                defaultValue: '[{{count}} active]',
                 count: metrics.open_tickets_count
               })}
             </span>
@@ -152,7 +152,7 @@ export const AssetMetricsBanner: React.FC<AssetMetricsBannerProps> = ({
         />
 
         <MetricItem 
-          label={t('assetMetricsBanner.labels.securityStatus', { defaultValue: 'Security Status' })}
+          label={t('assetMetricsBanner.labels.securityStatus', { defaultValue: 'Security status' })}
           value={<StatusText text={security.text} color={security.color} icon={security.icon} />} 
         />
 

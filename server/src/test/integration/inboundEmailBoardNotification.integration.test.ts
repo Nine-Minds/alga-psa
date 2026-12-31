@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
 
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { stampSenderAuth } from '@alga-psa/shared/lib/email/__tests__/senderAuthFixtures';
 import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
 
 /**
@@ -276,7 +277,7 @@ describe('board notification rules: inbound email durable path (integration)', (
       const ticketPublisher = new InboundEmailOutboxEventPublisher({ trx, tenantId: tenant, inboxId, suppressCommentEmail: false });
       const commentPublisher = new InboundEmailOutboxEventPublisher({ trx, tenantId: tenant, inboxId, suppressCommentEmail: true });
       return processInboundEmailInApp(
-        { tenantId: tenant, providerId, emailData },
+        { tenantId: tenant, providerId, emailData: stampSenderAuth(emailData) },
         {
           collectDiagnostics: true,
           durableExecution: {

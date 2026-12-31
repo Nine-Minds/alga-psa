@@ -1,0 +1,4 @@
+id,client_id,site_id,name,firstname,surname,title,emailaddress,email2,email3,phonenumber,mobilenumber,inactive,custom_fields
+31,12,21,Ada Byron,Ada,Byron,CTO,ada@northwind.example,,,,555-0199,false,"{""Door code holder"":""Yes""}"
+32,,22,Grace Hopper,,,,grace@southbreeze.example,,,555-0200,,false,
+33,12,21,General User,,,,,,,,,false,

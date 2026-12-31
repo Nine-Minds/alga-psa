@@ -24,10 +24,7 @@
     "run": "Ausführen",
     "runReport": "Bericht ausführen",
     "running": "Wird ausgeführt…",
-    "save": "Speichern",
     "saveFailed": "Speichern fehlgeschlagen",
-    "saving": "Wird gespeichert…",
-    "search": "Suchen",
     "status": "Status",
     "to": "Bis",
     "today": "Heute",
@@ -526,10 +523,6 @@
       "returnLocationRequired": "Wählen Sie einen Rückgabestandort aus.",
       "sharedMailboxContact": "Freigegebene Postfächer können kein Leihgerät halten. Wählen Sie eine Person oder lassen Sie Kontakt leer."
     },
-    "openingBalance": {
-      "conflict": "Der Import steht im Konflikt mit vorhandenen Bestandsdatensätzen. Prüfen Sie die Datei erneut und versuchen Sie es noch einmal.",
-      "recordInvalid": "Einer der ausgewählten Anfangsbestandsdatensätze ist nicht mehr gültig. Prüfen Sie die Datei erneut und versuchen Sie es noch einmal."
-    },
     "permissions": {
       "inventoryRead": "Berechtigung verweigert: Leseberechtigung für den Bestand erforderlich",
       "inventoryUpdate": "Berechtigung verweigert: Aktualisierungsberechtigung für den Bestand erforderlich",
@@ -819,39 +812,70 @@
     "actions": {
       "import": "Importieren",
       "importRows": "{{count}} Zeilen importieren",
-      "importing": "Wird importiert…",
       "validate": "Prüfen",
       "validating": "Wird geprüft…"
     },
     "andMore": "…und {{count}} weitere",
     "andMoreValidRows": "…und {{count}} weitere gültige Zeilen",
-    "apply": {
-      "receipt": "{{count}} Wareneingang",
-      "receipts": "{{count}} Wareneingänge",
-      "success": "{{receipts}} importiert ({{units}}, {{value}}) als \"{{label}}\".",
-      "unit": "{{count}} Einheit",
-      "units": "{{count}} Einheiten"
-    },
     "chooseFileFirst": "Wählen Sie zuerst eine CSV-Datei.",
     "dialogTitle": "Anfangsbestände importieren",
     "errors": {
-      "headingPlural": "{{count}} Fehler — es wird nichts importiert, bis jede Zeile fehlerfrei ist:",
-      "headingSingular": "{{count}} Fehler — es wird nichts importiert, bis jede Zeile fehlerfrei ist:"
+      "heading": "Zeilen, die nicht importiert werden können: {{count}}"
     },
     "fields": {
       "batchLabel": "Stapelbezeichnung",
       "csvFile": "CSV-Datei",
       "enableTracking": "Bestandsverfolgung für noch nicht verfolgte Produkte aktivieren"
     },
-    "importFailed": "Import fehlgeschlagen — es wurde nichts geschrieben.",
     "intro": {
       "downloadTemplate": "Vorlage herunterladen",
       "forColumns": "für die erwarteten Spalten.",
-      "text": "Richten Sie den Anfangsbestand aus einer CSV ein. Jede Zeile wird als echter Wareneingang im Journal mit der Stapelbezeichnung erfasst — Zeilen mit einer Seriennummer werden zu einzelnen Einheiten, Zeilen ohne werden zu Mengenbeständen."
+      "text": "Richten Sie den Anfangsbestand aus einer CSV ein. Jede Zeile wird als echter Wareneingang im Journal mit der Stapelbezeichnung erfasst — Zeilen mit einer Seriennummer werden zu einzelnen Einheiten, Zeilen ohne werden zu Mengenbeständen.",
+      "repeat": "Ein Produkt wird an einem Standort je Stapelbezeichnung einmal hinzugefügt und eine Seriennummer nur einmal. Dieselbe Datei kann daher gefahrlos erneut importiert werden."
     },
     "openButton": "Anfangsbestände importieren",
     "readFileFailed": "Die Datei konnte nicht gelesen werden.",
     "rowPrefix": "Zeile {{row}}: ",
+    "rows": {
+      "headerRowMissing": "Die Datei benötigt eine Kopfzeile",
+      "tooManyRows": "Eine Datei darf höchstens {{max}} Zeilen enthalten",
+      "columnMissing": "Fehlende Spalte: {{column}}",
+      "rowTooLong": "Diese Zeile ist zu lang für den Import",
+      "productMissing": "SKU oder Produkt ist erforderlich",
+      "locationMissing": "Standort ist erforderlich",
+      "quantityInvalid": "Die Menge muss eine positive ganze Zahl sein",
+      "serialQuantity": "Eine Zeile mit Seriennummer muss die Menge 1 oder keine Menge haben",
+      "quantityMissing": "Für eine Zeile ohne Seriennummer ist eine Menge erforderlich",
+      "costInvalid": "Die Stückkosten müssen null oder ein positiver Betrag sein",
+      "locationNotFound": "Lagerstandort nicht gefunden, oder Sie können dort keinen Bestand hinzufügen",
+      "productNotFound": "Produkt nicht gefunden",
+      "alreadyImported": "Dieses Produkt hat an diesem Standort unter dieser Stapelbezeichnung bereits einen Anfangsbestand",
+      "alreadyImportedOther": "Unter dieser Stapelbezeichnung wurden an diesem Standort bereits {{imported}} hinzugefügt, in der Zeile steht {{quantity}}. Der Bestand bleibt unverändert. Importieren Sie eine fehlende Menge unter einer anderen Stapelbezeichnung",
+      "serialExists": "Eine Einheit mit dieser Seriennummer ist bereits vorhanden",
+      "macExists": "Eine Einheit mit dieser MAC-Adresse ist bereits vorhanden",
+      "trackingMissing": "Für dieses Produkt ist keine Bestandsverfolgung eingerichtet",
+      "trackingOff": "Die Bestandsverfolgung ist für dieses Produkt deaktiviert",
+      "serialNeeded": "Dieses Produkt wird nach Seriennummer verfolgt, die Zeile enthält aber keine",
+      "serialNotAllowed": "Dieses Produkt wird nicht nach Seriennummer verfolgt",
+      "mixedKinds": "Einige Zeilen dieses Produkts haben eine Seriennummer, andere nicht. Verwenden Sie für das ganze Produkt eine Art",
+      "duplicatePair": "Gleiches Produkt und gleicher Standort wie Zeile {{row}}. Keine dieser Zeilen wird importiert: Tragen Sie die Gesamtmenge in einer Zeile ein",
+      "duplicateSerial": "Gleiches Produkt und gleiche Seriennummer wie Zeile {{row}}",
+      "duplicateMac": "Gleiche MAC-Adresse wie Zeile {{row}}",
+      "willAdd": "Am Standort sind bereits {{quantity}} vorhanden. Der Import wird hinzugerechnet",
+      "conflict": "Die Zeile steht im Konflikt mit einer vorhandenen Einheit. Importieren Sie sie erneut.",
+      "referenceMissing": "Das Produkt oder der Standort dieser Zeile ist nicht mehr vorhanden. Importieren Sie die Datei erneut.",
+      "invalidValue": "Einer der Werte in dieser Zeile ist ungültig.",
+      "created": "Bestand hinzugefügt"
+    },
+    "skipInvalid": {
+      "label": "Ungültige Zeilen überspringen",
+      "off": "Aktivieren Sie diese Option, um nur die gültigen Zeilen zu importieren, oder korrigieren Sie die Datei und wählen Sie sie erneut aus.",
+      "on": "Die oben genannten Zeilen werden ausgelassen. Korrigieren Sie sie und importieren Sie die Datei erneut: Bereits importierte Zeilen werden nicht doppelt hinzugefügt."
+    },
+    "skipped": {
+      "heading": "Zeilen, die bereits importiert sind und übersprungen werden: {{count}}"
+    },
+    "skippedHelp": "Bereits importierte Bestände wurden nicht erneut hinzugefügt. Um einen weiteren Stapel derselben Produkte hinzuzufügen, importieren Sie ihn unter einer anderen Stapelbezeichnung.",
     "summary": {
       "bulkQuantity": "Mengenbestand:",
       "locations": "Standorte:",
@@ -886,7 +910,8 @@
       "component": "Komponente",
       "componentPlaceholder": "Produkt auswählen…",
       "sku": "SKU",
-      "unit": "Einheit"
+      "unit": "Einheit",
+      "defaultUnit": "Set"
     },
     "loadComponentsFailed": "Komponenten konnten nicht geladen werden",
     "loadKitsFailed": "Kits konnten nicht geladen werden",
@@ -899,7 +924,8 @@
     "actions": {
       "addComponent": "Komponente hinzufügen",
       "createKit": "Kit erstellen",
-      "createSalesOrder": "Kundenauftrag erstellen",
+      "newKit": "Neues Kit",
+      "createSalesOrder": "Neuer Kundenauftrag",
       "productSettings": "Produkteinstellungen öffnen",
       "updateQuantity": "Menge aktualisieren",
       "viewSalesOrders": "Kundenaufträge anzeigen"
@@ -1066,8 +1092,6 @@
       "overdueSuffix": " · {{n}} überfällig"
     },
     "filter": {
-      "label": "Anzeigen",
-      "all": "Alle Leihgeräte",
       "overdue": "Nur überfällige"
     },
     "empty": {
@@ -1096,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Standort hinzufügen",
+    "newLocation": "Neuer Standort",
     "addressLabel": "Adresse (optional)",
     "assignedPlaceholder": "Wem gehört dieser Standort?",
     "cityPlaceholder": "Stadt",
@@ -1245,6 +1270,7 @@
       "submit": "Einreichen"
     },
     "addPurchaseOrder": "Bestellung hinzufügen",
+    "newPurchaseOrder": "Neue Bestellung",
     "allVendors": "Alle Lieferanten",
     "amountOnOrder": "{{amount}} bestellt",
     "mixedCurrencyOnOrder": "{{count}} Bestellungen über mehrere Währungen hinweg bestellt",
@@ -1393,9 +1419,6 @@
       "repaired": "Repariert"
     },
     "ageAtVendor": "seit {{days}} T beim Lieferanten",
-    "filters": {
-      "statusActive": "RMA-Fälle mit Status {{status}} werden angezeigt."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "RMA-Referenz",
@@ -1534,7 +1557,7 @@
       "confirmShipment": "Versand bestätigen",
       "confirming": "Wird bestätigt…",
       "createBackorderPo": "Entwurfs-PO für Rückstand erstellen",
-      "createDropShipPo": "Direktversand-PO erstellen",
+      "createDropShipPo": "Direktversand-PO hinzufügen",
       "createPo": "PO erstellen",
       "creating": "Wird erstellt…",
       "document": "Dokument",
@@ -1552,6 +1575,7 @@
       "printLabel": "Etikett drucken"
     },
     "addSalesOrder": "Kundenauftrag hinzufügen",
+    "newSalesOrder": "Neuer Kundenauftrag",
     "allocationMode": {
       "hard": "Fest",
       "soft": "Weich"
@@ -1650,8 +1674,8 @@
       "unitPriceIn": "Stückpreis ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Kundenaufträge mit {{kit}} werden angezeigt.",
-      "invoiceableActive": "Kundenaufträge mit ausgelieferten, nicht abgerechneten Artikeln werden angezeigt."
+      "invoiceable": "Erfüllt, nicht abgerechnet",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Aus Angebot",
     "fulfillDialog": {
@@ -1668,6 +1692,7 @@
       "selectedMany": "{{count}} Einheiten ausgewählt",
       "selectedOne": "{{count}} Einheit ausgewählt",
       "shortStockNote": "Bestandsmangel wird gewarnt, aber nie blockiert — konsistent mit der automatischen Materialabrechnung.",
+      "nonStockNote": "Dieser Artikel führt keine Bestandsverfolgung; es wird kein Bestand verbraucht.",
       "softAllocatedOther": "Einem anderen Auftrag weich zugeordnet",
       "sourceLocation": "Quellstandort",
       "title": "Ausliefern — {{name}}"
@@ -2020,7 +2045,7 @@
       "open": "Öffnen",
       "void": "Stornieren"
     },
-    "addBill": "Rechnung hinzufügen",
+    "addBill": "Neue Rechnung",
     "allStatuses": "Alle Status",
     "billCreated": "Rechnung erstellt (Entwurf).",
     "billLoadError": "Die Rechnung konnte nicht geladen werden.",
@@ -2118,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Lieferant hinzufügen",
+    "newVendor": "Neuer Lieferant",
     "columns": {
       "contact": "Kontakt",
       "email": "E-Mail",
@@ -2225,6 +2251,33 @@
       "approved": "Anfrage genehmigt.",
       "rejected": "Anfrage abgelehnt.",
       "failed": "Diese Anfrage kann gerade nicht aktualisiert werden."
+    }
+  },
+  "inventoryValue": {
+    "title": "Lagerwert",
+    "subtitle": "Lagerbestand zu Kosten bewertet, nach Produkt und Standort.",
+    "empty": "Kein Lagerbestand vorhanden.",
+    "loading": "Lagerwert wird geladen…",
+    "runFailed": "Der Lagerwertbericht konnte nicht ausgeführt werden.",
+    "totalsRow": "Summe",
+    "perUnitCost": "Pro Einheit",
+    "unassignedLocation": "Kein Standort",
+    "totalForCurrency": "Lagerwert ({{currency}})",
+    "unitsOnHand": "{{count}} auf Lager",
+    "serializedYes": "Ja",
+    "serializedNo": "Nein",
+    "actions": {
+      "csv": "CSV herunterladen"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Standort",
+      "serialized": "Serialisiert",
+      "quantity": "Auf Lager",
+      "unitCost": "Stückkosten",
+      "value": "Wert zu Kosten",
+      "currency": "Währung"
     }
   }
 }

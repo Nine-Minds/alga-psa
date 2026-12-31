@@ -36,9 +36,14 @@ export interface IQuoteItem extends TenantEntity {
   /** Snapshot of the catalog item's description taken when the line was added
    *  or its catalog selection changed. Null for custom/discount lines, for
    *  catalog rows whose description was empty at capture time, and for rows
-   *  created before this column existed. Never refreshed from the catalog
-   *  after capture. */
+   *  created before this column existed. Never refreshed automatically: it
+   *  changes only through an explicit write that names this line (a user edit
+   *  or "Use current product description"). */
   catalog_description?: string | null;
+  /** True when, at the line's last explicit write, `catalog_description`
+   *  differed from the product's catalog text. Server-derived; never accepted
+   *  from callers. */
+  catalog_description_edited?: boolean;
   quantity: number;
   unit_price: number;
   cost?: number | null;
@@ -67,6 +72,14 @@ export interface IQuoteItem extends TenantEntity {
   /** Read-only, client-portal payload only: exact percentage behind `tax_amount_if_included`, so the preview can re-tax the row on its discounted base. Never persisted. */
   tax_rate_if_included?: number | null;
   location_id?: string | null;
+  /** Set by recalculation when this taxable row's region had no active rate: its tax is stored as 0, not calculated. */
+  tax_unresolved?: boolean;
+  /** The document the line's picture came from. Server-written. */
+  image_document_id?: string | null;
+  /** The stored preview the quote shows; null while that preview is still being made. Server-written. */
+  image_file_id?: string | null;
+  /** "No image" was chosen on this line. */
+  image_hidden?: boolean | null;
   created_by?: string | null;
   updated_by?: string | null;
   created_at?: ISO8601String;
@@ -94,12 +107,20 @@ export type QuoteTermsBlockContent = Array<Record<string, unknown>>;
 export interface IQuoteDecisionSummary {
   decision_id: string;
   decision: 'accepted' | 'rejected';
-  method: 'portal' | 'email_link' | 'msp_marked';
+  method: 'portal' | 'email_link' | 'msp_marked' | 'external';
   signer_name?: string | null;
   signer_email?: string | null;
   signer_title?: string | null;
   comment?: string | null;
   decided_at: ISO8601String;
+}
+
+/** The outside quoting tool an imported, already ordered quote came from. MSP-side only. */
+export interface IQuoteExternalSource {
+  system: string;
+  external_quote_id: string;
+  external_number: string | null;
+  url: string | null;
 }
 
 export interface IQuote extends TenantEntity {
@@ -138,6 +159,8 @@ export interface IQuote extends TenantEntity {
   accepted_by_name?: string | null;
   /** Decision audit rows, newest first (from quote_decisions). Populated by getQuote. */
   decisions?: IQuoteDecisionSummary[];
+  /** Loaded by the MSP quote detail only; never part of the document, email or client portal. */
+  external_source?: IQuoteExternalSource | null;
   rejected_at?: ISO8601String | null;
   rejection_reason?: string | null;
   cancelled_at?: ISO8601String | null;
@@ -151,6 +174,16 @@ export interface IQuote extends TenantEntity {
   updated_at?: ISO8601String;
   quote_items?: IQuoteItem[];
   quote_activities?: IQuoteActivity[];
+  /** Returned by an update that changed the client on a draft quote. Never stored on the quote. */
+  tax_area_changes?: IQuoteTaxAreaChanges;
+}
+
+/** What a client change did to the tax areas saved on a quote's non-discount lines. */
+export interface IQuoteTaxAreaChanges {
+  /** The old client's area was replaced; `to` is null when nothing resolves one. */
+  changed: Array<{ quote_item_id: string; from: string; to: string | null }>;
+  /** Not one of the old client's areas, so left as it was. */
+  kept: Array<{ quote_item_id: string; tax_region: string }>;
 }
 
 export interface IQuoteWithClient extends IQuote {
@@ -201,7 +234,7 @@ export interface QuoteConversionPreviewDiscount {
 
 export interface QuoteConversionPreview {
   quote_id: string;
-  available_actions: Array<'contract' | 'invoice' | 'both'>;
+  available_actions: Array<'contract' | 'invoice' | 'both' | 'sales_order'>;
   /** An existing sales order must be reconciled before creating the remaining invoice. */
   invoice_error?: string | null;
   /** Set when a recurring item cannot become a billable contract line; contract conversion is unavailable. */
@@ -290,6 +323,10 @@ export interface QuoteViewModelLineItem {
   location_id?: string | null;
   /** Resolved location object, when available. */
   location?: QuoteViewModelLocation | null;
+  /** The line's picture as embedded data. Loaded only for a layout that shows it. */
+  image_url?: string | null;
+  /** Alternative text: the line name, never the document name. */
+  image_alt?: string | null;
 }
 
 export interface QuoteViewModelPhase {

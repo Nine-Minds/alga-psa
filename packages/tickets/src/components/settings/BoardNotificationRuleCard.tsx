@@ -20,7 +20,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { EmailRecipientsInput } from '@alga-psa/ui/components/EmailRecipientsInput';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import MultiUserAndTeamPicker from '@alga-psa/ui/components/MultiUserAndTeamPicker';
 import SearchableSelect, { type SelectOption } from '@alga-psa/ui/components/SearchableSelect';
@@ -238,21 +238,12 @@ const TICKET_ORIGIN_OPTIONS: Array<{
   labelKey: string;
   fallback: string;
 }> = [
-  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created Internally' },
-  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via Client Portal' },
-  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via Inbound Email' },
+  { value: TICKET_ORIGINS.INTERNAL, labelKey: 'origin.internal', fallback: 'Created internally' },
+  { value: TICKET_ORIGINS.CLIENT_PORTAL, labelKey: 'origin.clientPortal', fallback: 'Created via client portal' },
+  { value: TICKET_ORIGINS.INBOUND_EMAIL, labelKey: 'origin.inboundEmail', fallback: 'Created via inbound email' },
   { value: TICKET_ORIGINS.API, labelKey: 'origin.api', fallback: 'Created via API' },
-  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by Recurring Schedule' },
+  { value: TICKET_ORIGINS.RECURRING, labelKey: 'origin.recurring', fallback: 'Created by recurring schedule' },
 ];
-
-function parseNumericInput(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 function toggleStringSelection(list: string[], value: string, checked: boolean): string[] {
   return checked
@@ -641,46 +632,40 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-minutes`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationThresholdLabel', 'Threshold (minutes)')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-minutes`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MINUTES}
                     max={ESCALATION_MAX_MINUTES}
-                    value={rule.unassigned_escalation_minutes ?? ''}
-                    onChange={(e) =>
-                      onUpdate({ unassigned_escalation_minutes: parseNumericInput(e.target.value) })
-                    }
+                    value={rule.unassigned_escalation_minutes}
+                    onChange={(value) => onUpdate({ unassigned_escalation_minutes: value ?? null })}
                   />
                 </div>
                 <div>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-repeat-minutes`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationRepeatLabel', 'Repeat every (minutes)')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-repeat-minutes`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MINUTES}
                     max={ESCALATION_MAX_MINUTES}
-                    value={rule.escalation_repeat_minutes ?? ''}
+                    value={rule.escalation_repeat_minutes}
                     placeholder={t('ticketing.boards.editor.sections.notificationsEscalationRepeatPlaceholder', 'Send once')}
-                    onChange={(e) =>
-                      onUpdate({ escalation_repeat_minutes: parseNumericInput(e.target.value) })
-                    }
+                    onChange={(value) => onUpdate({ escalation_repeat_minutes: value ?? null })}
                   />
                 </div>
                 <div>
                   <Label htmlFor={`board-notification-rule-${index}-escalation-max-reminders`}>
                     {t('ticketing.boards.editor.sections.notificationsEscalationMaxRemindersLabel', 'Max reminders')}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`board-notification-rule-${index}-escalation-max-reminders`}
-                    type="number"
+                    maxDecimals={0}
                     min={ESCALATION_MIN_MAX_REMINDERS}
                     max={ESCALATION_MAX_MAX_REMINDERS}
-                    value={rule.escalation_max_reminders ?? ''}
-                    onChange={(e) =>
-                      onUpdate({ escalation_max_reminders: parseNumericInput(e.target.value) })
-                    }
+                    value={rule.escalation_max_reminders}
+                    onChange={(value) => onUpdate({ escalation_max_reminders: value ?? null })}
                   />
                 </div>
               </div>
@@ -1131,7 +1116,7 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_email: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-email`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send Email')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverEmail', 'Send email')}
             </Label>
           </div>
           <div className="flex items-center gap-2">
@@ -1141,14 +1126,14 @@ export const BoardNotificationRuleCard: React.FC<BoardNotificationRuleCardProps>
               onChange={(e) => onUpdate({ deliver_in_app: (e.target as HTMLInputElement).checked })}
             />
             <Label htmlFor={`board-notification-rule-${index}-deliver-in-app`}>
-              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send In-App & Mobile Push')}
+              {t('ticketing.boards.editor.sections.notificationsDeliverInApp', 'Send in-app & mobile push')}
             </Label>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
             'ticketing.boards.editor.sections.notificationsDeliveryChannelsHelp',
-            'Unchecking Email while keeping In-App & Mobile Push enabled delivers native Alga Mobile push notifications without inbox clutter.'
+            'Unchecking Email while keeping In-app & mobile push enabled delivers native Alga Mobile push notifications without inbox clutter.'
           )}
         </p>
       </div>

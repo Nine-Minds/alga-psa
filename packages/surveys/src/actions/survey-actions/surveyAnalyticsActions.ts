@@ -84,12 +84,19 @@ export const getSurveyRecentResponses = withAuth(async (
 });
 
 export const getSurveyQuestionDistributions = withAuth(async (
-  _user,
+  user,
   { tenant },
   filters?: SurveyDashboardFilters
-): Promise<SurveyQuestionDistribution[]> => {
+): Promise<SurveyQuestionDistribution[] | ActionPermissionError | ActionMessageError> => {
   const { knex } = await createTenantKnex();
-  return SurveyAnalyticsService.getQuestionDistributions(knex, tenant, filters);
+  const refused = await reportAccessRefusal(user, tenant, 'csat-dashboard', knex);
+  if (refused) return refused;
+  // Form definitions are tenant configuration. The service only looks up
+  // version IDs from responses already admitted by the client's scope.
+  const db = await clientScopedTenantDb(knex, tenant, user, {
+    reportId: 'csat-dashboard', passthrough: ['survey_form_versions'],
+  });
+  return SurveyAnalyticsService.getQuestionDistributions({ conn: knex, db }, tenant, filters);
 });
 
 export const getSurveyResponsesPage = withAuth(async (

@@ -20,7 +20,9 @@ import {
   isInvoiceLinkEligible,
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
+import { PaymentLinkError } from './paymentLinkError';
 import { getPaymentService } from './paymentActions';
+import { hasProcessingBankDebit } from '../services/directCollectionState';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
   isAlgaPayFlagEnabled,
@@ -32,6 +34,7 @@ export type PayLinkFallbackReason =
   | 'invalid'
   | 'expired'
   | 'not_payable'
+  | 'payment_pending'
   | 'unavailable';
 
 export type PayLinkResolution =
@@ -42,11 +45,14 @@ export interface PayLinkDeps {
   now: () => Date;
   loadInvoice: (tenantId: string, invoiceId: string) => Promise<InvoiceLinkEligibilityFields | null>;
   /** Active/new provider session URL, or null when none can be produced. May throw. */
-  getCheckoutUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
+  getCheckoutUrl: (tenantId: string, invoiceId: string, options?: { verifyCollection: true }) => Promise<string | null>;
   buildPortalUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
   /** Optional overrides for AlgaPay flag & hosted URL lookup (defaults to live flag + DB lookup). */
   isAlgaPayEnabled?: (tenantId: string) => Promise<boolean>;
-  getAlgaPayHostedUrl?: (tenantId: string, invoiceId: string) => Promise<string | 'pending' | null>;
+  getAlgaPayHostedUrl?: (
+    tenantId: string,
+    invoiceId: string,
+  ) => Promise<string | 'pending' | 'expired' | null>;
 }
 
 /**
@@ -79,11 +85,13 @@ const defaultDeps: PayLinkDeps = {
       );
     return row ?? null;
   },
-  async getCheckoutUrl(tenantId, invoiceId) {
+  async getCheckoutUrl(tenantId, invoiceId, options) {
     const paymentService = await getPaymentService(tenantId);
     if (!paymentService) return null;
     if (!(await paymentService.hasEnabledProvider())) return null;
-    const link = await paymentService.getOrCreatePaymentLink(invoiceId);
+    const link = options
+      ? await paymentService.getOrCreatePaymentLink(invoiceId, options)
+      : await paymentService.getOrCreatePaymentLink(invoiceId);
     return link?.url ?? null;
   },
   buildPortalUrl: buildPortalInvoiceUrl,
@@ -92,6 +100,7 @@ const defaultDeps: PayLinkDeps = {
     const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId);
     if (lookup.status === 'ready') return lookup.url;
     if (lookup.status === 'pending') return 'pending';
+    if (lookup.status === 'unavailable' && lookup.reason === 'authority_expired') return 'expired';
     return null;
   },
 };
@@ -117,14 +126,30 @@ export async function resolvePayLink(
     // Only a direct-owned invoice may mint a Checkout session. An AlgaPay-owned
     // invoice never calls getCheckoutUrl; when `alga-pay` is enabled it redirects
     // safely to its stored hosted_url (or falls back `unavailable` while pending).
-    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, invoice, skipProviderProbe: true });
+    const checkAlgaPayEnabled = deps.isAlgaPayEnabled ?? defaultDeps.isAlgaPayEnabled!;
+    const algaPayEnabled = await checkAlgaPayEnabled(tenantId);
+    const { owner, reason } = await resolveInvoiceCollectionOwner({
+      tenantId, invoiceId, invoice, skipProviderProbe: true,
+      failClosedOnDirectLookupError: algaPayEnabled,
+      verifyDelegatedCheckout: true,
+      allowDirectCheckoutRecovery: true,
+    });
+    if (reason === 'algapay-collection-conflict' &&
+        await hasProcessingBankDebit(await getConnection(), tenantId, invoiceId)) {
+      return fallback('payment_pending');
+    }
+    if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
+      return fallback('unavailable');
+    }
     if (owner === 'algapay') {
-      const checkAlgaPayEnabled = deps.isAlgaPayEnabled ?? defaultDeps.isAlgaPayEnabled!;
-      if (!(await checkAlgaPayEnabled(tenantId))) {
+      if (!algaPayEnabled) {
         return fallback('not_payable');
       }
       const resolveAlgaPayUrl = deps.getAlgaPayHostedUrl ?? defaultDeps.getAlgaPayHostedUrl!;
       const hostedUrl = await resolveAlgaPayUrl(tenantId, invoiceId);
+      if (hostedUrl === 'expired') {
+        return fallback('expired');
+      }
       if (!hostedUrl || hostedUrl === 'pending') {
         return fallback('unavailable');
       }
@@ -136,7 +161,9 @@ export async function resolvePayLink(
     }
     if (owner !== 'direct') return fallback('not_payable');
 
-    const url = await deps.getCheckoutUrl(tenantId, invoiceId);
+    const url = algaPayEnabled || reason === 'pinned-direct'
+      ? await deps.getCheckoutUrl(tenantId, invoiceId, { verifyCollection: true })
+      : await deps.getCheckoutUrl(tenantId, invoiceId);
     if (!url) return fallback('not_payable');
     if (!isSafeCheckoutRedirect(url)) {
       logger.error('[billing/payLinkResolver] Rejected unsafe checkout redirect URL', { tenantId, invoiceId });
@@ -144,6 +171,7 @@ export async function resolvePayLink(
     }
     return { kind: 'redirect', url };
   } catch (error) {
+    if (error instanceof PaymentLinkError && error.code === 'payment_pending') return fallback('payment_pending');
     logger.error('[billing/payLinkResolver] Failed to resolve payment link', { tenantId, invoiceId, error });
     return fallback('unavailable');
   }

@@ -6,7 +6,11 @@ import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { getClientIdFromPortalUser } from '../lib/clientPortalAccess';
+import {
+  getClientIdFromPortalUser,
+  getPermittedBillingProfileIdsForPortalUser,
+  resolveEffectiveInvoiceBillingProfileId,
+} from '../lib/clientPortalAccess';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
@@ -62,8 +66,36 @@ export async function getInvoiceAutopayContexts(invoiceIds: string[]): Promise<R
     if (!user.contact_id) return {};
     const contact = await tenantDb(knex, tenantId).table('contacts').where({ contact_name_id: user.contact_id }).first('client_id');
     if (!contact?.client_id) return {};
-    const rows = await tenantDb(knex, tenantId).table('invoices').where({ client_id: contact.client_id }).whereIn('invoice_id', invoiceIds).select('invoice_id');
-    permittedInvoiceIds = rows.map((row: { invoice_id: string }) => row.invoice_id);
+    const permittedProfiles = await getPermittedBillingProfileIdsForPortalUser(
+      knex,
+      tenantId,
+      user,
+      contact.client_id,
+    );
+    const rows = await tenantDb(knex, tenantId)
+      .table('invoices')
+      .where({ client_id: contact.client_id })
+      .whereIn('invoice_id', invoiceIds)
+      .select('invoice_id', 'billing_profile_id', 'client_id');
+    if (permittedProfiles) {
+      let defaultProfileId: string | null | undefined;
+      const allowed: string[] = [];
+      for (const row of rows as Array<{ invoice_id: string; billing_profile_id?: string | null; client_id?: string | null }>) {
+        let effectiveProfileId = row.billing_profile_id ?? null;
+        if (!effectiveProfileId) {
+          if (defaultProfileId === undefined) {
+            defaultProfileId = await resolveEffectiveInvoiceBillingProfileId(knex, tenantId, row);
+          }
+          effectiveProfileId = defaultProfileId;
+        }
+        if (effectiveProfileId && permittedProfiles.has(effectiveProfileId)) {
+          allowed.push(row.invoice_id);
+        }
+      }
+      permittedInvoiceIds = allowed;
+    } else {
+      permittedInvoiceIds = rows.map((row: { invoice_id: string }) => row.invoice_id);
+    }
   } else if (!await hasPermission(user, 'billing', 'read')) {
     return {};
   }
@@ -175,18 +207,19 @@ export async function hasEnabledPaymentProvider(): Promise<boolean> {
 async function resolveAlgaPayPaymentLink(
   tenantId: string,
   invoiceId: string,
-  options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean },
-): Promise<{ handled: false } | { handled: true; result: PaymentLinkResult | null }> {
+  options: { currentUser?: IUserWithRoles | null; throwOnPending: boolean; allowDirectCheckoutRecovery?: boolean },
+): Promise<{ handled: false; algaPayEnabled?: boolean; verifiedBalanceDue?: number } | { handled: true; result: PaymentLinkResult | null }> {
   const { knex } = await createTenantKnex(tenantId);
   const db = tenantDb(knex, tenantId);
   const invoice = await db
     .table('invoices')
     .where({ invoice_id: invoiceId })
     .first<
-      (InvoiceLinkEligibilityFields & { client_id?: string | null }) | undefined
+      (InvoiceLinkEligibilityFields & { client_id?: string | null; billing_profile_id?: string | null }) | undefined
     >(
       'invoice_id',
       'client_id',
+      'billing_profile_id',
       'status',
       'finalized_at',
       'invoice_type',
@@ -196,15 +229,20 @@ async function resolveAlgaPayPaymentLink(
     );
 
   if (!invoice) {
-    // Missing invoice: never serve an AlgaPay link; if delegated, refuse without
-    // falling through to direct Stripe. Non-delegated calls preserve legacy behavior.
+    const algaPayEnabled = await isAlgaPayFlagEnabled({
+      tenantId,
+      userId: options.currentUser?.user_id,
+    });
+    if (algaPayEnabled) return { handled: true, result: null };
+    // Preserve legacy direct behavior for nondelegated invoices.
     const { owner } = await resolveInvoiceCollectionOwner({
       tenantId,
       invoiceId,
       knex,
       skipProviderProbe: true,
+      verifyDelegatedCheckout: true,
     });
-    return owner === 'algapay' ? { handled: true, result: null } : { handled: false };
+    return owner === 'direct' ? { handled: false } : { handled: true, result: null };
   }
 
   // Enforce caller authorization before disclosing any hosted payment link:
@@ -215,6 +253,22 @@ async function resolveAlgaPayPaymentLink(
       const clientId = await getClientIdFromPortalUser(knex, options.currentUser, tenantId);
       if (!clientId || invoice.client_id !== clientId) {
         return { handled: true, result: null };
+      }
+      const permittedProfiles = await getPermittedBillingProfileIdsForPortalUser(
+        knex,
+        tenantId,
+        options.currentUser,
+        clientId,
+      );
+      if (permittedProfiles) {
+        const effectiveProfileId = await resolveEffectiveInvoiceBillingProfileId(
+          knex,
+          tenantId,
+          invoice,
+        );
+        if (!effectiveProfileId || !permittedProfiles.has(effectiveProfileId)) {
+          return { handled: true, result: null };
+        }
       }
     } else if (!(await hasPermission(options.currentUser, 'billing', 'read'))) {
       return { handled: true, result: null };
@@ -227,20 +281,33 @@ async function resolveAlgaPayPaymentLink(
     return { handled: true, result: null };
   }
 
-  const { owner } = await resolveInvoiceCollectionOwner({
+  const algaPayEnabled = await isAlgaPayFlagEnabled({
+    tenantId,
+    userId: options.currentUser?.user_id,
+  });
+  const { owner, reason, verifiedBalanceDue } = await resolveInvoiceCollectionOwner({
     tenantId,
     invoiceId,
     invoice,
     knex,
     skipProviderProbe: true,
+    failClosedOnDirectLookupError: algaPayEnabled,
+    verifyDelegatedCheckout: true,
+    allowDirectCheckoutRecovery: options.allowDirectCheckoutRecovery,
   });
-  if (owner !== 'algapay') {
-    return { handled: false };
+  if (reason === 'algapay-collection-conflict' || reason === 'provider-error') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'payment_link_creation_failed',
+        'We could not start the payment. Please try again.',
+      );
+    }
+    return { handled: true, result: null };
   }
-  const algaPayEnabled = await isAlgaPayFlagEnabled({
-    tenantId,
-    userId: options.currentUser?.user_id,
-  });
+  if (owner !== 'algapay') {
+    if (algaPayEnabled && owner !== 'direct') return { handled: true, result: null };
+    return { handled: false, algaPayEnabled, verifiedBalanceDue };
+  }
   if (!algaPayEnabled) {
     return { handled: true, result: null };
   }
@@ -256,6 +323,30 @@ async function resolveAlgaPayPaymentLink(
         provider: ALGAPAY_PROVIDER,
       },
     };
+  }
+  if (lookup.status === 'unavailable' && lookup.reason === 'payment_pending') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_payment_pending',
+        'A payment is already processing for this invoice.',
+      );
+    }
+    return { handled: true, result: null };
+  }
+  if (lookup.status === 'unavailable' && lookup.reason === 'nothing_due') {
+    return { handled: true, result: null };
+  }
+  if (
+    lookup.status === 'unavailable' &&
+    (lookup.reason === 'balance_refresh_pending' || lookup.reason === 'reconciliation_required')
+  ) {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_provisioning_pending',
+        'Your payment link is being refreshed for the current amount due. Please try again in a moment.',
+      );
+    }
+    return { handled: true, result: null };
   }
   if (lookup.status === 'pending' && options.throwOnPending) {
     throw new PaymentLinkError(
@@ -275,8 +366,9 @@ export async function getOrCreateInvoicePaymentLink(
   const algaPay = await resolveAlgaPayPaymentLink(currentUser.tenant, invoiceId, {
     currentUser,
     throwOnPending: true,
+    allowDirectCheckoutRecovery: true,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result;
   }
 
@@ -284,7 +376,9 @@ export async function getOrCreateInvoicePaymentLink(
   if (!configured) return null;
 
   return runPaymentServiceCall('Failed to create payment link', () =>
-    configured.service.getOrCreatePaymentLink(invoiceId)
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
+      ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getOrCreatePaymentLink(invoiceId)
   );
 }
 
@@ -318,7 +412,7 @@ export async function getActiveInvoicePaymentLinkUrl(
     currentUser,
     throwOnPending: false,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result?.url ?? null;
   }
 
@@ -326,8 +420,13 @@ export async function getActiveInvoicePaymentLinkUrl(
   if (!configured) return null;
 
   const link = await runPaymentServiceCall('Failed to get active payment link', () =>
-    configured.service.getActivePaymentLink(invoiceId)
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
+      ? configured.service.getActivePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getActivePaymentLink(invoiceId)
   );
+  if (algaPay.verifiedBalanceDue !== undefined && Number(link?.amount) !== algaPay.verifiedBalanceDue) {
+    return null;
+  }
   return link?.url || null;
 }
 
@@ -338,7 +437,7 @@ export async function getInvoicePaymentLinkUrlForEmail(
   const algaPay = await resolveAlgaPayPaymentLink(tenantId, invoiceId, {
     throwOnPending: false,
   });
-  if (algaPay.handled) {
+  if (algaPay.handled === true) {
     return algaPay.result?.url ?? null;
   }
 
@@ -351,7 +450,9 @@ export async function getInvoicePaymentLinkUrlForEmail(
   if (!settings?.paymentLinksInEmails) return null;
 
   const link = await runPaymentServiceCall('Failed to create payment link', () =>
-    configured.service.getOrCreatePaymentLink(invoiceId)
+    algaPay.algaPayEnabled || algaPay.verifiedBalanceDue !== undefined
+      ? configured.service.getOrCreatePaymentLink(invoiceId, { verifyCollection: true })
+      : configured.service.getOrCreatePaymentLink(invoiceId)
   );
   return link?.url || null;
 }

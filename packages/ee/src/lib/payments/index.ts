@@ -4,6 +4,8 @@
  * Payment provider functionality is only available in the Enterprise Edition.
  */
 
+import type { AutopayOverviewResult } from '@alga-psa/types';
+
 // Core interfaces (re-exported from types package)
 export type {
   PaymentProvider,
@@ -110,6 +112,9 @@ export class SavedPaymentMethodService {
 export class AutopayService {
   static async create(_tenantId: string): Promise<AutopayService> { return new AutopayService(); }
   static async startInvoiceAutopay(): Promise<void> {}
+  async getProfileOverview(_billingProfileId: string): Promise<AutopayOverviewResult> {
+    return { enabled: false, status: 'unavailable' };
+  }
   async enroll(): Promise<never> { throw new Error('Auto-pay requires Enterprise Edition'); }
   async disenroll(): Promise<never> { throw new Error('Auto-pay requires Enterprise Edition'); }
 }

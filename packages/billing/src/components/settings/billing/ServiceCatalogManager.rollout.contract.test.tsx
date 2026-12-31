@@ -41,6 +41,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../../actions/serviceActions', () => ({
   getServices: (...args: unknown[]) => getServicesMock(...args),
   updateService: (...args: unknown[]) => updateServiceMock(...args),
@@ -57,6 +61,10 @@ vi.mock('../../../actions/serviceActions', () => ({
 
 vi.mock('../../../actions/servicePriceRolloutActions', () => ({
   getServiceContractUsage: (...args: unknown[]) => getServiceContractUsageMock(...args),
+  getServiceContractUsageBatch: async (ids: string[]) =>
+    Object.fromEntries(
+      await Promise.all((ids ?? []).map(async (id) => [id, await getServiceContractUsageMock(id)])),
+    ),
   applyServicePriceChange: (...args: unknown[]) => applyServicePriceChangeMock(...args),
   previewServicePriceChange: (...args: unknown[]) => previewServicePriceChangeMock(...args),
 }));
@@ -311,7 +319,7 @@ async function openEditDialog() {
   render(<ServiceCatalogManager />);
   const row = await screen.findByTestId('data-row-svc-1');
   fireEvent.click(row);
-  await screen.findByText('Edit Service');
+  await screen.findByText('Edit service');
   return document.getElementById('edit-price-rate-0') as HTMLInputElement;
 }
 
@@ -334,6 +342,9 @@ function deferPricePreview() {
     return applyButton;
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ServiceCatalogManager price-change rollout reachability', () => {
   beforeEach(configureMocks);
@@ -558,7 +569,7 @@ describe('ServiceCatalogManager rate-review reachability', () => {
 
     // No edit dialog, no price change: the crux surface must be reachable on
     // its own terms.
-    expect(screen.queryByText('Edit Service')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit service')).not.toBeInTheDocument();
     fireEvent.click(document.getElementById('open-rate-review') as HTMLButtonElement);
 
     await waitFor(() => expect(previewRateReclassificationMock).toHaveBeenCalledTimes(1));

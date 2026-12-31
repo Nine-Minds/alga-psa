@@ -20,6 +20,16 @@ const baseDomainPayload = {
 };
 
 describe('ticket lifecycle notification suppression event schemas', () => {
+  it.each([{}, { userId: '00000000-0000-4000-8000-000000000004' }])('keeps the contact-group-only mark on TICKET_UPDATED (%o)', (actor) => {
+    const result = EventSchemas.TICKET_UPDATED.parse({
+      ...baseEvent,
+      eventType: 'TICKET_UPDATED',
+      payload: { ...baseDomainPayload, tenantId: '00000000-0000-4000-8000-000000000003', ...actor, contactGroupOnly: true },
+    });
+
+    expect(result.payload).toMatchObject({ contactGroupOnly: true });
+  });
+
   it.each([
     'TICKET_UPDATED',
     'TICKET_CLOSED',

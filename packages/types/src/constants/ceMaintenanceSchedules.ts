@@ -21,7 +21,9 @@ import { listExtensionMaintenanceSchedules } from './jobScheduleExtensions';
 export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'recover-file-uploads',
   'expire-document-upload-sessions',
+  'tenant-export-retention',
   'co-managed-upload-cleanup',
+  'conversation-file-cleanup',
   'expired-credits',
   'expiring-credits-notification',
   'prepaid-balance-alert-scan',
@@ -38,11 +40,14 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'process-renewal-queue',
   'cleanup-temporary-workflow-forms',
   'cleanup-webhook-deliveries',
+  'cleanup-expired-webhook-subscriptions',
   'cleanup-inbound-email-quarantine',
   'create-client-contract-line-cycles',
   'create-next-time-periods',
+  'report-schedule-dispatch',
   'board-unassigned-escalation-sweep',
   'algapay-sync',
+  'algapay-adjustment-credit',
 ];
 
 export const CE_ONLY_MAINTENANCE_SCHEDULES: ReadonlyArray<{ jobName: string; cron: string }> = [

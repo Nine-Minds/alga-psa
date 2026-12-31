@@ -17,8 +17,13 @@ export async function installApiTestDependencies({ run = runNpm, wait = delay, s
       && /^npm (?:error|ERR!) Error: Failed to download ffmpeg [^\r\n]+\.$/m.test(result.stderr)
       && /^npm (?:error|ERR!) +url: 'https:\/\/github\.com\/eugeneware\/ffmpeg-static\/releases\/download\/[^'\s]+',\s*$/m.test(result.stderr)
       && /^npm (?:error|ERR!) +statusCode: (?:500|502|503|504)\s*$/m.test(result.stderr);
+    const esbuildEtxtbsy = result.code === 1
+      && npmCodes.length === 1 && npmCodes[0] === '1'
+      && /^npm (?:error|ERR!) path [^\r\n]*\/node_modules\/esbuild\s*$/m.test(result.stderr)
+      && /^npm (?:error|ERR!) command sh -c node install\.js\s*$/m.test(result.stderr)
+      && /^npm (?:error|ERR!) (?:<ref \*\d+> )?Error: spawnSync [^\r\n]*\/node_modules\/esbuild\/bin\/esbuild ETXTBSY\s*$/m.test(result.stderr);
     if (result.signal || result.code === 0 || attempt === 2 || signal?.aborted
-      || (!reset && !ffmpegDownload)) return result;
+      || (!reset && !ffmpegDownload && !esbuildEtxtbsy)) return result;
     await wait(2000, undefined, { signal });
   }
 }

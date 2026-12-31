@@ -45,6 +45,7 @@ export async function expiredCreditsHandler(data: ExpiredCreditsJobData): Promis
         // Find credits that have expired but are not yet marked as expired
         let query = (tenantScopedTable(trx, 'credit_tracking', tenantId) as Knex.QueryBuilder<ICreditTracking, ICreditTracking[]>)
           .where('is_expired', false)
+          .whereNull('refund_origin_leg_id')
           .whereNotNull('expiration_date')
           .where('expiration_date', '<', now)
           .where('remaining_amount', '>', 0);

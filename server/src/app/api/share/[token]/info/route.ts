@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import {
   validateShareToken,
   logShareAccess,
@@ -20,7 +21,7 @@ export async function GET(
   const token = resolvedParams.token;
 
   if (!token) {
-    return NextResponse.json({ error: 'Token is required' }, { status: 400 });
+    return NextResponse.json({ error: 'Token is required', code: 'invalid' }, { status: 400 });
   }
 
   // Get client info for logging
@@ -48,7 +49,7 @@ export async function GET(
       ).catch(() => {});
 
       return NextResponse.json(
-        { error: validation.error || 'Invalid share link' },
+        { error: validation.error || 'Invalid share link', code: validation.code || 'invalid' },
         { status: 404 }
       );
     }
@@ -65,8 +66,8 @@ export async function GET(
         .where({ file_id: share.file_id, is_deleted: false })
         .first();
 
-      if (!fileRecord) {
-        return NextResponse.json({ error: 'File not found' }, { status: 404 });
+      if (!fileRecord || isProductArtifact(fileRecord)) {
+        return NextResponse.json({ error: 'File not found', code: 'file_not_found' }, { status: 404 });
       }
       mimeType = fileRecord.mime_type || mimeType;
       fileSize = fileRecord.file_size || 0;
@@ -101,7 +102,7 @@ export async function GET(
     });
   } catch (error) {
     console.error(`Error getting share info for ${token}:`, error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Internal Server Error', code: 'server_error' }, { status: 500 });
   }
 }
 

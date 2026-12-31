@@ -77,7 +77,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
@@ -197,6 +197,13 @@ describe('QuickAddAsset holder field (asset-checkout flag, S37 F024)', () => {
     expect(document.getElementById('asset-contact-picker')).not.toBeNull();
     expect(document.getElementById('quick-add-asset-holder')).toBeNull();
     await waitFor(() => expect(mockGetContacts).toHaveBeenCalled());
+    // Wait for the resolved contacts to actually land in the select before
+    // choosing one: firing change with a value that has no matching
+    // <option> yet silently resets the native select to "" (flaky race).
+    await waitFor(() => {
+      const picker = document.getElementById('asset-contact-picker') as HTMLSelectElement | null;
+      expect(picker?.querySelector('option[value="contact-1"]')).not.toBeNull();
+    });
     fireEvent.change(document.getElementById('asset-contact-picker')!, { target: { value: 'contact-1' } });
     await fillAndSubmit();
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalled());

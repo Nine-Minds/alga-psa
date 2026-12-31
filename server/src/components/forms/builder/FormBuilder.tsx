@@ -26,8 +26,61 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import * as Icons from 'lucide-react';
-import { ArrowLeft, Monitor, Redo2, Settings, Smartphone, Undo2, X } from 'lucide-react';
+import {
+  AlignLeft,
+  ArrowLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link as LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Monitor,
+  Paperclip,
+  Phone,
+  Redo2,
+  Rows3,
+  Settings,
+  Smartphone,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Undo2,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+const PALETTE_ICON_MAP: Record<string, LucideIcon> = {
+  AlignLeft,
+  Calendar,
+  CalendarClock,
+  CheckSquare,
+  ChevronDownSquare,
+  CircleDot,
+  Hash,
+  Info,
+  Laptop,
+  Link: LinkIcon,
+  ListChecks,
+  Mail,
+  Minus,
+  Paperclip,
+  Phone,
+  Rows3,
+  Square,
+  Star,
+  TextQuote,
+  Type,
+  Users,
+};
 import { toast } from 'react-hot-toast';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -48,6 +101,7 @@ import {
   writeDesignerDraftBackup,
   type DesignerDraftBackup,
 } from '@alga-psa/ui/components/designer';
+import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { FieldTypeKey, FieldValidationIssue } from '@alga-psa/ui/form-fields';
 import {
@@ -134,13 +188,6 @@ export interface FormBuilderProps {
 const NO_TOKENS: ReadonlySet<string> = new Set();
 
 type LeftTab = 'add' | 'outline';
-
-// Each state is its own class string so a foreground token never sits beside the background
-// of the other state — that pairing is what the theme contrast contract measures.
-const MODE_BUTTON_BASE = 'whitespace-nowrap px-2.5 py-1 text-xs';
-const MODE_BUTTON_ON = `${MODE_BUTTON_BASE} bg-[rgb(var(--color-primary-500))] text-white`;
-const MODE_BUTTON_OFF = `${MODE_BUTTON_BASE} text-[rgb(var(--color-text-700))]`;
-const modeButtonClass = (active: boolean) => (active ? MODE_BUTTON_ON : MODE_BUTTON_OFF);
 
 export function FormBuilder({
   host,
@@ -724,30 +771,16 @@ export function FormBuilder({
         })}
       />
       <span className="flex-1" />
-      <div
-        role="group"
+      <ViewSwitcher
+        size="sm"
         aria-label={t('formBuilder.toolbar.mode')}
-        className="flex shrink-0 overflow-hidden rounded-md border border-[rgb(var(--color-border-200))]"
-      >
-        <button
-          id="service-request-form-builder-mode-edit"
-          type="button"
-          aria-pressed={mode === 'edit'}
-          onClick={() => setMode('edit')}
-          className={modeButtonClass(mode === 'edit')}
-        >
-          {t('formBuilder.toolbar.edit')}
-        </button>
-        <button
-          id="service-request-form-builder-mode-try"
-          type="button"
-          aria-pressed={mode === 'try'}
-          onClick={enterTryIt}
-          className={modeButtonClass(mode === 'try')}
-        >
-          {t('formBuilder.toolbar.tryIt')}
-        </button>
-      </div>
+        currentView={mode}
+        onChange={(next) => (next === 'try' ? enterTryIt() : setMode('edit'))}
+        options={[
+          { value: 'edit', label: t('formBuilder.toolbar.edit'), id: 'service-request-form-builder-mode-edit' },
+          { value: 'try', label: t('formBuilder.toolbar.tryIt'), id: 'service-request-form-builder-mode-try' },
+        ]}
+      />
       <Button
         id="service-request-form-builder-preview-desktop"
         variant={previewWidth === 'desktop' ? 'soft' : 'ghost'}
@@ -1039,9 +1072,7 @@ function PaletteTile({
     id: `palette:${id}`,
     data: { kind: 'palette' },
   });
-  const Icon =
-    (Icons as unknown as Record<string, React.ComponentType<{ className?: string }>>)[icon] ??
-    Icons.Square;
+  const Icon = PALETTE_ICON_MAP[icon] ?? Square;
 
   return (
     <DesignerPaletteTile

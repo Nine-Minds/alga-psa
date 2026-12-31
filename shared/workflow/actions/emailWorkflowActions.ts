@@ -1346,15 +1346,25 @@ export async function findEmailProviderMailboxAddress(
   providerId: string,
   tenant: string
 ): Promise<string | null> {
+  return (await findInboundEmailProviderMailbox(providerId, tenant)).address;
+}
+
+export async function findInboundEmailProviderMailbox(
+  providerId: string,
+  tenant: string
+): Promise<{ address: string | null; conversationReplyAcceptedAt: Date | null }> {
   const { withAdminTransaction } = await import('@alga-psa/db');
 
   return withAdminTransaction(async (trx: Knex.Transaction) => {
     const provider = await tenantDb(trx, tenant).table('email_providers')
-      .select('mailbox')
+      .select('mailbox', 'conversation_reply_accepted_at')
       .where({ id: providerId })
-      .first<{ mailbox?: string | null }>();
+      .first<{ mailbox: string | null; conversation_reply_accepted_at: Date | null }>();
 
-    return normalizeEmailAddress(provider?.mailbox ?? undefined);
+    return {
+      address: normalizeEmailAddress(provider?.mailbox ?? undefined),
+      conversationReplyAcceptedAt: provider?.conversation_reply_accepted_at ?? null,
+    };
   });
 }
 
@@ -1468,6 +1478,8 @@ export async function createCommentFromEmail(
     author_id?: string;
     contact_id?: string;
     metadata?: any;
+    /** Store a top-level comment as an internal note. A reply takes its thread's visibility instead. */
+    is_internal?: boolean;
     /**
      * A seat technician's reply: who is writing and the audience the reply is stored with
      * (`resolveInboundReplyAudience`). The comment writer still decides whether they may write it.
@@ -1559,7 +1571,7 @@ export async function createCommentFromEmail(
         ticket_id: commentData.ticket_id,
         content,
         parent_comment_id: commentData.parent_comment_id,
-        is_internal: commentData.audience ? audienceIsInternal(commentData.audience.audience) : false,
+        is_internal: commentData.audience ? audienceIsInternal(commentData.audience.audience) : commentData.is_internal ?? false,
         ...(commentData.audience
           ? { collaboration_audience: commentData.audience.audience, audience_author: commentData.audience.author }
           : {}),
@@ -1621,7 +1633,9 @@ export async function createCommentFromEmail(
         eventType:
           normalizedAuthorType === 'client'
             ? TICKET_ACTIVITY_EVENT.CUSTOMER_REPLIED
-            : TICKET_ACTIVITY_EVENT.COMMENT_ADDED,
+            : result.is_internal
+              ? TICKET_ACTIVITY_EVENT.INTERNAL_NOTE_ADDED
+              : TICKET_ACTIVITY_EVENT.COMMENT_ADDED,
         entityType: TICKET_ACTIVITY_ENTITY.COMMENT,
         entityId: result.comment_id,
         actor: commentData.contact_id

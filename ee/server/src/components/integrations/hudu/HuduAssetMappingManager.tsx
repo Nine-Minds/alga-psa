@@ -657,10 +657,10 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               <thead>
                 <tr className="border-b bg-muted/50">
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu Asset' })}
+                    {t('integrations.hudu.assets.table.huduAsset', { defaultValue: 'Hudu asset' })}
                   </th>
                   <th className="px-4 py-3 text-left text-sm font-medium">
-                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA Asset' })}
+                    {t('integrations.hudu.assets.table.algaAsset', { defaultValue: 'AlgaPSA asset' })}
                   </th>
                   <th className="px-4 py-3 text-center text-sm font-medium w-32">
                     {t('integrations.hudu.assets.table.status', { defaultValue: 'Status' })}
@@ -870,7 +870,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
               {isSaving ? (
                 <>
                   <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                  {t('integrations.hudu.assets.buttons.saving', { defaultValue: 'Saving...' })}
+                  {t('common:actions.saving')}
                 </>
               ) : (
                 <>

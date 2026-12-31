@@ -152,4 +152,37 @@ describe('FinalizedTab i18n wiring contract', () => {
       expect(getLeaf(en, key)).toBeDefined();
     }
   });
+
+  it('voided status labels exist in every shipped locale, including locales added after the feature', () => {
+    const localesRoot = path.resolve(__dirname, '../../../server/public/locales');
+    const locales = fs
+      .readdirSync(localesRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+    expect(locales).toContain('en');
+    expect(locales).toContain('af');
+
+    const requiredKeys: Array<[namespaceFile: string, key: string]> = [
+      ['msp/invoicing.json', 'finalizedTab.status.voided'],
+      ['features/billing.json', 'invoice.voided'],
+      ['features/billing.json', 'invoice.voidedNotPayable'],
+    ];
+
+    const missing: string[] = [];
+    for (const locale of locales) {
+      for (const [namespaceFile, key] of requiredKeys) {
+        const file = path.join(localesRoot, locale, namespaceFile);
+        if (!fs.existsSync(file)) {
+          continue;
+        }
+        const value = getLeaf(JSON.parse(fs.readFileSync(file, 'utf8')), key);
+        if (typeof value !== 'string' || value.trim() === '') {
+          missing.push(`${locale}/${namespaceFile}: ${key}`);
+        }
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
 });

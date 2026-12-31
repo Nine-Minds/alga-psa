@@ -13,6 +13,8 @@ type ApproveOnboardingInput = Parameters<AlgaPayEmulatorCore['approveOnboarding'
 type AbandonOnboardingInput = Parameters<AlgaPayEmulatorCore['abandonOnboarding']>[0];
 type StartGuestCheckoutInput = Parameters<AlgaPayEmulatorCore['startGuestCheckout']>[0];
 type RequestConfirmationInput = Parameters<AlgaPayEmulatorCore['requestAutomaticConfirmation']>[0];
+type CompletePayerAuthorizationInput = Parameters<AlgaPayEmulatorCore['completePayerAuthorization']>[0];
+type RevokeAuthorizationByControlInput = Parameters<AlgaPayEmulatorCore['revokeAuthorizationByControl']>[0];
 type ReturnPaymentInput = Parameters<AlgaPayEmulatorCore['returnPayment']>[0];
 type EmitPayoutInput = Parameters<AlgaPayEmulatorCore['emitPayout']>[0];
 type EmitDeliveryFeedbackInput = Parameters<AlgaPayEmulatorCore['emitDeliveryFeedback']>[0];
@@ -109,6 +111,23 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
   });
 
   reg.action({
+    name: 'resolve-hosted-verification',
+    description: 'Resolve a submitted sandbox provider review without re-approving the connection',
+    params: z.object({
+      onboardingId: z.string().min(1),
+      decision: z.enum(['ready', 'restricted']),
+    }),
+    run: ({ onboardingId, decision }) => control(() => {
+      const record = core.onboardings.get(onboardingId);
+      if (core.environment !== 'sandbox' || record?.hosted?.verification !== 'review') {
+        throw new ControlError(409, 'No sandbox provider review is pending.');
+      }
+      core.setHostedVerification(record, decision);
+      return { verification: record.hosted.verification };
+    }),
+  });
+
+  reg.action({
     name: 'revoke-connection',
     description: 'Revoke a connection immediately (blocks writes, preserves financial history, emits connection.revoked)',
     params: z.object({
@@ -200,8 +219,42 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
       revision: z.number().int().positive().optional(),
       amount: z.number().int().positive().optional(),
       deadlineMsFromNow: z.number().int().positive().optional(),
+      authorizationReference: z.string().min(1).optional(),
     }),
     run: (input) => control(() => ({ attempt: core.requestAutomaticConfirmation(input as RequestConfirmationInput) })),
+  });
+
+  reg.action({
+    name: 'complete-payer-authorization',
+    description: 'Simulate a payer completing saved-method or autopay authorization on the hosted surface and emit authorization.created',
+    params: z.object({
+      connectionId: z.string().min(1),
+      sessionId: z.string().min(1).optional(),
+      customerReference: z.string().min(1).optional(),
+      authorizationReference: z.string().min(1).optional(),
+      method: PaymentMethodTypeSchema.optional(),
+      maskedLabel: z.string().min(1).max(120).optional(),
+      maxAmount: z.number().int().positive().nullable().optional(),
+      currency: z.string().length(3).optional(),
+    }),
+    run: (input) =>
+      control(() => ({
+        authorization: core.completePayerAuthorization(input as CompletePayerAuthorizationInput),
+      })),
+  });
+
+  reg.action({
+    name: 'revoke-authorization',
+    description: 'Simulate a payer revoking a saved-method / autopay authorization on the hosted surface and emit authorization.revoked',
+    params: z.object({
+      connectionId: z.string().min(1),
+      authorizationReference: z.string().min(1),
+      reason: z.string().min(1).max(500).optional(),
+    }),
+    run: (input) =>
+      control(() => ({
+        authorization: core.revokeAuthorizationByControl(input as RevokeAuthorizationByControlInput),
+      })),
   });
 
   reg.action({
@@ -231,12 +284,12 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
 
   reg.action({
     name: 'emit-delivery-feedback',
-    description: 'Emit delivery.bounced or delivery.delayed for a recorded send_reference',
+    description: 'Emit delivery.delivered, delivery.bounced, or delivery.delayed for a recorded send_reference',
     params: z.object({
       connectionId: z.string().min(1),
       sendReference: z.string().min(1),
-      status: z.enum(['bounced', 'delayed']),
-      reason: z.string().min(1),
+      status: z.enum(['delivered', 'bounced', 'delayed']),
+      reason: z.string().min(1).optional(),
     }),
     run: (input) => control(() => ({ delivery: core.emitDeliveryFeedback(input as EmitDeliveryFeedbackInput) })),
   });
@@ -344,6 +397,30 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
         Object.values(scope.customers).map((customer) => ({
           connection_id: scope.connection.connection_id,
           ...customer,
+        })),
+      ),
+  });
+
+  reg.stateView({
+    name: 'payer-sessions',
+    description: 'All hosted payer saved-method and autopay authorization sessions across connections',
+    get: () =>
+      [...core.scopes.values()].flatMap((scope) =>
+        Object.values(scope.payerSessions).map((session) => ({
+          connection_id: scope.connection.connection_id,
+          ...session,
+        })),
+      ),
+  });
+
+  reg.stateView({
+    name: 'authorizations',
+    description: 'All payer saved-method and autopay authorizations across connections',
+    get: () =>
+      [...core.scopes.values()].flatMap((scope) =>
+        Object.values(scope.authorizations).map((authz) => ({
+          connection_id: scope.connection.connection_id,
+          ...authz,
         })),
       ),
   });

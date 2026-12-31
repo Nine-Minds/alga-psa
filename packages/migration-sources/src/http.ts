@@ -158,7 +158,7 @@ export class PullHttpClient {
       if (response.status < 200 || response.status >= 300) {
         response.destroy?.();
         throw new PullError('source_pull_failed', `The source answered ${response.status}`,
-          { retryable: response.status >= 500 });
+          { retryable: response.status >= 500, httpStatus: response.status });
       }
 
       const chunks: Buffer[] = [];

@@ -123,3 +123,25 @@ if (calls.length <= ${failureCount}) {
     assert.ok(result.stderr.includes(diagnostics), 'original npm failure remains visible');
   }
 });
+
+const esbuildEtxtbsy = { code: 1, signal: null, stderr: [
+  'npm error code 1',
+  'npm error path /home/runner/work/alga-psa/alga-psa/sdk/node_modules/esbuild',
+  'npm error command failed',
+  'npm error command sh -c node install.js',
+  'npm error <ref *1> Error: spawnSync /home/runner/work/alga-psa/alga-psa/sdk/node_modules/esbuild/bin/esbuild ETXTBSY',
+  'npm error   code: \'ETXTBSY\',',
+].join('\n') };
+for (const [name, first, expectedCalls] of [
+  ['transient esbuild ETXTBSY recovers on retry', esbuildEtxtbsy, 2],
+  ['other esbuild spawn error is not retried', { ...esbuildEtxtbsy, stderr: esbuildEtxtbsy.stderr.replace('ETXTBSY', 'EACCES') }, 1],
+  ['other package ETXTBSY is not retried', { ...esbuildEtxtbsy, stderr: esbuildEtxtbsy.stderr.replaceAll('/node_modules/esbuild', '/node_modules/other') }, 1],
+]) test(name, async () => {
+  let calls = 0, pauses = 0;
+  const result = await installApiTestDependencies({
+    run: async args => { assert.deepEqual(args, ['ci', '--prefer-offline']); return calls++ === 0 ? first : success; },
+    wait: async ms => { assert.equal(ms, 2000); pauses++; },
+  });
+  assert.equal(calls, expectedCalls); assert.equal(pauses, expectedCalls - 1);
+  assert.deepEqual(result, expectedCalls === 2 ? success : first);
+});

@@ -2,28 +2,35 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { collectSourceFiles, Program, repositoryRoot } from '../product/support/sourceAnalysis';
+import { analyzeFiles, permissionCoverageViolations } from '../product/support/coverageDefinitions';
 
 /**
  * Next refuses any non-async-function runtime export from a 'use server' file
  * (it fails the build of every route importing it). This scans every such file
- * under server/src/lib/actions with the TypeScript parser. Types are erased, so
- * `export type` / `export interface` are allowed. `export const x = withAuth(async ...)`
- * (a wrapper call that receives an async function) is the repo's action shape.
+ * in the app action directory and workspace packages. Types are erased.
+ * Permission coverage for tenant-data actions in both roots is enforced by
+ * product/permissionCoverage.contract.test.ts.
  */
-const ACTIONS_DIR = path.resolve(__dirname, '../../../lib/actions');
+const ACTIONS_DIR = path.join(repositoryRoot, 'server/src/lib/actions');
+const PACKAGES_DIR = path.join(repositoryRoot, 'packages');
 
-/** Pre-existing violations outside L1b, recorded rather than fixed here. */
-const ALLOWLIST: Record<string, string[]> = {
-  // 'relative/path.ts': ['exportName', ...]  — comment why each entry exists
-};
-
-function walk(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return walk(full);
-    return /\.(ts|tsx)$/.test(entry.name) && !/\.d\.ts$/.test(entry.name) ? [full] : [];
+function discoverServerActions(dir: string) {
+  return collectSourceFiles(dir, []).flatMap((file) => {
+    const source = fs.readFileSync(file, 'utf8');
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    return isUseServer(tree) ? [{ file, source }] : [];
   });
 }
+
+/** Exact diagnostics for pre-existing export shapes outside this change. */
+const ALLOWLIST: Record<string, string[]> = {
+  // Legacy class re-export for marketplace finalization callers. Moving those
+  // callers to the error module is outside GH #4221.
+  'packages/billing/src/actions/invoiceModification.ts': [
+    "export { MarketplaceFinalizationVersionConflictError } is not a verifiable async function (type-only exports must use 'export type')",
+  ],
+};
 
 const isAsyncFn = (n: ts.Node): boolean =>
   (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) && !!n.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
@@ -34,35 +41,48 @@ function unwrap(e: ts.Expression): ts.Expression {
 }
 
 function isUseServer(sf: ts.SourceFile): boolean {
-  const first = sf.statements[0];
-  return !!first && ts.isExpressionStatement(first) && ts.isStringLiteral(first.expression) && first.expression.text === 'use server';
+  for (const statement of sf.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
+    if (statement.expression.text === 'use server') return true;
+  }
+  return false;
 }
 
 const hasModifier = (n: ts.Node, kind: ts.SyntaxKind) => ts.canHaveModifiers(n) && !!ts.getModifiers(n)?.some((m) => m.kind === kind);
 
 /** Returns a description of each export that is not an async function. */
 export function findUseServerViolations(source: string, fileName = 'file.ts'): string[] {
-  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const program = new Program({ [fileName]: source });
+  const sf = program.source(fileName);
   if (!isUseServer(sf)) return [];
   const out: string[] = [];
-  const localAsyncFns = new Set<string>();
-  const localOther = new Map<string, ts.Node>();
-  for (const st of sf.statements) {
-    if (ts.isFunctionDeclaration(st) && st.name && hasModifier(st, ts.SyntaxKind.AsyncKeyword)) localAsyncFns.add(st.name.text);
-    if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
-      if (ts.isIdentifier(d.name)) {
-        const init = d.initializer && unwrap(d.initializer);
-        if (init && isAsyncFn(init)) localAsyncFns.add(d.name.text); else localOther.set(d.name.text, d);
-      }
-    }
-    if (ts.isClassDeclaration(st) && st.name) localOther.set(st.name.text, st);
-    if (ts.isFunctionDeclaration(st) && st.name && !hasModifier(st, ts.SyntaxKind.AsyncKeyword)) localOther.set(st.name.text, st);
+
+  // Follow aliases and factories with a single, explicit return expression.
+  // Track declarations on the current path so cycles cannot pass as async.
+  function isAsyncDeclaration(decl: ts.Node | undefined, seen: Set<ts.Node>): boolean {
+    if (!decl || seen.has(decl)) return false;
+    if (ts.isFunctionDeclaration(decl)) return hasModifier(decl, ts.SyntaxKind.AsyncKeyword);
+    return ts.isVariableDeclaration(decl) && !!decl.initializer
+      && okInit(decl.initializer, new Set(seen).add(decl));
   }
-  const okInit = (init: ts.Expression): boolean => {
+
+  function okInit(init: ts.Expression, seen = new Set<ts.Node>()): boolean {
     const e = unwrap(init);
     if (isAsyncFn(e)) return true;
-    return ts.isCallExpression(e) && e.arguments.some((a) => isAsyncFn(unwrap(a)));
-  };
+    if (ts.isIdentifier(e)) return isAsyncDeclaration(program.declaration(e.text, e), seen);
+    if (!ts.isCallExpression(e)) return false;
+    if (e.arguments.some((arg) => isAsyncFn(unwrap(arg)))) return true;
+
+    const callee = unwrap(e.expression);
+    if (!ts.isIdentifier(callee)) return false;
+    const factory = program.declaration(callee.text, callee);
+    if (!factory || seen.has(factory) || !ts.isFunctionDeclaration(factory)
+      || hasModifier(factory, ts.SyntaxKind.AsyncKeyword) || factory.asteriskToken) return false;
+    const body = factory.body?.statements;
+    if (body?.length !== 1 || !ts.isReturnStatement(body[0]) || !body[0].expression) return false;
+    return okInit(body[0].expression, new Set(seen).add(factory));
+  }
+
   for (const st of sf.statements) {
     if (ts.isFunctionDeclaration(st) && hasModifier(st, ts.SyntaxKind.ExportKeyword)) {
       if (hasModifier(st, ts.SyntaxKind.DefaultKeyword)) out.push(`export default ${st.name?.text ?? 'function'} (default exports are not allowed)`);
@@ -83,8 +103,9 @@ export function findUseServerViolations(source: string, fileName = 'file.ts'): s
         if (el.isTypeOnly) continue;
         const local = (el.propertyName ?? el.name).text;
         if (st.moduleSpecifier) out.push(`export { ${local} } from '...' re-export cannot be verified as async`);
-        else if (!localAsyncFns.has(local) && localOther.has(local)) out.push(`export { ${local} } is not an async function`);
-        else if (!localAsyncFns.has(local)) out.push(`export { ${local} } cannot be verified as an async function (type-only exports must use 'export type')`);
+        else if (!isAsyncDeclaration(program.declaration(local, el), new Set())) {
+          out.push(`export { ${local} } is not a verifiable async function (type-only exports must use 'export type')`);
+        }
       }
     }
   }
@@ -92,29 +113,89 @@ export function findUseServerViolations(source: string, fileName = 'file.ts'): s
 }
 
 describe("'use server' files export only async functions", () => {
-  const files = walk(ACTIONS_DIR);
+  const serverActions = discoverServerActions(ACTIONS_DIR);
+  const packageActions = discoverServerActions(PACKAGES_DIR);
+  const files = [...serverActions, ...packageActions];
 
-  it('finds the actions directory', () => {
-    expect(files.length).toBeGreaterThan(10);
+  it('discovers app and package action modules', () => {
+    expect(serverActions.length).toBeGreaterThan(10);
+    expect(packageActions.map(({ file }) => path.relative(repositoryRoot, file))).toContain(
+      'packages/auth/src/actions/auth-actions/passwordResetActions.ts',
+    );
   });
 
-  it('no export of a non-function (except allowlisted pre-existing ones)', () => {
-    const problems: string[] = [];
-    for (const file of files) {
-      const rel = path.relative(ACTIONS_DIR, file);
-      const allowed = ALLOWLIST[rel] ?? [];
-      for (const v of findUseServerViolations(fs.readFileSync(file, 'utf8'), file)) {
-        if (!allowed.some((name) => v.includes(` ${name} `) || v.includes(` ${name}`))) problems.push(`${rel}: ${v}`);
-      }
-    }
+  it('exports only async functions, except for documented legacy export shapes', () => {
+    const problems = files.flatMap(({ file, source }) => {
+      const rel = path.relative(repositoryRoot, file);
+      return findUseServerViolations(source, file)
+        .filter((violation) => !ALLOWLIST[rel]?.includes(violation))
+        .map((violation) => `${rel}: ${violation}`);
+    });
     expect(problems).toEqual([]);
   });
 
   it('the allowlist has no stale entries', () => {
-    for (const [rel, names] of Object.entries(ALLOWLIST)) {
-      const found = findUseServerViolations(fs.readFileSync(path.join(ACTIONS_DIR, rel), 'utf8'), rel);
-      for (const n of names) expect(found.some((v) => v.includes(n)), `${rel} ${n} is no longer a violation`).toBe(true);
+    for (const [rel, expected] of Object.entries(ALLOWLIST)) {
+      const found = findUseServerViolations(fs.readFileSync(path.join(repositoryRoot, rel), 'utf8'), rel);
+      for (const violation of expected) expect(found, rel).toContain(violation);
     }
+  });
+
+  it('keeps billing helpers outside the server action surface', () => {
+    const billingActions = packageActions.filter(({ file }) => file.startsWith(path.join(PACKAGES_DIR, 'billing') + path.sep));
+    const exportNames = billingActions.flatMap(({ file, source }) => {
+      const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+      return tree.statements.flatMap((statement) => {
+        if (ts.isFunctionDeclaration(statement) && hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+          return statement.name ? [statement.name.text] : [];
+        }
+        if (ts.isVariableStatement(statement) && hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+          return statement.declarationList.declarations.map((declaration) => declaration.name.getText(tree));
+        }
+        if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+          return statement.exportClause.elements.filter((element) => !element.isTypeOnly).map((element) => element.name.text);
+        }
+        return [];
+      });
+    });
+    expect(exportNames).toContain('updateInvoiceManualItems');
+    for (const helper of [
+      'calculateBillingForSelectionInput',
+      'calculateBillingForSelectionInputs',
+      'createHourBlockPurchaseInvoiceInternal',
+      'settlePrepaidReplenishmentInvoice',
+    ]) {
+      expect(exportNames).not.toContain(helper);
+    }
+  });
+
+  it.each([ACTIONS_DIR, PACKAGES_DIR])('applies tenant-data permission coverage to actions in %s', (dir) => {
+    const file = path.join(dir, 'contract-fixture.ts');
+    const src = `
+      'use server';
+      export async function unchecked(knex) {
+        return knex('invoices').select();
+      }
+      export const checked = withAuth(async (user, { tenant }, knex) => {
+        if (!await hasPermission(user, 'billing', 'read', knex)) throw new Error('Permission denied');
+        return knex('invoices').where({ tenant }).select();
+      });
+      const editWithAuth = withAuth(async (user, { tenant }, knex) => {
+        if (!await hasPermission(user, 'billing', 'update', knex)) throw new Error('Permission denied');
+        return knex('invoices').where({ tenant }).update({ status: 'draft' });
+      });
+      export async function adapter(knex) {
+        try {
+          return await editWithAuth(knex);
+        } catch (error) {
+          if (!(error instanceof AuthenticationError)) throw error;
+          return { permissionError: 'Authentication required' };
+        }
+      }
+    `;
+    expect(findUseServerViolations(src, file)).toEqual([]);
+    const { analyzed } = analyzeFiles(new Program({ [file]: src }), [file]);
+    expect(permissionCoverageViolations(analyzed).map(({ entry }) => entry.export)).toEqual(['unchecked']);
   });
 
   describe('detector', () => {
@@ -135,10 +216,19 @@ describe("'use server' files export only async functions", () => {
       ['export const ok3 = withAuth(async (u) => 1);', 0],
       ['export type T = string; export interface I { a: 1 }', 0],
       ['async function a() {} export { a };', 0],
+      ['async function a() {} export const alias = a;', 0],
+      ['const a = 1; export const alias = a;', 1],
+      ['function factory() { return async () => 1; } export const action = factory();', 0],
+      ['function factory() { return () => 1; } export const action = factory();', 1],
+      ['async function factory() { return async () => 1; } export const action = factory();', 1],
       ['export type { X } from "./x";', 0],
     ])('%s -> %i violation(s)', (src, count) => {
       expect(findUseServerViolations(wrap(src))).toHaveLength(count);
     });
+    it('checks use server after another directive', () => {
+      expect(findUseServerViolations("'use strict'; " + wrap('export const N = 50;'))).toHaveLength(1);
+    });
+
     it('ignores files that are not use server', () => {
       expect(findUseServerViolations('export const N = 50;')).toEqual([]);
     });

@@ -1,9 +1,11 @@
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { EmulatorCore, HostEnv } from '@alga-psa/emulator-host';
 import {
   ALGAPAY_DEFAULT_ACCESS_TOKEN_TTL_MS,
   ALGAPAY_DEFAULT_AUTHORITY_MS,
   ALGAPAY_DEFAULT_CONFIRMATION_DEADLINE_MS,
   ALGAPAY_DEFAULT_ONBOARDING_TTL_MS,
+  ALGAPAY_DEFAULT_PAYER_SESSION_TTL_MS,
   ALGAPAY_SCHEMA_VERSION,
   ALGAPAY_V1_FIXTURES,
   AlgaPayGrantSchema,
@@ -11,6 +13,7 @@ import {
   CreateConfirmationRequestSchema,
   CreateConnectionRequestSchema,
   CreateDeliveryRequestSchema,
+  CreatePayerSessionRequestSchema,
   CreatePaymentRequestRequestSchema,
   CreateRefundRequestSchema,
   ExchangeConnectionRequestSchema,
@@ -18,7 +21,9 @@ import {
   ReauthorizeConnectionRequestSchema,
   RefreshCredentialsRequestSchema,
   RenewPaymentRequestRequestSchema,
+  RevokeAuthorizationRequestSchema,
   RevokeConnectionRequestSchema,
+  UpdateDeliveryStatusRequestSchema,
   UpsertCustomerRequestSchema,
   WithdrawPaymentRequestRequestSchema,
   formatEventCursor,
@@ -31,6 +36,7 @@ import type {
   AlgaPayErrorEnvelope,
   AlgaPayEventEnvelope,
   AlgaPayGrant,
+  AuthorizationSummary,
   ConfirmationResponse,
   ConnectionCredentials,
   ConnectionCurrent,
@@ -39,6 +45,7 @@ import type {
   CreateConnectionRequest,
   CreateConnectionResponse,
   CreateDeliveryRequest,
+  CreatePayerSessionRequest,
   CreatePaymentRequestRequest,
   CreateRefundRequest,
   Customer,
@@ -50,6 +57,7 @@ import type {
   ListPayoutsResponse,
   MerchantSummary,
   PatchPaymentRequestRequest,
+  PayerSessionResponse,
   Payment,
   PaymentMethodType,
   PaymentRequest,
@@ -57,10 +65,13 @@ import type {
   ReauthorizeConnectionRequest,
   Refund,
   RenewPaymentRequestRequest,
+  RevokeAuthorizationRequest,
+  RevokeAuthorizationResponse,
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
   SnapshotReversal,
+  UpdateDeliveryStatusRequest,
   UpsertCustomerRequest,
   WithdrawPaymentRequestRequest,
 } from '@alga-psa/shared/lib/algapay';
@@ -69,6 +80,22 @@ export const ALGAPAY_API_PREFIX = '/v1';
 export const ALGAPAY_DEFAULT_PORT = 4130;
 
 export const ALL_ALGAPAY_GRANTS: AlgaPayGrant[] = [...AlgaPayGrantSchema.options];
+
+const HOSTED_ONBOARDING_GRANTS: AlgaPayGrant[] = [
+  // Manage the connection.
+  'connections:read',
+  'connections:write',
+  // Send invoice summaries and manage payment requests.
+  'customers:write',
+  'payment_requests:read',
+  'payment_requests:write',
+  // Read delivery and financial activity, including refund information in v1 events and snapshots.
+  'deliveries:read',
+  'events:read',
+  'snapshot:read',
+  'payments:read',
+  'payouts:read',
+];
 
 export const DEFAULT_CAPABILITIES: EnabledCapabilities = {
   ach_debit: true,
@@ -174,6 +201,32 @@ export class AlgaPayWireError extends Error {
   }
 }
 
+export const HOSTED_TERMS = { terms_id: 'terms_algapay_v1', version: '2026-12-01' };
+export type HostedVerification = 'required' | 'review' | 'restricted' | 'ready';
+
+export interface HostedOnboarding {
+  browser: string | null;
+  identity: 'new' | 'existing' | null;
+  identityVerified: boolean;
+  merchant: MerchantSummary | null;
+  draftMerchant?: MerchantSummary;
+  reviewId?: string;
+  sharePdfIntent?: boolean;
+  consent: ConnectionCurrent['active_terms_reference'] | null;
+  verification: HostedVerification;
+  connectionId: string | null;
+  consoleKey: string;
+  recoveryId?: string;
+  providerSession?: { id: string; owner: string; expiresAt: number };
+}
+
+const hostedVerification = {
+  required: ['pending_verification', 'unverified', ['Complete provider verification']],
+  review: ['pending_verification', 'pending', []],
+  restricted: ['restricted', 'restricted', ['Resolve provider restriction']],
+  ready: ['active', 'verified', []],
+} as const;
+
 export interface OnboardingRecord {
   onboarding_id: string;
   poll_handle: string;
@@ -185,6 +238,10 @@ export interface OnboardingRecord {
   expires_at: string;
   created_at: string;
   reauthorizing_connection_id: string | null;
+  exchange_challenge?: string;
+  exchange_receipt?: { connectionId: string; refreshHash: string };
+  recovery?: { sourceId: string; writerGeneration: number; browser?: string };
+  hosted?: HostedOnboarding;
   approved_merchant: MerchantSummary | null;
   approved_grants: AlgaPayGrant[] | null;
   approved_capabilities: EnabledCapabilities | null;
@@ -278,6 +335,8 @@ export interface EventAnomalyFault {
 export interface ConnectionScopeData {
   connection: ConnectionCurrent;
   customers: Record<string, Customer>;
+  payerSessions: Record<string, PayerSessionResponse>;
+  authorizations: Record<string, AuthorizationSummary>;
   paymentRequests: Record<string, PaymentRequest>;
   deliveries: Record<string, DeliveryRecord>;
   confirmations: Record<string, PendingConfirmationAttempt>;
@@ -378,6 +437,7 @@ export interface AlgaPayEmulatorSnapshot {
 export class AlgaPayEmulatorCore implements EmulatorCore {
   private readonly env: HostEnv;
   environment: AlgaPayEnvironment = 'sandbox';
+  hostedApprovalOrigin: string | null = null;
   private idCounter = 0;
 
   readonly onboardings = new Map<string, OnboardingRecord>();
@@ -466,6 +526,8 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     }
     for (const scope of state.scopes ?? []) {
       const cloned = structuredClone(scope);
+      cloned.payerSessions = cloned.payerSessions ?? {};
+      cloned.authorizations = cloned.authorizations ?? {};
       this.scopes.set(cloned.connection.connection_id, cloned);
     }
     this.lostResponseFaults = structuredClone(state.lostResponseFaults ?? []);
@@ -721,17 +783,20 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       throw this.validationError(parsed.error.issues);
     }
     const input: CreateConnectionRequest = parsed.data;
-    return this.startOnboarding(input.installation_reference, input.tenant_reference, null);
+    return this.startOnboarding(input.installation_reference, input.tenant_reference, null, undefined, input.exchange_challenge);
   }
 
   private startOnboarding(
     installationReference: string,
     tenantReference: string,
     reauthorizingConnectionId: string | null,
+    recovery?: OnboardingRecord['recovery'],
+    exchangeChallenge?: string,
   ): CreateConnectionResponse {
     const onboardingId = this.nextId('onb');
     const pollHandle = this.nextId('poll');
-    const approvalToken = this.nextId('onb_tok');
+    const hosted = this.environment === 'sandbox' && (!reauthorizingConnectionId || recovery) && this.hostedApprovalOrigin;
+    const approvalToken = hosted ? randomUUID() : this.nextId('onb_tok');
     const nowIso = this.nowIso();
     const expiresAt = new Date(this.now().getTime() + ALGAPAY_DEFAULT_ONBOARDING_TTL_MS).toISOString();
     const hostPrefix = this.environment === 'live' ? 'console.algapay.com' : 'sandbox.console.algapay.com';
@@ -739,7 +804,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const record: OnboardingRecord = {
       onboarding_id: onboardingId,
       poll_handle: pollHandle,
-      approval_url: `https://${hostPrefix}/approve/${approvalToken}`,
+      approval_url: `${hosted || `https://${hostPrefix}`}/approve/${approvalToken}`,
       installation_reference: installationReference,
       tenant_reference: tenantReference,
       environment: this.environment,
@@ -747,6 +812,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       expires_at: expiresAt,
       created_at: nowIso,
       reauthorizing_connection_id: reauthorizingConnectionId,
+      ...(recovery ? { recovery } : {}),
+      ...(exchangeChallenge ? { exchange_challenge: exchangeChallenge } : {}),
+      ...(hosted && !recovery ? { hosted: {
+        browser: null, identity: null, identityVerified: false, merchant: null, consent: null,
+        verification: 'required' as const, connectionId: null, consoleKey: randomUUID(),
+      } } : {}),
       approved_merchant: null,
       approved_grants: null,
       approved_capabilities: null,
@@ -765,6 +836,93 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     };
   }
 
+  selectHostedMerchant(record: OnboardingRecord, name: string): void {
+    const hosted = record.hosted!;
+    if (hosted.identity === 'existing') {
+      hosted.merchant = { ...DEFAULT_MERCHANT };
+      return;
+    }
+    hosted.draftMerchant ??= { ...DEFAULT_MERCHANT, merchant_id: this.nextId('merch') };
+    hosted.draftMerchant.display_name = name;
+    hosted.merchant = hosted.draftMerchant;
+  }
+
+  approveHostedOnboarding(record: OnboardingRecord, sharePdf: boolean): void {
+    const hosted = record.hosted!;
+    if (hosted.consent) return;
+    this.approveOnboarding({
+      onboardingId: record.onboarding_id,
+      merchant: hosted.merchant!,
+      grants: HOSTED_ONBOARDING_GRANTS,
+      enabledCapabilities: { pdf_transfer: sharePdf },
+    });
+    hosted.consent = { ...HOSTED_TERMS, accepted_at: this.nowIso() };
+  }
+
+  private hostedConnectionSource(connectionId: string): OnboardingRecord | undefined {
+    return [...this.onboardings.values()].find(record => record.hosted?.connectionId === connectionId);
+  }
+
+  hostedRecoverySource(record: OnboardingRecord): OnboardingRecord | undefined {
+    if (!record.recovery || record.status === 'abandoned' || this.now().getTime() >= Date.parse(record.expires_at)) {
+      return undefined;
+    }
+    const source = this.onboardings.get(record.recovery.sourceId);
+    const scope = record.reauthorizing_connection_id ? this.scopes.get(record.reauthorizing_connection_id) : undefined;
+    const connection = scope?.connection;
+    if (!connection || connection.status === 'revoked' || !connection.grants.includes('connections:write') ||
+      !connection.grants.includes('connections:read') || connection.installation_reference !== record.installation_reference ||
+      connection.tenant_reference !== record.tenant_reference ||
+      connection.writer_generation !== record.recovery.writerGeneration ||
+      source?.hosted?.connectionId !== connection.connection_id ||
+      source.hosted.merchant?.merchant_id !== connection.merchant.merchant_id ||
+      source.hosted.recoveryId !== record.onboarding_id) return undefined;
+    return source;
+  }
+
+  startHostedProvider(record: OnboardingRecord, owner: string): void {
+    const hosted = record.hosted!;
+    if (hosted.verification !== 'required' && hosted.verification !== 'restricted') return;
+    hosted.providerSession = { id: randomUUID(), owner, expiresAt: this.now().getTime() + 10 * 60_000 };
+  }
+
+  submitHostedProvider(record: OnboardingRecord, owner: string, sessionId: unknown, result: HostedVerification): boolean {
+    const hosted = record.hosted!;
+    const session = hosted.providerSession;
+    if (!session || session.owner !== owner || session.id !== sessionId || session.expiresAt <= this.now().getTime()) return false;
+    delete hosted.providerSession;
+    this.setHostedVerification(record, result);
+    return true;
+  }
+
+  setHostedVerification(record: OnboardingRecord, verification: HostedVerification): void {
+    const hosted = record.hosted;
+    if (!hosted?.consent) {
+      throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'Approve the sandbox connection first.' });
+    }
+    if (hosted.verification === verification) return;
+    const scope = hosted.connectionId ? this.getScope(hosted.connectionId) : undefined;
+    if (scope?.connection.status === 'revoked') return;
+    delete hosted.providerSession;
+    hosted.verification = verification;
+    if (scope) {
+      this.applyHostedVerification(scope.connection, verification);
+      scope.connection.updated_at = this.nowIso();
+      this.emitConnectionUpdated(scope);
+    }
+  }
+
+  private applyHostedVerification(connection: ConnectionCurrent, verification: HostedVerification): void {
+    const [status, state, requirements] = hostedVerification[verification];
+    connection.status = status;
+    connection.verification_state = state;
+    connection.pending_requirements = [...requirements];
+    const methodsEnabled = state === 'verified';
+    connection.enabled_capabilities.card = methodsEnabled;
+    connection.enabled_capabilities.ach_debit = methodsEnabled;
+    connection.enabled_capabilities.autopay = methodsEnabled;
+  }
+
   approveOnboarding(params: {
     onboardingId?: string;
     pollHandle?: string;
@@ -773,7 +931,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     enabledCapabilities?: Partial<EnabledCapabilities>;
   }): OnboardingRecord {
     const record = this.resolveOnboarding(params.onboardingId, params.pollHandle);
-    if (this.now().getTime() > Date.parse(record.expires_at)) {
+    if (this.now().getTime() >= Date.parse(record.expires_at)) {
       throw new AlgaPayWireError({
         status: 410,
         code: 'onboarding_expired',
@@ -789,6 +947,9 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       });
     }
 
+    if (record.recovery) {
+      throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'Open hosted recovery to resume verification.' });
+    }
     record.status = 'approved';
     record.approved_merchant = {
       ...DEFAULT_MERCHANT,
@@ -841,11 +1002,39 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     }
     const record = this.resolveOnboarding(undefined, parsed.data.poll_handle);
 
+    const verifier = parsed.data.exchange_verifier;
+    const challenge = record.exchange_challenge;
+    if (challenge && (!verifier || !timingSafeEqual(
+      Buffer.from(challenge, 'hex'), createHash('sha256').update(verifier).digest(),
+    ))) {
+      throw new AlgaPayWireError({ status: 404, code: 'not_found', message: 'Approval unavailable.' });
+    }
+
     if (record.status === 'exchanged') {
+      const receipt = record.exchange_receipt;
+      if (challenge && receipt && this.now().getTime() < Date.parse(record.expires_at)) {
+        const connection = this.getScope(receipt.connectionId).connection;
+        const token = [...this.tokensByRefresh.values()].find(candidate =>
+          candidate.connection_id === receipt.connectionId &&
+          candidate.writer_generation === connection.writer_generation &&
+          !candidate.revoked &&
+          createHash('sha256').update(candidate.refresh_token).digest('hex') === receipt.refreshHash,
+        );
+        if (token && connection.status !== 'revoked') {
+          return {
+            status: 'approved',
+            connection: structuredClone(connection),
+            credentials: {
+              access_token: token.access_token, refresh_token: token.refresh_token, token_type: 'Bearer',
+              expires_at: new Date(token.expires_at_ms).toISOString(),
+            },
+          };
+        }
+      }
       throw new AlgaPayWireError({
         status: 409,
         code: 'approval_already_exchanged',
-        message: `Poll handle ${record.poll_handle} has already been exchanged.`,
+        message: 'Approval has already been exchanged.',
         currentState: { onboarding_id: record.onboarding_id, status: record.status },
       });
     }
@@ -857,12 +1046,16 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         currentState: { onboarding_id: record.onboarding_id, status: record.status },
       });
     }
-    if (this.now().getTime() > Date.parse(record.expires_at)) {
+    if (this.now().getTime() >= Date.parse(record.expires_at)) {
       throw new AlgaPayWireError({
         status: 410,
         code: 'onboarding_expired',
         message: `Onboarding ${record.onboarding_id} expired at ${record.expires_at}; restart onboarding.`,
       });
+    }
+
+    if (record.recovery && !this.hostedRecoverySource(record)) {
+      throw new AlgaPayWireError({ status: 409, code: 'onboarding_abandoned', message: 'Recovery is no longer available.' });
     }
 
     if (record.status === 'pending_approval') {
@@ -880,6 +1073,13 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
 
     if (record.reauthorizing_connection_id) {
       const scope = this.getScope(record.reauthorizing_connection_id);
+      if (record.recovery) {
+        return {
+          status: 'approved',
+          connection: this.currentSnapshot(scope.connection),
+          credentials: this.issueTokenPair(scope.connection.connection_id, scope.connection.writer_generation),
+        };
+      }
       const prevGen = scope.connection.writer_generation;
       const nextGen = prevGen + 1;
       scope.connection.writer_generation = nextGen;
@@ -891,6 +1091,11 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       if (record.approved_grants) scope.connection.grants = [...record.approved_grants];
       if (record.approved_capabilities) {
         scope.connection.enabled_capabilities = { ...record.approved_capabilities };
+      }
+      const hosted = this.hostedConnectionSource(scope.connection.connection_id)?.hosted;
+      if (hosted) {
+        delete hosted.providerSession;
+        this.applyHostedVerification(scope.connection, hosted.verification);
       }
 
       this.emitEvent(scope, {
@@ -928,11 +1133,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       pending_requirements: [],
       grants: record.approved_grants ?? [...ALL_ALGAPAY_GRANTS],
       enabled_capabilities: record.approved_capabilities ?? { ...DEFAULT_CAPABILITIES },
-      active_terms_reference: {
-        terms_id: 'terms_algapay_v1',
-        version: '2026-12-01',
-        accepted_at: nowIso,
-      },
+      active_terms_reference: record.hosted?.consent ?? { ...HOSTED_TERMS, accepted_at: nowIso },
       health: {
         status: 'healthy',
         last_sync_at: nowIso,
@@ -946,28 +1147,43 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       fee_schedule: this.defaultFeeSchedule(connectionId, merchant.supported_currencies[0] ?? 'USD', nowIso),
     };
 
+    if (record.hosted?.consent) {
+      record.hosted.connectionId = connectionId;
+      connection.console_url = `${new URL(record.approval_url).origin}/sandbox/merchant/${record.hosted.consoleKey}`;
+      this.applyHostedVerification(connection, record.hosted.verification);
+    }
     const scope = this.createEmptyScope(connection);
     this.scopes.set(connectionId, scope);
+    this.emitConnectionUpdated(scope);
+
+    const credentials = this.issueTokenPair(connectionId, connection.writer_generation);
+    if (challenge) {
+      record.exchange_receipt = {
+        connectionId, refreshHash: createHash('sha256').update(credentials.refresh_token).digest('hex'),
+      };
+    }
+    return {
+      status: 'approved',
+      connection: structuredClone(connection),
+      credentials,
+    };
+  }
+
+  private emitConnectionUpdated(scope: ConnectionScopeData): void {
+    const { connection } = scope;
     this.emitEvent(scope, {
       type: 'connection.updated',
       external_reference: null,
       request_id: null,
       revision: null,
       payload: {
-        connection_id: connectionId,
+        connection_id: connection.connection_id,
         status: connection.status,
         verification_state: connection.verification_state,
         pending_requirements: connection.pending_requirements,
         writer_generation: connection.writer_generation,
       },
     });
-
-    const credentials = this.issueTokenPair(connectionId, connection.writer_generation);
-    return {
-      status: 'approved',
-      connection: structuredClone(connection),
-      credentials,
-    };
   }
 
   refreshCredentials(rawInput: unknown): ConnectionCredentials {
@@ -1000,7 +1216,11 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     if (scope.connection.status !== 'revoked') {
       this.assertGrant(scope, 'connections:read');
     }
-    const current = structuredClone(scope.connection);
+    return this.currentSnapshot(scope.connection);
+  }
+
+  private currentSnapshot(connection: ConnectionCurrent): ConnectionCurrent {
+    const current = structuredClone(connection);
     // The schedule is advertised only once verification has completed (absent before approval).
     if (current.verification_state === 'unverified' || current.verification_state === 'pending') {
       current.fee_schedule = null;
@@ -1159,6 +1379,33 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     const scope = this.getScope(auth.connectionId);
     const operation = 'POST /connections/current/reauthorize';
 
+    const connection = scope.connection;
+    if (input.reason === 'recovery' && this.environment === 'sandbox' && this.hostedApprovalOrigin) {
+      const source = this.hostedConnectionSource(connection.connection_id);
+      if (source?.hosted) {
+        this.assertConnectionActive(scope);
+        this.assertGrant(scope, 'connections:write');
+        this.assertGrant(scope, 'connections:read');
+        this.assertWriterGeneration(scope, { ...auth, writerGenerationHeader: null });
+        this.assertWriterGeneration(scope, auth);
+        if (input.installation_reference !== connection.installation_reference ||
+          source.tenant_reference !== connection.tenant_reference ||
+          source.hosted.merchant?.merchant_id !== connection.merchant.merchant_id) {
+          throw new AlgaPayWireError({ status: 403, code: 'validation_error', message: 'Recovery does not match this connection.' });
+        }
+        return this.withIdempotency(scope, operation, idempotencyKey, input, 201, () => {
+          if (!['unverified', 'restricted'].includes(connection.verification_state)) {
+            throw new AlgaPayWireError({ status: 409, code: 'conflict', message: 'No provider action is required.' });
+          }
+          const result = this.startOnboarding(connection.installation_reference, connection.tenant_reference,
+            connection.connection_id, { sourceId: source.onboarding_id, writerGeneration: connection.writer_generation });
+          source.hosted!.recoveryId = result.onboarding_id;
+          delete source.hosted!.providerSession;
+          return result;
+        });
+      }
+    }
+
     const existingIdem = idempotencyKey ? scope.idempotency[`${operation}::${idempotencyKey.trim()}`] : undefined;
     if (!existingIdem) {
       this.assertGrant(scope, 'connections:write');
@@ -1298,6 +1545,8 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     return {
       connection,
       customers: {},
+      payerSessions: {},
+      authorizations: {},
       paymentRequests: {},
       deliveries: {},
       confirmations: {},
@@ -1345,6 +1594,248 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       scope.customers[input.external_reference] = customer;
       return customer;
     });
+  }
+
+  // ── Payer Sessions & Authorizations (S13) ────────────────────────────────
+
+  createPayerSession(
+    auth: AuthContext,
+    rawInput: unknown,
+    idempotencyKey: string | undefined,
+  ): { status: number; body: PayerSessionResponse } {
+    const parsed = CreatePayerSessionRequestSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw this.validationError(parsed.error.issues);
+    }
+    const input: CreatePayerSessionRequest = parsed.data;
+    const scope = this.getScope(auth.connectionId);
+    this.assertConnectionActive(scope);
+    this.assertWriterGeneration(scope, auth);
+    this.assertGrant(scope, 'customers:write');
+
+    const purpose = input.purpose ?? 'autopay_authorization';
+    if (purpose === 'autopay_authorization') {
+      this.assertCapability(scope, 'autopay', 'purpose');
+    }
+    if (input.allowed_methods) {
+      for (const method of input.allowed_methods) {
+        this.assertCapability(scope, method, 'allowed_methods');
+      }
+    }
+
+    return this.withIdempotency(scope, 'POST /payer-sessions', idempotencyKey, input, 201, () => {
+      const nowIso = this.nowIso();
+      const sessionId = this.nextId('psess');
+      const token = this.nextId('pstok');
+      const hostPrefix = this.environment === 'live' ? 'pay.algapay.com' : 'sandbox.pay.algapay.com';
+      const expiresAt = new Date(this.now().getTime() + ALGAPAY_DEFAULT_PAYER_SESSION_TTL_MS).toISOString();
+
+      const session: PayerSessionResponse = {
+        session_id: sessionId,
+        customer_reference: input.customer_reference,
+        purpose,
+        hosted_url: `https://${hostPrefix}/p/${token}`,
+        expires_at: expiresAt,
+        created_at: nowIso,
+      };
+      scope.payerSessions[sessionId] = session;
+      return session;
+    });
+  }
+
+  revokeAuthorization(
+    auth: AuthContext,
+    authorizationReference: string,
+    rawInput: unknown,
+    idempotencyKey: string | undefined,
+  ): { status: number; body: RevokeAuthorizationResponse } {
+    const parsed = RevokeAuthorizationRequestSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw this.validationError(parsed.error.issues);
+    }
+    const input: RevokeAuthorizationRequest = parsed.data;
+    const scope = this.getScope(auth.connectionId);
+    this.assertConnectionActive(scope);
+    this.assertWriterGeneration(scope, auth);
+    this.assertGrant(scope, 'customers:write');
+
+    return this.withIdempotency(
+      scope,
+      `POST /authorizations/${authorizationReference}/revoke`,
+      idempotencyKey,
+      input,
+      200,
+      () => {
+        const existing = scope.authorizations[authorizationReference];
+        if (!existing) {
+          throw new AlgaPayWireError({
+            status: 404,
+            code: 'not_found',
+            message: `Authorization ${authorizationReference} was not found.`,
+          });
+        }
+        if (existing.status === 'revoked') {
+          return { authorization: structuredClone(existing) };
+        }
+
+        const nowIso = this.nowIso();
+        existing.status = 'revoked';
+        existing.revoked_at = nowIso;
+        existing.revoked_reason = input.reason;
+        existing.updated_at = nowIso;
+
+        this.emitEvent(scope, {
+          type: 'authorization.revoked',
+          external_reference: existing.customer_reference,
+          request_id: null,
+          revision: null,
+          payload: {
+            authorization_reference: existing.authorization_reference,
+            customer_reference: existing.customer_reference,
+            method: existing.method,
+            masked_label: existing.masked_label,
+            max_amount: existing.max_amount,
+            currency: existing.currency,
+            status: 'revoked',
+            revoked_reason: existing.revoked_reason,
+          },
+        });
+
+        return { authorization: structuredClone(existing) };
+      },
+    );
+  }
+
+  completePayerAuthorization(params: {
+    connectionId: string;
+    sessionId?: string;
+    customerReference?: string;
+    authorizationReference?: string;
+    method?: PaymentMethodType;
+    maskedLabel?: string;
+    maxAmount?: number | null;
+    currency?: string;
+  }): AuthorizationSummary {
+    const scope = this.getScope(params.connectionId);
+    this.assertConnectionActive(scope);
+
+    let customerReference = params.customerReference;
+    if (params.sessionId) {
+      const session = scope.payerSessions[params.sessionId];
+      if (!session) {
+        throw new AlgaPayWireError({
+          status: 404,
+          code: 'not_found',
+          message: `Payer session ${params.sessionId} was not found.`,
+        });
+      }
+      if (this.now().getTime() > Date.parse(session.expires_at)) {
+        throw new AlgaPayWireError({
+          status: 410,
+          code: 'onboarding_expired',
+          message: `Payer session ${params.sessionId} has expired.`,
+        });
+      }
+      customerReference = session.customer_reference;
+    }
+
+    if (!customerReference) {
+      throw new AlgaPayWireError({
+        status: 400,
+        code: 'validation_error',
+        message: 'Either sessionId or customerReference is required.',
+      });
+    }
+
+    const nowIso = this.nowIso();
+    const method: PaymentMethodType = params.method ?? 'ach_debit';
+    const maskedLabel =
+      params.maskedLabel?.trim() ||
+      (method === 'ach_debit' ? 'Checking ••••4821' : 'Visa ••••4242');
+    const currency = (
+      params.currency ??
+      scope.connection.merchant.supported_currencies[0] ??
+      'USD'
+    ).toUpperCase();
+    const authRef = params.authorizationReference?.trim() || this.nextId('authz');
+
+    const summary: AuthorizationSummary = {
+      authorization_reference: authRef,
+      customer_reference: customerReference,
+      method,
+      masked_label: maskedLabel,
+      max_amount: params.maxAmount ?? null,
+      currency,
+      status: 'active',
+      created_at: nowIso,
+      updated_at: nowIso,
+      revoked_at: null,
+      revoked_reason: null,
+    };
+
+    scope.authorizations[authRef] = summary;
+
+    this.emitEvent(scope, {
+      type: 'authorization.created',
+      external_reference: customerReference,
+      request_id: null,
+      revision: null,
+      payload: {
+        authorization_reference: summary.authorization_reference,
+        customer_reference: summary.customer_reference,
+        method: summary.method,
+        masked_label: summary.masked_label,
+        max_amount: summary.max_amount,
+        currency: summary.currency,
+        status: 'active',
+      },
+    });
+
+    return structuredClone(summary);
+  }
+
+  revokeAuthorizationByControl(params: {
+    connectionId: string;
+    authorizationReference: string;
+    reason?: string;
+  }): AuthorizationSummary {
+    const scope = this.getScope(params.connectionId);
+    const existing = scope.authorizations[params.authorizationReference];
+    if (!existing) {
+      throw new AlgaPayWireError({
+        status: 404,
+        code: 'not_found',
+        message: `Authorization ${params.authorizationReference} was not found.`,
+      });
+    }
+    if (existing.status === 'revoked') {
+      return structuredClone(existing);
+    }
+
+    const nowIso = this.nowIso();
+    existing.status = 'revoked';
+    existing.revoked_at = nowIso;
+    existing.revoked_reason = params.reason?.trim() || 'Payer revoked authorization on hosted surface';
+    existing.updated_at = nowIso;
+
+    this.emitEvent(scope, {
+      type: 'authorization.revoked',
+      external_reference: existing.customer_reference,
+      request_id: null,
+      revision: null,
+      payload: {
+        authorization_reference: existing.authorization_reference,
+        customer_reference: existing.customer_reference,
+        method: existing.method,
+        masked_label: existing.masked_label,
+        max_amount: existing.max_amount,
+        currency: existing.currency,
+        status: 'revoked',
+        revoked_reason: existing.revoked_reason,
+      },
+    });
+
+    return structuredClone(existing);
   }
 
   // ── Payment Requests ─────────────────────────────────────────────────────
@@ -1414,6 +1905,21 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         code: 'validation_error',
         message: 'Automatic collection mode requires authorization_reference.',
         details: [{ field: 'authorization_reference', issue: 'Required for automatic mode' }],
+      });
+    }
+    if (
+      input.collection.mode === 'automatic' &&
+      input.authorization_reference &&
+      scope.authorizations[input.authorization_reference]?.status === 'revoked'
+    ) {
+      throw new AlgaPayWireError({
+        status: 409,
+        code: 'conflict',
+        message: `Authorization ${input.authorization_reference} has been revoked.`,
+        currentState: {
+          authorization_reference: input.authorization_reference,
+          status: 'revoked',
+        },
       });
     }
 
@@ -1821,6 +2327,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
 
       const nowIso = this.nowIso();
       const occurredAt = input.occurred_at ?? nowIso;
+      const initialStatus = input.status ?? 'sent';
       const delivery: DeliveryRecord = {
         delivery_id: this.nextId('deliv'),
         send_reference: input.send_reference,
@@ -1829,17 +2336,17 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         revision: req.revision,
         communication_type: input.communication_type,
         owner: input.owner,
-        status: 'sent',
+        status: initialStatus,
         occurred_at: occurredAt,
         updated_at: nowIso,
-        bounce_reason: null,
-        delay_reason: null,
+        bounce_reason: input.bounce_reason ?? null,
+        delay_reason: input.delay_reason ?? null,
       };
       scope.deliveries[input.send_reference] = delivery;
 
       if (input.communication_type === 'original') {
         req.delivery_status = {
-          original: 'sent',
+          original: initialStatus,
           last_send_reference: delivery.send_reference,
           last_sent_at: occurredAt,
         };
@@ -1852,21 +2359,122 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       }
       req.updated_at = nowIso;
 
-      this.emitEvent(scope, {
-        type: 'delivery.sent',
-        external_reference: req.external_reference,
-        request_id: req.request_id,
-        revision: req.revision,
-        payload: {
-          delivery_id: delivery.delivery_id,
-          send_reference: delivery.send_reference,
+      if (
+        initialStatus === 'sent' ||
+        initialStatus === 'delivered' ||
+        initialStatus === 'bounced' ||
+        initialStatus === 'delayed'
+      ) {
+        const eventType =
+          initialStatus === 'sent'
+            ? 'delivery.sent'
+            : initialStatus === 'delivered'
+              ? 'delivery.delivered'
+              : initialStatus === 'bounced'
+                ? 'delivery.bounced'
+                : 'delivery.delayed';
+        this.emitEvent(scope, {
+          type: eventType,
+          external_reference: req.external_reference,
           request_id: req.request_id,
-          communication_type: delivery.communication_type,
-          owner: delivery.owner,
-          status: 'sent',
-        },
-      });
+          revision: req.revision,
+          payload: {
+            delivery_id: delivery.delivery_id,
+            send_reference: delivery.send_reference,
+            request_id: req.request_id,
+            communication_type: delivery.communication_type,
+            owner: delivery.owner,
+            status: initialStatus,
+            ...(delivery.bounce_reason ? { bounce_reason: delivery.bounce_reason } : {}),
+            ...(delivery.delay_reason ? { delay_reason: delivery.delay_reason } : {}),
+          },
+        });
+      }
       return delivery;
+    });
+  }
+
+  updateDeliveryStatus(
+    auth: AuthContext,
+    sendReference: string,
+    rawInput: unknown,
+    idempotencyKey: string | undefined,
+  ): { status: number; body: DeliveryRecord } {
+    const parsed = UpdateDeliveryStatusRequestSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      throw this.validationError(parsed.error.issues);
+    }
+    const input: UpdateDeliveryStatusRequest = parsed.data;
+    const scope = this.getScope(auth.connectionId);
+    this.assertConnectionActive(scope);
+    this.assertWriterGeneration(scope, auth);
+    this.assertGrant(scope, 'deliveries:write');
+
+    const existing = scope.deliveries[sendReference];
+    if (!existing) {
+      throw new AlgaPayWireError({
+        status: 404,
+        code: 'not_found',
+        message: `Delivery ${sendReference} was not found.`,
+      });
+    }
+
+    const operation = `PATCH /deliveries/${sendReference}`;
+    return this.withIdempotency(scope, operation, idempotencyKey, input, 200, () => {
+      const delivery = scope.deliveries[sendReference];
+      const nowIso = input.occurred_at ?? this.nowIso();
+      delivery.status = input.status;
+      delivery.updated_at = nowIso;
+      if (input.bounce_reason !== undefined) {
+        delivery.bounce_reason = input.bounce_reason;
+      } else if (input.status === 'delivered' || input.status === 'sent') {
+        delivery.bounce_reason = null;
+      }
+      if (input.delay_reason !== undefined) {
+        delivery.delay_reason = input.delay_reason;
+      } else if (input.status === 'delivered' || input.status === 'sent') {
+        delivery.delay_reason = null;
+      }
+
+      const req = scope.paymentRequests[delivery.request_id];
+      if (req && delivery.communication_type === 'original') {
+        req.delivery_status.original = input.status;
+        req.updated_at = nowIso;
+      }
+
+      if (
+        input.status === 'sent' ||
+        input.status === 'delivered' ||
+        input.status === 'bounced' ||
+        input.status === 'delayed'
+      ) {
+        const eventType =
+          input.status === 'sent'
+            ? 'delivery.sent'
+            : input.status === 'delivered'
+              ? 'delivery.delivered'
+              : input.status === 'bounced'
+                ? 'delivery.bounced'
+                : 'delivery.delayed';
+        this.emitEvent(scope, {
+          type: eventType,
+          external_reference: delivery.external_reference,
+          request_id: delivery.request_id,
+          revision: delivery.revision,
+          payload: {
+            delivery_id: delivery.delivery_id,
+            send_reference: delivery.send_reference,
+            request_id: delivery.request_id,
+            communication_type: delivery.communication_type,
+            owner: delivery.owner,
+            status: input.status,
+            ...(delivery.bounce_reason ? { bounce_reason: delivery.bounce_reason } : {}),
+            ...(delivery.delay_reason ? { delay_reason: delivery.delay_reason } : {}),
+          },
+        });
+      }
+
+      return structuredClone(delivery);
     });
   }
 
@@ -1889,8 +2497,8 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
   emitDeliveryFeedback(params: {
     connectionId: string;
     sendReference: string;
-    status: 'bounced' | 'delayed';
-    reason: string;
+    status: 'delivered' | 'bounced' | 'delayed';
+    reason?: string;
   }): DeliveryRecord {
     const scope = this.getScope(params.connectionId);
     const delivery = scope.deliveries[params.sendReference];
@@ -1905,9 +2513,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     delivery.status = params.status;
     delivery.updated_at = nowIso;
     if (params.status === 'bounced') {
-      delivery.bounce_reason = params.reason;
+      delivery.bounce_reason = params.reason ?? 'Delivery bounced';
+    } else if (params.status === 'delayed') {
+      delivery.delay_reason = params.reason ?? 'Delivery delayed';
     } else {
-      delivery.delay_reason = params.reason;
+      delivery.bounce_reason = null;
+      delivery.delay_reason = null;
     }
     const req = scope.paymentRequests[delivery.request_id];
     if (req && delivery.communication_type === 'original') {
@@ -1915,8 +2526,14 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       req.updated_at = nowIso;
     }
 
+    const eventType =
+      params.status === 'delivered'
+        ? 'delivery.delivered'
+        : params.status === 'bounced'
+          ? 'delivery.bounced'
+          : 'delivery.delayed';
     this.emitEvent(scope, {
-      type: params.status === 'bounced' ? 'delivery.bounced' : 'delivery.delayed',
+      type: eventType,
       external_reference: delivery.external_reference,
       request_id: delivery.request_id,
       revision: delivery.revision,
@@ -1927,7 +2544,12 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         communication_type: delivery.communication_type,
         owner: delivery.owner,
         status: params.status,
-        ...(params.status === 'bounced' ? { bounce_reason: params.reason } : { delay_reason: params.reason }),
+        ...(params.status === 'bounced' && delivery.bounce_reason
+          ? { bounce_reason: delivery.bounce_reason }
+          : {}),
+        ...(params.status === 'delayed' && delivery.delay_reason
+          ? { delay_reason: delivery.delay_reason }
+          : {}),
       },
     });
     return structuredClone(delivery);
@@ -2202,6 +2824,7 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
     revision?: number;
     amount?: number;
     deadlineMsFromNow?: number;
+    authorizationReference?: string;
   }): PendingConfirmationAttempt {
     const scope = this.getScope(params.connectionId);
     this.assertConnectionActive(scope);
@@ -2234,7 +2857,8 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
       amount: params.amount ?? req.amount_remaining,
       currency: req.currency,
       deadline,
-      authorization_reference: req.authorization_reference ?? 'authz_default',
+      authorization_reference:
+        params.authorizationReference ?? req.authorization_reference ?? 'authz_default',
       status: 'pending',
       confirmation: null,
     };
@@ -2352,7 +2976,28 @@ export class AlgaPayEmulatorCore implements EmulatorCore {
         return response;
       }
 
-      // Approve path: enforce deadline, authority, and exact binding to current request state.
+      // Approve path: enforce deadline, authority, authorization status, and exact binding to current request state.
+      if (scope.authorizations[attempt.authorization_reference]?.status === 'revoked') {
+        attempt.status = 'deferred';
+        if (req.active_attempt_id === attempt.attempt_id) {
+          req.active_attempt_id = null;
+          req.state = req.amount_paid > 0 ? 'partially_paid' : 'open';
+          req.updated_at = nowIso;
+        }
+        throw new AlgaPayWireError({
+          status: 409,
+          code: 'confirmation_conflict',
+          message: `Authorization ${attempt.authorization_reference} has been revoked; automatic debit cannot proceed.`,
+          currentState: {
+            attempt_id: attempt.attempt_id,
+            request_id: attempt.request_id,
+            status: 'deferred',
+            authorization_reference: attempt.authorization_reference,
+            authorization_status: 'revoked',
+          },
+        });
+      }
+
       if (nowMs > Date.parse(attempt.deadline)) {
         attempt.status = 'expired';
         if (req.active_attempt_id === attempt.attempt_id) {

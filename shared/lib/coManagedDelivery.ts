@@ -156,20 +156,22 @@ export interface ThreadParticipants {
   sponsorTeams: DeliveryRecipient[];
   customerUsers: DeliveryRecipient[];
   requester: DeliveryRecipient | null;
+  /** Members of the ticket's contact group, as `requester_contact`: they read what the requester reads. */
+  groupMembers?: DeliveryRecipient[];
 }
 
 /**
  * Pure audience -> recipients. The audience alone decides reach:
- *   requester            -> requester contact + customer users + sponsor users/teams
- *   shared_it            -> customer users + sponsor users/teams; never the requester
- *   organization_private -> customer-tenant users only; no sponsor tenant, no requester
+ *   requester            -> requester contact + customer users + sponsor users/teams + contact group members
+ *   shared_it            -> customer users + sponsor users/teams; never the requester or a member
+ *   organization_private -> customer-tenant users only; no sponsor tenant, no requester, no member
  */
 export function recipientsForAudience(audience: CommentAudience, p: ThreadParticipants): DeliveryRecipient[] {
   const out: DeliveryRecipient[] = [];
   switch (audience) {
     case 'requester':
       if (p.requester) out.push(p.requester);
-      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);
+      out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams, ...(p.groupMembers ?? []));
       break;
     case 'shared_it':
       out.push(...p.customerUsers, ...p.sponsorUsers, ...p.sponsorTeams);

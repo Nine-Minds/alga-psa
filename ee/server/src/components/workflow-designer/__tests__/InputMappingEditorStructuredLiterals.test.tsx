@@ -291,7 +291,8 @@ describe('InputMappingEditor structured literals', () => {
     ) as HTMLInputElement | null;
 
     expect(numberInput).not.toBeNull();
-    expect(numberInput?.type).toBe('number');
+    expect(numberInput?.type).toBe('text');
+    expect(numberInput?.getAttribute('inputmode')).toBe('decimal');
     expect(numberInput?.value).toBe('3');
 
     expect(stringInput).not.toBeNull();

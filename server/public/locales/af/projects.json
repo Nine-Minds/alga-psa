@@ -14,6 +14,7 @@
   },
   "errors": {
     "permissions": {
+      "descriptionImages": "Toegang geweier: U mag nie hierdie afbeeldings in die taakbeskrywing gebruik nie.",
       "createProject": "U het nie toestemming om ’n projek te skep nie.",
       "readProject": "U het nie leestoegang tot die projek nie.",
       "updateProject": "U het nie toestemming om die projek by te werk nie.",

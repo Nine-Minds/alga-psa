@@ -69,3 +69,38 @@ To change the experiment, edit the module and suite lists together. Add any
 additional source dependencies to the sandbox and resolve workspace imports in
 the experiment's Vitest config. Keep the reference set independent of selector
 predictions. Compare results on the same scope and review new survivors.
+
+## Integration, database and browser probes
+
+The **Mutation test selection experiment** also runs an independent regression job
+weekly and on manual dispatch. It uses the same planner as the integration and
+browser shadow reports. It adds no work to push or PR builds.
+
+Use the Actions workflow for an isolated checkout, disposable PostgreSQL and
+Redis services and Chromium. For local reproduction, use a disposable clone with
+the same dependencies and test environment as the workflow, then run
+`node tools/mutation/run-regression.mjs` at the repository root. **The DB suites
+recreate test_database and the runner temporarily edits tracked source files.**
+Do not point it at a shared database or a working checkout.
+
+- Each [case](regression-cases.mjs) declares one production edit and a fixed
+  reference suite chosen independently of the selector. The job freezes all
+  predictions from source paths before running the first control.
+- The original and restored suite must pass. Both executions with the fault
+  must reproduce the same failing assertions. The case is inconclusive if
+  collection changes, tests skip or retry, or an infrastructure error occurs.
+  An inconclusive case fails the experiment. A confirmed selector miss or a
+  surviving mutation remains visible in a successful measurement.
+- The [browser probes](regression-browser.mjs) run an existing Playwright test
+  in Chromium with the real portal component and a local mail stub. The two
+  edition predictions score the same observation. They do not constitute two
+  independent failures or a production browser audit.
+- The artifact contains the revision, source digests, predictions, result table
+  and four JSON reports per completed case. A caught fault means a selected
+  file detected it. A miss means the plan omitted all observed failing files
+  in this reference. Other suites may also catch the fault. A full selection
+  or survivor provides no evidence about selective detection.
+
+Count distinct faults and witnesses by lane. Repeating the same probes each
+week checks for drift. It does not increase the independent sample size.
+Review misses and verify results on separate changes before tightening a gate.

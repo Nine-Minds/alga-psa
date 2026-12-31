@@ -24,6 +24,7 @@ vi.mock('@alga-psa/db', () => ({
       const criteria: Record<string, unknown> = {};
       const notNull: string[] = [];
       const comparisons: Array<[string, string, unknown]> = [];
+      const oneOf: Array<[string, unknown[]]> = [];
       const builder: Record<string, unknown> = {
         where: (value: unknown, operator?: string, operand?: unknown) => {
           if (typeof value === 'string' && operator) comparisons.push([value, operator, operand]);
@@ -31,7 +32,7 @@ vi.mock('@alga-psa/db', () => ({
           return builder;
         },
         whereNotNull: (column: string) => { notNull.push(column); return builder; },
-        whereIn: () => builder,
+        whereIn: (column: string, values: unknown[]) => { oneOf.push([column, values]); return builder; },
         orWhereRaw: () => builder,
         whereRaw: () => builder,
         orderBy: () => builder,
@@ -40,6 +41,7 @@ vi.mock('@alga-psa/db', () => ({
         // and the "still has a file" filter are under test rather than assumed.
         select: async () => (name === 'migration_jobs' ? hoisted.jobs : hoisted.sessions.filter((session) =>
           Object.entries(criteria).every(([column, value]) => session[column] === value)
+          && oneOf.every(([column, values]) => values.includes(session[column]))
           && notNull.every((column) => session[column] != null)
           && comparisons.every(([column, operator, operand]) =>
             operator === '<=' && (session[column] as Date).getTime() <= (operand as Date).getTime()),
@@ -116,6 +118,14 @@ describe('abandoned migration uploads', () => {
     hoisted.deletedPaths.length = 0;
     expect(await sweep()).toBe(0);
     expect(hoisted.deletedPaths).toEqual([]);
+  });
+
+  it('sweeps the CSV of a records import that was refused or never started, and no document upload', async () => {
+    hoisted.sessions.push(
+      session('session-1', 'file-1', { purpose: 'records-import' }), session('session-2', 'file-2', { purpose: 'document' }),
+    );
+    expect(await sweep()).toBe(1);
+    expect(hoisted.deletedPaths).toEqual(['tenant/file-1.csv']);
   });
 
   it('leaves a file a job claims, whether by list or by stored package', async () => {

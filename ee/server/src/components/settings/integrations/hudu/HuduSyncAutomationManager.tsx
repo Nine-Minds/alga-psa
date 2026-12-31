@@ -1,11 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState, useTransition } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { SettingsRow, SettingsSection, SettingsSwitchField } from '@alga-psa/ui/components/SettingsSection';
 import { DownloadCloud, RefreshCw } from 'lucide-react';
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -124,7 +123,7 @@ export default function HuduSyncAutomationManager() {
       const result = await importAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu import failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -143,7 +142,7 @@ export default function HuduSyncAutomationManager() {
       const result = await syncAllHuduClients();
       if (isSyncFailure(result)) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           description: result.error,
           variant: 'destructive',
         });
@@ -162,7 +161,7 @@ export default function HuduSyncAutomationManager() {
       const result = await setHuduAutoSync({ enabled });
       if (!result.success) {
         toast({
-          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu auto-sync update failed' }),
+          title: t('integrations.hudu.settings.sync.toastErrorTitle', { defaultValue: 'Hudu sync error' }),
           // EE tsconfig doesn't narrow this discriminated union on `!success`.
           description: (result as { success: false; error: string }).error,
           variant: 'destructive',
@@ -237,91 +236,71 @@ export default function HuduSyncAutomationManager() {
   const assetLine = lastRunText(Boolean(phaseLines));
 
   return (
-    <Card id="hudu-sync-automation">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>
-              {t('integrations.hudu.settings.sync.title', { defaultValue: 'Sync & automation' })}
-            </CardTitle>
-            <CardDescription>
-              {/*
-                These buttons run EVERY phase that is switched on, contacts and
-                knowledge base included — and a phase whose direction sends to
-                Hudu writes records there. Copy that promised an assets-only
-                import had an admin pressing it without knowing that.
-              */}
-              {t('integrations.hudu.settings.sync.description', {
-                defaultValue:
-                  'Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.',
-              })}
-            </CardDescription>
-          </div>
-          {syncBadge()}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {status?.syncStatus === 'error' && status.syncError && (
-          <Alert id="hudu-sync-error" variant="destructive">
-            <AlertDescription>{status.syncError}</AlertDescription>
-          </Alert>
-        )}
+    <SettingsSection
+      id="hudu-sync-automation"
+      title={t('integrations.hudu.settings.sync.title', { defaultValue: 'Sync & automation' })}
+      badges={syncBadge()}
+      // These buttons run EVERY phase that is switched on, contacts and knowledge
+      // base included, and a phase whose direction sends to Hudu writes records
+      // there. Copy that promised an assets-only import had an admin pressing it
+      // without knowing that.
+      description={t('integrations.hudu.settings.sync.description', {
+        defaultValue:
+          'Run every sync you have switched on — assets, plus the contact and knowledge-base syncs set up below — for all mapped clients at once, and keep them up to date automatically. Mapping a company or layout only configures the integration; assets appear only after an import. A sync whose direction sends to Hudu writes records in Hudu.',
+      })}
+    >
+      {status?.syncStatus === 'error' && status.syncError && (
+        <Alert id="hudu-sync-error" variant="destructive">
+          <AlertDescription>{status.syncError}</AlertDescription>
+        </Alert>
+      )}
 
-        {assetLine && (
-          <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
-            {assetLine}
-          </p>
-        )}
-        {phaseLines?.map((line, index) => (
-          <p
-            key={line}
-            id={`hudu-sync-last-run-phase-${index}`}
-            className="text-sm text-muted-foreground"
-          >
-            {line}
-          </p>
-        ))}
+      {assetLine && (
+        <p id="hudu-sync-last-run" className="text-sm text-muted-foreground">
+          {assetLine}
+        </p>
+      )}
+      {phaseLines?.map((line, index) => (
+        <p
+          key={line}
+          id={`hudu-sync-last-run-phase-${index}`}
+          className="text-sm text-muted-foreground"
+        >
+          {line}
+        </p>
+      ))}
 
-        <div className="flex flex-wrap gap-2">
-          <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
-            <DownloadCloud className="mr-2 h-4 w-4" />
-            {isImporting
-              ? t('integrations.hudu.settings.sync.importing', { defaultValue: 'Importing…' })
-              : t('integrations.hudu.settings.sync.importAll', { defaultValue: 'Import all mapped clients' })}
-          </Button>
-          <Button
-            id="hudu-sync-all-button"
-            variant="outline"
-            onClick={handleSyncAll}
-            disabled={busy || runInFlight}
-          >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            {isSyncing
-              ? t('integrations.hudu.settings.sync.syncing2', { defaultValue: 'Syncing…' })
-              : t('integrations.hudu.settings.sync.syncAll', { defaultValue: 'Sync all' })}
-          </Button>
-        </div>
+      <SettingsRow>
+        <Button id="hudu-import-all-button" onClick={handleImportAll} disabled={busy || runInFlight}>
+          <DownloadCloud className="mr-2 h-4 w-4" />
+          {isImporting
+            ? t('integrations.hudu.settings.sync.importing', { defaultValue: 'Importing…' })
+            : t('integrations.hudu.settings.sync.importAll', { defaultValue: 'Import all mapped clients' })}
+        </Button>
+        <Button
+          id="hudu-sync-all-button"
+          variant="outline"
+          onClick={handleSyncAll}
+          disabled={busy || runInFlight}
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          {isSyncing
+            ? t('integrations.hudu.settings.sync.syncing2', { defaultValue: 'Syncing…' })
+            : t('integrations.hudu.settings.sync.syncAll', { defaultValue: 'Sync all' })}
+        </Button>
+      </SettingsRow>
 
-        <div className="flex items-center justify-between rounded-md border p-3">
-          <div>
-            <p className="text-sm font-medium">
-              {t('integrations.hudu.settings.sync.autoSyncLabel', { defaultValue: 'Daily auto-sync' })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t('integrations.hudu.settings.sync.autoSyncHint', {
-                defaultValue:
-                  'Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.',
-              })}
-            </p>
-          </div>
-          <Switch
-            id="hudu-auto-sync-toggle"
-            checked={status?.autoSync.enabled === true}
-            onCheckedChange={handleToggleAutoSync}
-            disabled={isTogglingAuto}
-          />
-        </div>
-      </CardContent>
-    </Card>
+      <SettingsSwitchField
+        id="hudu-auto-sync-toggle"
+        checked={status?.autoSync.enabled === true}
+        onCheckedChange={handleToggleAutoSync}
+        label={t('integrations.hudu.settings.sync.autoSyncLabel', { defaultValue: 'Daily auto-sync' })}
+        help={t('integrations.hudu.settings.sync.autoSyncHint', {
+          defaultValue:
+            'Once a day, for every mapped client: import new assets, refresh existing ones, and run each sync you have switched on below — including the ones that write to Hudu.',
+        })}
+        disabled={isTogglingAuto}
+      />
+    </SettingsSection>
   );
 }

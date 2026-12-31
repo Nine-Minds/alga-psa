@@ -10,6 +10,7 @@ import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alg
 import { featureFlags } from '@alga-psa/core/server';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
+import { MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/marketplaceFlag';
 import { discardDraftPriceBook, findOrCreateDraftPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { lockTenantBilling } from '@alga-psa/billing/lib/billing/billingMutationLock';
 import { isServiceCatalogPricingError, ServiceCatalogPricingError, todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogPricing';
@@ -18,11 +19,15 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { MAX_PRICE_BOOK_UPLOAD_BYTES } from '@/lib/migrations/priceBookUploadLimits';
 import {
+  csvReadFailure,
   logMigrationUploadFailure,
   migrationUploadErrorCode,
 } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
 import { spreadsheetImportNamespace } from '@alga-psa/jobs/lib/migrations/spreadsheetNamespace';
+import { isHeldForTenantImport, TenantImportActiveError } from '@alga-psa/jobs/lib/migrations/tenantHold';
 import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantCurrency';
+import { readCsvFormatHeader } from '@/lib/migrations/csvFormatHeader';
+import { priceBookImportIdentity } from '@/lib/migrations/priceBookImportIdentity';
 import { MigrationStager } from '@/lib/migrations/MigrationStager';
 
 export const runtime = 'nodejs';
@@ -52,7 +57,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   }
   // Flagged off: price book import does not exist for this account.
-  if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: user.tenant }))) {
+  const flagContext = { userId: user.user_id, tenantId: user.tenant };
+  const [priceBookEnabled, marketplaceSubscriptionsEnabled] = await Promise.all([
+    featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, flagContext),
+    featureFlags.isEnabled(MARKETPLACE_SUBSCRIPTIONS_FEATURE_FLAG, flagContext),
+  ]);
+  if (!priceBookEnabled && !marketplaceSubscriptionsEnabled) {
     return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
   }
   // The preview reveals contract rates, so the upload also needs billing:read (docs/plans/2026-11-18 §7).
@@ -63,6 +73,12 @@ export async function POST(request: Request) {
   const priceBookName = header(request, 'x-amp-price-book-name').trim();
   const priceBookDate = header(request, 'x-amp-price-book-effective-date').trim();
   const jobCurrency = header(request, 'x-amp-job-currency').trim().toUpperCase();
+  let format: ReturnType<typeof readCsvFormatHeader>;
+  try {
+    format = readCsvFormatHeader(request);
+  } catch {
+    return NextResponse.json({ error: 'AMP_SPREADSHEET_INVALID' }, { status: 400 });
+  }
   let confirmedMapping: Record<string, string> | undefined;
   const mappingHeader = header(request, 'x-amp-column-mapping');
   if (mappingHeader) {
@@ -125,9 +141,10 @@ export async function POST(request: Request) {
     return await runWithTenant(user.tenant, async () => {
       await pipeline(Readable.fromWeb(request.body as never), meter, createWriteStream(inputPath, { mode: 0o600 }));
       if (bytes !== declaredSize) throw new Error('AMP_UPLOAD_SIZE_MISMATCH');
-      const { convertPriceBookSpreadsheet, inferPriceBookMapping } = await import('@alga-psa/migration-connectors/csv');
+      const csvModule = await import('@alga-psa/migration-connectors/csv');
+      const { convertPriceBookSpreadsheet, decimalCommaMatters, inferPriceBookMapping, streamSpreadsheet } = csvModule;
       // A confirmed mapping (the operator's corrections) replaces the inferred one; inference is only the default.
-      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath);
+      const mapping = confirmedMapping ?? await inferPriceBookMapping(inputPath, { includeMarketplace: marketplaceSubscriptionsEnabled, format });
       if (Object.keys(mapping).length === 0) throw new Error('AMP_SPREADSHEET_NO_RECOGNIZED_HEADERS');
       // Money cells are parsed to minor units with the exponent of the row's currency;
       // a blank currency cell uses the job/tenant currency (never a hardcoded default), and
@@ -135,10 +152,38 @@ export async function POST(request: Request) {
       const { knex } = await createTenantKnex(user.tenant);
       // The job currency (the upload form's picker) outranks the tenant default for blank currency cells.
       const defaultCurrency = (jobCurrency || (await resolveConfiguredTenantCurrency(knex, user.tenant))) ?? undefined;
-      const mappingIdentity = Object.entries(mapping).sort(([a], [b]) => a.localeCompare(b));
       const rawSourceDigest = sourceDigest.digest('hex');
+      const sheet = await streamSpreadsheet(inputPath, format, 'named-feed');
+      const identityFormat = {
+        chosenFormat: format,
+        readAs: sheet.format,
+        decimalCommaMatters: sheet.format?.decimalMark === 'comma' && await decimalCommaMatters(sheet, mapping),
+      };
+
+      const marketplaceExtraction =
+        marketplaceSubscriptionsEnabled && typeof csvModule.extractMarketplaceRowsFromSpreadsheet === 'function'
+          ? await csvModule.extractMarketplaceRowsFromSpreadsheet(inputPath, mapping, {
+              defaultCurrency,
+              defaultEffectiveDate: priceBookDate,
+              format,
+            })
+          : null;
+      const hasMarketplacePayload = Boolean(
+        marketplaceExtraction &&
+          (marketplaceExtraction.monetaryDestinations.some(
+            (d) => d.destinationKind !== 'catalog_sell_price'
+          ) ||
+            marketplaceExtraction.rows.some(
+              (r) =>
+                r.wholesaleCostRaw !== null ||
+                r.suggestedRetailRaw !== null ||
+                r.vendorName !== null ||
+                r.offerCode !== null
+            ))
+      );
 
       const prepared = await withTransaction(knex, async (trx) => {
+        if (await isHeldForTenantImport(trx, user.tenant)) throw new TenantImportActiveError();
         // Serialize reservation lookup + creation. Without this lock, two
         // byte-identical first uploads can both observe no identity row and
         // race to reserve artifacts before the unique index chooses a winner.
@@ -148,12 +193,13 @@ export async function POST(request: Request) {
           effectiveDate: priceBookDate,
           createdBy: user.user_id,
         });
-        const idDigest = createHash('sha256').update(JSON.stringify({
+        const idDigest = priceBookImportIdentity({
           sourceDigest: rawSourceDigest,
           priceBookId: created.priceBook.price_book_id,
-          mapping: mappingIdentity,
+          mapping,
           resolvedImportCurrency: defaultCurrency ?? null,
-        })).digest('hex');
+          ...identityFormat,
+        });
         const priorJob = await tenantDb(trx, user.tenant).table('migration_jobs')
           .where({ price_book_import_identity_sha256: idDigest })
           .first('migration_job_id', 'state', 'source_file_id', 'package_sha256');
@@ -223,6 +269,18 @@ export async function POST(request: Request) {
               effectiveDate: created.priceBook.effective_date,
               currency: defaultCurrency ?? null,
             },
+            ...(hasMarketplacePayload && marketplaceExtraction
+              ? {
+                  marketplaceSpreadsheet: {
+                    sourceDigest: rawSourceDigest,
+                    fileName: name,
+                    defaultEffectiveDate: created.priceBook.effective_date,
+                    defaultCurrency: defaultCurrency ?? null,
+                    monetaryDestinations: marketplaceExtraction.monetaryDestinations,
+                    rows: marketplaceExtraction.rows,
+                  },
+                }
+              : {}),
           }),
         }).returning('migration_job_id');
         const migrationJobId = inserted.migration_job_id ?? inserted;
@@ -256,7 +314,16 @@ export async function POST(request: Request) {
       const namespace = prepared.namespace;
 
       const conversion = await convertPriceBookSpreadsheet(
-        { outputPath, namespace, sourceSystem: 'csv-upload', defaultCurrency, path: inputPath, mapping },
+        {
+          outputPath,
+          namespace,
+          sourceSystem: 'csv-upload',
+          defaultCurrency,
+          path: inputPath,
+          mapping,
+          format,
+          includeMarketplace: marketplaceSubscriptionsEnabled,
+        },
         directory,
       );
       if (!MigrationStager.hasImportableRecords(outputPath)) throw new Error('AMP_PACKAGE_NO_IMPORTABLE_RECORDS');
@@ -378,6 +445,8 @@ export async function POST(request: Request) {
     if (isServiceCatalogPricingError(error)) {
       return NextResponse.json({ error: 'PRICE_BOOK_INVALID', message: error.message }, { status: 400 });
     }
+    const unreadable = csvReadFailure(error);
+    if (unreadable) return NextResponse.json(unreadable, { status: 400 });
     const code = migrationUploadErrorCode(error, 'AMP_SPREADSHEET_FAILED');
     if (code === 'AMP_SPREADSHEET_FAILED' || code === 'AMP_STORAGE_REJECTED') {
       logMigrationUploadFailure('/api/migrations/price-books', user.tenant, error);

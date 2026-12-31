@@ -13,12 +13,30 @@ import {
   AMP_POLYMORPHIC_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_CONTENT_COLUMNS,
+  AMP_28_TABLES,
+  AMP_29_TABLES,
+  AMP_211_TABLES,
+  AMP_212_TABLES,
+  AMP_SOURCE_REFERENCES,
+  ampContentFields,
   parseAmpContentUri,
   AMP_WORKSPACE_TABLES,
   workspaceFields,
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
   isSupportedFormatVersion,
+  tablesRequiringAmp23,
+  tablesRequiringAmp27,
+  tablesRequiringAmp28,
+  tablesRequiringAmp29,
+  tablesRequiringAmp210,
+  tablesRequiringAmp211,
+  tablesRequiringAmp212,
+  tablesRequiringAmp213,
+  tablesRequiringAmp214,
+  AMP_DOCUMENT_AUDIENCES,
+  AMP_PROTECTED_FILE_AUDIENCES,
+  AMP_PROTECTED_FILE_ID_PREFIX,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -31,6 +49,8 @@ import { streamingContentSha256 } from './hash';
 
 export interface AmpDiagnostic {
   code: AmpErrorCode;
+  /** Specific rule for localized clients. Keep message readable for CLI consumers. */
+  messageCode?: string;
   message: string;
   table?: string;
   recordId?: string;
@@ -50,6 +70,17 @@ const AMP_ZIP_HEADER = '504b0304';
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
+// PostgreSQL rejects impossible dates that JavaScript rolls into the next month.
+function isCalendarDate(value: string): boolean {
+  const date = new Date(value);
+  return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
+}
+
+function isTimeEntryTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && RFC3339_UTC.test(value) && isCalendarDate(value.slice(0, 10))
+    && value.slice(11, 13) <= '23' && Number.isFinite(Date.parse(value));
+}
+
 const ENTITY_TIMESTAMP_COLUMNS = [
   'created_at',
   'updated_at',
@@ -60,15 +91,24 @@ const ENTITY_TIMESTAMP_COLUMNS = [
   'expected_checkin_at',
   'checked_in_at',
 ];
+// Workspace schedules also use starts_at and ends_at for local clock times.
+const TIME_ENTRY_TIMESTAMP_COLUMNS = [...ENTITY_TIMESTAMP_COLUMNS, 'starts_at', 'ends_at'];
 const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
+// Workspace tables also have starts_on and ends_on, but workspaceFields already validates them.
+const CONTRACT_DATE_COLUMNS = [...ENTITY_DATE_COLUMNS, 'starts_on', 'ends_on'];
+/** Textual kinds: a required one must be a non-empty string. */
+const TEXTUAL_KINDS = ['text', 'reference', 'currency', 'json', 'date', 'timestamp'];
+
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
-  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
+  ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required && TEXTUAL_KINDS.includes(f.kind)).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
   locations: ['organization_package_record_id', 'name'],
   contacts: [],
   tickets: ['title'],
   ticket_comments: ['ticket_package_record_id', 'body'],
   assets: ['name'],
+  contracts: ['organization_package_record_id', 'name'],
+  time_entries: ['ticket_package_record_id', 'starts_at'],
   products: ['name'],
   services: ['name'],
   catalog_prices: [],
@@ -81,6 +121,7 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
 
 /** Integer columns: value must be a safe integer within [min, max] (or null). */
 const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
+  billable: { min: 0, max: 1 },
   price_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   unit_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
@@ -185,19 +226,6 @@ export function validateAmpPackage(
   try {
     const presentTables = reader.tableNames();
 
-    for (const table of presentTables) {
-      if (table.startsWith('sqlite_')) {
-        continue;
-      }
-      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
-        diagnostics.push({
-          code: 'AMP_UNKNOWN_TABLE',
-          message: `Table "${table}" is not part of AMP 2.0.`,
-          table,
-        });
-      }
-    }
-
     for (const object of reader.forbiddenObjects()) {
       diagnostics.push({
         code: 'AMP_FORBIDDEN_SQLITE_OBJECT',
@@ -225,14 +253,12 @@ export function validateAmpPackage(
       }
     }
 
-    const schemaBroken = diagnostics.some(
-      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
-    );
-
+    // Check the manifest before reporting unknown tables so a newer minor
+    // version explains why this consumer cannot read an additive table.
     let manifest: AmpManifest | undefined;
     if (!presentTables.includes('amp_manifest')) {
       diagnostics.push({ code: 'AMP_INVALID_MANIFEST', message: 'amp_manifest table is missing.' });
-    } else if (!schemaBroken) {
+    } else if (!diagnostics.some(d => d.code === 'AMP_SCHEMA_MISMATCH' && d.table === 'amp_manifest')) {
       const manifestRows = reader.manifestRows();
       if (manifestRows.length !== 1) {
         diagnostics.push({
@@ -269,10 +295,48 @@ export function validateAmpPackage(
             message: unsupportedVersionReason(manifest.format_version),
             field: 'format_version',
           });
+        } else if (typeof manifest.format_version === 'string') {
+          for (const [minimum, messageCode, tables] of [
+            ['2.3.0', 'AMP_23_REQUIRED', tablesRequiringAmp23(manifest.format_version)],
+            ['2.7.0', 'AMP_27_REQUIRED', tablesRequiringAmp27(manifest.format_version)],
+            ['2.8.0', 'AMP_28_REQUIRED', tablesRequiringAmp28(manifest.format_version)],
+            ['2.9.0', 'AMP_29_REQUIRED', tablesRequiringAmp29(manifest.format_version)],
+            ['2.10.0', 'AMP_210_REQUIRED', tablesRequiringAmp210(manifest.format_version)],
+            ['2.11.0', 'AMP_211_REQUIRED', tablesRequiringAmp211(manifest.format_version)],
+            ['2.12.0', 'AMP_212_REQUIRED', tablesRequiringAmp212(manifest.format_version)],
+            ['2.13.0', 'AMP_213_REQUIRED', tablesRequiringAmp213(manifest.format_version)],
+            ['2.14.0', 'AMP_214_REQUIRED', tablesRequiringAmp214(manifest.format_version)],
+          ] as const) {
+            for (const table of tables) {
+              if (presentTables.includes(table)) diagnostics.push({
+                code: 'AMP_INVALID_MANIFEST',
+                messageCode,
+                message: `Table "${table}" requires AMP ${minimum} or later.`,
+                field: 'format_version',
+                table,
+              });
+            }
+          }
         }
       }
     }
 
+    for (const table of presentTables) {
+      if (table.startsWith('sqlite_')) {
+        continue;
+      }
+      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
+        diagnostics.push({
+          code: 'AMP_UNKNOWN_TABLE',
+          message: `Table "${table}" is not a recognized AMP table.`,
+          table,
+        });
+      }
+    }
+
+    const schemaBroken = diagnostics.some(
+      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
+    );
     if (schemaBroken) {
       return { valid: false, diagnostics, diagnosticCount, manifest, rowCounts };
     }
@@ -329,14 +393,15 @@ export function validateAmpPackage(
 
     for (const table of AMP_ENTITY_TABLES) {
       if (!entityRows[table]) continue;
-      const selfColumns = AMP_ENTITY_REFERENCES[table].filter(edge => edge.targetTable === table).map(edge => edge.column);
-      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       // LEFT JOINs use the disk-backed identity index even for untrusted files
       // whose producer omitted indexes. Order findings as the old row scan did.
       // An additive column absent from an older package carries no references.
       const actualColumns = new Set(reader.columnNames(table));
       const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
       const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
+      // Nothing waits for a deferred reference: two contacts may well name each other as manager.
+      const selfColumns = references.filter(edge => edge.targetTable === table && !edge.deferred).map(edge => edge.column);
+      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
@@ -361,14 +426,27 @@ export function validateAmpPackage(
     validateAuxiliaryTables(reader, presentTables, idsByTable, limits, diagnostics);
 
     for (const [table, reference] of Object.entries(AMP_POLYMORPHIC_REFERENCES)) for (const row of entityRows[table] ?? []) {
+      if (reference.optional && row[reference.typeColumn] == null && row[reference.idColumn] == null) continue;
       const rawType = String(row[reference.typeColumn]);
       const targetTable = (reference.typeToTable?.[rawType] ?? rawType) as AmpEntityType;
-      if (!reference.targetTables.includes(targetTable) || !idsByTable[targetTable]?.has(String(row[reference.idColumn]))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
+      if (!reference.targetTables.includes(targetTable) || (reference.optional ? row[reference.idColumn] == null : !idsByTable[targetTable]?.has(String(row[reference.idColumn])))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: reference.typeToTable ? `"${reference.idColumn}" must resolve to an included ${rawType} record.` : 'Link target must resolve to an included AMP entity.', table, recordId: String(row.package_record_id), ...(reference.typeToTable ? { field: reference.idColumn } : {}) });
     }
 
     for (const row of entityRows.conversation_threads ?? []) {
       const ticket = row.ticket_package_record_id != null, work = row.work_item_package_record_id != null;
       if (ticket === work || ticket && (!row.root_ticket_message_package_record_id || row.root_work_message_package_record_id) || work && (!row.root_work_message_package_record_id || row.root_ticket_message_package_record_id)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Conversation thread requires exactly one parent and its corresponding root message.', table: 'conversation_threads', recordId: String(row.package_record_id) });
+    }
+    for (const [table, { kindColumn, columns }] of Object.entries(AMP_SOURCE_REFERENCES)) for (const row of entityRows[table] ?? []) {
+      const named = columns[String(row[kindColumn])];
+      const other = Object.values(columns).find(column => column !== named && row[column] != null);
+      if (other) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `"${other}" does not belong to a record whose "${kindColumn}" is "${String(row[kindColumn])}".`, table, recordId: String(row.package_record_id), field: other });
+    }
+    for (const table of ['documents', 'document_folders'] as const) for (const row of entityRows[table] ?? []) {
+      if (row.audience != null && !(AMP_DOCUMENT_AUDIENCES as readonly unknown[]).includes(row.audience)) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Unknown audience. It must be one of ${AMP_DOCUMENT_AUDIENCES.join(', ')}.`, table, recordId: String(row.package_record_id), field: 'audience' });
+    }
+    for (const row of entityRows.audit_entries ?? []) {
+      if (row.record_package_record_id == null) continue;
+      if (!idsByTable[row.record_entity as AmpEntityType]?.has(String(row.record_package_record_id))) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'The record of an audit entry does not resolve to an included entity.', table: 'audit_entries', recordId: String(row.package_record_id), field: 'record_package_record_id' });
     }
     const attachmentRows = { [Symbol.iterator]: () => presentTables.includes('attachments') ? reader.readRows('attachments') : [][Symbol.iterator]() };
     const attachmentIndex = new Map<string, number>();
@@ -403,6 +481,14 @@ export function validateAmpPackage(
       const indexed = fileAttachment.get(file.package_record_id) as { count: number; size: unknown } | undefined;
       if (indexed?.count !== 1 || indexed.size !== file.size) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'A file record must own exactly one attachment of the same size.', table: 'files', recordId: String(file.package_record_id) });
     }
+    validateProtectedFiles(reader, presentTables, idsByTable, limits, diagnostics, rowCounts,
+      (sha, size) => {
+        const prior = (previousAttachment.get(sha) as { size: number } | undefined)?.size;
+        saveAttachment.run(sha, size);
+        const present = reader.attachmentPath(sha) !== undefined;
+        if (present) attachmentIndex.set(sha, size);
+        return { present, conflicting: prior !== undefined && prior !== size };
+      });
     const attachmentHash = createHash('sha256');
     for (const row of db.prepare('SELECT sha, size FROM amp_attachment_index ORDER BY sha').iterate()) attachmentHash.update(`${row.sha}\t${row.size}\n`, 'utf8');
     const indexedHash = attachmentHash.digest('hex');
@@ -491,12 +577,45 @@ function validateEntityRow(
     let valid = true;
     if (['text', 'reference', 'date', 'timestamp', 'json'].includes(spec.kind)) valid = typeof value === 'string';
     if (spec.kind === 'integer') valid = Number.isSafeInteger(value);
+    // Minor units only: a fractional amount would mean the producer sent currency units.
+    if (spec.kind === 'money') valid = Number.isSafeInteger(value);
+    if (spec.kind === 'currency') valid = typeof value === 'string' && /^[A-Z]{3}$/.test(value);
     if (spec.kind === 'number') valid = typeof value === 'number' && Number.isFinite(value);
     if (spec.kind === 'flag') valid = value === 0 || value === 1;
     if (spec.kind === 'date') valid = typeof value === 'string' && DATE_ONLY.test(value) && Number.isFinite(Date.parse(value));
     if (spec.kind === 'timestamp') valid = typeof value === 'string' && RFC3339_UTC.test(value) && Number.isFinite(Date.parse(value));
-    if (spec.kind === 'json') { try { const parsed = JSON.parse(String(value)); valid = Buffer.byteLength(String(value)) <= limits.extensionJsonBytes && jsonDepth(parsed) <= limits.extensionJsonDepth; } catch { valid = false; } }
-    if (!valid) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    // Workspace JSON is tenant content (an editor document, a workflow graph),
+    // not extension metadata: it is bounded by the content limits, which a
+    // BlockNote page or a deeply nested workflow definition legitimately needs.
+    let overContentLimit = '';
+    if (spec.kind === 'json' && valid) {
+      try {
+        const parsed = JSON.parse(String(value));
+        const bytes = Buffer.byteLength(String(value));
+        if (bytes > limits.contentBytes) overContentLimit = `${bytes} bytes, over the ${limits.contentBytes}-byte content limit`;
+        else if (jsonDepth(parsed) > limits.contentJsonDepth) overContentLimit = `nesting depth ${jsonDepth(parsed)}, over the limit of ${limits.contentJsonDepth}`;
+      } catch {
+        valid = false;
+      }
+    }
+    if (overContentLimit) {
+      diagnostics.push({ code: 'AMP_LIMIT_EXCEEDED', message: `"${field}" carries ${overContentLimit}.`, table, recordId, field });
+    } else if (!valid) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    }
+  }
+
+  // A required numeric amount (a tax percentage, a price in minor units) must be
+  // present; its type was already checked above.
+  for (const [field, spec] of Object.entries(workspaceFields(table))) {
+    if (!spec.required || TEXTUAL_KINDS.includes(spec.kind) || row[field] != null) continue;
+    diagnostics.push({
+      code: 'AMP_INVALID_VALUE',
+      message: `"${field}" is required on ${table} records.`,
+      table,
+      recordId,
+      field,
+    });
   }
 
   for (const field of ENTITY_REQUIRED_TEXT[table]) {
@@ -512,11 +631,19 @@ function validateEntityRow(
     }
   }
 
+  // A content-bearing field (a document body, an editor's block JSON, a
+  // workflow graph) answers to the content limit; the json kinds were measured
+  // against it above, so only the textual ones are checked here.
+  const contentFields = ampContentFields(table);
   for (const [field, value] of Object.entries(row)) {
-    if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > limits.textBytes) {
+    if (typeof value !== 'string') continue;
+    if (workspaceFields(table)[field]?.kind === 'json') continue;
+    const content = contentFields.has(field);
+    const limit = content ? limits.contentBytes : limits.textBytes;
+    if (Buffer.byteLength(value, 'utf8') > limit) {
       diagnostics.push({
         code: 'AMP_LIMIT_EXCEEDED',
-        message: `"${field}" exceeds the ${limits.textBytes}-byte text limit.`,
+        message: `"${field}" exceeds the ${limit}-byte ${content ? 'content' : 'text'} limit.`,
         table,
         recordId,
         field,
@@ -524,11 +651,14 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_TIMESTAMP_COLUMNS) {
+  const timestampColumns = table === 'time_entries' ? TIME_ENTRY_TIMESTAMP_COLUMNS : ENTITY_TIMESTAMP_COLUMNS;
+  for (const field of timestampColumns) {
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
+    if (value == null) continue;
+    if (table === 'time_entries' ? !isTimeEntryTimestamp(value) : typeof value !== 'string' || !RFC3339_UTC.test(value)) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'time_entries' ? { messageCode: 'TIME_ENTRY_INTERVAL_INVALID' } : {}),
         message: `"${field}" must be an RFC 3339 UTC timestamp (e.g. 2026-01-31T12:00:00Z).`,
         table,
         recordId,
@@ -537,12 +667,22 @@ function validateEntityRow(
     }
   }
 
+  const declared = workspaceFields(table);
   for (const [field, range] of Object.entries(ENTITY_INTEGER_COLUMNS)) {
     if (!(field in row)) {
       continue;
     }
     const value = row[field];
     if (value === null || value === undefined) {
+      continue;
+    }
+    // These ranges are keyed by column name, so one name covers every table
+    // that uses it. A table whose own spec declares the field as `number`
+    // means it: a billing line's `quantity` is a measure (1.5 hours, half a
+    // unit), not the count of discrete items `product_stock.quantity` is.
+    // The records of 2.8, 2.9, 2.11 and 2.12 are a tenant's own history and setup, not an import list: a landed
+    // cost is a movement of zero items and a usage total can be zero. Only the kind was checked above.
+    if (declared[field]?.kind === 'number' || ([...AMP_28_TABLES, ...AMP_29_TABLES, ...AMP_211_TABLES, ...AMP_212_TABLES] as readonly string[]).includes(table)) {
       continue;
     }
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < range.min || value > range.max) {
@@ -569,6 +709,23 @@ function validateEntityRow(
         recordId,
         field,
       });
+    }
+  }
+
+  // Only compare usable dates; an unusable one already has its own finding.
+  if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
+    && isCalendarDate(row.starts_on) && isCalendarDate(row.ends_on) && row.ends_on < row.starts_on) {
+    diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
+  }
+
+  if (table === 'time_entries') {
+    const minutes = row.duration_minutes;
+    if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
+    }
+    if (isTimeEntryTimestamp(row.starts_at) && isTimeEntryTimestamp(row.ends_at)
+      && Date.parse(row.ends_at) < Date.parse(row.starts_at)) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
 
@@ -663,14 +820,16 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_DATE_COLUMNS) {
+  for (const field of table === 'contracts' ? CONTRACT_DATE_COLUMNS : ENTITY_DATE_COLUMNS) {
     if (!(field in row)) {
       continue;
     }
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !DATE_ONLY.test(value))) {
+    if (value == null) continue;
+    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isCalendarDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'contracts' ? { messageCode: 'CONTRACT_DATE_INVALID' } : {}),
         message: `"${field}" must be a YYYY-MM-DD date.`,
         table,
         recordId,
@@ -756,7 +915,7 @@ function validateAuxiliaryTables(
 
       // These tables have their own validation pass after the generic entity
       // references have been collected.
-      if (table === 'attachments' || table === 'exclusions') continue;
+      if (table === 'attachments' || table === 'exclusions' || table === 'protected_files') continue;
 
       if (!(AMP_ENTITY_TABLES as readonly string[]).includes(String(entityType))) {
         diagnostics.push({
@@ -805,6 +964,83 @@ function validateAuxiliaryTables(
           diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'value_json must be valid JSON within the allowed nesting depth.', table, recordId, field: 'value_json' });
         }
       }
+    }
+  }
+}
+
+/**
+ * Protected files have no owning entity. Beyond their own shape, no other row may name one: a
+ * record that does is passing a protected file off as an ordinary one, which an import would make
+ * readable. A package that drops the protected row and renames the record cannot be told apart from
+ * one that carries an ordinary file.
+ */
+function validateProtectedFiles(
+  reader: AmpSqliteReader,
+  presentTables: string[],
+  idsByTable: Partial<Record<AmpEntityType, { has(id: string): boolean }>>,
+  limits: AmpLimits,
+  diagnostics: AmpDiagnostic[],
+  rowCounts: Partial<Record<AmpTable, number>>,
+  indexBlob: (sha: string, size: number) => { present: boolean; conflicting: boolean },
+): void {
+  const db = reader.validationDatabase;
+  const table = 'protected_files';
+  const relabelled = (message: string, inTable: string, recordId: unknown) =>
+    diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message, table: inTable, recordId: String(recordId ?? '') });
+  // Holds even when the protected rows were removed: the ids are reserved.
+  for (const other of ['attachments', 'files', 'documents'] as const) {
+    if (!presentTables.includes(other)) continue;
+    const columns = reader.columnNames(other).filter(column => ['package_record_id', 'source_record_id', 'entity_package_record_id'].includes(column));
+    const where = columns.map(column => `"${column}" LIKE '%${AMP_PROTECTED_FILE_ID_PREFIX}%'`).join(' OR ');
+    for (const row of db.prepare(`SELECT package_record_id FROM ${other} WHERE ${where} LIMIT 500`).iterate()) {
+      relabelled('A record uses an id reserved for protected files.', other, row.package_record_id);
+    }
+  }
+  if (!presentTables.includes(table)) return;
+  rowCounts[table] = reader.rowCount(table);
+  if (rowCounts[table]! > limits.rowsPerEntity) {
+    diagnostics.push({ code: 'AMP_LIMIT_EXCEEDED', message: `Table "${table}" has ${rowCounts[table]} rows; the per-entity limit is ${limits.rowsPerEntity}.`, table });
+    return;
+  }
+  db.exec('CREATE TEMP TABLE amp_protected_ids (id TEXT PRIMARY KEY) WITHOUT ROWID');
+  const claim = db.prepare('INSERT OR IGNORE INTO amp_protected_ids VALUES (?)');
+  for (const row of reader.readRows(table)) {
+    const recordId = String(row.package_record_id ?? '');
+    const invalid = (field: string, message: string) => diagnostics.push({ code: 'AMP_INVALID_VALUE', message, table, recordId, field });
+    for (const [field, limit] of [['file_id', limits.opaqueIdBytes], ['conversation_id', limits.opaqueIdBytes], ['ticket_source_record_id', limits.opaqueIdBytes],
+      ['file_name', limits.textBytes], ['media_type', limits.textBytes]] as const) {
+      const value = row[field];
+      if (typeof value !== 'string' || !value || Buffer.byteLength(value, 'utf8') > limit) invalid(field, `"${field}" must be a non-empty string of at most ${limit} bytes.`);
+    }
+    if (recordId !== `${AMP_PROTECTED_FILE_ID_PREFIX}${String(row.file_id)}`) invalid('package_record_id', 'A protected file record id must name its file.');
+    if (typeof row.file_id === 'string' && (claim.run(row.file_id) as { changes: number }).changes === 0) {
+      diagnostics.push({ code: 'AMP_DUPLICATE_RECORD_ID', message: 'A protected file appears more than once.', table, recordId });
+    }
+    if (!(AMP_PROTECTED_FILE_AUDIENCES as readonly string[]).includes(String(row.audience))) invalid('audience', 'Unknown protected file audience.');
+    if (row.ticket_package_record_id != null && !idsByTable.tickets?.has(String(row.ticket_package_record_id))) {
+      diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Protected file ticket does not resolve to an included ticket.', table, recordId, field: 'ticket_package_record_id' });
+    }
+    const sha = row.sha256, size = row.size;
+    if (typeof sha !== 'string' || !/^[a-f0-9]{64}$/.test(sha) || !Number.isSafeInteger(size) || Number(size) < 0 || Number(size) > limits.attachmentBytes) {
+      invalid('sha256', 'Protected file sha256 and size are invalid.');
+      continue;
+    }
+    const { present, conflicting } = indexBlob(sha, Number(size));
+    if (conflicting) invalid('size', 'A repeated attachment digest declares conflicting sizes.');
+    if (!present) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: `Attachment ${sha} has no ZIP entry.`, table, recordId });
+    else if (reader.attachmentSize(sha) !== Number(size)) invalid('size', `Attachment ${sha} size does not match its ZIP content.`);
+  }
+  // An ordinary file record, or an attachment, carrying a protected file's own id.
+  for (const [other, column] of [['files', 'source_record_id'], ['documents', 'source_record_id']] as const) {
+    if (!presentTables.includes(other)) continue;
+    for (const row of db.prepare(`SELECT r.package_record_id FROM ${other} r JOIN amp_protected_ids p ON r.${column} = p.id LIMIT 500`).iterate()) {
+      relabelled('A protected file also appears as an ordinary record.', other, row.package_record_id);
+    }
+  }
+  if (presentTables.includes('attachments')) {
+    for (const row of db.prepare(`SELECT a.package_record_id FROM attachments a JOIN amp_protected_ids p
+      ON a.package_record_id IN ('file-content:' || p.id, 'conversation-file:' || p.id) LIMIT 500`).iterate()) {
+      relabelled('A protected file also appears as an ordinary attachment.', 'attachments', row.package_record_id);
     }
   }
 }

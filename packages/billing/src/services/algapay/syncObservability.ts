@@ -53,6 +53,7 @@ export interface AlgaPayConnectionSyncMetrics {
     quarantinedEvents: number;
     parkedCommands: number;
     snapshotDiscrepancies: number;
+    openReviewDiscrepancies: number;
     repairRequired: boolean;
     unknownFinancialSchemaBlocked: boolean;
     writerFenced: boolean;
@@ -101,15 +102,25 @@ export async function getAlgaPaySyncObservability(
   const expiringSoonWindowMs = options.expiringSoonWindowMs ?? DEFAULT_EXPIRING_SOON_WINDOW_MS;
   const stuckThresholdMs = options.stuckConfirmationThresholdMs;
 
-  const [connections, commands, cursors, delegations, quarantinedEvents, activeReservations] =
-    await Promise.all([
-      store.listConnections(tenant),
-      store.listCommandsByTenant(tenant),
-      store.listEventCursorsByTenant(tenant),
-      store.listDelegationsByTenant(tenant),
-      store.listQuarantinedEventsByTenant(tenant),
-      store.listActiveAttemptReservationsByTenant(tenant),
-    ]);
+  const [
+    connections,
+    commands,
+    cursors,
+    delegations,
+    quarantinedEvents,
+    activeReservations,
+    openReviewDiscrepancies,
+  ] = await Promise.all([
+    store.listConnections(tenant),
+    store.listCommandsByTenant(tenant),
+    store.listEventCursorsByTenant(tenant),
+    store.listDelegationsByTenant(tenant),
+    store.listQuarantinedEventsByTenant(tenant),
+    store.listActiveAttemptReservationsByTenant(tenant),
+    store.listOpenReconciliationDiscrepanciesByTenant
+      ? store.listOpenReconciliationDiscrepanciesByTenant(tenant).catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
   const cursorByConn = new Map(cursors.map((c) => [c.connection_id, c]));
 
@@ -137,6 +148,11 @@ export async function getAlgaPaySyncObservability(
     const list = reservationsByConn.get(res.connection_id) ?? [];
     list.push(res);
     reservationsByConn.set(res.connection_id, list);
+  }
+
+  const openReviewByConn = new Map<string, number>();
+  for (const disc of openReviewDiscrepancies) {
+    openReviewByConn.set(disc.connection_id, (openReviewByConn.get(disc.connection_id) ?? 0) + 1);
   }
 
   let totalOldestPendingAgeMs: number | null = null;
@@ -256,6 +272,7 @@ export async function getAlgaPaySyncObservability(
 
     const caps = conn.capabilities ?? {};
     const quarantinedCount = quarantinedByConn.get(conn.connection_id) ?? 0;
+    const openReviewCount = openReviewByConn.get(conn.connection_id) ?? 0;
     const snapshotDiscrepancyCount = Array.isArray(caps.sync?.discrepancies)
       ? caps.sync!.discrepancies!.length
       : 0;
@@ -272,7 +289,7 @@ export async function getAlgaPaySyncObservability(
       (unknownFinancialSchemaBlocked && quarantinedCount === 0 ? 1 : 0);
 
     const connDiscrepancyTotal =
-      quarantinedCount + parked + snapshotDiscrepancyCount + flagDiscrepancies;
+      quarantinedCount + parked + snapshotDiscrepancyCount + openReviewCount + flagDiscrepancies;
     totalDiscrepancies += connDiscrepancyTotal;
 
     return {
@@ -305,6 +322,7 @@ export async function getAlgaPaySyncObservability(
         quarantinedEvents: quarantinedCount,
         parkedCommands: parked,
         snapshotDiscrepancies: snapshotDiscrepancyCount,
+        openReviewDiscrepancies: openReviewCount,
         repairRequired,
         unknownFinancialSchemaBlocked,
         writerFenced,

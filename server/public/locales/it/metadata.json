@@ -33,8 +33,14 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prestiti"
+    },
     "devices": {
       "title": "I miei dispositivi"
+    },
+    "equipment": {
+      "title": "La mia attrezzatura"
     },
     "documents": {
       "title": "Documenti"
@@ -99,6 +105,20 @@
     "layout": {
       "titleTemplate": "%s | Portale clienti",
       "defaultTitle": "Dashboard | Portale clienti"
+    },
+    "reports": {
+      "title": "Report",
+      "description": "I report che il tuo fornitore ha messo a tua disposizione",
+      "warranty": {
+        "title": "Scadenza della garanzia"
+      },
+      "audits": {
+        "title": "Audit di sede",
+        "detailTitle": "Audit di sede"
+      },
+      "serviceSummary": {
+        "title": "Riepilogo servizio"
+      }
     }
   },
   "msp": {
@@ -182,6 +202,9 @@
       "title": "Inventario",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valore di magazzino"
       }
     },
     "invoices": {
@@ -392,6 +415,9 @@
       "licenses": {
         "title": "Licenze",
         "detailTitle": "Licenza"
+      },
+      "checkouts": {
+        "title": "Assegnazioni"
       }
     },
     "chat": {
@@ -655,8 +681,8 @@
     }
   },
   "app": {
-    "keywords": "MSP, Managed Service Provider, servizi IT, gestione della rete, servizi cloud",
-    "description": "Applicazione per Managed Service Provider"
+    "keywords": "MSP, managed service provider, servizi IT, gestione della rete, servizi cloud",
+    "description": "Applicazione per managed service provider"
   },
   "share": {
     "detail": {

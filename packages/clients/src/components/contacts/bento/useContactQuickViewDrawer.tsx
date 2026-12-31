@@ -5,8 +5,10 @@ import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getContactByContactNameId } from '@alga-psa/clients/actions';
 import { getCurrentUserAsync } from '../../../lib/usersHelpers';
-import ContactQuickView from './ContactQuickView';
+import dynamic from 'next/dynamic';
 
+// Lazy: keeps the editor-heavy ContactQuickView out of the initial client graph.
+const ContactQuickView = dynamic(() => import('./ContactQuickView'), { ssr: false });
 /**
  * Open a contact's quick view in the shared drawer from just an id — one hop
  * to full contact details instead of contacts-list → row → quick view.

@@ -38,6 +38,8 @@ export function isAssetAssigneeError(error: unknown): error is AssetAssigneeErro
 }
 
 export interface SetAssetAssigneeOptions {
+  /** Restore a historical assignment without publishing live checkout events. */
+  workspaceRestore?: boolean;
   actorUserId?: string | null;
   source: AssetAssignmentSource;
   note?: string | null;
@@ -116,7 +118,8 @@ async function sharedWorkspaceGroupId(
  * - Delegates assign/reassign to `checkOut(..., { transfer: true })` and unassign
  *   to `checkIn(..., { status: asset.status })` so legacy unassign never alters
  *   `assets.status`.
- * - Keeps `asset_assignments` mirrored in the same transaction with the same timestamp.
+ * - Keeps `asset_assignments` mirrored in the same transaction with the same timestamp, and records the
+ *   mirror's `assignment_id` in `checkouts.legacy_assignment_id`.
  */
 export async function setAssetAssignee(
   trx: Knex | Knex.Transaction,
@@ -172,9 +175,10 @@ export async function setAssetAssignee(
 
     const now = new Date().toISOString();
 
+    let newCheckoutId: string | null = null;
     if (normalizedContactId !== null) {
       try {
-        await checkOut(
+        const checkedOut = await checkOut(
           tx,
           tenant,
           { kind: 'asset', id: assetId },
@@ -185,9 +189,11 @@ export async function setAssetAssignee(
             note: options.note ?? null,
             provider: options.provider ?? null,
             transfer: true,
+            workspaceRestore: options.workspaceRestore,
             checkedOutAt: now,
           }
         );
+        newCheckoutId = (checkedOut as { checkout: { checkout_id: string } }).checkout.checkout_id;
       } catch (error) {
         if (
           isAssetCheckoutError(error)
@@ -228,15 +234,23 @@ export async function setAssetAssignee(
       });
 
     if (normalizedContactId !== null) {
-      await table(tx, tenant, 'asset_assignments').insert({
-        tenant,
-        asset_id: assetId,
-        contact_name_id: normalizedContactId,
-        assigned_at: now,
-        assigned_by_user_id: options.actorUserId ?? null,
-        source: options.source,
-        note: options.note ?? null,
-      });
+      const [assignment] = await table(tx, tenant, 'asset_assignments')
+        .insert({
+          tenant,
+          asset_id: assetId,
+          contact_name_id: normalizedContactId,
+          assigned_at: now,
+          assigned_by_user_id: options.actorUserId ?? null,
+          source: options.source,
+          note: options.note ?? null,
+        })
+        .returning('assignment_id');
+      // Durable legacy key: the v1 assignments endpoint keeps returning this assignment_id.
+      if (newCheckoutId && assignment?.assignment_id) {
+        await table(tx, tenant, 'checkouts')
+          .where({ checkout_id: newCheckoutId })
+          .update({ legacy_assignment_id: assignment.assignment_id });
+      }
     }
 
     return { changed: true, previousContactId, contactId: normalizedContactId };

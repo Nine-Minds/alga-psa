@@ -1,5 +1,6 @@
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import logger from '@alga-psa/core/logger';
+import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
 import {
   createServerAlgaPaySyncEngine,
   isAlgaPayConfigured,
@@ -63,7 +64,11 @@ export async function algapaySyncHandler(
 
   const engine = deps.createEngine
     ? await deps.createEngine(tenantId)
-    : await createServerAlgaPaySyncEngine({ tenant: tenantId });
+    : await createServerAlgaPaySyncEngine({
+        tenant: tenantId,
+        publishInvoiceDocuments: (trx, t, invoiceId) =>
+          publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId),
+      });
 
   const result: AlgaPayTenantSyncResult = await engine.runTenantSync(tenantId);
 

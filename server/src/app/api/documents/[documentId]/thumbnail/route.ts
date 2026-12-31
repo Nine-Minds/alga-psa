@@ -3,6 +3,7 @@ import { canReadDocument } from '@alga-psa/documents/lib/documentPermissions';
 import { NextRequest, NextResponse } from 'next/server';
 import { createTenantKnex } from 'server/src/lib/db';
 import { StorageError, StorageProviderFactory } from '@alga-psa/storage';
+import { isProductArtifact } from '@alga-psa/storage/productArtifacts';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { getAuthorizedDocumentById } from '@alga-psa/documents/actions/documentActions';
@@ -66,6 +67,10 @@ export async function GET(
 
     if (!fileRecord) {
       return new NextResponse('Thumbnail file not found in storage', { status: 404 });
+    }
+
+    if (isProductArtifact(fileRecord)) {
+      return new NextResponse('File not found', { status: 404 });
     }
 
     const provider = await StorageProviderFactory.createProvider();

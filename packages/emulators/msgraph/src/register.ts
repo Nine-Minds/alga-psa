@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ControlRegistry } from '@alga-psa/emulator-host';
+import { ControlError, type ControlRegistry } from '@alga-psa/emulator-host';
 import type { MsGraphCore } from './core';
 import {
   deliverCallRecordNotifications,
@@ -8,6 +8,7 @@ import {
   deliverMeetingArtifactNotifications,
   deliverNotifications,
 } from './notifier';
+import { TeamsAppPackageError } from './teamsAppPackage';
 
 const directoryUserParams = {
   id: z.string().optional(),
@@ -342,6 +343,20 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
   });
 
   reg.action({
+    name: 'install-teams-app',
+    description:
+      'Upload a Teams app package (base64 zip) the way an admin does in Teams: Microsoft limits are checked and an installed app is updated only to a higher version',
+    params: z.object({ zipBase64: z.string().min(1), tenantId: z.string().optional() }),
+    run: ({ zipBase64, tenantId }) => {
+      try {
+        return core.installTeamsApp(Buffer.from(zipBase64, 'base64'), tenantId);
+      } catch (error) {
+        throw error instanceof TeamsAppPackageError ? new ControlError(422, error.message) : error;
+      }
+    },
+  });
+
+  reg.action({
     name: 'expire-access-tokens',
     description: 'Expire every issued access token so the next Graph call 401s',
     run: () => ({ expired: core.expireAccessTokens() }),
@@ -392,6 +407,22 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
         bot: { ...core.botConfig },
         defaultActor: { ...core.defaultActor },
       };
+    },
+  });
+
+  reg.action({
+    name: 'teams-meeting-configuration',
+    description:
+      'Turn the tenant-wide transcript settings on or off, as Set-CsTeamsMeetingConfiguration does: Graph transcript access and speaker names',
+    params: z.object({
+      enableGraphTranscriptAccess: z.boolean().optional(),
+      enableAttributedTranscripts: z.boolean().optional(),
+    }),
+    run: ({ enableGraphTranscriptAccess, enableAttributedTranscripts }) => {
+      const configuration = core.teamsMeetingConfiguration;
+      if (enableGraphTranscriptAccess !== undefined) configuration.enableGraphTranscriptAccess = enableGraphTranscriptAccess;
+      if (enableAttributedTranscripts !== undefined) configuration.enableAttributedTranscripts = enableAttributedTranscripts;
+      return { ...configuration };
     },
   });
 
@@ -490,6 +521,12 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
   });
 
   reg.stateView({
+    name: 'teams-apps',
+    description: 'Apps uploaded to Teams, with the name, icons and color Teams would show',
+    get: () => [...core.installedTeamsApps.values()],
+  });
+
+  reg.stateView({
     name: 'chats',
     description: 'Teams chats with their messages',
     get: () =>
@@ -507,6 +544,12 @@ export function register(reg: ControlRegistry, core: MsGraphCore): void {
           contentBytes: content.length,
         })),
       })),
+  });
+
+  reg.stateView({
+    name: 'teams-meeting-configuration',
+    description: 'Tenant-wide transcript settings (Graph transcript access, speaker names)',
+    get: () => ({ ...core.teamsMeetingConfiguration }),
   });
 
   reg.stateView({

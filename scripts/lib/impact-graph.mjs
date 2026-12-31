@@ -1,10 +1,35 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const code = /\.[cm]?[jt]sx?$/;
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+
+// A module-relative URL is a dependency even if a later import or file read
+// receives it via a variable. Resolve literals without evaluating test code.
+function moduleRelativeFiles(file, source) {
+  if (!source.includes('URL') || !source.includes('meta')) return [];
+  const targets = [];
+  function visit(node) {
+    if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'URL') {
+      const [name, base] = node.arguments ?? [];
+      if (name && ts.isStringLiteralLike(name) && /^\.\.?\//.test(name.text)
+        && base && ts.isPropertyAccessExpression(base) && base.name.text === 'url'
+        && ts.isMetaProperty(base.expression) && base.expression.keywordToken === ts.SyntaxKind.ImportKeyword) {
+        try {
+          targets.push(fileURLToPath(new URL(name.text, pathToFileURL(file))));
+        } catch {
+          // An invalid URL literal cannot identify a local file.
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest));
+  return targets;
+}
 
 // Use the compiler's resolver over tracked files only. In particular, a
 // symlinked workspace or generated dist tree must not alter the prediction.
@@ -32,9 +57,11 @@ export function buildImportGraph(root, tests) {
   const pending = new Set(tests.map(file => path.resolve(root, file)));
   for (const file of pending) {
     if (!tracked.has(file) || !code.test(file)) continue;
-    const { importedFiles } = ts.preProcessFile(host.readFile(file), true, true);
-    for (const { fileName } of importedFiles) {
-      const target = ts.resolveModuleName(fileName, file, options, host, cache).resolvedModule?.resolvedFileName;
+    const source = host.readFile(file);
+    const { importedFiles } = ts.preProcessFile(source, true, true);
+    const targets = importedFiles.map(({ fileName }) =>
+      ts.resolveModuleName(fileName, file, options, host, cache).resolvedModule?.resolvedFileName);
+    for (const target of [...targets, ...moduleRelativeFiles(file, source)]) {
       if (!target || !tracked.has(target)) continue;
       if (!parents.has(target)) parents.set(target, new Set());
       parents.get(target).add(file);

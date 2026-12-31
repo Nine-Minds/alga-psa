@@ -218,9 +218,9 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
 
-    const badge = (await screen.findByText(/Fixed Fee Rate:/)) as HTMLElement;
+    const badge = (await screen.findByText(/Fixed fee rate:/)) as HTMLElement;
     expect(badge.textContent).toMatch(EUR('100[.,]00'));
   });
 
@@ -230,9 +230,9 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
 
-    expect(await screen.findByText(/Fixed Fee Rate:/)).toHaveTextContent('Fixed Fee Rate: Not set');
+    expect(await screen.findByText(/Fixed fee rate:/)).toHaveTextContent('Fixed fee rate: Not set');
   });
 
   it('opens the template rate editor with the template currency symbol and saves 200.00 as 20000 minor units', async () => {
@@ -242,8 +242,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail();
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    await screen.findByText(/Fixed Fee Rate:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    await screen.findByText(/Fixed fee rate:/);
     fireEvent.click(document.getElementById('edit-rate-line-1') as HTMLElement);
 
     await vi.waitFor(() => expect(document.getElementById('contract-line-rate'), document.body.textContent ?? '').not.toBeNull());
@@ -253,7 +253,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(wrapper.textContent).toContain('€');
 
     fireEvent.change(input, { target: { value: '200.00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await vi.waitFor(() => expect(updateContractLineRateMock).toHaveBeenCalled());
     expect(updateContractLineRateMock).toHaveBeenCalledWith('template-1', 'line-1', 20000, 'arrears', null);
@@ -266,17 +266,17 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     renderDetail('USD');
 
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    const badge = await screen.findByText(/Fixed Fee Rate:/);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    const badge = await screen.findByText(/Fixed fee rate:/);
     expect(badge.textContent).toMatch(/10,000/);
     expect(badge.textContent).toMatch(/¥|JP¥/);
     fireEvent.click(document.getElementById('edit-rate-line-1') as HTMLElement);
 
     await vi.waitFor(() => expect(document.getElementById('contract-line-rate')).not.toBeNull());
     const input = document.getElementById('contract-line-rate') as HTMLInputElement;
-    expect(input.value).toBe('10000');
+    expect(input.value).toBe('10,000');
     fireEvent.change(input, { target: { value: '300' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await vi.waitFor(() => expect(updateContractLineRateMock).toHaveBeenCalled());
     expect(updateContractLineRateMock).toHaveBeenCalledWith('template-1', 'line-1', 300, 'arrears', null);
   });
@@ -291,37 +291,77 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(document.getElementById('template-currency-code-inline')).toBeNull();
   });
 
-  it("formats each assignment's PO amount in that assignment's own currency", async () => {
+  it.each([true, false])('shows all four linked assignments for one client (summary loaded: %s)', async (hasSummary) => {
     primeTemplate({ unitRate: 25000 });
+    getContractSummaryMock.mockResolvedValue(hasSummary ? {
+      contractLineCount: 1,
+      totalClientAssignments: 4,
+      activeClientCount: 1,
+      poRequiredCount: 2,
+    } : null);
     getContractAssignmentsMock.mockResolvedValue([
       {
-        client_contract_id: 'cc-1', client_id: 'c-1', client_name: 'Acme GBP', start_date: '2026-01-01',
+        client_contract_id: 'cc-1', client_id: 'c-1', client_name: 'Acme', start_date: '2026-01-01',
+        assignment_status: 'active',
         end_date: null, is_active: true, po_required: true, po_number: 'PO-1', po_amount: 123400,
         currency_code: 'GBP', tenant: 'tenant-1',
       },
       {
-        client_contract_id: 'cc-2', client_id: 'c-2', client_name: 'Beta JPY', start_date: '2026-01-01',
+        client_contract_id: 'cc-2', client_id: 'c-1', client_name: 'Acme', start_date: '2026-01-01',
+        assignment_status: 'active',
         end_date: null, is_active: true, po_required: true, po_number: 'PO-2', po_amount: 5000,
         currency_code: 'JPY', tenant: 'tenant-1',
+      },
+      {
+        client_contract_id: 'cc-3', client_id: 'c-1', client_name: 'Acme', start_date: '2026-02-01',
+        assignment_status: 'active',
+        end_date: null, is_active: true, po_required: false, tenant: 'tenant-1',
+      },
+      {
+        client_contract_id: 'cc-4', client_id: 'c-1', client_name: 'Acme', start_date: '2026-02-01',
+        assignment_status: 'active',
+        end_date: null, is_active: true, po_required: false, tenant: 'tenant-1',
       },
     ]);
 
     renderDetail();
 
-    const gbpRow = (await screen.findByText('Acme GBP')).closest('tr') as HTMLElement;
-    const jpyRow = (await screen.findByText('Beta JPY')).closest('tr') as HTMLElement;
+    const gbpRow = (await screen.findByText('PO-1')).closest('tr') as HTMLElement;
+    const jpyRow = screen.getByText('PO-2').closest('tr') as HTMLElement;
+    const table = gbpRow.closest('table') as HTMLElement;
+    expect(within(table).getAllByRole('row')).toHaveLength(5);
+    expect(within(table).getAllByText('Acme')).toHaveLength(4);
+    expect(within(table).getAllByText(/^Contract ID:/).map((cell) => cell.textContent)).toEqual([
+      'Contract ID: cc-1', 'Contract ID: cc-2', 'Contract ID: cc-3', 'Contract ID: cc-4',
+    ]);
+    expect(screen.getByText('Total assignments').parentElement).toHaveTextContent('Total assignments4');
+    expect(screen.getByText('Active clients').parentElement).toHaveTextContent('Active clients1');
+    expect(screen.queryByText('No client contracts are currently using this template.')).not.toBeInTheDocument();
+    expect(getContractAssignmentsMock).toHaveBeenCalledWith('template-1', { includeTemplateAssignments: true });
+    expect(getContractSummaryMock).toHaveBeenCalledWith('template-1', { includeTemplateAssignments: true });
     expect(gbpRow.textContent).toContain('£1,234.00');
     expect(gbpRow.textContent).not.toMatch(/[$€]/);
     expect(jpyRow.textContent).toMatch(/¥|JP¥/);
     expect(jpyRow.textContent).not.toMatch(/[$€£]/);
   });
 
+  it('shows the existing empty state and zero counts for an unused template', async () => {
+    primeTemplate({ unitRate: 25000 });
+
+    renderDetail();
+
+    expect(await screen.findByText('No client contracts are currently using this template.')).toBeInTheDocument();
+    expect(screen.getByText('When client contracts adopt this template they will be listed here with purchase order context.')).toBeInTheDocument();
+    expect(screen.getByText('Total assignments').parentElement).toHaveTextContent('Total assignments0');
+    expect(screen.getByText('Active clients').parentElement).toHaveTextContent('Active clients0');
+  });
+
   it('closes the services manager when the route changes before the next template loads', async () => {
     primeTemplate({ unitRate: 25000, lineRate: null });
     const view = renderDetail();
     await screen.findByTestId(`template-recurring-amount-${SERVICE_ID}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
-    expect(screen.getByText(/Fixed Fee Rate:/)).toHaveTextContent('Fixed Fee Rate: Not set');
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
+    expect(screen.getByText(/Fixed fee rate:/)).toHaveTextContent('Fixed fee rate: Not set');
 
     // Keep the second template loading, then return to the first. A reset tied
     // to loaded contract data misses this route transition entirely.
@@ -339,8 +379,8 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
       </CurrencyFormatProvider>,
     );
 
-    expect(await screen.findByRole('button', { name: 'Manage Services' })).toBeInTheDocument();
-    expect(screen.queryByText(/Fixed Fee Rate:/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Manage services' })).toBeInTheDocument();
+    expect(screen.queryByText(/Fixed fee rate:/)).not.toBeInTheDocument();
   });
 
   it('displays enable_proration on Fixed template lines and saves proration toggle through ContractLineEditDialog', async () => {
@@ -355,7 +395,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     expect(compositionProration).toHaveTextContent('Partial-period adjustment: Disabled');
 
     // Manage Services also shows proration status and allows editing it
-    fireEvent.click(screen.getByRole('button', { name: 'Manage Services' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manage services' }));
     const managerProration = await screen.findByTestId('template-line-proration-line-1');
     expect(managerProration).toHaveTextContent('Partial-period adjustment: Disabled');
 
@@ -367,7 +407,7 @@ describe('ContractTemplateDetail per-seat unit rate (template currency)', () => 
     fireEvent.click(prorationSwitch);
     expect(prorationSwitch).toHaveAttribute('aria-checked', 'true');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await vi.waitFor(() => expect(updateContractLineMock).toHaveBeenCalled());
     expect(updateContractLineMock).toHaveBeenCalledWith('line-1', {

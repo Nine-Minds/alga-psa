@@ -286,7 +286,7 @@ export function createCoManagedSharedProjectDataSource(deps: CoManagedSharedProj
     },
     baselineOf: taskId => {
       const row = rows.get(taskId);
-      return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference != null, assignedToMe: row.reference?.assignedToMe === true } : null;
+      return row ? { revision: baselines.get(taskId)?.revision ?? null, assigneeName: row.reference?.assigneeName ?? null, isAssigned: row.reference?.isAssigned ?? false, assignedToMe: row.reference?.assignedToMe === true } : null;
     },
     statusNames: () => Object.fromEntries(Object.values(read.statusesByPhase).flat().concat(read.statuses).map(status => [status.statusMappingId, status.name])),
     subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },

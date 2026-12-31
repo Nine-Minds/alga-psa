@@ -13,8 +13,6 @@
       "refresh": "Uppdatera",
       "remove": "Ta bort",
       "retry": "Försök igen",
-      "save": "Spara",
-      "saving": "Sparar…",
       "search": "Sök",
       "select": "Välj",
       "update": "Uppdatera",
@@ -85,7 +83,7 @@
     },
     "actions": {
       "createAsset": {
-        "label": "Skapa tillgång",
+        "label": "Ny tillgång",
         "description": "Öppna snabbregistreringen för att registrera en ny tillgång"
       },
       "refreshData": {
@@ -117,8 +115,7 @@
     "description": "Överordnad komponent för tillgångsöversikten som visar tillgångsvyn på klientsidan"
   },
   "assetDashboardClient": {
-    "title": "Klientkomponent för tillgångsöversikten",
-    "description": "Huvudsida för tillgångslistan med filter, tabell- och rutnätsvyer, massåtgärder och flöden i sidopaneler",
+    "title": "Arbetsyta för tillgångar",
     "reflection": {
       "label": "Tillgångsöversikt"
     },
@@ -146,7 +143,7 @@
       "openActionsForAsset": "Öppna åtgärder för tillgången {{name}}",
       "viewDetails": "Visa detaljer",
       "editAsset": "Redigera tillgång",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "refreshData": "Uppdatera data",
       "fullAdd": "Fullständig registrering"
     },
@@ -157,6 +154,7 @@
       "details": "Detaljer",
       "status": "Status",
       "agent": "Agent",
+      "agentStatus": "Agentstatus",
       "client": "Kund",
       "location": "Plats",
       "actions": "Åtgärder",
@@ -204,15 +202,12 @@
     },
     "filters": {
       "searchPlaceholder": "Sök efter namn, inventarienummer, serienummer eller käll-ID",
-      "reset": "Återställ",
       "status": "Status",
       "type": "Typ",
       "agent": "Agent",
-      "columns": "Kolumner",
       "client": {
         "loading": "Läser in kunder…",
-        "placeholder": "Kund",
-        "clear": "Rensa kundfilter"
+        "placeholder": "Kund"
       },
       "rmmManaged": {
         "managed": "Hanterad via RMM",
@@ -237,46 +232,15 @@
         "stale": "Inte inventerad de senaste 90 dagarna"
       },
       "sourceIdPlaceholder": "Käll-ID",
-      "sourceIdLabel": "Filtrera efter käll-ID",
       "holderKind": {
         "any": "Valfri innehavare"
       },
       "overdue": {
-        "any": "Valfritt förfallodatum",
         "overdue": "Försenad"
       },
       "acceptance": {
         "any": "Valfritt godkännande"
       }
-    },
-    "activeFilters": {
-      "status": "Status: {{value}}",
-      "type": "Typ: {{value}}",
-      "client": "Kund: {{value}}",
-      "agent": "Agent: {{value}}",
-      "sourceId": "Käll-ID: {{value}}"
-    },
-    "types": {
-      "workstation": "Arbetsstation",
-      "server": "Server",
-      "network_device": "Nätverksenhet",
-      "mobile_device": "Mobil enhet",
-      "printer": "Skrivare"
-    },
-    "columns": {
-      "select": "Markering",
-      "name": "Namn",
-      "asset_tag": "Inventarienummer",
-      "asset_type": "Tillgångstyp",
-      "details": "Detaljer",
-      "status": "Status",
-      "agent_status": "Agentstatus",
-      "client_name": "Kundnamn",
-      "location": "Plats",
-      "actions": "Åtgärder",
-      "import_source": "Importkälla",
-      "held_by": "Innehas av",
-      "due": "Förfaller"
     },
     "print": {
       "title": "Tillgångar",
@@ -516,11 +480,9 @@
   "assetDetailHeader": {
     "title": "Sidhuvud för tillgångsdetaljer",
     "description": "Sidhuvud för tillgångsvyn med identitet, statusmärken och åtgärder för uppdatering",
-    "backToAssets": "Tillbaka till tillgångar",
     "assetTag": "Inventarienummer: {{tag}}",
     "actions": {
-      "createTicket": "Skapa ärende",
-      "menu": "Åtgärder",
+      "createTicket": "Lägg till ärende",
       "refreshing": "Uppdaterar…",
       "refreshData": "Uppdatera data",
       "rebootDevice": "Starta om enhet",
@@ -694,8 +656,7 @@
     "actions": {
       "viewClient": "Visa kund",
       "manageClientLocations": "Hantera kundplatser",
-      "saveChanges": "Spara ändringar",
-      "createVendor": "Skapa leverantör",
+      "createVendor": "Ny leverantör",
       "clearHolder": "Rensa innehavare"
     },
     "alerts": {
@@ -769,7 +730,6 @@
       "selectContact": "Välj en kontakt",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj en leverantör",
-      "purchaseCost": "0,00",
       "clientDefaultProfile": "Kundens standard",
       "loadingOwnCompany": "Läser in ditt företag…"
     },
@@ -935,7 +895,6 @@
       "addTitle": "Lägg till länk för fjärråtkomst",
       "editTitle": "Redigera länk för fjärråtkomst",
       "cancel": "Avbryt",
-      "save": "Spara",
       "label": "Knapptext",
       "template": "URL-mall",
       "ninjaExample": "Exempel på NinjaOne-enhetsinstrumentpanel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Byt ut app i värdnamnet mot din NinjaOne-region: app, eu, ca, oc eller us2.",
@@ -1037,13 +996,6 @@
       "type": "Typ",
       "status": "Status"
     },
-    "assetTypes": {
-      "workstation": "Arbetsstation",
-      "server": "Server",
-      "network_device": "Nätverksenhet",
-      "mobile_device": "Mobil enhet",
-      "printer": "Skrivare"
-    },
     "relationshipTypes": {
       "affected": "Berörd",
       "related": "Relaterad"
@@ -1058,7 +1010,7 @@
     },
     "defaultTitle": "Problem med {{name}}",
     "actions": {
-      "open": "Skapa ärende",
+      "open": "Lägg till ärende",
       "create": "Skapa ärende",
       "creating": "Skapar…"
     },
@@ -1110,7 +1062,7 @@
     "title": "Snabbregistrering av tillgång",
     "description": "Flöde för snabbregistrering av en ny tillgång med de viktigaste fälten",
     "actions": {
-      "addAsset": "Lägg till tillgång",
+      "addAsset": "Ny tillgång",
       "creating": "Skapar…",
       "createAsset": "Skapa tillgång"
     },
@@ -1175,7 +1127,6 @@
       "modelName": "t.ex. ThinkPad T14",
       "noVendor": "Ingen leverantör",
       "selectVendor": "Välj leverantör",
-      "purchaseCost": "0,00",
       "orderNumber": "Ange ordernummer"
     },
     "sections": {
@@ -1298,7 +1249,8 @@
       "taniumCriticality": "Kritikalitet i Tanium"
     },
     "values": {
-      "never": "Aldrig"
+      "never": "Aldrig",
+      "unknown": "Okänd"
     },
     "empty": {
       "title": "RMM-driftvärden",
@@ -1393,7 +1345,6 @@
       "description": "Valfri beskrivning…",
       "maintenanceType": "Välj underhållstyp",
       "frequency": "Välj frekvens",
-      "interval": "1",
       "nextMaintenanceDate": "Välj datum"
     },
     "frequencyOptions": {
@@ -1434,10 +1385,14 @@
       "noneScheduled": "Inget schemalagt"
     },
     "actions": {
-      "scheduleMaintenance": "Schemalägg underhåll"
+      "scheduleMaintenance": "Schemalägg underhåll",
+      "pause": "Pausa underhållsplan",
+      "reactivate": "Återaktivera underhållsplan"
     },
     "errors": {
-      "deleteFailed": "Det gick inte att radera underhållsschemat"
+      "deleteFailed": "Det gick inte att radera underhållsschemat",
+      "noOpenOccurrence": "Inget öppet underhållstillfälle hittades för det här schemat",
+      "completeFailed": "Det gick inte att slutföra underhållet"
     },
     "table": {
       "scheduleName": "Schemanamn",
@@ -1536,7 +1491,6 @@
   },
   "maintenanceCommandCenter": {
     "title": "Underhåll",
-    "description": "Kontrollcenter för förebyggande arbete med alla kunders tillgångar.",
     "assetsLink": "Tillgångar",
     "notRecorded": "Inte registrerat",
     "system": "System",
@@ -1573,6 +1527,11 @@
       "dueToday": "klart senast idag",
       "inDays": "om {{count}} d"
     },
+    "statuses": {
+      "completed": "Slutfört",
+      "skipped": "Överhoppat",
+      "cancelled": "Avbrutet"
+    },
     "actions": {
       "cancel": "Avbryt",
       "refresh": "Uppdatera",
@@ -1580,7 +1539,7 @@
       "skip": "Hoppa över",
       "skipTooltip": "Hoppa över med obligatorisk motivering – planen går vidare till nästa tillfälle",
       "complete": "Slutför underhåll",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "openTicket": "Öppna ärende ↗",
       "pausePlan": "Pausa plan"
     },
@@ -1615,14 +1574,13 @@
       "allStatuses": "Alla statusar",
       "completed": "Slutfört",
       "skipped": "Överhoppat",
-      "button": "Filter",
-      "allClients": "Alla kunder",
       "allAssetTypes": "Alla tillgångstyper",
       "allPlanTypes": "Alla plantyper",
       "due": "Måldatum",
-      "clearAll": "Rensa alla",
-      "done": "Klar",
-      "clientChip": "Kund"
+      "clientChip": "Kund",
+      "status": "Status",
+      "assetType": "Tillgångstyp",
+      "planType": "Plantyp"
     },
     "viewMode": {
       "list": "Lista",
@@ -1718,7 +1676,13 @@
     "errors": {
       "performedDateRequired": "Ett datum för utförandet krävs.",
       "completeFailed": "Det gick inte att slutföra underhållet."
-    }
+    },
+    "nextDue": "Nästa måldatum flyttas från det här slutförandedatumet till {{date}}.",
+    "nextDueUnavailable": "Det går inte att beräkna nästa måldatum från det här slutförandedatumet.",
+    "complete": "Slutför",
+    "performedDate": "Datum för utförande",
+    "checklist": "Checklista",
+    "notes": "Anteckningar"
   },
   "relatedAssetsTab": {
     "title": "Relaterade tillgångar ({{count}})",
@@ -1778,7 +1742,7 @@
     "title": "Servicehistorik",
     "description": "Servicehistorikflik med en sammanfattning av tillgångens underhåll och ärendeaktivitet",
     "actions": {
-      "createTicket": "Skapa ärende"
+      "createTicket": "Lägg till ärende"
     },
     "table": {
       "ticketId": "Ärende-ID",
@@ -1827,8 +1791,6 @@
     "dialog": {
       "addTitle": "Lägg till programvara",
       "editTitle": "Redigera programvara",
-      "cancel": "Avbryt",
-      "save": "Spara",
       "clear": "Rensa",
       "clearHint": "Ett tomt fält rensar det sparade värdet för den här enheten.",
       "installDatePlaceholder": "Välj ett datum",
@@ -1872,7 +1834,30 @@
     },
     "activeAlerts": "Aktiva larm",
     "acknowledge": "Kvittera",
-    "createTicket": "Skapa ärende"
+    "createTicket": "Skapa ärende",
+    "loading": "Läser in larm …",
+    "empty": "Inga aktiva larm",
+    "acknowledged": "Bekräftat",
+    "ticketCreated": "Ärende skapat",
+    "severities": {
+      "critical": "Kritisk",
+      "major": "Allvarlig",
+      "moderate": "Måttlig",
+      "minor": "Mindre allvarlig",
+      "none": "Ingen"
+    },
+    "activityTypes": {
+      "condition": "Villkorslarm",
+      "deviceOffline": "Enheten är offline",
+      "monitor": "Övervakningslarm",
+      "dattoAlert": "Datto-larm",
+      "tacticalRmmAlert": "Tactical RMM-larm",
+      "levelAlert": "Larm från Level.io",
+      "endpointOffline": "Slutpunkt offline",
+      "rebootRequired": "Omstart krävs",
+      "missingCriticalUpdates": "Saknade kritiska uppdateringar",
+      "criticalVulnerabilities": "Kritiska sårbarheter"
+    }
   },
   "actions": {
     "print": "Skriv ut",
@@ -1972,7 +1957,8 @@
     "owner": "Ägare",
     "ownerMsp": "MSP",
     "physicalLocation": "Fysisk plats",
-    "inCustody": "I förvar"
+    "inCustody": "I förvar",
+    "diskFree": "{{free}} GB ledigt av {{total}} GB"
   },
   "assetTimeline": {
     "title": "Tidslinje",
@@ -2099,7 +2085,8 @@
       "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar",
       "readUsers": "Åtkomst nekad: Kan inte läsa användare",
       "readContacts": "Åtkomst nekad: Kan inte läsa kontakter",
-      "readClients": "Åtkomst nekad: Kan inte läsa kunder"
+      "readClients": "Åtkomst nekad: Kan inte läsa kunder",
+      "readCheckouts": "Åtkomst nekad: det går inte att läsa utlämningar"
     },
     "asset": {
       "tagAlreadyExists": "Den här tillgångsetiketten används redan eller är reserverad. Skanna den för att hitta den befintliga tillgången eller ange en annan etikett.",
@@ -2217,7 +2204,7 @@
       "kind": "Livscykel"
     },
     "actions": {
-      "add": "Lägg till status",
+      "add": "Ny status",
       "rename": "Byt namn",
       "archive": "Arkivera",
       "openMenu": "Öppna meny",
@@ -2322,7 +2309,6 @@
     },
     "actions": {
       "cancel": "Avbryt",
-      "saving": "Sparar...",
       "move": "Flytta",
       "handOff": "Lämna över",
       "ship": "Skicka till leverantör",
@@ -2362,8 +2348,7 @@
       "collectedBy": "Hämtad av (valfritt)"
     },
     "edit": {
-      "title": "Redigera förvarsuppgifter",
-      "submit": "Spara"
+      "title": "Redigera förvarsuppgifter"
     },
     "open": {
       "title": "Ta emot i förvar",
@@ -2427,7 +2412,8 @@
         "allLocations": "Alla platser",
         "holder": "Innehavare",
         "allPurposes": "Alla syften",
-        "mine": "Mina"
+        "mine": "Mina",
+        "anyHolder": "Alla innehavare"
       },
       "empty": "Ingen utrustning är i förvar i den här vyn."
     },
@@ -2501,7 +2487,8 @@
       "expected": "Förväntade",
       "present": "På plats",
       "missing": "Saknas",
-      "unexpected": "Oväntade"
+      "unexpected": "Oväntade",
+      "portalShared": "Delad"
     },
     "filters": {
       "client": "Kund",
@@ -2581,9 +2568,18 @@
       "empty": "Inga tillgångar i den här vyn.",
       "markPresent": "Markera som på plats",
       "undoMark": "Ångra",
-      "createTicket": "Skapa ärende",
+      "createTicket": "Lägg till ärende",
       "ticketTitle": "Saknas vid inventering på plats: {{asset}}",
       "ticketDescription": "Hittades inte vid inventeringen på plats som startades {{date}}."
+    },
+    "portalShare": {
+      "shared": "Delad i portalen",
+      "listShared": "Ja",
+      "share": "Dela med kundportalen",
+      "unshare": "Sluta dela med kunden",
+      "label": "Kundportal",
+      "sharedOn": "Delad {{date}}",
+      "notShared": "Inte delad"
     }
   },
   "scanLookup": {
@@ -2598,8 +2594,7 @@
   },
   "fullIntake": {
     "title": "Lägg till tillgång",
-    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett.",
-    "back": "Tillbaka till tillgångar"
+    "description": "Välj ett nummer för klientorganisationen eller behåll en befintlig utskriven etikett."
   },
   "labelFirstIntake": {
     "start": "Mottagning med etikett först",
@@ -2666,8 +2661,6 @@
       "title": "Redigera förväntad återlämning",
       "dateLabel": "Förväntat återlämningsdatum",
       "heldBy": "Innehas av:",
-      "submit": "Spara",
-      "submitting": "Sparar...",
       "success": "Förväntat återlämningsdatum uppdaterat",
       "errors": {
         "dateRequired": "Välj ett förväntat återlämningsdatum.",
@@ -2773,7 +2766,8 @@
       "requiresAcceptanceLabel": "Kräver godkännande",
       "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
       "resend": "Skicka igen",
-      "resendSuccess": "Ny godkännandelänk utfärdad",
+      "resendEmailed": "Ny godkännandelänk skickad med e-post till innehavaren",
+      "resendIssuedOnly": "Ny godkännandelänk utfärdad, men inte skickad med e-post",
       "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
       "markAccepted": "Markera som godkänd",
       "markAcceptedTitle": "Markera utlåningen som godkänd",
@@ -2782,7 +2776,6 @@
       "notePlaceholder": "Hur godkände innehavaren? Till exempel muntligt på plats.",
       "noteRequired": "Ange en anteckning om hur innehavaren godkände.",
       "markAcceptedSubmit": "Markera som godkänd",
-      "markAcceptedSubmitting": "Sparar...",
       "markAcceptedSuccess": "Utlåningen markerades som godkänd",
       "markAcceptedFailed": "Det gick inte att markera utlåningen som godkänd."
     }
@@ -2818,7 +2811,6 @@
     "sheet": {
       "title": "Innehavd utrustning — {{name}}",
       "fallbackTitle": "Innehavd utrustning",
-      "back": "Tillbaka",
       "previewCaption": "Utskriftsvänlig sammanställning av innehavd utrustning",
       "direct": "Direkt",
       "holderKinds": {
@@ -2868,7 +2860,6 @@
     "title": "Licenser",
     "mspInternal": "Intern för MSP",
     "loading": "Läser in licens...",
-    "backToList": "Alla licenser",
     "search": "Sök licenser",
     "empty": "Inga licenser hittades.",
     "noExpiry": "Inget utgångsdatum",
@@ -2890,7 +2881,7 @@
       "expiringSoon": "Löper snart ut"
     },
     "actions": {
-      "create": "Skapa licens",
+      "create": "Ny licens",
       "edit": "Redigera",
       "delete": "Ta bort",
       "cancel": "Avbryt",
@@ -2917,8 +2908,6 @@
       "createTitle": "Skapa licens",
       "editTitle": "Redigera licens",
       "create": "Skapa licens",
-      "save": "Spara ändringar",
-      "saving": "Sparar...",
       "name": "Licensnamn",
       "client": "Kund",
       "clientPlaceholder": "Intern för MSP (ingen kund)",
@@ -3001,6 +2990,58 @@
       "expectedCheckin": "ska återlämnas {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Godkännande av utrustning",
+      "intro": "Granska föremålen nedan och avtalet och godkänn eller avböj sedan.",
+      "heldBy": "Utlämnad till",
+      "items": "Föremål",
+      "tag": "Etikett",
+      "agreement": "Avtal",
+      "version": "Version",
+      "signerName": "Skriv ditt fullständiga namn för att godkänna",
+      "accept": "Godkänn",
+      "decline": "Avböj",
+      "declineComment": "Anledning till avslag",
+      "confirmDecline": "Skicka avslag",
+      "cancel": "Tillbaka",
+      "nameRequired": "Ange ditt namn för att godkänna.",
+      "commentRequired": "Ange en anledning till avslaget.",
+      "error": "Något gick fel. Försök igen.",
+      "acceptedTitle": "Tack, det är godkänt",
+      "acceptedBody": "Ditt godkännande har registrerats. Du kan stänga den här sidan.",
+      "declinedTitle": "Ditt svar har skickats",
+      "declinedBody": "Du avböjde. Avsändaren har underrättats.",
+      "changed": "Avtalet har ändrats. Ladda om sidan.",
+      "outcome": {
+        "invalid": {
+          "title": "Den här länken är inte tillgänglig",
+          "body": "Länken kan vara felskriven eller inte längre aktiv."
+        },
+        "expired": {
+          "title": "Den här länken har gått ut",
+          "body": "Av säkerhetsskäl slutar godkännandelänkar fungera efter en tid. Be avsändaren om en ny."
+        },
+        "revoked": {
+          "title": "Den här länken har ersatts",
+          "body": "En nyare länk har skickats. Använd länken i det senaste e-postmeddelandet."
+        },
+        "used": {
+          "title": "Den här länken har redan använts",
+          "body": "Ett svar har redan registrerats för den här länken."
+        },
+        "decided": {
+          "title": "Detta har redan besvarats",
+          "body": "Ett svar har redan registrerats och kan inte längre ändras via den här länken."
+        },
+        "rate_limited": {
+          "title": "För många försök",
+          "body": "Vänta några minuter och försök igen."
+        },
+        "help": "Behöver du hjälp? Svara på e-postmeddelandet där du fick den här länken."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Förvaringskedja",
     "empty": "Ingen förvaringsaktivitet har registrerats för den här tillgången ännu.",
@@ -3045,5 +3086,51 @@
       "staging_installed": "Installerad från förberedelse",
       "staging_released": "Frisläppt från förberedelse"
     }
+  },
+  "checkoutLedger": {
+    "title": "Utlämningar",
+    "filters": {
+      "itemKind": "Artikeltyp",
+      "holderKind": "Innehavartyp",
+      "client": "Kund",
+      "status": "Status",
+      "acceptance": "Godkännande",
+      "from": "Utlämnad från",
+      "to": "Utlämnad till",
+      "allItemKinds": "Alla artikeltyper",
+      "allHolderKinds": "Alla innehavartyper",
+      "allStatuses": "Alla statusar",
+      "allAcceptance": "Alla godkännandestatusar"
+    },
+    "itemKinds": {
+      "asset": "Tillgång",
+      "license": "Licens",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Öppen",
+      "overdue": "Förfallen",
+      "closed": "Stängd"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Innehavare",
+      "client": "Kund",
+      "checkedOut": "Utlämnad",
+      "due": "Förfaller",
+      "checkedIn": "Återlämnad",
+      "acceptance": "Godkännande",
+      "source": "Källa",
+      "note": "Anteckning",
+      "quantity": "Antal",
+      "checkedOutBy": "Utlämnad av"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Inga utlämningar har registrerats ännu.",
+    "emptyFiltered": "Inga utlämningar matchar dessa filter.",
+    "loading": "Läser in utlämningar…",
+    "loadError": "Det gick inte att läsa in utlämningsregistret.",
+    "exportFailed": "Det gick inte att exportera utlämningsregistret.",
+    "exportTruncated": "Endast de första {{cap}} av {{total}} utlämningarna exporterades. Begränsa filtren för att exportera resten."
   }
 }

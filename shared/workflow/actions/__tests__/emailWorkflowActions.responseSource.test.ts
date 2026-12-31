@@ -371,6 +371,20 @@ describe('createCommentFromEmail response source metadata', () => {
     expect(updateTicketStateMock).not.toHaveBeenCalled();
   });
 
+  it('stores an internal note on request, without moving the response state', async () => {
+    createCommentMock.mockResolvedValue({ comment_id: 'comment-1', is_internal: true });
+    const { createCommentFromEmail } = await import('../emailWorkflowActions');
+
+    await createCommentFromEmail(
+      { ticket_id: 'ticket-1', content: 'reply', author_type: 'internal', is_internal: true },
+      'tenant-1'
+    );
+
+    expect(createCommentMock.mock.calls[0][0].is_internal).toBe(true);
+    expect(updateTicketStateMock).not.toHaveBeenCalled();
+    expect(ticketAuditLogInsertMock).toHaveBeenCalledWith(expect.objectContaining({ event_type: 'TICKET_INTERNAL_NOTE_ADDED' }));
+  });
+
   it('D3: a contact comment stored public sets awaiting_internal ("waiting on us")', async () => {
     createCommentMock.mockResolvedValue({ comment_id: 'comment-1', is_internal: false });
     const { createCommentFromEmail } = await import('../emailWorkflowActions');

@@ -12,6 +12,7 @@ import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentP
 import type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
+  AlgapayDeliveryMode,
   AlgapayInvoiceDelegationRow,
   AlgapayPreferencesJson,
 } from '@alga-psa/db';
@@ -37,6 +38,35 @@ export const ALGAPAY_DEFAULT_AUTHORITY_HOURS = 24;
 
 const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'cancelled', 'void', 'paid']);
 
+function isCollectibleInvoiceStatus(status: string | null | undefined): boolean {
+  const normalized = String(status ?? '').trim().toLowerCase();
+  return Boolean(normalized) && !INELIGIBLE_INVOICE_STATUSES.has(normalized);
+}
+
+type AlgaPayInvoiceEligibility = {
+  finalized_at?: unknown;
+  status?: string | null;
+  invoice_type?: string | null;
+  payment_method?: string | null;
+};
+
+/** Applies equally to standard invoices and both stored representations of prepayments. */
+export function isAlgaPayCollectibleInvoice(invoice: AlgaPayInvoiceEligibility): boolean {
+  return Boolean(invoice.finalized_at) &&
+    isCollectibleInvoiceStatus(invoice.status) &&
+    String(invoice.invoice_type ?? '').trim().toLowerCase() !== 'credit_note' &&
+    !isOfflinePaymentMethod(invoice.payment_method);
+}
+
+/** Recompute settlement for online invoices, including an already-paid invoice after a reversal. */
+export function isAlgaPaySettlementEligibleInvoice(invoice: AlgaPayInvoiceEligibility): boolean {
+  const status = invoice.status?.trim().toLowerCase();
+  return isAlgaPayCollectibleInvoice({ ...invoice, status: status === 'paid' ? 'sent' : status });
+}
+
+export const AlgaPayDeliveryModeSchema = z.enum(['automatic', 'local', 'delegated', 'nonpayment']);
+export type AlgaPayDeliveryMode = z.infer<typeof AlgaPayDeliveryModeSchema>;
+
 export const AlgaPayPreferenceOverrideSchema = z
   .object({
     enabled: z.boolean().nullable().optional(),
@@ -44,6 +74,7 @@ export const AlgaPayPreferenceOverrideSchema = z
     share_contact: z.boolean().nullable().optional(),
     share_description: z.boolean().nullable().optional(),
     share_pdf: z.boolean().nullable().optional(),
+    delivery_mode: AlgaPayDeliveryModeSchema.nullable().optional(),
   })
   .strict();
 
@@ -70,6 +101,7 @@ export interface ResolvedAlgaPayPreferences {
   shareContact: boolean;
   shareDescription: boolean;
   sharePdf: boolean;
+  deliveryMode: AlgapayDeliveryMode;
   effectivePaymentMethod: string | null;
   isOfflineMethod: boolean;
 }
@@ -181,6 +213,7 @@ export function resolveAlgaPayPreferences(
   let shareContact = false;
   let shareDescription = false;
   let sharePdf = false;
+  let deliveryMode: AlgapayDeliveryMode = 'automatic';
 
   const levels: Array<{
     prefs?: AlgapayPreferencesJson | null;
@@ -228,6 +261,12 @@ export function resolveAlgaPayPreferences(
     if (typeof prefs.share_pdf === 'boolean') {
       sharePdf = prefs.share_pdf;
     }
+    if (prefs.delivery_mode !== undefined && prefs.delivery_mode !== null) {
+      const parsedMode = AlgaPayDeliveryModeSchema.safeParse(prefs.delivery_mode);
+      if (parsedMode.success) {
+        deliveryMode = parsedMode.data;
+      }
+    }
   }
 
   // Hard invoice-level snapshot rule: an invoice explicitly stamped with an offline
@@ -242,6 +281,7 @@ export function resolveAlgaPayPreferences(
     shareContact,
     shareDescription,
     sharePdf,
+    deliveryMode,
     effectivePaymentMethod,
     isOfflineMethod,
   };
@@ -264,12 +304,11 @@ export function evaluateLocalInvoicePreconditions(input: {
     return { ok: false, reason: 'not_finalized' };
   }
 
-  const status = String(invoice.status ?? '').trim().toLowerCase();
-  if (!status || INELIGIBLE_INVOICE_STATUSES.has(status)) {
+  if (!isCollectibleInvoiceStatus(invoice.status)) {
     return { ok: false, reason: 'ineligible_status' };
   }
 
-  if (invoice.invoice_type === 'credit_note') {
+  if (String(invoice.invoice_type ?? '').trim().toLowerCase() === 'credit_note') {
     return { ok: false, reason: 'credit_note' };
   }
 

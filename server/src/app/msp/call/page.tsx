@@ -43,7 +43,7 @@ import { QuickCallPartyPicker } from '@/components/telephony/QuickCallPartyPicke
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'msp/core');
-  return { title: t('telephony.quickCall.heading', { defaultValue: 'Log a call' }) };
+  return { title: t('telephony.quickCall.heading', { defaultValue: 'Log this call' }) };
 }
 
 export default async function QuickCallPage({

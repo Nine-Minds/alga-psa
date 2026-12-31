@@ -18,20 +18,20 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 
 function TemplatesListSkeleton() {
   return (
-    <div className="p-6">
+    <div className="pb-page-edge">
       {/* Header */}
-      <div className="flex justify-between items-center mb-6">
-        <div className="h-8 w-48 skeleton-fill rounded animate-pulse" />
-        <div className="flex gap-2">
-          <div className="h-10 w-32 skeleton-fill rounded animate-pulse" />
-          <div className="h-10 w-40 skeleton-fill rounded animate-pulse" />
+      <div className="flex justify-between items-center mb-page-head">
+        <div className="h-control w-48 skeleton-fill rounded animate-pulse" />
+        <div className="flex gap-toolbar">
+          <div className="h-control w-32 skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-40 skeleton-fill rounded animate-pulse" />
         </div>
       </div>
 
       {/* Filters */}
-      <div className="flex gap-4 mb-6">
-        <div className="h-10 w-80 skeleton-fill rounded animate-pulse" />
-        <div className="h-10 w-64 skeleton-fill rounded animate-pulse" />
+      <div className="flex gap-toolbar mb-head">
+        <div className="h-control w-80 skeleton-fill rounded animate-pulse" />
+        <div className="h-control w-64 skeleton-fill rounded animate-pulse" />
       </div>
 
       {/* Table skeleton */}
@@ -59,13 +59,13 @@ function TemplatesListSkeleton() {
       </div>
 
       {/* Pagination skeleton */}
-      <div className="flex justify-between items-center mt-4">
+      <div className="flex justify-between items-center mt-block">
         <div className="h-4 w-32 skeleton-fill rounded animate-pulse" />
-        <div className="flex gap-2">
-          <div className="h-8 w-20 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-8 skeleton-fill rounded animate-pulse" />
-          <div className="h-8 w-20 skeleton-fill rounded animate-pulse" />
+        <div className="flex gap-toolbar">
+          <div className="h-control w-20 skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-control skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-control skeleton-fill rounded animate-pulse" />
+          <div className="h-control w-20 skeleton-fill rounded animate-pulse" />
         </div>
       </div>
     </div>

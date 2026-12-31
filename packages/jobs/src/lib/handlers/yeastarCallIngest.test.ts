@@ -93,6 +93,30 @@ const hoisted = vi.hoisted(() => {
         ));
         return query;
       },
+      // Raw SQL predicates, matched on their text so a production predicate
+      // the fake does not model fails loudly instead of widening the result
+      // set. Joins are flattened here, so the match filters read the contact /
+      // location flags and their parent's off the one row.
+      whereRaw(sql: any, bindings: any[] = []) {
+        const text = String(sql?.sql ?? sql).replace(/\s+/g, ' ').trim();
+        if (/\bis_inactive IS NOT TRUE\b/.test(text) || /\bis_active IS NOT FALSE\b/.test(text)) {
+          predicates.push((row) => row.is_inactive !== true && row.is_active !== false);
+          return query;
+        }
+        if (text.startsWith('(ended_at IS NULL OR ended_at <= ?)')) {
+          // The artifact poll's exponential backoff window.
+          const [endedBy, maxDelayMs, baseDelayMs, dueAt] = bindings;
+          predicates.push((row) => {
+            if (row.ended_at != null && new Date(row.ended_at).getTime() > new Date(endedBy).getTime()) return false;
+            if (row.last_artifact_fetch_at == null) return true;
+            const attempts = Math.max(0, Math.min(Number(row.artifact_fetch_attempts ?? 0), 20));
+            const delay = Math.min(Number(maxDelayMs), Number(baseDelayMs) * 2 ** attempts);
+            return new Date(row.last_artifact_fetch_at).getTime() + delay <= new Date(dueAt).getTime();
+          });
+          return query;
+        }
+        throw new Error(`in-memory db: unmodelled whereRaw predicate "${text}"`);
+      },
       whereNull(name: string) {
         predicates.push((row: any) => row[column(name)] == null);
         return query;
@@ -151,6 +175,9 @@ const hoisted = vi.hoisted(() => {
     knexMock,
     rowsFor,
     interactionCreate,
+    interactionCreated: vi.fn(async () => undefined),
+    interactionSync: vi.fn(async () => undefined),
+    interactionPublish: vi.fn(async () => undefined),
     tenantScopes: [] as string[],
     createTicket: vi.fn(async (payload: any) => ({ ticket_id: 'ticket-created-1', ticket_number: '2001', ...payload })),
     yeastarState: vi.fn(async () => ({ autoCreateTickets: false })),
@@ -194,6 +221,9 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/clients/actions/interactionCreateHelper', () => ({
   createInteractionRecord: hoisted.interactionCreate,
+  publishInteractionCreatedSideEffects: hoisted.interactionCreated,
+  syncInteractionScheduleEntries: hoisted.interactionSync,
+  publishInteractionSearchEvent: hoisted.interactionPublish,
 }));
 
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
@@ -312,6 +342,17 @@ const outboundMsg = {
 };
 
 function seedTenant(): void {
+  // Attribution is only granted to a live client and a contact that still
+  // belongs to it, so the parties behind the phone book are seeded too.
+  for (const client_id of ['client-oz', 'client-kansas', 'client-munich']) {
+    table('clients').push({ tenant: TENANT, client_id, is_inactive: false });
+  }
+  table('contacts').push({
+    tenant: TENANT,
+    contact_name_id: 'contact-dorothy',
+    client_id: 'client-oz',
+    is_inactive: false,
+  });
   table('system_interaction_types').push({ tenant: TENANT, type_id: 'type-call', type_name: 'Call' });
   table('users').push({
     tenant: TENANT,
@@ -331,6 +372,13 @@ function seedTenant(): void {
 }
 
 function seedPendingIntent(): void {
+  // The click is only honoured while the ticket still carries the same party.
+  table('tickets').push({
+    tenant: TENANT,
+    ticket_id: 'ticket-7',
+    client_id: 'client-oz',
+    contact_name_id: 'contact-dorothy',
+  });
   table('telephony_call_intents').push({
     tenant: TENANT,
     intent_id: 'intent-1',
@@ -356,6 +404,24 @@ function seedPendingIntent(): void {
  * digits as, and the intent from the ticket the call was placed from.
  */
 function seedGermanTenantDial(): void {
+  table('contacts').push({
+    tenant: TENANT,
+    contact_name_id: 'contact-sam',
+    client_id: 'client-kansas',
+    is_inactive: false,
+  });
+  table('contacts').push({
+    tenant: TENANT,
+    contact_name_id: 'contact-heidi',
+    client_id: 'client-munich',
+    is_inactive: false,
+  });
+  table('tickets').push({
+    tenant: TENANT,
+    ticket_id: 'ticket-9',
+    client_id: 'client-kansas',
+    contact_name_id: 'contact-sam',
+  });
   table('contact_phone_numbers').push({
     tenant: TENANT,
     contact_name_id: 'contact-sam',
@@ -534,6 +600,7 @@ describe('yeastar call journaling', () => {
 
   it('T009: a number dialled on the phone itself keeps the tenant-country reading', async () => {
     seedGermanTenantDial();
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-gretel', client_id: 'client-berlin' });
     table('contact_phone_numbers').push({
       tenant: TENANT,
       contact_name_id: 'contact-gretel',

@@ -40,6 +40,12 @@ vi.mock('../lib/billingHelpers', () => ({
 // contract's currency before it builds the new line. This test is about the
 // recurring fields, not the money, so resolve to an empty base set and leave
 // the amount tables out of the fake trx below.
+// This template line is monthly and so is the cycle it bills on, so the copy
+// needs no explicit answer.
+vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  getContractLineBillingCycle: async () => 'monthly',
+}));
 vi.mock('@alga-psa/shared/billingClients/templateAmounts', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   resolveTemplateAmountsForContract: vi.fn(async () => ({
@@ -130,19 +136,6 @@ function buildWriteTrx(params: { templateLine: Record<string, unknown>; insertMo
           };
         }),
       };
-    }
-
-    // The copy rule reads the owning client's billing cycle (contracts joined
-    // to clients). This template line is monthly and so is the client, so the
-    // copy needs no answer.
-    if (table === 'contracts as ct') {
-      const builder: any = {};
-      builder.join = vi.fn(() => builder);
-      builder.leftJoin = vi.fn(() => builder);
-      builder.where = vi.fn(() => builder);
-      builder.andWhere = vi.fn(() => builder);
-      builder.first = vi.fn().mockResolvedValue({ billing_cycle: 'monthly' });
-      return builder;
     }
 
     throw new Error(`Unexpected write table: ${table}`);

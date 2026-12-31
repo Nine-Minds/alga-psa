@@ -201,3 +201,83 @@ describe('ticket webhook subscriber: event_filter gating', () => {
     expect(state.fetchTicketCommentsForWebhook).not.toHaveBeenCalled();
   });
 });
+
+const emit = async (eventType: string, extra: Record<string, unknown> = {}) => {
+  const [handler] = Array.from(state.handlers.get(eventType)!);
+  await handler({
+    id: '44444444-4444-4444-8444-444444444444',
+    timestamp: '2026-11-30T09:05:00.000Z',
+    eventType,
+    payload: { tenantId: TENANT, ticketId: TICKET, ...extra },
+  });
+};
+
+describe('ticket webhook subscriber: conditions on transition fields', () => {
+  it.each([
+    ['TICKET_PRIORITY_CHANGED', 'ticket.priority_changed', { new_priority_id: 'p-high' },
+      { field: 'new_priority_id', operator: 'equals', value: 'p-high' },
+      { field: 'new_priority_id', operator: 'equals', value: 'p-low' }],
+    ['TICKET_UNASSIGNED', 'ticket.unassigned', { previous_assigned_to: 'u-1' },
+      { field: 'previous_assigned_to', operator: 'in', value: ['u-1', 'u-2'] },
+      { field: 'previous_assigned_to', operator: 'in', value: ['u-2'] }],
+    ['TICKET_REOPENED', 'ticket.reopened', { previous_status_id: 's-closed' },
+      { field: 'previous_status_id', operator: 'equals', value: 's-closed' },
+      { field: 'previous_status_id', operator: 'equals', value: 's-other' }],
+    ['TICKET_SLA_STAGE_BREACHED', 'ticket.sla_stage_breached', { sla_stage: 'resolution', sla_overdue_seconds: 5400 },
+      { field: 'sla_overdue_seconds', operator: 'greater_than', value: 3600 },
+      { field: 'sla_stage', operator: 'equals', value: 'response' }],
+  ])('%s is delivered only to rows whose condition matches', async (source, name, fields, hit, miss) => {
+    state.buildTicketWebhookPayload.mockResolvedValue({ ticket_id: TICKET, tags: [], ...fields });
+    state.listForEventType.mockResolvedValue([
+      sub({ webhookId: 'hit', eventFilter: { conditions: [hit] } }),
+      sub({ webhookId: 'miss', eventFilter: { conditions: [miss] } }),
+    ]);
+
+    await emit(source);
+
+    expect(state.listForEventType).toHaveBeenCalledWith(TENANT, name);
+    expect(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job.eventType])).toEqual([['hit', name]]);
+    expect(state.enqueue.mock.calls[0][0].payload).toMatchObject(fields);
+  });
+});
+
+describe('ticket webhook subscriber: ids_only rows', () => {
+  const payloads = () =>
+    Object.fromEntries(state.enqueue.mock.calls.map(([job]) => [job.webhookId, job.payload]));
+
+  it('sends ids only, filters on the full payload and leaves full rows unchanged', async () => {
+    state.listForEventType.mockResolvedValue([
+      sub({
+        webhookId: 'ids',
+        payloadMode: 'ids_only',
+        eventFilter: { conditions: [{ field: 'title', operator: 'contains', value: 'vpn' }] },
+      }),
+      sub({ webhookId: 'ids-miss', payloadMode: 'ids_only', eventFilter: { entity_ids: [OTHER_TICKET] } }),
+      sub({ webhookId: 'full', payloadMode: 'full' }),
+    ]);
+
+    await emit('TICKET_UPDATED');
+
+    const sent = payloads();
+    expect(Object.keys(sent).sort()).toEqual(['full', 'ids']);
+    expect(sent.ids).toEqual({ ticket_id: TICKET, board_id: 'board-1' });
+    expect(sent.full).toMatchObject({ title: 'VPN tunnel down at Branch 4', tags: ['Escalated', 'vip'] });
+  });
+
+  it.each([
+    ['commentId', { commentId: 'comment-1' }],
+    ['comment.id', { comment: { id: 'comment-1', content: 'secret text' } }],
+  ])('adds comment_id from %s without loading the thread', async (_label, extra) => {
+    state.buildTicketWebhookPayload.mockResolvedValue({
+      ticket_id: TICKET,
+      board_id: 'board-1',
+      comment: { text: 'secret text', author: 'A' },
+    });
+    state.listForEventType.mockResolvedValue([sub({ webhookId: 'ids', payloadMode: 'ids_only' })]);
+
+    await emit('TICKET_COMMENT_ADDED', extra);
+
+    expect(payloads().ids).toEqual({ ticket_id: TICKET, board_id: 'board-1', comment_id: 'comment-1' });
+    expect(state.fetchTicketCommentsForWebhook).not.toHaveBeenCalled();
+  });
+});

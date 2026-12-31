@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +36,19 @@ describe('ExpressionSyntaxHelp', () => {
     const functions = getExpressionSyntaxFunctions();
     expect(functions.map((fn) => fn.name)).toEqual(expect.arrayContaining(['nowIso', 'coalesce', 'len', 'toString']));
     expect(functions.find((fn) => fn.name === 'len')?.example).toBe('len(payload.items) > 0');
+  });
+
+  it.each(['af', 'de', 'en', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv', 'xx', 'yy'])('describes every function in %s', (locale) => {
+    const messages = JSON.parse(readFileSync(
+      path.resolve(__dirname, '../../../../../../../server/public/locales', locale, 'msp/workflows.json'),
+      'utf8',
+    ));
+    const described = messages.expressionEditor.syntaxHelp.functions;
+    const functions = getExpressionSyntaxFunctions();
+    expect(functions.filter((fn) => !Object.hasOwn(described, fn.name)).map((fn) => fn.name)).toEqual([]);
+    if (locale === 'en') {
+      expect(functions.filter((fn) => described[fn.name] !== fn.description).map((fn) => fn.name)).toEqual([]);
+    }
   });
 
   it('only shows examples the workflow runtime accepts', () => {

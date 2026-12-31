@@ -16,6 +16,7 @@ export default defineConfig({
       "react-native-webview": path.resolve(__dirname, "test/mocks/react-native-webview.ts"),
       expo: path.resolve(__dirname, "test/mocks/expo.ts"),
       "expo-modules-core": path.resolve(__dirname, "test/mocks/expo-modules-core.ts"),
+      "expo-file-system": path.resolve(__dirname, "test/mocks/expo-file-system.ts"),
       "expo-localization": path.resolve(__dirname, "test/mocks/expo-localization.ts"),
       "rn-emoji-keyboard": path.resolve(__dirname, "test/mocks/rn-emoji-keyboard.ts"),
       "@expo/vector-icons": path.resolve(__dirname, "test/mocks/expo-vector-icons.ts"),

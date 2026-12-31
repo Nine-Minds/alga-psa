@@ -80,22 +80,100 @@ const account = () => ({
     { TicketResponseId: 'rep-1', TicketId: 'tkt-touched', Description: 'We are looking at it', CreatedDate: '2026-06-03T10:00:00Z' },
     { TicketResponseId: 'rep-2', TicketId: 'tkt-old', Description: 'Closing this out', CreatedDate: '2025-01-07T10:00:00Z' },
   ],
+  TicketTimeEntriesView: ['tkt-old', 'tkt-touched'].map(TicketId => ({
+    TicketId, TicketTimeEntryId: 'time-' + TicketId, StartTime: '2024-01-01T09:00:00Z', UserId: 'usr-1', TimeActualHrs: 0.5,
+  })),
+  TicketsAttachments: ['tkt-old', 'tkt-new'].map(TicketId => ({
+    TicketId, TicketAttachmentId: 'file-' + TicketId, FileName: 'data.csv', Size: 400,
+  })),
+  ServiceItems: [{ ServiceItemId: 'agreement', CustomerId: 'cust-1', ServiceItemName: 'Support',
+    ServiceItemRates: [{ ServiceItemRateId: 'rate', RateName: 'Travel', Rate: 12.50 }] }],
   Users: [
     { UserId: 'usr-1', FirstName: 'Tech', LastName: 'One', DisplayName: 'Tech One', EmailAddress: 'tech@msp.example' },
   ],
 });
 
 describe('MSP Manager puller', () => {
+  it('allows review and exclusion of denied assets and comments without skipping them silently', async () => {
+    const source = createFakeSource({ feeds: account() });
+    const denied = createFakeSource({ feeds: {}, scripted: Array(8).fill({ status: 403 }) });
+    const client = puller(request => /\/(AssetsView|TicketsNotes|TicketsResponses)\b/.test(request.url.toString())
+      ? denied.request(request) : source.request(request));
+    const initial = await client.check(connection(), {}, context());
+    expect(initial.feeds.find(feed => feed.feed === 'TicketTimeEntriesView')).toMatchObject({ atSource: 2, selected: null });
+    expect(initial.unreadable).toEqual(['AssetsView', 'TicketsNotes', 'TicketsResponses']);
+    await expect(client.pull(connection(), {}, new MemoryPullSink(), context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+
+    const options = { excludeRecordTypes: ['assets', 'ticket_comments'] };
+    denied.requests.length = 0;
+    const check = await client.check(connection(), options, context());
+    expect(check.unreadable).toEqual([]);
+    expect(check.feeds.filter(feed => feed.excluded).map(feed => feed.feed)).toEqual(initial.unreadable);
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(denied.requests.map(request => new URL(request.url).pathname)).toEqual([
+      '/odata/AssetsView/$count', '/odata/TicketsNotes/$count', '/odata/TicketsResponses/$count',
+    ]);
+  });
+
+  it('still rejects denied access to required customers', async () => {
+    const source = createFakeSource({ feeds: account(), scripted: [{ status: 403 }] });
+    await expect(puller(source.request).check(connection(), {}, context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+  });
+
+  it('counts exclusions without downloading excluded feeds or expanding rates', async () => {
+    const options = { excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'] };
+    const source = createFakeSource({ feeds: account() });
+    const client = puller(source.request);
+    const check = await client.check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'AssetsView')).toMatchObject({ excluded: true, selected: null, atSource: 1 });
+    source.requests.length = 0;
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(source.requests.map(request => request.url).join(' ')).not.toMatch(/AssetsView|ServiceItem|TicketsAttachments|TicketsNotes|TicketsResponses/);
+  });
+
+  it('refuses a connection that can read only optional feeds', async () => {
+    const { ServiceItems, TicketTimeEntriesView, TicketsAttachments } = account();
+    const source = puller(createFakeSource({ feeds: { ServiceItems, TicketTimeEntriesView, TicketsAttachments } }).request);
+    await expect(source.check(connection(), { since: null, excludeBoards: [] }, context()))
+      .rejects.toMatchObject({ code: 'source_unreachable' });
+  });
+
+  it('resumes a full core export without rereading tickets for comments or absent feeds', async () => {
+    const { ServiceItems, TicketTimeEntriesView, TicketsAttachments, ...feeds } = account();
+    const source = createFakeSource({ feeds });
+    const resumed = context();
+    resumed.checkpoints.load = async () => ({ completedFeeds: ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView'] });
+    const result = await puller(source.request).pull(connection(), { since: null, excludeBoards: [] }, new MemoryPullSink(), resumed);
+    expect(result.feeds.map(row => row.feed)).toEqual(['TicketsNotes', 'TicketsResponses', 'Users']);
+    expect(source.requests.some(request => request.url.includes('/TicketsView'))).toBe(false);
+  });
+
+  it('reports absent optional feeds and still copies the eight core feeds', async () => {
+    const { ServiceItems, TicketTimeEntriesView, TicketsAttachments, ...feeds } = account();
+    const source = puller(createFakeSource({ feeds }).request);
+    const options = { since: null, excludeBoards: [] };
+    const check = await source.check(connection(), options, context());
+    expect(check.unreadable).toEqual(['ServiceItems', 'ServiceItemRates', 'TicketTimeEntriesView', 'TicketsAttachments']);
+    const result = await source.pull(connection(), options, new MemoryPullSink(), context());
+    expect(result.feeds.map(row => row.feed).sort()).toEqual(Object.keys(feeds).sort());
+  });
+
   it('writes files the unmodified connector converts, with the expected row counts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pull-mspmanager-'));
     temporary.push(directory);
-    const source = createFakeSource({ feeds: account(), pageSize: 2 });
+    const feeds = account();
+    Object.assign(feeds.TicketsView[0], { AssetId: 'ast-1' });
+    Object.assign(feeds.TicketTimeEntriesView[0], { ServiceItemId: 'agreement' });
+    const source = createFakeSource({ feeds, pageSize: 2 });
     const result = await puller(source.request).pull(
       connection(), { since: null, excludeBoards: [] }, new DirectoryPullSink(directory), context(),
     );
 
     expect(result.feeds.map((feed) => feed.fileName).sort()).toEqual([
       'AssetsView.json', 'Contacts.json', 'Customers.json', 'Locations.json',
+      'ServiceItemRates.json', 'ServiceItems.json', 'TicketTimeEntriesView.json', 'TicketsAttachments.json',
       'TicketsNotes.json', 'TicketsResponses.json', 'TicketsView.json', 'Users.json',
     ]);
     // Every request was a GET and carried the credential as a header, not a query.
@@ -116,12 +194,51 @@ describe('MSP Manager puller', () => {
     expect(produced.rowCounts.assets).toBe(1);
     expect(produced.rowCounts.tickets).toBe(3);
     expect(produced.rowCounts.ticket_comments).toBe(4);
+    expect(produced.rowCounts).toMatchObject({ time_entries: 2, contracts: 1, catalog_prices: 1, exclusions: 2 });
+    const excludeRecordTypes = ['assets', 'contracts', 'attachments'];
+    const narrowed = await mspManagerODataConnector.produce({
+      inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
+    });
+    expect(narrowed.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject([
+      { severity: 'warning', params: { target: 'assets' } },
+      { severity: 'warning', params: { target: 'contracts' } },
+    ]);
+    expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
+    for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
+    expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);
+    expect(source.requests.some(req => req.url.includes('$expand=ServiceItemRates'))).toBe(true);
     const reader = new AmpSqliteReader(outputPath);
     try {
       expect(reader.rowCount('tickets')).toBe(3);
     } finally {
       reader.close();
     }
+  });
+
+  it('retains agreements when the server rejects rate expansion', async () => {
+    const source = createFakeSource({ feeds: account() });
+    const denied = createFakeSource({ feeds: {}, scripted: [{ status: 400 }] });
+    const client = puller(request => request.url.toString().includes('$expand=')
+      ? denied.request(request) : source.request(request));
+    const result = await client.pull(connection(), { since: null, excludeBoards: [] }, new MemoryPullSink(), context());
+    const names = result.feeds.map(row => row.feed);
+    expect(names).toContain('ServiceItems');
+    expect(names).not.toContain('ServiceItemRates');
+    expect(names).toContain('TicketTimeEntriesView');
+  });
+
+  it('includes continuation pages of expanded service rates', async () => {
+    const feeds = account();
+    const source = createFakeSource({ feeds: {
+      ...feeds,
+      ServiceItems: [{ ...feeds.ServiceItems[0], 'ServiceItemRates@odata.nextLink': 'moreRates' }],
+      moreRates: [{ ServiceItemRateId: 'second', RateName: 'Weekend', Rate: 30 }],
+    } });
+    const sink = new MemoryPullSink();
+    await puller(source.request).pull(connection(), { since: null, excludeBoards: [] }, sink, context());
+    expect(JSON.parse(sink.assemble('ServiceItemRates.json')).value).toEqual([
+      ...feeds.ServiceItems[0].ServiceItemRates, expect.objectContaining({ ServiceItemRateId: 'second' }),
+    ]);
   });
 
   it('keeps a since-filtered pull referentially closed', async () => {
@@ -143,8 +260,9 @@ describe('MSP Manager puller', () => {
     // not pulled.
     expect(byFeed.TicketsNotes).toBe(1);
     expect(byFeed.TicketsResponses).toBe(1);
+    expect(byFeed).toMatchObject({ TicketTimeEntriesView: 1, TicketsAttachments: 1, ServiceItems: 1, ServiceItemRates: 1 });
     const selected = new Set(['tkt-new', 'tkt-touched']);
-    for (const fileName of ['TicketsNotes.json', 'TicketsResponses.json']) {
+    for (const fileName of ['TicketsNotes.json', 'TicketsResponses.json', 'TicketTimeEntriesView.json', 'TicketsAttachments.json']) {
       const comments = sink.parts.filter((part) => part.fileName === fileName)
         .flatMap((part) => (JSON.parse(part.body) as { value: Array<{ TicketId: string }> }).value);
       expect(comments.every((comment) => selected.has(comment.TicketId))).toBe(true);
@@ -215,6 +333,8 @@ describe('MSP Manager puller', () => {
     const tickets = checked.feeds.find((feed) => feed.feed === 'TicketsView')!;
     expect(tickets.atSource).toBe(3);
     expect(tickets.selected).toBe(2);
+    expect(checked.feeds.find(feed => feed.feed === 'TicketTimeEntriesView')).toMatchObject({ atSource: 2, selected: null });
+    expect(checked.feeds.find(feed => feed.feed === 'ServiceItems')).toMatchObject({ atSource: 1, selected: 1 });
     // `$top=1` with `$count=true`: a count, not a page of data.
     expect(source.requests.every((request) => request.url.includes('$top=1'))).toBe(true);
   });

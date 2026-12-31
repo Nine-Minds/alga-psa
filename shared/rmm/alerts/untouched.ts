@@ -1,3 +1,4 @@
+import { mainStreamCommentSql } from '../../lib/commentAudience';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { TicketModel } from '../../models/ticketModel';
@@ -34,6 +35,7 @@ export async function isTicketUntouched(
 
   const humanComment = await db.table('comments')
     .where({ ticket_id: ticketId })
+    .whereRaw('?', [mainStreamCommentSql(trx, 'comments')])
     .andWhere((qb) => qb.where('is_system_generated', false).orWhereNull('is_system_generated'))
     .first('comment_id');
   if (humanComment) return false;

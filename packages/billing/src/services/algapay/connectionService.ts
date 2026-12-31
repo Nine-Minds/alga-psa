@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   AlgaPayAuthError,
   AlgaPayConfigurationError,
@@ -572,8 +572,15 @@ export class AlgaPayConnectionService {
         });
       }
       // A failure here rolls the insert back, so a failed start never leaves a duplicate row.
+      const verifier = this.deps.config.environment === 'sandbox' ? randomBytes(32).toString('base64url') : undefined;
       const approval = await this.beginFlow(tx, tenant, row, () =>
-        this.client().createConnection({ installation_reference: installationRef, tenant_reference: tenantRef }),
+        this.client().createConnection({
+          installation_reference: installationRef,
+          tenant_reference: tenantRef,
+          ...(verifier ? { exchange_challenge: createHash('sha256').update(verifier).digest('hex') } : {}),
+        }),
+        undefined,
+        verifier,
       );
       const updated = await tx.findById(tenant, row.connection_id);
       return { row: updated ?? row, approval };
@@ -608,9 +615,14 @@ export class AlgaPayConnectionService {
     row: AlgapayConnectionRow,
     call: () => Promise<{ poll_handle: string; approval_url: string; expires_at: string }>,
     extraCapabilities?: Partial<AlgapayConnectionStateJson>,
+    verifier?: string,
   ): Promise<AlgaPayApproval> {
     const response = await call();
-    await this.deps.secrets.set(tenant, algaPayPollHandleSecretName(row.connection_id), response.poll_handle);
+    await this.deps.secrets.set(
+      tenant,
+      algaPayPollHandleSecretName(row.connection_id),
+      verifier ? JSON.stringify({ handle: response.poll_handle, verifier }) : response.poll_handle,
+    );
     await tx.update(tenant, row.connection_id, {
       capabilities: {
         ...(row.capabilities ?? {}),
@@ -624,19 +636,36 @@ export class AlgaPayConnectionService {
   // ── Poll / exchange ──────────────────────────────────────────────────────
 
   /**
-   * Polls the outbound exchange once. Pending leaves the row untouched. Approval is exchanged exactly
-   * once: the poll handle is the only gate, and it is removed as soon as the exchange is applied.
+   * Pending leaves the row untouched. A bound first exchange can retrieve the committed credentials
+   * again before local application finishes. Recovery and transfer keep their existing exchange behavior.
    * Also completes authorized transfer exchanges (rotating writer_generation while keeping mapping
    * status = 'transferring' until `reconcileTransfer` succeeds).
    */
   async poll(tenant: string, connectionId?: string): Promise<AlgaPayConnectionView> {
-    return this.deps.store.transaction(tenant, async (tx) => {
+    let clearBoundHandle: (() => Promise<void>) | undefined;
+    const view = await this.deps.store.transaction(tenant, async (tx) => {
       const row = await this.load(tx, tenant, connectionId);
       const handleName = algaPayPollHandleSecretName(row.connection_id);
-      const handle = await this.deps.secrets.get(tenant, handleName);
-      if (!handle) return toConnectionView(row);
+      const saved = await this.deps.secrets.get(tenant, handleName);
+      if (!saved) return toConnectionView(row);
+      // Recovery, transfer and flows created before challenge support store just the handle.
+      const { handle, verifier } = saved.startsWith('{')
+        ? JSON.parse(saved) as { handle: string; verifier: string }
+        : { handle: saved, verifier: undefined };
 
       const caps = row.capabilities ?? {};
+      const deferBoundHandleCleanup = () => {
+        clearBoundHandle = () => this.deps.store.transaction(tenant, async () => {
+          // A newer approval may have replaced this secret after the exchange transaction committed.
+          if (await this.deps.secrets.get(tenant, handleName) === saved) {
+            await this.deps.secrets.delete(tenant, handleName);
+          }
+        });
+      };
+      if (verifier && caps.flow?.state === 'none') {
+        deferBoundHandleCleanup();
+        return toConnectionView(row);
+      }
       const flowExpiry = caps.flow?.expires_at;
       if (flowExpiry && new Date(flowExpiry).getTime() <= this.clock().getTime()) {
         return this.endFlow(tx, tenant, row, 'expired');
@@ -646,7 +675,10 @@ export class AlgaPayConnectionService {
 
       let result;
       try {
-        result = await this.client().exchangeConnection({ poll_handle: handle });
+        result = await this.client().exchangeConnection({
+          poll_handle: handle,
+          ...(verifier ? { exchange_verifier: verifier } : {}),
+        });
       } catch (error) {
         if (error instanceof AlgaPayCursorExpiredError) return this.endFlow(tx, tenant, row, 'expired');
         if (error instanceof AlgaPayConflictError) {
@@ -666,8 +698,11 @@ export class AlgaPayConnectionService {
               return toConnectionView(updated);
             }
             const updated = await this.applyRemoteState(tx, tenant, row);
+            const completed = await tx.update(tenant, updated.connection_id, {
+              capabilities: { ...updated.capabilities, flow: { state: 'none', expires_at: null } },
+            });
             await this.deps.secrets.delete(tenant, handleName);
-            return toConnectionView(updated);
+            return toConnectionView(completed);
           }
         }
         throw error;
@@ -695,6 +730,10 @@ export class AlgaPayConnectionService {
       }
 
       this.assertIdentity(row, result.connection);
+      if ((caps.remote_connection_id && caps.remote_connection_id !== result.connection.connection_id) ||
+        (caps.merchant && caps.merchant.merchant_id !== result.connection.merchant.merchant_id)) {
+        throw new AlgaPayConnectionError('identity_mismatch', 'AlgaPay approval returned a different connection or merchant.');
+      }
       await this.deps.secrets.set(
         tenant,
         algaPayCredentialsSecretName(row.connection_id),
@@ -704,13 +743,17 @@ export class AlgaPayConnectionService {
       patch.capabilities = { ...patch.capabilities, flow: { state: 'none', expires_at: null }, writer_fenced: null };
       const updated = await tx.update(tenant, row.connection_id, patch);
       await this.syncMappingAfterExchange(tx, tenant, updated, result.connection, { keepTransferring: false });
-      await this.deps.secrets.delete(tenant, handleName);
+      // Retain the bound retry through database commit so a rolled-back mapping can be reapplied.
+      if (verifier) deferBoundHandleCleanup();
+      else await this.deps.secrets.delete(tenant, handleName);
       if (updated.status === 'disconnected') {
         await tx.updateMappingsByConnection(tenant, updated.connection_id, { status: 'retired', is_default: false });
         await this.cleanupAfterRemoteDisconnect(tenant, updated);
       }
       return toConnectionView(updated);
     });
+    await clearBoundHandle?.();
+    return view;
   }
 
   private async applyTransferExchangeState(

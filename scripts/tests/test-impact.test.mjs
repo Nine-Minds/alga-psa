@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { predict, readBaseline } from '../test-impact.mjs';
+import { buildImportGraph } from '../lib/impact-graph.mjs';
 import { evaluate, nextState, observe } from '../lib/impact-evidence.mjs';
 
 function fixture(t) {
@@ -62,6 +63,27 @@ test('imports resolve aliases, JS suffixes, cycles and dynamic imports, while pr
     const full = await predict({ ...inputs, changed: files });
     assert.deepEqual(full.plans.combined, [...inputs.tests].sort());
   }
+});
+
+test('module-relative URLs reach indirect consumers without treating comments or remote URLs as files', t => {
+  const { root, tests, write, commit } = fixture(t);
+  const [, , worker, remote, comment] = tests;
+  write('jobs/worker task.ts', "import '../server/src/amount'");
+  write(worker, [
+    "import { fileURLToPath } from 'node:url';",
+    "const source = new URL('../jobs/worker%20task.ts', import.meta.url);",
+    'const location = fileURLToPath(source);',
+    'await import(location);',
+  ].join('\n'));
+  write(remote, "const source = new URL('../jobs/worker%20task.ts', 'https://example.org/');");
+  write(comment, "// new URL('../jobs/worker%20task.ts', import.meta.url)");
+  commit();
+  const graph = buildImportGraph(root, tests);
+  const direct = graph(['jobs/worker task.ts']);
+  assert.equal(direct.get(worker), 1);
+  assert.equal(direct.get(remote), undefined);
+  assert.equal(direct.get(comment), undefined);
+  assert.equal(graph(['server/src/amount.ts']).get(worker), 2);
 });
 
 test('baseline must predate the candidate and be on the base history', t => {

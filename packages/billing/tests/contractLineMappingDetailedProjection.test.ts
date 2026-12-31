@@ -23,6 +23,14 @@ class FakeQuery {
     return this;
   }
 
+  whereNotNull() {
+    return this;
+  }
+
+  whereIn() {
+    return this;
+  }
+
   leftJoin() {
     return this;
   }

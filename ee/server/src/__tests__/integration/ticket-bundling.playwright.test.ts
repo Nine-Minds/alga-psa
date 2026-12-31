@@ -308,7 +308,7 @@ test('Ticket bundling: list toggle, bundling, grouping, and child banners', asyn
     ).toBeVisible({ timeout: 10_000 });
 
     // Search by child number returns the master in bundled view.
-    await page.locator('[data-automation-id="ticketing-dashboard-search-tickets-input"]').fill(childNumber);
+    await page.locator('[data-automation-id="ticketing-dashboard-search"]').fill(childNumber);
     await waitForTicketsTableIdle(page);
     await expect(page.getByText(masterNumber)).toBeVisible({ timeout: 10_000 });
 
@@ -318,7 +318,7 @@ test('Ticket bundling: list toggle, bundling, grouping, and child banners', asyn
     await waitForTicketsTableIdle(page);
     await page.waitForLoadState('networkidle', { timeout: 30_000 }); // settle client-side effects
     await waitForUIState(page);
-    await page.locator('[data-automation-id="ticketing-dashboard-search-tickets-input"]').fill('');
+    await page.locator('[data-automation-id="ticketing-dashboard-search"]').fill('');
     await waitForTicketsTableIdle(page);
     await expect(page.getByText(masterNumber)).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(childNumber)).toBeVisible({ timeout: 10_000 });

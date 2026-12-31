@@ -102,7 +102,8 @@ async function connectMerchant(
     ? await s.service.connectAdditionalMerchant(tenant)
     : await s.service.start(tenant);
   const connId = started.view.connectionId;
-  const handle = (await s.secrets.secrets.get(tenant, algaPayPollHandleSecretName(connId)))!;
+  const saved = (await s.secrets.secrets.get(tenant, algaPayPollHandleSecretName(connId)))!;
+  const handle = saved.startsWith('{') ? (JSON.parse(saved) as { handle: string }).handle : saved;
   await control('algapay/actions/approve-onboarding', {
     pollHandle: handle,
     ...(options.merchant ? { merchant: options.merchant } : {}),

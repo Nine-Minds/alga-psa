@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
+import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { AtSign } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition, IMarketingChannel } from '@alga-psa/types';
@@ -38,6 +40,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
     {
       title: t('marketing.channels.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: IMarketingChannel) => (
         <div className="flex items-center gap-2">
           <span className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
@@ -47,15 +50,19 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
         </div>
       ),
     },
-    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform' },
+    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform', kind: 'text', keep: 1 },
     {
       title: t('marketing.channels.columns.handle', 'Handle / URL'),
       dataIndex: 'handle_or_url',
+      kind: 'text',
+      keep: 2,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('marketing.channels.columns.active', 'Active'),
       dataIndex: 'is_active',
+      kind: 'selection',
+      keep: 3,
       sortable: false,
       render: (value: boolean, record: IMarketingChannel) => (
         <Checkbox
@@ -70,6 +77,8 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
     {
       title: t('marketing.channels.columns.actions', 'Actions'),
       dataIndex: 'channel_id',
+      kind: 'actions',
+      keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingChannel) => (
         <Button
@@ -89,23 +98,21 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
   ];
 
   return (
-    <div className="p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
-          {t('marketing.channels.title', 'Channels')}
-        </h1>
-        <Button
-          id="marketing-channels-new"
-          type="button"
-          size="sm"
-          onClick={() => {
-            setDialogFor(null);
-            setDialogOpen(true);
-          }}
-        >
-          {t('marketing.channels.new', 'New channel')}
-        </Button>
-      </div>
+    <ListPage>
+      <ListPageHeading
+        title={t('marketing.channels.title', 'Channels')}
+        actions={
+          <CreateButton
+            id="marketing-channels-new"
+            type="button"
+            onClick={() => {
+              setDialogFor(null);
+              setDialogOpen(true);
+            }}
+            label={t('marketing.channels.new', 'New channel')}
+          />
+        }
+      />
 
       {items.length === 0 ? (
         <EmptyState
@@ -116,7 +123,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
             'Channels are the places you publish — a LinkedIn profile, a YouTube channel, a blog.'
           )}
           action={
-            <Button
+            <CreateButton
               id="marketing-channels-empty-new"
               type="button"
               size="sm"
@@ -124,9 +131,8 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
                 setDialogFor(null);
                 setDialogOpen(true);
               }}
-            >
-              {t('marketing.channels.new', 'New channel')}
-            </Button>
+              label={t('marketing.channels.new', 'New channel')}
+            />
           }
         />
       ) : (
@@ -139,6 +145,6 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
         onClose={() => setDialogOpen(false)}
         onCompleted={() => router.refresh()}
       />
-    </div>
+    </ListPage>
   );
 }
