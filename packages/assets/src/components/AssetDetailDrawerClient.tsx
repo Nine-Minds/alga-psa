@@ -721,7 +721,7 @@ function InfoGrid({
                 return (
                   <span key={`${source.namespace}:${source.source_id}`} className="inline-flex items-baseline gap-1.5">
                     {systemLabel ? <span>{systemLabel}</span> : null}
-                    <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
+                    <span className="font-identifier text-xs text-[rgb(var(--color-text-500))]">{source.source_id}</span>
                   </span>
                 );
               })}

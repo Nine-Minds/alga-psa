@@ -10,6 +10,7 @@ import { TaskForm } from './TaskForm';
 import { TaskHistory } from './TaskHistory';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 // Simple Spinner component
 function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
@@ -329,22 +330,18 @@ export function TaskDetailsComponent({
             {task.contextData && Object.keys(task.contextData).length > 0 && (
               <div className="mt-block">
                 <h3 className="text-lg font-medium mb-head">{t('taskDetails.contextData', { defaultValue: 'Context data' })}</h3>
-                <div className="bg-gray-50 p-tile rounded-md">
-                  <pre className="text-sm whitespace-pre-wrap">
-                    {JSON.stringify(task.contextData, null, 2)}
-                  </pre>
-                </div>
+                <CodeBlock className="text-sm">
+                  {JSON.stringify(task.contextData, null, 2)}
+                </CodeBlock>
               </div>
             )}
             
             {task.responseData && Object.keys(task.responseData).length > 0 && (
               <div className="mt-block">
                 <h3 className="text-lg font-medium mb-head">{t('taskDetails.responseData', { defaultValue: 'Response data' })}</h3>
-                <div className="bg-gray-50 p-tile rounded-md">
-                  <pre className="text-sm whitespace-pre-wrap">
-                    {JSON.stringify(task.responseData, null, 2)}
-                  </pre>
-                </div>
+                <CodeBlock className="text-sm">
+                  {JSON.stringify(task.responseData, null, 2)}
+                </CodeBlock>
               </div>
             )}
           </TabsContent>

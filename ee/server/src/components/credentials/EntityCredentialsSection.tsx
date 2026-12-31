@@ -46,6 +46,7 @@ import {
   BentoTileEmptyAction,
   TileSkeleton,
 } from '@alga-psa/ui/components/bento';
+import { Code } from '@alga-psa/ui/components/Code';
 import { Copy, ExternalLink, Eye, EyeOff, KeyRound, Lock, Plus } from 'lucide-react';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { useTier } from 'server/src/context/TierContext';
@@ -164,12 +165,12 @@ function CredentialTileRow({
       {revealed && (revealed.password !== '' || revealed.otpCode) && (
         <div className="mt-fact flex flex-wrap items-center gap-toolbar">
           {revealed.password !== '' && (
-            <code
+            <Code boxed
               id={`${rowId}-value`}
-              className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 font-mono text-xs text-[rgb(var(--color-text-900))] break-all"
+              className="text-xs break-all"
             >
               {revealed.password}
-            </code>
+            </Code>
           )}
           {revealed.otpCode && (
             <TotpCountdown

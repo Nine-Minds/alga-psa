@@ -216,7 +216,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           htmlFor="action1-client-id"
           help={settings?.hasClientId ? t('integrations.rmm.action1.keepClientId', { defaultValue: 'A client ID is saved. Leave blank to keep it.' }) : undefined}
         >
-          <Input id="action1-client-id" autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-mono"
+          <Input id="action1-client-id" autoComplete="off" autoCapitalize="none" spellCheck={false} className="font-identifier"
             value={clientIdValue} onChange={event => setClientIdValue(event.target.value)} disabled={busy || !settings} />
         </SettingsField>
         <SettingsField
@@ -226,7 +226,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
         >
           <div className="flex items-center gap-2">
             <Input id="action1-client-secret" type={showSecret ? 'text' : 'password'} autoComplete="off" autoCapitalize="none" spellCheck={false}
-              value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-mono" />
+              value={clientSecret} onChange={event => setClientSecret(event.target.value)} disabled={busy || !settings} className="font-code" />
             <Button id="action1-toggle-secret-visibility" type="button" variant="outline" className="shrink-0"
               aria-label={showSecret ? t('integrations.rmm.action1.hideSecret', { defaultValue: 'Hide client secret' }) : t('integrations.rmm.action1.showSecret', { defaultValue: 'Show client secret' })}
               aria-controls="action1-client-secret" disabled={busy || !settings} onClick={() => setShowSecret(visible => !visible)}>

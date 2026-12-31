@@ -205,7 +205,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
             <ul className="list-disc pl-5">
               {issues.map((issue, index) => (
                 <li key={`${issue.path ?? ''}-${index}`}>
-                  <span className="font-mono text-xs">
+                  <span className={`text-xs ${issue.path ? 'font-code' : ''}`}>
                     {issue.path || t('designer.launchSkips.drawer.issueRoot', { defaultValue: '(payload)' })}
                   </span>
                   {': '}

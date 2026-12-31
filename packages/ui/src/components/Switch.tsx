@@ -6,6 +6,7 @@ import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent'
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
 import { useFormFieldControl } from './FormFieldContext';
+import { cn } from '../lib/utils';
 
 interface SwitchProps extends Omit<React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>, 'id'> {
   /** Label text */
@@ -90,7 +91,11 @@ function Switch({
   return (
     <div className="flex items-center gap-2">
       <SwitchPrimitives.Root
-        className={`switch-root ${className}`}
+        className={cn(
+          // High contrast already uses a box shadow to draw the track.
+          'switch-root focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500',
+          className
+        )}
         style={sizeRoot}
         checked={checked}
         disabled={disabled}

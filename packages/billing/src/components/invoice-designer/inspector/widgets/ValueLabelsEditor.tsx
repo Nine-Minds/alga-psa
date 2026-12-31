@@ -113,7 +113,7 @@ export const ValueLabelsEditor: React.FC<Props> = ({ domId, valueLabels, suggest
                 placeholder={t('invoiceDesigner.tableEditor.columns.valueLabelKeyPlaceholder', { defaultValue: 'true' })}
                 onChange={(event) => patchRow(row.rowId, { key: event.target.value }, false)}
                 onBlur={() => commit(rows, true)}
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               <span aria-hidden className="text-[rgb(var(--color-text-400))]">→</span>
               <Input

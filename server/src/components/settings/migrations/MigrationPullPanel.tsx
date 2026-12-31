@@ -500,7 +500,7 @@ const SourceFiles = ({ details }: { details: MigrationJobDetails }): React.JSX.E
         <ul className="space-y-line text-sm">
           {files.map((file) => (
             <li key={file.fileId} className="flex items-center justify-between gap-toolbar">
-              <span className="truncate font-mono text-xs">{file.name}</span>
+              <span className="truncate font-identifier text-xs">{file.name}</span>
               <span className="flex shrink-0 items-center gap-toolbar">
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {t('importExport.migration.pull.files.size', {
