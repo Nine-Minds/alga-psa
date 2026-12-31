@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -52,7 +53,8 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   // Stable singleton: the component keys a useEffect on `t`; a fresh function
   // per hook call re-fires the effect every render (async re-render loop).
-  const t = (key: string, options?: Record<string, unknown>) => {
+  const t = (key: string, options?: string | Record<string, unknown>) => {
+    if (typeof options === 'string') return options;
     const text = typeof options?.defaultValue === 'string' ? options.defaultValue : key;
     return text.replace(/{{\s*([^{}\s]+)\s*}}/g, (_match, name: string) =>
       String(options?.[name] ?? '')
@@ -67,7 +69,7 @@ vi.mock('@alga-psa/ui/ui-reflection/useRegisterUIComponent', () => ({
 }));
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
-  withDataAutomationId: () => ({}),
+  withDataAutomationId: ({ id }: { id: string }) => ({ id }),
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -87,24 +89,29 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
-  default: ({ label, options = [], value, onValueChange, placeholder, disabled }: any) => (
-    <label>
-      <span>{label}</span>
-      <select
-        aria-label={label}
-        value={value ?? ''}
-        onChange={(event) => onValueChange(event.target.value)}
-        disabled={disabled}
-      >
-        <option value="">{placeholder ?? 'Select option'}</option>
-        {options.map((option: any) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  ),
+  default: function MockSelect({ id, label, options = [], value, onValueChange, placeholder, disabled }: any) {
+    const field = useFormFieldControl(id);
+    return (
+      <label>
+        <span>{label}</span>
+        <select
+          id={id}
+          {...field.aria}
+          aria-label={label}
+          value={value ?? ''}
+          onChange={(event) => onValueChange(event.target.value)}
+          disabled={disabled}
+        >
+          <option value="">{placeholder ?? 'Select option'}</option>
+          {options.map((option: any) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  },
 }));
 
 vi.mock('@alga-psa/ui/components/Input', () => ({
@@ -221,7 +228,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     expect(screen.queryByRole('option', { name: 'In Progress' })).toBeNull();
 
     await user.selectOptions(prioritySelect, 'priority-1');
-    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith({
       title: 'Issue with Router',
@@ -261,7 +268,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
 
     await user.selectOptions(contactSelect, 'contact-2');
     await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
-    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(
       expect.objectContaining({ contact_name_id: 'contact-2' })
@@ -284,7 +291,7 @@ describe('CreateTicketFromAssetButton board-scoped statuses', () => {
     await waitFor(() => expect((contactSelect as HTMLSelectElement).value).toBe('contact-9'));
 
     await user.selectOptions(await screen.findByLabelText('Priority'), 'priority-1');
-    await user.click(screen.getByRole('button', { name: 'Create ticket' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(mockCreateTicketFromAsset).toHaveBeenCalledWith(
       expect.objectContaining({ contact_name_id: 'contact-9' })

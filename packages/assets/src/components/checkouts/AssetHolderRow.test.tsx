@@ -756,7 +756,10 @@ describe('AssetHolderRow acceptance actions (S31 / F035)', () => {
     fireEvent.click(document.getElementById('asset-holder-acceptance-mark-button')!);
 
     const submit = document.getElementById('asset-mark-accepted-dialog-submit') as HTMLButtonElement;
-    expect(submit.disabled).toBe(true);
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(screen.getByText('common:form.missing.enterReason')).toBeInTheDocument();
+    expect(mockMarkAccepted).not.toHaveBeenCalled();
     expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).toContain('Jane Doe');
     expect(document.getElementById('asset-mark-accepted-dialog-description')?.textContent).not.toContain(HOLDER_UUID);
 

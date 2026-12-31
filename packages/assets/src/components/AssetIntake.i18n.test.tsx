@@ -31,9 +31,6 @@ vi.mock('../actions/assetNumberingActions', () => ({
   canManageAssetNumbering: vi.fn(async () => true),
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant, ...props }: any) => <button {...props}>{children}</button> }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: ({ label, id, ...props }: any) => <><label htmlFor={id}>{label}</label><input id={id} {...props} /></> }));
-vi.mock('@alga-psa/ui/components/Label', () => ({ Label: (props: any) => <label {...props} /> }));
-vi.mock('@alga-psa/ui/components/Alert', () => ({ Alert: ({ children }: any) => <div role="alert">{children}</div>, AlertDescription: ({ children }: any) => <>{children}</> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, title, children, footer }: any) => isOpen ? <div role="dialog" aria-label={title}>{children}{footer}</div> : null,
   DialogContent: ({ children }: any) => <>{children}</>,
@@ -44,7 +41,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ data, columns }: any) => <table><tbody>{data.map((row: any, index: number) => <tr key={index}>{columns.map((column: any, c: number) =>
     <td key={c}>{column.render ? column.render(row[column.dataIndex], row, index) : row[column.dataIndex]}</td>)}</tr>)}</tbody></table>,
 }));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onSelect }: any) => <button onClick={() => onSelect('c1')}>Acme</button> }));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ onSelect }: any) => <button type="button" onClick={() => onSelect('c1')}>Acme</button> }));
 vi.mock('@alga-psa/ui/components/labels/LabelPrintDialog', () => ({ LabelPrintDialog: ({ isOpen, ids }: any) => isOpen ? <output data-testid="print-asset">{ids.join(',')}</output> : null }));
 
 /** The asset list owns the button that opens the intake dialog. */
@@ -141,7 +138,7 @@ describe('asset intake with shipped translations', () => {
     fireEvent.click(screen.getByRole('button', { name: t('assets.numbering.addPrefix') }));
     expect(screen.getByRole('dialog', { name: t('assets.numbering.addPrefixTitle') })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Acme' }));
-    fireEvent.change(screen.getByLabelText(t('assets.numbering.columns.prefix')), { target: { value: 'AC' } });
+    fireEvent.change(screen.getByRole('textbox', { name: t('assets.numbering.columns.prefix') }), { target: { value: 'AC' } });
     fireEvent.click(screen.getByRole('button', { name: i18n.t('actions.save', { ns: 'common' }) }));
     await waitFor(() => expect(h.toast).toHaveBeenCalledWith(t('assets.numbering.prefixSaved')));
     expect(h.save).toHaveBeenCalledWith('c1', 'AC');
