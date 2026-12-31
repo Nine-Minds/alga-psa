@@ -3828,6 +3828,9 @@
     "messages": {
       "unknownAuthor": "Usuário desconhecido",
       "reply": "Responder",
+      "replyingTo": "Respondendo a {{name}}",
+      "replyParentUnavailable": "Respondendo a uma mensagem que não está mais disponível.",
+      "replyAttachmentOnly": "Anexo",
       "edit": "Editar",
       "delete": "Excluir",
       "editFailed": "Não foi possível salvar a alteração. Se você mencionou alguém, verifique se essa pessoa pode ler esta conversa.",

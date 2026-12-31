@@ -3854,6 +3854,9 @@
     "messages": {
       "unknownAuthor": "Nieznany użytkownik",
       "reply": "Odpowiedz",
+      "replyingTo": "Odpowiedź do: {{name}}",
+      "replyParentUnavailable": "Odpowiedź na wiadomość, która nie jest już dostępna.",
+      "replyAttachmentOnly": "Załącznik",
       "edit": "Edytuj",
       "delete": "Usuń",
       "editFailed": "Nie udało się zapisać zmiany. Jeśli wspomniano kogoś, sprawdź, czy ta osoba może czytać tę rozmowę.",

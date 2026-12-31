@@ -10,7 +10,12 @@ import uiListFilter from "./ui-list-filter.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
+import uiRecordSpacing from "./ui-record-spacing.js";
 import uiSettingsGroup from "./ui-settings-group.js";
+import uiSettingsSpacing from "./ui-settings-spacing.js";
+import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
+import uiTableColumnKind from "./ui-table-column-kind.js";
+import uiTableColumnPercent from "./ui-table-column-percent.js";
 import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
 export default {
@@ -27,7 +32,12 @@ export default {
     "ui-page-heading": uiPageHeading,
     "ui-raw-button": uiRawButton,
     "ui-raw-number-field": uiRawNumberField,
+    "ui-record-spacing": uiRecordSpacing,
     "ui-settings-group": uiSettingsGroup,
+    "ui-settings-spacing": uiSettingsSpacing,
+    "ui-table-column-fixed-width": uiTableColumnFixedWidth,
+    "ui-table-column-kind": uiTableColumnKind,
+    "ui-table-column-percent": uiTableColumnPercent,
     "ui-view-switcher-class": uiViewSwitcherClass,
   },
 };

@@ -12,7 +12,12 @@ import uiListFilter from './ui-list-filter.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiRawButton from './ui-raw-button.js';
 import uiRawNumberField from './ui-raw-number-field.js';
+import uiRecordSpacing from './ui-record-spacing.js';
 import uiSettingsGroup from './ui-settings-group.js';
+import uiSettingsSpacing from './ui-settings-spacing.js';
+import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
+import uiTableColumnKind from './ui-table-column-kind.js';
+import uiTableColumnPercent from './ui-table-column-percent.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
 RuleTester.describe = describe;
@@ -35,9 +40,12 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
+  { name: 'ui-record-spacing', rule: uiRecordSpacing, fixture: 'record-spacing', count: 6, occurrence: '<BentoBoard className="p-6" />' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
   { name: 'ui-settings-group by SettingsSection', rule: uiSettingsGroup, fixture: 'uses-settings-section', count: 3, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
+  { name: 'ui-settings-spacing', rule: uiSettingsSpacing, fixture: 'settings-spacing', count: 7, occurrence: '<SettingsSection><p className="mt-1" /></SettingsSection>' },
+  { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
@@ -103,6 +111,20 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
   ],
 });
 
+for (const [name, rule, lines] of [
+  ['ui-table-column-kind', uiTableColumnKind, [4, 13, 14]],
+  ['ui-table-column-percent', uiTableColumnPercent, [5, 6, 7, 8, 14]],
+]) {
+  ruleTester.run(`${name} has no baseline`, rule, {
+    valid: [{ name: 'declared kinds and look-alikes', ...fixtureCase('clean') }],
+    invalid: [{
+      name: 'reports every occurrence',
+      ...fixtureCase('table-column'),
+      errors: lines.map((line) => ({ messageId: 'found', line })),
+    }],
+  });
+}
+
 ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
   valid: [
     {
@@ -112,6 +134,35 @@ ruleTester.run('ui-list-spacing outside list pages', uiListSpacing, {
       options,
     },
   ],
+  invalid: [],
+});
+
+ruleTester.run('ui-record-spacing scope', uiRecordSpacing, {
+  valid: [
+    { name: 'a page without the pieces of a record page', code: 'const card = <div className="p-6 gap-4"><BentoTile id="a" /></div>;', options },
+    ...['Dialog', 'DialogContent', 'Drawer', 'Alert'].map((name) => ({
+      name: `inside <${name}> on a record page`,
+      code: `const a = <RecordPage><${name} className="p-6"><p className="mt-1" /></${name}></RecordPage>;`,
+      options,
+    })),
+  ],
+  invalid: ['RecordPage', 'RecordHeading', 'BentoBoard'].map((name) => ({
+    name: `a page that renders <${name}>`,
+    code: `const a = <div className="p-6"><${name} /></div>;`,
+    options,
+    errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
+  })),
+});
+
+ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {
+  valid: [
+    ['outside a group', '<div className="p-6"><SettingsSections className="gap-4" /></div>'],
+    ...['Dialog', 'DialogContent', 'Drawer', 'Alert'].map((name) => [
+      `inside <${name}> in a group`,
+      `<SettingsSection><${name} className="p-6"><p className="mt-1" /></${name}></SettingsSection>`,
+    ]),
+    ['named steps and zero in a group', '<SettingsSection><p className="mt-help space-y-field m-0 pt-[0px]" /></SettingsSection>'],
+  ].map(([name, jsx]) => ({ name, code: `const a = ${jsx};`, options })),
   invalid: [],
 });
 
@@ -192,5 +243,8 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {
+    assert.equal(link(rule), 'design_guidelines.md#tables-column-widths');
+  }
   assert.equal(link(uiViewSwitcherClass), 'design_guidelines.md#view-switcher');
 });

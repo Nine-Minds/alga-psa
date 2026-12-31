@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -157,7 +157,7 @@ export function EmailSenderAddressesCard({
       description={t('email.senderIdentities.addresses.description', 'Create named addresses to use across your outbound email.')}
     >
       {senders.length > 0 && <div className="divide-y divide-border rounded-md border border-border">
-        {senders.map((sender) => <div key={sender.sender_id} className="flex flex-wrap items-center justify-between gap-toolbar p-3">
+        {senders.map((sender) => <div key={sender.sender_id} className="flex flex-wrap items-center justify-between gap-toolbar p-tile">
           <div className="min-w-0 flex-1">
             {editingSenderId === sender.sender_id ? <div className="grid grid-cols-1 gap-toolbar md:grid-cols-2">
               <Input aria-label={t('email.senderIdentities.fields.address', 'Email address')} value={editAddress} onChange={event => setEditAddress(event.target.value)} />
@@ -268,11 +268,11 @@ function RouteRow({ id, title, routeType, routeKey, route, value, options, sende
   const [confirmUnverifiedSmtpSender, setConfirmUnverifiedSmtpSender] = useState(false);
   useEffect(() => { setSenderId(value); setDisplayName(route?.display_name ?? ''); }, [value, route?.display_name]);
   const label = title;
-  return <div className="grid grid-cols-1 gap-toolbar p-3 @[640px]:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(10rem,1fr)_auto] @[640px]:items-end">
-    <div className="text-sm font-medium @[640px]:pb-2">{label}</div>
-    <div className="space-y-1"><Label htmlFor={`${id}-sender`}>{t('email.senderIdentities.routing.sender', 'Sender')}</Label><CustomSelect id={`${id}-sender`} value={senderId} onValueChange={setSenderId} options={options} /></div>
-    <div className="space-y-1"><Label htmlFor={`${id}-display-name`}>{t('email.senderIdentities.routing.displayName', 'Display name')}</Label><Input id={`${id}-display-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></div>
-    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-2 text-xs text-muted-foreground @[640px]:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
+  return <div className="grid grid-cols-1 gap-toolbar p-tile @[640px]:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_minmax(10rem,1fr)_auto] @[640px]:items-end">
+    <div className="text-sm font-medium @[640px]:flex @[640px]:min-h-control @[640px]:items-center">{label}</div>
+    <SettingsField label={t('email.senderIdentities.routing.sender', 'Sender')} htmlFor={`${id}-sender`}><CustomSelect id={`${id}-sender`} value={senderId} onValueChange={setSenderId} options={options} /></SettingsField>
+    <SettingsField label={t('email.senderIdentities.routing.displayName', 'Display name')} htmlFor={`${id}-display-name`}><Input id={`${id}-display-name`} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></SettingsField>
+    {transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && <label className="flex gap-toolbar text-xs text-muted-foreground @[640px]:col-span-3"><input type="checkbox" checked={confirmUnverifiedSmtpSender} onChange={event => setConfirmUnverifiedSmtpSender(event.target.checked)} />{t('email.senderIdentities.routing.confirmSmtp', 'I confirm the SMTP relay accepts this sender address.')}</label>}
     <Button id={`${id}-save`} variant="outline" disabled={busy || (transport === 'smtp' && senderId !== '__default__' && senders.find(sender => sender.sender_id === senderId)?.verification_status !== 'verified' && !confirmUnverifiedSmtpSender)} onClick={() => onSave(senderId, displayName, confirmUnverifiedSmtpSender)}>{t('common:actions.save', 'Save')}</Button>
     {routeKey === 'ticket' && <p className="text-xs text-muted-foreground @[640px]:col-span-4">{t('email.senderIdentities.routing.inboundReplyWarning', 'Inbound replies still go to the configured inbound mailbox; changing this From address does not change reply routing.')}</p>}
   </div>;

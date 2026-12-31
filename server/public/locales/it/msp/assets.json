@@ -498,7 +498,6 @@
     "assetTag": "Tag asset: {{tag}}",
     "actions": {
       "createTicket": "Aggiungi ticket",
-      "menu": "Azioni",
       "refreshing": "Aggiornamento in corso...",
       "refreshData": "Aggiorna dati",
       "rebootDevice": "Riavvia il dispositivo",

@@ -517,6 +517,7 @@ export function PurchaseOrdersManager({
     {
       title: t('purchaseOrders.columns.vendor', 'Vendor'),
       dataIndex: 'vendor_id',
+      kind: 'text',
       keep: 1,
       // Server-joined name first; the client-side vendors lookup is only a fallback
       // (it loads async, which used to flash raw UUIDs).
@@ -571,6 +572,7 @@ export function PurchaseOrdersManager({
       // instead of painting all three on every row and greying the inapplicable ones.
       title: t('common.actions', 'Actions'),
       dataIndex: 'po_id',
+      kind: 'actions',
       keep: 'always',
       minWidth: '380px',
       render: (_: any, rec: IPurchaseOrder) => {

@@ -17,6 +17,7 @@ import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import {
   SettingsField,
+  SettingsList,
   SettingsRow,
   SettingsSection,
   SettingsSections,
@@ -145,7 +146,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
   const columns: ColumnDefinition<Mapping>[] = [
     {
       title: t('integrations.rmm.action1.organizationColumn', { defaultValue: 'Action1 organization' }),
-      dataIndex: 'external_organization_name', minWidth: '170px',
+      dataIndex: 'external_organization_name', kind: 'name',
       render: (_value, mapping) => <div className="min-w-0">
         <div className="text-sm font-medium">{mapping.external_organization_name || mapping.external_organization_id}</div>
         <div className="text-xs text-muted-foreground">{t('integrations.rmm.action1.organizationId', { defaultValue: 'Action1 ID: {{id}}', id: mapping.external_organization_id })}</div>
@@ -153,7 +154,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.clientColumn', { defaultValue: 'Alga client' }),
-      dataIndex: 'client_id', keep: 1, minWidth: '250px', sortable: false,
+      dataIndex: 'client_id', kind: 'control', keep: 1, sortable: false,
       render: (_value, mapping) => <ClientPicker id={`action1-client-${mapping.mapping_id}`} searchClients={searchClientsForPicker}
         selectedClientId={mapping.client_id} disabled={busy} fitContent triggerVariant="outline" triggerSize="sm" className="w-full"
         placeholder={t('integrations.rmm.action1.selectClient', { defaultValue: 'Select client' })}
@@ -165,7 +166,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.userColumn', { defaultValue: 'Match user to contact' }),
-      dataIndex: 'contact_assignment_mode', keep: 2, minWidth: '130px', sortable: false,
+      dataIndex: 'contact_assignment_mode', kind: 'status', keep: 2, sortable: false,
       render: (_value, mapping) => <Switch id={`action1-user-${mapping.mapping_id}`}
         checked={mapping.contact_assignment_mode === 'auto'} disabled={busy || !mapping.client_id}
         onCheckedChange={checked => void saveMapping(mapping, mapping.client_id, checked)}
@@ -173,7 +174,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
     },
     {
       title: t('integrations.rmm.action1.lastSync', { defaultValue: 'Last sync' }),
-      dataIndex: 'last_synced_at', keep: 3, minWidth: '150px',
+      dataIndex: 'last_synced_at', kind: 'date', keep: 3,
       render: value => value ? new Date(String(value)).toLocaleString() : t('integrations.rmm.action1.never', { defaultValue: 'Never' }),
     },
   ];
@@ -273,18 +274,20 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
             {t('integrations.rmm.action1.syncDevices', { defaultValue: 'Sync endpoints now' })}
           </Button>
         </SettingsRow>
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <span className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
-              defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
-            })}</span>
-          )}
-        />
-        {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
-          : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
-          : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
-          : <DataTable id="action1-organization-mappings" columns={columns} pagination {...list.table} />}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <span className="text-sm text-muted-foreground">{t('integrations.rmm.action1.mappingCount', {
+                defaultValue: '{{mapped}} of {{total}} organizations mapped', mapped: mappings.filter(mapping => mapping.client_id).length, total: mappings.length,
+              })}</span>
+            )}
+          />
+          {!settings ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.loading', { defaultValue: 'Loading organizations…' })}</p>
+            : mappings.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.emptyOrganizations', { defaultValue: 'No organizations found. Click Sync organizations to load them from Action1.' })}</p>
+            : list.rows.length === 0 ? <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.noMatches', { defaultValue: 'No organizations match your search or filter.' })}</p>
+            : <DataTable id="action1-organization-mappings" columns={columns} pagination {...list.table} />}
+        </SettingsList>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.userHelp', { defaultValue: 'Match the endpoint’s logged-on user to an existing Alga contact. Manual assignments are preserved.' })}</p>
       </SettingsSection>
       <SettingsSection

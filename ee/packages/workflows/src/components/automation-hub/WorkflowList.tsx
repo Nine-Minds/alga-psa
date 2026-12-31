@@ -600,6 +600,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.version', { defaultValue: 'Version' }),
       dataIndex: 'draft_version',
+      kind: 'status',
       keep: 4,
       sortable: false,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -625,6 +626,7 @@ export default function WorkflowList({
     {
       title: t('automation.workflowList.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: 'trigger',
+      kind: 'text',
       keep: 2,
       sortable: false,
       render: (value: unknown, record: WorkflowDefinitionListItem) => (
@@ -654,6 +656,7 @@ export default function WorkflowList({
       // Must not share a dataIndex with another column: DataTable keys columns (and finds their
       // render functions) by dataIndex, so reusing 'workflow_id' rendered the selection checkbox here.
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
       render: (value: unknown, record: WorkflowDefinitionListItem) => {
         const canRun = Boolean(onRunWorkflow) && record.published_version != null;

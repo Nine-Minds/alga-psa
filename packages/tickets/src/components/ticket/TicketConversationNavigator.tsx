@@ -28,7 +28,7 @@ import { useTicketDataSource } from './TicketDataSourceContext';
 import { TicketConversationViewContext } from './TicketConversationViewContext';
 import {
   ALL_ACTIVITY, readTicketConversationLocation, TICKET_STREAM, ticketConversationHref,
-  type TicketConversationLocation,
+  ticketConversationMessageAnchorId, type TicketConversationLocation,
 } from './ticketConversationLocation';
 
 const TICKET = 'ticket';
@@ -681,7 +681,7 @@ function ActivityEntries({ id, entries, commentId, isInDrawer, anchor, onSelect 
       {entries.map((message) => {
         const focused = message.commentId === commentId;
         return (
-          <li key={message.commentId} id={`${isInDrawer ? `${id}-` : ''}comment-${message.commentId}`} ref={focused ? anchor : undefined}
+          <li key={message.commentId} id={ticketConversationMessageAnchorId(id, message.commentId, isInDrawer)} ref={focused ? anchor : undefined}
             tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
             className={`space-y-line py-list-row ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
             <p className="break-words text-sm font-medium">{message.conversationName ?? t('navigator.ticket')}</p>

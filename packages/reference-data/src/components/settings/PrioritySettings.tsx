@@ -240,7 +240,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.name'),
       dataIndex: 'priority_name',
-      minWidth: '200px',
+      kind: 'name',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           <div
@@ -260,8 +260,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.type'),
       dataIndex: 'item_type',
+      kind: 'text',
       keep: 1,
-      minWidth: '120px',
       render: (value) => (
         <span className="capitalize">{value === 'project_task' ? t('ticketing.priorities.itemTypes.projectTask') : t('ticketing.priorities.itemTypes.ticket')}</span>
       ),
@@ -269,8 +269,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.color'),
       dataIndex: 'color',
+      kind: 'status',
       keep: 2,
-      minWidth: '120px',
       render: (value) => (
         <div className="flex items-center gap-2">
           <div
@@ -284,8 +284,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
     {
       title: t('ticketing.priorities.table.order'),
       dataIndex: 'order_number',
+      kind: 'number',
       keep: 3,
-      minWidth: '110px',
       render: (value) => value,
     },
   ];
@@ -305,7 +305,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
           columns={[...priorityColumns, {
             title: t('ticketing.priorities.table.actions'),
             dataIndex: 'action',
-            width: '5%',
+            kind: 'actions',
             render: (_, item) => {
               const isItilPriority = 'is_from_itil_standard' in item && Boolean(item.is_from_itil_standard);
 

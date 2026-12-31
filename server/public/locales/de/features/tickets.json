@@ -3688,6 +3688,9 @@
     "messages": {
       "unknownAuthor": "Unbekannter Benutzer",
       "reply": "Antworten",
+      "replyingTo": "Antwort an {{name}}",
+      "replyParentUnavailable": "Antwort auf eine Nachricht, die nicht mehr verfügbar ist.",
+      "replyAttachmentOnly": "Anhang",
       "edit": "Bearbeiten",
       "delete": "Löschen",
       "editFailed": "Die Änderung konnte nicht gespeichert werden. Wenn Sie jemanden erwähnt haben, prüfen Sie, ob diese Person die Unterhaltung lesen kann.",

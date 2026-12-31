@@ -534,21 +534,25 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.client_logo_url ?? null} />,
     },
     {
       title: t('usage.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      kind: 'text',
       keep: 1,
     },
     {
       title: t('usage.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 2,
     },
     {
       title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
+      kind: 'date',
       keep: 3,
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
@@ -561,6 +565,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
+      kind: 'text',
       keep: 4,
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
@@ -573,8 +578,8 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'usage_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

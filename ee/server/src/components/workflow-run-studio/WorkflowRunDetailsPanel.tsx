@@ -696,7 +696,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.timestamp', { defaultValue: 'Timestamp' }),
       dataIndex: 'created_at',
-      width: '180px',
+      kind: 'date',
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(log.created_at)}</div>
       ),
@@ -719,7 +719,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
       kind: 'longText',
       sortable: false,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="min-w-[18rem] max-w-[28rem]">
+        <div>
           <div className="text-sm text-gray-800 break-words">{log.message}</div>
           {log.context_json && (
             <pre className="mt-1 max-h-24 max-w-full overflow-auto whitespace-pre-wrap break-words rounded bg-gray-900 text-gray-100 text-xs p-2">
@@ -732,25 +732,28 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.logs.columns.step', { defaultValue: 'Step' }),
       dataIndex: 'step_path',
+      kind: 'text',
       keep: 3,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.step_path ?? emptyValueLabel}</div>
       ),
     },
     {
       title: t('runDetails.logs.columns.event', { defaultValue: 'Event' }),
       dataIndex: 'event_name',
+      kind: 'text',
       keep: 4,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.event_name ?? emptyValueLabel}</div>
       ),
     },
     {
       title: t('runDetails.logs.columns.correlation', { defaultValue: 'Correlation' }),
       dataIndex: 'correlation_key',
+      kind: 'identifier',
       keep: 5,
       render: (_value: unknown, log: WorkflowRunLogRecord) => (
-        <div className="max-w-[12rem] break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
+        <div className="break-all text-xs text-gray-500">{log.correlation_key ?? emptyValueLabel}</div>
       ),
     },
   ], [emptyValueLabel, formatDateTime, formatWorkflowLogLevel, t]);
@@ -759,7 +762,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.timestamp', { defaultValue: 'Timestamp' }),
       dataIndex: 'timestamp',
-      width: '180px',
+      kind: 'date',
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-500">{formatDateTime(record.timestamp)}</div>
       ),
@@ -767,6 +770,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.operation', { defaultValue: 'Operation' }),
       dataIndex: 'operation',
+      kind: 'text',
       keep: 1,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
         <div className="whitespace-nowrap text-xs text-gray-700">{record.operation}</div>
@@ -775,6 +779,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.user', { defaultValue: 'User' }),
       dataIndex: 'user_id',
+      kind: 'person',
       keep: 2,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => {
         if (!record.user_id) {
@@ -802,6 +807,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.audit.columns.details', { defaultValue: 'Details' }),
       dataIndex: 'details',
+      kind: 'longText',
       keep: 3,
       sortable: false,
       render: (_value: unknown, record: WorkflowAuditLogRecord) => (
@@ -818,14 +824,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.stepPath', { defaultValue: 'Step path' }),
       dataIndex: 'step_path',
-      width: '260px',
+      kind: 'name',
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
-        <div className="max-w-[18rem] break-all font-mono text-xs">{step.step_path}</div>
+        <div className="break-all font-mono text-xs">{step.step_path}</div>
       ),
     },
     {
       title: t('runDetails.stepTimeline.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'definition_step_id',
+      kind: 'text',
       keep: 4,
       render: (_value: unknown, step: WorkflowRunStepRecord) => (
         <div className="text-xs text-gray-500">
@@ -847,15 +854,15 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.attempt', { defaultValue: 'Attempt' }),
       dataIndex: 'attempt',
+      kind: 'number',
       keep: 6,
-      width: '100px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => step.attempt,
     },
     {
       title: t('runDetails.stepTimeline.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'duration_ms',
+      kind: 'number',
       keep: 3,
-      width: '120px',
       render: (_value: unknown, step: WorkflowRunStepRecord) => formatDurationMs(step.duration_ms),
     },
     {
@@ -881,12 +888,13 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     {
       title: t('runDetails.stepTimeline.columns.error', { defaultValue: 'Error' }),
       dataIndex: 'error_json',
+      kind: 'longText',
       keep: 2,
       sortable: false,
       render: (_value: unknown, step: WorkflowRunStepRecord) => {
         const displayError = stepDisplayErrorsByPath.get(step.step_path);
         return (
-          <div className="max-w-[18rem] break-words text-xs text-destructive">
+          <div className="break-words text-xs text-destructive">
             {displayError?.message ?? emptyValueLabel}
           </div>
         );

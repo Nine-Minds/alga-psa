@@ -356,14 +356,14 @@ const demoRows: DemoRow[] = [
 ];
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
-  { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title', keep: 1 },
-  { title: 'Client', dataIndex: 'client', keep: 3, width: '22%' },
+  { title: 'Ticket', dataIndex: 'id', kind: 'identifier' },
+  { title: 'Title', dataIndex: 'title', kind: 'name', keep: 1 },
+  { title: 'Client', dataIndex: 'client', kind: 'text', keep: 3 },
   {
     title: 'Status',
     dataIndex: 'status',
+    kind: 'status',
     keep: 2,
-    width: '16%',
     render: (value: string) => <Badge variant="default">{value}</Badge>,
   },
 ];
@@ -374,9 +374,9 @@ const narrowRows = [
 ];
 
 const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
-  { title: 'Service', dataIndex: 'service' },
-  { title: 'Kind', dataIndex: 'kind', keep: 1 },
-  { title: 'Target', dataIndex: 'target', keep: 2 },
+  { title: 'Service', dataIndex: 'service', kind: 'name' },
+  { title: 'Kind', dataIndex: 'kind', kind: 'text', keep: 1 },
+  { title: 'Target', dataIndex: 'target', kind: 'text', keep: 2 },
   {
     title: 'Ignore',
     dataIndex: 'ignored',
@@ -386,7 +386,7 @@ const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
       <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
     ),
   },
-  { title: 'Status', dataIndex: 'status', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 3 },
 ];
 
 /** One column of each kind: the width comes from the content, inside the limits of the kind. */

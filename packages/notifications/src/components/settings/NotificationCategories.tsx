@@ -366,12 +366,11 @@ function NotificationCategoriesContent({
 
   const flatList = buildFlatList();
 
-  // The minimum widths keep every column on screen in the right half of a settings section.
   const columns: ColumnDefinition<NotificationRow>[] = [
     {
       title: t('notifications.categoriesUi.columns.name', 'Name'),
       dataIndex: 'name',
-      minWidth: '190px',
+      kind: 'name',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const isExpanded = expandedCategories.has(record.originalId);
@@ -418,8 +417,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.description', 'Description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 3,
-      minWidth: '160px',
       render: (value: string | null, record: NotificationRow) => (
         <span className="text-gray-600">{(record.isCategory && record.name === 'Reports') || (!record.isCategory && record.name === 'Scheduled Report Delivery')
           ? reportText('scheduledReports.description', { defaultValue: 'Reports emailed on a cadence. Each one runs with the access of the person who set it up.' })
@@ -429,8 +428,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.enabled', 'Enabled'),
       dataIndex: 'is_enabled',
+      kind: 'selection',
       keep: 1,
-      minWidth: '84px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -465,8 +464,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.defaultForUsers', 'Default for users'),
       dataIndex: 'is_default_enabled',
+      kind: 'status',
       keep: 2,
-      minWidth: '104px',
       render: (value: boolean, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -501,9 +500,8 @@ function NotificationCategoriesContent({
     {
       title: t('notifications.categoriesUi.columns.actions', 'Actions'),
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
-      minWidth: '80px',
-      width: '10%',
       render: (value: string, record: NotificationRow) => {
         if (record.isCategory) {
           const category = categories.find(c => c.id === record.originalId)!;
@@ -630,7 +628,6 @@ function NotificationCategoriesContent({
           mode="edit"
           isSaving={isSaving}
           onSave={handleSave}
-          className="justify-start"
         >
           <Button
             id="discard-notification-changes"

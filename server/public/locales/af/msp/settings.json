@@ -2771,6 +2771,8 @@
       },
       "detail": {
         "title": "Uitvoer van {{started}}",
+        "about": "Oor hierdie uitvoer",
+        "aboutDescription": "Wie dit begin het, wat dit bevat en hoe lank die lêers afgelaai kan word.",
         "startedBy": "Begin deur {{name}}",
         "formats": "Formate: {{formats}}",
         "withFiles": "met lêers",
@@ -2778,13 +2780,18 @@
         "expires": "Aflaaie verval {{expires}}",
         "expired": "Die artefakte van hierdie uitvoer is uitgevee; die rekord van wat uitgevoer is, word behou.",
         "artifacts": "Artefakte",
+        "artifactsDescription": "Die lêers wat hierdie uitvoer gemaak het. Die SHA-256-waarde wys of ’n afgelaaide lêer volledig en onveranderd is.",
         "counts": "Rekords uitgevoer",
+        "countsDescription": "Hoeveel rekords van elke tipe die uitvoer bevat.",
         "exclusions": "Uit hierdie uitvoer gelaat",
+        "exclusionsDescription": "Wat die uitvoer nie bevat nie, en hoekom.",
         "downloads": "Aflaaigeskiedenis",
+        "downloadsDescription": "Wie lêers van hierdie uitvoer afgelaai het, en wanneer.",
         "noDownloads": "Niemand het hierdie uitvoer nog afgelaai nie."
       },
       "invoicePdfs": {
         "title": "PDF’s van gefinaliseerde fakture en kredietnotas",
+        "description": "Waar die PDF van elke gefinaliseerde faktuur en kredietnota in hierdie uitvoer vandaan kom.",
         "stored": "Die PDF wat saam met die faktuur gestoor is, onveranderd",
         "rendered": "Op {{date}} vir hierdie uitvoer geskep, omdat geen gestoorde PDF as die uitgereikte een bevestig kon word nie. Dit kan verskil van wat die kliënt ontvang het, en die lêernaam sê so.",
         "missing": "Geen PDF: geen gestoorde PDF kon as die uitgereikte een bevestig word nie, en geen kon geskep word nie. Voer weer uit om nog ’n keer te probeer.",
@@ -2952,6 +2959,7 @@
         "billing_layout": "gekose uitleg",
         "contract_template": "oorspronklike kontraksjabloon",
         "refund_origin": "skakel na die aanlyn terugbetaling",
+        "tax_provider": "besonderhede van die eksterne diens vir belastingberekening",
         "prepaid_origin": "skakel na die aankoop van voorafbetaalde ure",
         "pricing_snapshot": "gestoorde prysberekening",
         "adjustment_source": "skakel na die aangepaste heffing",
@@ -3014,6 +3022,7 @@
       },
       "restore": {
         "title": "Voer in ’n ander werkruimte in",
+        "description": "Of hierdie uitvoer weer ingevoer kan word, en wat nie sou terugkom nie.",
         "noneText": "Hierdie uitvoer het geen AMP-pakket nie en kan dus nie weer ingevoer word nie. Laat loop ’n uitvoer met ’n AMP-pakket daarvoor.",
         "fullText": "’n Administrateur kan die AMP-pakket in ’n nuwe werkruimte invoer en alles terugkry, behalwe aanmeldbewyse en verbindings.",
         "partialText": "’n Administrateur kan die AMP-pakket in ’n nuwe werkruimte invoer, maar nie alles kom terug soos dit was nie. Behou hierdie werkruimte solank u dit nodig het.",
@@ -3030,7 +3039,6 @@
       "customFields": {
         "required": "vereis",
         "title": "Velde vir {{name}}",
-        "mapping": "Kartering van pasgemaakte velde",
         "description": "Karteer die behoue CSV-kolomme na velde van hierdie batetipe.",
         "empty": "Geen pasgemaakte kolomme is vir hierdie batetipe behou nie.",
         "samples_one": "{{sample}} · {{count}} rekord",
@@ -3525,9 +3533,6 @@
           "description": "Elke prioriteitsnaam in die pakket moet na ’n prioriteit by hierdie huurder gekarteer word.",
           "empty": "Die ondersteuningskaartjies in die pakket het geen prioriteitsname nie."
         },
-        "assets": {
-          "title": "Bates"
-        },
         "assetTypeMapping": {
           "title": "Batetipekartering",
           "description": "Elke batetipenaam in die pakket moet na ’n batetipe by hierdie huurder gekarteer word.",
@@ -3559,7 +3564,6 @@
         },
         "checkouts": {
           "title": "Uitreikings aan MSP-personeel",
-          "userMappingTitle": "Gebruikerskartering vir MSP-personeel",
           "userMappingDescription": "Bevestig vir elke uitreiking aan personeel watter aktiewe MSP-gebruiker die bate het. Waar moontlik word gebruikers outomaties volgens e-posadres gepas.",
           "userMappingEmpty": "Geen van die voorbereide uitreikings is aan MSP-personeel nie."
         }
@@ -3614,7 +3618,13 @@
         "findings": "Bevindings van die validering",
         "failureDetails": "Besonderhede van die mislukking",
         "conversionNotes": "Wat tydens omskakeling oorgeslaan of verander is",
-        "conversionNotesMore": "Nog {{notes}} word nie gewys nie."
+        "conversionNotesMore": "Nog {{notes}} word nie gewys nie.",
+        "steps": "Migrasiestappe",
+        "stepsDescription": "Elke stap gaan oop wanneer die vorige een klaar is. Kies ’n oop stap om daarheen te gaan.",
+        "failed": "Voorbereiding het misluk",
+        "failedDescription": "Die bron kon nie vir invoer voorberei word nie. Niks is ingevoer nie.",
+        "rejected": "Pakket afgekeur",
+        "rejectedDescription": "Die inspeksie het probleme in hierdie pakket gevind."
       },
       "connectWise": {
         "instructions": "Kies al ses CSV-lêers uit ConnectWise gelyktydig: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik die gedokumenteerde kolomopskrifte. Datums van ondersteuningskaartjies, bronnommers, datums van opmerkings, verwysings na kontakpersone en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4197,7 +4207,8 @@
           "changed": "Die tellings hier bo is vir die vorige seleksie. Werk hulle by om te sien wat hierdie seleksie sou oordra.",
           "since": "Rekords wat op of ná {{date}} verander het",
           "sinceNone": "Alle datums",
-          "excluded": "Borde uitgesluit: {{count}}"
+          "excluded": "Borde uitgesluit: {{count}}",
+          "title": "Wat om te kopieer"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} rekords geselekteer, en een invoer kan {{limit}} omskakel.",
@@ -4570,7 +4581,9 @@
         "confirm": "Wag vir u bevestiging",
         "partial": "Gedeeltelik ingevoer",
         "complete": "Ingevoer"
-      }
+      },
+      "title": "Werkruimte-invoer",
+      "description": "Lees wat saamkom en wat agterbly, begin die invoer en bevestig dan die resultaat."
     }
   },
   "email": {
@@ -5497,10 +5510,6 @@
       "retry": "Probeer weer"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Kanselleer",
-        "create": "Skep beleid"
-      },
       "basics": {
         "assignBoards": "Wys aan borde toe",
         "assignClients": "Wys aan kliënte toe",
@@ -5515,7 +5524,8 @@
         "searchBoards": "Soek borde…",
         "searchClients": "Soek kliënte…",
         "setAsDefault": "Stel as verstekbeleid in",
-        "title": "Basiese inligting"
+        "title": "Basiese inligting",
+        "groupDescription": "Gee die beleid ’n naam, kies die ure waarin die tyd tel en kies die borde en kliënte wat dit gebruik."
       },
       "errors": {
         "loadFailed": "Data kon nie gelaai word nie.",

@@ -1,4 +1,7 @@
 {
+  "ee/packages/calendar/src/components/calendar/CalendarIntegrationsSettings.tsx": {
+    "ui-settings-spacing": 7
+  },
   "ee/packages/calendar/src/components/calendar/CalendarSyncStatusDisplay.tsx": {
     "ui-raw-button": 1,
     "ui-settings-group": 1
@@ -149,30 +152,40 @@
   "ee/server/src/components/licensing/LicensePurchaseForm.tsx": {
     "ui-raw-button": 1
   },
+  "ee/server/src/components/marketplace/MarketplacePricingPoliciesPanel.tsx": {
+    "ui-settings-spacing": 1,
+    "ui-table-column-fixed-width": 1
+  },
   "ee/server/src/components/marketplace/ProductMarketplacePanel.tsx": {
     "ui-create-button": 1
   },
   "ee/server/src/components/message/Message.tsx": {
     "ui-raw-button": 2
   },
+  "ee/server/src/components/service-principals/ServicePrincipalKeysDialog.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
+  "ee/server/src/components/service-principals/ServicePrincipalsSettingsTab.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "ee/server/src/components/settings/account/AccountManagement.tsx": {
-    "ui-settings-group": 14
+    "ui-settings-group": 14,
+    "ui-settings-spacing": 40
   },
   "ee/server/src/components/settings/account/AiUsageSection.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 9
   },
   "ee/server/src/components/settings/billing/PaymentSettings.tsx": {
-    "ui-settings-group": 6
-  },
-  "ee/server/src/components/settings/billing/PaymentSettingsConfig.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-spacing": 2
   },
   "ee/server/src/components/settings/email/ManagedEmailSettings.tsx": {
     "ui-raw-button": 1,
-    "ui-settings-group": 1
+    "ui-settings-spacing": 1
   },
   "ee/server/src/components/settings/extensions/ExtensionDetails.tsx": {
-    "ui-settings-group": 4
+    "ui-settings-group": 4,
+    "ui-settings-spacing": 2
   },
   "ee/server/src/components/settings/extensions/ExtensionDetailsModal.tsx": {
     "ui-raw-button": 4,
@@ -181,6 +194,12 @@
   "ee/server/src/components/settings/extensions/ExtensionPermissions.tsx": {
     "ui-settings-group": 1
   },
+  "ee/server/src/components/settings/extensions/ExtensionSettings.tsx": {
+    "ui-settings-spacing": 3
+  },
+  "ee/server/src/components/settings/extensions/Extensions.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "ee/server/src/components/settings/extensions/ExtensionsSimple.tsx": {
     "ui-raw-button": 1,
     "ui-settings-group": 3
@@ -188,14 +207,50 @@
   "ee/server/src/components/settings/extensions/InstallExtensionSimple.tsx": {
     "ui-settings-group": 1
   },
+  "ee/server/src/components/settings/extensions/InstallerPanel.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "ee/server/src/components/settings/integrations/Action1IntegrationSettings.tsx": {
+    "ui-settings-spacing": 7
+  },
   "ee/server/src/components/settings/integrations/DattoRmmIntegrationSettings.tsx": {
-    "ui-create-button": 2
+    "ui-create-button": 2,
+    "ui-settings-spacing": 21
   },
   "ee/server/src/components/settings/integrations/EntraReconciliationQueue.tsx": {
     "ui-settings-group": 4
   },
+  "ee/server/src/components/settings/integrations/HuduIntegrationSettings.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "ee/server/src/components/settings/integrations/HuntressIntegrationSettings.tsx": {
+    "ui-settings-spacing": 2
+  },
+  "ee/server/src/components/settings/integrations/LevelIoIntegrationSettings.tsx": {
+    "ui-settings-spacing": 10
+  },
+  "ee/server/src/components/settings/integrations/MarketplaceIntegrationSettings.tsx": {
+    "ui-settings-spacing": 128
+  },
+  "ee/server/src/components/settings/integrations/NinjaOneComplianceDashboard.tsx": {
+    "ui-settings-spacing": 5
+  },
   "ee/server/src/components/settings/integrations/NinjaOneIntegrationSettings.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 14
+  },
+  "ee/server/src/components/settings/integrations/SalesbuildrIntegrationSettings.tsx": {
+    "ui-settings-spacing": 3
+  },
+  "ee/server/src/components/settings/integrations/StripeConnectionSettings.tsx": {
+    "ui-settings-spacing": 3
+  },
+  "ee/server/src/components/settings/integrations/XcitiumIntegrationSettings.tsx": {
+    "ui-settings-spacing": 4,
+    "ui-table-column-fixed-width": 1
+  },
+  "ee/server/src/components/settings/integrations/entra/EntraClientsTab.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "ee/server/src/components/settings/integrations/entra/FieldSyncRules.tsx": {
     "ui-raw-button": 1
@@ -203,19 +258,61 @@
   "ee/server/src/components/settings/integrations/entra/ManagedTenantUserFilterPanel.tsx": {
     "ui-settings-group": 1
   },
+  "ee/server/src/components/settings/integrations/hudu/HuduAssetLayoutMapManager.tsx": {
+    "ui-settings-spacing": 11
+  },
+  "ee/server/src/components/settings/integrations/hudu/HuduCompanyMappingManager.tsx": {
+    "ui-settings-spacing": 23
+  },
+  "ee/server/src/components/settings/integrations/hudu/HuduContactSyncManager.tsx": {
+    "ui-settings-spacing": 26
+  },
+  "ee/server/src/components/settings/integrations/hudu/HuduKbSyncManager.tsx": {
+    "ui-settings-spacing": 24
+  },
   "ee/server/src/components/settings/integrations/hudu/HuduLayoutCreateTypeButton.tsx": {
     "ui-create-button": 1
   },
+  "ee/server/src/components/settings/integrations/hudu/HuduSyncAutomationManager.tsx": {
+    "ui-settings-spacing": 2
+  },
+  "ee/server/src/components/settings/integrations/huntress/OrganizationMappingManager.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "ee/server/src/components/settings/integrations/ninjaone/OrganizationMappingManager.tsx": {
+    "ui-settings-spacing": 8
+  },
+  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrMappingManager.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
+  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrOrdersTable.tsx": {
+    "ui-settings-spacing": 2,
+    "ui-table-column-fixed-width": 1
+  },
+  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrSyncSettings.tsx": {
+    "ui-settings-spacing": 6
+  },
+  "ee/server/src/components/settings/integrations/salesbuildr/SalesbuildrWebhookCard.tsx": {
+    "ui-settings-spacing": 7
+  },
   "ee/server/src/components/settings/policy/PolicyManagement.tsx": {
     "ui-raw-button": 2,
-    "ui-settings-group": 4
+    "ui-settings-group": 4,
+    "ui-settings-spacing": 55
   },
   "ee/server/src/components/settings/policy/UserClientPortfolioEditor.tsx": {
     "ui-raw-button": 1,
     "ui-settings-group": 3
   },
   "ee/server/src/components/settings/profile/ConnectSsoClient.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 9
+  },
+  "ee/server/src/components/settings/security/LoginPolicySettings.tsx": {
+    "ui-settings-spacing": 2
+  },
+  "ee/server/src/components/settings/security/ScimProvisioningSettings.tsx": {
+    "ui-settings-spacing": 5
   },
   "ee/server/src/components/workflow-designer/ActionSchemaReference.tsx": {
     "ui-raw-button": 7
@@ -276,8 +373,7 @@
     "ui-raw-button": 1
   },
   "packages/assets/src/components/AssetBentoLayout.tsx": {
-    "ui-page-heading": 1,
-    "ui-raw-button": 10
+    "ui-raw-button": 9
   },
   "packages/assets/src/components/AssetDashboardClient.tsx": {
     "ui-list-spacing": 24,
@@ -286,6 +382,9 @@
   "packages/assets/src/components/AssetDetailDrawerClient.tsx": {
     "ui-page-heading": 1,
     "ui-raw-button": 2
+  },
+  "packages/assets/src/components/AssetDetailHeader.tsx": {
+    "ui-raw-button": 1
   },
   "packages/assets/src/components/AssetForm.tsx": {
     "ui-raw-button": 2
@@ -301,7 +400,8 @@
     "ui-raw-button": 10
   },
   "packages/assets/src/components/audits/AssetAuditDetail.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-table-column-fixed-width": 1
   },
   "packages/assets/src/components/audits/AssetAuditsList.tsx": {
     "ui-list-spacing": 1,
@@ -341,6 +441,9 @@
   "packages/assets/src/components/settings/AssetStatusesManager.tsx": {
     "ui-raw-button": 1
   },
+  "packages/assets/src/components/tabs/SoftwareInventoryTab.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "packages/auth/src/components/Alert.tsx": {
     "ui-raw-button": 2
   },
@@ -357,22 +460,33 @@
     "ui-raw-button": 1
   },
   "packages/auth/src/components/settings/policy/PermissionsMatrix.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-settings-spacing": 3
+  },
+  "packages/auth/src/components/settings/policy/RoleManagement.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "packages/auth/src/components/settings/security/SessionManagement.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 13
   },
   "packages/billing/src/components/accounting/QboCustomerMappingPanel.tsx": {
     "ui-raw-button": 1
   },
+  "packages/billing/src/components/accounting/QboOnboardingWizard.tsx": {
+    "ui-settings-spacing": 2
+  },
   "packages/billing/src/components/accounting/QboSyncHealthPanel.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-spacing": 7
   },
   "packages/billing/src/components/billing-dashboard/AutomaticInvoices.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 3,
+    "ui-table-column-fixed-width": 2
   },
   "packages/billing/src/components/billing-dashboard/BillingCycles.tsx": {
-    "ui-list-spacing": 3
+    "ui-list-spacing": 3,
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/billing-dashboard/ConditionalRuleManager.tsx": {
     "ui-raw-button": 1
@@ -402,6 +516,9 @@
     "ui-list-spacing": 15,
     "ui-raw-button": 3
   },
+  "packages/billing/src/components/billing-dashboard/TaxRateDetailPanel.tsx": {
+    "ui-settings-spacing": 4
+  },
   "packages/billing/src/components/billing-dashboard/UsageTracking.tsx": {
     "ui-list-spacing": 10
   },
@@ -430,13 +547,11 @@
   "packages/billing/src/components/billing-dashboard/contracts/ClientContractsTab.tsx": {
     "ui-create-button": 1,
     "ui-list-spacing": 4,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractDetail.tsx": {
     "ui-raw-button": 1
-  },
-  "packages/billing/src/components/billing-dashboard/contracts/ContractHeader.tsx": {
-    "ui-page-heading": 1
   },
   "packages/billing/src/components/billing-dashboard/contracts/ContractLines.tsx": {
     "ui-raw-button": 1
@@ -480,7 +595,8 @@
     "ui-list-spacing": 3
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteForm.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-record-spacing": 1
   },
   "packages/billing/src/components/billing-dashboard/quotes/QuoteLineItemsEditor.tsx": {
     "ui-raw-button": 2
@@ -505,6 +621,9 @@
   },
   "packages/billing/src/components/billing-dashboard/service-config/ServiceSelectionDialog.tsx": {
     "ui-create-button": 1
+  },
+  "packages/billing/src/components/credits/CreditsTable.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "packages/billing/src/components/invoice-designer/DesignerShell.tsx": {
     "ui-raw-button": 11
@@ -569,32 +688,17 @@
   "packages/billing/src/components/settings/billing/ServiceTypeSettings.tsx": {
     "ui-list-spacing": 23
   },
-  "packages/billing/src/components/settings/tax/CatalogTaxRateBackfill.tsx": {
-    "ui-settings-group": 3
-  },
-  "packages/billing/src/components/settings/tax/DefaultTaxRateSettings.tsx": {
-    "ui-settings-group": 5
-  },
-  "packages/billing/src/components/settings/tax/TaxComponentEditor.tsx": {
-    "ui-settings-group": 2
-  },
-  "packages/billing/src/components/settings/tax/TaxHolidayManager.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/billing/src/components/settings/tax/TaxRegionsAndRates.tsx": {
-    "ui-settings-group": 2
-  },
-  "packages/billing/src/components/settings/tax/TaxSourceSettings.tsx": {
-    "ui-settings-group": 5
-  },
-  "packages/billing/src/components/settings/tax/TaxThresholdEditor.tsx": {
-    "ui-settings-group": 2
-  },
   "packages/billing/src/components/tax/TaxSettingsForm.tsx": {
     "ui-raw-button": 2
   },
   "packages/client-portal/src/components/ClientExtensionsMenu.tsx": {
     "ui-raw-button": 1
+  },
+  "packages/client-portal/src/components/account/ClientAccount.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "packages/client-portal/src/components/account/LicenseManagementPage.tsx": {
+    "ui-settings-spacing": 2
   },
   "packages/client-portal/src/components/account/ServicesSection.tsx": {
     "ui-settings-group": 6
@@ -666,6 +770,9 @@
   "packages/client-portal/src/components/notifications/ClientNotificationCard.tsx": {
     "ui-raw-button": 1
   },
+  "packages/client-portal/src/components/notifications/ClientNotificationsList.tsx": {
+    "ui-settings-spacing": 1
+  },
   "packages/client-portal/src/components/projects/ClientKanbanBoard.tsx": {
     "ui-raw-button": 1
   },
@@ -693,7 +800,11 @@
     "ui-settings-group": 1
   },
   "packages/client-portal/src/components/settings/UserManagementSettings.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-spacing": 2
+  },
+  "packages/client-portal/src/components/settings/VisibilityGroupsSettings.tsx": {
+    "ui-settings-spacing": 5
   },
   "packages/client-portal/src/components/tickets/TicketDetails.tsx": {
     "ui-raw-button": 1
@@ -706,6 +817,9 @@
     "ui-create-button": 1,
     "ui-raw-button": 1
   },
+  "packages/clients/src/components/clients/ClientDetails.tsx": {
+    "ui-record-spacing": 21
+  },
   "packages/clients/src/components/clients/ClientLocations.tsx": {
     "ui-raw-button": 2
   },
@@ -713,9 +827,6 @@
     "ui-list-spacing": 10
   },
   "packages/clients/src/components/clients/MergeClientsDialog.tsx": {
-    "ui-raw-button": 1
-  },
-  "packages/clients/src/components/clients/command-center/ClientCommandCenter.tsx": {
     "ui-raw-button": 1
   },
   "packages/clients/src/components/clients/command-center/ClientSoftwareView.tsx": {
@@ -746,8 +857,8 @@
     "ui-raw-button": 1
   },
   "packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx": {
-    "ui-page-heading": 1,
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-record-spacing": 7
   },
   "packages/clients/src/components/interactions/InteractionDetails.tsx": {
     "ui-raw-button": 3
@@ -816,15 +927,6 @@
   "packages/ee/src/components/licensing/ReduceLicensesModal.tsx": {
     "ui-raw-button": 1
   },
-  "packages/ee/src/components/settings/email/DnsRecordInstructions.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/ee/src/components/settings/email/ManagedDomainList.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/ee/src/components/settings/email/ManagedEmailSettings.tsx": {
-    "ui-settings-group": 1
-  },
   "packages/ee/src/components/settings/extensions/ExtensionSettings.tsx": {
     "ui-settings-group": 1
   },
@@ -853,57 +955,101 @@
     "ui-raw-button": 1
   },
   "packages/integrations/src/components/email/EmailProviderConfiguration.tsx": {
-    "ui-settings-group": 4
-  },
-  "packages/integrations/src/components/email/EmailProviderSelector.tsx": {
-    "ui-settings-group": 10
+    "ui-settings-group": 1
   },
   "packages/integrations/src/components/email/GmailProviderForm.tsx": {
-    "ui-settings-group": 6
+    "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/email/ImapProviderForm.tsx": {
-    "ui-raw-button": 2,
-    "ui-settings-group": 9
+    "ui-raw-button": 2
   },
   "packages/integrations/src/components/email/MicrosoftProviderForm.tsx": {
     "ui-raw-button": 2,
-    "ui-settings-group": 11
+    "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/email/admin/EmailSettings.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-settings-spacing": 1
   },
-  "packages/integrations/src/components/email/admin/InboundEmailRulesManager.tsx": {
-    "ui-settings-group": 2
+  "packages/integrations/src/components/settings/integrations/CSVIntegrationSettings.tsx": {
+    "ui-settings-spacing": 4
   },
-  "packages/integrations/src/components/email/admin/InboundTicketDefaultsManager.tsx": {
-    "ui-settings-group": 2
+  "packages/integrations/src/components/settings/integrations/GoogleIntegrationSettings.tsx": {
+    "ui-settings-spacing": 6
   },
-  "packages/integrations/src/components/email/providers/gmail/BasicConfigCard.tsx": {
-    "ui-settings-group": 3
+  "packages/integrations/src/components/settings/integrations/IntegrationsSettingsPage.tsx": {
+    "ui-settings-spacing": 1
   },
-  "packages/integrations/src/components/email/providers/gmail/OAuthSection.tsx": {
-    "ui-settings-group": 1
-  },
-  "packages/integrations/src/components/email/providers/gmail/ProcessingSettingsCard.tsx": {
-    "ui-settings-group": 3
+  "packages/integrations/src/components/settings/integrations/KeycloakSsoSettings.tsx": {
+    "ui-settings-spacing": 2
   },
   "packages/integrations/src/components/settings/integrations/MicrosoftEmailSetupDialog.tsx": {
     "ui-raw-button": 3
   },
+  "packages/integrations/src/components/settings/integrations/MicrosoftIntegrationSettings.tsx": {
+    "ui-settings-spacing": 2
+  },
   "packages/integrations/src/components/settings/integrations/MspSsoLoginDomainsSettings.tsx": {
     "ui-create-button": 1
   },
+  "packages/integrations/src/components/settings/integrations/QboIntegrationSettings.tsx": {
+    "ui-settings-spacing": 7
+  },
+  "packages/integrations/src/components/settings/integrations/QuickBooksDesktopIntegrationSettings.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "packages/integrations/src/components/settings/integrations/RmmAlertAutomationSettings.tsx": {
+    "ui-settings-spacing": 17
+  },
+  "packages/integrations/src/components/settings/integrations/RmmDeviceSyncSettings.tsx": {
+    "ui-settings-spacing": 2
+  },
+  "packages/integrations/src/components/settings/integrations/RmmIntegrationsSetup.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "packages/integrations/src/components/settings/integrations/TacticalRmmIntegrationSettings.tsx": {
+    "ui-settings-spacing": 15
+  },
+  "packages/integrations/src/components/settings/integrations/TeamsIntegrationSettings.tsx": {
+    "ui-settings-spacing": 41
+  },
+  "packages/integrations/src/components/settings/integrations/XeroCsvClientSyncPanel.tsx": {
+    "ui-settings-spacing": 40
+  },
   "packages/integrations/src/components/settings/integrations/XeroCsvIntegrationSettings.tsx": {
-    "ui-settings-group": 3
+    "ui-settings-group": 3,
+    "ui-settings-spacing": 16
+  },
+  "packages/integrations/src/components/settings/integrations/XeroIntegrationSettings.tsx": {
+    "ui-settings-spacing": 17
+  },
+  "packages/integrations/src/components/settings/integrations/teams/TeamsAuditLogViewer.tsx": {
+    "ui-settings-spacing": 1
+  },
+  "packages/integrations/src/components/settings/integrations/teams/TeamsDeliveryLogViewer.tsx": {
+    "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/settings/integrations/teams/TeamsTroubleshootingPanel.tsx": {
     "ui-raw-button": 1
+  },
+  "packages/integrations/src/components/settings/integrations/telephony/SoftphoneLinkCard.tsx": {
+    "ui-settings-spacing": 4
+  },
+  "packages/integrations/src/components/settings/integrations/telephony/ThreecxIntegrationSettings.tsx": {
+    "ui-settings-spacing": 28
+  },
+  "packages/integrations/src/components/settings/integrations/telephony/YeastarIntegrationSettings.tsx": {
+    "ui-settings-spacing": 16
+  },
+  "packages/integrations/src/components/settings/integrations/telephony/ZoomPhoneIntegrationSettings.tsx": {
+    "ui-settings-spacing": 2
   },
   "packages/inventory/src/components/CycleCountsManager.tsx": {
     "ui-list-spacing": 13
   },
   "packages/inventory/src/components/GhostUsageReport.tsx": {
-    "ui-list-spacing": 3
+    "ui-list-spacing": 3,
+    "ui-table-column-fixed-width": 2
   },
   "packages/inventory/src/components/ImportOpeningBalances.tsx": {
     "ui-raw-button": 1
@@ -916,40 +1062,50 @@
     "ui-raw-button": 1
   },
   "packages/inventory/src/components/LoanersManager.tsx": {
-    "ui-list-spacing": 20
+    "ui-list-spacing": 20,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/MarginReport.tsx": {
     "ui-list-spacing": 1
   },
   "packages/inventory/src/components/PurchaseOrdersManager.tsx": {
-    "ui-list-spacing": 22
+    "ui-list-spacing": 22,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/RmaManager.tsx": {
-    "ui-list-spacing": 22
+    "ui-list-spacing": 22,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/SalesOrdersManager.tsx": {
     "ui-list-spacing": 31,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockLocationsManager.tsx": {
     "ui-list-spacing": 12,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockOverview.tsx": {
-    "ui-list-spacing": 13
+    "ui-list-spacing": 13,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/StockUnitsManager.tsx": {
-    "ui-list-spacing": 7
+    "ui-list-spacing": 7,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/TransfersManager.tsx": {
-    "ui-list-spacing": 36
+    "ui-list-spacing": 36,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/VendorBillsManager.tsx": {
     "ui-list-spacing": 27,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/VendorsManager.tsx": {
-    "ui-list-spacing": 4
+    "ui-list-spacing": 4,
+    "ui-table-column-fixed-width": 1
   },
   "packages/inventory/src/components/dashboard/AttentionStream.tsx": {
     "ui-raw-button": 1
@@ -958,7 +1114,8 @@
     "ui-raw-button": 2
   },
   "packages/marketing/src/components/CampaignsList.tsx": {
-    "ui-list-spacing": 3
+    "ui-list-spacing": 3,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/CaptureFormsList.tsx": {
     "ui-list-spacing": 4
@@ -967,10 +1124,12 @@
     "ui-list-spacing": 3
   },
   "packages/marketing/src/components/ContentLibrary.tsx": {
-    "ui-list-spacing": 1
+    "ui-list-spacing": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/PostsQueue.tsx": {
-    "ui-list-spacing": 1
+    "ui-list-spacing": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/marketing/src/components/SequencesView.tsx": {
     "ui-list-spacing": 8
@@ -991,10 +1150,12 @@
     "ui-raw-button": 1
   },
   "packages/notifications/src/components/settings/EmailBrandingPanel.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-spacing": 7
   },
   "packages/notifications/src/components/settings/EmailTemplates.tsx": {
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-table-column-fixed-width": 1
   },
   "packages/notifications/src/components/settings/TemplateVariableReference.tsx": {
     "ui-raw-button": 1,
@@ -1046,7 +1207,7 @@
     "ui-raw-button": 3
   },
   "packages/projects/src/components/ProjectInfo.tsx": {
-    "ui-page-heading": 1
+    "ui-record-spacing": 3
   },
   "packages/projects/src/components/ProjectQuickAdd.tsx": {
     "ui-raw-button": 1
@@ -1099,7 +1260,8 @@
     "ui-raw-button": 1
   },
   "packages/projects/src/components/settings/projects/TenantProjectTaskStatusSettings.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 10
   },
   "packages/projects/src/components/staging/ProjectStagingPage.tsx": {
     "ui-create-button": 2
@@ -1107,17 +1269,24 @@
   "packages/projects/src/components/status-columns/StatusColumnsEditor.tsx": {
     "ui-raw-button": 3
   },
+  "packages/reference-data/src/components/settings/PrioritySettings.tsx": {
+    "ui-settings-spacing": 1
+  },
   "packages/reporting/src/components/deferred-revenue/DeferredRevenueReport.tsx": {
     "ui-page-heading": 1
   },
   "packages/scheduling/src/components/schedule/AppointmentRequestsPanel.tsx": {
     "ui-raw-button": 2
   },
+  "packages/scheduling/src/components/schedule/sharing/CalendarSharingSettings.tsx": {
+    "ui-settings-spacing": 1
+  },
   "packages/scheduling/src/components/technician-dispatch/WorkItemListPanel.tsx": {
     "ui-raw-button": 2
   },
   "packages/scheduling/src/components/time-management/approvals/ManagerApprovalDashboard.tsx": {
-    "ui-list-spacing": 2
+    "ui-list-spacing": 2,
+    "ui-table-column-fixed-width": 1
   },
   "packages/scheduling/src/components/time-management/time-entry/TimePeriodList.tsx": {
     "ui-list-spacing": 4
@@ -1132,11 +1301,14 @@
     "ui-raw-button": 3
   },
   "packages/sla/src/components/BusinessHoursSettings.tsx": {
-    "ui-settings-group": 4
+    "ui-settings-spacing": 1
+  },
+  "packages/sla/src/components/EscalationManagerSettings.tsx": {
+    "ui-settings-spacing": 1
   },
   "packages/sla/src/components/SlaPolicyForm.tsx": {
     "ui-raw-button": 2,
-    "ui-settings-group": 6
+    "ui-settings-spacing": 1
   },
   "packages/sla/src/components/reports/SlaBreachRateReport.tsx": {
     "ui-page-heading": 1,
@@ -1189,6 +1361,9 @@
     "ui-raw-button": 4,
     "ui-settings-group": 4
   },
+  "packages/tickets/src/components/settings/DisplaySettings.tsx": {
+    "ui-settings-spacing": 1
+  },
   "packages/tickets/src/components/templates/TicketTemplatesPage.tsx": {
     "ui-list-spacing": 6
   },
@@ -1208,13 +1383,11 @@
     "ui-create-button": 1
   },
   "packages/tickets/src/components/ticket/TicketInfo.tsx": {
+    "ui-page-heading": 1,
     "ui-raw-button": 3
   },
   "packages/tickets/src/components/ticket/TicketProperties.tsx": {
     "ui-raw-button": 3
-  },
-  "packages/tickets/src/components/ticket/TicketStickyTitle.tsx": {
-    "ui-page-heading": 1
   },
   "packages/tickets/src/components/ticket/TicketStopwatchControls.tsx": {
     "ui-raw-button": 1
@@ -1224,6 +1397,7 @@
   },
   "packages/tickets/src/components/ticket/bento/BentoHero.tsx": {
     "ui-create-button": 1,
+    "ui-page-heading": 1,
     "ui-raw-button": 4
   },
   "packages/tickets/src/components/ticket/bento/BentoTimelineTile.tsx": {
@@ -1237,7 +1411,8 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx": {
-    "ui-raw-button": 5
+    "ui-raw-button": 5,
+    "ui-record-spacing": 21
   },
   "packages/tickets/src/components/ticket/bento/dataTiles.tsx": {
     "ui-create-button": 3,
@@ -1259,7 +1434,8 @@
     "ui-raw-button": 2
   },
   "packages/users/src/components/settings/PasswordChangeForm.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 3,
+    "ui-settings-spacing": 6
   },
   "server/src/app/accept/[token]/AcceptanceForm.tsx": {
     "ui-page-heading": 2
@@ -1324,8 +1500,8 @@
   "server/src/app/msp/service-requests/ServiceRequestsManagementPage.tsx": {
     "ui-list-spacing": 6
   },
-  "server/src/app/msp/settings/sla/page.tsx": {
-    "ui-settings-group": 1
+  "server/src/app/msp/settings/opportunities/OpportunitiesSettingsBody.tsx": {
+    "ui-settings-spacing": 1
   },
   "server/src/app/msp/test/onboarding/page.tsx": {
     "ui-page-heading": 2
@@ -1335,7 +1511,8 @@
   },
   "server/src/app/msp/test/ui-kit/page.tsx": {
     "ui-page-heading": 1,
-    "ui-raw-button": 1
+    "ui-raw-button": 1,
+    "ui-settings-spacing": 1
   },
   "server/src/app/not-found.tsx": {
     "ui-page-heading": 1
@@ -1378,6 +1555,9 @@
   "server/src/components/co-managed/CoManagedPoolQuantity.tsx": {
     "ui-create-button": 1
   },
+  "server/src/components/co-managed/CoManagedSeatPanel.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "server/src/components/co-managed/CoManagedShapeChooser.tsx": {
     "ui-raw-button": 1
   },
@@ -1399,7 +1579,8 @@
     "ui-raw-button": 1
   },
   "server/src/components/keyboard-shortcuts/KeyboardShortcutsPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 1
   },
   "server/src/components/layout/Header.tsx": {
     "ui-create-button": 1,
@@ -1415,8 +1596,11 @@
   "server/src/components/layout/SidebarMenuItem.tsx": {
     "ui-raw-button": 2
   },
+  "server/src/components/licenses/ApplianceAiSection.tsx": {
+    "ui-settings-spacing": 4
+  },
   "server/src/components/licenses/LicenseManagementPage.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-spacing": 4
   },
   "server/src/components/platform-updates/PlatformUpdateDetail.tsx": {
     "ui-page-heading": 1
@@ -1434,19 +1618,28 @@
     "ui-settings-group": 2
   },
   "server/src/components/settings/general/AppearanceSettings.tsx": {
-    "ui-raw-button": 2
+    "ui-raw-button": 2,
+    "ui-settings-spacing": 7
   },
   "server/src/components/settings/general/ClientPortalDomainSettings.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 14
   },
   "server/src/components/settings/general/ClientPortalSettings.tsx": {
-    "ui-raw-button": 3
+    "ui-raw-button": 3,
+    "ui-settings-spacing": 44
   },
   "server/src/components/settings/general/CollapsiblePasswordChangeForm.tsx": {
     "ui-raw-button": 4
   },
   "server/src/components/settings/general/CustomThemeEditor.tsx": {
     "ui-raw-button": 1
+  },
+  "server/src/components/settings/general/ExternalSystemsSettings.tsx": {
+    "ui-settings-spacing": 3
+  },
+  "server/src/components/settings/general/GeneralSettings.tsx": {
+    "ui-settings-spacing": 1
   },
   "server/src/components/settings/general/SignInPagePreview.tsx": {
     "ui-settings-group": 1
@@ -1470,51 +1663,44 @@
   },
   "server/src/components/settings/general/UserManagement.tsx": {
     "ui-raw-button": 1,
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 8
+  },
+  "server/src/components/settings/mcp/AllowedDownloadHostsCard.tsx": {
+    "ui-settings-spacing": 2
+  },
+  "server/src/components/settings/mcp/McpServerSettings.tsx": {
+    "ui-settings-spacing": 2
   },
   "server/src/components/settings/migrations/ExportDetail.tsx": {
-    "ui-settings-group": 11
-  },
-  "server/src/components/settings/migrations/MigrationCarriedSummary.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationConfigurePanel.tsx": {
-    "ui-settings-group": 9
+    "ui-settings-spacing": 1
   },
   "server/src/components/settings/migrations/MigrationConnectForm.tsx": {
     "ui-settings-group": 1
   },
   "server/src/components/settings/migrations/MigrationJobDetail.tsx": {
-    "ui-raw-button": 1,
-    "ui-settings-group": 4
-  },
-  "server/src/components/settings/migrations/MigrationPreflightPanel.tsx": {
-    "ui-settings-group": 3
-  },
-  "server/src/components/settings/migrations/MigrationPreflightRecordsSection.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationPullPanel.tsx": {
-    "ui-settings-group": 2
-  },
-  "server/src/components/settings/migrations/MigrationResultsPanel.tsx": {
-    "ui-settings-group": 1
-  },
-  "server/src/components/settings/migrations/MigrationRunPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-raw-button": 1
   },
   "server/src/components/settings/migrations/TenantImportPanel.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-spacing": 3
   },
   "server/src/components/settings/secrets/SecretDialog.tsx": {
     "ui-raw-button": 1
   },
+  "server/src/components/settings/security/AdminApiKeysSetup.tsx": {
+    "ui-table-column-fixed-width": 1
+  },
   "server/src/components/settings/security/AdminSessionManagement.tsx": {
-    "ui-settings-group": 1
+    "ui-settings-group": 1,
+    "ui-settings-spacing": 18
   },
   "server/src/components/settings/security/AdminWebhooksSetup.tsx": {
     "ui-raw-button": 3,
-    "ui-settings-group": 7
+    "ui-settings-group": 7,
+    "ui-settings-spacing": 8
+  },
+  "server/src/components/settings/security/UserRoleAssignment.tsx": {
+    "ui-table-column-fixed-width": 1
   },
   "server/src/components/surveys/SurveyFormResponse.tsx": {
     "ui-page-heading": 1

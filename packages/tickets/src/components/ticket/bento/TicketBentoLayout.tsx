@@ -71,8 +71,6 @@ import { useContactCreatePermission } from '../../../hooks/useContactCreatePermi
 
 export interface TicketBentoLayoutProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket &
     TicketSlaFields & {
       tenant?: string;
@@ -1114,7 +1112,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
-          titleRef={props.titleRef}
           ticket={ticket}
           statusOptions={props.statusOptions}
           priorityOptions={props.priorityOptions}
@@ -1180,7 +1177,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'who', label: t('bento.groups.who', 'People') },
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
-        breakpoints={{ medium: 760, wide: 1440 }}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={

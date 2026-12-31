@@ -3828,6 +3828,9 @@
     "messages": {
       "unknownAuthor": "Utilisateur inconnu",
       "reply": "Répondre",
+      "replyingTo": "Réponse à {{name}}",
+      "replyParentUnavailable": "Réponse à un message qui n'est plus disponible.",
+      "replyAttachmentOnly": "Pièce jointe",
       "edit": "Modifier",
       "delete": "Supprimer",
       "editFailed": "Impossible d'enregistrer la modification. Si vous avez mentionné quelqu'un, vérifiez que cette personne peut lire la conversation.",

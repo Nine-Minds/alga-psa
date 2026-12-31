@@ -930,8 +930,7 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.bundle'),
       dataIndex: 'name',
-      width: '36%',
-      minWidth: '260px',
+      kind: 'name',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -967,9 +966,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
-      width: '12%',
-      minWidth: '100px',
       render: (_, entry) => {
         const statusLabel = entry.status === 'active'
           ? t('policyManagement.library.statusLabels.active')
@@ -984,9 +982,8 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.type'),
       dataIndex: 'isSystem',
+      kind: 'status',
       keep: 4,
-      width: '12%',
-      minWidth: '110px',
       render: (_, entry) => (
         entry.isSystem
           ? t('policyManagement.library.typeLabels.system')
@@ -996,24 +993,21 @@ export default function PolicyManagement() {
     {
       title: t('policyManagement.library.columns.assignments'),
       dataIndex: 'assignmentCount',
+      kind: 'number',
       keep: 2,
-      width: '12%',
-      minWidth: '120px',
     },
     {
       title: t('policyManagement.library.columns.updated'),
       dataIndex: 'updatedAt',
+      kind: 'date',
       keep: 3,
-      width: '20%',
-      minWidth: '150px',
       render: (value) => formatDate(value as string),
     },
     {
       title: t('policyManagement.library.columns.actions'),
       dataIndex: 'bundleId',
+      kind: 'actions',
       keep: 'always',
-      width: '8%',
-      minWidth: '80px',
       headerClassName: 'text-right',
       cellClassName: 'text-right',
       sortable: false,
@@ -1542,7 +1536,6 @@ export default function PolicyManagement() {
                                   clientTypeFilter={clientScopeTypeFilter}
                                   onClientTypeFilterChange={setClientScopeTypeFilter}
                                   placeholder={t('policyManagement.editor.scopes.selectClient')}
-                                  className="w-full"
                                 />
                                 <CreateButton
                                   id={`authorization-bundle-add-client-scope-${section.resourceType}`}

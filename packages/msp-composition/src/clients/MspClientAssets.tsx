@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry } from '@alga-psa/types';
+import type { ClientMaintenanceSummary, Asset, AssetGroup, AssetGroupKind, AssetTypeRegistryEntry, ColumnDefinition } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ListCard } from '@alga-psa/ui/components/ListToolbar';
 import { BentoStat, BentoTile, BENTO_TONE_TEXT, type BentoTone } from '@alga-psa/ui/components/bento';
@@ -260,10 +260,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     if (view === 'groups') void loadGroups();
   }, [view, loadGroups]);
 
-  const groupColumns = [
+  const groupColumns: ColumnDefinition<AssetGroup>[] = [
     {
       title: t('clientTabs.assets.groups.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, row: AssetGroup) => (
         <span
           id={`client-asset-group-row-${row.group_id}`}
@@ -276,6 +277,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.kind', { defaultValue: 'Kind' }),
       dataIndex: 'kind',
+      kind: 'text',
       keep: 1,
       render: (value: string) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">
@@ -286,6 +288,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location_name',
+      kind: 'text',
       keep: 4,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>
@@ -294,6 +297,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.members', { defaultValue: 'Members' }),
       dataIndex: 'member_count',
+      kind: 'number',
       keep: 2,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
@@ -302,6 +306,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.groups.columns.people', { defaultValue: 'People' }),
       dataIndex: 'people_count',
+      kind: 'number',
       keep: 3,
       render: (value: number | undefined) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value ?? 0}</span>
@@ -309,10 +314,11 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     }
   ];
 
-  const columns = [
+  const columns: ColumnDefinition<Asset>[] = [
         {
       title: t('clientTabs.assets.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: Asset) => (
         <div className="min-w-0">
           <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-900))]">{value}</span>
@@ -323,12 +329,14 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
     {
       title: t('clientTabs.assets.columns.agent', { defaultValue: 'Agent' }),
       dataIndex: 'agent_status',
+      kind: 'status',
       keep: 1,
       render: (_: unknown, record: Asset) => <AssetAgentCell asset={record} now={Date.now()} />
     },
     {
       title: t('clientTabs.assets.columns.patching', { defaultValue: 'Patching' }),
       dataIndex: 'patching',
+      kind: 'status',
       keep: 4,
       render: (_: unknown, record: Asset) => <AssetPatchingCell asset={record} now={Date.now()} />
     },
@@ -337,6 +345,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         {
       title: t('clientTabs.assets.columns.coverage', { defaultValue: 'Coverage' }),
       dataIndex: 'warranty_end_date',
+      kind: 'status',
       keep: 3,
       render: (_: unknown, record: Asset) => (
         <AssetCoverageCell asset={record} now={Date.now()} statuses={assetStatuses} />
@@ -350,6 +359,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         ? t('clientTabs.assets.columns.heldBy', { defaultValue: 'Held by' })
         : t('clientTabs.assets.columns.assignedTo', { defaultValue: 'Assigned to' }),
       dataIndex: 'contact_name',
+      kind: 'person',
       keep: 2,
       render: (value: string | null, record: Asset) =>
         assetCheckoutFlag && record.holder_kind && record.holder_id ? (
@@ -372,6 +382,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
         {
       title: t('clientTabs.assets.columns.location', { defaultValue: 'Location' }),
       dataIndex: 'location',
+      kind: 'text',
       keep: 5,
       render: (value: string | null) => (
         <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-600))]">{value || '—'}</span>

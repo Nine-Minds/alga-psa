@@ -211,6 +211,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
       dataIndex: 'profileName',
+      kind: 'name',
       render: (_value, row) => (
         <button
           type="button"
@@ -234,6 +235,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
       dataIndex: 'chargeCount',
+      kind: 'number',
       keep: 6,
       render: (value) => String(value),
     },
@@ -274,6 +276,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
         defaultValue: 'Fell back to default',
       }),
       dataIndex: 'clientDefaultFallbackAmount',
+      kind: 'number',
       keep: 3,
       render: (value) =>
         Number(value) === 0 ? (
@@ -292,6 +295,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           {
             title: t('spendByProfile.columns.change', { defaultValue: 'Change' }),
             dataIndex: 'billingProfileId',
+            kind: 'number',
             keep: 2,
             render: (_value: unknown, row: SpendByProfileRow) => {
               const prior = comparisonByProfileId.get(row.billingProfileId)?.total ?? 0;

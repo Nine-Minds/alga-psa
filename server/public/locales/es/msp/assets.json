@@ -498,7 +498,6 @@
     "assetTag": "Etiqueta de activo: {{tag}}",
     "actions": {
       "createTicket": "Agregar ticket",
-      "menu": "Acciones",
       "refreshing": "Actualizando...",
       "refreshData": "Actualizar datos",
       "rebootDevice": "Reiniciar dispositivo",

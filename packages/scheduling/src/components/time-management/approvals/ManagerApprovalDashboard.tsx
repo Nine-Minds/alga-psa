@@ -245,7 +245,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.select', { defaultValue: 'Select' }),
             dataIndex: 'select',
-            width: '10%',
+            kind: 'selection',
             sortable: false, // Non-data column, sorting disabled
             render: (_, record) => {
               const isDisabled = record.approval_status === 'CHANGES_REQUESTED' || record.approval_status === 'APPROVED';
@@ -273,7 +273,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.employee', { defaultValue: 'Employee' }),
             dataIndex: 'employee_name',
-            width: '20%'
+            kind: 'name',
           },
           {
             title: t('managerDashboard.columns.period', { defaultValue: 'Period' }),
@@ -282,8 +282,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
             // parses ISO-8601 date strings for accurate chronological sorting.
             // The render function displays both start and end dates from the full record.
             dataIndex: 'time_period.start_date',
+            kind: 'text',
             keep: 1,
-            width: '25%',
             render: (_, record) => (
               <>
                 {record.time_period?.start_date ? formatDate(parseISO(record.time_period.start_date), { dateStyle: 'medium' }) : t('common.fallbacks.na', { defaultValue: 'N/A' })} -{' '}
@@ -310,6 +310,7 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
           {
             title: t('managerDashboard.columns.actions', { defaultValue: 'Actions' }),
             dataIndex: 'actions',
+            kind: 'actions',
             // Row buttons cannot end in "…": wide enough for them in every language.
             minWidth: '250px',
             sortable: false, // Non-data column, sorting disabled

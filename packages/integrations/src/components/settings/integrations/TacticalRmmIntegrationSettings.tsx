@@ -420,7 +420,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.mappings.org', { defaultValue: 'Tactical organization' }),
       dataIndex: 'external_organization_name',
-      minWidth: '180px',
+      kind: 'name',
       render: (_v, m) => (
         <div className="min-w-0">
           <div className="text-sm font-medium truncate">
@@ -435,8 +435,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.mappings.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      kind: 'control',
       keep: 1,
-      minWidth: '240px',
       sortable: false,
       render: (_v, m) => (
         <ClientPicker
@@ -459,8 +459,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
       keep: 4,
-      minWidth: '240px',
       sortable: false,
       render: (_v, m) => (
         <ContactPicker
@@ -481,8 +481,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
       keep: 3,
-      minWidth: '150px',
       sortable: false,
       render: (_v, m) => (
         <CustomSelect
@@ -497,8 +497,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
       keep: 5,
-      minWidth: '160px',
       sortable: false,
       render: (_v, m) => (
         <RmmOrganizationBillingProfileSelect
@@ -512,8 +512,8 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
     {
       title: t('integrations.rmm.tactical.autoSync', { defaultValue: 'Auto-sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'selection',
       keep: 2,
-      minWidth: '90px',
       sortable: false,
       render: (_v, m) => (
         <Switch

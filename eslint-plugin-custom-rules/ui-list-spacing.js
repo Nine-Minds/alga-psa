@@ -27,33 +27,36 @@ export function rawSpacingClasses(text) {
     .map((match) => ({ name: match[0], index: match.index }));
 }
 
+/** Visitors that call `add` for each raw class in a `className` or a `cn()` call that `applies(node)` accepts. */
+export function classVisitors(context, add, applies = () => true) {
+  const source = context.sourceCode;
+  const seen = new Set();
+
+  const addClasses = (node) => {
+    if (!applies(node)) return;
+    // Blank the quotes, backticks and `${` `}` around the string, so offsets stay the same.
+    const text = source.getText(node).replace(/^["'`}]|(?:["'`]|\$\{)$/g, (edge) => " ".repeat(edge.length));
+    for (const { name, index } of rawSpacingClasses(text)) {
+      const start = node.range[0] + index;
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const range = [start, start + name.length];
+      add({ range, loc: { start: source.getLocFromIndex(range[0]), end: source.getLocFromIndex(range[1]) } });
+    }
+  };
+
+  return {
+    "JSXAttribute[name.name=/[cC]lassName$/] Literal": addClasses,
+    "JSXAttribute[name.name=/[cC]lassName$/] TemplateElement": addClasses,
+    "CallExpression[callee.name=/^(cn|clsx)$/] Literal": addClasses,
+    "CallExpression[callee.name=/^(cn|clsx)$/] TemplateElement": addClasses,
+  };
+}
+
 export default createRatchetRule({
   name: "ui-list-spacing",
   description: "Disallow new raw spacing and control heights on list pages",
   pattern: "Raw spacing or control height class on a list page",
   sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing)",
-  visitors: (context, add) => {
-    const source = context.sourceCode;
-    if (!LIST_PAGE.test(source.text)) return {};
-    const seen = new Set();
-
-    const addClasses = (node) => {
-      // Blank the quotes, backticks and `${` `}` around the string, so offsets stay the same.
-      const text = source.getText(node).replace(/^["'`}]|(?:["'`]|\$\{)$/g, (edge) => " ".repeat(edge.length));
-      for (const { name, index } of rawSpacingClasses(text)) {
-        const start = node.range[0] + index;
-        if (seen.has(start)) continue;
-        seen.add(start);
-        const range = [start, start + name.length];
-        add({ range, loc: { start: source.getLocFromIndex(range[0]), end: source.getLocFromIndex(range[1]) } });
-      }
-    };
-
-    return {
-      "JSXAttribute[name.name=/[cC]lassName$/] Literal": addClasses,
-      "JSXAttribute[name.name=/[cC]lassName$/] TemplateElement": addClasses,
-      "CallExpression[callee.name=/^(cn|clsx)$/] Literal": addClasses,
-      "CallExpression[callee.name=/^(cn|clsx)$/] TemplateElement": addClasses,
-    };
-  },
+  visitors: (context, add) => (LIST_PAGE.test(context.sourceCode.text) ? classVisitors(context, add) : {}),
 });
