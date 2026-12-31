@@ -38,6 +38,6 @@ describe('serialized charge editing', () => {
       onSave={vi.fn()} onClose={vi.fn()} />);
     expect(document.getElementById('edit-service-increase-button')).not.toBeDisabled();
     fireEvent.click(document.getElementById('edit-service-increase-button')!);
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('2');
+    expect(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' })).toHaveValue('2');
   });
 });

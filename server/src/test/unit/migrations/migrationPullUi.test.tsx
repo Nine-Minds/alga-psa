@@ -12,6 +12,7 @@
  * the screens ask for exist in every locale.
  */
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -54,14 +55,13 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   // The title is rendered, because which flow the dialog says it is opening is
   // part of what is under test.
-  Dialog: ({ isOpen, title, children }: any) => (isOpen ? <div><h2>{title}</h2>{children}</div> : null),
+  Dialog: ({ isOpen, title, children, footer }: any) => (isOpen ? <div><h2>{title}</h2>{children}{footer}</div> : null),
   DialogContent: ({ children }: any) => <div>{children}</div>,
   DialogFooter: ({ children }: any) => <div>{children}</div>,
 }));
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ variant: _variant, size: _size, children, ...props }: any) => <button {...props}>{children}</button>,
 }));
-vi.mock('@alga-psa/ui/components/Input', () => ({ Input: (props: any) => <input {...props} /> }));
 vi.mock('@alga-psa/ui/components/Label', () => ({ Label: ({ children, ...props }: any) => <label {...props}>{children}</label> }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
   Switch: ({ id, checked, onCheckedChange, label }: any) => (
@@ -98,11 +98,14 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
 }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
-  default: ({ id, value, onValueChange, options = [] }: any) => (
-    <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>
-      {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-  ),
+  default: function MockSelect({ id, value, onValueChange, options = [] }: any) {
+    const field = useFormFieldControl(id);
+    return (
+      <select id={id} {...field.aria} value={value} onChange={(event) => onValueChange(event.target.value)}>
+        {options.map((option: any) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/components/Spinner', () => ({ __esModule: true, default: () => <span>…</span> }));
 

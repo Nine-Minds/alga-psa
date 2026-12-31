@@ -159,14 +159,6 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
   ),
 }));
 
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: ({ label, ...props }: { label?: string } & Record<string, unknown>) => (
-    <label>
-      <span>{label}</span>
-      <input {...props} />
-    </label>
-  ),
-}));
 
 vi.mock('@alga-psa/ui/components/Skeleton', () => ({
   Skeleton: ({ className }: { className?: string }) => <div data-testid="skeleton-block" className={className} />,
@@ -402,7 +394,7 @@ describe('RightSidebarContent history search', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
-    fireEvent.change(screen.getByLabelText('Chat title'), { target: { value: 'Renamed search hit' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Chat title' }), { target: { value: 'Renamed search hit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,13 +30,16 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/migrations/tenantExportActions', () => actions);
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ options, value, onValueChange, id }: any) => (
-    <select id={id} value={value} onChange={event => onValueChange(event.target.value)}>
-      {options.map((option: any) => (
-        <option key={option.value} value={option.value}>{option.label}</option>
-      ))}
-    </select>
-  ),
+  default: function MockSelect({ options, value, onValueChange, id }: any) {
+    const field = useFormFieldControl(id);
+    return (
+      <select id={id} {...field.aria} value={value} onChange={event => onValueChange(event.target.value)}>
+        {options.map((option: any) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
   Switch: ({ id, checked, onCheckedChange }: any) => (

@@ -229,7 +229,7 @@ describe('ticket detail variable insertion', () => {
     expect(replaceTemplateVariables(token, getSampleDataForPreview('ticket-closed', token))).toBe(example);
     expect(Handlebars.compile(token, { strict: true })(getNestedTemplateExampleData('ticket-closed'))).toBe(example);
 
-    const editor = screen.getByLabelText(field);
+    const editor = screen.getByRole('textbox', { name: field });
     if (!(editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement)) {
       throw new Error(`Not an editable field: ${field}`);
     }

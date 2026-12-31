@@ -13,7 +13,6 @@ vi.mock('@/lib/actions/coManagedSharedWorkActions', () => ({
 vi.mock('../../../components/co-managed/CoManagedWorkSignalsProvider', () => ({ useCoManagedWorkSignals: () => ({ refresh: mocks.refresh }) }));
 vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, variant: _v, ...rest }: any) => <button {...rest}>{children}</button> }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({ Dialog: ({ children, footer }: any) => <div>{children}{footer}</div>, DialogContent: ({ children }: any) => <div>{children}</div> }));
-vi.mock('@alga-psa/ui/components/TextArea', () => ({ TextArea: ({ label, onChange, ...rest }: any) => <textarea aria-label={label} onChange={onChange} {...rest} /> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 const resource = { kind: 'ticket', tenant: 't1', id: 'tk1' } as any;
@@ -23,7 +22,7 @@ const KEYS: Record<string, string> = { INVALID_HANDOFF: 'invalidHandoff', HANDOF
 const onSaved = vi.fn(); const onClose = vi.fn(); const onReload = vi.fn();
 const open = (action: 'escalate' | 'handback' | 'revoke' = 'escalate') => {
   render(<CoManagedHandoffDialog action={action} side="customer" resource={resource} revision={3} onSaved={onSaved} onClose={onClose} onReload={onReload} />);
-  fireEvent.change(screen.getByLabelText('coManaged.ticket.note'), { target: { value: 'Please look' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'coManaged.ticket.note' }), { target: { value: 'Please look' } });
 };
 const submit = () => document.getElementById('co-ticket-handoff-submit') as HTMLButtonElement;
 beforeEach(() => { vi.resetAllMocks(); });
