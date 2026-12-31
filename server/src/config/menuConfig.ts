@@ -358,6 +358,8 @@ export const bottomMenuItems: MenuItem[] = [
 ];
 
 // Settings navigation sections - used when sidebar is in 'settings' mode
+// These correspond to the settings tabs in SettingsPage
+// LEVERAGE: pattern settings-tabs-twice — the settings tab set is defined twice (here, and in SettingsPage.tsx's allTabs builder); the two lists drift. Both lists should derive from one gated registry (cf. providerRegistry.ts requiresEnterprise).
 export const settingsNavigationSections: NavigationSection[] = [
   {
     title: 'Organization & access',
@@ -375,14 +377,6 @@ export const settingsNavigationSections: NavigationSection[] = [
         availableEditions: ENTERPRISE_ONLY_EDITIONS,
       },
       { name: 'Client portal', translationKey: 'settings.tabs.clientPortal', icon: AtSign, href: '/msp/settings/client-portal' },
-      {
-        name: 'MCP',
-        translationKey: 'settings.tabs.mcp',
-        icon: Server,
-        href: '/msp/settings/mcp-server',
-        requiresAdmin: true,
-        availableEditions: ENTERPRISE_ONLY_EDITIONS,
-      },
       { name: 'License', translationKey: 'settings.tabs.license', icon: BadgeCheck, href: '/msp/licenses', requiresSelfHost: true },
     ]
   },
@@ -422,6 +416,14 @@ export const settingsNavigationSections: NavigationSection[] = [
       { name: 'Secrets', translationKey: 'settings.tabs.secrets', icon: KeyRound, href: '/msp/settings/secrets' },
       { name: 'Imports & exports', translationKey: 'settings.tabs.importExport', icon: Download, href: '/msp/settings/import-export' },
       { name: 'Integrations', translationKey: 'settings.tabs.integrations', icon: Plug, href: '/msp/settings/integrations' },
+      {
+        name: 'MCP server',
+        translationKey: 'settings.tabs.mcpServer',
+        icon: Server,
+        href: '/msp/settings/mcp-server',
+        requiresAdmin: true,
+        availableEditions: ENTERPRISE_ONLY_EDITIONS,
+      },
       {
         name: 'Extensions',
         translationKey: 'settings.tabs.extensions',

@@ -111,17 +111,20 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     ['psa', 'community', 'Admin', false],
     ['algadesk', 'enterprise', 'Admin', false],
     ['co_managed', 'enterprise', 'Admin', false],
-  ] as const)('gates Organization & access → MCP for %s %s %s', async (productCode, edition, role, visible) => {
+  ] as const)('gates Data & integration → MCP server for %s %s %s', async (productCode, edition, role, visible) => {
     useProduct.mockReturnValue({ productCode, edition });
     getCurrentUser.mockResolvedValue({ user_type: 'internal', roles: [{ role_name: role }] });
     await act(async () => {
       render(<SidebarWithFeatureFlags mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
     });
     const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
-    const organization = sections.find((section) => section.translationKey === 'settings.sections.organizationAccess');
-    const link = organization?.items.find((item) => item.href === '/msp/settings/mcp-server');
-    if (visible) expect(link?.name).toBe('MCP');
-    else expect(link).toBeUndefined();
+    const holders = sections.filter((section) => section.items.some((item) => item.href === '/msp/settings/mcp-server'));
+    expect(holders.map((section) => section.translationKey)).toEqual(visible ? ['settings.sections.dataIntegration'] : []);
+    if (visible) {
+      const { items } = holders[0];
+      const afterIntegrations = items[items.findIndex((item) => item.href === '/msp/settings/integrations') + 1];
+      expect(afterIntegrations).toMatchObject({ name: 'MCP server', href: '/msp/settings/mcp-server' });
+    }
   });
 
   it('uses the admin flag from the shell without a second identity request', async () => {
@@ -129,7 +132,7 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     render(<SidebarWithFeatureFlags directoryShell={directoryShell} mode="settings" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
     await waitFor(() => {
       const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].settingsSectionsOverride;
-      expect(sections.flatMap((section) => section.items.map((item) => item.name))).toContain('MCP');
+      expect(sections.flatMap((section) => section.items.map((item) => item.name))).toContain('MCP server');
     });
     expect(getCurrentUser).not.toHaveBeenCalled();
   });

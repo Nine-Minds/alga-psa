@@ -137,7 +137,6 @@ describe('menuConfig i18n metadata', () => {
       'settings.tabs.language',
       'settings.tabs.appearance',
       'settings.tabs.clientPortal',
-      'settings.tabs.mcp',
       'settings.tabs.license',
       'settings.tabs.ticketing',
       'settings.tabs.tags',
@@ -153,6 +152,7 @@ describe('menuConfig i18n metadata', () => {
       'settings.tabs.secrets',
       'settings.tabs.importExport',
       'settings.tabs.integrations',
+      'settings.tabs.mcpServer',
       'settings.tabs.extensions',
       'settings.tabs.experimentalFeatures',
     ]);
