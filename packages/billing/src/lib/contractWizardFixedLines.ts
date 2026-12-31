@@ -56,6 +56,7 @@ export function projectFixedLinesForSubmission(
     invoice_line_subtitle: line.invoice_line_subtitle?.trim() || null,
     location_id: line.location_id,
     billing_frequency: line.billing_frequency,
+    cadence_owner: line.cadence_owner,
     billing_timing: line.billing_timing,
     enable_proration: line.enable_proration,
     base_rate: line.base_rate ?? null,

@@ -4,6 +4,7 @@ export type CustodyErrorCode =
   | 'ticket_not_found'
   | 'ticket_has_no_client'
   | 'client_mismatch'
+  | 'asset_identity_conflict'
   | 'open_episode_exists'
   | 'episode_closed'
   | 'invalid_transition'

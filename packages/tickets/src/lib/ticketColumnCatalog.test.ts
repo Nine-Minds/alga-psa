@@ -3,8 +3,8 @@ import { TICKET_COLUMNS, resolveTicketColumnVisibility } from './ticketColumnCat
 
 describe('ticket column catalog: contact column', () => {
   it('is visible by default so a VIP requester badge is seen', () => {
-    const contact = TICKET_COLUMNS.find((c) => c.key === 'contact');
-    expect(contact?.defaultVisible).toBe(true);
+    const contact = TICKET_COLUMNS.find((c) => c.id === 'contact');
+    expect(contact?.hiddenByDefault).toBe(false);
     expect(resolveTicketColumnVisibility().contact).toBe(true);
   });
 

@@ -5,8 +5,10 @@ let tables: Record<string, Row[]> = {};
 let permissionGranted = true;
 let executeCommandGranted = true;
 const adapterCalls: Array<{ op: string; ref: any }> = [];
+let remoteUrl = 'https://remote.example/x';
 
 vi.mock('@alga-psa/auth', () => ({
+  getApiKeyUserOverride: () => undefined,
   withAuth: (fn: any) => (...args: any[]) => fn({ user_id: 'u1' }, { tenant: 'tenant_1' }, ...args),
   hasPermission: vi.fn(async (_user: any, resource: string) =>
     resource === 'rmm' ? executeCommandGranted : permissionGranted),
@@ -17,6 +19,9 @@ vi.mock('@alga-psa/db', () => {
     private filters: Row[] = [];
     constructor(private readonly table: string) {}
     where(w: Row) { this.filters.push(w); return this; }
+    whereIn(column: string, values: unknown[]) { this.filters.push({ [column]: values[0] }); return this; }
+    orderBy() { return this; }
+    async select() { return (tables[this.table] || []).filter((r) => this.filters.every((w) => Object.entries(w).every(([k, v]) => r[k] === v))); }
     async first(cols?: any[]) {
       const rows = (tables[this.table] || []).filter((r) => this.filters.every((w) => Object.entries(w).every(([k, v]) => r[k] === v)));
       const row = rows[0];
@@ -41,9 +46,15 @@ vi.mock('@alga-psa/db', () => {
   };
 });
 
+// The record decision runs for real; these two stand in for the stored subject facts and bundle rows.
+vi.mock('@alga-psa/authorization/subject/resolver', async () => ({
+  resolveAuthorizationSubject: (await import('../../../../test-utils/authorizationSubjectFixture')).resolveFixtureAuthorizationSubject,
+}));
+vi.mock('@alga-psa/authorization/bundles/service', () => ({ resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []) }));
+
 vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
   resolveRmmAssetDeviceActions: vi.fn(async (provider: string) =>
-    provider === 'tacticalrmm' || provider === 'datto'
+    provider === 'tacticalrmm' || provider === 'datto' || provider === 'xcitium' || provider === 'action1'
       ? {
           runScript: async (ref: any, scriptId: string) => {
             adapterCalls.push({ op: `runScript:${scriptId}`, ref });
@@ -51,7 +62,7 @@ vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
           },
           refresh: async (ref: any) => { adapterCalls.push({ op: 'refresh', ref }); },
           remoteControlTypes: async (ref: any) => { adapterCalls.push({ op: 'remoteControlTypes', ref }); return ['splashtop']; },
-          remoteControlUrl: async (ref: any) => { adapterCalls.push({ op: 'remoteControlUrl', ref }); return 'https://remote.example/x'; },
+          remoteControlUrl: async (ref: any, type: string) => { adapterCalls.push({ op: `remoteControlUrl:${type}`, ref }); return remoteUrl; },
           reboot: async (ref: any) => {
             adapterCalls.push({ op: 'reboot', ref });
             if (ref.deviceId === 'OFFLINE') throw new Error('Unable to contact the agent');
@@ -62,7 +73,7 @@ vi.mock('@alga-psa/integrations/lib/rmm/assetDeviceActions', () => ({
 }));
 
 const workstation = {
-  asset_id: 'asset_1', asset_type: 'workstation', name: 'pc-1',
+  asset_id: 'asset_1', asset_type: 'workstation', client_id: 'client_1', name: 'pc-1',
   rmm_provider: 'tacticalrmm', rmm_device_id: 'AGENT-1', agent_status: 'online',
   last_seen_at: new Date('2026-09-09T11:58:00Z'), last_rmm_sync_at: new Date('2026-09-09T12:00:00Z'),
 };
@@ -72,18 +83,22 @@ describe('asset RMM actions (provider dispatch)', () => {
     permissionGranted = true;
     executeCommandGranted = true;
     adapterCalls.length = 0;
+    remoteUrl = 'https://remote.example/x';
     tables = {
       assets: [
         workstation,
-        { asset_id: 'asset_lvl', asset_type: 'workstation', name: 'lvl-1', rmm_provider: 'levelio', rmm_device_id: 'dev-9', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
-        { asset_id: 'asset_manual', asset_type: 'workstation', name: 'manual', rmm_provider: null, rmm_device_id: null, agent_status: null, last_seen_at: null, last_rmm_sync_at: null },
-        { asset_id: 'asset_datto', asset_type: 'workstation', name: 'dt-1', rmm_provider: 'datto', rmm_device_id: 'DEV-UID-1', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
-        { asset_id: 'asset_offline', asset_type: 'server', name: 'srv-1', rmm_provider: 'tacticalrmm', rmm_device_id: 'OFFLINE', agent_status: 'offline', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_lvl', asset_type: 'workstation', client_id: 'client_1', name: 'lvl-1', rmm_provider: 'levelio', rmm_device_id: 'dev-9', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_manual', asset_type: 'workstation', client_id: 'client_1', name: 'manual', rmm_provider: null, rmm_device_id: null, agent_status: null, last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_xcitium', asset_type: 'server', client_id: 'client_1', name: 'xc-1', rmm_provider: 'xcitium', rmm_device_id: '969', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_action1', asset_type: 'workstation', client_id: 'client_1', name: 'a1-1', rmm_provider: 'action1', rmm_device_id: 'endpoint-1', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_datto', asset_type: 'workstation', client_id: 'client_1', name: 'dt-1', rmm_provider: 'datto', rmm_device_id: 'DEV-UID-1', agent_status: 'online', last_seen_at: null, last_rmm_sync_at: null },
+        { asset_id: 'asset_offline', asset_type: 'server', client_id: 'client_1', name: 'srv-1', rmm_provider: 'tacticalrmm', rmm_device_id: 'OFFLINE', agent_status: 'offline', last_seen_at: null, last_rmm_sync_at: null },
       ],
       workstation_assets: [
         { asset_id: 'asset_1', current_user: 'robin', uptime_seconds: 3600, lan_ip: '192.168.1.42', wan_ip: '203.0.113.9', cpu_utilization_percent: null, memory_usage_percent: null, memory_used_gb: null, ram_gb: 16, disk_usage: [{ name: 'C:', total_gb: 476.9, free_gb: 266.6, utilization_percent: 44 }] },
       ],
       server_assets: [],
+      asset_associations: [],
     };
   });
 
@@ -146,19 +161,40 @@ describe('asset RMM actions (provider dispatch)', () => {
     expect(await triggerRmmReboot('asset_1')).toMatchObject({ success: true });
   });
 
-  it('gates Datto Web Remote on rmm execute_command, listing nothing when it would be refused', async () => {
+  it.each(['asset_datto', 'asset_xcitium', 'asset_action1'])('gates remote access to %s on rmm execute_command', async assetId => {
     const { getAssetRemoteControlTypes, getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
-    expect(await getAssetRemoteControlTypes('asset_datto')).toEqual(['splashtop']);
-    expect(await getAssetRemoteControlUrl('asset_datto', 'splashtop')).toBe('https://remote.example/x');
+    expect(await getAssetRemoteControlTypes(assetId)).toEqual(['splashtop']);
+    expect(await getAssetRemoteControlUrl(assetId, 'splashtop')).toBe('https://remote.example/x');
 
     adapterCalls.length = 0;
     executeCommandGranted = false;
-    expect(await getAssetRemoteControlTypes('asset_datto')).toEqual([]);
-    await expect(getAssetRemoteControlUrl('asset_datto', 'splashtop')).rejects.toThrow('Permission denied: Cannot execute RMM commands');
+    expect(await getAssetRemoteControlTypes(assetId)).toEqual([]);
+    await expect(getAssetRemoteControlUrl(assetId, 'splashtop')).rejects.toThrow('Permission denied: Cannot execute RMM commands');
     expect(adapterCalls).toEqual([]);
 
     // Other providers keep the asset-update gate only.
     expect(await getAssetRemoteControlTypes('asset_1')).toEqual(['splashtop']);
     expect(await getAssetRemoteControlUrl('asset_1', 'splashtop')).toBe('https://remote.example/x');
+  });
+
+  it('hands an unknown provider type to the adapter and returns its https or app-launch URL', async () => {
+    const { getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+    expect(await getAssetRemoteControlUrl('asset_1', 'Fancy Remote')).toBe('https://remote.example/x');
+    expect(adapterCalls.map((c) => c.op)).toEqual(['remoteControlUrl:fancy_remote']);
+    remoteUrl = 'ninjarmm://session/42';
+    expect(await getAssetRemoteControlUrl('asset_1', 'ninjaone_remote')).toBe('ninjarmm://session/42');
+  });
+
+  it.each(['javascript:alert(1)', ' data:text/html,x', 'file:///etc/passwd'])(
+    'refuses a provider URL with an unsafe scheme (%j)', async (url) => {
+      const { getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+      remoteUrl = url;
+      expect(await getAssetRemoteControlUrl('asset_1', 'splashtop')).toBeNull();
+    });
+
+  it('rejects a malformed type before any adapter call', async () => {
+    const { getAssetRemoteControlUrl } = await import('@alga-psa/integrations/actions/integrations/assetRmmActions');
+    await expect(getAssetRemoteControlUrl('asset_1', '../x')).rejects.toThrow('Invalid remote control type');
+    expect(adapterCalls).toEqual([]);
   });
 });

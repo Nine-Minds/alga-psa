@@ -43,7 +43,7 @@ export default function ResponseTrendChart({ trend }: ResponseTrendChartProps) {
     <Card className="col-span-1 flex flex-col border-border-200 shadow-sm transition-shadow duration-200 hover:shadow-md">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <CardTitle className="text-base font-semibold text-text-900">
-          {t('dashboard.responseTrend.title', { defaultValue: 'Response Trend' })}
+          {t('dashboard.responseTrend.title', { defaultValue: 'Response trend' })}
         </CardTitle>
         <div className="rounded-lg bg-primary-500/10 p-2 shadow-sm">
           <Sparkles className="h-4 w-4 text-primary-500" />
@@ -107,7 +107,7 @@ export default function ResponseTrendChart({ trend }: ResponseTrendChartProps) {
                       return [
                         `${value.toFixed(1)} ★`,
                         t('dashboard.responseTrend.tooltip.averageRating', {
-                          defaultValue: 'Average Rating',
+                          defaultValue: 'Average rating',
                         }),
                       ];
                     }

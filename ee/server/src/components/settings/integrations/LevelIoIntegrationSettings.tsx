@@ -10,7 +10,6 @@ import { Copy, Eye, EyeOff } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -22,6 +21,7 @@ import { getAllContacts } from '@alga-psa/clients/actions';
 import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
 import { lookupClientsByIds, useClientNames } from '@alga-psa/ui/hooks/useClientNames';
 import type { PickerClientOption } from '@alga-psa/ui/components/AsyncClientPicker';
+import { SettingsField, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import type { IContact, ColumnDefinition } from '@alga-psa/types';
 import {
   backfillLevelIoAlerts,
@@ -61,7 +61,7 @@ type WebhookInfo = {
   eventTypes: string[];
 };
 
-export default function LevelIoIntegrationSettings() {
+export default function LevelIoIntegrationSettings({ onConnectionChange }: { onConnectionChange?: () => void }) {
   const { t } = useTranslation('msp/integrations');
   const [apiKey, setApiKey] = useState('');
   const [hasApiKey, setHasApiKey] = useState(false);
@@ -152,16 +152,14 @@ export default function LevelIoIntegrationSettings() {
       setError(t('integrations.rmm.levelio.errors.loadState', { defaultValue: 'Failed to load Level integration state' }));
     } finally {
       if (!background) setIsLoading(false);
+      onConnectionChange?.();
     }
-  }, [t]);
+  }, [t, onConnectionChange]);
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  const statusBadge = isActive
-    ? <Badge variant="default">{t('integrations.rmm.levelio.status.connected', { defaultValue: 'Connected' })}</Badge>
-    : <Badge variant="outline">{t('integrations.rmm.levelio.status.disconnected', { defaultValue: 'Not connected' })}</Badge>;
   const syncStatusLabel = syncStatus.charAt(0).toUpperCase() + syncStatus.slice(1);
 
   const handleSave = () => {
@@ -373,8 +371,9 @@ export default function LevelIoIntegrationSettings() {
 
   const columns: ColumnDefinition<MappingRow>[] = [
     {
-      title: t('integrations.rmm.levelio.mappings.group', { defaultValue: 'Level Group' }),
+      title: t('integrations.rmm.levelio.mappings.group', { defaultValue: 'Level group' }),
       dataIndex: 'external_organization_id',
+      kind: 'name',
       render: (_v, mapping) => (
         <>
           <div className="font-medium">
@@ -387,8 +386,10 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped Client' }),
+      title: t('integrations.rmm.levelio.mappings.mappedClient', { defaultValue: 'Mapped client' }),
       dataIndex: 'client_id',
+      kind: 'control',
+      keep: 1,
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -408,6 +409,8 @@ export default function LevelIoIntegrationSettings() {
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
+      keep: 3,
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -415,7 +418,6 @@ export default function LevelIoIntegrationSettings() {
           value={mapping.contact_assignment_mode ?? 'suggest'}
           onValueChange={(mode) => handlePeopleModeChange(mapping.mapping_id, mode)}
           options={peopleModeOptions}
-          className="min-w-[160px]"
         />
       ),
     },
@@ -423,6 +425,8 @@ export default function LevelIoIntegrationSettings() {
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
+      keep: 5,
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -434,8 +438,10 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default Contact' }),
+      title: t('integrations.rmm.levelio.mappings.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
+      keep: 4,
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -451,8 +457,10 @@ export default function LevelIoIntegrationSettings() {
       ),
     },
     {
-      title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto Sync' }),
+      title: t('integrations.rmm.levelio.mappings.autoSync', { defaultValue: 'Auto sync' }),
       dataIndex: 'auto_sync_assets',
+      kind: 'status',
+      keep: 2,
       sortable: false,
       render: (_v, mapping) => (
         mapping.auto_sync_assets
@@ -463,7 +471,7 @@ export default function LevelIoIntegrationSettings() {
   ];
 
   return (
-    <div className="space-y-6" id="levelio-integration-settings">
+    <div className="space-y-block" id="levelio-integration-settings">
       <RmmOrganizationClientChangeDialog
         mappingId={pendingClientChange?.mappingId ?? null}
         pendingClientName={pendingClientName}
@@ -486,271 +494,241 @@ export default function LevelIoIntegrationSettings() {
         </Alert>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.connection.title', { defaultValue: 'Level Connection' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.levelio.connection.description', {
-              defaultValue: 'Connect to Level (level.io) with an API key. Keys are created in Level under Settings > API.',
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.rmm.levelio.status.label', { defaultValue: 'Status: ' })}{statusBadge}
-            </div>
-            <div className="text-sm text-muted-foreground">
-              {syncError
-                ? t('integrations.rmm.levelio.connection.syncLabelWithError', { defaultValue: 'Sync: {{status}} ({{error}})', status: syncStatusLabel, error: syncError })
-                : t('integrations.rmm.levelio.connection.syncLabel', { defaultValue: 'Sync: {{status}}', status: syncStatusLabel })}
-            </div>
-          </div>
+      <SettingsSection
+        title={t('integrations.rmm.levelio.connection.title', { defaultValue: 'Level connection' })}
+        description={t('integrations.rmm.levelio.connection.description', {
+          defaultValue: 'Connect to Level (level.io) with an API key. Keys are created in Level under Settings > API.',
+        })}
+      >
+        <SettingsField
+          label={t('integrations.rmm.levelio.fields.apiKey', {
+            defaultValue: 'API key ({{state}})',
+            state: hasApiKey
+              ? t('integrations.rmm.levelio.fields.apiKeyStateSaved', { defaultValue: 'saved' })
+              : t('integrations.rmm.levelio.fields.apiKeyStateRequired', { defaultValue: 'required' }),
+          })}
+          htmlFor="levelio-api-key"
+        >
+          <Input
+            id="levelio-api-key"
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={hasApiKey
+              ? t('integrations.rmm.levelio.fields.apiKeyPlaceholderExisting', { defaultValue: 'Enter a new key to replace the saved one' })
+              : t('integrations.rmm.levelio.fields.apiKeyPlaceholderNew', { defaultValue: 'Paste your Level API key' })}
+          />
+        </SettingsField>
 
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="levelio-api-key">
-              {t('integrations.rmm.levelio.fields.apiKey', {
-                defaultValue: 'API key ({{state}})',
-                state: hasApiKey
-                  ? t('integrations.rmm.levelio.fields.apiKeyStateSaved', { defaultValue: 'saved' })
-                  : t('integrations.rmm.levelio.fields.apiKeyStateRequired', { defaultValue: 'required' }),
-              })}
-            </label>
-            <Input
-              id="levelio-api-key"
-              type="password"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={hasApiKey
-                ? t('integrations.rmm.levelio.fields.apiKeyPlaceholderExisting', { defaultValue: 'Enter a new key to replace the saved one' })
-                : t('integrations.rmm.levelio.fields.apiKeyPlaceholderNew', { defaultValue: 'Paste your Level API key' })}
-            />
-          </div>
+        <SettingsRow>
+          <Button id="levelio-save-config" onClick={handleSave} disabled={isSaving || isLoading || (!apiKey.trim() && !hasApiKey)}>
+            {t('integrations.rmm.levelio.actions.saveConfiguration', { defaultValue: 'Save configuration' })}
+          </Button>
+          <Button id="levelio-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading || !hasApiKey}>
+            {t('integrations.rmm.levelio.actions.testConnection', { defaultValue: 'Test connection' })}
+          </Button>
+          <Button id="levelio-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading || (!isActive && !hasApiKey)}>
+            {t('integrations.rmm.levelio.actions.disconnect', { defaultValue: 'Disconnect' })}
+          </Button>
+        </SettingsRow>
 
-          <div className="flex flex-wrap gap-2">
-            <Button id="levelio-save-config" onClick={handleSave} disabled={isSaving || isLoading || (!apiKey.trim() && !hasApiKey)}>
-              {t('integrations.rmm.levelio.actions.saveConfiguration', { defaultValue: 'Save Configuration' })}
-            </Button>
-            <Button id="levelio-test-connection" variant="outline" onClick={handleTest} disabled={isTesting || isLoading || !hasApiKey}>
-              {t('integrations.rmm.levelio.actions.testConnection', { defaultValue: 'Test Connection' })}
-            </Button>
-            <Button id="levelio-disconnect" variant="outline" onClick={handleDisconnect} disabled={isDisconnecting || isLoading || (!isActive && !hasApiKey)}>
-              {t('integrations.rmm.levelio.actions.disconnect', { defaultValue: 'Disconnect' })}
-            </Button>
-          </div>
-
-          <div className="text-xs text-muted-foreground">
+        <div className="space-y-fact text-sm text-muted-foreground">
+          <p>
+            {syncError
+              ? t('integrations.rmm.levelio.connection.syncLabelWithError', { defaultValue: 'Sync: {{status}} ({{error}})', status: syncStatusLabel, error: syncError })
+              : t('integrations.rmm.levelio.connection.syncLabel', { defaultValue: 'Sync: {{status}}', status: syncStatusLabel })}
+          </p>
+          <p>
             {t('integrations.rmm.levelio.connection.connectedAt', {
               defaultValue: 'Connected: {{time}}',
               time: connectedAt ? new Date(connectedAt).toLocaleString() : t('integrations.rmm.levelio.connection.never', { defaultValue: 'never' }),
             })}
-          </div>
-        </CardContent>
-      </Card>
+          </p>
+        </div>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.sync.title', { defaultValue: 'Sync & Group Mappings' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.levelio.sync.description', {
-              defaultValue: 'Discover Level groups, map them to clients, and sync devices. Devices in unmapped groups are skipped; subgroups inherit the nearest mapped ancestor.',
+      <SettingsSection
+        wide
+        title={t('integrations.rmm.levelio.sync.title', { defaultValue: 'Sync & group mappings' })}
+        description={t('integrations.rmm.levelio.sync.description', {
+          defaultValue: 'Discover Level groups, map them to clients, and sync devices. Devices in unmapped groups are skipped; subgroups inherit the nearest mapped ancestor.',
+        })}
+      >
+        <SettingsRow>
+          <Button id="levelio-sync-groups" onClick={handleGroupSync} disabled={isGroupSyncing || isLoading || !isActive}>
+            {t('integrations.rmm.levelio.actions.discoverGroups', { defaultValue: 'Discover groups' })}
+          </Button>
+          <Button id="levelio-sync-devices" onClick={handleDeviceSync} disabled={isDeviceSyncing || isLoading || !isActive}>
+            {t('integrations.rmm.levelio.actions.runDeviceSync', { defaultValue: 'Run device sync' })}
+          </Button>
+          <Button id="levelio-backfill-alerts" variant="outline" onClick={handleAlertBackfill} disabled={isAlertSyncing || isLoading || !isActive}>
+            {t('integrations.rmm.levelio.actions.backfillAlerts', { defaultValue: 'Backfill alerts' })}
+          </Button>
+        </SettingsRow>
+
+        {summary ? (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.levelio.sync.summary', {
+              defaultValue: '{{mappedGroups}} mapped groups · {{devices}} devices · {{activeAlerts}} active alerts',
+              mappedGroups: summary.mappedGroups,
+              devices: summary.devices,
+              activeAlerts: summary.activeAlerts,
             })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <Button id="levelio-sync-groups" onClick={handleGroupSync} disabled={isGroupSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.discoverGroups', { defaultValue: 'Discover Groups' })}
-            </Button>
-            <Button id="levelio-sync-devices" onClick={handleDeviceSync} disabled={isDeviceSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.runDeviceSync', { defaultValue: 'Run Device Sync' })}
-            </Button>
-            <Button id="levelio-backfill-alerts" variant="outline" onClick={handleAlertBackfill} disabled={isAlertSyncing || isLoading || !isActive}>
-              {t('integrations.rmm.levelio.actions.backfillAlerts', { defaultValue: 'Backfill Alerts' })}
-            </Button>
           </div>
+        ) : null}
 
-          {summary ? (
-            <div className="text-xs text-muted-foreground">
-              {t('integrations.rmm.levelio.sync.summary', {
-                defaultValue: '{{mappedGroups}} mapped groups · {{devices}} devices · {{activeAlerts}} active alerts',
-                mappedGroups: summary.mappedGroups,
-                devices: summary.devices,
-                activeAlerts: summary.activeAlerts,
+        <DataTable id="levelio-org-mappings" data={mappings} columns={columns} pagination />
+        {/* FR-D8: one Signed-in users panel per mapped organization. */}
+        {mappings
+          .filter((m) => m.client_id)
+          .map((m) => (
+            <RmmUserContactMappingPanel
+              key={`signed-in-${m.mapping_id}`}
+              organizationName={m.external_organization_name || m.external_organization_id}
+              mappingId={m.mapping_id}
+              clientId={m.client_id ?? null}
+              contacts={contacts}
+              idPrefix={`levelio-signed-in-${m.mapping_id}`}
+            />
+          ))}
+      </SettingsSection>
+
+      <SettingsSection
+        id="levelio-native-webhook-card"
+        title={t('integrations.rmm.levelio.webhook.nativeTitle', { defaultValue: 'Native webhook (recommended)' })}
+        description={t('integrations.rmm.levelio.webhook.nativeDescription', {
+          defaultValue: 'In Level, open Settings → Webhooks, add a webhook with the URL and signing secret below, and enable the events listed. Level signs every delivery and Alga verifies the signature.',
+        })}
+      >
+        {webhook ? (
+          <>
+            <SettingsField
+              label={t('integrations.rmm.levelio.webhook.url', { defaultValue: 'Webhook URL' })}
+              htmlFor="levelio-webhook-url"
+            >
+              <div className="flex items-center gap-2">
+                <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-mono text-xs" />
+                <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
+                  <Copy className="mr-1 h-4 w-4" />
+                  {copyLabel('url')}
+                </Button>
+              </div>
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.levelio.webhook.nativeSigningSecret', { defaultValue: 'Signing secret' })}
+              htmlFor="levelio-webhook-signing-secret"
+            >
+              <div className="flex items-center gap-2">
+                <Input
+                  id="levelio-webhook-signing-secret"
+                  type={showSigningSecret ? 'text' : 'password'}
+                  value={webhook.signingSecret}
+                  readOnly
+                  containerClassName="flex-1"
+                  className="font-mono text-xs"
+                />
+                <Button
+                  id="levelio-toggle-webhook-signing-secret"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={showSigningSecret
+                    ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
+                    : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
+                  onClick={() => setShowSigningSecret((current) => !current)}
+                >
+                  {showSigningSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+                <Button id="levelio-copy-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('signingSecret', webhook.signingSecret)}>
+                  <Copy className="mr-1 h-4 w-4" />
+                  {copyLabel('signingSecret')}
+                </Button>
+                <Button id="levelio-regenerate-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => setConfirmRegenerateOpen(true)} disabled={isRegenerating}>
+                  {t('integrations.rmm.levelio.webhook.regenerateSecret', { defaultValue: 'Regenerate secret' })}
+                </Button>
+              </div>
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.levelio.webhook.nativeEvents', { defaultValue: 'Events to enable' })}
+              help={t('integrations.rmm.levelio.webhook.nativeEventsHelp', {
+                defaultValue: 'Enable alert_active and alert_resolved. Other events are acknowledged and ignored.',
               })}
-            </div>
-          ) : null}
-
-          <div className="overflow-x-auto rounded-md border">
-            <>
-              <DataTable id="levelio-org-mappings" data={mappings} columns={columns} pagination />
-              {/* FR-D8: one Signed-in users panel per mapped organization. */}
-              {mappings
-                .filter((m) => m.client_id)
-                .map((m) => (
-                  <div key={`signed-in-${m.mapping_id}`} className="mt-4 border-t pt-4">
-                    <div className="mb-2 text-sm font-medium">
-                      {m.external_organization_name || m.external_organization_id}
-                    </div>
-                    <RmmUserContactMappingPanel
-                      mappingId={m.mapping_id}
-                      clientId={m.client_id ?? null}
-                      contacts={contacts}
-                      idPrefix={`levelio-signed-in-${m.mapping_id}`}
-                    />
-                  </div>
+            >
+              <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-mono text-xs">
+                {webhook.eventTypes.map((eventType) => (
+                  <li key={eventType}>{eventType}</li>
                 ))}
-            </>
+              </ul>
+            </SettingsField>
+          </>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.levelio.webhook.loading', { defaultValue: 'Webhook details load after the integration is configured.' })}
           </div>
-        </CardContent>
-      </Card>
+        )}
+      </SettingsSection>
 
-      <Card id="levelio-native-webhook-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.webhook.nativeTitle', { defaultValue: 'Native Webhook (recommended)' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.levelio.webhook.nativeDescription', {
-              defaultValue: 'In Level, open Settings → Webhooks, add a webhook with the URL and signing secret below, and enable the events listed. Level signs every delivery and Alga verifies the signature.',
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {webhook ? (
-            <>
-              <div className="space-y-1">
-                <label className="text-sm font-medium" htmlFor="levelio-webhook-url">
-                  {t('integrations.rmm.levelio.webhook.url', { defaultValue: 'Webhook URL' })}
-                </label>
-                <div className="flex items-center gap-2">
-                  <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-mono text-xs" />
-                  <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
-                    <Copy className="mr-1 h-4 w-4" />
-                    {copyLabel('url')}
-                  </Button>
-                </div>
+      <SettingsSection
+        id="levelio-automation-webhook-card"
+        title={t('integrations.rmm.levelio.webhook.fallbackTitle', { defaultValue: 'Fallback: Automation HTTP request' })}
+        description={t('integrations.rmm.levelio.webhook.fallbackDescription', {
+          defaultValue: "Use this fallback only when Level's native Settings → Webhooks can't be used. Create an automation with an HTTP POST action using the URL, header, and payload below to push alerts into Alga.",
+        })}
+      >
+        {webhook ? (
+          <>
+            <SettingsField
+              label={t('integrations.rmm.levelio.webhook.header', { defaultValue: 'Header: {{name}}', name: webhook.headerName })}
+              htmlFor="levelio-webhook-secret"
+            >
+              <div className="flex items-center gap-2">
+                <Input
+                  id="levelio-webhook-secret"
+                  type={showWebhookSecret ? 'text' : 'password'}
+                  value={webhook.secret}
+                  readOnly
+                  containerClassName="flex-1"
+                  className="font-mono text-xs"
+                />
+                <Button
+                  id="levelio-toggle-webhook-secret"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={showWebhookSecret
+                    ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
+                    : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
+                  onClick={() => setShowWebhookSecret((current) => !current)}
+                >
+                  {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+                <Button id="levelio-copy-webhook-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('secret', webhook.secret)}>
+                  <Copy className="mr-1 h-4 w-4" />
+                  {copyLabel('secret')}
+                </Button>
               </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium" htmlFor="levelio-webhook-signing-secret">
-                  {t('integrations.rmm.levelio.webhook.nativeSigningSecret', { defaultValue: 'Signing secret' })}
-                </label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="levelio-webhook-signing-secret"
-                    type={showSigningSecret ? 'text' : 'password'}
-                    value={webhook.signingSecret}
-                    readOnly
-                    containerClassName="flex-1"
-                    className="font-mono text-xs"
-                  />
-                  <Button
-                    id="levelio-toggle-webhook-signing-secret"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={showSigningSecret
-                      ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
-                      : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
-                    onClick={() => setShowSigningSecret((current) => !current)}
-                  >
-                    {showSigningSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                  <Button id="levelio-copy-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('signingSecret', webhook.signingSecret)}>
-                    <Copy className="mr-1 h-4 w-4" />
-                    {copyLabel('signingSecret')}
-                  </Button>
-                  <Button id="levelio-regenerate-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => setConfirmRegenerateOpen(true)} disabled={isRegenerating}>
-                    {t('integrations.rmm.levelio.webhook.regenerateSecret', { defaultValue: 'Regenerate secret' })}
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-sm font-medium">{t('integrations.rmm.levelio.webhook.nativeEvents', { defaultValue: 'Events to enable' })}</div>
-                <ul id="levelio-webhook-event-types" className="list-disc pl-5 font-mono text-xs">
-                  {webhook.eventTypes.map((eventType) => (
-                    <li key={eventType}>{eventType}</li>
-                  ))}
-                </ul>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.levelio.webhook.nativeEventsHelp', {
-                    defaultValue: 'Enable alert_active and alert_resolved. Other events are acknowledged and ignored.',
-                  })}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.rmm.levelio.webhook.loading', { defaultValue: 'Webhook details load after the integration is configured.' })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card id="levelio-automation-webhook-card">
-        <CardHeader>
-          <CardTitle>{t('integrations.rmm.levelio.webhook.fallbackTitle', { defaultValue: 'Fallback: Automation HTTP Request' })}</CardTitle>
-          <CardDescription>
-            {t('integrations.rmm.levelio.webhook.fallbackDescription', {
-              defaultValue: "Use this fallback only when Level's native Settings → Webhooks can't be used. Create an automation with an HTTP POST action using the URL, header, and payload below to push alerts into Alga.",
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {webhook ? (
-            <>
-              <div className="space-y-1">
-                <label className="text-sm font-medium" htmlFor="levelio-webhook-secret">
-                  {t('integrations.rmm.levelio.webhook.header', { defaultValue: 'Header: {{name}}', name: webhook.headerName })}
-                </label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="levelio-webhook-secret"
-                    type={showWebhookSecret ? 'text' : 'password'}
-                    value={webhook.secret}
-                    readOnly
-                    containerClassName="flex-1"
-                    className="font-mono text-xs"
-                  />
-                  <Button
-                    id="levelio-toggle-webhook-secret"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={showWebhookSecret
-                      ? t('integrations.rmm.levelio.webhook.hideSecret', { defaultValue: 'Hide secret' })
-                      : t('integrations.rmm.levelio.webhook.showSecret', { defaultValue: 'Show secret' })}
-                    onClick={() => setShowWebhookSecret((current) => !current)}
-                  >
-                    {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                  <Button id="levelio-copy-webhook-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('secret', webhook.secret)}>
-                    <Copy className="mr-1 h-4 w-4" />
-                    {copyLabel('secret')}
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm font-medium">{t('integrations.rmm.levelio.webhook.payload', { defaultValue: 'Payload template' })}</div>
-                  <Button id="levelio-copy-webhook-payload" type="button" variant="outline" size="sm" onClick={() => handleCopy('payload', webhook.payloadTemplate)}>
-                    <Copy className="mr-1 h-4 w-4" />
-                    {copyLabel('payload')}
-                  </Button>
-                </div>
-                <pre className="overflow-x-auto rounded bg-muted px-2 py-1 text-xs">{webhook.payloadTemplate}</pre>
-                <p className="text-xs text-muted-foreground">
-                  {t('integrations.rmm.levelio.webhook.fallbackNameHint', {
-                    defaultValue: 'Edit the "name" value in each automation. Together with the device it identifies the alert, so repeats of the same name on the same device are treated as one alert.',
-                  })}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.rmm.levelio.webhook.loading', { defaultValue: 'Webhook details load after the integration is configured.' })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </SettingsField>
+            <SettingsField
+              label={t('integrations.rmm.levelio.webhook.payload', { defaultValue: 'Payload template' })}
+              help={t('integrations.rmm.levelio.webhook.fallbackNameHint', {
+                defaultValue: 'Edit the "name" value in each automation. Together with the device it identifies the alert, so repeats of the same name on the same device are treated as one alert.',
+              })}
+            >
+              <pre className="overflow-x-auto rounded bg-muted px-2 py-1 text-xs">{webhook.payloadTemplate}</pre>
+            </SettingsField>
+            <SettingsRow>
+              <Button id="levelio-copy-webhook-payload" type="button" variant="outline" size="sm" onClick={() => handleCopy('payload', webhook.payloadTemplate)}>
+                <Copy className="mr-1 h-4 w-4" />
+                {copyLabel('payload')}
+              </Button>
+            </SettingsRow>
+          </>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.rmm.levelio.webhook.loading', { defaultValue: 'Webhook details load after the integration is configured.' })}
+          </div>
+        )}
+      </SettingsSection>
       <ConfirmationDialog
         id="levelio-regenerate-signing-secret-dialog"
         isOpen={confirmRegenerateOpen}

@@ -11,6 +11,7 @@ vi.mock('@alga-psa/db', async (importOriginal) => {
     const chain: any = {
       where: () => chain,
       whereIn: () => chain,
+      forUpdate: () => chain,
       select: () => chain,
       orderBy: () => chain,
       first: async () => (table === 'invoices' ? h.rows.invoice : undefined),

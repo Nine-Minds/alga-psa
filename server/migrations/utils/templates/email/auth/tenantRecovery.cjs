@@ -485,6 +485,69 @@ Se tiver dúvidas ou precisar de ajuda, entre em contato com a equipe de suporte
 Esta é uma mensagem automática. Não responda a este email.`,
 };
 
+LANGS.af = {
+  subject: '{{platformName}} - U aanmeldskakels',
+  html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background-color: #ffffff;">
+          <div style="background-color:#8A4DEA;background: linear-gradient(135deg, #8A4DEA, #40CFF9); padding: 30px; text-align: center;">
+            <h1 style="color: white; margin: 0; font-size: 28px; font-weight: 600;">{{platformName}}</h1>
+          </div>
+          <h2 style="color: #111827; font-size: 24px; margin: 30px 30px 0;">
+            U aanmeldskakels
+          </h2>
+          <div style="padding: 40px 30px;">
+            <p style="color: #111827; font-size: 16px; margin-bottom: 20px;">Hallo,</p>
+            <p style="color: #111827; font-size: 16px; margin-bottom: 20px;">
+              U het toegang tot {{#if isMultiple}}meer as {{/if}}een kliënteportaal aangevra.
+              {{#if isMultiple}}Ons het {{tenantCount}} organisasies gevind wat aan u e-posadres gekoppel is.{{else}}Hier is u aanmeldskakel:{{/if}}
+            </p>
+
+            <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; margin: 25px 0;">
+              {{tenantLinksHtml}}
+            </table>
+
+            <div style="background-color: #f3f4f6; border-radius: 6px; padding: 20px; margin: 25px 0;">
+              <p style="color: #4b5563; font-size: 14px; margin: 0;">
+                <strong>Sekuriteitsnota:</strong> As u nie hierdie aanmeldskakels aangevra het nie, kan u hierdie e-posboodskap gerus ignoreer. U rekening bly veilig.
+              </p>
+            </div>
+
+            <div style="border-top: 1px solid #e5e7eb; padding-top: 20px; margin-top: 30px;">
+              <p style="color: #6b7280; font-size: 14px; margin-bottom: 10px;">
+                Kontak u organisasie se ondersteuningspan as u vrae het of hulp nodig het.
+              </p>
+            </div>
+          </div>
+
+          <div style="background-color: #f9fafb; padding: 20px; text-align: center; border-top: 1px solid #e5e7eb;">
+            <p style="color: #9ca3af; font-size: 12px; margin: 5px 0;">
+              © {{currentYear}} {{platformName}}. Alle regte voorbehou.
+            </p>
+            <p style="color: #9ca3af; font-size: 11px; margin: 5px 0;">
+              Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.
+            </p>
+          </div>
+        </div>
+      `,
+  text: `{{platformName}} - U aanmeldskakels
+
+Hallo,
+
+U het toegang tot {{#if isMultiple}}meer as {{/if}}een kliënteportaal aangevra.
+{{#if isMultiple}}Ons het {{tenantCount}} organisasies gevind wat aan u e-posadres gekoppel is.{{else}}Hier is u aanmeldskakel:{{/if}}
+
+U aanmeldskakels:
+{{tenantLinksText}}
+
+Sekuriteitsnota: As u nie hierdie aanmeldskakels aangevra het nie, kan u hierdie e-posboodskap gerus ignoreer. U rekening bly veilig.
+
+Kontak u organisasie se ondersteuningspan as u vrae het of hulp nodig het.
+
+---
+© {{currentYear}} {{platformName}}. Alle regte voorbehou.
+Dit is ’n outomatiese boodskap. Moet asseblief nie op hierdie e-posboodskap antwoord nie.`,
+};
+
 LANGS.sv = {
   subject: '{{platformName}} – Dina inloggningslänkar',
   html: `

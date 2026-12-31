@@ -9,8 +9,9 @@
  */
 
 import type * as monaco from 'monaco-editor';
-import { getRuntimeFunctionsByCategory } from './functionDefinitions';
+import { describeFunction, getRuntimeFunctionsByCategory } from './functionDefinitions';
 import { LANGUAGE_ID } from './jsonataLanguage';
+import { getExpressionEditorTranslator } from './workflowMetaDescriptions';
 
 /**
  * JSON Schema type for expression context
@@ -310,14 +311,17 @@ function getContextRootCompletions(
   range: monaco.IRange,
   ctx: ExpressionContext
 ): monaco.languages.CompletionItem[] {
+  const t = getExpressionEditorTranslator();
   const items: monaco.languages.CompletionItem[] = [];
 
   if (ctx.allowPayloadRoot !== false) {
     items.push({
       label: 'payload',
       kind: monaco.languages.CompletionItemKind.Variable,
-      detail: 'Workflow input data',
-      documentation: 'Access the workflow payload (trigger data)',
+      detail: t('expressionEditor.completions.roots.payload.detail', { defaultValue: 'Workflow input data' }),
+      documentation: t('expressionEditor.completions.roots.payload.documentation', {
+        defaultValue: 'Access the workflow payload (trigger data)',
+      }),
       insertText: 'payload',
       range,
       sortText: '0payload',
@@ -328,8 +332,10 @@ function getContextRootCompletions(
     items.push({
       label: 'event',
       kind: monaco.languages.CompletionItemKind.Variable,
-      detail: 'Incoming event',
-      documentation: 'Access the incoming trigger event (use event.payload for the source payload)',
+      detail: t('expressionEditor.completions.roots.event.detail', { defaultValue: 'Incoming event' }),
+      documentation: t('expressionEditor.completions.roots.event.documentation', {
+        defaultValue: 'Access the incoming trigger event (use event.payload for the source payload)',
+      }),
       insertText: 'event',
       range,
       sortText: '0event',
@@ -339,8 +345,10 @@ function getContextRootCompletions(
   items.push({
     label: 'vars',
     kind: monaco.languages.CompletionItemKind.Variable,
-    detail: 'Workflow variables',
-    documentation: 'Access variables set by previous steps',
+    detail: t('expressionEditor.completions.roots.vars.detail', { defaultValue: 'Workflow variables' }),
+    documentation: t('expressionEditor.completions.roots.vars.documentation', {
+      defaultValue: 'Access variables set by previous steps',
+    }),
     insertText: 'vars',
     range,
     sortText: '0vars',
@@ -349,8 +357,10 @@ function getContextRootCompletions(
   items.push({
     label: 'meta',
     kind: monaco.languages.CompletionItemKind.Variable,
-    detail: 'Workflow metadata',
-    documentation: 'Access workflow metadata (state, traceId, etc.)',
+    detail: t('expressionEditor.completions.roots.meta.detail', { defaultValue: 'Workflow metadata' }),
+    documentation: t('expressionEditor.completions.roots.meta.documentation', {
+      defaultValue: 'Access workflow metadata (state, traceId, etc.)',
+    }),
     insertText: 'meta',
     range,
     sortText: '1meta',
@@ -360,8 +370,10 @@ function getContextRootCompletions(
     items.push({
       label: 'error',
       kind: monaco.languages.CompletionItemKind.Variable,
-      detail: 'Caught error',
-      documentation: 'Access the caught error in a try/catch block',
+      detail: t('expressionEditor.completions.roots.error.detail', { defaultValue: 'Caught error' }),
+      documentation: t('expressionEditor.completions.roots.error.documentation', {
+        defaultValue: 'Access the caught error in a try/catch block',
+      }),
       insertText: 'error',
       range,
       sortText: '0error',
@@ -373,8 +385,10 @@ function getContextRootCompletions(
     items.push({
       label: ctx.forEachItemVar,
       kind: monaco.languages.CompletionItemKind.Variable,
-      detail: 'forEach item',
-      documentation: 'Current item in forEach iteration',
+      detail: t('expressionEditor.completions.roots.forEachItem.detail', { defaultValue: 'forEach item' }),
+      documentation: t('expressionEditor.completions.roots.forEachItem.documentation', {
+        defaultValue: 'Current item in forEach iteration',
+      }),
       insertText: ctx.forEachItemVar,
       range,
       sortText: '0' + ctx.forEachItemVar,
@@ -386,8 +400,10 @@ function getContextRootCompletions(
     items.push({
       label: ctx.forEachIndexVar,
       kind: monaco.languages.CompletionItemKind.Variable,
-      detail: 'forEach index',
-      documentation: 'Current index in forEach iteration',
+      detail: t('expressionEditor.completions.roots.forEachIndex.detail', { defaultValue: 'forEach index' }),
+      documentation: t('expressionEditor.completions.roots.forEachIndex.documentation', {
+        defaultValue: 'Current index in forEach iteration',
+      }),
       insertText: ctx.forEachIndexVar,
       range,
       sortText: '0' + ctx.forEachIndexVar,
@@ -404,20 +420,22 @@ function getFunctionCompletions(
   monaco: typeof import('monaco-editor'),
   range: monaco.IRange
 ): monaco.languages.CompletionItem[] {
+  const t = getExpressionEditorTranslator();
   const categories = getRuntimeFunctionsByCategory();
   const items: monaco.languages.CompletionItem[] = [];
   const categoryOrder = ['String', 'Number', 'Array', 'Object', 'Boolean', 'Date', 'Higher-Order', 'Misc'];
 
   for (const category of categoryOrder) {
     const fns = categories.get(category) || [];
-    for (const fn of fns) {
+    for (const definition of fns) {
+      const fn = describeFunction(definition, t);
       // Create snippet with placeholders for parameters
       let snippet = fn.name.slice(1) + '('; // Remove $ prefix, add (
       const placeholders = fn.parameters.map((p, i) => `\${${i + 1}:${p.name}}`);
       snippet += placeholders.join(', ') + ')';
 
       const examples = fn.examples?.join('\n') || '';
-      const doc = fn.description + (examples ? '\n\n**Examples:**\n' + examples : '');
+      const doc = fn.description + (examples ? `\n\n**${t('expressionEditor.hover.examples', { defaultValue: 'Examples:' })}**\n${examples}` : '');
 
       items.push({
         label: fn.name,
@@ -446,11 +464,12 @@ function getKeywordCompletions(
   monaco: typeof import('monaco-editor'),
   range: monaco.IRange
 ): monaco.languages.CompletionItem[] {
+  const t = getExpressionEditorTranslator();
   return [
     {
       label: 'true',
       kind: monaco.languages.CompletionItemKind.Keyword,
-      detail: 'Boolean true',
+      detail: t('expressionEditor.completions.keywords.true.detail', { defaultValue: 'Boolean true' }),
       insertText: 'true',
       range,
       sortText: '2true',
@@ -458,7 +477,7 @@ function getKeywordCompletions(
     {
       label: 'false',
       kind: monaco.languages.CompletionItemKind.Keyword,
-      detail: 'Boolean false',
+      detail: t('expressionEditor.completions.keywords.false.detail', { defaultValue: 'Boolean false' }),
       insertText: 'false',
       range,
       sortText: '2false',
@@ -466,7 +485,7 @@ function getKeywordCompletions(
     {
       label: 'null',
       kind: monaco.languages.CompletionItemKind.Keyword,
-      detail: 'Null value',
+      detail: t('expressionEditor.completions.keywords.null.detail', { defaultValue: 'Null value' }),
       insertText: 'null',
       range,
       sortText: '2null',
@@ -474,8 +493,10 @@ function getKeywordCompletions(
     {
       label: 'and',
       kind: monaco.languages.CompletionItemKind.Operator,
-      detail: 'Logical AND',
-      documentation: 'Logical AND operator: `a and b` returns true if both are truthy',
+      detail: t('expressionEditor.completions.keywords.and.detail', { defaultValue: 'Logical AND' }),
+      documentation: t('expressionEditor.completions.keywords.and.documentation', {
+        defaultValue: 'Logical AND operator: `a and b` returns true if both are truthy',
+      }),
       insertText: 'and ',
       range,
       sortText: '3and',
@@ -483,8 +504,10 @@ function getKeywordCompletions(
     {
       label: 'or',
       kind: monaco.languages.CompletionItemKind.Operator,
-      detail: 'Logical OR',
-      documentation: 'Logical OR operator: `a or b` returns true if either is truthy',
+      detail: t('expressionEditor.completions.keywords.or.detail', { defaultValue: 'Logical OR' }),
+      documentation: t('expressionEditor.completions.keywords.or.documentation', {
+        defaultValue: 'Logical OR operator: `a or b` returns true if either is truthy',
+      }),
       insertText: 'or ',
       range,
       sortText: '3or',
@@ -492,8 +515,10 @@ function getKeywordCompletions(
     {
       label: 'not',
       kind: monaco.languages.CompletionItemKind.Operator,
-      detail: 'Logical NOT',
-      documentation: 'Logical NOT operator: `not a` returns true if a is falsy',
+      detail: t('expressionEditor.completions.keywords.not.detail', { defaultValue: 'Logical NOT' }),
+      documentation: t('expressionEditor.completions.keywords.not.documentation', {
+        defaultValue: 'Logical NOT operator: `not a` returns true if a is falsy',
+      }),
       insertText: 'not ',
       range,
       sortText: '3not',
@@ -501,8 +526,10 @@ function getKeywordCompletions(
     {
       label: 'in',
       kind: monaco.languages.CompletionItemKind.Operator,
-      detail: 'Membership test',
-      documentation: 'Membership operator: `a in b` returns true if a is contained in array b',
+      detail: t('expressionEditor.completions.keywords.in.detail', { defaultValue: 'Membership test' }),
+      documentation: t('expressionEditor.completions.keywords.in.documentation', {
+        defaultValue: 'Membership operator: `a in b` returns true if a is contained in array b',
+      }),
       insertText: 'in ',
       range,
       sortText: '3in',
@@ -517,12 +544,15 @@ function getSnippetCompletions(
   monaco: typeof import('monaco-editor'),
   range: monaco.IRange
 ): monaco.languages.CompletionItem[] {
+  const t = getExpressionEditorTranslator();
   return [
     {
       label: 'conditional',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Ternary conditional',
-      documentation: 'Conditional expression: condition ? trueValue : falseValue',
+      detail: t('expressionEditor.completions.snippets.conditional.detail', { defaultValue: 'Ternary conditional' }),
+      documentation: t('expressionEditor.completions.snippets.conditional.documentation', {
+        defaultValue: 'Conditional expression: condition ? trueValue : falseValue',
+      }),
       insertText: '${1:condition} ? ${2:trueValue} : ${3:falseValue}',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -531,8 +561,10 @@ function getSnippetCompletions(
     {
       label: 'coalesce',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Null coalescing helper',
-      documentation: 'Return the first non-null/undefined value via runtime-allowed helper',
+      detail: t('expressionEditor.completions.snippets.coalesce.detail', { defaultValue: 'Null coalescing helper' }),
+      documentation: t('expressionEditor.completions.snippets.coalesce.documentation', {
+        defaultValue: 'Return the first non-null/undefined value via runtime-allowed helper',
+      }),
       insertText: '\\$coalesce(${1:primary}, ${2:fallback}, ${3:default})',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -541,8 +573,10 @@ function getSnippetCompletions(
     {
       label: 'append',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Append value(s) to list',
-      documentation: 'Append one value or a list to an existing list via runtime helper',
+      detail: t('expressionEditor.completions.snippets.append.detail', { defaultValue: 'Append value(s) to list' }),
+      documentation: t('expressionEditor.completions.snippets.append.documentation', {
+        defaultValue: 'Append one value or a list to an existing list via runtime helper',
+      }),
       insertText: '\\$append(${1:list}, ${2:value})',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -551,8 +585,12 @@ function getSnippetCompletions(
     {
       label: 'string-template',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'String concatenation',
-      documentation: 'Concatenate strings and values',
+      detail: t('expressionEditor.completions.snippets.stringTemplate.detail', {
+        defaultValue: 'String concatenation',
+      }),
+      documentation: t('expressionEditor.completions.snippets.stringTemplate.documentation', {
+        defaultValue: 'Concatenate strings and values',
+      }),
       insertText: '"${1:text}" & ${2:value} & "${3:more text}"',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -561,8 +599,10 @@ function getSnippetCompletions(
     {
       label: 'array-index',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Access array element',
-      documentation: 'Access an element in an array by index',
+      detail: t('expressionEditor.completions.snippets.arrayIndex.detail', { defaultValue: 'Access array element' }),
+      documentation: t('expressionEditor.completions.snippets.arrayIndex.documentation', {
+        defaultValue: 'Access an element in an array by index',
+      }),
       insertText: '${1:array}[${2:0}]',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -571,8 +611,12 @@ function getSnippetCompletions(
     {
       label: 'array-filter-expr',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Filter array with expression',
-      documentation: 'Filter array using predicate expression',
+      detail: t('expressionEditor.completions.snippets.arrayFilter.detail', {
+        defaultValue: 'Filter array with expression',
+      }),
+      documentation: t('expressionEditor.completions.snippets.arrayFilter.documentation', {
+        defaultValue: 'Filter array using predicate expression',
+      }),
       insertText: '${1:array}[${2:condition}]',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -581,8 +625,10 @@ function getSnippetCompletions(
     {
       label: 'object-construct',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Construct object',
-      documentation: 'Create a new object literal',
+      detail: t('expressionEditor.completions.snippets.objectConstruct.detail', { defaultValue: 'Construct object' }),
+      documentation: t('expressionEditor.completions.snippets.objectConstruct.documentation', {
+        defaultValue: 'Create a new object literal',
+      }),
       insertText: '{ "${1:key}": ${2:value} }',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,
@@ -591,8 +637,10 @@ function getSnippetCompletions(
     {
       label: 'date-now',
       kind: monaco.languages.CompletionItemKind.Snippet,
-      detail: 'Current timestamp',
-      documentation: 'Get current date/time as ISO string via runtime helper',
+      detail: t('expressionEditor.completions.snippets.dateNow.detail', { defaultValue: 'Current timestamp' }),
+      documentation: t('expressionEditor.completions.snippets.dateNow.documentation', {
+        defaultValue: 'Get current date/time as ISO string via runtime helper',
+      }),
       insertText: '\\$nowIso()',
       insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
       range,

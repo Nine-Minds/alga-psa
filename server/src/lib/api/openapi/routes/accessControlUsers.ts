@@ -1,3 +1,5 @@
+import { teamHierarchyNodeSchema } from '../../schemas/teamSchemas';
+import { registerArrayEnvelope, registerSuccessEnvelope } from '../responseSchemas';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 
 export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
@@ -202,6 +204,29 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     CreateUserBody.partial().omit({ password: true }),
   );
 
+  const BulkCreateUsersBody = registry.registerSchema(
+    'AccessBulkCreateUsersBodyV1',
+    zOpenApi.object({
+      users: zOpenApi.array(CreateUserBody).min(1).max(100),
+      options: zOpenApi
+        .object({
+          send_welcome_email: zOpenApi.boolean().optional().describe('Default true. Mails each created user a link to set their own password.'),
+          force_password_reset: zOpenApi.boolean().optional().describe('Default false. Records the must_change_password preference on each account, the same flag an admin-initiated password reset sets. Nothing enforces it at sign-in yet, so pair it with send_welcome_email to make the owner choose their own password.'),
+          skip_invalid: zOpenApi.boolean().optional().describe('Default true: a rejected user is reported in errors[] and the rest are still created. Set false to roll the whole batch back on the first failure.'),
+          dry_run: zOpenApi.boolean().optional().describe('Validates every user and creates nothing.'),
+        })
+        .optional(),
+    }),
+  );
+
+  const BulkDeactivateUsersBody = registry.registerSchema(
+    'AccessBulkDeactivateUsersBodyV1',
+    zOpenApi.object({
+      user_ids: zOpenApi.array(zOpenApi.string().guid()).min(1).max(100),
+      deactivate: zOpenApi.boolean().optional().describe('Default true; false reactivates the listed users (subject to seat limits).'),
+    }),
+  );
+
   const ChangePasswordBody = registry.registerSchema(
     'AccessChangePasswordBodyV1',
     zOpenApi.object({
@@ -346,10 +371,39 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
-  const TeamHierarchyBody = registry.registerSchema(
-    'AccessTeamHierarchyBodyV1',
+  const TeamHierarchyCollection = registerArrayEnvelope(
+    registry,
+    'AccessTeamHierarchyCollectionV1',
+    teamHierarchyNodeSchema,
+  );
+
+  const TeamHierarchyDetail = registerSuccessEnvelope(
+    registry,
+    'AccessTeamHierarchyDetailV1',
     zOpenApi.object({
-      parent_team_id: zOpenApi.string().guid().nullable().optional(),
+      team_id: zOpenApi.string().guid(),
+      tenant: zOpenApi.string().guid(),
+      team_name: zOpenApi.string(),
+      description: zOpenApi.string().nullable(),
+      manager_id: zOpenApi.string().guid().nullable(),
+      manager_name: zOpenApi.string().nullable(),
+      manager_email: zOpenApi.string().nullable(),
+      created_at: zOpenApi.string().datetime().nullable(),
+      updated_at: zOpenApi.string().datetime().nullable(),
+      members: zOpenApi.array(zOpenApi.object({
+        user_id: zOpenApi.string().guid(),
+        username: zOpenApi.string(),
+        email: zOpenApi.string().nullable(),
+        first_name: zOpenApi.string().nullable(),
+        last_name: zOpenApi.string().nullable(),
+      })),
+      _links: zOpenApi.record(zOpenApi.string(), zOpenApi.object({
+        href: zOpenApi.string(),
+        method: zOpenApi.string(),
+        rel: zOpenApi.string(),
+      })),
+      parent: zOpenApi.null(),
+      children: zOpenApi.array(zOpenApi.object({})).max(0),
     }),
   );
 
@@ -446,15 +500,16 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/teams', summary: 'Create team', description: 'Creates one team with optional manager and embedded members.', action: 'create', resource: 'team', handler: 'createTeam' },
     { method: 'put', path: '/api/v1/teams/bulk', summary: 'Bulk update teams', description: 'Updates many teams using {team_ids, updates} payload.', action: 'update', resource: 'team', handler: 'bulkUpdateTeams' },
     { method: 'delete', path: '/api/v1/teams/bulk', summary: 'Bulk delete teams', description: 'Deletes many teams using {team_ids} payload.', action: 'delete', resource: 'team', handler: 'bulkDeleteTeams' },
-    { method: 'get', path: '/api/v1/teams/hierarchy', summary: 'Get team hierarchy', description: 'Current controller parses team id from URL tail; this route passes literal "hierarchy" as id and can fail validation/service lookup.', action: 'read', resource: 'team', handler: 'getTeamHierarchyRoot' },
+    { method: 'get', path: '/api/v1/teams/hierarchy', summary: 'Get team hierarchy', description: 'Returns each team in the requesting tenant as a root with its manager name and active member count. An empty tenant returns an empty array.', action: 'read', resource: 'team', handler: 'getTeamHierarchy' },
     { method: 'get', path: '/api/v1/teams/search', summary: 'Search teams', description: 'Runs advanced team search filters and returns paginated data.', action: 'read', resource: 'team', handler: 'searchTeams' },
     { method: 'get', path: '/api/v1/teams/stats', summary: 'Get team stats', description: 'Returns aggregate team statistics for the tenant.', action: 'read', resource: 'team', handler: 'getTeamStats' },
     { method: 'get', path: '/api/v1/teams/{id}', summary: 'Get team', description: 'Loads team by team UUID.', action: 'read', resource: 'team', handler: 'getTeamById' },
     { method: 'put', path: '/api/v1/teams/{id}', summary: 'Update team', description: 'Updates team metadata by team UUID.', action: 'update', resource: 'team', handler: 'updateTeam' },
     { method: 'delete', path: '/api/v1/teams/{id}', summary: 'Delete team', description: 'Deletes a team by team UUID.', action: 'delete', resource: 'team', handler: 'deleteTeam' },
     { method: 'get', path: '/api/v1/teams/{id}/analytics', summary: 'Get team analytics', description: 'Returns team analytics for the target team UUID.', action: 'read', resource: 'team', handler: 'getTeamAnalytics' },
-    { method: 'post', path: '/api/v1/teams/{id}/hierarchy', summary: 'Attach team to parent hierarchy', description: 'Creates parent relationship for team UUID using parent_team_id payload.', action: 'update', resource: 'team', handler: 'createTeamHierarchy' },
-    { method: 'delete', path: '/api/v1/teams/{id}/hierarchy', summary: 'Detach team from hierarchy', description: 'Removes hierarchy relationship for team UUID.', action: 'update', resource: 'team', handler: 'removeTeamHierarchy' },
+    { method: 'get', path: '/api/v1/teams/{id}/hierarchy', summary: 'Get hierarchy for a team', description: 'Returns the team in the requesting tenant with parent set to null and children set to an empty array.', action: 'read', resource: 'team', handler: 'getTeamHierarchyById' },
+    { method: 'post', path: '/api/v1/teams/{id}/hierarchy', summary: 'Attach team to parent hierarchy', description: 'Returns 501 because team hierarchy relationships are not supported.', action: 'update', resource: 'team', handler: 'rejectHierarchyMutation' },
+    { method: 'delete', path: '/api/v1/teams/{id}/hierarchy', summary: 'Detach team from hierarchy', description: 'Returns 501 because team hierarchy relationships are not supported.', action: 'update', resource: 'team', handler: 'rejectHierarchyMutation' },
     { method: 'put', path: '/api/v1/teams/{id}/manager', summary: 'Assign team manager', description: 'Assigns manager_id to team UUID.', action: 'update', resource: 'team', handler: 'assignTeamManager' },
     { method: 'get', path: '/api/v1/teams/{id}/members', summary: 'List team members', description: 'Returns members for team UUID.', action: 'read', resource: 'team', handler: 'listTeamMembers' },
     { method: 'post', path: '/api/v1/teams/{id}/members', summary: 'Add team member', description: 'Adds one user to team UUID.', action: 'update', resource: 'team', handler: 'addTeamMember' },
@@ -470,8 +525,8 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     { method: 'get', path: '/api/v1/users', summary: 'List users', description: 'Lists users using base list behavior and user query filters.', action: 'read', resource: 'user', handler: 'listUsers' },
     { method: 'post', path: '/api/v1/users', summary: 'Create user', description: 'Creates one user using createUserSchema validation.', action: 'create', resource: 'user', handler: 'createUser' },
     { method: 'get', path: '/api/v1/users/activity', summary: 'List global user activity', description: 'Returns paginated activity feed across users.', action: 'read', resource: 'user', handler: 'listUserActivity' },
-    { method: 'post', path: '/api/v1/users/bulk/create', summary: 'Bulk create users (route currently mapped to single create)', description: 'Route currently delegates to ApiUserController.create(), so behavior is single-user create schema rather than bulk payload handling.', action: 'create', resource: 'user', handler: 'bulkCreateUsersRouteMismatch' },
-    { method: 'put', path: '/api/v1/users/bulk/deactivate', summary: 'Bulk deactivate users (route currently mapped to update-by-id)', description: 'Route currently delegates to ApiUserController.update(); id extraction reads "bulk" from path and fails UUID validation.', action: 'update', resource: 'user', handler: 'bulkDeactivateUsersRouteMismatch' },
+    { method: 'post', path: '/api/v1/users/bulk/create', summary: 'Bulk create users', description: 'Creates up to 100 users in one transaction. Each user is created under its own savepoint: with skip_invalid (the default) a rejected user is reported in errors[] by index and the rest are still created; with skip_invalid false the first failure rolls the whole batch back. options.force_password_reset records the must_change_password preference on each account (not yet enforced at sign-in), options.send_welcome_email (default true) mails each new user a link to set their own password, and options.dry_run validates every user and creates nothing.', action: 'create', resource: 'user', handler: 'bulkCreateUsers' },
+    { method: 'put', path: '/api/v1/users/bulk/deactivate', summary: 'Bulk deactivate users', description: 'Deactivates (or, with deactivate false, reactivates) up to 100 users by UUID. Role floors refuse a request that would leave the tenant without an active MSP admin, and reactivation is admitted one user at a time against the seat limit.', action: 'update', resource: 'user', handler: 'bulkDeactivateUsers' },
     { method: 'get', path: '/api/v1/users/search', summary: 'Search users', description: 'Searches users with optional NM-store system context support and query validation.', action: 'read', resource: 'user', handler: 'searchUsers' },
     { method: 'get', path: '/api/v1/users/stats', summary: 'Get user stats', description: 'Returns aggregate user statistics.', action: 'read', resource: 'user', handler: 'getUserStats' },
     { method: 'get', path: '/api/v1/users/{id}', summary: 'Get user', description: 'Loads user by user UUID.', action: 'read', resource: 'user', handler: 'getUserById' },
@@ -487,9 +542,9 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     { method: 'get', path: '/api/v1/users/{id}/preferences', summary: 'Get user preferences', description: 'Returns user preference map for user UUID.', action: 'read', resource: 'user', handler: 'getUserPreferences' },
     { method: 'put', path: '/api/v1/users/{id}/preferences', summary: 'Update user preferences', description: 'Updates user preference payload without route-level schema validation.', action: 'update', resource: 'user', handler: 'updateUserPreferences' },
     { method: 'get', path: '/api/v1/users/{id}/roles', summary: 'List user roles', description: 'Lists roles assigned to user UUID.', action: 'read', resource: 'user', handler: 'getUserRoles' },
-    { method: 'post', path: '/api/v1/users/{id}/roles', summary: 'Assign user roles', description: 'Assigns provided role_ids to user UUID.', action: 'update', resource: 'user', handler: 'assignUserRoles' },
-    { method: 'delete', path: '/api/v1/users/{id}/roles', summary: 'Remove user roles', description: 'Removes provided role_ids from user UUID.', action: 'update', resource: 'user', handler: 'removeUserRoles' },
-    { method: 'put', path: '/api/v1/users/{id}/roles', summary: 'Replace user roles', description: 'Replaces all role links for user UUID using transaction over user_roles.', action: 'update', resource: 'user', handler: 'replaceUserRoles' },
+    { method: 'post', path: '/api/v1/users/{id}/roles', summary: 'Assign user roles', description: "Assigns provided role_ids to user UUID. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.", action: 'update', resource: 'user', handler: 'assignUserRoles' },
+    { method: 'delete', path: '/api/v1/users/{id}/roles', summary: 'Remove user roles', description: "Removes provided role_ids from user UUID. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.", action: 'update', resource: 'user', handler: 'removeUserRoles' },
+    { method: 'put', path: '/api/v1/users/{id}/roles', summary: 'Replace user roles', description: "Replaces all role links for user UUID using transaction over user_roles. For a client-portal user, the linked contact's portal-admin flag (is_client_admin) follows the client 'Admin' role and is re-derived with this change.", action: 'update', resource: 'user', handler: 'replaceUserRoles' },
     { method: 'get', path: '/api/v1/users/{id}/teams', summary: 'List user teams', description: 'Returns teams associated with user UUID.', action: 'read', resource: 'user', handler: 'getUserTeams' },
     { method: 'post', path: '/api/v1/users/{id}/teams', summary: 'Add user to team (route currently mapped to user create)', description: 'Route currently delegates to ApiUserController.create(); payload is interpreted as create-user body rather than team membership.', action: 'create', resource: 'user', handler: 'userTeamsCreateRouteMismatch' },
     { method: 'delete', path: '/api/v1/users/{id}/teams/{teamId}', summary: 'Remove user from team (route currently mapped to user delete)', description: 'Route currently delegates to ApiUserController.delete(); extracted id is user UUID and teamId path segment is ignored.', action: 'delete', resource: 'user', handler: 'userTeamsDeleteRouteMismatch' },
@@ -516,8 +571,10 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     if (def.handler === 'searchTeams') req.query = TeamSearchQuery;
     if (def.handler === 'getTeamAnalytics') req.query = TeamAnalyticsQuery;
 
-    if (def.handler === 'createUser' || def.handler === 'bulkCreateUsersRouteMismatch' || def.handler === 'userTeamsCreateRouteMismatch') req.body = { schema: CreateUserBody };
-    if (def.handler === 'updateUser' || def.handler === 'bulkDeactivateUsersRouteMismatch') req.body = { schema: UpdateUserBody };
+    if (def.handler === 'createUser' || def.handler === 'userTeamsCreateRouteMismatch') req.body = { schema: CreateUserBody };
+    if (def.handler === 'updateUser') req.body = { schema: UpdateUserBody };
+    if (def.handler === 'bulkCreateUsers') req.body = { schema: BulkCreateUsersBody };
+    if (def.handler === 'bulkDeactivateUsers') req.body = { schema: BulkDeactivateUsersBody };
     if (def.handler === 'changeUserPassword') req.body = { schema: ChangePasswordBody };
     if (['assignUserRoles', 'removeUserRoles', 'replaceUserRoles'].includes(def.handler)) req.body = { schema: UserRoleIdsBody };
     if (def.handler === 'updateUserPreferences') req.body = { schema: UserPreferenceBody };
@@ -539,7 +596,6 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     if (def.handler === 'bulkAddTeamMembers') req.body = { schema: BulkAddTeamMembersBody };
     if (def.handler === 'assignTeamManager') req.body = { schema: AssignTeamManagerBody };
     if (def.handler === 'grantTeamPermission') req.body = { schema: TeamPermissionGrantBody };
-    if (def.handler === 'createTeamHierarchy') req.body = { schema: TeamHierarchyBody };
     if (def.handler === 'bulkUpdateTeams') req.body = { schema: TeamBulkUpdateBody };
     if (def.handler === 'bulkDeleteTeams') req.body = { schema: TeamBulkDeleteBody };
 
@@ -568,11 +624,25 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       500: { description: 'Unexpected controller/service failure.', schema: ApiError },
     };
 
+    if (def.path.endsWith('/hierarchy')) {
+      responses[429] = { description: 'API request rate limit exceeded.', schema: ApiError };
+      if (def.handler === 'getTeamHierarchy') {
+        delete responses[400];
+        responses[200] = { description: 'Hierarchy roots in the requesting tenant.', schema: TeamHierarchyCollection };
+      } else if (def.handler === 'getTeamHierarchyById') {
+        responses[200] = { description: 'The requested team as a hierarchy root.', schema: TeamHierarchyDetail };
+        responses[404] = { description: 'Team not found in the requesting tenant.', schema: ApiError };
+      } else {
+        responses[501] = { description: 'Team hierarchy relationships are not supported.', schema: ApiError };
+      }
+      return responses;
+    }
+
     if (def.authMode === 'session-or-api-key') {
       responses[401] = { description: 'Session-auth user required (or middleware rejects missing API key before handler).', schema: ApiError };
     }
 
-    if (def.method === 'delete' && ['deletePermission', 'deleteRole', 'deleteTeam', 'removeTeamMember', 'revokeTeamPermission', 'removeTeamHierarchy', 'bulkDeleteTeams'].includes(def.handler)) {
+    if (def.method === 'delete' && ['deletePermission', 'deleteRole', 'deleteTeam', 'removeTeamMember', 'revokeTeamPermission', 'bulkDeleteTeams'].includes(def.handler)) {
       responses[204] = { description: 'Operation completed with no response body.', emptyBody: true };
       return responses;
     }
@@ -586,7 +656,13 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       return responses;
     }
 
-    if (def.method === 'post' && ['createUser', 'createRole', 'createPermission', 'createTeam', 'cloneRole', 'addTeamMember', 'grantTeamPermission', 'createTeamHierarchy'].includes(def.handler)) {
+    if (def.handler === 'bulkCreateUsers') {
+      responses[201] = { description: 'Batch processed; body reports total_processed, successful, failed, per-index errors and the created users.', schema: ApiSuccess };
+      responses[409] = { description: 'Only with skip_invalid false: a user in the batch duplicates an existing email, and the whole batch was rolled back.', schema: ApiError };
+      return responses;
+    }
+
+    if (def.method === 'post' && ['createUser', 'createRole', 'createPermission', 'createTeam', 'cloneRole', 'addTeamMember', 'grantTeamPermission'].includes(def.handler)) {
       responses[201] = { description: 'Resource created successfully.', schema: ApiSuccess };
       return responses;
     }
@@ -600,13 +676,6 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
 
     if (['getPermissionById', 'getRoleById', 'getTeamById', 'getUserById', 'getUserPermissions', 'changeUserPassword'].includes(def.handler)) {
       responses[404] = { description: 'Target record not found.', schema: ApiError };
-    }
-
-    if (def.handler === 'bulkDeactivateUsersRouteMismatch') {
-      responses[400] = {
-        description: 'Current route fails UUID extraction because ApiBaseController.update() treats path segment "bulk" as {id}.',
-        schema: ApiError,
-      };
     }
 
     return responses;
@@ -631,7 +700,11 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       extensions['x-implementation-status'] = 'not-implemented';
     }
 
-    if (['bulkCreateUsersRouteMismatch', 'bulkDeactivateUsersRouteMismatch', 'userTeamsCreateRouteMismatch', 'userTeamsDeleteRouteMismatch', 'getTeamHierarchyRoot'].includes(def.handler)) {
+    if (def.handler === 'rejectHierarchyMutation') {
+      extensions['x-implementation-status'] = 'not-implemented';
+    }
+
+    if (['userTeamsCreateRouteMismatch', 'userTeamsDeleteRouteMismatch'].includes(def.handler)) {
       extensions['x-route-controller-mismatch'] = true;
     }
 

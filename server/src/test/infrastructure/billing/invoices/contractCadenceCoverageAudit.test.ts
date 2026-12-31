@@ -259,17 +259,39 @@ describe('Contract-cadence coverage audit', () => {
       endDate: '2026-08-08',
       name: 'Bounded Assignment',
     });
-    await seedPeriod({ obligationId: bounded, serviceStart: '2026-06-08', serviceEnd: '2026-08-08', lifecycleState: 'generated' });
+    await seedPeriod({ obligationId: bounded, serviceStart: '2026-06-08', serviceEnd: '2026-08-09', lifecycleState: 'generated' });
 
     const { byLine } = await audit('2026-06-01');
     const row = byLine.get(bounded)!;
 
     // Target for asOf 2026-06-01 is 2026-11-28, but the assignment ends
-    // 2026-08-08; coverage through the assignment end is complete.
-    expect(dateOnly(row.effective_target_end)).toBe('2026-08-08');
+    // 2026-08-08 inclusive; complete coverage ends on the exclusive Aug 9 boundary.
+    expect(dateOnly(row.effective_target_end)).toBe('2026-08-09');
     expect(row.meets_target).toBe(true);
     expect(row.below_threshold).toBe(false);
     expect(row.exhausted).toBe(false);
+  });
+
+  it('audits the last assignment day and requires coverage through its exclusive end', async () => {
+    const line = await createLine({ startDate: '2026-02-08', endDate: '2026-08-08' });
+    await seedPeriod({ obligationId: line, serviceStart: '2026-02-08', serviceEnd: '2026-08-08', lifecycleState: 'generated' });
+
+    const before = (await audit('2026-08-07')).byLine.get(line)!;
+    expect(before.meets_target).toBe(false);
+    expect(before.below_threshold).toBe(true);
+    expect(dateOnly(before.effective_target_end)).toBe('2026-08-09');
+    expect(dateOnly(before.effective_threshold_end)).toBe('2026-08-09');
+    const lastDay = (await audit('2026-08-08')).byLine.get(line)!;
+    expect(lastDay).toBeTruthy();
+    expect(lastDay.exhausted).toBe(true);
+    expect(lastDay.meets_target).toBe(false);
+
+    await seedPeriod({ obligationId: line, serviceStart: '2026-08-08', serviceEnd: '2026-08-09', lifecycleState: 'generated' });
+    const covered = (await audit('2026-08-08')).byLine.get(line)!;
+    expect(covered.meets_target).toBe(true);
+    expect(covered.below_threshold).toBe(false);
+    expect(covered.exhausted).toBe(false);
+    expect((await audit('2026-08-09')).byLine.has(line)).toBe(false);
   });
 
   it('excludes ineligible lines (client cadence, inactive, ended) from coverage', async () => {

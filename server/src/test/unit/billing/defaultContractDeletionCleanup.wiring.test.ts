@@ -18,7 +18,7 @@ describe('default-contract client-delete cleanup parity wiring', () => {
   it('T013: API client delete path invokes shared cleanup including default-contract assignment/header cleanup', () => {
     const source = readRepo('server/src/lib/api/services/ClientService.ts');
 
-    expect(source).toContain("await deleteEntityWithValidation('client', id, knex, context.tenant");
+    expect(source).toContain("deleteEntityWithValidation('client', id, trx, context.tenant, removeClient)");
     expect(source).toContain('await this.cleanupDefaultContractsForDeletedClient(trx, tenant, clientId);');
     expect(source).toContain('await this.cleanupClientNotesDocument(trx, tenantId, id);');
     expect(source).toContain('await cleanupEntraReferencesBeforeClientDelete(trx, tenantId, id);');

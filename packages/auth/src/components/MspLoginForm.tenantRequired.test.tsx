@@ -164,7 +164,7 @@ describe('MspLoginForm TENANT_REQUIRED handling', () => {
   it('leaves the generic failure branch unchanged and refreshes the captcha', async () => {
     const { onError } = await submitWith({ error: 'CredentialsSignin', code: 'credentials' });
     await waitFor(() => expect(onError).toHaveBeenCalled());
-    expect((onError.mock.calls[0][0] as { title: string }).title).toBe('Sign-in Failed');
+    expect((onError.mock.calls[0][0] as { title: string }).title).toBe('Sign-in failed');
     expect(refreshChallengeMock).toHaveBeenCalledTimes(1);
     expect(document.getElementById('msp-send-org-links-button')).toBeNull();
   });
@@ -172,7 +172,7 @@ describe('MspLoginForm TENANT_REQUIRED handling', () => {
   it('leaves the RATE_LIMITED branch unchanged', async () => {
     const { onError } = await submitWith({ error: 'CredentialsSignin', code: 'RATE_LIMITED' });
     await waitFor(() => expect(onError).toHaveBeenCalled());
-    expect((onError.mock.calls[0][0] as { title: string }).title).toBe('Too Many Attempts');
+    expect((onError.mock.calls[0][0] as { title: string }).title).toBe('Too many attempts');
     expect(refreshChallengeMock).not.toHaveBeenCalled();
   });
 

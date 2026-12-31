@@ -18,7 +18,7 @@ const h = vi.hoisted(() => {
   const resetDb = () => {
     for (const key of Object.keys(dbState)) delete dbState[key];
     for (const name of [
-      'assets', 'contacts', 'workstation_assets', 'server_assets',
+      'assets', 'contacts', 'checkouts', 'workstation_assets', 'server_assets',
       'rmm_integrations', 'rmm_organization_mappings', 'tenant_external_entity_mappings',
     ]) {
       dbState[name] = [];
@@ -32,6 +32,7 @@ const h = vi.hoisted(() => {
     private objWheres: Array<Record<string, any>> = [];
     private notWheres: Array<Record<string, any>> = [];
     private inWheres: Array<{ col: string; values: any[] }> = [];
+    private nullWheres: Array<{ col: string; isNull: boolean }> = [];
 
     constructor(spec: string) {
       this.table = spec.split(' as ')[0];
@@ -67,9 +68,16 @@ const h = vi.hoisted(() => {
     }
 
     whereNotNull(col: string) {
-      this.objWheres.push({ __notNull: strip(col) });
+      this.nullWheres.push({ col: strip(col), isNull: false });
       return this;
     }
+
+    whereNull(col: string) {
+      this.nullWheres.push({ col: strip(col), isNull: true });
+      return this;
+    }
+
+    forUpdate() { return this; }
 
     join() { return this; }
     select(..._cols: unknown[]) { return this as any; }
@@ -89,6 +97,9 @@ const h = vi.hoisted(() => {
       }
       for (const { col, values } of this.inWheres) {
         rows = rows.filter((row) => values.includes(row[col]));
+      }
+      for (const { col, isNull } of this.nullWheres) {
+        rows = rows.filter((row) => (isNull ? row[col] == null : row[col] != null));
       }
       return rows;
     }

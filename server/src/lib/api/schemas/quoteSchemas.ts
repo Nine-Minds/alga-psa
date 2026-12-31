@@ -191,8 +191,9 @@ export const approvalRequestChangesSchema = z.object({
 });
 
 export const convertQuoteSchema = z.object({
-  conversion_type: z.enum(['contract', 'invoice', 'both']),
+  conversion_type: z.enum(['contract', 'invoice', 'both', 'sales_order']),
 });
+
 
 export const reorderQuoteItemsSchema = z.object({
   item_ids: z.array(uuidSchema).min(1),

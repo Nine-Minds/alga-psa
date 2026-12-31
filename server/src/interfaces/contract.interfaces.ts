@@ -19,6 +19,7 @@ export interface IContract extends TenantEntity {
   contract_description?: string | null;
   owner_client_id?: string | null;
   billing_frequency: string;
+  billing_timing?: 'arrears' | 'advance' | null;
   currency_code: string;
   is_active: boolean;
   status: ContractStatus;
@@ -56,6 +57,7 @@ export interface IContractLineMapping extends TenantEntity {
   billing_timing?: 'arrears' | 'advance';
   cadence_owner?: CadenceOwner;
   location_id?: string | null;
+  billing_profile_id?: string | null;
   created_at?: ISO8601String;
 }
 

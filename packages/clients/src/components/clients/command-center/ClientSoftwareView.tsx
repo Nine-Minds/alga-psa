@@ -2,15 +2,16 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, Search } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { isTileActionError } from '@alga-psa/ui/components/bento';
 import { getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
-import { unparseCSV } from '@alga-psa/core';
+import { unparseCSV } from '@alga-psa/core/csvParser';
 import type {
-  ClientSoftwareSortField,
   ClientSoftwareSummaryParams,
   ClientSoftwareSummaryResponse,
   ClientSoftwareSummaryRow,
@@ -39,8 +40,6 @@ interface ClientSoftwareViewProps {
 
 type Row = ClientSoftwareSummaryRow & { id: string };
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 /** Per-asset Software tab, pre-filtered to the title (SoftwareInventoryTab reads ?software=). */
 export const assetSoftwareHref = (assetId: string, title: string): string =>
   `/msp/assets/${assetId}?tab=software&software=${encodeURIComponent(title)}`;
@@ -53,24 +52,26 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
   const focusNavigation = useFocusViewNavigation();
   const openAssets = onOpenAssets
     ?? (focusNavigation?.hasView('assets') ? () => focusNavigation.openView('assets') : null);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState<ClientSoftwareSortField>('title');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const list = useListController({
+    id,
+    search: { placeholder: t('clientSoftware.searchPlaceholder', { defaultValue: 'Search software...' }) },
+    filters: [],
+    defaultSort: { by: 'title', direction: 'asc' },
+    pageSize: CLIENT_SOFTWARE_PAGE_SIZE,
+    address: { prefix: 'software.' },
+  });
+  const { page, sort } = list.query;
+  const search = list.query.search.trim();
+  // The table sorts by the column, the server by the name of the field.
+  const sortBy = sort?.by === 'asset_count' ? 'assets' : 'title';
+  const sortDir = sort?.direction ?? 'asc';
   const [data, setData] = useState<ClientSoftwareSummaryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(1);
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+  useEffect(() => setExpandedId(null), [list.query]);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,12 +136,15 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       id: 'title',
       render: (title: string) => title,
     },
     {
       title: t('clientSoftware.columns.versions', { defaultValue: 'Versions' }),
       dataIndex: 'versions',
+      kind: 'text',
+      keep: 3,
       id: 'versions',
       sortable: false,
       render: (versions: string[]) => (versions.length ? versions.join(', ') : emptyValue),
@@ -148,12 +152,16 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.assets', { defaultValue: 'Assets' }),
       dataIndex: 'asset_count',
+      kind: 'number',
+      keep: 1,
       id: 'asset_count',
       render: (count: number) => <span className="tabular-nums">{count}</span>,
     },
     {
       title: t('clientSoftware.columns.lastSeen', { defaultValue: 'Last seen' }),
       dataIndex: 'last_seen',
+      kind: 'date',
+      keep: 2,
       id: 'last_seen',
       sortable: false,
       render: (value: string | null) => (value ? new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' }) : emptyValue),
@@ -197,30 +205,22 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
   const isEmpty = !loading && !error && data !== null && data.total === 0 && !search;
 
   return (
-    <div id={id} className="bg-white p-6 rounded-lg shadow-sm space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" aria-hidden="true" />
-          <Input
-            id={`${id}-search`}
-            className="pl-9"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t('clientSoftware.searchPlaceholder', { defaultValue: 'Search software...' })}
-            aria-label={t('clientSoftware.searchPlaceholder', { defaultValue: 'Search software...' })}
-          />
-        </div>
-        <Button
-          id={`${id}-export-csv`}
-          variant="outline"
-          size="sm"
-          onClick={() => void handleExport()}
-          disabled={exporting || !data || data.total === 0}
-        >
-          <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
-          {t('clientSoftware.exportCsv', { defaultValue: 'Export CSV' })}
-        </Button>
-      </div>
+    <Card id={id} className="p-6 space-y-4">
+      <ListFilterToolbar
+        controller={list}
+        end={
+          <Button
+            id={`${id}-export-csv`}
+            variant="outline"
+            size="sm"
+            onClick={() => void handleExport()}
+            disabled={exporting || !data || data.total === 0}
+          >
+            <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
+            {t('clientSoftware.exportCsv', { defaultValue: 'Export CSV' })}
+          </Button>
+        }
+      />
 
       {error && <p id={`${id}-error`} className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -253,23 +253,12 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
           columns={columns}
           pagination
           persistPageSize={false}
-          pageSize={CLIENT_SOFTWARE_PAGE_SIZE}
-          currentPage={page}
-          onPageChange={(next) => { setPage(next); setExpandedId(null); }}
+          {...list.table}
           totalItems={data?.total ?? 0}
-          manualSorting
-          sortBy={sortBy === 'assets' ? 'asset_count' : 'title'}
-          sortDirection={sortDir}
-          onSortChange={(columnId, direction) => {
-            setSortBy(columnId === 'asset_count' ? 'assets' : 'title');
-            setSortDir(direction);
-            setPage(1);
-            setExpandedId(null);
-          }}
           onRowClick={(row) => setExpandedId((current) => (current === row.software_id ? null : row.software_id))}
           expandedRowRender={renderExpanded}
         />
       )}
-    </div>
+    </Card>
   );
 }

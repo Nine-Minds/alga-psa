@@ -6,6 +6,7 @@
  * deliberately; secrets are surfaced only as `has_*` booleans.
  */
 
+import { normalizeInboundAuthTrust } from '@alga-psa/shared/lib/email/authResultsChain';
 import type {
   EmailProvider,
   GoogleEmailProviderConfig,
@@ -16,6 +17,7 @@ import type {
   PublicImapConfig,
   PublicMicrosoftConfig,
 } from '../../components/email/types';
+import { normalizeTrustedAuthservIds } from '@alga-psa/shared/lib/email/trustedAuthservIds';
 
 const present = (value: unknown): boolean =>
   typeof value === 'string' ? value.length > 0 : value !== null && value !== undefined;
@@ -75,6 +77,13 @@ export function toPublicGoogleConfig(c: GoogleEmailProviderConfig): PublicGoogle
 }
 
 export function toPublicImapConfig(c: ImapEmailProviderConfig): PublicImapConfig {
+  const oauthAuthorizationStatus = c.oauth_reauthorization_required || (
+    c.oauth_credentials_token_url != null && c.oauth_credentials_token_url !== c.oauth_token_url
+  )
+    ? 'reauthorization_required'
+    : c.oauth_credentials_token_url === c.oauth_token_url && Boolean(c.access_token || c.refresh_token)
+      ? 'connected'
+      : 'not_connected';
   return {
     email_provider_id: c.email_provider_id,
     tenant: c.tenant,
@@ -85,12 +94,15 @@ export function toPublicImapConfig(c: ImapEmailProviderConfig): PublicImapConfig
     auth_type: c.auth_type,
     username: c.username,
     folder_filters: c.folder_filters,
+    trusted_authserv_ids: normalizeTrustedAuthservIds(c.trusted_authserv_ids),
     auto_process_emails: c.auto_process_emails,
     max_emails_per_sync: c.max_emails_per_sync,
     oauth_authorize_url: c.oauth_authorize_url,
     oauth_token_url: c.oauth_token_url,
     oauth_client_id: c.oauth_client_id,
     oauth_scopes: c.oauth_scopes,
+    oauth_reauthorization_required: c.oauth_reauthorization_required,
+    oauth_authorization_status: c.oauth_authorization_status ?? oauthAuthorizationStatus,
     token_expires_at: c.token_expires_at,
     uid_validity: c.uid_validity,
     last_uid: c.last_uid,
@@ -123,6 +135,7 @@ export function toPublicProvider(p: EmailProvider): PublicEmailProvider {
     isActive: p.isActive,
     inboundPausedAt: p.inboundPausedAt,
     inboundPauseReason: p.inboundPauseReason,
+    inboundAuthTrust: normalizeInboundAuthTrust(p.inboundAuthTrust),
     inboundAuthFailureCount: p.inboundAuthFailureCount,
     inboundAuthFailureLastAt: p.inboundAuthFailureLastAt,
     inboundAuthFailureCode: p.inboundAuthFailureCode,

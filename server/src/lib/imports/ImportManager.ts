@@ -65,14 +65,6 @@ export class ImportManager {
     this.registry = registry;
   }
 
-  private async ensureTenantContext(knex: KnexType, tenantId: string) {
-    try {
-      await knex.raw("SELECT set_config('app.current_tenant', ?, false)", [tenantId]);
-    } catch (error) {
-      // Ignore if configuration parameter is not available (e.g., during tests)
-    }
-  }
-
   /**
    * Ensure all registered importer plugins have a persisted representation for the tenant.
    */
@@ -165,7 +157,6 @@ export class ImportManager {
 
   async getAvailableSources(tenantId: string, includeInactive = false): Promise<ImportSource[]> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     await this.ensureImportersRegistered(tenantId, knex);
 
     const query = importSourcesTable(knex, tenantId).orderBy('name', 'asc');
@@ -180,7 +171,6 @@ export class ImportManager {
 
   async getSourceById(tenantId: string, sourceId: string): Promise<ImportSource | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const record = await importSourcesTable(knex, tenantId)
       .where({ import_source_id: sourceId })
       .first();
@@ -193,7 +183,6 @@ export class ImportManager {
    */
   async registerSource(source: ImportSource): Promise<ImportSource> {
     const knex = await getConnection(source.tenant);
-    await this.ensureTenantContext(knex, source.tenant);
     const payload = source.toRecord();
 
     const existing = await importSourcesTable(knex, source.tenant)
@@ -250,7 +239,6 @@ export class ImportManager {
     template: FieldMappingTemplate
   ): Promise<FieldMappingTemplate | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const [updated] = await importSourcesTable(knex, tenantId)
       .where({ import_source_id: importSourceId })
       .update({ field_mapping: template, updated_at: knex.fn.now() })
@@ -264,7 +252,6 @@ export class ImportManager {
     importSourceId: string
   ): Promise<FieldMappingTemplate | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const record = await importSourcesTable(knex, tenantId)
       .select('field_mapping')
       .where({ import_source_id: importSourceId })
@@ -282,7 +269,6 @@ export class ImportManager {
     options: InitiateImportOptions
   ): Promise<ImportJobRecord> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
 
     const [job] = await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .insert({
@@ -311,7 +297,6 @@ export class ImportManager {
 
   async getPreview(tenantId: string, importJobId: string): Promise<ImportJobRecord['preview_data']> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const job = await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .select('preview_data')
       .where({ import_job_id: importJobId })
@@ -324,7 +309,6 @@ export class ImportManager {
    */
   async executeImport(tenantId: string, importJobId: string): Promise<ImportJobRecord | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const [job] = await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .where({ import_job_id: importJobId })
       .update({
@@ -338,7 +322,6 @@ export class ImportManager {
 
   async getImportStatus(tenantId: string, importJobId: string): Promise<ImportJobRecord | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const job = await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .where({ import_job_id: importJobId })
       .first();
@@ -347,7 +330,6 @@ export class ImportManager {
 
   async getImportHistory(tenantId: string, filters: ImportFilters = {}): Promise<ImportJobRecord[]> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     let query: ImportJobQuery = tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .orderBy('created_at', 'desc');
 
@@ -390,7 +372,6 @@ export class ImportManager {
 
   async getImportDetails(tenantId: string, importJobId: string): Promise<ImportJobDetails | null> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
     const job = await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .where({ import_job_id: importJobId })
       .first();
@@ -455,7 +436,6 @@ export class ImportManager {
     status: ImportJobStatus = 'processing'
   ): Promise<void> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
 
     await tenantDb(knex, tenantId).table<ImportJobRecord>('import_jobs')
       .where({ import_job_id: importJobId })
@@ -481,7 +461,6 @@ export class ImportManager {
     }
   ): Promise<void> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
 
     const payload: Record<string, unknown> = {
       updated_at: knex.fn.now()
@@ -531,7 +510,6 @@ export class ImportManager {
     }
   ): Promise<void> {
     const knex = await getConnection(tenantId);
-    await this.ensureTenantContext(knex, tenantId);
 
     await tenantDb(knex, tenantId).table('import_job_items').insert({
       tenant: tenantId,
@@ -549,7 +527,6 @@ export class ImportManager {
 
   async preparePreview(options: PreviewGenerationOptions): Promise<PreviewComputationResult> {
     const knex = await getConnection(options.tenantId);
-    await this.ensureTenantContext(knex, options.tenantId);
     const mapper = !options.validator && options.fieldDefinitions && options.fieldMapping
       ? new FieldMapper(options.fieldDefinitions)
       : null;

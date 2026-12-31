@@ -17,11 +17,12 @@ function getService(): PlatformNotificationService | null {
  */
 export async function getActivePlatformNotifications(): Promise<PlatformNotification[]> {
   try {
-    const user = await getCurrentUser();
-    if (!user) return [];
-
+    // Without a configured service there is nothing to show, whoever is asking: skip the user lookup.
     const service = getService();
     if (!service) return [];
+
+    const user = await getCurrentUser();
+    if (!user) return [];
 
     const userRoles = (user.roles || []).map((r: { role_name: string }) => r.role_name);
     const userType = user.user_type || 'internal';

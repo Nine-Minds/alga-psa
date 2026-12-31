@@ -1,6 +1,7 @@
 import type { RecurrenceRule, NonBusinessDayPolicy } from '@alga-psa/shared/lib/recurrence';
 import type { RecurringTemplateFields, RecurringTicketOverrides } from './effectiveFields';
-import type { OpenPreviousPolicy, RecurringOccurrenceStatus } from './definitionInput';
+import type { AssetConditionSignalRecord, AssetConditionSignals } from '@alga-psa/shared/lib/assets/assetConditionsSchema';
+import type { OpenPreviousPolicy, RecurringAssetRule, RecurringOccurrenceStatus } from './definitionInput';
 
 /** Result shapes of the recurring-ticket actions. Dates are ISO strings (or `YYYY-MM-DD`) so they cross the server boundary. */
 
@@ -55,6 +56,24 @@ export interface RecurringDefinitionRecord {
   non_business_day_policy: NonBusinessDayPolicy;
   open_previous_policy: OpenPreviousPolicy;
   notify_client_on_create: boolean;
+  /** Picks each ticket's assets by condition when it is generated; null when only the fixed per-client lists apply. */
+  asset_rule: RecurringAssetRule | null;
+  skip_when_no_matching_assets: boolean;
+}
+
+/**
+ * What a draft rule matches for one client right now, for the editor. The devices come back as the
+ * shared signal records rather than as finished text so the editor formats them in the viewer's own
+ * locale, with `formatAssetConditionSummary` — the same formatter the generated ticket's comment uses.
+ */
+export interface RecurringAssetRulePreview {
+  matches: AssetConditionSignalRecord[];
+  /** The signals this rule matched on, so a previewed device line says why it is listed. */
+  fields: Array<keyof AssetConditionSignals>;
+  /** How many matching devices the caller may read, as far as the capped read saw. */
+  count: number;
+  /** More devices match than were read: the list is the first page of them, so `count` is a floor. */
+  truncated: boolean;
 }
 
 export interface RecurringDefinitionClientRecord {

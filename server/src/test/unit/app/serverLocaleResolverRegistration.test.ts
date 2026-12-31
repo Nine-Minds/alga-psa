@@ -36,7 +36,9 @@ describe('server locale resolver registration', () => {
   const layout = read(ROOT_LAYOUT);
 
   it('registers the hierarchical resolver from the root layout', () => {
-    expect(layout).toMatch(/registerServerLocaleResolver\(\s*\(\)\s*=>\s*getHierarchicalLocaleAction\(\)\s*\)/);
+    expect(layout).toMatch(/registerServerLocaleResolver\(\s*\(\)\s*=>\s*getRenderHierarchicalLocale\(\)\s*\)/);
+    // The per-request cache wraps the same hierarchical action.
+    expect(read('server/src/lib/i18n/getRenderHierarchicalLocale.ts')).toMatch(/cache\(\(\)\s*=>\s*getHierarchicalLocaleAction\(\)\)/);
   });
 
   it('registers at module scope, not inside a component or generateMetadata', () => {
@@ -52,7 +54,7 @@ describe('server locale resolver registration', () => {
 
   it('imports the resolver and the action it registers', () => {
     expect(layout).toContain('registerServerLocaleResolver');
-    expect(layout).toMatch(/import \{[^}]*getHierarchicalLocaleAction[^}]*\} from/);
+    expect(layout).toMatch(/import \{[^}]*getRenderHierarchicalLocale[^}]*\} from/);
   });
 
   it('keeps getServerLocale driving the html lang attribute', () => {

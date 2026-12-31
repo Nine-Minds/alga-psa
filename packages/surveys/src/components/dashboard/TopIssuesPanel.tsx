@@ -18,7 +18,7 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
     <Card className="col-span-1 flex flex-col border-border-200 shadow-sm transition-all duration-200 hover:shadow-md">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
         <CardTitle className="text-base font-semibold text-text-900">
-          {t('dashboard.topIssues.title', { defaultValue: 'Top Issues' })}
+          {t('dashboard.topIssues.title', { defaultValue: 'Top issues' })}
         </CardTitle>
         <div className="rounded-lg bg-destructive/10 p-2 shadow-sm">
           <MessageCircleWarning className="h-4 w-4 text-rose-500 dark:text-rose-400" />
@@ -52,7 +52,7 @@ export default function TopIssuesPanel({ issues }: TopIssuesPanelProps) {
                   <div className="font-medium text-[rgb(var(--color-text-900))]">
                     {issue.clientName ??
                       t('dashboard.topIssues.fallbacks.unknownClient', {
-                        defaultValue: 'Unknown Client',
+                        defaultValue: 'Unknown client',
                       })}
                   </div>
                   <div className="text-xs text-muted-foreground">

@@ -2,8 +2,9 @@ export { StorageService } from './StorageService';
 export { StorageProviderFactory, generateStoragePath } from './StorageProviderFactory';
 export { FileStoreModel } from './models/storage';
 export { StorageError } from './providers/StorageProvider';
-export { deleteEntityImage, linkEntityImageFromDocument, recropEntityLogo, uploadEntityImage } from './entityImageService';
+export { deleteEntityImage, getEntityLogoFile, linkEntityImageFromDocument, recropEntityLogo, uploadEntityImage } from './entityImageService';
 export type {
+  EntityLogoFile,
   EntityLogoVariant,
   EntityType,
   LinkEntityImageFromDocumentParams,
@@ -11,6 +12,7 @@ export type {
   UploadEntityImageOptions,
 } from './entityImageService';
 export { parseLogoCrop } from './imageCrop';
+export { toJpegCopy } from './smallImage';
 export type { LogoCropRect } from './imageCrop';
 export type { FileStore } from './types/storage';
 export {

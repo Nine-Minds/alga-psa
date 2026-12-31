@@ -1,5 +1,8 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { resolveNextUnbilledSeatBoundary } from '../lib/billing/seatRevisions';
 import { createTenantKnex } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
@@ -9,6 +12,7 @@ import { UsageMeasurementMode } from '@alga-psa/types';
 import {
   actionError,
   permissionError,
+  getActionErrorMessageKey,
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
@@ -48,7 +52,7 @@ export const setUsageMeasurementMode = withAuth(
     },
   ): Promise<{ measurement_mode: UsageMeasurementMode } | ContractLineSemanticsActionError> => {
     if (!(await hasPermission(user, 'billing', 'update'))) {
-      return permissionError('Permission denied: billing update required');
+      return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     if (input.measurement_mode !== 'additive' && input.measurement_mode !== 'period_total') {
       return actionError('Measurement mode must be additive or period_total.');
@@ -56,6 +60,8 @@ export const setUsageMeasurementMode = withAuth(
     try {
       const { knex } = await createTenantKnex();
       const result = await knex.transaction(async (trx) => {
+        await lockTenantBilling(trx, tenant);
+        await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
         const transition = await setUsageMeasurementModeInTransaction({ trx, tenant, input });
         if (!transition.ok) {
           return actionError(transition.error);
@@ -66,7 +72,7 @@ export const setUsageMeasurementMode = withAuth(
       return result;
     } catch (error) {
       if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-        return permissionError(error.message);
+        return permissionError(error.message, getActionErrorMessageKey(error));
       }
       throw error;
     }
@@ -74,7 +80,19 @@ export const setUsageMeasurementMode = withAuth(
 );
 
 export const getNextContractServiceBoundary = withAuth(async (user, {tenant}, contractLineId: string) => {
-  if (!(await hasPermission(user, 'billing', 'read'))) return permissionError('Permission denied: billing read required');
-  const {knex} = await createTenantKnex();
-  return knex.transaction(trx => resolveNextUnbilledSeatBoundary({trx, tenant, contractLineId}));
+  if (!(await hasPermission(user, 'billing', 'read'))) {
+    return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
+  }
+  try {
+    const { knex } = await createTenantKnex();
+    return await knex.transaction(async trx => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      return resolveNextUnbilledSeatBoundary({ trx, tenant, contractLineId });
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Permission denied:')) {
+      return permissionError(error.message, getActionErrorMessageKey(error));
+    }
+    throw error;
+  }
 });

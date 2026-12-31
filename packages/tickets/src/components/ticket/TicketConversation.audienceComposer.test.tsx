@@ -209,15 +209,18 @@ describe('TicketConversation audience composer', () => {
   const submit = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('#ticket-conversation-add-comment-btn')!;
   const audienceSelect = (container: HTMLElement) => container.querySelector<HTMLSelectElement>('#ticket-conversation-audience-select')!;
 
-  it('fails closed: no audience chosen disables submit and never calls the action', () => {
+  it('starts on the narrowest audience offered when the source names no default, and sends it', async () => {
     const onAddNewComment = vi.fn().mockResolvedValue(true);
     const { container } = renderConversation({ onAddNewComment });
     open(container);
     expect(container.querySelector('#ticket-conversation-internal-toggle')).toBeNull();
-    expect(submit(container)).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose who can see this comment before posting it.');
+    expect(audienceSelect(container).value).toBe('organization_private');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submit(container)).not.toBeDisabled();
     fireEvent.click(submit(container));
-    expect(onAddNewComment).not.toHaveBeenCalled();
+    await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+    expect(onAddNewComment.mock.calls[0][0]).toBe(true);
+    expect(onAddNewComment.mock.calls[0][6]).toBe('organization_private');
   });
 
   it('offers only requester and organization private, and sends the chosen audience with matching visibility', async () => {
@@ -328,19 +331,27 @@ describe('TicketConversation audience composer', () => {
       expect(audienceSelect(container)).toBeNull();
     });
 
-    it('a source without a default still blocks submit until the author chooses (fail closed is unchanged)', () => {
+    it('a source without a default starts on the narrowest audience it offers', () => {
       conversationConfig = { audiences: ['requester', 'organization_private'] };
       const { container } = renderConversation();
       open(container);
-      expect(audienceSelect(container).value).toBe('');
-      expect(submit(container)).toBeDisabled();
+      expect(audienceSelect(container).value).toBe('organization_private');
+      expect(submit(container)).not.toBeDisabled();
     });
 
-    it('ignores a default the source does not offer', () => {
+    it('ignores a default the source does not offer, and starts on the narrowest it does', () => {
       conversationConfig = { audiences: ['requester', 'shared_it'], defaultAudience: 'organization_private' };
       const { container } = renderConversation();
       open(container);
-      expect(audienceSelect(container).value).toBe('');
+      expect(audienceSelect(container).value).toBe('shared_it');
+    });
+
+    it('a resolution, which never offers Shared IT, falls back to the narrowest native audience', () => {
+      conversationConfig = { audiences: ['requester', 'shared_it'], defaultAudience: 'shared_it' };
+      const { container } = renderConversation({ activeTab: 'resolution' });
+      open(container);
+      expect(audienceSelect(container).value).toBe('requester');
+      expect(submit(container)).not.toBeDisabled();
     });
   });
 });

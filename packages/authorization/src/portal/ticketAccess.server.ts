@@ -22,7 +22,7 @@ type TicketAction = 'read' | 'update';
  * Fails closed: any error resolving the user, ticket, visibility or kernel decision denies.
  *
  * Client principals are decided by the portal visibility predicate (client/contact scope, board
- * restriction, manager/billing-profile/watcher grants). It has no read/write distinction: the
+ * restriction, manager/billing-profile/watcher/contact-group grants). It has no read/write distinction: the
  * portal's own comment gate (`authorizeTicketRecordAccessConcealed(..., 'update')`) evaluates the
  * same `contact_visibility` template, so write == read for clients.
  * MSP principals go through the kernel (bundle narrowing) with the `read` / `update` action.
@@ -35,7 +35,7 @@ async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticke
       db.table('users').where({ user_id: userId, is_inactive: false }).first(),
       db.table('tickets').where({ ticket_id: ticketId }).first(
         'ticket_id', 'assigned_to', 'entered_by', 'client_id', 'board_id', 'assigned_team_id',
-        'contact_name_id', 'billing_profile_id', 'attributes',
+        'contact_name_id', 'contact_group_id', 'billing_profile_id', 'attributes',
       ),
     ]);
     if (!user || !ticket) return false;
@@ -49,6 +49,7 @@ async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticke
         contactId: ticket.contact_name_id,
         billingProfileId: ticket.billing_profile_id,
         watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+        contactGroupId: ticket.contact_group_id ?? null,
       }, visibility);
     }
     if (user.user_type !== 'internal') return false;
@@ -74,6 +75,7 @@ async function canAccessTicket(conn: Conn, tenant: string, userId: string, ticke
         contactId: ticket.contact_name_id ?? null,
         billingProfileId: ticket.billing_profile_id,
         watcherContactIds: extractActiveWatcherContactIds(ticket.attributes),
+        contactGroupId: ticket.contact_group_id ?? null,
         teamIds: ticket.assigned_team_id ? [ticket.assigned_team_id] : [],
       },
       selectedBoardIds: undefined,

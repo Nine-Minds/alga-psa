@@ -25,6 +25,11 @@ vi.mock('server/src/lib/eventBus/publishers', () => ({
   publishUnregisteredEventType: vi.fn(async () => undefined),
 }));
 
+// The caller may see billing data; the projection without billing:read is covered by the write suite.
+vi.mock('@/lib/api/middleware/apiContextPermission', () => ({
+  hasApiContextPermission: vi.fn(async () => true),
+}));
+
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
 

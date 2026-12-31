@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import { compareHistoricalTimestamps } from '@alga-psa/formatting/historicalTimestamp';
 
 export interface CommentThreadGroup<TComment> {
   threadId: string;
@@ -23,13 +24,11 @@ export interface CommentThreadListProps<TComment> {
   renderThreadGroup: (group: CommentThreadGroup<TComment>) => React.ReactNode;
 }
 
-function toTimestamp(value: string | Date | null | undefined): number {
-  if (!value) {
-    return 0;
-  }
-
-  const timestamp = value instanceof Date ? value.getTime() : new Date(value).getTime();
-  return Number.isFinite(timestamp) ? timestamp : 0;
+// Retain the source fraction for sorting; the public lastActivityAt remains
+// milliseconds for consumers that use it for display.
+function validTimestamp(value: string | Date | null | undefined): string | Date {
+  const timestamp = value instanceof Date ? value.getTime() : Date.parse(value ?? '');
+  return Number.isFinite(timestamp) ? value! : new Date(0);
 }
 
 export function buildCommentThreadGroups<TComment>(
@@ -59,10 +58,13 @@ export function buildCommentThreadGroups<TComment>(
   }
 
   const groups: CommentThreadGroup<TComment>[] = [];
+  const activityByThreadId = new Map<string, string | Date>();
 
   for (const [threadId, groupComments] of groupsByThreadId.entries()) {
     const chronologicalComments = [...groupComments].sort((a, b) => {
-      const createdDiff = toTimestamp(props.getCreatedAt(a)) - toTimestamp(props.getCreatedAt(b));
+      const createdDiff = compareHistoricalTimestamps(
+        validTimestamp(props.getCreatedAt(a)), validTimestamp(props.getCreatedAt(b)),
+      );
       if (createdDiff !== 0) {
         return createdDiff;
       }
@@ -72,7 +74,7 @@ export function buildCommentThreadGroups<TComment>(
 
     const childrenByParentId = new Map<string, TComment[]>();
     let root = chronologicalComments[0];
-    let activityTimestamp = toTimestamp(props.getThreadLastActivityAt?.(chronologicalComments));
+    let activityTimestamp = validTimestamp(props.getThreadLastActivityAt?.(chronologicalComments));
 
     for (const comment of chronologicalComments) {
       const commentId = props.getCommentId(comment);
@@ -85,29 +87,33 @@ export function buildCommentThreadGroups<TComment>(
         childrenByParentId.set(parentId, children);
       }
 
-      activityTimestamp = Math.max(
-        activityTimestamp,
-        toTimestamp(props.getCreatedAt(comment))
-      );
+      const createdAt = validTimestamp(props.getCreatedAt(comment));
+      if (compareHistoricalTimestamps(createdAt, activityTimestamp) > 0) {
+        activityTimestamp = createdAt;
+      }
 
       if (commentId && !childrenByParentId.has(commentId)) {
         childrenByParentId.set(commentId, []);
       }
     }
 
+    activityByThreadId.set(threadId, activityTimestamp);
     groups.push({
       threadId,
       root,
       comments: chronologicalComments,
       childrenByParentId,
-      lastActivityAt: activityTimestamp,
+      lastActivityAt: new Date(activityTimestamp).getTime(),
       replyCount: Math.max(chronologicalComments.length - 1, 0),
     });
   }
 
-  return groups.sort((a, b) =>
-    props.newestFirst ? b.lastActivityAt - a.lastActivityAt : a.lastActivityAt - b.lastActivityAt
-  );
+  return groups.sort((a, b) => {
+    const chronological = compareHistoricalTimestamps(
+      activityByThreadId.get(a.threadId)!, activityByThreadId.get(b.threadId)!,
+    );
+    return props.newestFirst ? -chronological : chronological;
+  });
 }
 
 export function CommentThreadList<TComment>({

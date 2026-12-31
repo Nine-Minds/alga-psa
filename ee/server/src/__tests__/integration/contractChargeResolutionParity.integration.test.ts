@@ -317,6 +317,72 @@ describe("Contract charge resolution parity (simulator vs engine dry run)", () =
     expect(simulator).toEqual(engine);
   }, 120_000);
 
+  it("saved unit-pricing revisions bill the same as the engine, period by period", async () => {
+    const contract = await seedParityContract(context, {
+      hourlyMinutes: [150],
+      secondPeriodHourlyMinutes: [150],
+      usageQuantities: [3],
+    });
+    const configFor = async (contractLineId: string) =>
+      context
+        .db("contract_line_service_configuration")
+        .where({ tenant: context.tenantId, contract_line_id: contractLineId })
+        .first("contract_line_id", "service_id", "config_id");
+    const lineOf = async (name: string) => {
+      const line = contract.scenario.lines.find((candidate) => candidate.contract_line_name === name);
+      if (!line) throw new Error(`no scenario line ${name}`);
+      return configFor(line.key);
+    };
+    const seat = await lineOf("Managed support");
+    const appliance = await lineOf("Managed appliance");
+    const license = await lineOf("Security license");
+    await context
+      .db("contract_line_service_fixed_config")
+      .where({ tenant: context.tenantId, config_id: seat.config_id })
+      .update({ pricing_basis: "unit", base_rate: 100, base_rate_basis: "per_unit" });
+    const revision = (
+      target: { contract_line_id: string; service_id: string; config_id: string },
+      effective: string,
+      quantity: number,
+      rate: number | null,
+    ) => ({
+      tenant: context.tenantId,
+      ...target,
+      effective_period_start: effective,
+      quantity,
+      unit_rate_cents: rate,
+      price_policy: rate === null ? "catalog" : "override",
+    });
+    await context.db("contract_line_unit_pricing_revisions").insert([
+      revision(seat, "2025-01-15", 2, 7_500),
+      revision(seat, "2025-02-15", 5, 8_000),
+      revision(appliance, "2025-02-15", 4, 3_000),
+      revision(license, "2025-01-15", 7, null),
+    ]);
+    const revised = {
+      ...contract,
+      scenario: await snapshotContractToScenario(context.db, context.tenantId, {
+        contractId: contract.contractId,
+        clientContractId: contract.clientContractId,
+      }),
+    };
+
+    for (const period of ["first", "second"] as const) {
+      const { engine, simulator } = await compare(
+        context,
+        revised,
+        { hourlyHours: 2.5 },
+        { period, kinds: ["fixed", "product", "license"] },
+      );
+      expect(simulator).toEqual(engine);
+      const nets = engine.map((line) => line.net).sort((a, b) => a - b);
+      // license 7 x 10.00 (catalog), appliance, seats
+      expect(nets).toEqual(
+        period === "first" ? [5_000, 7_000, 15_000] : [7_000, 12_000, 40_000],
+      );
+    }
+  }, 240_000);
+
   it("an active contract pricing schedule overrides the fixed rate identically", async () => {
     const contract = await seedParityContract(context, {
       hourlyMinutes: [150],

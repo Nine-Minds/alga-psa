@@ -1,3 +1,4 @@
+/* @vitest-environment jsdom */
 import { describe, expect, it, vi } from 'vitest';
 import type { AssetStatus } from '@alga-psa/types';
 
@@ -104,5 +105,29 @@ describe('assetStatusLabel', () => {
 
   it('renders nothing for an asset with no status', () => {
     expect(assetStatusLabel(t, null, null)).toBe('');
+  });
+});
+
+// The second hook instance mounts after the first call settled: one request.
+describe('useAssetStatusRegistry cache', () => {
+  it('reuses a settled list within the TTL and refetches after invalidation', async () => {
+    const actions = await import('../../actions/assetStatusActions');
+    const list = actions.listAssetStatuses as unknown as ReturnType<typeof vi.fn>;
+    const { renderHook, waitFor } = await import('@testing-library/react');
+    const { useAssetStatusRegistry, invalidateAssetStatusCache } = await import('./useAssetStatusOptions');
+    invalidateAssetStatusCache();
+    list.mockReset();
+    list.mockResolvedValue([status({})]);
+
+    const first = renderHook(() => useAssetStatusRegistry(true));
+    await waitFor(() => expect(first.result.current.statuses).not.toBeNull());
+    const second = renderHook(() => useAssetStatusRegistry(true));
+    await waitFor(() => expect(second.result.current.statuses).not.toBeNull());
+    expect(list).toHaveBeenCalledTimes(1);
+
+    invalidateAssetStatusCache();
+    const third = renderHook(() => useAssetStatusRegistry(true));
+    await waitFor(() => expect(third.result.current.statuses).not.toBeNull());
+    expect(list).toHaveBeenCalledTimes(2);
   });
 });

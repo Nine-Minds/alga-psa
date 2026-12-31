@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const contractsLocale = {
   wizardReview: {
-    sections: { prepaidBlocks: 'Prepaid Block Lines' },
+    sections: { prepaidBlocks: 'Prepaid block lines' },
     prepaid: {
       badgeCount_one: '{{count}} line',
       badgeCount_other: '{{count}} lines',

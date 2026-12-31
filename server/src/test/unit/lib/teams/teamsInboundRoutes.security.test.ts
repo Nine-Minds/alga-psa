@@ -71,6 +71,7 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/getTeamsRuntimeAvailability', ()
 }));
 
 vi.mock('@alga-psa/ee-microsoft-teams/lib/teams/teamsPsaData', () => ({
+  loadChatTicketCardContext: vi.fn(),
   searchTeamsTickets: searchTeamsTicketsMock,
   searchTeamsContacts: searchTeamsContactsMock,
   listPendingApprovalsForTeams: listPendingApprovalsForTeamsMock,

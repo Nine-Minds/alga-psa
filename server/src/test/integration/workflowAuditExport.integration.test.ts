@@ -80,16 +80,8 @@ function schemaTable(table: string) {
   return tenantDb(db, '__workflow_audit_export_schema__').unscoped(table, 'workflow audit export test reads schema metadata');
 }
 
-// audit_logs still carries the legacy set_tenant_on_audit_log_insert trigger,
-// which overwrites NEW.tenant from current_setting('app.current_tenant') and
-// errors when the GUC is unset. Mirror production writers (auditLog,
-// businessOperations/shared.ts): set the GUC transaction-locally so the
-// trigger stamps the same tenant the row declares.
 async function insertAuditLog(tenant: string, row: Record<string, unknown>) {
-  await db.transaction(async (trx) => {
-    await trx.raw(`select set_config('app.current_tenant', ?, true)`, [tenant]);
-    await tenantDb(trx, tenant).table('audit_logs').insert(row);
-  });
+  await tenantDb(db, tenant).table('audit_logs').insert({ ...row, tenant });
 }
 
 describeDb('workflow audit export integration', () => {

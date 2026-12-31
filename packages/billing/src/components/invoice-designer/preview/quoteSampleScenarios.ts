@@ -246,7 +246,7 @@ const enrichQuoteScenario = (scenario: QuotePreviewSampleScenario): QuotePreview
 export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   enrichQuoteScenario({
     id: 'sample-simple-quote',
-    label: 'Simple Quote',
+    label: 'Simple quote',
     description: 'Small services quote with straightforward recurring items.',
     data: {
       ...createBaseQuote(),
@@ -271,6 +271,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           net_amount: 68670,
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: true,
           billing_frequency: 'monthly',
           billing_method: 'usage',
@@ -285,6 +286,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           net_amount: 26160,
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: true,
           billing_frequency: 'monthly',
           billing_method: 'usage',
@@ -297,7 +299,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   }),
   enrichQuoteScenario({
     id: 'sample-phased-quote',
-    label: 'Phased Project',
+    label: 'Phased project',
     description: 'Multi-phase project quote with optional add-ons and discounts.',
     data: {
       ...createBaseQuote(),
@@ -324,6 +326,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           phase: 'Discovery',
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: false,
           billing_method: 'fixed',
         },
@@ -338,6 +341,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           phase: 'Migration',
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: false,
           billing_method: 'fixed',
         },
@@ -352,6 +356,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           phase: 'Migration',
           is_optional: true,
           is_selected: true,
+          optional_label: 'Optional (included)',
           is_recurring: false,
           billing_method: 'fixed',
         },
@@ -366,6 +371,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           phase: 'Ongoing',
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: true,
           billing_frequency: 'monthly',
           billing_method: 'fixed',
@@ -381,6 +387,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           phase: 'Ongoing',
           is_optional: true,
           is_selected: false,
+          optional_label: 'Optional',
           is_recurring: true,
           billing_frequency: 'quarterly',
           billing_method: 'usage',
@@ -395,6 +402,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
           net_amount: -107500,
           is_optional: false,
           is_selected: true,
+          optional_label: null,
           is_recurring: false,
           is_discount: true,
           discount_type: 'percentage',
@@ -424,7 +432,7 @@ export const QUOTE_PREVIEW_SAMPLE_SCENARIOS: QuotePreviewSampleScenario[] = [
   }),
   enrichQuoteScenario({
     id: 'sample-large-quote',
-    label: 'Large Enterprise',
+    label: 'Large enterprise',
     description: 'High line count quote for enterprise deployment.',
     data: {
       ...createBaseQuote(),
