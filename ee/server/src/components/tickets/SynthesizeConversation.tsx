@@ -23,13 +23,19 @@ export default function SynthesizeConversation(props: ConversationToolbarProps) 
   return <SynthesisAction key={JSON.stringify([props.ticketId, props.source?.conversationId])} {...props} />;
 }
 
-function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared }: ConversationToolbarProps) {
+function SynthesisAction({ id, ticketId, source, destinations, api, onPrepared, onDialogOpenChange }: ConversationToolbarProps) {
   const { t } = useTranslation('features/tickets');
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);
   const sourceId = source?.conversationId ?? null;
+  useLayoutEffect(() => {
+    if (!open) return;
+    onDialogOpenChange(true);
+    return () => onDialogOpenChange(false);
+  }, [open, onDialogOpenChange]);
+
   useEffect(() => {
     let current = true;
     canSynthesizeTicketConversation(ticketId, sourceId).then((allowed) => {

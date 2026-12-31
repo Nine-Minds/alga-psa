@@ -136,11 +136,12 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
     ticketLabel: t('navigator.ticket'),
   });
   const { dialog, consumption } = share;
+  const [toolbarDialogOpen, setToolbarDialogOpen] = useState(false);
 
   return (
     <TicketConversationViewContext.Provider value={{
       hidden, managesAnchors: open || Boolean(isInDrawer), focus,
-      sharing: share.view, prefill: share.prefill, shareDialogOpen: Boolean(dialog),
+      sharing: share.view, prefill: share.prefill, shareDialogOpen: Boolean(dialog) || toolbarDialogOpen,
     }}>
       {open && namedConversations && (
         <ConversationSurface
@@ -156,6 +157,7 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
           onRowsChanged={onRowsChanged}
           preparedVersion={share.preparedVersion}
           onPrepared={share.onPrepared}
+          onToolbarDialogOpenChange={setToolbarDialogOpen}
         />
       )}
       {mainAnchor !== null && !focus && (
@@ -189,7 +191,10 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
 type AttentionChange = Pick<ConversationAttention, 'follow'> | Pick<ConversationAttention, 'status'>;
 type SelectDestination = (conversationId: string | null, commentId?: string | null) => void;
 
-function ConversationSurface({ id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged, preparedVersion, onPrepared }: {
+function ConversationSurface({
+  id, ticketId, namedConversations, canStart, readOnly, isInDrawer, target, onSelect, onRowsChanged,
+  preparedVersion, onPrepared, onToolbarDialogOpenChange,
+}: {
   id: string;
   ticketId: string;
   namedConversations: TicketNamedConversationMethods;
@@ -201,6 +206,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
   onRowsChanged: (rows: Conversation[]) => void;
   preparedVersion: number;
   onPrepared: (conversationId: string | null, navigate?: boolean) => void;
+  onToolbarDialogOpenChange: ConversationToolbarProps['onDialogOpenChange'];
 }) {
   const { t } = useTranslation('features/tickets');
   const [rows, setRows] = useState<Conversation[]>([]);
@@ -304,6 +310,7 @@ function ConversationSurface({ id, ticketId, namedConversations, canStart, readO
           source={current ?? null}
           destinations={rows}
           api={namedConversations}
+          onDialogOpenChange={onToolbarDialogOpenChange}
           onPrepared={(destination) => onPrepared(destination, destination !== selected)}
         />
       </Suspense>

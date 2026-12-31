@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useContext, useState } from 'react';
+import { Suspense, useContext, useState, type ComponentType, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Conversation, ConversationDraft } from '@alga-psa/conversations';
 import { TicketConversationNavigator } from '@alga-psa/tickets/components/ticket/TicketConversationNavigator';
@@ -8,9 +8,13 @@ import { TicketConversationViewContext } from '@alga-psa/tickets/components/tick
 import { usePreparedDraftPrefill } from '@alga-psa/tickets/components/ticket/conversation/usePreparedDraftPrefill';
 import { TicketDataSourceProvider } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/capability/bootstrapContext';
+import { KeyboardShortcutsProvider } from '@alga-psa/ui/keyboard-shortcuts';
+import TicketConversation from '@alga-psa/tickets/components/ticket/TicketConversation';
+import { BentoTimelineTile } from '@alga-psa/tickets/components/ticket/bento/BentoTimelineTile';
 import { canSynthesizeTicketConversation, submitTicketConversationSynthesis } from '../../lib/conversationAi/actions';
 import { createTicketRichTextParagraph } from '@alga-psa/tickets/lib/ticketRichText';
-import type { TicketDataSource, TicketNamedConversationMethods } from '@alga-psa/tickets/lib/ticketDataSource';
+import type { TicketNamedConversationMethods } from '@alga-psa/tickets/lib/ticketDataSource';
+import { nativeTicketDataSource } from '@alga-psa/tickets/lib/nativeTicketDataSource';
 
 vi.mock('@enterprise/components/tickets/conversationToolbar', () => import('./conversationToolbar'));
 vi.mock('../../lib/conversationAi/actions', () => ({
@@ -18,6 +22,21 @@ vi.mock('../../lib/conversationAi/actions', () => ({
   submitTicketConversationSynthesis: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
+vi.mock('next/dynamic', async () => {
+  const { lazy } = await import('react');
+  return { default: (load: () => Promise<ComponentType>) => lazy(async () => ({ default: await load() })) };
+});
+vi.mock('@alga-psa/tickets/components/ticket/TicketNotificationSuppressionControl', () => ({ default: () => null }));
+vi.mock('@alga-psa/tickets/components/cannedResponses/useCannedResponseSnippets', () => ({
+  useCannedResponseSnippets: () => undefined,
+}));
+vi.mock('@alga-psa/core/context/DocumentsCrossFeatureContext', () => ({
+  useDocumentsCrossFeature: () => ({ deleteDocument: vi.fn() }),
+}));
+vi.mock('@alga-psa/ui/components', async () => ({
+  ...await import('@alga-psa/ui/components/CommentThreadList'),
+  ...await import('@alga-psa/ui/components/HybridThreadNode'),
+}));
 vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
   const { default: tickets } = await import('../../../../../server/public/locales/en/features/tickets.json');
   const { default: common } = await import('../../../../../server/public/locales/en/common.json');
@@ -31,7 +50,9 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async () => {
         return typeof label === 'string' ? label.replace(/{{(\w+)}}/g, (_, field) =>
           typeof options === 'object' ? options[field] ?? '' : '') : typeof options === 'string' ? options : key;
       },
+      i18n: { language: 'en' },
     }),
+    useFormatters: () => ({ formatDate: String, formatNumber: String, formatCurrency: String }),
   };
 });
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
@@ -48,11 +69,12 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 vi.mock('@alga-psa/ui/editor', () => ({
   TextEditor: ({ initialContent, onContentChange }: {
-    initialContent?: string; onContentChange: (blocks: unknown[]) => void;
-  }) => (
-    <textarea aria-label="Named draft" defaultValue={initialContent ? JSON.parse(initialContent)[0].content[0].text : ''}
-      onChange={(event) => onContentChange(createTicketRichTextParagraph(event.target.value))} />
-  ),
+    initialContent?: string | { content?: { text?: string }[] }[]; onContentChange: (blocks: unknown[]) => void;
+  }) => {
+    const blocks = typeof initialContent === 'string' ? JSON.parse(initialContent) : initialContent;
+    return <textarea aria-label="Named draft" defaultValue={blocks?.[0]?.content?.[0]?.text ?? ''}
+      onChange={(event) => onContentChange(createTicketRichTextParagraph(event.target.value))} />;
+  },
   RichTextViewer: ({ content }: { content: { content: { text: string }[] }[] }) => <p>{content[0]?.content[0]?.text}</p>,
 }));
 
@@ -101,6 +123,12 @@ function savePrepared(destination: string | null, revision: number, content: str
 }
 
 const admitted = { 'capability:ticket-conversations': true, 'capability:ticket-conversations:admit': true };
+const dataSource = {
+  ...nativeTicketDataSource,
+  namedConversations: api as unknown as TicketNamedConversationMethods,
+  activity: { ...nativeTicketDataSource.activity, getTicketTimelineEntries: async () => [] },
+  viewer: { ...nativeTicketDataSource.viewer, getUserContactId: async () => null },
+};
 
 function NativeEditor() {
   const { prefill } = useContext(TicketConversationViewContext);
@@ -115,12 +143,14 @@ function NativeEditor() {
   return <><textarea aria-label="Native draft" value={text} onChange={(event) => setText(event.target.value)} />{control}</>;
 }
 
-function view({ id = ticketId, enable = true, readOnly = false, drawer = true } = {}) {
+function view({ id = ticketId, enable = true, readOnly = false, drawer = true, children = <NativeEditor /> }: {
+  id?: string; enable?: boolean; readOnly?: boolean; drawer?: boolean; children?: ReactNode;
+} = {}) {
   return (
     <FeatureFlagBootstrapProvider initialFeatureFlags={{ ...admitted, 'capability:ticket-conversations:admit': enable }}>
-      <TicketDataSourceProvider dataSource={{ namedConversations: api as unknown as TicketNamedConversationMethods } as TicketDataSource}>
+      <TicketDataSourceProvider dataSource={dataSource}>
         <TicketConversationNavigator id="navigator" ticketId={id} isInDrawer={drawer} readOnly={readOnly}>
-          <NativeEditor />
+          {children}
         </TicketConversationNavigator>
       </TicketDataSourceProvider>
     </FeatureFlagBootstrapProvider>
@@ -355,4 +385,57 @@ it.each(['flag off', 'read only', 'AI unavailable'])('keeps normal conversations
   expect(await screen.findByRole('heading', { name: 'Triage' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Synthesize' })).toBeNull();
   if (condition !== 'AI unavailable') expect(available).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['Entry', 'other', 'Enter', 'dismiss'],
+  ['Entry', 'mac', 's', 'unmount'],
+  ['Grid', 'other', 's', 'unmount'],
+  ['Grid', 'mac', 'Enter', 'dismiss'],
+] as const)('guards the %s reply from %s shortcuts and restores %s after %s', async (layout, platform, key, close) => {
+  const publish = vi.fn(async () => true);
+  const shared = {
+    conversations: [], userMap: {}, contactMap: {}, editorKey: 0, isEditing: false, currentComment: null,
+    onNewCommentContentChange: vi.fn(), onAddNewComment: publish, onContentChange: vi.fn(),
+  };
+  const native = layout === 'Entry' ? (
+    <TicketConversation {...shared} id="entry" ticket={{ ticket_id: ticketId, tenant: 'tenant', client_id: 'client' }} documents={[]}
+      currentUser={{ id: 'author', name: 'Author' }} activeTab="all-comments"
+      onTabChange={vi.fn()} onEdit={vi.fn()} onSave={vi.fn()} onClose={vi.fn()} onDelete={vi.fn()} />
+  ) : (
+    <BentoTimelineTile {...shared} id="grid" ticketId={ticketId} contactFirstName="Reporter" initialOrder="asc"
+      onSaveComment={vi.fn()} onCloseEdit={vi.fn()} onEditComment={vi.fn()} onDeleteComment={vi.fn()} />
+  );
+  const page = (enable: boolean) => (
+    <KeyboardShortcutsProvider platform={platform}>
+      <Suspense fallback={null}>{view({ enable, children: native })}</Suspense>
+    </KeyboardShortcutsProvider>
+  );
+  const { rerender } = render(page(true));
+
+  const addId = layout === 'Entry' ? 'entry-show-comment-editor-btn' : 'grid-composer-dock-trigger';
+  await waitFor(() => expect(document.getElementById(addId)).toBeTruthy());
+  fireEvent.click(document.getElementById(addId)!);
+  const editor = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Named draft' });
+  fireEvent.change(editor, { target: { value: 'Unsent native reply' } });
+  await open();
+  destination(first);
+  const picker = document.getElementById('navigator-synthesize-dialog-destination')!;
+  picker.focus();
+  const press = (target: HTMLElement, shortcut: 'Enter' | 's') => fireEvent.keyDown(target, {
+    key: shortcut, code: shortcut === 's' ? 'KeyS' : 'Enter', ctrlKey: platform === 'other', metaKey: platform === 'mac',
+  });
+  press(picker, 'Enter');
+  press(picker, 's');
+  expect(publish).not.toHaveBeenCalled();
+  expect(synthesize).not.toHaveBeenCalled();
+  expect(editor.value).toBe('Unsent native reply');
+  if (close === 'dismiss') fireEvent.click(button('Cancel'));
+  else rerender(page(false));
+  expect(screen.queryByRole('dialog', { name: 'Synthesize' })).toBeNull();
+  expect(editor.value).toBe('Unsent native reply');
+  editor.focus();
+  press(editor, key);
+  await waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
+  expect(shared.onNewCommentContentChange).toHaveBeenCalledWith(createTicketRichTextParagraph('Unsent native reply'));
 });
