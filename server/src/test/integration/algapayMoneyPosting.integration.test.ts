@@ -5908,6 +5908,55 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     });
   }, 60_000);
 
+  it.each(['attested', 'unreferenced'] as const)(
+    'T025 keeps a settled deletion replay flagged after a manual closure (%s)', async replayed => {
+      const f = await reconciliationFixture('repayment');
+      const [op] = f.operations;
+      await f.run();
+      const [remote] = [...f.remote.values()];
+      const baseline = f.observedAmounts.get(op.op_id)!;
+      const unreferenced = { entityType: remote.entityType, externalId: remote.remoteId, deleted: true, syncToken: '2' };
+      const attested = { ...unreferenced, adjustmentReference: remote.reference };
+      await filterAdjustmentEchoes(f.scope, [attested]);
+      f.remote.set(remote.reference, { ...remote, version: '3' });
+      await f.run();
+      expect(await f.state(op)).toMatchObject({ state: 'synced' });
+
+      // Close an unrelated one cent difference after the deletion has settled.
+      f.observedAmounts.set(op.op_id, { ...baseline, openReceivablesMinor: { 'original-invoice': 7499 } });
+      await f.run();
+      await f.grantRecovery();
+      const [permission] = await db('permissions').insert({
+        tenant: f.tenant, resource: 'accounting_integrations', action: 'remote_mutate', msp: true,
+      }).returning('permission_id');
+      await db('role_permissions').insert({ tenant: f.tenant, role_id: f.roleId, permission_id: permission.permission_id });
+      const { revision } = await f.rows().first();
+      const registry = vi.spyOn(AccountingAdapterRegistry, 'createDefault').mockResolvedValue({
+        get: () => ({ adjustmentAccounting: async () => f.provider }),
+      } as unknown as AccountingAdapterRegistry);
+      try {
+        expect(await runWithApiKeyUser(f.user, () => manuallyReconcileAlgaPayAccountingAction({
+          operationId: op.op_id, revision, reason: 'Confirmed one cent adjustment with finance', reference: remote.remoteId,
+        }))).toEqual({ status: 'manually_reconciled' });
+      } finally {
+        registry.mockRestore();
+      }
+      const before = await reconciliationPostingSnapshot(f.tenant);
+      const writes = [...f.writes];
+
+      await filterAdjustmentEchoes(f.scope, [replayed === 'attested' ? attested : unreferenced]);
+      await concurrentlyRepair(f, f.provider);
+      const held = { state: 'review', reason: 'provider_observation_not_confirmed' };
+      expect(await f.rows().first()).toMatchObject({ ...held, pending_inbound: [
+        { deleted: true, version: '2', previouslyVerifiedVersion: '1' },
+      ] });
+      expect(await f.state(op)).toMatchObject(held);
+      expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
+        .whereRaw("context_data->>'entity_id' = ?", [op.op_id])).toHaveLength(1);
+      expect(f.writes).toEqual(writes);
+      expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+    }, 60_000);
+
   it('keeps distinct partial refunds on one source and enforces tenant and destination constraints', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', false, 'qbo');
     const first = await f.providerRefund();

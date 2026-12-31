@@ -1658,7 +1658,12 @@ export async function reconcileAdjustmentOperations(
           if (!await ctx.row().whereRaw('lease_until > clock_timestamp()').first('op_id')) return;
           if (!isDeepStrictEqual(row.evidence, final.proof.evidence)) await ctx.journal('verification', final.proof.evidence);
           const pending = await clearVerifiedObservations(trx, operation, row, final.proof);
-          if (pending.length && (final.proof.unconfirmedIdentity.length || !final.proof.evidence.differences.length)) {
+          // An approved difference can restore a manual closure, but not past
+          // a pending deletion: status reads flag that record as unverified.
+          const deletionBlocksClosure = row.manual_resolution && pending.some(issue => issue.deleted) &&
+            isDeepStrictEqual(evidence, row.manual_resolution.verification);
+          if (pending.length && (deletionBlocksClosure || final.proof.unconfirmedIdentity.length ||
+            !final.proof.evidence.differences.length)) {
             await publish(trx, operation, row, 'review', 'provider_observation_not_confirmed', evidence,
               row.manual_resolution, { pendingInbound: pending, ...drawDetail });
             return;
