@@ -576,7 +576,7 @@ Further fields on entities described above:
 | `invoices` | `credit_expires_at`, `prepayment_description`, `draft_revision`, `payment_term_code`, `payment_term_name`, `payment_term_rule`, `payment_term_source`, `due_date_overridden` |
 | `invoice_charges` | `manual_credit`, `external_tax_minor`, `external_tax_code`, `external_tax_rate`, `unit_code`, `unit_label`, `profile_source`, `adjustment_kind`, `adjustment_revision`, `adjustment_scope`, `adjustment_base_minor`, `adjustment_reason`, `adjustment_period_start`, `adjustment_period_end`, `manual_details`, `bundle` |
 | `quotes` | `internal_notes`, `terms_blocks`, `recurring_section_title`, `one_time_section_title`, `viewed_at`, `cancelled_at`, `archived_at`, `accepted_by_package_record_id`, `rejection_reason` |
-| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `unit_code` |
+| `quote_items` | `item_kind`, `item_name`, `item_sku`, `phase`, `cost_minor`, `cost_currency_code`, `location_package_record_id`, `catalog_description`, `catalog_description_edited` (2.17), `unit_code` |
 | `invoice_time_links` | `snapshot` |
 | `services` | `sku`, `unit_code`, `cost_minor`, `cost_currency_code` |
 | `time_records` | `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id` |
@@ -1001,9 +1001,33 @@ the package. The entries are in no particular order: sort them by `occurred_at`.
 ### Audience of documents and folders (AMP 2.15)
 
 `audience` on `documents` and `document_folders` says who may read the record: `requester` (clients too), `shared_it`
-(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner export writes it for
-`shared_it` only, because `client_visible` says the rest. The co-managed export leaves it out, and those records
-arrive as `organization_private`.
+(the client's own IT) or `organization_private` (the workspace's own staff). The tenant-owner and co-managed exports
+write it for `shared_it` only, because `client_visible` says the rest.
+
+### Quote line description edited (AMP 2.17)
+
+| Entity | Field | Type | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `quote_items` | `catalog_description_edited` | boolean | `false` | The line's description text was edited for this quote and differs from the product's text |
+
+A package in which no line is edited declares an earlier version and has no such column, in the package and in
+the CSV bundle. A package without the column restores every line with `false`.
+
+### Tax provider settings (AMP 2.16)
+
+The external tax calculation service a workspace uses. A package in which none of these holds a value declares an
+earlier version and has none of the columns, in the package and in the CSV bundle.
+
+| Entity | Fields | Meaning |
+| --- | --- | --- |
+| `workspaces` | `default_tax_provider`, `default_provider_tax_code` | The workspace's provider and its default tax code for services. Absent means none |
+| `client_tax_settings` | `tax_provider` | The client's own choice. Absent inherits the workspace default; `none` is no provider |
+| `invoices` | `tax_provider` | The provider that owns this invoice's tax |
+| `services` | `provider_tax_code` | The provider's tax code of the service. The co-managed export leaves it out |
+
+Only the tenant-owner export writes `workspaces`, `client_tax_settings` and `invoices` settings. The provider's documents,
+queued operations and line results are not carried, and the export declares them as left out when there are any. An
+invoice can therefore arrive with a `tax_provider` and no document record.
 
 An entry made by a workflow has the type `workflow_runs` and the id of the run. The client, quote, contract or invoice
 it changed is named in `changes`.

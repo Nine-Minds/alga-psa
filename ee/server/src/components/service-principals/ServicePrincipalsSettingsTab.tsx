@@ -121,7 +121,7 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.name', { defaultValue: 'Name' }),
         dataIndex: 'name',
-        minWidth: '150px',
+        kind: 'name',
         render: (value: string, record) => (
           <div>
             <div className="font-medium">{value}</div>
@@ -132,8 +132,8 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.kind', { defaultValue: 'Type' }),
         dataIndex: 'kind',
+        kind: 'status',
         keep: 4,
-        minWidth: '100px',
         render: (value: ServicePrincipalRow['kind']) => (
           <Badge variant={value === 'mcp_agent' ? 'info' : 'default-muted'}>
             {value === 'mcp_agent'
@@ -145,8 +145,8 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.allowActAs', { defaultValue: 'Act-as' }),
         dataIndex: 'allow_act_as',
+        kind: 'status',
         keep: 5,
-        minWidth: '80px',
         render: (value: boolean) =>
           value
             ? t('common:yes', { defaultValue: 'Yes' })
@@ -155,10 +155,10 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'is_inactive',
+        kind: 'status',
         keep: 1,
-        minWidth: '140px',
         render: (_: boolean, record) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             {hasPro && (
               <Switch
                 id={`service-principal-active-${record.user_id}`}
@@ -179,40 +179,42 @@ export function ServicePrincipalsSettingsTab() {
       {
         title: t('servicePrincipals.columns.roles', { defaultValue: 'Roles' }),
         dataIndex: 'role_names',
+        kind: 'text',
         keep: 2,
-        minWidth: '120px',
         render: (value: string[]) => (value.length ? value.join(', ') : '—'),
       },
       {
         title: t('servicePrincipals.columns.keys', { defaultValue: 'Active keys' }),
         dataIndex: 'active_key_count',
+        kind: 'number',
         keep: 3,
-        minWidth: '90px',
         render: (value: number) => value,
       },
       {
         title: t('servicePrincipals.columns.lastUsed', { defaultValue: 'Last used' }),
         dataIndex: 'last_used_at',
+        kind: 'date',
         keep: 6,
-        minWidth: '100px',
         render: (value: string | null) =>
           value ? formatDate(new Date(value)) : t('servicePrincipals.keys.never', { defaultValue: 'Never' }),
       },
       {
         title: t('servicePrincipals.columns.createdBy', { defaultValue: 'Created by' }),
         dataIndex: 'created_by_name',
+        kind: 'person',
         keep: 7,
-        minWidth: '110px',
         render: (value: string | null) => value ?? '—',
       },
       {
         title: t('servicePrincipals.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'user_id',
+        kind: 'actions',
         keep: 'always',
-        minWidth: '215px',
+        // Row buttons cannot end in "…": wide enough for them in every language.
+        minWidth: '330px',
         sortable: false,
         render: (_: string, record) => (
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             {hasPro && (
               <>
                 <Button

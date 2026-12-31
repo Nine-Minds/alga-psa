@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Create contract",
-      "saveAsDraft": "Save as draft",
-      "updateContract": "Update contract"
+      "saveAsDraft": "Save as draft"
     },
     "documents": {
       "loading": "Loading documents..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Billing frequency *",
       "billingFrequencyPlaceholder": "Select billing frequency",
-      "clientLabel": "Client *",
+      "clientLabel": "Client",
       "clientPlaceholder": "Select a client",
-      "contractNameLabel": "Contract name *",
+      "contractNameLabel": "Contract name",
       "contractNamePlaceholder": "e.g., Standard MSP services",
       "currencyHint": "Currency is based on the client's default currency setting.",
-      "descriptionLabel": "Description (optional)",
+      "descriptionLabel": "Description",
       "descriptionPlaceholder": "Add any additional notes about this contract...",
       "endDateHint": "Leave blank for ongoing contracts that don't have a fixed end date.",
-      "endDateLabel": "End date (optional)",
+      "endDateLabel": "End date",
       "noticePeriodLabel": "Notice period (days)",
       "renewalModePlaceholder": "Select renewal mode",
       "renewalSettingsDescription": "Configure renewal behavior for this client contract assignment.",
       "renewalSettingsTitle": "Renewal settings",
       "renewalTermLabel": "Renewal term (months)",
       "selectClientFirst": "Select a client first",
-      "startDateLabel": "Start date *",
+      "startDateLabel": "Start date",
       "useTenantDefaultsDescription": "Apply organization-level renewal mode and notice period settings.",
       "useTenantDefaultsLabel": "Use tenant renewal defaults",
       "billingProfileLabel": "Billing profile",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Selected lines on the contract's own schedule ({{lineCount}}) keep their own frequency."
     },
     "po": {
-      "amountLabel": "PO amount (optional)",
-      "numberLabel": "PO number *",
+      "amountLabel": "PO amount",
+      "numberLabel": "PO number",
       "numberPlaceholder": "e.g., PO-2024-12345",
       "requirePurchaseOrder": "Require purchase order",
       "requirePurchaseOrderTooltip": "When enabled, invoices cannot be generated for this contract unless a PO number is provided."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "All types",
       "empty": "No contract line presets available. You can add them later.",
-      "heading": "Contract line presets (optional)",
+      "heading": "Contract line presets",
       "headingTooltip": "Select contract line presets to copy into this contract. You can add more later.",
       "loading": "Loading contract line presets...",
       "noMatches": "No contract line presets match your search.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Select type"
     },
     "title": {
-      "create": "Create contract",
+      "create": "New contract",
       "edit": "Edit contract"
     },
     "validation": {
-      "billingFrequency": "Billing frequency",
-      "client": "Client",
-      "contractName": "Contract name",
+      "client": "Select a client.",
+      "contractName": "Enter a contract name.",
       "failedToSave": "Failed to save contract",
-      "noticePeriodInvalid": "Notice period days must be a non-negative whole number",
-      "poNumberRequired": "PO number (required when PO is enabled)",
-      "renewalTermInvalid": "Renewal term months must be a positive whole number for auto-renew contracts",
-      "requiredFields": "Please fill in the required fields:",
-      "startDate": "Start date"
+      "noticePeriodInvalid": "Enter the notice period in whole days, 0 or more.",
+      "poNumberRequired": "Enter a PO number, or turn off \"Require purchase order\".",
+      "renewalTermInvalid": "Enter the renewal term in whole months, 1 or more.",
+      "startDate": "Enter a start date.",
+      "endBeforeStart": "The end date is before the start date. Change one of the two."
+    },
+    "sections": {
+      "contract": "Contract",
+      "contractDescription": "Who the contract is for and how long it runs.",
+      "purchaseOrder": "Purchase order",
+      "purchaseOrderDescription": "For a client that pays only against a PO number.",
+      "lines": "Contract lines",
+      "linesDescription": "What this contract bills for."
     }
   },
   "contractForm": {
@@ -2643,7 +2648,11 @@
       "title": "Simulation notes",
       "scheduleWithoutFixedFee": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. A pricing schedule replaces a fixed fee, and this line has none to replace — its services bill per unit or are products priced individually.",
       "scheduleWithoutService": "{{period}}: the scheduled {{rate}} rate changed nothing on {{line}}. The line has no service to bill the fee on, so nothing is invoiced at that rate.",
-      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there. Add a catalog or service rate to include it.",
+      "missingPrice": "{{serviceName}} has no {{currencyCode}} price for {{period}}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.",
+      "missingHourlyRate": "{{serviceName}} has no {{currencyCode}} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.",
+      "missingUsageRate": "{{serviceName}} has no {{currencyCode}} usage rate, so its activity is omitted. Add a catalog or service rate to include it.",
+      "missingProductPrice": "{{serviceName}} has no {{currencyCode}} product price. Add a catalog or service rate to include it.",
+      "missingLicensePrice": "{{serviceName}} has no {{currencyCode}} license price. Add a catalog or service rate to include it.",
       "unnamedLine": "Contract line"
     },
     "explanation": {

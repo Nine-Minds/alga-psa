@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Contract aanmaken",
-      "saveAsDraft": "Opslaan als concept",
-      "updateContract": "Contract bijwerken"
+      "saveAsDraft": "Opslaan als concept"
     },
     "documents": {
       "loading": "Documenten laden..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Factureerfrequentie *",
       "billingFrequencyPlaceholder": "Selecteer factureerfrequentie",
-      "clientLabel": "Klant *",
+      "clientLabel": "Klant",
       "clientPlaceholder": "Selecteer een klant",
-      "contractNameLabel": "Contractnaam *",
+      "contractNameLabel": "Contractnaam",
       "contractNamePlaceholder": "bijv. Standard MSP services",
       "currencyHint": "Valuta is gebaseerd op de standaardvaluta-instelling van de klant.",
-      "descriptionLabel": "Beschrijving (optioneel)",
+      "descriptionLabel": "Beschrijving",
       "descriptionPlaceholder": "Voeg eventuele aanvullende notities over dit contract toe...",
       "endDateHint": "Laat leeg voor lopende contracten die geen vaste einddatum hebben.",
-      "endDateLabel": "Einddatum (optioneel)",
+      "endDateLabel": "Einddatum",
       "noticePeriodLabel": "Opzegtermijn (dagen)",
       "renewalModePlaceholder": "Selecteer verlengingsmodus",
       "renewalSettingsDescription": "Configureer het verlengingsgedrag voor deze klantcontracttoewijzing.",
       "renewalSettingsTitle": "Verlengingsinstellingen",
       "renewalTermLabel": "Verlengingstermijn (maanden)",
       "selectClientFirst": "Selecteer eerst een klant",
-      "startDateLabel": "Startdatum *",
+      "startDateLabel": "Startdatum",
       "useTenantDefaultsDescription": "Pas de verlengingsmodus en opzegtermijninstellingen op organisatieniveau toe.",
       "useTenantDefaultsLabel": "Standaardverlengingswaarden tenant gebruiken",
       "billingProfileLabel": "Facturatieprofiel",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Geselecteerde regels op het eigen schema van het contract ({{lineCount}}) houden hun eigen frequentie."
     },
     "po": {
-      "amountLabel": "PO-bedrag (optioneel)",
-      "numberLabel": "PO-nummer *",
+      "amountLabel": "PO-bedrag",
+      "numberLabel": "PO-nummer",
       "numberPlaceholder": "bijv. PO-2024-12345",
       "requirePurchaseOrder": "Inkooporder verplicht stellen",
       "requirePurchaseOrderTooltip": "Indien ingeschakeld, kunnen er geen facturen voor dit contract worden gegenereerd tenzij er een PO-nummer is opgegeven."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Alle typen",
       "empty": "Geen contractregelpresets beschikbaar. U kunt ze later toevoegen.",
-      "heading": "Contractregelpresets (optioneel)",
+      "heading": "Contractregelpresets",
       "headingTooltip": "Selecteer contractregelpresets om naar dit contract te kopiëren. U kunt er later meer toevoegen.",
       "loading": "Contractregelpresets laden...",
       "noMatches": "Geen contractregelpresets komen overeen met uw zoekopdracht.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Selecteer type"
     },
     "title": {
-      "create": "Contract aanmaken",
+      "create": "Nieuw contract",
       "edit": "Contract bewerken"
     },
     "validation": {
-      "billingFrequency": "Factureerfrequentie",
-      "client": "Klant",
-      "contractName": "Contractnaam",
+      "client": "Selecteer een klant.",
+      "contractName": "Voer een contractnaam in.",
       "failedToSave": "Contract opslaan is mislukt",
-      "noticePeriodInvalid": "Opzegtermijn in dagen moet een niet-negatief geheel getal zijn",
-      "poNumberRequired": "PO-nummer (vereist wanneer PO is ingeschakeld)",
-      "renewalTermInvalid": "Verlengingstermijn in maanden moet een positief geheel getal zijn voor contracten met automatische verlenging",
-      "requiredFields": "Vul de vereiste velden in:",
-      "startDate": "Startdatum"
+      "noticePeriodInvalid": "Voer de opzegtermijn in hele dagen in, 0 of meer.",
+      "poNumberRequired": "Voer een PO-nummer in of schakel \"Inkooporder verplicht stellen\" uit.",
+      "renewalTermInvalid": "Voer de verlengingstermijn in hele maanden in, 1 of meer.",
+      "startDate": "Voer een startdatum in.",
+      "endBeforeStart": "De einddatum ligt vóór de startdatum. Wijzig een van beide."
+    },
+    "sections": {
+      "contract": "Contract",
+      "contractDescription": "Voor wie het contract is en hoe lang het loopt.",
+      "purchaseOrder": "Inkooporder",
+      "purchaseOrderDescription": "Voor een klant die alleen op een PO-nummer betaalt.",
+      "lines": "Contractregels",
+      "linesDescription": "Wat met dit contract wordt gefactureerd."
     }
   },
   "contractForm": {
@@ -2619,7 +2624,11 @@
       "title": "Simulatienotities",
       "scheduleWithoutFixedFee": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. Een prijsschema vervangt een vast bedrag, en deze lijn heeft er geen: de services worden per eenheid gefactureerd of zijn afzonderlijk geprijsde producten.",
       "scheduleWithoutService": "{{period}}: het geplande tarief van {{rate}} veranderde niets op {{line}}. De lijn heeft geen service om het vaste bedrag op te factureren, dus er wordt niets tegen dat tarief gefactureerd.",
-      "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingPrice": "{{serviceName}} heeft geen prijs in {{currencyCode}} voor de periode {{period}} en wordt daar daarom weggelaten, waardoor het totaal onvolledig is. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingHourlyRate": "{{serviceName}} heeft geen uurtarief in {{currencyCode}}, daarom worden de uren weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingUsageRate": "{{serviceName}} heeft geen verbruikstarief in {{currencyCode}}, daarom wordt de activiteit weggelaten. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingProductPrice": "{{serviceName}} heeft geen productprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
+      "missingLicensePrice": "{{serviceName}} heeft geen licentieprijs in {{currencyCode}}. Voeg een catalogus- of servicetarief toe om dit mee te nemen.",
       "unnamedLine": "Contractregel"
     },
     "emptyScenario": {

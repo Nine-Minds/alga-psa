@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Sammanfatta",
+    "description": "Skapa ett privat utkast från hela konversationen {{source}}. Välj var du vill granska och redigera det.",
+    "ticketDestination": "{{ticket}} · Synligt för kunden när det skickas",
+    "generate": "Skapa utkast",
+    "replaceAndGenerate": "Ersätt utkast och skapa nytt",
+    "reading": "Kontrollerar utkastet vid målet…",
+    "generating": "Sammanfattar hela konversationen…",
+    "savedDraft": "Nuvarande sparat utkast",
+    "replaceMessage": "Det nya utkastet ersätter det sparade utkastet.",
+    "replaceFiles": "När utkastet ersätts tas filvalet bort.",
+    "replaceReply": "När utkastet ersätts tas kopplingen till meddelandet som besvaras bort.",
+    "refused": "Hela konversationen kunde inte användas för det här målet. Kontrollera vilka som kan läsa målet eller granska källan.",
+    "unavailable": "Sammanfattning är inte tillgänglig just nu. Kontrollera din åtkomst och arbetsytans AI-inställningar.",
+    "failed": "Det gick inte att skapa eller öppna utkastet. Kontrollera utkastet vid målet innan du försöker igen.",
+    "discarded": "Konversationen eller åtkomsten till den ändrades medan utkastet skapades. Granska konversationen och försök igen.",
+    "conflict": "Utkastet vid målet har ändrats. Granska den aktuella versionen innan du skapar ett nytt utkast.",
+    "editorBusy": "Det finns väntande ändringar i redigeraren vid målet. Stäng dialogrutan, spara eller åtgärda ändringarna och försök igen.",
+    "draftSaved": "Resultatet sparades, men utkastet eller redigeraren vid målet har ändrats. Stäng dialogrutan för att fortsätta redigera."
+  },
+  "sharing": {
+    "action": "Dela",
+    "title": "Dela meddelande",
+    "destination": "Mål",
+    "chooseDestination": "Välj ett mål",
+    "loadingFiles": "Kontrollerar tillgängliga filer …",
+    "files": "Filer att inkludera",
+    "filesFailed": "Det gick inte att kontrollera filerna för det här meddelandet. Stäng dialogrutan och försök igen.",
+    "prepare": "Förbered utkast",
+    "prepareFailed": "Det gick inte att förbereda utkastet. Kontrollera målet och försök igen.",
+    "draftChanged": "Meddelandet eller utkastet har ändrats. Kontrollera ditt val innan du fortsätter.",
+    "replaceSaved": "Ersätt sparat utkast",
+    "replaceSavedMessage": "Du har redan ett sparat utkast på den här platsen. Vill du ersätta det med det delade meddelandet?",
+    "insert": "Infoga förberett utkast",
+    "replaceEditorTitle": "Ersätta osparad text i redigeraren?",
+    "replaceEditorMessage": "Det förberedda utkastet ersätter texten i den här redigeraren.",
+    "replaceEditor": "Ersätt text i redigeraren",
+    "insertedFiles_one": "{{count}} vald fil blir tillgänglig i ärendets historik efter publicering.",
+    "insertedFiles_other": "{{count}} valda filer blir tillgängliga i ärendets historik efter publicering.",
+    "scheduledFiles": "Bara texten schemaläggs. Det förberedda utkastet och de valda filerna förblir privata.",
+    "originTicket": "Delat från ärendets historik",
+    "originNamed": "Delat från en konversation",
+    "consumeFailed": "Texten har publicerats. Det gick inte att bekräfta att det förberedda utkastet tömdes.",
+    "consumeFailedFiles": "Texten har publicerats. Det gick inte att bekräfta att de valda filerna publicerades.",
+    "consumeConflict": "Texten har publicerats. Det sparade utkastet hade ändrats och behölls.",
+    "consumeConflictFiles": "Texten har publicerats. De valda filerna publicerades inte och det ändrade utkastet behölls.",
+    "retryConsumption": "Försök tömma utkastet igen",
+    "retryFilePublication": "Försök publicera filerna igen"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioritet",
     "unmatchedPriorities_other": "{{count}} prioriteter",
@@ -703,13 +752,6 @@
       "selectAllMatching_one": "Markera {{count}} ärende som matchar dina filter",
       "selectAllMatching_other": "Markera alla {{count}} ärenden som matchar dina filter"
     },
-    "spacing": {
-      "compact": "Kompakt",
-      "spacious": "Luftig",
-      "decrease": "Minska avståndet i ärendelistan",
-      "increase": "Öka avståndet i ärendelistan",
-      "reset": "Återställ avståndet i ärendelistan"
-    },
     "print": {
       "action": "Skriv ut",
       "selectedAction_one": "Skriv ut markerat ({{count}})",
@@ -765,16 +807,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Vy",
-      "columns": "Kolumner",
-      "density": "Täthet",
-      "saveBoardDefault": "Spara som standardvy för den här tavlan",
-      "saveTenantDefault": "Spara som standardvy för alla",
-      "resetToTenant": "Återställ till organisationens standardinställning",
-      "unsavedChanges": "Den här vyn skiljer sig från den sparade standardvyn",
       "saved": "Standardvyn har sparats",
       "saveFailed": "Det gick inte att spara standardvyn",
-      "reset": "Återställ till organisationens standardinställning",
+      "reset": "Den här tavlan använder nu standard för alla",
       "resetFailed": "Det gick inte att återställa vyn"
     },
     "responsibility": {
@@ -1020,25 +1055,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Snabbregistrera ärende",
+    "dialogTitle": "Nytt ärende",
     "dialogLabel": "Dialog för snabbregistrering av ärende",
     "formLabel": "Formulär för snabbregistrering av ärende",
-    "requiredFieldsTitle": "Fyll i de obligatoriska fälten:",
     "descriptionLabel": "Beskrivning",
-    "clientPlaceholder": "Välj kund *",
+    "clientPlaceholder": "Välj kund",
     "noContactsForSelectedClient": "Inga kontakter för den valda kunden",
     "noLocationsForSelectedClient": "Inga platser för den valda kunden",
     "locationNone": "Inget valt",
     "selectLocation": "Välj plats",
-    "selectBoard": "Välj tavla *",
     "assignedTo": "Tilldelat till",
     "assignToPlaceholder": "Tilldela till",
     "additionalAgents": "Ytterligare handläggare",
     "additionalAgentsPlaceholder": "Ytterligare handläggare…",
     "selectCategory": "Välj kategori",
     "selectItilCategory": "Välj ITIL-kategori",
-    "selectStatus": "Välj status *",
-    "selectPriority": "Välj prioritet *",
+    "selectPriority": "Välj prioritet",
     "dueDate": "Måldatum",
     "selectDate": "Välj datum",
     "timePlaceholder": "Tid",
@@ -1047,8 +1079,7 @@
     "teamAssignmentFailed": "Ärendet har skapats, men teamtilldelningen misslyckades",
     "tagCreationFailed_one": "{{count}} tagg kunde inte skapas",
     "tagCreationFailed_other": "{{count}} taggar kunde inte skapas",
-    "requiredFieldsHeading": "Fyll i de obligatoriska fälten:",
-    "titlePlaceholder": "Ärendetitel *",
+    "titlePlaceholder": "Ärendetitel",
     "descriptionPlaceholder": "Beskrivning",
     "noContactsForClient": "Inga kontakter för den valda kunden",
     "selectContact": "Välj kontakt",
@@ -1056,15 +1087,13 @@
     "defaultSuffix": "(Standard)",
     "noLocationsForClient": "Inga platser för den valda kunden",
     "unnamedLocation": "Plats utan namn",
-    "boardPlaceholder": "Välj tavla *",
+    "boardPlaceholder": "Välj tavla",
     "assignTo": "Tilldela till",
     "addTeamMembers": "Lägg till teammedlemmar",
-    "statusPlaceholder": "Välj status *",
+    "statusPlaceholder": "Välj status",
     "priorityCalculated": "Prioritet (beräknad)",
     "showPriorityMatrix": "Visa ITIL-prioritetsmatris",
-    "submit": "Lägg till ärende",
-    "submitting": "Lägger till…",
-    "createAndView": "Skapa + visa ärende",
+    "saveAndOpen": "Spara och öppna",
     "openingTicket": "Öppnar ärende…",
     "continueEditing": "Fortsätt redigera",
     "clipboardDraftMessage": "Beskrivningen i snabbregistreringen innehåller inklistrade bilder som ännu inte har bifogats till ett sparat ärende. Vill du fortsätta redigera eller radera de tillfälliga bilderna och stänga?",
@@ -1336,7 +1365,7 @@
       "copySuccess": "Kopierade {{created}} kategorier och hoppade över {{skipped}} som redan finns.",
       "copyFailed": "Det gick inte att kopiera kategorierna",
       "editCategory": "Redigera kategori",
-      "categoryName": "Kategorinamn *",
+      "categoryName": "Kategorinamn",
       "enterCategoryName": "Ange kategorinamn",
       "selectBoard": "Välj en tavla",
       "displayOrder": "Visningsordning",
@@ -1389,11 +1418,10 @@
       "noBoard": "Ingen tavla",
       "loadingBoards": "Läser in tavlor…",
       "boardRequiredHelp": "Obligatoriskt för kategorier på översta nivån",
-      "parentCategoryOptional": "Överordnad kategori (valfri)",
+      "parentCategory": "Överordnad kategori",
       "selectParentCategory": "Välj överordnad kategori",
       "parentHelpWithBoard": "Välj en överordnad kategori för att skapa en underkategori eller lämna tomt för översta nivån",
       "parentHelpWithoutBoard": "Välj först en tavla eller välj en överordnad kategori för att ärva dess tavla",
-      "creating": "Skapar…",
       "copySourceLabel": "Källtavla",
       "copyTargetLabel": "Måltavla",
       "copyEmpty": "Det finns inga kategorier på den här tavlan.",
@@ -1637,16 +1665,17 @@
     "selectBoardForImport": "Välj en tavla för de importerade kategorierna",
     "importParentCategoriesRequired": "Det går inte att importera underkategorier utan deras överordnade kategorier. Välj även: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Välj en kund",
-      "boardRequired": "Välj en tavla",
-      "statusRequired": "Välj en status",
-      "priorityRequired": "Välj en prioritet",
-      "impactRequired": "Välj påverkan",
-      "urgencyRequired": "Välj brådska"
+      "clientRequired": "Välj en kund.",
+      "boardRequired": "Välj en tavla.",
+      "statusRequired": "Välj en status.",
+      "priorityRequired": "Välj en prioritet.",
+      "impactRequired": "Välj påverkan.",
+      "urgencyRequired": "Välj brådska.",
+      "titleRequired": "Ange en titel."
     },
     "category": {
-      "nameRequired": "Kategorinamn krävs",
-      "boardRequiredForTopLevel": "Tavla krävs för kategorier på översta nivån"
+      "nameRequired": "Ange ett kategorinamn.",
+      "boardRequiredForTopLevel": "Välj en tavla eller en överordnad kategori."
     },
     "materials": {
       "productRequired": "Välj en produkt",
@@ -2488,6 +2517,7 @@
       "invalidEntityType": "Ogiltig entitetstyp",
       "originExists": "Den här entiteten har redan en ursprungslänk",
       "duplicateExternalLink": "Den externa posten är redan länkad",
+      "ambiguousExternalLink": "Den externa posten finns på mer än en webbplats; ange realm",
       "systemInUse": "Det här externa systemet används av befintliga länkar",
       "systemInUseCount": "Länkar som använder det här externa systemet: {{count}}",
       "invalidSystemKey": "Anpassade systemnycklar måste följa formatet custom:<slug> med gemener, siffror eller understreck",
@@ -3172,20 +3202,20 @@
     }
   },
   "live": {
-    "updatedOne": "1 ärende uppdaterat",
-    "updatedMany": "{{count}} ärenden uppdaterade",
-    "newOne": "1 nytt ärende",
-    "newMany": "{{count}} nya ärenden",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nytt ärende och 1 uppdaterat ärende",
-        "manyUpdated": "1 nytt ärende och {{updatedCount}} uppdaterade ärenden"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nya ärenden och 1 uppdaterat ärende",
-        "manyUpdated": "{{newCount}} nya ärenden och {{updatedCount}} uppdaterade ärenden"
-      }
-    },
+    "newCount_one": "{{count}} nytt ärende",
+    "newCount_other": "{{count}} nya ärenden",
+    "updatedCount_one": "{{count}} ärende uppdaterat",
+    "updatedCount_other": "{{count}} ärenden uppdaterade",
+    "refresh": "Uppdatera listan",
+    "focusNew_one": "Visar {{count}} nytt ärende",
+    "focusNew_other": "Visar {{count}} nya ärenden",
+    "focusUpdated_one": "Visar {{count}} uppdaterat ärende",
+    "focusUpdated_other": "Visar {{count}} uppdaterade ärenden",
+    "focusNewCapped_one": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusNewCapped_other": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusUpdatedCapped_one": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "focusUpdatedCapped_other": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "showAll": "Visa alla ärenden",
     "updatedBadge": "Uppdaterat",
     "boardActivity": "Ny aktivitet på den här tavlan"
   },
@@ -3427,7 +3457,8 @@
       "entries": {
         "all": "Alla poster",
         "activity": "Endast aktivitet",
-        "comments": "Endast kommentarer"
+        "comments": "Endast kommentarer",
+        "sla": "Endast SLA"
       },
       "entryType": "Typ",
       "eventType": "Händelse",
@@ -3613,6 +3644,25 @@
     "readFailed": "Den här konversationen är inte tillgänglig.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Fråga AI",
+      "audience": "Frågan och svaret är synliga för {{audience}}.",
+      "sources": "Källkonversationer",
+      "sourceCreated": "Skapad {{date}}",
+      "sourceOccurrence": "Källa {{number}}",
+      "noSources": "Det finns inga konversationer som kan användas som källor.",
+      "question": "Fråga",
+      "tooLong": "Korta ned frågan.",
+      "pending": "Genererar ett svar…",
+      "running": "Svaret genereras fortfarande.",
+      "unconfirmed": "Begäran kunde inte bekräftas. Kontrollera svarsstatusen.",
+      "refused": "Frågan kunde inte besvaras med de valda konversationerna.",
+      "conflict": "Begäran står i konflikt med en tidigare begäran. Försök igen.",
+      "failed": "AI kunde inte generera ett svar. Försök igen.",
+      "discarded": "Svaret kunde inte publiceras. Försök igen med de aktuella konversationerna.",
+      "succeeded": "Frågan och svaret har publicerats.",
+      "check": "Kontrollera svarsstatus"
+    },
     "composer": {
       "loading": "Läser in ditt utkast…",
       "loadFailed": "Ditt utkast kunde inte läsas in. Den sparade texten är oförändrad.",
@@ -3656,8 +3706,12 @@
       "general": "Det gick inte. Din text har behållits; försök igen."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Okänd användare",
       "reply": "Svara",
+      "replyingTo": "Svar till {{name}}",
+      "replyParentUnavailable": "Svar på ett meddelande som inte längre är tillgängligt.",
+      "replyAttachmentOnly": "Bilaga",
       "edit": "Redigera",
       "delete": "Ta bort",
       "editFailed": "Ändringen kunde inte sparas. Om du nämnde någon, kontrollera att personen kan läsa konversationen.",
@@ -3665,6 +3719,42 @@
       "reactFailed": "Reaktionen kunde inte uppdateras.",
       "deleteTitle": "Ta bort det här meddelandet?",
       "deleteMessage": "Meddelandet och dess filer tas bort."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA för svar",
+      "resolution": "SLA för lösning",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Utfall",
+      "at": "Slutfört",
+      "dueAt": "Förfaller"
+    },
+    "value": {
+      "none": "Inte angivet",
+      "met": "Uppfylld",
+      "breached": "Överträdd"
+    },
+    "actor": {
+      "engine": "SLA-övervakning",
+      "unknownUser": "En användare"
+    },
+    "correction": {
+      "title": "{{actor}} korrigerade {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Orsak: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: avisering om överträdelse skickad",
+      "warning": "{{phase}}: varning skickad vid {{percent}} %",
+      "generic": "{{phase}}: avisering skickad"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrerad som uppfylld",
+      "breached": "{{phase}}: registrerad som överträdd",
+      "recorded": "{{phase}}: utfall registrerat"
     }
   }
 }

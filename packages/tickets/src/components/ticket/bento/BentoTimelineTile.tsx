@@ -5,7 +5,7 @@ import { CommentAudienceSelect, audienceIsInternal, defaultAudienceAmong, native
 import React, { use, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PartialBlock } from '@blocknote/core';
-import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowDownUp, CheckCircle, Clock, Lock, MessageSquare, MessageSquarePlus, PencilLine, Timer } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
@@ -34,6 +34,8 @@ import type { IAggregatedReaction, IComment, TicketCommentTimeEntryInput } from 
 import { useCannedResponseSnippets } from '../../cannedResponses/useCannedResponseSnippets';
 import CommentItem from '../CommentItem';
 import { CommentTimeLogControl, useCommentTimeLog } from '../CommentTimeLogControl';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
+import { usePreparedDraftPrefill, type PreparedDraftPrefill } from '../conversation/usePreparedDraftPrefill';
 import { TicketConversationViewContext } from '../TicketConversationViewContext';
 import { useFocusComment, type FocusCommentRequest } from '../useFocusComment';
 import { DEFAULT_BLOCK } from '../TicketConversation';
@@ -53,6 +55,7 @@ import {
 } from '../../../actions/comment-actions/commentReactionActions';
 import { resolveCommentAuthor, type CommentUserAuthor, type CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import { ticketActivityAttribution } from '../../../lib/ticketActivityAttribution';
+import { isTicketOpenerComment } from '../../../lib/ticketOpenerComment';
 import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabel';
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
@@ -75,10 +78,18 @@ import {
   filterByLane,
   isReplyEchoEvent,
   dayLabel,
+  shouldLeaveRepliesForFocus,
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
-import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
+import { describeSlaTimelineEvent, isSlaCorrection } from '../../../lib/slaTimelineEvents';
+
+export type AggregatedChildClientComment = IComment & {
+  child_ticket_id?: string;
+  child_ticket_number?: string;
+  child_ticket_title?: string;
+  child_client_name?: string;
+};
 
 interface TimelineNode {
   key: string;
@@ -86,14 +97,19 @@ interface TimelineNode {
   occurredAt: string;
   sortId: string;
   comment?: IComment;
+  externalComment?: AggregatedChildClientComment;
   entry?: TicketTimelineEntry;
-  openerOnly?: boolean;
+  excludeFromReplies?: boolean;
+  /** A reply threaded under the opener, shown on the spine only under the Replies filter. */
+  promotedChild?: boolean;
 }
 
 interface BentoTimelineTileProps {
   id: string;
   ticketId: string;
   conversations: IComment[];
+  /** Read-only client replies aggregated from bundled child tickets (master view only). */
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   contactFirstName?: string | null;
@@ -103,6 +119,7 @@ interface BentoTimelineTileProps {
   initialOrder?: 'asc' | 'desc';
   // Composer plumbing — same pipeline TicketConversation uses.
   editorKey: number;
+  prefill?: PreparedDraftPrefill;
   defaultReplyInternal?: boolean;
   isSubmitting?: boolean;
   onNewCommentContentChange: (content: PartialBlock[]) => void;
@@ -115,6 +132,7 @@ interface BentoTimelineTileProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
     timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   /**
    * Every status of the ticket's board (open and closed), minus the current
@@ -364,6 +382,11 @@ export function describeSystemEntry(entry: TicketTimelineEntry, t: Translator): 
     : t('bento.timeline.actorEvent', '{{actor}} · {{eventName}}', { actor, eventName });
 }
 
+/** Timeline spine pins. Defined once so the palette-class ceiling does not grow when lanes reuse a colour. */
+const PIN_RESOLVED = 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400';
+const PIN_INTERNAL = 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400';
+const PIN_BREACH = 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400';
+
 /** Lane border-color classes for a comment (client / internal / resolution). */
 function commentAccentClasses(comment: IComment | undefined): string {
   if (!comment) return '';
@@ -380,18 +403,22 @@ function commentAccentClasses(comment: IComment | undefined): string {
 function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; accent: string } {
   const iconCls = 'h-3 w-3';
   if (node.lane === 'reply') {
-    const comment = node.comment;
+    const comment =
+      node.comment ??
+      (node.externalComment
+        ? { ...node.externalComment, is_internal: false, is_resolution: false }
+        : undefined);
     const accent = commentAccentClasses(comment);
     if (comment?.is_resolution) {
       return {
-        pin: 'bg-green-50 dark:bg-green-500/15 ring-green-200 dark:ring-green-500/40 text-green-600 dark:text-green-400',
+        pin: PIN_RESOLVED,
         icon: <CheckCircle className={iconCls} />,
         accent,
       };
     }
     if (comment?.is_internal) {
       return {
-        pin: 'bg-amber-50 dark:bg-amber-500/15 ring-amber-200 dark:ring-amber-500/40 text-amber-600 dark:text-amber-400',
+        pin: PIN_INTERNAL,
         icon: <Lock className={iconCls} />,
         accent,
       };
@@ -411,8 +438,28 @@ function laneVisual(node: TimelineNode): { pin: string; icon: React.ReactNode; a
   }
   if (node.lane === 'alert') {
     return {
-      pin: 'bg-red-50 dark:bg-red-500/15 ring-red-200 dark:ring-red-500/40 text-red-600 dark:text-red-400',
+      pin: PIN_BREACH,
       icon: <AlertTriangle className={iconCls} />,
+      accent: '',
+    };
+  }
+  const slaEvent = node.entry?.slaEvent;
+  if (slaEvent) {
+    // A correction is a person's decision and reads as one; alerts and recorded outcomes keep the
+    // SLA engine's tone, a breach in the same red as the alert the technician received.
+    if (isSlaCorrection(slaEvent)) {
+      return {
+        pin: PIN_INTERNAL,
+        icon: <PencilLine className={iconCls} />,
+        accent: '',
+      };
+    }
+    const breached = slaEvent.alert?.type === 'breach' || slaEvent.outcome?.met === false;
+    return {
+      pin: breached
+        ? PIN_BREACH
+        : 'bg-[rgb(var(--color-border-100))] ring-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-500))]',
+      icon: <Timer className={iconCls} />,
       accent: '',
     };
   }
@@ -427,6 +474,7 @@ export function BentoTimelineTile({
   id,
   ticketId,
   conversations,
+  externalComments = [],
   userMap,
   contactMap,
   contactFirstName,
@@ -434,6 +482,7 @@ export function BentoTimelineTile({
   refreshKey = 0,
   initialOrder = 'asc',
   editorKey,
+  prefill,
   defaultReplyInternal = false,
   isSubmitting,
   onNewCommentContentChange,
@@ -495,7 +544,7 @@ export function BentoTimelineTile({
   const [fetchError, setFetchError] = useState<string | null>(null);
   const skipFirstEntriesFetch = useRef(Boolean(initialEntries));
   const skipFirstReactionsFetch = useRef(Boolean(initialReactions));
-  const { hidden: streamHidden, focus: linkedComment } = useContext(TicketConversationViewContext);
+  const { hidden: streamHidden, focus: linkedComment, prefill: navigatorPrefill, shareDialogOpen } = useContext(TicketConversationViewContext);
   const focusedComment = streamHidden ? null : linkedComment ?? focusComment;
   const [filter, setFilter] = useState<LaneFilter>('everything');
   const [order, setOrder] = useState<'asc' | 'desc'>(initialOrder);
@@ -649,6 +698,20 @@ export function BentoTimelineTile({
   }, [showComposer, defaultReplyInternal, configuredAudiences, defaultAudience]);
 
   const { deleteDocument } = useDocumentsCrossFeature();
+  const prepared = usePreparedDraftPrefill({
+    id, editorKey, prefill: !readOnly && !streamHidden ? prefill ?? navigatorPrefill : undefined,
+    hasContent: showComposer && composeHasContent,
+    disabled: isSubmitting,
+    scheduling: isScheduleToggle && isClientComposer,
+    apply: (blocks) => {
+      if (!showComposer) openComposer('top');
+      onNewCommentContentChange(blocks);
+      setHasDraft(true);
+      setComposeHasContent(hasEditorContent(blocks));
+    },
+  });
+  const { onPublished: onPreparedDraftPublished, reset: resetPrepared } = prepared;
+
   const composeUploadSession = useTicketRichTextUploadSession({
     commentAttachments: true,
     componentLabel: 'BentoTimelineTile-compose',
@@ -657,6 +720,7 @@ export function BentoTimelineTile({
     trackDraftUploads: true,
     onDocumentsChanged: onClipboardImageUploaded,
     onDiscard: () => {
+      resetPrepared();
       onNewCommentContentChange(DEFAULT_BLOCK);
       setHasDraft(false); setComposeHasContent(false); setShowComposer(false); setIsScheduleToggle(false); setScheduledPublishAt(undefined);
       setIsResolutionToggle(false);
@@ -784,7 +848,7 @@ export function BentoTimelineTile({
       return;
     }
     let cancelled = false;
-    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true })
+    getTicketTimelineEntries(ticketId, { order: 'asc', includeTimeEntries: true, includeAlerts: true, includeSlaEvents: true })
       .then((entries) => {
         if (cancelled) return;
         if (isActionMessageError(entries) || isActionPermissionError(entries)) {
@@ -842,8 +906,25 @@ export function BentoTimelineTile({
           : new Date(group.root.created_at as unknown as string).toISOString(),
       sortId: group.root.comment_id ?? '',
       comment: group.root,
-      openerOnly: isOpenerOnlyThreadGroup(group),
+      excludeFromReplies: isTicketOpenerComment(group.root),
     }));
+
+    // Standalone read-only replies aggregated from bundled child tickets.
+    // Never merged into master threadGroups or reaction fetches.
+    const externalCommentNodes: TimelineNode[] = externalComments.map((extComment, index) => {
+      const childId = extComment.child_ticket_id || 'unknown';
+      const commentId = extComment.comment_id || `${extComment.created_at || ''}-${index}`;
+      return {
+        key: `ext-comment-${childId}-${commentId}`,
+        lane: 'reply',
+        occurredAt:
+          typeof extComment.created_at === 'string'
+            ? extComment.created_at
+            : new Date(extComment.created_at as unknown as string).toISOString(),
+        sortId: `ext-${childId}-${commentId}`,
+        externalComment: extComment,
+      };
+    });
 
     // System events that only restate a reply ("message added") are dropped:
     // the reply is on the spine, and keeping them made lane counts disagree.
@@ -857,12 +938,50 @@ export function BentoTimelineTile({
       entry,
     }));
 
-    return sortTimelineNodes([...commentNodes, ...entryNodes], order);
-  }, [threadGroups, systemEntries, order]);
+    return sortTimelineNodes([...commentNodes, ...externalCommentNodes, ...entryNodes], order);
+  }, [threadGroups, externalComments, systemEntries, order]);
 
-  const counts = useMemo(() => laneCounts(nodes), [nodes]);
+  // The Replies filter hides the opening email, so replies threaded under it go on the spine as their
+  // own nodes there. Everything keeps them nested under the opener.
+  const openerChildNodes = useMemo<TimelineNode[]>(
+    () =>
+      threadGroups
+        .filter(({ root }) => isTicketOpenerComment(root))
+        .flatMap((group) =>
+          group.comments
+            .filter((comment) => comment !== group.root && !isTicketOpenerComment(comment))
+            .map((comment) => ({
+              key: `comment-${comment.comment_id}`,
+              lane: 'reply' as const,
+              occurredAt:
+                typeof comment.created_at === 'string'
+                  ? comment.created_at
+                  : new Date(comment.created_at as unknown as string).toISOString(),
+              sortId: comment.comment_id ?? '',
+              comment,
+              promotedChild: true,
+            })),
+        ),
+    [threadGroups],
+  );
 
-  const visible = filterByLane(nodes, filter);
+  const counts = useMemo(() => {
+    const base = laneCounts(nodes);
+    return { ...base, reply: base.reply + openerChildNodes.length };
+  }, [nodes, openerChildNodes]);
+
+  const visible = useMemo(
+    () =>
+      filter === 'reply' && openerChildNodes.length > 0
+        ? sortTimelineNodes([...filterByLane(nodes, 'reply'), ...openerChildNodes], order)
+        : filterByLane(nodes, filter),
+    [nodes, openerChildNodes, filter, order],
+  );
+
+  const hiddenFromReplies = useMemo(
+    () => new Set(nodes.filter((n) => n.excludeFromReplies).map((n) => n.comment?.comment_id ?? '')),
+    [nodes],
+  );
 
   // Clamp threshold scales with the reader's screen: ~1.5 viewports of
   // timeline before the "Show all activity" fold. SSR fallback of 1000px is
@@ -890,7 +1009,13 @@ export function BentoTimelineTile({
   }, [order]);
 
   const streamRef = useRef<HTMLOListElement>(null);
-  useFocusComment(focusedComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
+  useFocusComment(focusedComment, streamRef, () =>
+    setFilter((current) =>
+      current === 'reply' && !shouldLeaveRepliesForFocus(current, focusedComment?.commentId ?? '', hiddenFromReplies)
+        ? current
+        : 'everything',
+    ),
+  );
 
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
@@ -902,7 +1027,11 @@ export function BentoTimelineTile({
     if (composeUploadSession.isUploading) return;
     // Fail closed: a co-managed comment with no audience is never sent.
     if (audienceMissing || timeLog.blocksSubmit) return false;
-    const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput] = timeLog.input
+    const scheduled = isScheduleToggle && composerVisibility === 'client' && scheduledInstant;
+    const audienceAndTime: [audienceId?: ComposerAudience | null, timeEntry?: TicketCommentTimeEntryInput,
+      onPublished?: OnPreparedDraftPublished] = !scheduled && onPreparedDraftPublished
+      ? [configuredAudiences != null ? chosenAudience : undefined, timeLog.input ?? undefined, onPreparedDraftPublished]
+      : timeLog.input
       ? [configuredAudiences != null ? chosenAudience : undefined, timeLog.input]
       : configuredAudiences != null ? [chosenAudience] : [];
     const success = await onAddNewComment(
@@ -910,8 +1039,8 @@ export function BentoTimelineTile({
       isResolution,
       selectedStatusId,
       suppressionOptions,
-      isScheduleToggle && composerVisibility === 'client' && scheduledInstant
-        ? { publishAt: scheduledInstant.toISOString(), timeZone: getUserTimeZone() }
+      scheduled
+        ? { publishAt: scheduled.toISOString(), timeZone: getUserTimeZone() }
         : null,
       // Never sent with an internal note, even though the draft is kept.
       allowEmailRecipients && composerVisibility !== 'internal' ? emailRecipients.payload : undefined,
@@ -919,6 +1048,7 @@ export function BentoTimelineTile({
     );
     // An unconfirmed publish (false) leaves the composer, draft and audience untouched.
     if (success) {
+      resetPrepared();
       setComposerAudience(defaultAudience);
       emailRecipients.reset();
       setHasDraft(false);
@@ -933,7 +1063,7 @@ export function BentoTimelineTile({
       composeUploadSession.resetDraftTracking();
     }
     return success;
-  }, [composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience, timeLog.blocksSubmit, timeLog.input, resetTimeLog]);
+  }, [onPreparedDraftPublished, resetPrepared, composeUploadSession.isUploading, onAddNewComment, composerVisibility, audienceMissing, configuredAudiences, chosenAudience, isResolutionToggle, statusAfterPostingSelection, showStatusAfterPostingSuppression, notificationSuppression, isScheduleToggle, scheduledInstant, composeUploadSession, allowEmailRecipients, emailRecipients, defaultAudience, timeLog.blocksSubmit, timeLog.input, resetTimeLog]);
 
   // The composer remounts empty after a successful submit (editorKey bump).
   useEffect(() => {
@@ -978,11 +1108,82 @@ export function BentoTimelineTile({
         ?.querySelector<HTMLElement>('[contenteditable="true"]')
         ?.focus({ preventScroll: true });
     });
-  }, { enabled: !streamHidden });
+  }, { enabled: !streamHidden && !shareDialogOpen && !prepared.confirming });
   useDialogSubmitShortcut(() => { void handleSend(); }, {
     active: hasDraft && !streamHidden,
-    enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit,
+    enabled: !isSubmitting && !composeUploadSession.isUploading && hasDraft && scheduleIsValid && !timeLog.blocksSubmit
+      && !shareDialogOpen && !prepared.confirming,
   });
+
+  const renderExternalComment = (extComment: AggregatedChildClientComment): React.ReactNode => {
+    const childTicketId = extComment.child_ticket_id ?? '';
+    const commentId = extComment.comment_id ?? 'unknown';
+    const itemIdPrefix = `${id}-external-comment-${childTicketId || 'unknown'}-${commentId}`;
+    const ticketLabel = extComment.child_ticket_number
+      ? t('conversation.ticketPrefix', 'Ticket {{number}}', { number: extComment.child_ticket_number })
+      : t('conversation.childTicket', 'Child ticket');
+    const displayComment: IComment = {
+      ...extComment,
+      is_internal: false,
+      is_resolution: false,
+    };
+
+    return (
+      <div id={itemIdPrefix} className="space-y-fact">
+        <div className="flex flex-wrap items-center gap-x-line gap-y-fact text-xs text-[rgb(var(--color-text-500))]">
+          <span
+            id={`${itemIdPrefix}-badge`}
+            className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-toolbar py-title text-[11px] font-medium text-[rgb(var(--color-text-600))]"
+          >
+            {t('conversation.inboundChildReplies', 'Inbound replies on child tickets (view-only)')}
+          </span>
+          {extComment.child_client_name ? (
+            <>
+              <span className="font-medium text-[rgb(var(--color-text-700))]">
+                {extComment.child_client_name}
+              </span>
+              <span aria-hidden="true">·</span>
+            </>
+          ) : null}
+          {childTicketId ? (
+            <a
+              id={`${itemIdPrefix}-ticket-link`}
+              href={`/msp/tickets/${childTicketId}`}
+              className="font-medium text-[rgb(var(--color-primary-600))] dark:text-[rgb(var(--color-primary-400))] hover:underline"
+            >
+              {ticketLabel}
+            </a>
+          ) : (
+            <span className="font-medium text-[rgb(var(--color-text-700))]">{ticketLabel}</span>
+          )}
+          {extComment.child_ticket_title ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="truncate text-[rgb(var(--color-text-600))]">
+                {extComment.child_ticket_title}
+              </span>
+            </>
+          ) : null}
+        </div>
+        <CommentItem
+          variant="compact"
+          accentBorderClassName={commentAccentClasses(displayComment) || undefined}
+          id={`${itemIdPrefix}-item`}
+          conversation={displayComment}
+          currentUserId={null}
+          isEditing={false}
+          currentComment={null}
+          ticketId={ticketId}
+          userMap={userMap}
+          contactMap={contactMap}
+          onContentChange={() => {}}
+          onSave={() => {}}
+          onClose={() => {}}
+          canViewCommentMetadataDebug={canViewCommentMetadataDebug}
+        />
+      </div>
+    );
+  };
 
   // A single comment card plus, when it's the active reply target, an inline
   // reply composer beneath it. Used for every node in a nested thread.
@@ -1046,7 +1247,7 @@ export function BentoTimelineTile({
   ) : null;
 
   const composer = (
-    <div id={`${id}-composer`} ref={composerRef} className="p-3">
+    <div id={`${id}-composer`} ref={composerRef} className="p-tile">
       {isClientComposer ? (
         <p className="text-xs font-medium text-[rgb(var(--color-text-500))] mb-1.5">
           {contactFirstName
@@ -1067,12 +1268,13 @@ export function BentoTimelineTile({
           searchSuggestions={searchEmailRecipients}
         />
       )}
+      {prepared.fileNotice}
       <TextEditor
             allowFileAttachments
         {...withDataAutomationId({ id: `${id}-composer-editor` })}
-        key={editorKey}
+        key={prepared.editorKey}
         roomName={`ticket-${ticketId}`}
-        initialContent={DEFAULT_BLOCK}
+        initialContent={prepared.initialContent ?? DEFAULT_BLOCK}
         onContentChange={(content: PartialBlock[]) => {
           onNewCommentContentChange(content);
           setHasDraft(true);
@@ -1096,7 +1298,7 @@ export function BentoTimelineTile({
         ) : undefined}
         autoFocus
       />
-      <div className="flex items-center gap-2 mt-2">
+      <div className="flex items-center gap-toolbar mt-field">
         {configuredAudiences != null ? (
           <CommentAudienceSelect
             id={`${id}-composer-audience`}
@@ -1134,7 +1336,7 @@ export function BentoTimelineTile({
           ))}
         </div>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Switch
             id={`${id}-composer-resolution-toggle`}
             checked={isResolutionToggle}
@@ -1147,7 +1349,7 @@ export function BentoTimelineTile({
           </Label>
         </div>
         {isClientComposer ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Switch
               id={`${id}-composer-schedule-toggle`}
               checked={isScheduleToggle}
@@ -1191,7 +1393,7 @@ export function BentoTimelineTile({
         </Button>
       </div>
       {isClientComposer && isScheduleToggle ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[rgb(var(--color-border-100))] pt-3">
+        <div className="mt-field flex flex-wrap items-center gap-toolbar border-t border-[rgb(var(--color-border-100))] pt-block">
           <DateTimePicker
             id={`${id}-composer-scheduled-publish-at`}
             label={`${t('conversation.publishAt', 'Publish at')} (${getUserTimeZone()})`}
@@ -1216,9 +1418,9 @@ export function BentoTimelineTile({
       {dataSource.capabilities.commentStatusChange ? (
       <div
         id={`${id}-composer-status-after-posting-options`}
-        className="mt-3 flex flex-wrap items-start gap-3 border-t border-[rgb(var(--color-border-100))] pt-3"
+        className="mt-field flex flex-wrap items-start gap-field border-t border-[rgb(var(--color-border-100))] pt-block"
       >
-        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-2">
+        <div className="flex max-w-fit flex-[1_1_18rem] items-center gap-toolbar">
           <Label htmlFor={`${id}-composer-status-after-posting-select`}>
             {t('bento.timeline.statusAfterPosting', 'Status after posting')}
           </Label>
@@ -1248,7 +1450,7 @@ export function BentoTimelineTile({
         ) : null}
       </div>
       ) : null}
-      {timeLog.isActive ? <div className="mt-3">{timeLogControl}</div> : null}
+      {timeLog.isActive ? <div className="mt-block">{timeLogControl}</div> : null}
     </div>
   );
 
@@ -1310,7 +1512,7 @@ export function BentoTimelineTile({
           id={`${id}-add-comment-btn`}
           type="button"
           onClick={() => openComposer('top')}
-          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-2 rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
+          className="mb-tile-head flex h-[calc(var(--ui-control-height)+4px)] w-full cursor-text items-center gap-toolbar rounded-lg border border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-card))] px-3 text-left text-sm text-[rgb(var(--color-text-500))] transition-colors hover:border-[rgb(var(--color-primary-400))] focus:outline-none focus:border-[rgb(var(--color-primary-500))] focus:ring-2 focus:ring-[rgb(var(--color-primary-200))]"
         >
           <MessageSquarePlus className="h-4 w-4 flex-shrink-0" />
           {contactFirstName
@@ -1319,6 +1521,7 @@ export function BentoTimelineTile({
         </button>
       )}
 
+      {prepared.control}
       <StickyComposerDock
         id={`${id}-composer-top`}
         side="top"
@@ -1367,14 +1570,14 @@ export function BentoTimelineTile({
             return (
               <li key={node.key}>
                 {showBreak ? (
-                  <div className="relative flex items-center gap-2 pl-9 pt-3 pb-1 first:pt-0">
+                  <div className="relative flex items-center gap-toolbar pl-9 pt-block pb-1 first:pt-0">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-500))] bg-[rgb(var(--color-border-100))] rounded-full px-2.5 py-0.5">
                       {day}
                     </span>
                     <div className="flex-1 h-px bg-[rgb(var(--color-border-100))]" />
                   </div>
                 ) : null}
-                <div className="flex gap-3">
+                <div className="flex gap-toolbar">
                   <div className="flex-shrink-0 w-6 flex justify-center pt-1">
                     {/* Replies carry their author's avatar; the spine pin marks only
                         avatar-less entries (time, system, alerts). */}
@@ -1387,11 +1590,13 @@ export function BentoTimelineTile({
                     )}
                   </div>
                   <div className="flex-1 min-w-0 pb-fact">
-                    {node.lane === 'reply' && node.comment ? (() => {
+                    {node.lane === 'reply' && node.externalComment ? (
+                      renderExternalComment(node.externalComment)
+                    ) : node.lane === 'reply' && node.comment ? (() => {
                       const rootComment = node.comment;
                       const rootId = rootComment.comment_id ?? '';
                       const group = rootId ? groupByCommentId.get(rootId) : undefined;
-                      if (!group) {
+                      if (!group || node.promotedChild) {
                         return renderThreadComment(rootComment);
                       }
                       return (
@@ -1507,7 +1712,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
     // Worked duration is elapsed time; billability is the separate billing value.
     const isBillable = timeEntry.billable_duration > 0;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {timeEntry.user_display_name || t('bento.timeline.someone', 'Someone')}
@@ -1535,7 +1740,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
   if (node.lane === 'alert' && node.entry?.alert) {
     const alert = node.entry.alert;
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1">
         <p className="text-sm text-[rgb(var(--color-text-600))] min-w-0">
           <span className="font-semibold text-[rgb(var(--color-text-800))]">
             {alert.device_name || t('bento.timeline.monitoringActor', 'Monitoring')}
@@ -1552,9 +1757,39 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
     );
   }
 
+  // SLA alerts, recorded outcomes and corrections share the system lane so they read in one
+  // sequence. A correction is never truncated: its reason and before → after are the point.
+  if (node.entry?.slaEvent) {
+    const sla = describeSlaTimelineEvent(
+      node.entry.slaEvent,
+      t,
+      (iso) => formatDate(new Date(iso), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    );
+    return (
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-line">
+        <div className="min-w-0 text-xs text-[rgb(var(--color-text-500))]">
+          <p className={sla.isCorrection ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
+            {sla.title}
+          </p>
+          {sla.changes.map((change) => (
+            <p key={change.field} className="text-[rgb(var(--color-text-700))]">{change.text}</p>
+          ))}
+          {sla.reason ? (
+            <p className="whitespace-pre-wrap break-words text-[rgb(var(--color-text-600))]">
+              {t('slaHistory.correction.reason', 'Reason: {{reason}}', { reason: sla.reason })}
+            </p>
+          ) : null}
+        </div>
+        <span className="ml-auto flex-shrink-0 text-xs text-[rgb(var(--color-text-400))]">
+          {formatClock(node.occurredAt, formatDate)}
+        </span>
+      </div>
+    );
+  }
+
   // System lane (activity rows).
   return (
-    <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
+    <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-1.5">
       <p className="text-xs text-[rgb(var(--color-text-500))] min-w-0 truncate">
         {node.entry ? describeSystemEntry(node.entry, t) : t('bento.timeline.ticketUpdated', 'Ticket updated')}
       </p>

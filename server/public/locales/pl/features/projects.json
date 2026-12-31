@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Wyszukaj zadania...",
     "caseSensitive": "Wielkość liter ma znaczenie",
     "wholeWord": "Całe słowo",
-    "spacing": {
-      "compact": "Kompaktowo",
-      "spacious": "Przestronnie",
-      "decrease": "Zmniejsz odstępy na liście",
-      "increase": "Zwiększ odstępy na liście",
-      "reset": "Resetuj odstępy na liście"
-    },
     "selectPhaseToViewKanban": "Wybierz lub utwórz fazę, aby wyświetlić tablicę Kanban.",
     "selectPhaseToAddCard": "Przed dodaniem karty wybierz fazę.",
     "selectPhaseToAddTask": "Przed dodaniem zadania wybierz etap.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} gotowe",
     "selectedPhaseCompletionHelp": "Pokazuje procent ukończonych zadań tylko dla wybranej fazy „{{phaseName}}\"",
     "showStickyStatusNames": "Pokaż trwałe nazwy statusów",
-    "hideStickyStatusNames": "Ukryj trwałe nazwy statusów",
     "pinHeader": "Przypnij nagłówek do góry",
-    "unpinHeader": "Odepnij nagłówek",
-    "showHideColumns": "Pokaż/ukryj kolumny",
-    "columns": "Kolumny",
-    "showAll": "Pokaż wszystko",
-    "noColumns": "Brak dostępnych kolumn",
     "allColumnsHidden": "Wszystkie kolumny są ukryte",
     "allColumnsHiddenHint": "Pokaż jedną lub więcej kolumn, aby zobaczyć swoje zadania.",
     "showAllColumns": "Pokaż wszystkie kolumny",
@@ -2012,7 +1999,6 @@
     "zoomMonth": "Miesiąc",
     "today": "Dzisiaj",
     "dragHint": "Przeciągnij pasek, aby zmienić termin, lub jego krawędzie, aby zmienić czas trwania.",
-    "displayOptions": "Opcje wyświetlania",
     "showBlocking": "Powiązania blokujące",
     "showBlockingHint": "Strzałki między zadaniami, które muszą zakończyć się po kolei",
     "showRelated": "Powiązania pokrewne",
@@ -2114,6 +2100,7 @@
     "cancel": "Anuluj"
   },
   "kanbanZoom": {
+    "label": "Szerokość kolumn",
     "compact": {
       "label": "Kompaktowy"
     },

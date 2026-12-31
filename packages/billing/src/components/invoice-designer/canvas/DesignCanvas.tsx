@@ -918,7 +918,7 @@ const renderTotalsSummaryPreview = (previewData: WasmInvoiceViewModel | null, t?
   const tax = formatBoundValue(previewData?.tax ?? null, 'currency', currencyCode, locale) ?? zeroAmount;
   const total = formatBoundValue(previewData?.total ?? null, 'currency', currencyCode, locale) ?? zeroAmount;
   return (
-    <div className="space-y-1 text-[11px]">
+    <div className="space-y-fact text-[11px]">
       <div className="flex items-center justify-between text-slate-600">
         <span>{t?.('designer.canvas.subtotal', { defaultValue: 'Subtotal' }) ?? 'Subtotal'}</span>
         <span className="tabular-nums font-medium">{subtotal}</span>
@@ -1026,7 +1026,7 @@ const renderTotalsRowsPreview = (
   }
 
   return (
-    <div className="space-y-1" data-automation-id="designer-canvas-totals-rows">
+    <div className="space-y-fact" data-automation-id="designer-canvas-totals-rows">
       {rows.map((row) => {
         const rowId = asTrimmedString(row.id);
         const inlineRowStyle = isRecord(row.style) && isRecord(row.style.inline)
@@ -1058,7 +1058,7 @@ const renderTotalsRowsPreview = (
         return (
           <div
             key={rowId}
-            className="flex items-center justify-between gap-2"
+            className="flex items-center justify-between gap-toolbar"
             style={mergedRowStyle}
             data-automation-id={`designer-canvas-total-row-${rowId.replace(/[^a-zA-Z0-9_-]/g, '-')}`}
           >
@@ -1189,7 +1189,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
                 return (
                   <span
                     key={index}
-                    className="text-blue-600 bg-blue-50 px-1 rounded font-mono text-[10px] mx-0.5 border border-blue-100"
+                    className="text-blue-600 bg-blue-50 px-1 rounded font-code text-[10px] mx-0.5 border border-blue-100"
                   >
                     {part}
                   </span>
@@ -1209,10 +1209,10 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
       const labelInlineStyle = resolveLabelInlineStyle(metadata);
       return {
         content: (
-          <div className="flex h-full flex-col justify-between gap-1">
+          <div className="flex h-full flex-col justify-between gap-fact">
             <div
               className={clsx(
-                'flex min-h-[14px] items-baseline justify-between gap-3',
+                'flex min-h-[14px] items-baseline justify-between gap-toolbar',
                 totalsRow.isGrandTotal && ['border-t pt-1', INVOICE_BORDER_COLOR_CLASS]
               )}
             >
@@ -1239,7 +1239,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
             </div>
             <div
               className={clsx(
-                'truncate text-[10px] font-mono',
+                'truncate text-[10px] font-code',
                 totalsRow.isGrandTotal ? 'text-slate-500' : 'text-slate-400'
               )}
               title={totalsRow.bindingKey}
@@ -1281,7 +1281,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
 	      return {
 	        content: (
 	          <div
-	            className="w-full h-full flex items-center justify-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] dark:text-[rgb(var(--color-text-500))]"
+	            className="w-full h-full flex items-center justify-center gap-toolbar text-[10px] font-semibold uppercase tracking-wide text-[rgb(var(--color-text-400))] dark:text-[rgb(var(--color-text-500))]"
 	            data-automation-id="designer-canvas-page-break"
 	          >
 	            <span aria-hidden className={clsx('h-0 flex-1 border-t border-dashed', INVOICE_BORDER_COLOR_CLASS)} />

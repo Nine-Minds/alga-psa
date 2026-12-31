@@ -434,9 +434,8 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </div>
       ),
       dataIndex: 'invoice_id',
+      kind: 'selection',
       keep: 'always',
-      width: '50px',
-      minWidth: '50px',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -458,16 +457,19 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceNumber', { defaultValue: 'Invoice number' }),
       dataIndex: 'invoice_number',
+      kind: 'identifier',
       keep: 'always',
     },
     {
       title: t('draftsTab.columns.client', { defaultValue: 'Client' }),
       dataIndex: ['client', 'name'],
+      kind: 'text',
       keep: 1,
     },
     {
       title: t('draftsTab.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 2,
       // Totals are minor units; the exponent is the currency's (USD 2, JPY 0), so this
       // column agrees with the rendered invoice instead of assuming a fixed divisor.
@@ -476,18 +478,21 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
     {
       title: t('draftsTab.columns.invoiceDate', { defaultValue: 'Invoice date' }),
       dataIndex: 'invoice_date',
+      kind: 'date',
       keep: 5,
       render: (value) => formatDate(toPlainDate(value).toString()),
     },
     {
       title: t('draftsTab.columns.dueDate', { defaultValue: 'Due date' }),
       dataIndex: 'due_date',
+      kind: 'date',
       keep: 4,
       render: (value) => value ? formatDate(toPlainDate(value).toString()) : '',
     },
     {
       title: t('draftsTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 3,
       render: () => (
         <Badge variant="warning">
@@ -499,6 +504,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="draftsTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
+      kind: 'status' as const,
       keep: 6,
       sortable: false,
       render: (_: unknown, record: DbInvoiceViewModel) => {
@@ -511,9 +517,9 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       title: t('draftsTab.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'invoice_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
@@ -521,7 +527,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               <Button
                 id={`draft-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                className="h-control w-control p-0"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -530,7 +536,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={async () => await handleFinalizeSingle(record.invoice_id)}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`finalize-draft-${record.invoice_id}-menu-item`}
               >
                 <CheckCircle className="h-4 w-4" />
@@ -561,7 +567,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2"
+                className="flex items-center gap-toolbar"
                 id={`download-draft-${record.invoice_id}-menu-item`}
               >
                 <Download className="h-4 w-4" />
@@ -569,7 +575,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => openReverseDialog([record.invoice_id])}
-                className="flex items-center gap-2 text-red-600 focus:text-red-600"
+                className="flex items-center gap-toolbar text-red-600 focus:text-red-600"
                 id={`reverse-draft-${record.invoice_id}-menu-item`}
               >
                 <RotateCcw className="h-4 w-4" />
@@ -583,7 +589,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar controller={list} />
 
       <BulkActionBar
@@ -613,20 +619,20 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
       />
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       {finalizeNotice && (
-        <Alert variant="warning" className="mb-4">
+        <Alert variant="warning" className="mb-block">
           <AlertDescription>{finalizeNotice}</AlertDescription>
         </Alert>
       )}
 
       {isLoading ? (
         <Card>
-          <div className="p-12 flex items-center justify-center">
+          <div className="p-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('draftsTab.loading', { defaultValue: 'Loading draft invoices...' })}
               spinnerProps={{ size: 'md' }}
@@ -637,12 +643,12 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
         </Card>
       ) : filteredInvoices.length === 0 ? (
         <Card>
-          <div className="p-12 text-center">
-            <FileText className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-2">
+          <div className="p-empty text-center">
+            <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
+            <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))] mb-title">
               {t('draftsTab.empty.title', { defaultValue: 'No draft invoices' })}
             </h3>
-            <p className="text-muted-foreground mb-4">
+            <p className="text-muted-foreground mb-block">
               {t('draftsTab.empty.description', {
                 defaultValue: 'Draft invoices will appear here once you create invoices that have not been finalized.',
               })}
@@ -650,7 +656,7 @@ const DraftsTab: React.FC<DraftsTabProps> = ({
             <Button
               id="drafts-view-generate"
               onClick={() => router.push('/msp/billing?tab=invoicing&subtab=generate')}
-              className="flex items-center gap-2"
+              className="flex items-center gap-toolbar"
             >
               {t('draftsTab.actions.generateInvoices', { defaultValue: 'Generate invoices' })}
               <ArrowRight className="h-4 w-4" />

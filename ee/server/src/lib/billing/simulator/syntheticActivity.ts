@@ -14,6 +14,7 @@ import type {
   ScenarioUsageConfig,
 } from '@alga-psa/types';
 import { toISODate, toPlainDate } from '@alga-psa/core';
+import { scenarioUsageRateCents } from './scenarioUnitPricing';
 import type {
   HourlyServiceConfigEntry,
   TimeEntryComputeRow,
@@ -170,7 +171,7 @@ export function buildUsageServiceConfigMap(
     configMap.set(service.service_id, {
       config: {
         config_id: syntheticConfigId(line.key, service.service_id),
-        custom_rate: service.custom_rate ?? usage.base_rate,
+        custom_rate: scenarioUsageRateCents(service),
         minimum_usage: usage.minimum_usage,
         enable_tiered_pricing: usage.enable_tiered_pricing,
       },
@@ -183,8 +184,7 @@ export function buildUsageServiceConfigMap(
 export function hasResolvableUsageRate(service: ScenarioLineService): boolean {
   const usage = expectUsageConfig(service);
   return (
-    service.custom_rate != null ||
-    usage.base_rate != null ||
+    scenarioUsageRateCents(service) != null ||
     service.default_rate != null ||
     (usage.enable_tiered_pricing && usage.tiers.length > 0)
   );

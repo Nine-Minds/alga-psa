@@ -376,6 +376,15 @@ the first tenant; until then the capability stays closed.
   Served tenants get an advisory warning during ticket closure when the technician can read
   open email conversations on that ticket. The warning lookup runs only during closure and never
   delays or blocks the ticket write.
+- **Message sharing** is available in Community and Enterprise editions. Choose Share to prepare
+  a private, editable draft for a writable destination on the same ticket. Select the files to copy and confirm before replacing
+  a saved draft. Use **Insert prepared draft** in the ticket stream. The composer asks separately
+  before replacing unsent editor text. After an immediate Post or Send, the composer consumes the
+  inserted revision and publishes its selected files. Scheduling queues only the text and keeps
+  the prepared draft and its files private.
+  With rollout admitted, readers can download a published copy from a main-stream comment they
+  can read. Source links appear only when the technician can also read the source. Disabling
+  rollout hides sharing and prepared-draft controls and skips share-detail requests.
 - **Named conversation composer:** selecting an `internal` named conversation shows its messages
   under a heading that names it, its audience and its kind. Technicians who may post there can post,
   reply, mention people who can read it, attach and download files, and edit, delete and react to
@@ -399,13 +408,25 @@ the first tenant; until then the capability stays closed.
   `served: true` once it has a conversation). New conversation appears on tickets where the server
   returns a permitted audience for the technician, and `TICKET_CONVERSATION_MESSAGE_ADDED` appears
   in the workflow designer and event catalog. Before the first conversation is created, an admitted
-  tenant can list conversations via REST and gets an empty list.
+  tenant can list conversations via REST and gets an empty list. Sharing requests begin only
+  once the current ticket has a named conversation the technician can read.
 - Turning the flag off stops creation and hides creation controls. A tenant with stored
   conversations remains served: the navigator, All activity, direct links, named conversation
   composer and drafts, file downloads, attention controls and close warning stay available within
-  the technician's permissions. REST callers can still list, read and post, and their workflow
+  the technician's permissions. Share, Insert prepared draft and source links are hidden, and
+  the ticket screen skips their requests. Saved drafts remain available when the flag returns.
+  REST callers can still list, read and post, and their workflow
   event remains in the catalog and event history. With the flag off and no stored conversations,
   all four REST operations return HTTP 404 and the workflow event stays hidden.
+- **Ask AI** appears in writable internal conversations in Pro when the flag is enabled,
+  AI Assistant is enabled for the workspace, and a provider is available. Turning off
+  the flag removes Ask AI while existing conversations continue to be served.
+- **Synthesize** is available in Pro on tickets with a readable named conversation when
+  the technician has ticket write access, AI Assistant is enabled, and a provider is
+  available. Choose a writable destination before generating a private draft from the
+  full source. Replacing a saved draft requires confirmation for its current revision.
+  **Insert prepared draft** in the ticket stream asks separately before replacing unsent
+  editor text. Turning off the flag hides Synthesize and rejects new requests.
 - `FORCE_CAPABILITIES=ticket-conversations:off` closes admission and continued service regardless of
   the flag or stored conversations: it hides the conversation controls and close warning, stops
   navigator, activity, attention and warning reads, disables conversation link resolution, removes
@@ -474,6 +495,28 @@ Controls access to the Enterprise Marketplace and Subscription Core billing-admi
 - **When disabled (default):** Existing product catalog, Price Book CSV import, Client Detail, and Contract Detail/Lines screens render and behave identically to before without marketplace panels, tabs, or extra spreadsheet columns.
 - **When enabled (Pro/Enterprise edition only):** Billing admins gain access to the marketplace configuration, extended spreadsheet import, client allocations, and contract-item preview/apply surfaces subject to RBAC and client-scope permissions. Community Edition builds keep all marketplace surfaces inert regardless of flag state.
 - **Testing & Rollout:** Enable per tenant via `FEATURE_FLAG_TENANTS__MARKETPLACE_SUBSCRIPTIONS=<tenant-uuid>` (server-bootstrapped on first paint) or locally in development via `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=marketplace-subscriptions:true` / `DISABLE_FEATURE_FLAGS=true`.
+
+### 18. `tax-provider-engine`
+Rollout flag for tax providers: handing invoice tax to an outside service such as Avalara. Off by
+default and tenant-targeted (PostHog, or `FEATURE_FLAG_TENANTS__TAX_PROVIDER_ENGINE`). It covers the
+whole path and should stay off for a tenant until calculation, finalize, void and credit handling
+have all shipped. Avalara itself is Enterprise Edition only.
+
+**Affected Areas:**
+- **Resolver:** `resolveEffectiveTaxProvider` answers "no provider" while off.
+- **Settings server actions** (`packages/billing/src/actions/taxProviderActions.ts`): credentials,
+  connection test, tenant default provider and tax code, client override, service tax code, tax code
+  search and address check.
+- **REST:** `/api/v1/financial/tax/provider-settings`, `/api/v1/financial/tax/avalara/*`,
+  `/api/v1/clients/{id}/tax-provider*`, `/api/v1/clients/{id}/locations/{locationId}/address-check`
+  and `/api/v1/services/{id}/provider-tax-code`.
+
+**Behavior:**
+- **Off (default):** the actions refuse and the routes answer 404, before any secret read, database
+  write or call to a provider. Existing endpoints are unchanged; in particular, updating a service
+  ignores `provider_tax_code`. Stored settings and credentials are kept.
+- **On:** the operations above work for users with `billing` read or update, or `service` read or
+  update for a service's code. Address checks also need `client` read. Client portal users are refused.
 
 ## Capabilities
 

@@ -66,21 +66,22 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
     : t('coManaged.seat.technicians.notSent', { defaultValue: 'The seat is held, but the email did not send. Resend it.' });
 
   const columns: ColumnDefinition<CoManagedSeatTechnicianRow>[] = [
-    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => row.contactId
         ? <Link id={`${idPrefix}-contact-${row.assignmentId}`} href={`/msp/contacts/${row.contactId}`} className="text-primary hover:underline">{row.name}</Link>
         : row.name },
-    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false },
-    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
+    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', kind: 'text', keep: 2, sortable: false },
+    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => row.state === 'active'
         ? t('coManaged.seat.technicians.active', { defaultValue: 'Active' })
         : row.expired ? t('coManaged.seat.technicians.expired', { defaultValue: 'Invitation expired' })
           : t('coManaged.seat.technicians.invited', { defaultValue: 'Invited' }) },
-    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', id: 'actions', sortable: false,
+    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', kind: 'actions', id: 'actions', sortable: false,
       // Two buttons side by side: without a floor the table squeezed them to "esen" and "ithdra".
-      minWidth: '200px',
+      // Wide enough for them in every language.
+      minWidth: '290px',
       render: (_value: unknown, row: CoManagedSeatTechnicianRow) => row.state === 'invited' ? (
-        <div className="flex gap-2 whitespace-nowrap">
+        <div className="flex gap-toolbar whitespace-nowrap">
           <Button id={`${idPrefix}-resend-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
             onClick={() => void run(async () => {
               const result = await resendCoManagedSeatInvitationAction({ assignmentId: row.assignmentId });
@@ -90,7 +91,7 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
             onClick={() => setWithdrawing(row)}>{t('coManaged.seat.technicians.withdraw', { defaultValue: 'Withdraw' })}</Button>
         </div>
       ) : (
-        <div className="flex gap-2 whitespace-nowrap">
+        <div className="flex gap-toolbar whitespace-nowrap">
           <Button id={`${idPrefix}-revoke-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}
             onClick={() => setRevoking(row)}>{t('coManaged.seat.technicians.revoke', { defaultValue: 'Revoke seat' })}</Button>
         </div>
@@ -98,16 +99,16 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
   ];
 
   return (
-    <div id={`${idPrefix}-seat-panel`} className="space-y-4">
+    <div id={`${idPrefix}-seat-panel`} className="space-y-block">
       <Card>
         <CardHeader><CardTitle>{t('coManaged.seat.panel.title', { defaultValue: 'Seat arrangement' })}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-block">
           {message && <Alert variant={message.tone === 'error' ? 'destructive' : 'default'}><AlertDescription id={`${idPrefix}-seat-message`} role="status">{message.text}</AlertDescription></Alert>}
           <p id={`${idPrefix}-seat-usage`} className="text-sm">
             {t('coManaged.seat.panel.usage', { defaultValue: '{{used}} of {{count}} seats used', used: panel.usedSeats, count: panel.seats })}
           </p>
           {canManage && (
-            <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
+            <form className="flex flex-wrap items-end gap-toolbar" onSubmit={(event) => {
               event.preventDefault();
               if (seats === undefined) return;
               void run(async () => {
@@ -115,7 +116,7 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
                 return 'rejected' in result ? result : { ok: t('coManaged.seat.saved', { defaultValue: 'Saved.' }) };
               });
             }}>
-              <div className="space-y-2">
+              <div className="space-y-label">
                 <Label htmlFor={`${idPrefix}-seat-allocation`}>{t('coManaged.seat.panel.allocation', { defaultValue: 'Seats allocated' })}</Label>
                 <NumericInput id={`${idPrefix}-seat-allocation`} maxDecimals={0} min={1} value={seats} disabled={busy}
                   onChange={setSeats} />
@@ -130,12 +131,12 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
 
       <Card>
         <CardHeader><CardTitle>{t('coManaged.seat.technicians.title', { defaultValue: 'Technicians' })}</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-field">
           {panel.technicians.length === 0
             ? <p className="text-sm text-muted-foreground">{t('coManaged.seat.technicians.none', { defaultValue: 'No technicians yet.' })}</p>
             : <DataTable id={`${idPrefix}-technicians`} data={panel.technicians} columns={columns} pagination={false} />}
           {canManage && (
-            <form id={`${idPrefix}-invite`} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={(event) => {
+            <form id={`${idPrefix}-invite`} className="grid gap-block sm:grid-cols-[1fr_auto] sm:items-end" onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
                 const result = await inviteCoManagedSeatTechnicianAction({ arrangementId: panel.arrangementId, contactId });

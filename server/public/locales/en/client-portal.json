@@ -618,6 +618,7 @@
         "update": "Update or renew authorization",
         "usdOnly": "Auto-pay requires USD billing"
       },
+      "cardStopped": "Can't be charged. Add this card again or use another one.",
       "loadError": "Failed to load billing data",
       "addPaymentError": "Failed to add payment method",
       "removePaymentError": "Failed to remove payment method",
@@ -656,6 +657,8 @@
         "profileUnavailable": "Payment method and auto-pay settings are unavailable for this billing profile.",
         "cardFallback": "Card",
         "enrolled": "Auto-pay is enabled.",
+        "notCollecting": "Auto-pay is not collecting: {{method}} needs new authorization. Add it again, then choose it for auto-pay.",
+        "notCollectingCard": "Auto-pay is not collecting: {{method}} can't be charged. Add this card again or use another one, then choose it for auto-pay.",
         "disable": "Turn off auto-pay",
         "consent": "I authorize recurring charges to this card for finalized invoices.",
         "enable": "Enable auto-pay",

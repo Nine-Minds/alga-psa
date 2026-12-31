@@ -1069,10 +1069,10 @@
         "pinLabel": "Fissa nella schermata dei ticket",
         "pinHelp": "Le bacheche fissate hanno una scheda permanente nella schermata dei ticket. Le bacheche non fissate restano raggiungibili da \"Tutti i ticket\" e dal filtro delle bacheche.",
         "savedView": "Visualizzazione salvata",
-        "inheritsTenant": "Eredita i valori predefiniti del tenant",
+        "inheritsTenant": "Vista predefinita per tutti",
         "openBoard": "Apri questa bacheca",
-        "resetToTenant": "Reimposta al valore predefinito del tenant",
-        "arrangeNote": "Organizza la visualizzazione di questa bacheca direttamente nella bacheca, quindi salvala dal menu \"Visualizzazione\".",
+        "resetToTenant": "Ripristina per questa bacheca la vista predefinita per tutti",
+        "arrangeNote": "Organizza la visualizzazione di questa bacheca direttamente nella bacheca, quindi apri lì il pulsante della vista e scegli \"Salva come vista predefinita di questa bacheca\".",
         "preview": "Anteprima",
         "summary": {
           "openOnly": "Solo aperti",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Crea segreto",
+      "createTitle": "Nuovo segreto",
       "editTitle": "Modifica segreto",
       "deleteTitle": "Elimina segreto",
       "fields": {
         "name": {
-          "label": "Nome *",
+          "label": "Nome",
           "placeholder": "MY_API_KEY",
           "help": "Usa solo lettere maiuscole, numeri e trattini bassi"
         },
         "value": {
-          "label": "Valore *",
+          "label": "Valore",
           "placeholder": "Inserisci il valore del segreto",
           "editPlaceholder": "Inserisci un nuovo valore per aggiornare",
-          "editHelp": "Lascia vuoto per mantenere il valore corrente"
+          "editHelp": "Lascia vuoto per mantenere il valore corrente",
+          "show": "Mostra valore",
+          "hide": "Nascondi valore"
         },
         "description": {
           "label": "Descrizione",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Annulla",
-        "create": "Crea segreto",
-        "update": "Aggiorna segreto",
         "delete": "Elimina segreto",
         "deleting": "Eliminazione in corso..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Impossibile caricare i segreti",
         "deleteFailed": "Impossibile eliminare il segreto",
         "saveFailed": "Impossibile salvare il segreto",
-        "nameRequired": "Il nome del segreto è obbligatorio",
-        "valueRequired": "Il valore del segreto è obbligatorio",
-        "noChanges": "Nessuna modifica da salvare",
-        "fixValidation": "Corregga gli errori di validazione"
+        "nameRequired": "Inserisci un nome per il segreto.",
+        "valueRequired": "Inserisci un valore per il segreto.",
+        "noChanges": "Non è cambiato nulla. Inserisci un nuovo valore o una nuova descrizione, oppure annulla."
       },
       "permissionDenied": "Non hai l'autorizzazione per visualizzare i segreti."
     }
@@ -2771,6 +2770,8 @@
       },
       "detail": {
         "title": "Esportazione del {{started}}",
+        "about": "Informazioni su questa esportazione",
+        "aboutDescription": "Chi l'ha avviata, cosa contiene e per quanto tempo si possono scaricare i suoi file.",
         "startedBy": "Avviata da {{name}}",
         "formats": "Formati: {{formats}}",
         "withFiles": "con i file",
@@ -2778,13 +2779,18 @@
         "expires": "I download scadono il {{expires}}",
         "expired": "Gli artefatti di questa esportazione sono stati eliminati; resta la traccia di ciò che è stato esportato.",
         "artifacts": "Artefatti",
+        "artifactsDescription": "I file creati da questa esportazione. Il valore SHA-256 mostra se un file scaricato è completo e invariato.",
         "counts": "Record esportati",
+        "countsDescription": "Quanti record di ogni tipo contiene l'esportazione.",
         "exclusions": "Escluso da questa esportazione",
+        "exclusionsDescription": "Cosa non contiene l'esportazione e perché.",
         "downloads": "Cronologia dei download",
+        "downloadsDescription": "Chi ha scaricato i file di questa esportazione e quando.",
         "noDownloads": "Nessuno ha ancora scaricato questa esportazione."
       },
       "invoicePdfs": {
         "title": "PDF di fatture e note di credito finalizzate",
+        "description": "Da dove proviene il PDF di ogni fattura e nota di credito finalizzata in questa esportazione.",
         "stored": "Il PDF salvato con la fattura, invariato",
         "rendered": "Creato per questa esportazione il {{date}}, perché non è stato possibile confermare nessun PDF salvato come quello emesso. Può differire da ciò che il cliente ha ricevuto, e il nome del file lo indica.",
         "missing": "Nessun PDF: non è stato possibile confermare nessun PDF salvato come quello emesso, né crearne uno. Esegua di nuovo l’esportazione per riprovare.",
@@ -2902,6 +2908,7 @@
         "saved_views": "Report personalizzati e viste salvate",
         "report_schedules": "Report pianificati",
         "report_runs": "Registro delle esecuzioni passate dei report",
+        "tax_provider_records": "Record del servizio esterno di calcolo delle imposte",
         "email_setup": "Modelli di e-mail e regole per le e-mail in entrata",
         "email_senders": "Indirizzi mittente e relativo instradamento",
         "notification_settings": "Impostazioni di notifica",
@@ -2922,7 +2929,8 @@
         "extensions": "Un’estensione viene installata separatamente in ogni spazio di lavoro e i suoi dati appartengono a quell’installazione.",
         "monitoring_alerts": "Gli avvisi e le loro regole appartengono a una connessione di monitoraggio, che si crea di nuovo in ogni spazio di lavoro. Le finestre di manutenzione silenziano soltanto questi avvisi.",
         "email_senders": "Un indirizzo viene verificato per un solo spazio di lavoro e l’instradamento dipende dagli indirizzi verificati.",
-        "report_runs": "Registra soltanto le esecuzioni passate."
+        "report_runs": "Registra soltanto le esecuzioni passate.",
+        "tax_provider_records": "Descrivono documenti dell’account di origine presso il servizio e ripeterli altrove potrebbe confermare o annullare tali documenti."
       },
       "uncarriedDetails": {
         "notes": "note",
@@ -2952,6 +2960,7 @@
         "billing_layout": "layout scelto",
         "contract_template": "modello di contratto di origine",
         "refund_origin": "collegamento al rimborso online",
+        "tax_provider": "dati del servizio esterno di calcolo delle imposte",
         "prepaid_origin": "collegamento all’acquisto di ore prepagate",
         "pricing_snapshot": "calcolo del prezzo salvato",
         "adjustment_source": "collegamento alla riga rettificata",
@@ -3014,6 +3023,7 @@
       },
       "restore": {
         "title": "Importazione in un altro spazio di lavoro",
+        "description": "Se questa esportazione può essere importata di nuovo e cosa non tornerebbe.",
         "noneText": "Questa esportazione non ha un pacchetto AMP, quindi non può essere reimportata. A tale scopo esegua un’esportazione con un pacchetto AMP.",
         "fullText": "Un amministratore può importare il pacchetto AMP in un nuovo spazio di lavoro e riavere tutto, tranne credenziali e connessioni.",
         "partialText": "Un amministratore può importare il pacchetto AMP in un nuovo spazio di lavoro, ma non tutto torna com’era. Conservi questo spazio di lavoro finché ne ha bisogno.",
@@ -3030,7 +3040,6 @@
       "customFields": {
         "required": "obbligatorio",
         "title": "Campi di {{name}}",
-        "mapping": "Mappatura dei campi personalizzati",
         "description": "Associa le colonne CSV conservate ai campi di questo tipo di asset.",
         "empty": "Non sono state conservate colonne personalizzate per questo tipo di asset.",
         "samples_one": "{{sample}} · {{count}} voce",
@@ -3525,9 +3534,6 @@
           "description": "Ogni nome di priorità presente nel pacchetto deve essere associato a una priorità di questo tenant.",
           "empty": "I ticket del pacchetto non contengono nomi di priorità."
         },
-        "assets": {
-          "title": "Asset"
-        },
         "assetTypeMapping": {
           "title": "Associazione dei tipi di asset",
           "description": "Ogni nome di tipo di asset presente nel pacchetto deve essere associato a un tipo di asset di questo tenant.",
@@ -3559,7 +3565,6 @@
         },
         "checkouts": {
           "title": "Assegnazioni (staff MSP)",
-          "userMappingTitle": "Mappatura utenti MSP",
           "userMappingDescription": "Conferma quale utente MSP attivo detiene ciascuna assegnazione dello staff (abbinato automaticamente via email quando possibile).",
           "userMappingEmpty": "Nessun membro dello staff MSP nelle assegnazioni preparate."
         }
@@ -3614,7 +3619,13 @@
         "findings": "Cosa ha rilevato la validazione",
         "failureDetails": "Dettagli dell’errore",
         "conversionNotes": "Cosa ha ignorato o modificato la conversione",
-        "conversionNotesMore": "Altri {{notes}} non sono mostrati."
+        "conversionNotesMore": "Altri {{notes}} non sono mostrati.",
+        "steps": "Passaggi della migrazione",
+        "stepsDescription": "Ogni passaggio si apre quando il precedente è completato. Seleziona un passaggio aperto per raggiungerlo.",
+        "failed": "Preparazione non riuscita",
+        "failedDescription": "Non è stato possibile preparare l'origine per l'importazione. Non è stato importato nulla.",
+        "rejected": "Pacchetto rifiutato",
+        "rejectedDescription": "L'ispezione ha rilevato problemi in questo pacchetto."
       },
       "connectWise": {
         "instructions": "Seleziona insieme tutti e sei gli export CSV di ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Usa le intestazioni di colonna documentate. Vengono conservati date e numeri originali dei ticket, date dei commenti, riferimenti ai contatti e visibilità. Puoi includere anche products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4197,7 +4208,8 @@
           "changed": "I conteggi sopra si riferiscono alla selezione precedente. Aggiornarli per vedere che cosa porterebbe questa.",
           "since": "Record modificati a partire dal {{date}}",
           "sinceNone": "Tutte le date",
-          "excluded": "Bacheche escluse: {{count}}"
+          "excluded": "Bacheche escluse: {{count}}",
+          "title": "Cosa copiare"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} record selezionati, e una singola importazione può convertirne {{limit}}.",
@@ -4570,7 +4582,9 @@
         "confirm": "In attesa della Sua conferma",
         "partial": "Importato in parte",
         "complete": "Importato"
-      }
+      },
+      "title": "Importazione dello spazio di lavoro",
+      "description": "Leggi cosa viene trasferito e cosa no, avvia l'importazione, poi conferma il risultato."
     }
   },
   "email": {
@@ -5497,10 +5511,6 @@
       "retry": "Riprova"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Annulla",
-        "create": "Crea politica"
-      },
       "basics": {
         "assignBoards": "Assegna alle bacheche",
         "assignClients": "Assegna ai clienti",
@@ -5515,7 +5525,8 @@
         "searchBoards": "Cerca bacheche...",
         "searchClients": "Cerca clienti...",
         "setAsDefault": "Imposta come politica predefinita",
-        "title": "Informazioni di base"
+        "title": "Informazioni di base",
+        "groupDescription": "Assegna un nome alla politica, scegli gli orari in cui il tempo viene conteggiato e seleziona le bacheche e i clienti che la usano."
       },
       "errors": {
         "loadFailed": "Impossibile caricare i dati",
@@ -6016,13 +6027,19 @@
       "empty": "Nessun client connesso.",
       "meta": "{{host}} · connesso il {{date}}",
       "disconnect": "Disconnetti",
+      "serverUrl": {
+        "label": "Indirizzo del server MCP",
+        "help": "Aggiungi questo indirizzo nella tua app IA per connetterla.",
+        "copied": "Indirizzo copiato",
+        "copyFailed": "Impossibile copiare l'indirizzo."
+      },
       "errors": {
         "load": "Impossibile caricare le connessioni.",
         "disconnect": "Impossibile disconnettere il client."
       },
       "dialog": {
         "title": "Disconnetti client",
-        "message": "Vuoi disconnettere \"{{name}}\"? Perderà immediatamente l’accesso e dovrà essere autorizzato di nuovo per riconnettersi.",
+        "message": "Disconnettere «{{name}}»? L’accesso verrà revocato immediatamente e le sottoscrizioni agli eventi del client verranno eliminate. Per riconnetterlo dovrai autorizzarlo di nuovo.",
         "confirm": "Disconnetti",
         "cancel": "Annulla"
       }

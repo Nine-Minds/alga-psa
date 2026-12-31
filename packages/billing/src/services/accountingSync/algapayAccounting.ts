@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import type { AccountingExternalChange } from '@alga-psa/types';
+import type { AdjustmentSyncPlan, AdjustmentSyncScope } from './accountingSync.types';
 import type {
   AdjustmentAccountingConnections,
   AdjustmentAccountingResult,
@@ -33,4 +35,29 @@ export async function queueAdjustmentAccounting(
   if (!isEnterpriseBuild()) return { status: 'not_configured' };
   const { persistAdjustmentAccounting } = await import('@enterprise/lib/billing/accountingSync/algapayAccounting');
   return persistAdjustmentAccounting(trx, posting, connections);
+}
+
+let adjustmentModule: Promise<typeof import('@enterprise/lib/billing/accountingSync/algapayAccounting')> | undefined;
+
+function loadAdjustmentModule() {
+  adjustmentModule ??= import('@enterprise/lib/billing/accountingSync/algapayAccounting').catch(error => {
+    adjustmentModule = undefined;
+    throw error;
+  });
+  return adjustmentModule;
+}
+
+export async function planAdjustmentSync(scope: AdjustmentSyncScope, schedule = true): Promise<AdjustmentSyncPlan | undefined> {
+  if (!isEnterpriseBuild()) return undefined;
+  const { planAdjustmentDelivery } = await loadAdjustmentModule();
+  return planAdjustmentDelivery(scope, schedule);
+}
+
+export async function filterAdjustmentEchoes(
+  scope: AdjustmentSyncScope,
+  changes: AccountingExternalChange[],
+) {
+  if (!isEnterpriseBuild() || changes.length === 0) return changes;
+  const { filterConfirmedAdjustmentEchoes } = await loadAdjustmentModule();
+  return filterConfirmedAdjustmentEchoes(scope, changes);
 }

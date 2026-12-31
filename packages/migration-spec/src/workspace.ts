@@ -615,6 +615,7 @@ export const AMP_WORKSPACE_FIELDS = {
     is_license: { kind: 'flag' },
     license_term: { kind: 'text' },
     license_billing_cadence: { kind: 'text' },
+    provider_tax_code: { kind: 'text' },
   },
   team_memberships: {
     team_package_record_id: { kind: 'reference', target: 'teams', required: true },
@@ -670,6 +671,9 @@ export const AMP_WORKSPACE_FIELDS = {
     industry: { kind: 'text' },
     settings: { kind: 'json' },
     ticket_display: { kind: 'json' },
+    // The tax provider a client without a choice of its own inherits, and the tax code a service without one uses.
+    default_tax_provider: { kind: 'text' },
+    default_provider_tax_code: { kind: 'text' },
   },
   work_categories: {
     name: { kind: 'text', required: true },
@@ -1233,6 +1237,8 @@ export const AMP_WORKSPACE_FIELDS = {
     layout_package_record_id: { kind: 'reference', target: 'invoice_layouts' },
     /** What an inbound webhook recorded about the payment. */
     custom_field_values: { kind: 'json' },
+    // The provider that owns this invoice's tax. No record of the provider's document travels with it.
+    tax_provider: { kind: 'text' },
   },
   invoice_charges: {
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
@@ -1371,6 +1377,7 @@ export const AMP_WORKSPACE_FIELDS = {
     cost_currency_code: { kind: 'currency' },
     location_package_record_id: { kind: 'reference', target: 'locations' },
     catalog_description: { kind: 'text' },
+    catalog_description_edited: { kind: 'flag' },
     unit_code: { kind: 'text' },
     image_document_package_record_id: { kind: 'reference', target: 'documents' },
     /** The picture as the quote shows it; it outlives the document it came from. */
@@ -1453,6 +1460,8 @@ export const AMP_WORKSPACE_FIELDS = {
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
     reverse_charge: { kind: 'flag' },
     tax_source: { kind: 'text' },
+    // Absent inherits the workspace default; `none` is a choice of its own.
+    tax_provider: { kind: 'text' },
   },
   client_tax_rates: {
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },

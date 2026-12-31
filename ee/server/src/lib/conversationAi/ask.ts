@@ -1,7 +1,9 @@
 import '@alga-psa/tickets/lib/conversations/registerTicketConversationAccess';
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
+import type { ConversationAudience } from '@alga-psa/conversations';
 import { tenantDb } from '@alga-psa/db';
+import type { ISO8601String } from '@alga-psa/types';
 import {
   isConversationUuid, publishConversationAiExchange, type ConversationActor, type ConversationMessagePublication,
 } from '@alga-psa/conversations/server';
@@ -39,6 +41,8 @@ export interface AskAiRequest extends AskAiDestination {
 export interface AskAiSourceOption {
   conversationId: string;
   name: string;
+  audience: ConversationAudience;
+  createdAt: ISO8601String;
 }
 
 export type AskAiResult =

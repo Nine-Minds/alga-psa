@@ -1069,10 +1069,10 @@
         "pinLabel": "Fixar na tela de tickets",
         "pinHelp": "Quadros fixados ganham uma aba permanente na tela de tickets. Quadros não fixados continuam acessíveis em \"Todos os tickets\" e no filtro de quadros.",
         "savedView": "Visualização salva",
-        "inheritsTenant": "Herda os padrões do locatário",
+        "inheritsTenant": "Padrão para todos",
         "openBoard": "Abrir este quadro",
-        "resetToTenant": "Redefinir para o padrão do locatário",
-        "arrangeNote": "Organize a visualização deste quadro no próprio quadro e depois salve-a pelo menu \"Exibição\".",
+        "resetToTenant": "Redefinir este quadro para o padrão para todos",
+        "arrangeNote": "Organize a visualização deste quadro no próprio quadro, abra ali o botão da visualização e escolha \"Salvar como padrão deste quadro\".",
         "preview": "Pré-visualização",
         "summary": {
           "openOnly": "Somente abertos",
@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Criar segredo",
+      "createTitle": "Novo segredo",
       "editTitle": "Editar segredo",
       "deleteTitle": "Excluir segredo",
       "fields": {
         "name": {
-          "label": "Nome *",
+          "label": "Nome",
           "placeholder": "MINHA_API_KEY",
           "help": "Use apenas letras maiúsculas, números e sublinhados"
         },
         "value": {
-          "label": "Valor *",
+          "label": "Valor",
           "placeholder": "Insira o valor secreto",
           "editPlaceholder": "Insira o novo valor para atualizar",
-          "editHelp": "Deixe em branco para manter o valor atual"
+          "editHelp": "Deixe em branco para manter o valor atual",
+          "show": "Mostrar valor",
+          "hide": "Ocultar valor"
         },
         "description": {
           "label": "Descrição",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "create": "Criar segredo",
-        "update": "Atualizar segredo",
         "delete": "Excluir segredo",
         "deleting": "Excluindo..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Falha ao carregar segredos",
         "deleteFailed": "Falha ao excluir segredo",
         "saveFailed": "Falha ao salvar segredo",
-        "nameRequired": "O nome secreto é obrigatório",
-        "valueRequired": "O valor secreto é obrigatório",
-        "noChanges": "Nenhuma alteração para salvar",
-        "fixValidation": "Corrija os erros de validação"
+        "nameRequired": "Insira um nome para o segredo.",
+        "valueRequired": "Insira um valor para o segredo.",
+        "noChanges": "Nada mudou. Insira um novo valor ou uma nova descrição, ou cancele."
       },
       "permissionDenied": "Você não tem permissão para visualizar segredos."
     }
@@ -2771,6 +2770,8 @@
       },
       "detail": {
         "title": "Exportação de {{started}}",
+        "about": "Sobre esta exportação",
+        "aboutDescription": "Quem a iniciou, o que ela contém e por quanto tempo os arquivos podem ser baixados.",
         "startedBy": "Iniciada por {{name}}",
         "formats": "Formatos: {{formats}}",
         "withFiles": "com arquivos",
@@ -2778,13 +2779,18 @@
         "expires": "Os downloads expiram em {{expires}}",
         "expired": "Os artefatos desta exportação foram excluídos; o histórico do que foi exportado permanece.",
         "artifacts": "Artefatos",
+        "artifactsDescription": "Os arquivos criados por esta exportação. O valor SHA-256 mostra se um arquivo baixado está completo e inalterado.",
         "counts": "Registros exportados",
+        "countsDescription": "Quantos registros de cada tipo a exportação contém.",
         "exclusions": "Deixado fora desta exportação",
+        "exclusionsDescription": "O que a exportação não contém e por quê.",
         "downloads": "Histórico de downloads",
+        "downloadsDescription": "Quem baixou arquivos desta exportação e quando.",
         "noDownloads": "Ninguém baixou esta exportação ainda."
       },
       "invoicePdfs": {
         "title": "PDFs de faturas e notas de crédito finalizadas",
+        "description": "De onde veio o PDF de cada fatura e nota de crédito finalizada nesta exportação.",
         "stored": "O PDF armazenado com a fatura, sem alterações",
         "rendered": "Criado para esta exportação em {{date}}, porque nenhum PDF armazenado pôde ser confirmado como o emitido. Pode ser diferente do que o cliente recebeu, e o nome do arquivo indica isso.",
         "missing": "Sem PDF: nenhum PDF armazenado pôde ser confirmado como o emitido e não foi possível criar um. Execute a exportação novamente para tentar outra vez.",
@@ -2902,6 +2908,7 @@
         "saved_views": "Relatórios personalizados e visualizações salvas",
         "report_schedules": "Relatórios agendados",
         "report_runs": "Registro de execuções passadas de relatórios",
+        "tax_provider_records": "Registros do serviço externo de cálculo de impostos",
         "email_setup": "Modelos de e-mail e regras de e-mail recebido",
         "email_senders": "Endereços de remetente de e-mail e seu roteamento",
         "notification_settings": "Configurações de notificação",
@@ -2922,7 +2929,8 @@
         "extensions": "Uma extensão é instalada separadamente em cada espaço de trabalho, e seus dados pertencem a essa instalação.",
         "monitoring_alerts": "Os alertas e suas regras pertencem a uma conexão de monitoramento, que é criada novamente em cada espaço de trabalho. As janelas de manutenção apenas silenciam esses alertas.",
         "email_senders": "Um endereço é verificado para um único espaço de trabalho, e o roteamento depende dos endereços verificados.",
-        "report_runs": "Ele registra apenas execuções passadas."
+        "report_runs": "Ele registra apenas execuções passadas.",
+        "tax_provider_records": "Eles descrevem documentos da conta de origem no serviço, e repeti-los em outro lugar poderia confirmar ou anular esses documentos."
       },
       "uncarriedDetails": {
         "notes": "notas",
@@ -2952,6 +2960,7 @@
         "billing_layout": "layout escolhido",
         "contract_template": "modelo de contrato de origem",
         "refund_origin": "vínculo com o reembolso on-line",
+        "tax_provider": "dados do serviço externo de cálculo de impostos",
         "prepaid_origin": "vínculo com a compra de horas pré-pagas",
         "pricing_snapshot": "cálculo de preço salvo",
         "adjustment_source": "vínculo com a cobrança ajustada",
@@ -3014,6 +3023,7 @@
       },
       "restore": {
         "title": "Importar em outro espaço de trabalho",
+        "description": "Se esta exportação pode ser importada novamente e o que não seria recuperado.",
         "noneText": "Esta exportação não tem um pacote AMP, portanto não pode ser importada de volta. Para isso, execute uma exportação com um pacote AMP.",
         "fullText": "Um administrador pode importar o pacote AMP em um novo espaço de trabalho e recuperar tudo, exceto credenciais e conexões.",
         "partialText": "Um administrador pode importar o pacote AMP em um novo espaço de trabalho, mas nem tudo volta como era. Mantenha este espaço de trabalho enquanto precisar dele.",
@@ -3030,7 +3040,6 @@
       "customFields": {
         "required": "obrigatório",
         "title": "Campos de {{name}}",
-        "mapping": "Mapeamento de campos personalizados",
         "description": "Associe as colunas CSV preservadas aos campos deste tipo de ativo.",
         "empty": "Não foram preservadas colunas personalizadas para este tipo de ativo.",
         "samples_one": "{{sample}} · {{count}} registro",
@@ -3525,9 +3534,6 @@
           "description": "Cada nome de prioridade no pacote deve ser mapeado para uma prioridade neste tenant.",
           "empty": "Os tickets do pacote não têm nomes de prioridades."
         },
-        "assets": {
-          "title": "Ativos"
-        },
         "assetTypeMapping": {
           "title": "Mapeamento de tipos de ativo",
           "description": "Cada nome de tipo de ativo no pacote deve ser mapeado para um tipo de ativo neste tenant.",
@@ -3559,7 +3565,6 @@
         },
         "checkouts": {
           "title": "Empréstimos (equipe MSP)",
-          "userMappingTitle": "Mapeamento de usuários MSP",
           "userMappingDescription": "Confirme qual usuário MSP ativo detém cada empréstimo da equipe (associado automaticamente por e-mail quando possível).",
           "userMappingEmpty": "Nenhum membro da equipe MSP nos empréstimos preparados."
         }
@@ -3614,7 +3619,13 @@
         "findings": "O que a validação encontrou",
         "failureDetails": "Detalhes da falha",
         "conversionNotes": "O que a conversão ignorou ou alterou",
-        "conversionNotesMore": "Mais {{notes}} não são exibidos."
+        "conversionNotesMore": "Mais {{notes}} não são exibidos.",
+        "steps": "Etapas da migração",
+        "stepsDescription": "Cada etapa abre quando a anterior está concluída. Selecione uma etapa aberta para ir até ela.",
+        "failed": "Falha na preparação",
+        "failedDescription": "Não foi possível preparar a origem para importação. Nada foi importado.",
+        "rejected": "Pacote rejeitado",
+        "rejectedDescription": "A inspeção encontrou problemas neste pacote."
       },
       "connectWise": {
         "instructions": "Selecione juntos os seis arquivos CSV exportados do ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use os cabeçalhos de coluna documentados. As datas e os números originais dos chamados, as datas dos comentários, as referências a contatos e a visibilidade são preservados. Você também pode incluir products.csv, agreements.csv, time_entries.csv, attachments.csv.",
@@ -4197,7 +4208,8 @@
           "changed": "As contagens acima são da seleção anterior. Atualize-as para ver o que esta traria.",
           "since": "Registros alterados a partir de {{date}}",
           "sinceNone": "Todas as datas",
-          "excluded": "Quadros deixados de fora: {{count}}"
+          "excluded": "Quadros deixados de fora: {{count}}",
+          "title": "O que copiar"
         },
         "limit": {
           "entity": "{{feed}}: {{selected}} registros selecionados, e uma importação consegue converter {{limit}}.",
@@ -4570,7 +4582,9 @@
         "confirm": "Aguardando sua confirmação",
         "partial": "Importado em parte",
         "complete": "Importado"
-      }
+      },
+      "title": "Importação do espaço de trabalho",
+      "description": "Leia o que é transferido e o que fica para trás, inicie a importação e depois confirme o resultado."
     }
   },
   "email": {
@@ -5497,10 +5511,6 @@
       "retry": "Tentar novamente"
     },
     "policyForm": {
-      "actions": {
-        "cancel": "Cancelar",
-        "create": "Criar política"
-      },
       "basics": {
         "assignBoards": "Atribuir a quadros",
         "assignClients": "Atribuir a clientes",
@@ -5515,7 +5525,8 @@
         "searchBoards": "Pesquisar quadros...",
         "searchClients": "Pesquisar clientes...",
         "setAsDefault": "Definir como política padrão",
-        "title": "Informações básicas"
+        "title": "Informações básicas",
+        "groupDescription": "Dê um nome à política, escolha o horário em que o tempo dela é contado e selecione os quadros e clientes que a usam."
       },
       "errors": {
         "loadFailed": "Não foi possível carregar os dados",
@@ -6016,13 +6027,19 @@
       "empty": "Não há clientes conectados.",
       "meta": "{{host}} · conectado em {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Endereço do servidor MCP",
+        "help": "Adicione este endereço no seu aplicativo de IA para conectá-lo.",
+        "copied": "Endereço copiado",
+        "copyFailed": "Não foi possível copiar o endereço."
+      },
       "errors": {
         "load": "Falha ao carregar as conexões.",
         "disconnect": "Falha ao desconectar."
       },
       "dialog": {
         "title": "Desconectar cliente",
-        "message": "Desconectar \"{{name}}\"? O cliente perderá o acesso imediatamente e precisará ser autorizado novamente para se reconectar.",
+        "message": "Desconectar “{{name}}”? O acesso será revogado imediatamente e as assinaturas de eventos do cliente serão excluídas. Você precisará autorizá-lo novamente para reconectar.",
         "confirm": "Desconectar",
         "cancel": "Cancelar"
       }

@@ -262,21 +262,21 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
   };
 
   return (
-    <Card className="mb-4" id="draft-invoice-details-card">
-      <CardHeader className="pb-4">
+    <Card className="mb-block" id="draft-invoice-details-card">
+      <CardHeader>
         <CardTitle>{t('draftInvoiceDetails.title', { defaultValue: 'Invoice details' })}</CardTitle>
         <CardDescription>
           {t('draftInvoiceDetails.description', { defaultValue: 'Edit draft invoice metadata before finalizing.' })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {formError ? (
           <Alert variant="destructive">
             <AlertDescription>{formError}</AlertDescription>
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-block md:grid-cols-2">
           <Input
             id="draft-invoice-number-input"
             label={t('common.labels.invoiceNumber', { defaultValue: 'Invoice number' })}
@@ -289,7 +289,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             disabled={isSaving}
           />
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.status', { defaultValue: 'Status' })}
             </span>
@@ -302,8 +302,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label className="block mb-1" htmlFor="draft-invoice-date-input">
+          <div className="space-y-label">
+            <Label className="block mb-label" htmlFor="draft-invoice-date-input">
               {t('common.labels.invoiceDate', { defaultValue: 'Invoice date' })}
             </Label>
             <DatePicker
@@ -319,8 +319,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             />
           </div>
 
-          <div className="space-y-1">
-            <Label className="block mb-1" htmlFor="draft-due-date-input">
+          <div className="space-y-label">
+            <Label className="block mb-label" htmlFor="draft-due-date-input">
               {t('common.labels.dueDate', { defaultValue: 'Due date' })}
             </Label>
             <DatePicker
@@ -336,8 +336,8 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-block md:grid-cols-2">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.client', { defaultValue: 'Client' })}
             </span>
@@ -346,7 +346,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <span className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
               {t('common.labels.amount', { defaultValue: 'Amount' })}
             </span>
@@ -369,7 +369,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
               draft is the last place a wrong pick can still be corrected: once
               finalized the invoice, its charges and its recipient are settled. */}
           {invoice.client_has_multiple_billing_profiles ? (
-            <div className="space-y-1" id="draft-invoice-billing-profile">
+            <div className="space-y-fact" id="draft-invoice-billing-profile">
               <BillingProfilePicker
                 id="draft-invoice-billing-profile-select"
                 key={`draft-invoice-billing-profile-${profileRetry}`}
@@ -389,10 +389,10 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
                 disabled={isSaving}
               />
               {profileAuthenticationExpired ? (
-                <Alert variant="warning" className="mt-2">
+                <Alert variant="warning" className="mt-head">
                   <AlertDescription>
                     {t('draftInvoiceDetails.sessionExpired', { defaultValue: 'Your session expired while loading invoice details. Sign in again, then retry loading.' })}
-                    <span className="ml-3 inline-flex gap-3">
+                    <span className="ml-toolbar inline-flex gap-toolbar">
                       <a id="draft-invoice-details-sign-in" href="/auth/msp/signin" target="_blank" rel="noreferrer" className="underline">{t('draftInvoiceAdjustments.signIn', { defaultValue: 'Sign in' })}</a>
                       <Button id="draft-invoice-details-retry" type="button" variant="secondary" onClick={() => setProfileRetry((attempt) => attempt + 1)}>{t('draftInvoiceAdjustments.retry', { defaultValue: 'Retry loading' })}</Button>
                     </span>
@@ -403,7 +403,7 @@ const DraftInvoiceDetailsCard: React.FC<DraftInvoiceDetailsCardProps> = ({
           ) : null}
         </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2">
+      <CardFooter className="justify-end gap-toolbar">
         <Button
           id="draft-invoice-details-cancel"
           variant="outline"

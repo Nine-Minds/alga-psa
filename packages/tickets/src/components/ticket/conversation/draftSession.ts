@@ -7,7 +7,8 @@
  * Framework-free: the composer subscribes to it.
  */
 import type { PartialBlock } from '@blocknote/core';
-import type { ConversationDraft, ConversationDraftPayload } from '@alga-psa/conversations';
+import { createTicketRichTextParagraph } from '../../../lib/ticketRichText';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT, type ConversationDraft, type ConversationDraftPayload } from '@alga-psa/conversations';
 import { generateUUID } from '@alga-psa/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { registerLeaveGuard } from '@alga-psa/ui/lib/leaveGuard';
@@ -15,8 +16,6 @@ import type { TicketNamedConversationMethods } from '../../../lib/ticketDataSour
 
 export const DRAFT_SAVE_DELAY_MS = 800;
 export const MAX_DRAFT_FILES = 20;
-/** What a draft with no text (files or a reply target only) stores and posts. */
-const NO_TEXT = JSON.stringify([{ type: 'paragraph', content: [] }]);
 
 export type DraftFile = { fileName: string; size: number } | null;
 
@@ -64,10 +63,13 @@ const isEmpty = (local: Local) => !local.content && !local.parentCommentId && lo
 const serialize = (local: Local) =>
   JSON.stringify([local.content, local.parentCommentId, local.fileIds, local.extensionFields]);
 
-function fromPayload(payload: ConversationDraftPayload | null): Local {
+function fromDraft({ payload, contentFormat }: ConversationDraft): Local {
   if (!payload) return EMPTY;
+  const content = contentFormat === 'plain-text' && payload.content
+    ? JSON.stringify(payload.content.split(/\r?\n/).flatMap(createTicketRichTextParagraph))
+    : payload.content;
   return {
-    content: payload.content === NO_TEXT ? '' : payload.content, parentCommentId: payload.parentCommentId,
+    content: content === EMPTY_CONVERSATION_EDITOR_CONTENT ? '' : content, parentCommentId: payload.parentCommentId,
     fileIds: payload.selectedFileIds, extensionFields: payload.extensionFields,
   };
 }
@@ -147,12 +149,28 @@ export class DraftSession {
       (this.state.uploading > 0 || serialize(this.local()) !== this.saved);
   }
 
+  /** A persisted draft can be refreshed only while this exact local editor state is still idle. */
+  canRefresh(state: DraftState, expectedRevision = this.revision): boolean {
+    return this.state === state && state.phase === 'ready' && this.busy === 0 && this.timer === null &&
+      this.revision === expectedRevision && !this.operation && !state.conflict && !state.saveFailed && !this.isUnsaved();
+  }
+
+  waitForLoad(): Promise<void> | undefined {
+    if (this.state.phase === 'loading') return this.queue;
+  }
+
+  adoptPreparedText(draft: ConversationDraft): void {
+    // Prepared text with no files is adopted synchronously. There is no metadata read during which
+    // the editor could change.
+    void this.adopt(draft, 'ready');
+  }
+
   load(): Promise<void> {
     this.update({ phase: 'loading', error: null });
     return this.enqueue(async () => {
       try {
         const response = await this.api.getTicketConversationDraft(this.ticketId, this.conversationId);
-        if (!response.ok) return this.update({ phase: 'loadFailed', error: response.code });
+        if (response.ok === false) return this.update({ phase: 'loadFailed', error: response.code });
         await this.adopt(response.result, 'ready');
       } catch {
         this.update({ phase: 'loadFailed', error: 'unknown' });
@@ -199,7 +217,7 @@ export class DraftSession {
         form.set('fileId', fileId);
         form.set('file', file);
         const response = await this.api.uploadTicketConversationFile(this.ticketId, this.conversationId, form);
-        if (response.ok) {
+        if (response.ok === true) {
           const { fileName, size } = response.file;
           this.update({ files: new Map(this.state.files).set(response.file.fileId, { fileName, size }) });
           this.edit({ fileIds: [...this.state.fileIds, response.file.fileId] });
@@ -247,7 +265,7 @@ export class DraftSession {
         // An unconfirmed save may have created the row, so only a clean, unstored draft skips the server.
         if (this.stored || this.state.saveFailed) {
           const response = await this.api.discardTicketConversationDraft(this.ticketId, this.conversationId, this.revision);
-          if (!response.ok) {
+          if (response.ok === false) {
             if (response.code === 'CONVERSATION_DRAFT_CONFLICT') await this.reconcile(EMPTY);
             else this.update({ error: response.code });
             return;
@@ -271,7 +289,7 @@ export class DraftSession {
     const remote = this.state.conflict;
     if (!remote) return Promise.resolve();
     this.revision = remote.revision;
-    this.saved = serialize(fromPayload(remote.payload));
+    this.saved = serialize(fromDraft(remote));
     this.operation = null;
     this.setStored(remote.payload !== null);
     this.update({ conflict: null, error: null });
@@ -304,7 +322,7 @@ export class DraftSession {
   }
 
   private async adopt(draft: ConversationDraft, phase: DraftState['phase']) {
-    const local = fromPayload(draft.payload);
+    const local = fromDraft(draft);
     let files = new Map(this.state.files);
     if (local.fileIds.length > 0) {
       try {
@@ -390,13 +408,13 @@ export class DraftSession {
         : await this.api.saveTicketConversationDraft(this.ticketId, this.conversationId, {
           expectedRevision: this.revision,
           payload: {
-            content: local.content || NO_TEXT, parentCommentId: local.parentCommentId,
+            content: local.content || EMPTY_CONVERSATION_EDITOR_CONTENT, parentCommentId: local.parentCommentId,
             selectedFileIds: local.fileIds, extensionFields: local.extensionFields,
           },
         });
-      if (response.ok) {
+      if (response.ok === true) {
         this.revision = response.result;
-        // `NO_TEXT` is stored for an empty editor; the editor still counts as empty.
+        // An empty editor counts as empty even when its stored representation has a paragraph.
         this.saved = snapshot;
         this.setStored(!empty);
         this.saveSucceeded();
@@ -416,14 +434,14 @@ export class DraftSession {
    */
   private async reconcile(attempted: Local, clearing = false) {
     const response = await this.api.getTicketConversationDraft(this.ticketId, this.conversationId);
-    if (!response.ok) {
+    if (response.ok === false) {
       this.update({ saveFailed: true, error: response.code });
       return;
     }
     const remote = response.result;
     const matches = remote.payload === null
       ? clearing
-      : !isEmpty(attempted) && serialize(fromPayload(remote.payload)) === serialize(attempted);
+      : !isEmpty(attempted) && serialize(fromDraft(remote)) === serialize(attempted);
     if (matches) {
       this.revision = remote.revision;
       this.saved = serialize(attempted);
@@ -454,7 +472,7 @@ export class DraftSession {
       this.update({ error: 'unknown' });
       return;
     }
-    if (!response.ok) {
+    if (response.ok === false) {
       if (response.code === 'CONVERSATION_DRAFT_CONFLICT') {
         await this.reconcile(EMPTY).catch(() => this.update({ error: 'unknown' }));
         return;
@@ -519,6 +537,35 @@ export class DraftSession {
 }
 
 const sessions = new Map<string, DraftSession>();
+
+/** Observe a mounted editor or a session retained by an in-flight save, without creating one. */
+export function observeDraftSession(ticketId: string, conversationId: string, expectedRevision?: number) {
+  const key = `${ticketId}:${conversationId}`;
+  const session = sessions.get(key);
+  const state = session?.getState();
+  const isCurrent = () => sessions.get(key) === session &&
+    (!session || Boolean(state && session.canRefresh(state, expectedRevision)));
+  if (!isCurrent()) return null;
+  return {
+    isCurrent,
+    adoptPreparedText(draft: ConversationDraft) {
+      if (!isCurrent() || draft.contentFormat !== 'plain-text' || !draft.payload ||
+          draft.payload.selectedFileIds.length > 0) return false;
+      session?.adoptPreparedText(draft);
+      return true;
+    },
+  };
+}
+
+/** Observe an existing destination after its initial load, while it still holds the reviewed revision. */
+export async function observeOpenDraftSession(ticketId: string, conversationId: string, expectedRevision: number) {
+  const key = `${ticketId}:${conversationId}`;
+  const session = sessions.get(key);
+  if (!session) return null;
+  await session.waitForLoad();
+  if (sessions.get(key) !== session) return null;
+  return observeDraftSession(ticketId, conversationId, expectedRevision);
+}
 
 /** The live session for this conversation, or a new one that loads the stored draft. */
 export function draftSession(api: DraftApi, ticketId: string, conversationId: string): DraftSession {

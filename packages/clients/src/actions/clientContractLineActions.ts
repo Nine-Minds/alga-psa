@@ -31,6 +31,10 @@ import {
   legacyCloneAmountReader,
   resolveTemplateAmountsForContract,
 } from '@alga-psa/shared/billingClients/templateAmounts';
+import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
 import { isContractLineTimingNotAllowedError } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { cloneTemplateContractLineAsync } from '../lib/billingHelpers';
 import { withAuth } from '@alga-psa/auth';
@@ -46,6 +50,10 @@ import {
 export type ClientContractLineMutationResult = void | ActionMessageError | ActionPermissionError;
 
 function clientContractLineActionErrorFrom(error: unknown): ActionMessageError | ActionPermissionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (isContractLineTimingNotAllowedError(error)) {
     return actionError(error.message, 'msp/contract-lines:errors.line.advanceTimingNotAllowed');
   }

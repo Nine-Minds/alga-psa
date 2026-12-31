@@ -41,6 +41,7 @@ import {
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 // Type for the data returned by getServiceTypesForSelection
 type ServiceTypeSelectionItem = {
@@ -334,26 +335,26 @@ const ServiceTypeSettings: React.FC = () => {
     { 
       title: t('common.columns.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      width: '35%'
+      kind: 'name',
     },
     {
       title: t('common.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 1,
-      width: '20%',
       render: (value) => value || t('common.emptyValue', { defaultValue: '-' }) 
     },
     { 
       title: t('common.columns.order', { defaultValue: 'Order' }),
       dataIndex: 'order_number',
+      kind: 'number',
       keep: 2,
-      width: '10%' 
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (id, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -451,14 +452,14 @@ const ServiceTypeSettings: React.FC = () => {
       >
         <DialogContent>
           <form id="service-type-edit-form" onSubmit={(e) => { e.preventDefault(); handleSaveType(); }} noValidate>
-          <div className="space-y-4 py-4">
+          <div className="space-y-field">
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  <p className="font-medium mb-2">
+                  <p className="font-medium mb-head">
                     {t('serviceTypes.validation.summary', { defaultValue: 'Please fill in the required fields:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, index) => (
                       <li key={index}>{err}</li>
                     ))}
@@ -512,7 +513,7 @@ const ServiceTypeSettings: React.FC = () => {
                   clearErrorIfSubmitted();
                 }}
               />
-              <p className="text-sm text-muted-foreground mt-1">
+              <p className="text-sm text-muted-foreground mt-help">
                 {t('serviceTypes.fields.displayOrder.help', {
                   defaultValue: 'Controls the order in which service types appear in dropdown menus throughout the platform. Lower numbers appear first.'
                 })}
@@ -567,7 +568,7 @@ const ServiceTypeSettings: React.FC = () => {
         }}
         title={t('serviceTypes.import.title', { defaultValue: 'Import standard service types' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-import-service-types"
               variant="outline"
@@ -589,7 +590,7 @@ const ServiceTypeSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             {availableReferenceTypes.length === 0 ? (
               <p className="text-muted-foreground">
                 {t('serviceTypes.import.empty', {
@@ -605,7 +606,7 @@ const ServiceTypeSettings: React.FC = () => {
                 </p>
                 <div className="border rounded-md">
                   {/* Table Header */}
-                  <div className="flex items-center space-x-2 p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                     <div className="w-8"></div> {/* Checkbox column */}
                     <div className="flex-1">{t('common.columns.name', { defaultValue: 'Name' })}</div>
                     <div className="w-16 text-center">{t('common.columns.order', { defaultValue: 'Order' })}</div>
@@ -615,7 +616,7 @@ const ServiceTypeSettings: React.FC = () => {
                     {availableReferenceTypes.map((type) => (
                       <label 
                         key={type.id} 
-                        className="flex items-center space-x-2 p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
                       >
                         <div className="w-8">
                           <Checkbox
@@ -654,7 +655,7 @@ const ServiceTypeSettings: React.FC = () => {
         }}
         title={t('import.title', { defaultValue: 'Resolve import conflicts' })}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-resolve-conflicts"
               variant="outline"
@@ -675,19 +676,19 @@ const ServiceTypeSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-muted-foreground">
               {t('serviceTypes.conflicts.description', {
                 defaultValue: 'The following items have conflicts that need to be resolved:'
               })}
             </p>
-            <div className="space-y-4 max-h-[400px] overflow-y-auto">
+            <div className="space-y-block max-h-[400px] overflow-y-auto">
               {importConflicts.map((conflict) => {
                 const itemId = conflict.referenceItem.id;
                 const resolution = conflictResolutions[itemId] || { action: 'skip' };
                 
                 return (
-                  <div key={itemId} className="border rounded-lg p-4 space-y-3">
+                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
                     <div>
                       <h4 className="font-medium">{conflict.referenceItem.name}</h4>
                       <p className="text-sm text-muted-foreground">
@@ -702,10 +703,10 @@ const ServiceTypeSettings: React.FC = () => {
                       </p>
                     </div>
                     
-                    <div className="space-y-2">
-                      <label className="flex items-center space-x-2">
-                        <input
-                          type="radio"
+                    <div className="space-y-field">
+                      <label className="flex items-center space-x-toolbar">
+                        <Radio
+                          id={`conflict-${itemId}-skip`}
                           name={`conflict-${itemId}`}
                           checked={resolution.action === 'skip'}
                           onChange={() => setConflictResolutions({
@@ -717,9 +718,9 @@ const ServiceTypeSettings: React.FC = () => {
                       </label>
                       
                       {conflict.conflictType === 'name' && (
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-rename`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'rename'}
                             onChange={() => setConflictResolutions({
@@ -743,9 +744,9 @@ const ServiceTypeSettings: React.FC = () => {
                       )}
                       
                       {conflict.conflictType === 'order' && (
-                        <label className="flex items-center space-x-2">
-                          <input
-                            type="radio"
+                        <label className="flex items-center space-x-toolbar">
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution.action === 'reorder'}
                             onChange={() => setConflictResolutions({

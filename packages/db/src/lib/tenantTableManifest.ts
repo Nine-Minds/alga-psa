@@ -476,6 +476,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'algapay_connections', deletion: 'ordered' },
   { table: 'email_sender_routes', deletion: 'ordered' },
   { table: 'email_conversation_correspondents', deletion: 'ordered', export: { rank: 4.7 }, citus: 'distributed' },
+  { table: 'email_conversation_inbound_receipts', deletion: 'ordered', export: { rank: 8.1 }, citus: 'distributed' },
   { table: 'email_conversation_outbound_routes', deletion: 'ordered', export: { rank: 4.9 }, citus: 'distributed' },
   { table: 'email_conversation_send_operations', deletion: 'ordered', export: { rank: 4.8 }, citus: 'distributed' },
   { table: 'email_conversation_channels', deletion: 'ordered', export: { rank: 4.6 }, citus: 'distributed' },
@@ -583,6 +584,10 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'opportunity_settings', deletion: 'ordered' },
   { table: 'opportunities', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' }, references: [{ table: 'opportunity_suggestions', column: 'suggestion_id', onDelete: 'NO ACTION', resolution: 'null-before-delete' }] },
   { table: 'invoice_adjustment_operations', deletion: 'ordered' },
+  { table: 'tax_provider_line_results', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
+  { table: 'tax_provider_documents', deletion: 'ordered', citus: 'distributed', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
+  // The outbound queue has no foreign keys: a queued void outlives its invoice.
+  { table: 'tax_provider_operations', deletion: 'ordered', citus: 'distributed' },
   { table: 'invoice_charges', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'invoice_id', table: 'invoices' }] } },
   { table: 'invoice_annotations', deletion: 'ordered', export: { rank: 18 } },
   { table: 'invoice_time_entries', deletion: 'ordered', export: { rank: 19 } },

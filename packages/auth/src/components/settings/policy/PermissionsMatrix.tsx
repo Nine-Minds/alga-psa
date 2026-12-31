@@ -594,8 +594,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.resource', { defaultValue: 'Resource' }),
       dataIndex: 'resource',
-      width: '30%',
-      minWidth: '150px',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium capitalize">
           {resourceLabel(value)}
@@ -605,9 +604,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      kind: 'selection',
       keep: 2,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -617,9 +615,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      kind: 'selection',
       keep: 1,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -629,9 +626,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      kind: 'selection',
       keep: 3,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -641,9 +637,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      kind: 'selection',
       keep: 4,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined) => (
         <div>
           {renderPermissionCheckbox(value)}
@@ -653,9 +648,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      kind: 'longText',
       keep: 5,
-      width: '30%',
-      minWidth: '160px',
       render: (value: IPermission[], record: PermissionRow) => {
         if (value.length === 0) {
           return <span className="text-sm text-gray-400">{t('permissions.none', { defaultValue: 'None' })}</span>;
@@ -698,8 +692,7 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.role', { defaultValue: 'Role' }),
       dataIndex: 'role_name',
-      width: '30%',
-      minWidth: '150px',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium">
           {value}
@@ -709,9 +702,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.create', { defaultValue: 'Create' }),
       dataIndex: 'create',
+      kind: 'selection',
       keep: 2,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -721,9 +713,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.read', { defaultValue: 'Read' }),
       dataIndex: 'read',
+      kind: 'selection',
       keep: 1,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -733,9 +724,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.update', { defaultValue: 'Update' }),
       dataIndex: 'update',
+      kind: 'selection',
       keep: 3,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -745,9 +735,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.delete', { defaultValue: 'Delete' }),
       dataIndex: 'delete',
+      kind: 'selection',
       keep: 4,
-      width: '10%',
-      minWidth: '84px',
       render: (value: IPermission | undefined, record: RolePermissionRow) => (
         <div>
           {renderPermissionCheckboxForRole(value, record.role_id, record.rolePermissions)}
@@ -757,9 +746,8 @@ export default function PermissionsMatrix() {
     {
       title: t('permissions.columns.specialActions', { defaultValue: 'Special actions' }),
       dataIndex: 'specialActions',
+      kind: 'longText',
       keep: 5,
-      width: '30%',
-      minWidth: '160px',
       render: (value: IPermission[], record: RolePermissionRow) => {
         if (value.length === 0) {
           return <span className="text-sm text-gray-400">{t('permissions.none', { defaultValue: 'None' })}</span>;

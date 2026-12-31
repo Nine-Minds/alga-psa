@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Synthesize",
+    "description": "Choose where to review and edit a private draft based on the whole {{source}} conversation.",
+    "ticketDestination": "{{ticket}} · Customer-visible when sent",
+    "generate": "Generate draft",
+    "replaceAndGenerate": "Replace draft and generate",
+    "reading": "Checking the destination draft…",
+    "generating": "Synthesizing the whole conversation…",
+    "savedDraft": "Current saved draft",
+    "replaceMessage": "Generating will replace this saved draft.",
+    "replaceFiles": "Replacing this draft clears its selected files.",
+    "replaceReply": "Replacing this draft clears its reply target.",
+    "refused": "The whole conversation could not be used for this destination. Check the destination audience or review the source.",
+    "unavailable": "Synthesis is unavailable now. Check your access and the workspace AI settings.",
+    "failed": "The draft could not be generated or opened. Check the destination draft before trying again.",
+    "discarded": "The conversation or its access changed during generation. Review it and try again.",
+    "conflict": "The destination draft changed. Review its current state before generating again.",
+    "editorBusy": "The destination editor has pending changes. Close this dialog, save or resolve those changes, then try again.",
+    "draftSaved": "The result was saved, but the destination draft or editor changed. Close this dialog to keep working in the editor."
+  },
+  "sharing": {
+    "action": "Share",
+    "title": "Share message",
+    "destination": "Destination",
+    "chooseDestination": "Choose a destination",
+    "loadingFiles": "Checking available files…",
+    "files": "Files to include",
+    "filesFailed": "Could not check the files for this message. Close the dialog and try again.",
+    "prepare": "Prepare draft",
+    "prepareFailed": "Could not prepare the draft. Check the destination and try again.",
+    "draftChanged": "The message or draft changed. Review this choice again before continuing.",
+    "replaceSaved": "Replace saved draft",
+    "replaceSavedMessage": "You already have a saved draft at this destination. Replace it with this share?",
+    "insert": "Insert prepared draft",
+    "replaceEditorTitle": "Replace unsent editor text?",
+    "replaceEditorMessage": "Inserting the prepared draft will replace the text in this editor.",
+    "replaceEditor": "Replace editor text",
+    "insertedFiles_one": "{{count}} selected file will be available in the ticket stream after publication.",
+    "insertedFiles_other": "{{count}} selected files will be available in the ticket stream after publication.",
+    "scheduledFiles": "Only the text will be scheduled. The prepared draft and its selected files will stay private.",
+    "originTicket": "Shared from the ticket stream",
+    "originNamed": "Shared from a conversation",
+    "consumeFailed": "The text was posted. Clearing the prepared draft could not be confirmed.",
+    "consumeFailedFiles": "The text was posted. Publication of the selected files could not be confirmed.",
+    "consumeConflict": "The text was posted. The saved draft changed and was kept.",
+    "consumeConflictFiles": "The text was posted. The selected files were not published, and the changed draft was kept.",
+    "retryConsumption": "Retry clearing draft",
+    "retryFilePublication": "Retry publishing files"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} priority",
     "unmatchedPriorities_other": "{{count}} priorities",
@@ -743,13 +792,6 @@
       "selectAllMatching_few": "Select all {{count}} tickets matching your filters",
       "selectAllMatching_many": "Select all {{count}} tickets matching your filters"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Spacious",
-      "decrease": "Decrease ticket list spacing",
-      "increase": "Increase ticket list spacing",
-      "reset": "Reset ticket list spacing"
-    },
     "print": {
       "action": "Print",
       "selectedAction_one": "Print selected ({{count}})",
@@ -811,16 +853,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "View",
-      "columns": "Columns",
-      "density": "Density",
-      "saveBoardDefault": "Save as this board's default view",
-      "saveTenantDefault": "Save as the default view for everyone",
-      "resetToTenant": "Reset to tenant default",
-      "unsavedChanges": "This view differs from the saved default",
       "saved": "Default view saved",
       "saveFailed": "Failed to save the default view",
-      "reset": "Reset to tenant default",
+      "reset": "This board now uses the default for everyone",
       "resetFailed": "Failed to reset the view"
     },
     "allMatchingSelected_few": "All {{count}} tickets matching your filters are selected.",
@@ -1120,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Quick add ticket",
+    "dialogTitle": "New ticket",
     "dialogLabel": "Quick add ticket dialog",
     "formLabel": "Quick add ticket form",
-    "requiredFieldsTitle": "Please fill in the required fields:",
     "descriptionLabel": "Description",
-    "clientPlaceholder": "Select client *",
+    "clientPlaceholder": "Select client",
     "noContactsForSelectedClient": "No contacts for selected client",
     "noLocationsForSelectedClient": "No locations for selected client",
     "locationNone": "None",
     "selectLocation": "Select location",
-    "selectBoard": "Select board *",
     "assignedTo": "Assigned to",
     "assignToPlaceholder": "Assign to",
     "additionalAgents": "Additional agents",
     "additionalAgentsPlaceholder": "Additional agents...",
     "selectCategory": "Select category",
     "selectItilCategory": "Select ITIL category",
-    "selectStatus": "Select status *",
-    "selectPriority": "Select priority *",
+    "selectPriority": "Select priority",
     "dueDate": "Due date",
     "selectDate": "Select date",
     "timePlaceholder": "Time",
@@ -1147,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket created but team assignment failed",
     "tagCreationFailed_one": "{{count}} tag could not be created",
     "tagCreationFailed_other": "{{count}} tags could not be created",
-    "requiredFieldsHeading": "Please fill in the required fields:",
-    "titlePlaceholder": "Ticket title *",
+    "titlePlaceholder": "Ticket title",
     "descriptionPlaceholder": "Description",
     "noContactsForClient": "No contacts for selected client",
     "selectContact": "Select contact",
@@ -1156,15 +1187,13 @@
     "defaultSuffix": "(Default)",
     "noLocationsForClient": "No locations for selected client",
     "unnamedLocation": "Unnamed location",
-    "boardPlaceholder": "Select board *",
+    "boardPlaceholder": "Select board",
     "assignTo": "Assign to",
     "addTeamMembers": "Add team members",
-    "statusPlaceholder": "Select status *",
+    "statusPlaceholder": "Select status",
     "priorityCalculated": "Priority (calculated)",
     "showPriorityMatrix": "Show ITIL priority matrix",
-    "submit": "Add ticket",
-    "submitting": "Adding...",
-    "createAndView": "Create + View ticket",
+    "saveAndOpen": "Save and open",
     "openingTicket": "Opening ticket…",
     "continueEditing": "Continue editing",
     "clipboardDraftMessage": "This quick-add description includes pasted images that have not been attached to a saved ticket yet. Continue editing, or delete the staged images and close?",
@@ -1440,7 +1469,7 @@
       "copySuccess": "Copied {{created}} categories; skipped {{skipped}} already present.",
       "copyFailed": "Failed to copy categories",
       "editCategory": "Edit category",
-      "categoryName": "Category name *",
+      "categoryName": "Category name",
       "enterCategoryName": "Enter category name",
       "selectBoard": "Select a board",
       "displayOrder": "Display order",
@@ -1493,11 +1522,10 @@
       "noBoard": "No board",
       "loadingBoards": "Loading boards…",
       "boardRequiredHelp": "Required for top-level categories",
-      "parentCategoryOptional": "Parent category (optional)",
+      "parentCategory": "Parent category",
       "selectParentCategory": "Select parent category",
       "parentHelpWithBoard": "Select a parent to create a subcategory, or leave empty for top-level",
       "parentHelpWithoutBoard": "Select a board first, or pick a parent category to inherit its board",
-      "creating": "Creating...",
       "copySourceLabel": "Source board",
       "copyTargetLabel": "Target board",
       "copyEmpty": "No categories on this board.",
@@ -1767,16 +1795,17 @@
     "selectBoardForImport": "Please select a board for the imported categories",
     "importParentCategoriesRequired": "Cannot import subcategories without their parent categories. Please also select: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Please select a client",
-      "boardRequired": "Please select a board",
-      "statusRequired": "Please select a status",
-      "priorityRequired": "Please select a priority",
-      "impactRequired": "Please select an impact",
-      "urgencyRequired": "Please select an urgency"
+      "clientRequired": "Select a client.",
+      "boardRequired": "Select a board.",
+      "statusRequired": "Select a status.",
+      "priorityRequired": "Select a priority.",
+      "impactRequired": "Select an impact.",
+      "urgencyRequired": "Select an urgency.",
+      "titleRequired": "Enter a title."
     },
     "category": {
-      "nameRequired": "Category name is required",
-      "boardRequiredForTopLevel": "Board is required for top-level categories"
+      "nameRequired": "Enter a category name.",
+      "boardRequiredForTopLevel": "Select a board, or a parent category."
     },
     "materials": {
       "productRequired": "Please select a product",
@@ -2626,6 +2655,7 @@
       "invalidEntityType": "Invalid entity type",
       "originExists": "This entity already has an origin link",
       "duplicateExternalLink": "That external record is already linked",
+      "ambiguousExternalLink": "That external record exists on more than one site; specify the realm",
       "systemInUse": "This external system is used by existing links",
       "systemInUseCount": "This external system is used by {{count}} link(s)",
       "invalidSystemKey": "Custom system keys must match custom:<slug> with lowercase letters, digits, or underscores",
@@ -3310,20 +3340,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket updated",
-    "updatedMany": "{{count}} tickets updated",
-    "newOne": "1 new ticket",
-    "newMany": "{{count}} new tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 new ticket and 1 updated ticket",
-        "manyUpdated": "1 new ticket and {{updatedCount}} updated tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} new tickets and 1 updated ticket",
-        "manyUpdated": "{{newCount}} new tickets and {{updatedCount}} updated tickets"
-      }
-    },
+    "newCount_one": "{{count}} new ticket",
+    "newCount_few": "{{count}} new tickets",
+    "newCount_many": "{{count}} new tickets",
+    "newCount_other": "{{count}} new tickets",
+    "updatedCount_one": "{{count}} ticket updated",
+    "updatedCount_few": "{{count}} tickets updated",
+    "updatedCount_many": "{{count}} tickets updated",
+    "updatedCount_other": "{{count}} tickets updated",
+    "refresh": "Refresh list",
+    "focusNew_one": "Showing {{count}} new ticket",
+    "focusNew_few": "Showing {{count}} new tickets",
+    "focusNew_many": "Showing {{count}} new tickets",
+    "focusNew_other": "Showing {{count}} new tickets",
+    "focusUpdated_one": "Showing {{count}} updated ticket",
+    "focusUpdated_few": "Showing {{count}} updated tickets",
+    "focusUpdated_many": "Showing {{count}} updated tickets",
+    "focusUpdated_other": "Showing {{count}} updated tickets",
+    "focusNewCapped_one": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_few": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_many": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_other": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusUpdatedCapped_one": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_few": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_many": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_other": "Showing the first {{count}} updated tickets (more are not shown)",
+    "showAll": "Show all tickets",
     "updatedBadge": "Updated",
     "boardActivity": "New activity on this board"
   },
@@ -3565,7 +3607,8 @@
       "entries": {
         "all": "All entries",
         "activity": "Activity only",
-        "comments": "Comments only"
+        "comments": "Comments only",
+        "sla": "SLA only"
       },
       "entryType": "Type",
       "eventType": "Event",
@@ -3751,6 +3794,25 @@
     "readFailed": "This conversation is unavailable.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
     "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Ask AI",
+      "audience": "The question and answer will be visible to {{audience}}.",
+      "sources": "Source conversations",
+      "sourceCreated": "Created {{date}}",
+      "sourceOccurrence": "Source {{number}}",
+      "noSources": "No conversations are available as sources.",
+      "question": "Question",
+      "tooLong": "Shorten your question.",
+      "pending": "Generating an answer…",
+      "running": "The answer is still being generated.",
+      "unconfirmed": "The request could not be confirmed. Check the answer status.",
+      "refused": "This question could not be answered with the selected conversations.",
+      "conflict": "This request conflicts with an earlier request. Try again.",
+      "failed": "AI could not generate an answer. Try again.",
+      "discarded": "The answer could not be published. Try again with the current conversations.",
+      "succeeded": "The question and answer were posted.",
+      "check": "Check answer status"
+    },
     "composer": {
       "loading": "Loading your draft…",
       "loadFailed": "Could not load your draft. Your saved text is unchanged.",
@@ -3794,8 +3856,12 @@
       "general": "That did not work. Your text has been kept; try again."
     },
     "messages": {
+      "aiAuthor": "AI",
       "unknownAuthor": "Unknown user",
       "reply": "Reply",
+      "replyingTo": "Replying to {{name}}",
+      "replyParentUnavailable": "Replying to a message that is no longer available.",
+      "replyAttachmentOnly": "Attachment",
       "edit": "Edit",
       "delete": "Delete",
       "editFailed": "Could not save the change. If you mentioned someone, check that they can read this conversation.",
@@ -3803,6 +3869,42 @@
       "reactFailed": "Could not update the reaction.",
       "deleteTitle": "Delete this message?",
       "deleteMessage": "The message and its files will be removed."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Response SLA",
+      "resolution": "Resolution SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Outcome",
+      "at": "Completed",
+      "dueAt": "Due"
+    },
+    "value": {
+      "none": "Not set",
+      "met": "Met",
+      "breached": "Breached"
+    },
+    "actor": {
+      "engine": "SLA monitoring",
+      "unknownUser": "A user"
+    },
+    "correction": {
+      "title": "{{actor}} corrected the {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reason: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}} breach alert sent",
+      "warning": "{{phase}} warning sent at {{percent}}%",
+      "generic": "{{phase}} alert sent"
+    },
+    "outcome": {
+      "met": "{{phase}} recorded as met",
+      "breached": "{{phase}} recorded as breached",
+      "recorded": "{{phase}} outcome recorded"
     }
   }
 }

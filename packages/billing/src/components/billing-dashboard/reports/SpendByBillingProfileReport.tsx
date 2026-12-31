@@ -211,6 +211,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.profile', { defaultValue: 'Billing profile' }),
       dataIndex: 'profileName',
+      kind: 'name',
       render: (_value, row) => (
         <button
           type="button"
@@ -234,24 +235,28 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
     {
       title: t('spendByProfile.columns.charges', { defaultValue: 'Charges' }),
       dataIndex: 'chargeCount',
+      kind: 'number',
       keep: 6,
       render: (value) => String(value),
     },
     {
       title: t('spendByProfile.columns.net', { defaultValue: 'Net' }),
       dataIndex: 'netAmount',
+      kind: 'number',
       keep: 4,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.tax', { defaultValue: 'Tax' }),
       dataIndex: 'taxAmount',
+      kind: 'number',
       keep: 5,
       render: (value) => money(Number(value)),
     },
     {
       title: t('spendByProfile.columns.total', { defaultValue: 'Total' }),
       dataIndex: 'total',
+      kind: 'number',
       keep: 1,
       render: (value, row) => (
         <div>
@@ -271,6 +276,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
         defaultValue: 'Fell back to default',
       }),
       dataIndex: 'clientDefaultFallbackAmount',
+      kind: 'number',
       keep: 3,
       render: (value) =>
         Number(value) === 0 ? (
@@ -289,6 +295,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           {
             title: t('spendByProfile.columns.change', { defaultValue: 'Change' }),
             dataIndex: 'billingProfileId',
+            kind: 'number',
             keep: 2,
             render: (_value: unknown, row: SpendByProfileRow) => {
               const prior = comparisonByProfileId.get(row.billingProfileId)?.total ?? 0;
@@ -329,7 +336,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           // A read that failed is not a client with one profile, and must not be reported as one.
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertDescription className="flex flex-wrap items-center gap-3">
+            <AlertDescription className="flex flex-wrap items-center gap-toolbar">
               {t('spendByProfile.profilesFailed', {
                 defaultValue: "This client's billing profiles could not be loaded, so there is nothing to compare yet.",
               })}
@@ -366,9 +373,9 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
   // changes the answer — and the red alert is kept for failures a reader can actually act on.
   if (noAccess) {
     return (
-      <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
+      <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-card'}>
         {hosted ? null : (
-          <h3 className="mb-2 text-lg font-semibold">
+          <h3 className="mb-title text-lg font-semibold">
             {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
           </h3>
         )}
@@ -380,8 +387,8 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
   }
 
   return (
-    <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-6'}>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-card'}>
+      <div className="mb-head flex flex-wrap items-end justify-between gap-field">
         {hosted ? null : (
         <div>
           <h3 className="text-lg font-semibold">
@@ -395,7 +402,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           </p>
         </div>
         )}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-field" data-action-row>
           {hosted ? null : (
           <>
           <div>
@@ -449,7 +456,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-block">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
@@ -458,7 +465,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : result && result.rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-gray-500">
+        <p className="py-empty text-center text-sm text-gray-500">
           {t('spendByProfile.empty', {
             defaultValue: 'No finalized charges for this client in the selected period.',
           })}
@@ -473,8 +480,8 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
       )}
 
       {expandedProfileId && (
-        <div className="mt-4 rounded-md border border-gray-200 p-4">
-          <h4 className="mb-2 text-sm font-medium">
+        <div className="mt-block rounded-md border border-gray-200 p-tile">
+          <h4 className="mb-head text-sm font-medium">
             {t('spendByProfile.drillDownTitle', { defaultValue: 'Charges behind this number' })}
           </h4>
           {chargesLoading ? (
@@ -486,7 +493,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
           ) : (
             <ul className="divide-y divide-gray-100 text-sm">
               {charges.map((charge) => (
-                <li key={charge.itemId} className="flex items-baseline justify-between gap-4 py-2">
+                <li key={charge.itemId} className="flex items-baseline justify-between gap-block py-2">
                   <div className="min-w-0">
                     <div className="truncate">{charge.description ?? charge.serviceName}</div>
                     <div className="text-xs text-gray-500">

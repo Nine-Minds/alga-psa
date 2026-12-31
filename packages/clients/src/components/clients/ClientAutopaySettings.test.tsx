@@ -189,3 +189,72 @@ describe('ClientAutopaySettings auto-pay card selection', () => {
   });
 
 });
+
+describe('ClientAutopaySettings with an enrolled method that needs new authorization', () => {
+  const props = { clientId: 'client-1', billingProfileId: 'profile-1', profileName: 'Main' };
+  const parked = { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321', status: 'requires_update' };
+  const renewed = { payment_method_id: 'bank-b', type: 'bank_account', bank_name: 'Test Bank', last4: '9876', status: 'active' };
+  const notCollecting = 'Auto-pay is not collecting: Test Bank •••• 4321 needs new authorization. The client must add it again in the client portal and choose it for auto-pay.';
+  const overview = (enrolledId: string, methods: Array<typeof parked>) => ({
+    enabled: true, consentText: '', consentTextVersion: 'v1',
+    enrollment: { is_enabled: true, payment_method_id: enrolledId, authorized_at: '2026-09-01T00:00:00Z', authorization_source: 'msp', authorized_by_user_id: null },
+    methods, chargeableMethods: methods.filter((method) => method.status === 'active'), attempts: [],
+  });
+
+  it('says auto-pay is not collecting instead of enabled', async () => {
+    mocks.getClientAutopaySettings.mockResolvedValue(overview('bank-a', [parked]));
+    render(<ClientAutopaySettings {...props} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(notCollecting);
+    expect(screen.queryByText(/^Enabled/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/can't be charged/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Disable auto-pay' })).toBeInTheDocument();
+  });
+
+  it('asks the client to add a parked card again or use another, and says enabled once the enrolled card is active', async () => {
+    const parkedCard = { payment_method_id: 'card-a', type: 'credit_card', brand: 'Visa', last4: '0341', status: 'requires_update' };
+    const activeCard = { payment_method_id: 'card-b', type: 'credit_card', brand: 'Visa', last4: '4242', status: 'active' };
+    const cards = (enrolledId: string) => ({ ...overview(enrolledId, []), methods: [parkedCard, activeCard], chargeableMethods: [activeCard] });
+    mocks.getClientAutopaySettings
+      .mockResolvedValueOnce(cards('card-a'))
+      .mockResolvedValue(cards('card-b'));
+    mocks.setClientAutopay.mockResolvedValue(true);
+    render(<ClientAutopaySettings {...props} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Auto-pay is not collecting: Visa •••• 0341 can't be charged. The client must add this card again or use another one in the client portal, then choose it for auto-pay.",
+    );
+    expect(screen.queryByText(/needs new authorization/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Enabled/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this card for auto-pay' }));
+
+    expect(await screen.findByText('Enabled: Visa •••• 4242')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+  });
+
+  it('says enabled once the enrolled method is active, even with another method parked', async () => {
+    mocks.getClientAutopaySettings.mockResolvedValue(overview('bank-b', [parked, renewed]));
+    render(<ClientAutopaySettings {...props} />);
+
+    expect(await screen.findByText('Enabled: Test Bank •••• 9876')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+  });
+
+  it('keeps saying not collecting until auto-pay is switched to the renewed account', async () => {
+    mocks.getClientAutopaySettings
+      .mockResolvedValueOnce(overview('bank-a', [parked, renewed]))
+      .mockResolvedValue(overview('bank-b', [parked, renewed]));
+    mocks.setClientAutopay.mockResolvedValue(true);
+    render(<ClientAutopaySettings {...props} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(notCollecting);
+    expect(screen.queryByText(/^Enabled/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this bank account for auto-pay' }));
+
+    expect(await screen.findByText('Enabled: Test Bank •••• 9876')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+    expect(mocks.setClientAutopay).toHaveBeenCalledWith(expect.objectContaining({ paymentMethodId: 'bank-b', enabled: true }));
+  });
+});

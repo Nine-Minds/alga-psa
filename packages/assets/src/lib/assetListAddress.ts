@@ -89,14 +89,14 @@ export function openAssetList(view: ListViewSummary<AssetListViewFilters> | null
 export function assetListQuery({ search, values, sort, page, pageSize }: Omit<ListState<unknown>, 'values'> & { values: Partial<AssetListValues> }): AssetQueryParams {
   const { sourceId, status, type, clientId, agent, groupId, ownership, custody, audit, holderKind, overdue, acceptance } = { ...NO_ASSET_FILTERS, ...values };
   const managed = agent.filter((value) => RMM_MANAGED.includes(value));
-  const agentStatus = agent.find((value) => !RMM_MANAGED.includes(value));
+  const agentStatuses = agent.filter((value) => !RMM_MANAGED.includes(value));
   return {
     search: search.trim() || undefined,
     source_id: sourceId.trim() || undefined,
-    status: status[0],
+    statuses: status.length > 0 ? status : undefined,
     asset_types: type.length > 0 ? type : undefined,
     client_id: clientId || undefined,
-    agent_status: agentStatus as AssetQueryParams['agent_status'],
+    agent_statuses: agentStatuses.length > 0 ? agentStatuses : undefined,
     rmm_managed: managed.length === 1 ? managed[0] === 'managed' : undefined,
     group_id: groupId || undefined,
     ownership: ownership || undefined,

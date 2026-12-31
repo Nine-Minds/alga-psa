@@ -8,20 +8,18 @@
  */
 export type MobileRedirectKind = 'callback' | 'signed-out';
 
-const SIGN_OUT_SCHEMES = new Set(['alga', 'exp', 'https']);
-
 const HTTPS_CALLBACK_HOSTS: ReadonlySet<string> = new Set<string>();
 const CALLBACK_URI = /^(exp|https):\/\/(\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9.-]+)(?::([0-9]+))?(\/[^?#]*)$/;
 const HOST_LABEL = /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/;
 
-function validateSignInRedirectUri(raw: string): URL | null {
-  if (raw === 'alga://auth/callback') return new URL(raw);
+function validateRedirectUri(raw: string, landing: MobileRedirectKind): URL | null {
+  if (raw === `alga://auth/${landing}`) return new URL(raw);
 
   // Match the raw path and authority before URL parsing can normalize them.
   const parts = CALLBACK_URI.exec(raw);
   if (!parts) return null;
   const [, scheme, host, port, path] = parts;
-  if (path !== (scheme === 'exp' ? '/--/auth/callback' : '/auth/callback')) return null;
+  if (path !== (scheme === 'exp' ? `/--/auth/${landing}` : `/auth/${landing}`)) return null;
   if (port && Number(port) === 0) return null;
 
   if (!host.startsWith('[')) {
@@ -38,15 +36,7 @@ function validateSignInRedirectUri(raw: string): URL | null {
 
 export function validateMobileRedirectUri(raw: string, kind: MobileRedirectKind): URL | null {
   try {
-    if (kind === 'callback') return validateSignInRedirectUri(raw);
-
-    const url = new URL(raw);
-    const scheme = url.protocol.replace(':', '').toLowerCase();
-    if (!SIGN_OUT_SCHEMES.has(scheme)) return null;
-
-    const matches =
-      (url.host === 'auth' && url.pathname === '/signed-out') || url.pathname.endsWith('/auth/signed-out');
-    return matches ? url : null;
+    return validateRedirectUri(raw, kind);
   } catch {
     return null;
   }

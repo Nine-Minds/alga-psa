@@ -8,6 +8,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { ArrowDown, ArrowUp, ListFilter } from 'lucide-react';
 import {
@@ -198,7 +199,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
 
   if (loading) {
     return (
-      <LoadingIndicator className="py-8" layout="stacked" text={t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })} spinnerProps={{ size: 'md' }} />
+      <LoadingIndicator className="py-empty" layout="stacked" text={t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })} spinnerProps={{ size: 'md' }} />
     );
   }
 
@@ -218,29 +219,25 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
         )}
 
         {rules.length === 0 ? (
-          <div className="rounded-md border border-border py-12 text-center">
-            <ListFilter className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-muted-foreground">
-              {t('inboundRules.empty.title', { defaultValue: 'No inbound rules configured' })}
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('inboundRules.empty.description', {
-                defaultValue:
-                  'Create a rule to skip status-update emails or assign tickets to clients named in the subject line.',
-              })}
-            </p>
-          </div>
+          <EmptyState
+            className="rounded-md border border-border"
+            icon={<ListFilter className="h-6 w-6" />}
+            title={t('inboundRules.empty.title', { defaultValue: 'No inbound rules configured' })}
+            description={t('inboundRules.empty.description', {
+              defaultValue:
+                'Create a rule to skip status-update emails or assign tickets to clients named in the subject line.',
+            })}
+          />
         ) : (
           <div className="grid grid-cols-1 gap-field">
             {rules.map((rule, index) => (
               <div key={rule.id} className="rounded-md border border-border p-tile">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex flex-col items-center gap-1 pt-1">
+                <div className="flex items-start justify-between gap-toolbar">
+                  <div className="flex flex-col items-center gap-fact">
                     <Button
                       id={`rule-move-up-${rule.id}`}
                       variant="ghost"
-                      size="sm"
-                      className="h-6 px-1"
+                      size="xs"
                       disabled={index === 0 || !!busyRuleId}
                       onClick={() => handleMove(index, -1)}
                     >
@@ -250,8 +247,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     <Button
                       id={`rule-move-down-${rule.id}`}
                       variant="ghost"
-                      size="sm"
-                      className="h-6 px-1"
+                      size="xs"
                       disabled={index === rules.length - 1 || !!busyRuleId}
                       onClick={() => handleMove(index, 1)}
                     >
@@ -260,8 +256,8 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <h4 className="font-medium">{rule.name}</h4>
+                    <div className="mb-title flex flex-wrap items-center gap-toolbar">
+                      <div className="font-medium">{rule.name}</div>
                       {(rule.provider_ids ?? []).map((providerId) => (
                         <Badge key={providerId} variant="secondary" className="text-xs">
                           {providerNames.get(providerId) ?? providerId}
@@ -279,7 +275,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     <Switch
                       id={`rule-active-${rule.id}`}
                       checked={rule.is_active}
@@ -354,7 +350,10 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
         </SettingsSection>
       )}
 
-      <SettingsSection title={t('inboundRules.help.title', { defaultValue: 'How it works' })}>
+      <SettingsSection
+        title={t('inboundRules.help.title', { defaultValue: 'How it works' })}
+        description={t('inboundRules.help.description', { defaultValue: 'What the rules do to an email, and what they leave alone.' })}
+      >
         <div className="space-y-label text-sm text-muted-foreground">
           <p>
             {t('inboundRules.help.items.order', {

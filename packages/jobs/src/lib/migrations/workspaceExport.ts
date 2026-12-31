@@ -76,7 +76,7 @@ export interface WorkspaceExportProfile {
   refuseOverPackageLimit: boolean;
 }
 
-/** Today's co-managed customer-admin export, unchanged: its output must stay byte-identical. */
+/** The co-managed customer-admin export. It withholds what protects the MSP. */
 export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
   name: 'co_managed',
   includeRestrictedDocuments: false,
@@ -260,14 +260,15 @@ export interface WorkspaceExportSignals {
 }
 
 /**
- * Fields only a tenant's own export carries. The co-managed boundary keeps its
- * content as it was: billing attributes of operational records stay behind, and so does all of `AMP_210_COLUMNS`.
+ * Fields only a tenant's own export carries. The co-managed boundary leaves billing
+ * attributes of operational records behind, and so all of `AMP_210_COLUMNS`. Who may read a
+ * document or folder is not listed: both exports carry it, so a restore does not lose it.
  */
 const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
   services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
     'available_from_package_record_id', 'available_from', 'available_requested_active', 'sku', 'unit_code', 'cost_minor', 'cost_currency_code',
-    ...AMP_28_COLUMNS.services],
+    ...AMP_28_COLUMNS.services, 'provider_tax_code'],
   // The work-item kinds a transfer needs stay behind too.
   time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'work_item_kind', 'calendar_entry_package_record_id',
     'interaction_package_record_id', 'unresolved_reason', 'acknowledged_at', 'acknowledged_by_package_record_id'],
@@ -275,8 +276,7 @@ const TENANT_OWNER_FIELDS: Readonly<Record<string, readonly string[]>> = {
   project_phases: ['service_package_record_id'],
   work_items: ['service_package_record_id'],
   project_ticket_links: ['bill_under_project'],
-  documents: ['audience'],
-  document_folders: ['target_type', 'target_id', 'audience'],
+  document_folders: ['target_type', 'target_id'],
 };
 
 export class WorkspaceExportCancelledError extends Error {
@@ -579,7 +579,8 @@ export async function exportWorkspaceRecords(
       native.forEach((row, position) => { output[entity][position].standard_name = names.get(String(row.standard_category_id)) ?? null; });
     }
     if (profile.includeBilling && entity === 'workspaces') {
-      Object.assign(output[entity][0] ?? {}, packagedTenantSettings(await own.table('tenant_settings').first('settings', 'ticket_display_settings'), workspaceId));
+      Object.assign(output[entity][0] ?? {}, packagedTenantSettings(
+        await own.table('tenant_settings').first('settings', 'ticket_display_settings', 'default_tax_provider', 'default_provider_tax_code'), workspaceId));
       const settings = await own.table('default_billing_settings').first('default_currency_code', 'credit_eligible_service_type_ids',
         ...tenantBillingDefaultFields, ...Object.keys(tenantBillingDefaultReferences));
       // Declarative tenant policy only. The tax source a client without an

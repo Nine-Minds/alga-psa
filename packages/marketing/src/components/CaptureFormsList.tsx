@@ -12,6 +12,7 @@ import { useTenant } from '@alga-psa/ui/components/providers/TenantProvider';
 import { ListPage, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { ClipboardList } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import type { ColumnDefinition, IMarketingCampaign, IMarketingCaptureForm } from '@alga-psa/types';
 import { CaptureFormDialog } from './CaptureFormDialog';
 import { copyToClipboard } from './format';
@@ -48,6 +49,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string) => (
         <span className="font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       ),
@@ -55,22 +57,25 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.slug', 'Slug'),
       dataIndex: 'slug',
+      kind: 'identifier',
       keep: 4,
       render: (value: string) => (
-        <code className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-700))]">
+        <Code boxed className="text-xs">
           {value}
-        </code>
+        </Code>
       ),
     },
     {
       title: t('marketing.forms.columns.campaign', 'Campaign'),
       dataIndex: 'campaign_id',
+      kind: 'text',
       keep: 3,
       render: (value: string | null) => campaignName(value),
     },
     {
       title: t('marketing.forms.columns.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 1,
       sortable: false,
       render: (value: boolean, record: IMarketingCaptureForm) => (
@@ -89,11 +94,12 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.captureUrl', 'Capture URL'),
       dataIndex: 'form_id',
+      kind: 'longText',
       keep: 2,
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (
         <div className="flex items-center gap-1.5">
-          <span className="max-w-64 truncate text-xs text-[rgb(var(--color-text-400))]">
+          <span className="truncate text-xs text-[rgb(var(--color-text-400))]">
             {`/api/marketing/capture/${tenant ?? '{tenant}'}/${record.slug}`}
           </span>
           <Button
@@ -111,6 +117,7 @@ export function CaptureFormsList({
     {
       title: t('marketing.forms.columns.actions', 'Actions'),
       dataIndex: 'updated_at',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingCaptureForm) => (

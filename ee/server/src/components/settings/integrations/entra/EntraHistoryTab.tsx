@@ -5,6 +5,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { selectFilter, toggleFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsList } from '@alga-psa/ui/components/SettingsSection';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -113,14 +114,14 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.when'),
       dataIndex: 'startedAt',
-      width: '150px',
+      kind: 'date',
       render: (_value, run) => <RelativeTime value={run.startedAt} fallback="—" />,
     },
     {
       title: t('integrations.entra.console.history.columns.trigger'),
       dataIndex: 'runType',
+      kind: 'text',
       keep: 4,
-      width: '120px',
       // Not `runType`: "all-tenants" and "preflight" are schema words, and this
       // screen's own filter already has English ones for the same distinction.
       render: (_value, run) =>
@@ -133,8 +134,8 @@ export function EntraHistoryTab({
     {
       title: t('integrations.entra.console.history.columns.scope'),
       dataIndex: 'scopeManagedTenantId',
+      kind: 'text',
       keep: 3,
-      minWidth: '180px',
       render: (_value, run) =>
         run.scopeManagedTenantId
           ? clientNames.get(run.scopeManagedTenantId) || run.scopeManagedTenantId
@@ -144,7 +145,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.clients'),
       dataIndex: 'totalTenants',
       keep: 5,
-      width: '110px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -152,7 +153,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.succeeded'),
       dataIndex: 'succeededTenants',
       keep: 6,
-      width: '120px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -160,7 +161,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.history.columns.failed'),
       dataIndex: 'failedTenants',
       keep: 2,
-      width: '104px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
     },
@@ -168,7 +169,7 @@ export function EntraHistoryTab({
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'status',
       keep: 1,
-      width: '170px',
+      kind: 'status',
       render: (_value, run) => {
         const outcome = entraRunResultOutcome(run);
         return (
@@ -196,34 +197,36 @@ export function EntraHistoryTab({
         description={t('integrations.entra.console.history.description')}
         wide
       >
-        <ListFilterToolbar
-          controller={list}
-          end={(
-            <Button
-              id="entra-history-export"
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleExport}
-              disabled={filtered.length === 0}
-            >
-              {t('integrations.entra.console.history.export')}
-            </Button>
-          )}
-        />
-
-        {filtered.length === 0 ? (
-          <p className="text-sm text-muted-foreground" id="entra-history-empty">
-            {t('integrations.entra.console.history.empty')}
-          </p>
-        ) : (
-          <DataTable
-            id="entra-history-table"
-            columns={columns}
-            pagination={filtered.length > PAGE_SIZE}
-            {...list.table}
+        <SettingsList>
+          <ListFilterToolbar
+            controller={list}
+            end={(
+              <Button
+                id="entra-history-export"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExport}
+                disabled={filtered.length === 0}
+              >
+                {t('integrations.entra.console.history.export')}
+              </Button>
+            )}
           />
-        )}
+
+          {filtered.length === 0 ? (
+            <p className="text-sm text-muted-foreground" id="entra-history-empty">
+              {t('integrations.entra.console.history.empty')}
+            </p>
+          ) : (
+            <DataTable
+              id="entra-history-table"
+              columns={columns}
+              pagination={filtered.length > PAGE_SIZE}
+              {...list.table}
+            />
+          )}
+        </SettingsList>
       </EntraSection>
     </div>
   );

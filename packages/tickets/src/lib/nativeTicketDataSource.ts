@@ -264,6 +264,12 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   namedConversations: Object.freeze({
+    sharing: Object.freeze({
+      prepareTicketConversationShare: lazy(ticketConversationDraftActionsModule, 'prepareTicketConversationShare'),
+      listTicketConversationShareDetails: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareDetails'),
+      consumePreparedTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'consumePreparedTicketConversationDraft'),
+      listTicketConversationShareFiles: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareFiles'),
+    }),
     canReadTicketConversationAnchor: lazy(ticketConversationActionsModule, 'canReadTicketConversationAnchor'),
     getTicketConversationActivity: lazy(ticketConversationActionsModule, 'getTicketConversationActivity'),
     getTicketConversationAttention: lazy(ticketConversationActionsModule, 'getTicketConversationAttention'),

@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Crear contrato",
-      "saveAsDraft": "Guardar como borrador",
-      "updateContract": "Actualizar contrato"
+      "saveAsDraft": "Guardar como borrador"
     },
     "documents": {
       "loading": "Cargando documentos..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Frecuencia de facturación *",
       "billingFrequencyPlaceholder": "Seleccione la frecuencia de facturación",
-      "clientLabel": "Cliente *",
+      "clientLabel": "Cliente",
       "clientPlaceholder": "Seleccione un cliente",
-      "contractNameLabel": "Nombre del contrato *",
+      "contractNameLabel": "Nombre del contrato",
       "contractNamePlaceholder": "p. ej., Servicios MSP estándar",
       "currencyHint": "La moneda se basa en la configuración de moneda predeterminada del cliente.",
-      "descriptionLabel": "Descripción (opcional)",
+      "descriptionLabel": "Descripción",
       "descriptionPlaceholder": "Agregue notas adicionales sobre este contrato...",
       "endDateHint": "Deje en blanco para contratos en curso que no tengan una fecha de finalización fija.",
-      "endDateLabel": "Fecha de finalización (opcional)",
+      "endDateLabel": "Fecha de finalización",
       "noticePeriodLabel": "Período de aviso (días)",
       "renewalModePlaceholder": "Seleccione el modo de renovación",
       "renewalSettingsDescription": "Configure el comportamiento de renovación para esta asignación de contrato de cliente.",
       "renewalSettingsTitle": "Configuración de renovación",
       "renewalTermLabel": "Plazo de renovación (meses)",
       "selectClientFirst": "Seleccione primero un cliente",
-      "startDateLabel": "Fecha de inicio *",
+      "startDateLabel": "Fecha de inicio",
       "useTenantDefaultsDescription": "Aplicar la configuración de modo de renovación y período de aviso a nivel de organización.",
       "useTenantDefaultsLabel": "Usar los valores predeterminados de renovación del inquilino",
       "billingProfileLabel": "Perfil de facturación",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Las líneas seleccionadas en el calendario propio del contrato ({{lineCount}}) mantienen su propia frecuencia."
     },
     "po": {
-      "amountLabel": "Importe de OC (opcional)",
-      "numberLabel": "Número de OC *",
+      "amountLabel": "Importe de OC",
+      "numberLabel": "Número de OC",
       "numberPlaceholder": "p. ej., OC-2024-12345",
       "requirePurchaseOrder": "Requerir orden de compra",
       "requirePurchaseOrderTooltip": "Cuando está habilitado, no se pueden generar facturas para este contrato a menos que se proporcione un número de OC."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Todos los tipos",
       "empty": "No hay preajustes de línea de contrato disponibles. Puede agregarlos más tarde.",
-      "heading": "Preajustes de línea de contrato (opcional)",
+      "heading": "Preajustes de línea de contrato",
       "headingTooltip": "Seleccione los preajustes de línea de contrato para copiar en este contrato. Puede agregar más más tarde.",
       "loading": "Cargando preajustes de línea de contrato...",
       "noMatches": "Ningún preajuste de línea de contrato coincide con su búsqueda.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Seleccione el tipo"
     },
     "title": {
-      "create": "Crear contrato",
+      "create": "Nuevo contrato",
       "edit": "Editar contrato"
     },
     "validation": {
-      "billingFrequency": "Frecuencia de facturación",
-      "client": "Cliente",
-      "contractName": "Nombre del contrato",
+      "client": "Seleccione un cliente.",
+      "contractName": "Ingrese un nombre para el contrato.",
       "failedToSave": "No se pudo guardar el contrato",
-      "noticePeriodInvalid": "Los días del período de aviso deben ser un número entero no negativo",
-      "poNumberRequired": "Número de OC (obligatorio cuando la OC está habilitada)",
-      "renewalTermInvalid": "El plazo de renovación en meses debe ser un número entero positivo para contratos de renovación automática",
-      "requiredFields": "Complete los campos obligatorios:",
-      "startDate": "Fecha de inicio"
+      "noticePeriodInvalid": "Ingrese el período de aviso en días enteros, 0 o más.",
+      "poNumberRequired": "Ingrese un número de OC o desactive \"Requerir orden de compra\".",
+      "renewalTermInvalid": "Ingrese el plazo de renovación en meses enteros, 1 o más.",
+      "startDate": "Ingrese una fecha de inicio.",
+      "endBeforeStart": "La fecha de finalización es anterior a la fecha de inicio. Cambie una de las dos."
+    },
+    "sections": {
+      "contract": "Contrato",
+      "contractDescription": "Para quién es el contrato y cuánto dura.",
+      "purchaseOrder": "Orden de compra",
+      "purchaseOrderDescription": "Para un cliente que solo paga con un número de OC.",
+      "lines": "Líneas de contrato",
+      "linesDescription": "Lo que se factura con este contrato."
     }
   },
   "contractForm": {
@@ -2619,7 +2624,11 @@
       "title": "Notas de la simulación",
       "scheduleWithoutFixedFee": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. Un plan de precios reemplaza una cuota fija, y esta línea no tiene ninguna: sus servicios se facturan por unidad o son productos con precio individual.",
       "scheduleWithoutService": "{{period}}: la tarifa programada de {{rate}} no cambió nada en {{line}}. La línea no tiene ningún servicio sobre el que facturar la cuota, por lo que no se factura nada a esa tarifa.",
-      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingPrice": "{{serviceName}} no tiene precio en {{currencyCode}} para el periodo {{period}}, por lo que se omite en él y el total está incompleto. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingHourlyRate": "{{serviceName}} no tiene tarifa por hora en {{currencyCode}}, por lo que se omiten sus horas. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingUsageRate": "{{serviceName}} no tiene tarifa de uso en {{currencyCode}}, por lo que se omite su actividad. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingProductPrice": "{{serviceName}} no tiene precio de producto en {{currencyCode}}. Agregue una tarifa de catálogo o de servicio para incluirlo.",
+      "missingLicensePrice": "{{serviceName}} no tiene precio de licencia en {{currencyCode}}. Agregue una tarifa de catálogo o de servicio para incluirlo.",
       "unnamedLine": "Línea de contrato"
     },
     "emptyScenario": {

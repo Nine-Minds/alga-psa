@@ -279,6 +279,62 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 ---
 
+## form-field-frame — pattern
+
+- **What:** Every form draws its own label, required star, help and error message: 724 raw `<label>`
+  in 184 files, 439 hand-coloured error texts in 278, 66 typed stars in 33, and 174 English labels
+  that end in "*". An error stands under the field in 66 forms, in a box in 326 and only in a toast
+  in 117.
+- **Missing layer:** one frame around any control. `Input` takes `label`, `required` and `error`;
+  selects, pickers, date fields, text areas and the editor have no frame in common. Nothing owns
+  the section of a form in a dialog, the width that goes with it, or the summary after a failed save.
+- **Where:** the `ui-raw-label`, `ui-error-text`, `ui-required-mark`, `ui-dialog-heading`,
+  `ui-native-date` and `ui-editor-look` entries in
+  `eslint-plugin-custom-rules/ui-chrome-baseline.json` and the `requiredStar` counts in
+  `tools/i18n/chrome-labels-baseline.json`. They record the sites instead of inline
+  `// LEVERAGE:` markers.
+- **Gate:** pattern. Frequency is saturated and the shape is settled
+  (`docs/ui/design_guidelines.md#dialogs-and-forms`).
+- **What the shared pieces must do:**
+  - The frame draws the star in the accent colour before the label, help behind an info icon, and
+    the error under the field when the person leaves it.
+  - A section has the two columns of `SettingsSection`, also in a dialog. A dialog with sections is
+    1,024 px wide. The ordinary and the wide step have names; no dialog has a number.
+  - The box after a failed save is pinned under the dialog's title, or under the heading row of a
+    page. It is in view whatever the scroll position, links to each field, and goes with the last
+    field that is put right. It reads the fields that are on the form at that moment.
+  - The editor's text starts where the text of an `Input` starts, from inside `TextEditor`.
+- **Axis-2 (how to land):** **staged-migration** over cards 2 to 4 of "Dialogs and forms" in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md`: the pieces first, then create and edit
+  dialogs, then page and settings forms.
+- **Status:** landed as `FormField`, `Form`, `FormSection`, `FormRow` and `Dialog width="sections"` in
+  `packages/ui/src/components`, migration under way. Five dialogs use them; cards 3 and 4 move the
+  rest. The counts are now 703 raw labels, 432 error texts, 63 typed stars and 160 texts that end in
+  "*". A shared control finds its frame through `useFormFieldControl`, so a new one has to call it.
+- **Watch:** `TextArea` and a labelled `CustomSelect` keep a 12 px gap underneath outside the frame.
+  It can go when the last form has moved. `ContactGroupSelect` and `BillingProfilePicker` ask
+  `useInForm` whether to draw the frame; that goes with it.
+
+---
+
+## dialog-footer-actions — pattern
+
+- **What:** 351 dialog footers in 278 files place their own buttons. 38 more use
+  `FormActions`. 160 pair Cancel with a named action, 96 with Save or Update, 40 hold only Close.
+- **Missing layer:** `FormActions` owns the order and the labels, but it has no place for extra
+  buttons away from Cancel. Nothing says what a dialog without anything to save looks like, so
+  each one draws a Close button beside the X.
+- **Where:** the `ui-dialog-footer` entries in
+  `eslint-plugin-custom-rules/ui-chrome-baseline.json`.
+- **Gate:** pattern. `form-save-actions` settled the row itself; this is its use in dialogs.
+- **Axis-2 (how to land):** **staged-migration.** Card 2 adds the far-left place, cards 3 and 4 move
+  the footers over. A button with a named action joins when it saves a record. Whether wizards and
+  delete confirmations join is open, see the tracking document.
+- **Status:** `extra` of `FormActions` is the far-left place; five dialogs moved, 346 footers are left.
+  `children`, the old place before Cancel, goes when no screen uses it.
+
+---
+
 ## header-breadcrumb-trail — friction
 
 - **What:** `server/src/components/layout/Header.tsx` renders the breadcrumb trail by hand, while the
@@ -327,8 +383,9 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
   at once, then each page's own gaps.
 - **Status:** landed in card 1 of the UI tightening series with five screens. 25 settings screens
   and tabs followed, with `SettingsRow` as the one row for controls that stand beside each other, and
-  the `ui-settings-group` ratchet stops new hand-made groups. What is left is under "Visible
-  mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
+  the `ui-settings-group` ratchet stops new hand-made groups. The last
+  card moved every other page and overlay, and `ui-page-spacing` and `ui-overlay-spacing` hold what is
+  left. See "Visible mismatches left" in `docs/plans/2026-12-19-page-chrome-consolidation.md`.
 
 ---
 
@@ -354,6 +411,75 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 ---
 
+## record-page-frame — pattern
+
+- **What:** 44 pages show one record, and each built its own top and columns: six kinds of title row,
+  names between 18 and 24 px, page margins of 0 to 32 px, and four pages
+  had a column grid of their own. Only the ticket showed its name on scroll.
+- **Root cause (wrong layer):** lists had a shared frame and records had none, though a record's first
+  row is a list's heading row with another title.
+- **Where:** `packages/ui/src/components/RecordPage.tsx`, `packages/ui/src/components/bento/BentoBoard.tsx`,
+  `packages/ui/src/components/Breadcrumbs.tsx`.
+- **Gate:** pattern. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#record-pages`).
+- **Decisions:**
+  - `RecordPage.tsx` holds no code of its own. It gives the list pieces the names a record page looks
+    for, so the two heading rows cannot drift apart.
+  - `BentoBoard` has one set of widths. The ticket's `breakpoints` prop is gone: no page picks where
+    its columns start.
+  - The ticket's floating title and its observer were removed, not shared: the top bar already names the
+    record at every scroll position.
+  - `ui-record-spacing` finds the pages by the pieces they render, so there is no list of pages.
+- **Axis-2 (how to land):** **staged-migration**, the most used pages first.
+- **Status:** landed for all 44 pages, listed in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md` ("Record pages").
+
+---
+
+## overlay-frame — friction
+
+- **What:** `Dialog` and `Drawer` each had their own padding, title and close button. A drawer had no
+  title bar, so 29 panels drew a heading by hand, and several pushed their first
+  row aside for the close button.
+- **Root cause (wrong layer):** the frame of an overlay was written twice, and the drawer's half stopped
+  at the panel's edge.
+- **Where:** `packages/ui/src/components/overlayFrame.ts`, read by `Dialog.tsx` and `Drawer.tsx`.
+- **Gate:** friction. The rules are settled (`docs/ui/design_guidelines.md#dialogs-and-drawers`).
+- **Decisions:**
+  - A panel that learns its title only after loading renders `DrawerHeader`, which moves into the bar. No
+    title is passed up through the drawer's open call.
+  - The same panel on a page shows the same component as a plain heading row, so no `isInDrawer` branch
+    is needed for the title.
+  - A form that is a page and a drawer panel (`AssetForm`) draws its record row only on the page. In
+    the drawer its back arrow would lead to the page already open behind it.
+  - The classes stand in a `.ts` file, which Tailwind reads only when `server/tailwind.config.ts` names
+    it. It was missing at first, and the close button stood in the wrong corner.
+  - `GenericDialog` was a third frame, under 12 dialogs. It is deleted, not adapted: `Dialog`
+    does all it did, dragging included.
+  - `DialogFooter` and `DrawerFooter` share one class string for the pinned row. Until then only the
+    `footer` prop pinned it, so about 80 dialogs with a `<form>` or steps drew a row by hand.
+- **Axis-2 (how to land):** the frame at once for every overlay, then the gaps inside, area by area.
+- **Status:** landed.
+
+---
+
+## public-page-frame — pattern
+
+- **What:** Sign-in, accept, pay, quote, share, survey and legal pages each centred their own column, with
+  their own page margin and width.
+- **Root cause (missing layer):** the MSP app and the client portal have a shell that gives the page edge.
+  A page outside both had none.
+- **Where:** `packages/ui/src/components/PublicPage.tsx`, used in 30 files.
+- **Gate:** pattern. The rules are settled (`docs/ui/design_guidelines.md`, "Public pages").
+- **Decisions:**
+  - A page picks a width by what it holds (`form`, `message`, `document`, `text`), not by a number.
+  - `align="top"` is for a page longer than the window. All others stand in the middle.
+  - `className` is for the ground behind the column only.
+- **Axis-2 (how to land):** all public pages at once; they are few and small.
+- **Status:** landed.
+
+---
+
 ## settings-tabs-twice — pattern
 
 - **What:** The settings tabs are listed twice: `settingsNavigationSections` in
@@ -371,7 +497,12 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 - **What:** `computeColumnFit` decided which columns stay from accidents: a column called `id`, a
   declared width, the position. Screens set a width only to keep a column on screen.
-- **Where:** `packages/ui/src/components/dataTableColumnFit.ts` (marked).
-- **Status:** half resolved 2026-12-28. Which columns stay is declared with `keep`
-  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). Open: the fit has no flexible
-  column, so spare space is still shared by `minWidth` and the browser. That is the next table card.
+- **Where:** `packages/ui/src/components/dataTableColumnFit.ts`.
+- **Status:** resolved 2026-12-29. Which columns stay is declared with `keep`
+  ([rule](../ui/design_guidelines.md#tables-which-columns-stay)). What a column holds is declared with
+  `kind` ([rule](../ui/design_guidelines.md#tables-column-widths)): the table measures the content
+  once (`useColumnContentWidths`), keeps it inside the limits of the kind (`dataTableColumnKinds.ts`),
+  gives spare room only to text and narrows text before it hides a column. The browser shares nothing
+  any more (`table-layout: fixed`), and the card ends with the table (`useTableCard`,
+  `styles/data-table.css`). The measured widths outlive a remount, so the tables of
+  [[datatable-paging-remount]] keep theirs.

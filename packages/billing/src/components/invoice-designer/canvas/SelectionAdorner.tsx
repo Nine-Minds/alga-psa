@@ -303,7 +303,7 @@ export const SelectionAdorner: React.FC<SelectionAdornerProps> = ({
       ))}
       {readout && (
         <div
-          className="absolute whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 font-mono text-white shadow"
+          className="absolute whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 tabular-nums text-white shadow"
           style={{
             left: frame.width / 2,
             top: frame.height + 10 * inverse,

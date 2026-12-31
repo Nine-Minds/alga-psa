@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialDaysRemaining_many": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialExpiresIn_few": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
-    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten."
+    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
+    "trialWithWrongTenantLicense": "Pro-Testphase aktiv bis {{date}}. Die gespeicherte Lizenz wurde für eine andere Appliance ausgestellt und greift danach nicht. Aktivieren Sie die richtige Lizenz, um Pro zu behalten."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1573,7 +1574,10 @@
     "showingOfTotal": "{{shown}} von {{total}} angezeigt – tippen Sie zum Eingrenzen",
     "selected": "Ausgewählt",
     "selectedOption": "{{label}} ausgewählt",
-    "useCustomValue": "\"{{value}}\" verwenden"
+    "useCustomValue": "\"{{value}}\" verwenden",
+    "attention_one": "{{count}} Feld muss korrigiert werden",
+    "attention_other": "{{count}} Felder müssen korrigiert werden",
+    "helpFor": "Hilfe zu {{label}}"
   },
   "pickers": {
     "addNewClient": "Neuer Kunde",
@@ -1779,7 +1783,7 @@
       "documentTitle": "{{client}} autorisieren",
       "consentTitle": "Zugriff autorisieren",
       "consentRequest": "<strong>{{client}}</strong> fordert Zugriff auf AlgaPSA <em>in Ihrem Namen</em> an.",
-      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Einstellungen → MCP trennen.",
+      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Profil → API & MCP trennen.",
       "approve": "Genehmigen",
       "deny": "Ablehnen"
     },
@@ -2149,13 +2153,31 @@
     "removeFilter": "Filter entfernen: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Spalten",
-      "moveUp": "{{column}} nach oben verschieben",
-      "moveDown": "{{column}} nach unten verschieben"
+      "hidden": "Ausgeblendet",
+      "someHidden": "Einige Spalten sind ausgeblendet",
+      "alwaysShown": "Immer sichtbar",
+      "move": "{{column}} verschieben: ziehen oder die Pfeiltasten nach oben und unten verwenden",
+      "moved": "{{column}}, Position {{position}} von {{total}}"
+    },
+    "density": "Dichte",
+    "display": {
+      "title": "Anzeige"
     },
     "defaultView": "Standardansicht",
-    "unsavedChanges": "Diese Ansicht hat ungespeicherte Änderungen",
+    "view": "Ansicht",
+    "changed": {
+      "view": "Seit dem Speichern dieser Ansicht geändert",
+      "default": "Weicht von der Standardansicht ab"
+    },
+    "defaults": {
+      "board": "Standard dieses Boards",
+      "everyone": "Standard für alle",
+      "saveBoard": "Als Standard dieses Boards speichern",
+      "saveEveryone": "Als Standard für alle speichern",
+      "resetBoard": "Dieses Board auf den Standard für alle zurücksetzen"
+    },
     "searchPlaceholder": "Ansichten durchsuchen",
     "noMatches": "Keine passenden Ansichten",
     "sections": {
@@ -2165,7 +2187,7 @@
       "sharedEmpty": "Noch keine geteilten Ansichten"
     },
     "labels": {
-      "myDefault": "Mein Standard",
+      "startView": "Meine Startansicht",
       "sharedByYou": "Von Ihnen geteilt"
     },
     "visibility": {
@@ -2175,8 +2197,8 @@
     "actions": {
       "delete": "Löschen",
       "manage": "Verwalten",
-      "setDefault": "Als meinen Standard festlegen",
-      "clearDefault": "Meinen Standard entfernen",
+      "setStartView": "Als meine Startansicht festlegen",
+      "clearStartView": "Nicht mehr als meine Startansicht verwenden",
       "copyLink": "Link kopieren",
       "saveChangesTo": "Änderungen in „{{name}}“ speichern",
       "saveAsNew": "Als neue Ansicht speichern…",
@@ -2211,8 +2233,8 @@
       "saved": "„{{name}}“ gespeichert",
       "updated": "„{{name}}“ aktualisiert",
       "deleted": "Ansicht gelöscht",
-      "defaultSet": "Standardansicht festgelegt",
-      "defaultCleared": "Standardansicht entfernt",
+      "startViewSet": "Startansicht festgelegt",
+      "startViewCleared": "Startansicht entfernt",
       "linkCopied": "Link kopiert",
       "droppedReferences": "Einige Elemente in „{{name}}“ existieren nicht mehr und wurden übersprungen: {{fields}}"
     },
@@ -2228,7 +2250,7 @@
       "cannotReadList": "Sie haben keine Berechtigung, diese Liste anzuzeigen.",
       "saveFailed": "Die Ansicht konnte nicht gespeichert werden.",
       "deleteFailed": "Die Ansicht konnte nicht gelöscht werden.",
-      "defaultFailed": "Ihre Standardansicht konnte nicht geändert werden.",
+      "startViewFailed": "Ihre Startansicht konnte nicht geändert werden.",
       "copyFailed": "Der Link konnte nicht kopiert werden."
     },
     "searchNotSavedNote": "Ansichten speichern Ihren Suchtext nicht."
@@ -2628,7 +2650,9 @@
     "boards": "Zurück zu den Boards",
     "clients": "Zurück zu den Kunden",
     "contacts": "Zurück zu den Kontakten",
+    "contact": "Zurück zum Kontakt",
     "assets": "Zurück zu den Vermögenswerten",
+    "asset": "Zurück zum Asset",
     "siteAudits": "Zurück zu den Standortinventuren",
     "licenses": "Zurück zu den Lizenzen",
     "projects": "Zurück zu den Projekten",
@@ -2654,6 +2678,8 @@
     "taxRates": "Zurück zu den Steuersätzen",
     "quickBooksSettings": "Zurück zu den QuickBooks-Einstellungen",
     "serviceRequests": "Zurück zu den Serviceanfragen",
+    "serviceRequest": "Zurück zur Serviceanfrage",
+    "surveyTemplates": "Zurück zu den Umfragevorlagen",
     "myRequests": "Zurück zu Meine Anfragen",
     "knowledgeBase": "Zurück zur Wissensdatenbank",
     "articles": "Zurück zu den Artikeln",

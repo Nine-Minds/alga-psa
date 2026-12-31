@@ -96,7 +96,8 @@
     "paymentFailedEnded": "Pro zakończono — płatność nie powiodła się. Twoje urządzenie działa w wersji Essentials.",
     "paymentFailedEndedEnding": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Pro pozostaje aktywne do {{date}}. Wznów subskrypcję, aby zachować Pro.",
     "paymentFailedEndedEndingNoDate": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Wznów subskrypcję, aby zachować Pro.",
-    "updatePaymentMethod": "Zaktualizuj metodę płatności"
+    "updatePaymentMethod": "Zaktualizuj metodę płatności",
+    "trialWithWrongTenantLicense": "Okres próbny Pro aktywny do {{date}}. Zapisana licencja została wydana dla innego urządzenia i nie zacznie potem obowiązywać. Aktywuj właściwą licencję, aby zachować Pro."
   },
   "nav": {
     "dashboard": "Panel",
@@ -1579,7 +1580,12 @@
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
     "selected": "Wybrano",
     "selectedOption": "Wybrano {{label}}",
-    "useCustomValue": "Użyj \"{{value}}\""
+    "useCustomValue": "Użyj \"{{value}}\"",
+    "attention_one": "{{count}} pole wymaga poprawy",
+    "attention_few": "{{count}} pola wymagają poprawy",
+    "attention_many": "{{count}} pól wymaga poprawy",
+    "attention_other": "{{count}} pola wymaga poprawy",
+    "helpFor": "Pomoc do pola {{label}}"
   },
   "pickers": {
     "addNewClient": "Nowy klient",
@@ -1787,7 +1793,7 @@
       "documentTitle": "Autoryzuj {{client}}",
       "consentTitle": "Autoryzuj dostęp",
       "consentRequest": "<strong>{{client}}</strong> prosi o dostęp do AlgaPSA <em>w twoim imieniu</em>.",
-      "consentScope": "Aplikacja będzie mogła korzystać z narzędzi MCP przy użyciu twoich uprawnień w tym obszarze roboczym. Możesz ją odłączyć w dowolnym momencie w sekcji Ustawienia → MCP.",
+      "consentScope": "Aplikacja będzie mogła korzystać z narzędzi MCP przy użyciu twoich uprawnień w tym obszarze roboczym. Możesz ją odłączyć w dowolnym momencie w sekcji Profil → API i MCP.",
       "approve": "Zatwierdź",
       "deny": "Odrzuć"
     },
@@ -2177,13 +2183,31 @@
     "removeFilter": "Usuń filtr: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolumny",
-      "moveUp": "Przenieś kolumnę {{column}} w górę",
-      "moveDown": "Przenieś kolumnę {{column}} w dół"
+      "hidden": "Ukryte",
+      "someHidden": "Niektóre kolumny są ukryte",
+      "alwaysShown": "Zawsze widoczna",
+      "move": "Przenieś kolumnę {{column}}: przeciągnij lub użyj klawiszy strzałek w górę i w dół",
+      "moved": "{{column}}, pozycja {{position}} z {{total}}"
+    },
+    "density": "Gęstość",
+    "display": {
+      "title": "Wyświetlanie"
     },
     "defaultView": "Widok domyślny",
-    "unsavedChanges": "Ten widok ma niezapisane zmiany",
+    "view": "Widok",
+    "changed": {
+      "view": "Zmieniono od zapisania tego widoku",
+      "default": "Różni się od widoku domyślnego"
+    },
+    "defaults": {
+      "board": "Domyślny dla tej tablicy",
+      "everyone": "Domyślny dla wszystkich",
+      "saveBoard": "Zapisz jako domyślny dla tej tablicy",
+      "saveEveryone": "Zapisz jako domyślny dla wszystkich",
+      "resetBoard": "Przywróć tej tablicy widok domyślny dla wszystkich"
+    },
     "searchPlaceholder": "Szukaj widoków",
     "noMatches": "Brak pasujących widoków",
     "sections": {
@@ -2193,7 +2217,7 @@
       "sharedEmpty": "Brak widoków udostępnionych"
     },
     "labels": {
-      "myDefault": "Mój domyślny",
+      "startView": "Mój widok początkowy",
       "sharedByYou": "Udostępniony przez Ciebie"
     },
     "visibility": {
@@ -2203,8 +2227,8 @@
     "actions": {
       "delete": "Usuń",
       "manage": "Zarządzaj",
-      "setDefault": "Ustaw jako mój domyślny",
-      "clearDefault": "Wyczyść mój domyślny",
+      "setStartView": "Ustaw jako mój widok początkowy",
+      "clearStartView": "Nie używaj już jako mojego widoku początkowego",
       "copyLink": "Kopiuj link",
       "saveChangesTo": "Zapisz zmiany w „{{name}}”",
       "saveAsNew": "Zapisz jako nowy widok…",
@@ -2239,8 +2263,8 @@
       "saved": "Zapisano „{{name}}”",
       "updated": "Zaktualizowano „{{name}}”",
       "deleted": "Widok usunięty",
-      "defaultSet": "Ustawiono widok domyślny",
-      "defaultCleared": "Wyczyszczono widok domyślny",
+      "startViewSet": "Ustawiono widok początkowy",
+      "startViewCleared": "Wyczyszczono widok początkowy",
       "linkCopied": "Link skopiowany",
       "droppedReferences": "Niektóre elementy w „{{name}}” już nie istnieją i zostały pominięte: {{fields}}"
     },
@@ -2256,7 +2280,7 @@
       "cannotReadList": "Nie masz uprawnień do wyświetlania tej listy.",
       "saveFailed": "Nie można zapisać widoku.",
       "deleteFailed": "Nie można usunąć widoku.",
-      "defaultFailed": "Nie można zmienić Twojego widoku domyślnego.",
+      "startViewFailed": "Nie można zmienić Twojego widoku początkowego.",
       "copyFailed": "Nie można skopiować linku."
     },
     "searchNotSavedNote": "Widoki nie zachowują wyszukiwanego tekstu."
@@ -2656,7 +2680,9 @@
     "boards": "Wróć do tablic",
     "clients": "Wróć do klientów",
     "contacts": "Wróć do kontaktów",
+    "contact": "Wróć do kontaktu",
     "assets": "Wróć do zasobów",
+    "asset": "Wróć do zasobu",
     "siteAudits": "Wróć do audytów lokalizacji",
     "licenses": "Wróć do licencji",
     "projects": "Wróć do projektów",
@@ -2682,6 +2708,8 @@
     "taxRates": "Wróć do stawek podatkowych",
     "quickBooksSettings": "Wróć do ustawień QuickBooks",
     "serviceRequests": "Wróć do zgłoszeń serwisowych",
+    "serviceRequest": "Wróć do zgłoszenia serwisowego",
+    "surveyTemplates": "Wróć do szablonów ankiet",
     "myRequests": "Wróć do moich zgłoszeń",
     "knowledgeBase": "Wróć do bazy wiedzy",
     "articles": "Wróć do artykułów",

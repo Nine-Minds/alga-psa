@@ -5,6 +5,7 @@ import logger from '@alga-psa/core/logger';
 import { getAccountingSyncSettings } from './accountingSyncSettings';
 import { SyncOperationsRepository } from './syncOperationsRepository';
 import { ADAPTER_EXPORT_CAPABILITIES, adapterAutoExportsTaxPendingDrafts } from '../../adapters/accounting/registry';
+import { isAdjustmentCreditApplication, isAdjustmentPayment } from './adjustmentOperationExportGuard';
 import { findAdjustmentCreditNotes } from './adjustmentDocumentExportGuard';
 import { resolveConnectedAccountingIntegration } from './connectedAccountingIntegration';
 
@@ -596,6 +597,8 @@ export async function enqueueExternalPaymentPush(
       return;
     }
 
+    if (await isAdjustmentPayment(knex, tenantId, params.paymentId)) return;
+
     // Route to the provider the tenant is actually connected to instead of
     // assuming QBO. An export-only provider (Xero) still gets the op so the
     // capability gate produces its observable outcome rather than silently
@@ -702,6 +705,8 @@ export async function enqueueCreditApplication(
     if (!decision.shouldEnqueue || !decision.realm) {
       return;
     }
+
+    if (await isAdjustmentCreditApplication(knex, tenantId, params.allocationId, params.creditNoteInvoiceId)) return;
 
     const currencyCode = await invoiceCurrencyCode(knex, tenantId, params.targetInvoiceId);
 

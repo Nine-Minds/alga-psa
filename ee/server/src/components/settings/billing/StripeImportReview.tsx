@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast';
 import { Upload } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -25,11 +25,12 @@ import {
   classifyImport, rowFingerprint,
   type AlgaState, type MatchOutcome, type MethodPlan, type RowPlan, type RowTarget, type StripeCustomerSnapshot,
 } from '@ee/lib/payments/stripeImportClassifier';
-import type { ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
+import type { BillingEmailGaps, ImportRowResult } from '@ee/lib/payments/StripeCustomerImportService';
 import { StripeImportChoice } from './StripeImportChoice';
 import {
-  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, initialChoice, initialOrder, rowStatus, stubCustomer,
-  type ReadState, type RowStatus, type StatusFilter,
+  CUSTOMER_ID_PATTERN, STATUS_FILTERS, fillFromFile, filterOf, importOutcome, indexBillingEmailGaps, initialChoice,
+  initialOrder, missingBillingEmail, rowStatus, stubCustomer,
+  type ImportOutcome, type ReadState, type RowStatus, type StatusFilter,
 } from './stripeImportReviewModel';
 
 /** Customers per request: small enough that progress moves, large enough to use the server's fan-out. */
@@ -62,6 +63,7 @@ const StripeImportReview: React.FC = () => {
   const { t } = useTranslation('msp/billing-settings');
   const [listing, setListing] = useState<Listing | null>(null);
   const [alga, setAlga] = useState<AlgaState | null>(null);
+  const [emailGaps, setEmailGaps] = useState<BillingEmailGaps>({ billingProfileIds: [], clientIds: [] });
   const [listError, setListError] = useState<string | null>(null);
   const [reads, setReads] = useState<Record<string, ReadState>>({});
   const [choices, setChoices] = useState<Record<string, RowTarget>>({});
@@ -109,9 +111,10 @@ const StripeImportReview: React.FC = () => {
       const res = await getStripeImportReviewAction();
       if (run !== generation.current) return;
       if (!res.success || !res.data) { setListError(res.error ?? ''); return; }
-      const { customers, matches, truncated, alga: state } = res.data;
+      const { customers, matches, truncated, alga: state, billingEmailGaps } = res.data;
       const order = initialOrder(customers, matches, state);
       setAlga(state);
+      setEmailGaps(billingEmailGaps);
       setListing({ order, matches, truncated, listed: customers.length, customers: Object.fromEntries(customers.map((c) => [c.id, c])) });
       setChoices(Object.fromEntries(order.map((id) => [id, initialChoice(matches[id])])));
       await readAll(order);
@@ -149,6 +152,7 @@ const StripeImportReview: React.FC = () => {
     }));
   }, [listing, alga, reads, choices]);
 
+  const gapIndex = useMemo(() => indexBillingEmailGaps(emailGaps, alga?.profiles ?? []), [emailGaps, alga]);
   const byId = useMemo(() => new Map(rows.map((row) => [row.id, row])), [rows]);
   const names = (ids: string[] | undefined) => (ids ?? []).map((id) => {
     const row = byId.get(id);
@@ -214,11 +218,15 @@ const StripeImportReview: React.FC = () => {
         return next;
       });
       setAlga(res.data.alga);
+      if (res.data.billingEmailGaps) setEmailGaps(res.data.billingEmailGaps);
       setResults(Object.fromEntries(outcome));
       setReport(rows.filter((row) => outcome.has(row.id) || (!row.linked && row.status !== 'linked'))
         .map((row) => ({ id: row.id, result: outcome.get(row.id) })));
       setAttested((previous) => new Set([...previous].filter((id) => !outcome.has(id))));
-      toast.success(t('payment.import.done', { defaultValue: 'Import finished' }));
+      const summary = importOutcome(res.data.results);
+      if (summary.kind === 'succeeded') toast.success(t('payment.import.done', { defaultValue: 'Import finished' }));
+      else if (summary.kind === 'partial') toast(outcomeText(summary), { icon: '⚠️' });
+      else toast.error(outcomeText(summary));
       imported = true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('payment.import.errors.execute', { defaultValue: 'Import failed' }));
@@ -276,10 +284,11 @@ const StripeImportReview: React.FC = () => {
       {method.last4 ? `•••• ${method.last4}` : ''} &middot; {t(`payment.import.methodActions.${method.action}`, { defaultValue: method.action })}
       {method.reason ? ` (${t(`payment.import.methodReasons.${method.reason}`, { defaultValue: method.reason })})` : ''}
       {method.usdRequiredForAutopay && (method.action === 'import' || method.action === 'already-imported') &&
-        <span className="ml-1">{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</span>}
+        <span>{' '}{t('payment.import.bankUsdOnly', { defaultValue: 'USD billing is required for default selection and auto-pay.' })}</span>}
       {method.setAsDefault ? ` · ${t('payment.import.default', { defaultValue: 'default' })}` : ''}
       {method.scaRisk && (method.action === 'import' || method.action === 'already-imported') && (
-        <span className="ml-1 text-[rgb(var(--badge-warning-text))]">
+        <span className="text-[rgb(var(--badge-warning-text))]">
+          {' '}
           {t('payment.import.scaRisk', { defaultValue: 'SCA risk: no proof it was saved for off-session use' })}
         </span>
       )}
@@ -316,10 +325,15 @@ const StripeImportReview: React.FC = () => {
     result.error ?? null,
   ].filter(Boolean).join(' · ');
 
-  // Minimum widths let the columns share a narrow window: a hidden Status column would hide why a row is blocked.
+  const outcomeText = ({ kind, succeeded, failed }: ImportOutcome) => kind === 'none'
+    ? t('payment.import.noneImported', { defaultValue: 'Import failed. No customers were imported. Failed: {{failed}}.', failed })
+    : t('payment.import.doneWithFailures', { defaultValue: 'Import finished with failures. Succeeded: {{succeeded}}. Failed: {{failed}}.', succeeded, failed });
+
+  const reportOutcome = importOutcome(report?.flatMap(({ result }) => result ?? []) ?? []);
+
   const columns: ColumnDefinition<Row>[] = [
     {
-      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', id: 'customer', sortable: false, width: '18%', minWidth: '180px',
+      title: t('payment.import.table.customer', { defaultValue: 'Stripe customer' }), dataIndex: 'id', kind: 'name', id: 'customer', sortable: false,
       render: (_value, row) => (
         <div className="whitespace-normal [overflow-wrap:anywhere]">
           <div className="font-medium">{nameOf(row.customer)}</div>
@@ -334,7 +348,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', id: 'choice', sortable: false, width: '28%', minWidth: '240px',
+      title: t('payment.import.table.importTo', { defaultValue: 'Import to' }), dataIndex: 'id', kind: 'control', id: 'choice', sortable: false,
       render: (_value, row) => (
         <StripeImportChoice
           customer={row.customer} choice={row.choice} plan={row.plan} outcome={listing.matches[row.id]} linked={row.linked}
@@ -344,12 +358,12 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', id: 'methods', sortable: false, width: '22%', minWidth: '170px',
+      title: t('payment.import.table.methods', { defaultValue: 'Saved payment methods' }), dataIndex: 'id', kind: 'longText', id: 'methods', sortable: false,
       render: (_value, row) => {
         if (row.read?.state === 'reading') return <span className="text-xs">{statusLabel('reading')}</span>;
         if (row.read?.state === 'failed') {
           return (
-            <div className="text-xs space-y-1 whitespace-normal">
+            <div className="text-xs space-y-help whitespace-normal">
               <div>{row.read.error || t('payment.import.errors.read', { defaultValue: 'This customer could not be read from Stripe' })}</div>
               <Button id={`stripe-import-retry-${row.id}`} variant="outline" size="sm" onClick={() => void readBatch([row.id])}>
                 {t('payment.import.retry', { defaultValue: 'Retry' })}
@@ -361,7 +375,7 @@ const StripeImportReview: React.FC = () => {
       },
     },
     {
-      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', id: 'status', sortable: false, width: '18%', minWidth: '170px',
+      title: t('payment.import.table.status', { defaultValue: 'Status' }), dataIndex: 'id', kind: 'status', id: 'status', sortable: false,
       render: (_value, row) => (
         <div id={`stripe-import-status-${row.id}`} className="whitespace-normal">
           <div className="font-medium">{statusLabel(row.status)}</div>
@@ -378,6 +392,11 @@ const StripeImportReview: React.FC = () => {
             </div>
           )}
           {row.status === 'needs-choice' && !row.plan.reason && matchNote(row) && <div className="text-xs">{matchNote(row)}</div>}
+          {missingBillingEmail(row.plan, gapIndex) && (
+            <div className="text-xs text-[rgb(var(--badge-warning-text))]">
+              {t('payment.import.warnings.no-billing-email', { defaultValue: 'No billing email found. Payment links will fail until you add one.' })}
+            </div>
+          )}
           {row.read?.state === 'done' && row.plan.warnings.map((warning) => (
             <div key={warning} className="text-xs text-[rgb(var(--badge-warning-text))]">{t(`payment.import.warnings.${warning}`, { defaultValue: warning })}</div>
           ))}
@@ -386,7 +405,7 @@ const StripeImportReview: React.FC = () => {
       ),
     },
     {
-      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', id: 'autopay', sortable: false, width: '14%', minWidth: '150px',
+      title: t('payment.import.table.enroll', { defaultValue: 'Auto-pay' }), dataIndex: 'id', kind: 'longText', id: 'autopay', sortable: false,
       render: (_value, row) => {
         if (canEnroll(row)) {
           return (
@@ -423,7 +442,7 @@ const StripeImportReview: React.FC = () => {
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-field">
       {listing.truncated && (
         <Alert>
           <AlertDescription>
@@ -466,7 +485,8 @@ const StripeImportReview: React.FC = () => {
       </SettingsRow>
 
       {report && (
-        <Alert>
+        <Alert variant={reportOutcome.kind === 'partial' ? 'warning' : reportOutcome.kind === 'none' ? 'destructive' : undefined}>
+          {reportOutcome.kind !== 'succeeded' && <AlertTitle id="stripe-import-summary">{outcomeText(reportOutcome)}</AlertTitle>}
           <AlertDescription>
             <div id="stripe-import-results" className="space-y-1 max-h-80 overflow-y-auto">
               {report.map(({ id, result }) => {
@@ -486,7 +506,7 @@ const StripeImportReview: React.FC = () => {
         </Alert>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-field">
         <TextArea
           id="stripe-import-csv"
           label={t('payment.import.csv.label', { defaultValue: 'Or fill in choices from a file (client, billing profile, Stripe customer id)' })}
@@ -496,7 +516,7 @@ const StripeImportReview: React.FC = () => {
           rows={4}
         />
         <SettingsRow>
-          <label className="inline-flex items-center gap-2 text-sm cursor-pointer">
+          <label className="inline-flex min-h-control items-center gap-toolbar text-sm cursor-pointer">
             <Upload className="h-4 w-4" />
             <span>{t('payment.import.csv.upload', { defaultValue: 'Upload CSV' })}</span>
             <input id="stripe-import-file" type="file" accept=".csv,text/csv" className="hidden"

@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Per utilizzare i componenti fiscali, contrassegna questa aliquota come composita durante la modifica."
     },
     "brackets": {
-      "intro": "Gli scaglioni fiscali progressivi applicano aliquote diverse a diverse porzioni di un importo.",
       "precedence": "Quando vengono definiti gli scaglioni, questi hanno la precedenza sul tasso percentuale forfettario."
     }
   },

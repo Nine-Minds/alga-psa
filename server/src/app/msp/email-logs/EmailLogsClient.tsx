@@ -17,6 +17,7 @@ import {
 } from '@alga-psa/ui/components/ListToolbar';
 import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
 import type { ListState } from '@alga-psa/ui/lib/listAddress';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import {
   getEmailLogMetrics,
@@ -121,17 +122,20 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.time'),
         dataIndex: 'sent_at',
+        kind: 'date',
         render: (value) => formatSentAt(value, uiLocale),
       },
       {
         title: t('emailLogs.table.ticket'),
         dataIndex: 'ticket_number',
+        kind: 'identifier',
         keep: 4,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.recipient'),
         dataIndex: 'to_addresses',
+        kind: 'text',
         keep: 1,
         render: (value) => {
           const list = parseEmailList(value);
@@ -141,12 +145,14 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.subject'),
         dataIndex: 'subject',
+        kind: 'longText',
         keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.status'),
         dataIndex: 'status',
+        kind: 'status',
         keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();
@@ -154,7 +160,7 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
           const dotClass = isFailed ? 'bg-red-500' : 'bg-emerald-500';
           const label = v ? v : '—';
           return (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex items-center gap-toolbar">
               <span className={`h-2 w-2 rounded-full ${dotClass}`} aria-hidden="true" />
               <span className="capitalize">{label}</span>
             </span>
@@ -225,7 +231,7 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
         title={t('emailLogs.detail.title')}
         draggable={false}
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button id="email-log-detail-close" variant="outline" onClick={() => setSelected(null)}>
               {t('emailLogs.close')}
             </Button>
@@ -237,8 +243,8 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
         </DialogHeader>
         <DialogContent>
           {selected && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-block">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
                 <div>
                   <div className="text-xs text-[rgb(var(--color-text-500))]">{t('emailLogs.detail.sentAt')}</div>
                   <div className="text-sm text-[rgb(var(--color-text-900))]">{formatSentAt(selected.sent_at, uiLocale)}</div>
@@ -278,10 +284,10 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
               </div>
 
               <div>
-                <div className="text-xs text-[rgb(var(--color-text-500))] mb-1">{t('emailLogs.detail.metadata')}</div>
-                <pre className="text-xs bg-gray-50 border border-gray-200 rounded-md p-3 overflow-auto max-h-72">
+                <div className="text-xs text-[rgb(var(--color-text-500))] mb-label">{t('emailLogs.detail.metadata')}</div>
+                <CodeBlock className="max-h-72">
                   {JSON.stringify(selected.metadata ?? {}, null, 2)}
-                </pre>
+                </CodeBlock>
               </div>
             </div>
           )}

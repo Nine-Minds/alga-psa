@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialDaysRemaining_many": "Pro-proeftydperk aktief — {{count}} dae oor.",
     "trialExpiresIn_few": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
-    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou."
+    "trialExpiresIn_many": "Die Pro-proeftydperk verval oor {{count}} dae. Voer ’n lisensiesleutel in om die Pro-funksies te behou.",
+    "trialWithWrongTenantLicense": "Pro-proeftydperk aktief tot {{date}}. Die gestoorde lisensie is vir ’n ander toestel uitgereik en neem nie daarna oor nie. Aktiveer die regte lisensie om Pro te behou."
   },
   "nav": {
     "dashboard": "Kontrolepaneel",
@@ -176,7 +177,10 @@
     "showingOfTotal": "{{shown}} van {{total}} word gewys — tik om die resultate te beperk",
     "selected": "Gekies",
     "selectedOption": "{{label}} gekies",
-    "useCustomValue": "Gebruik “{{value}}”"
+    "useCustomValue": "Gebruik “{{value}}”",
+    "attention_one": "{{count}} veld verg aandag",
+    "attention_other": "{{count}} velde verg aandag",
+    "helpFor": "Hulp vir {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuwe kliënt",
@@ -1779,7 +1783,7 @@
       "documentTitle": "Magtig {{client}}",
       "consentTitle": "Magtig toegang",
       "consentRequest": "<strong>{{client}}</strong> versoek toegang tot AlgaPSA <em>met u identiteit</em>.",
-      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Instellings → MCP ontkoppel.",
+      "consentScope": "Dit sal die MCP-nutsgoed met u eie toegangsregte in hierdie werkruimte kan gebruik. U kan dit enige tyd onder Profiel → API en MCP ontkoppel.",
       "approve": "Keur goed",
       "deny": "Weier"
     },
@@ -2151,13 +2155,31 @@
     "removeFilter": "Verwyder filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolomme",
-      "moveUp": "Skuif {{column}} op",
-      "moveDown": "Skuif {{column}} af"
+      "hidden": "Versteek",
+      "someHidden": "Sommige kolomme is versteek",
+      "alwaysShown": "Altyd sigbaar",
+      "move": "Skuif {{column}}: sleep, of gebruik die op- en af-pyltjiesleutels",
+      "moved": "{{column}}, posisie {{position}} van {{total}}"
+    },
+    "density": "Digtheid",
+    "display": {
+      "title": "Vertoon"
     },
     "defaultView": "Verstekaansig",
-    "unsavedChanges": "Hierdie aansig bevat wysigings wat nog nie gestoor is nie.",
+    "view": "Aansig",
+    "changed": {
+      "view": "Gewysig sedert hierdie aansig gestoor is",
+      "default": "Verskil van die verstekaansig"
+    },
+    "defaults": {
+      "board": "Verstek vir hierdie bord",
+      "everyone": "Verstek vir almal",
+      "saveBoard": "Stoor as verstek vir hierdie bord",
+      "saveEveryone": "Stoor as verstek vir almal",
+      "resetBoard": "Stel hierdie bord terug na die verstek vir almal"
+    },
     "searchPlaceholder": "Soek aansigte",
     "noMatches": "Geen ooreenstemmende aansigte nie",
     "sections": {
@@ -2167,7 +2189,7 @@
       "sharedEmpty": "Nog geen gedeelde aansigte nie"
     },
     "labels": {
-      "myDefault": "My verstekaansig",
+      "startView": "My beginaansig",
       "sharedByYou": "Deur u gedeel"
     },
     "visibility": {
@@ -2177,8 +2199,8 @@
     "actions": {
       "delete": "Skrap",
       "manage": "Bestuur",
-      "setDefault": "Stel as my verstekaansig",
-      "clearDefault": "Verwyder my verstekkeuse",
+      "setStartView": "Stel as my beginaansig",
+      "clearStartView": "Moet nie meer as my beginaansig gebruik nie",
       "copyLink": "Kopieer skakel",
       "saveChangesTo": "Stoor wysigings aan “{{name}}”",
       "saveAsNew": "Stoor as nuwe aansig…",
@@ -2213,8 +2235,8 @@
       "saved": "“{{name}}” gestoor",
       "updated": "“{{name}}” bygewerk",
       "deleted": "Aansig geskrap",
-      "defaultSet": "Verstekaansig ingestel",
-      "defaultCleared": "Verstekkeuse vir aansig verwyder",
+      "startViewSet": "Beginaansig ingestel",
+      "startViewCleared": "Beginaansig verwyder",
       "linkCopied": "Skakel gekopieer",
       "droppedReferences": "Sommige items in “{{name}}” bestaan nie meer nie en is oorgeslaan: {{fields}}"
     },
@@ -2230,7 +2252,7 @@
       "cannotReadList": "U het nie toestemming om hierdie lys te bekyk nie.",
       "saveFailed": "Die aansig kon nie gestoor word nie.",
       "deleteFailed": "Die aansig kon nie geskrap word nie.",
-      "defaultFailed": "U verstekaansig kon nie verander word nie.",
+      "startViewFailed": "U beginaansig kon nie verander word nie.",
       "copyFailed": "Die skakel kon nie gekopieer word nie."
     },
     "searchNotSavedNote": "Aansigte behou nie u soekteks nie."
@@ -2630,7 +2652,9 @@
     "boards": "Terug na borde",
     "clients": "Terug na kliënte",
     "contacts": "Terug na kontakpersone",
+    "contact": "Terug na kontakpersoon",
     "assets": "Terug na bates",
+    "asset": "Terug na bate",
     "siteAudits": "Terug na vestigingsoudits",
     "licenses": "Terug na lisensies",
     "projects": "Terug na projekte",
@@ -2656,6 +2680,8 @@
     "taxRates": "Terug na belastingtariewe",
     "quickBooksSettings": "Terug na QuickBooks-instellings",
     "serviceRequests": "Terug na diensversoeke",
+    "serviceRequest": "Terug na diensversoek",
+    "surveyTemplates": "Terug na opnamesjablone",
     "myRequests": "Terug na my versoeke",
     "knowledgeBase": "Terug na kennisbasis",
     "articles": "Terug na artikels",

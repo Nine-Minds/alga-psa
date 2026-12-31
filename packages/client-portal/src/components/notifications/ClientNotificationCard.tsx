@@ -98,12 +98,12 @@ export function ClientNotificationCard({
   return (
     <button
       type="button"
-      className={`w-full rounded-md border-l-4 p-4 text-left transition-shadow card-elevated card-elevated-hover ${getBorderColor(activity.status)} ${activity.isRead ? 'bg-[rgb(var(--color-card))]' : 'bg-primary-50'}${priorityCardClass}`}
+      className={`w-full rounded-md border-l-4 p-card text-left transition-shadow card-elevated card-elevated-hover ${getBorderColor(activity.status)} ${activity.isRead ? 'bg-[rgb(var(--color-card))]' : 'bg-primary-50'}${priorityCardClass}`}
       onClick={handleClick}
       id={`notification-card-${activity.id}`}
     >
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex min-w-0 items-center gap-2 truncate">
+      <div className="mb-head flex items-center justify-between">
+        <div className="flex min-w-0 items-center gap-toolbar truncate">
           {getNotificationIcon(activity.status)}
           <h3 className="truncate font-medium text-gray-900">{activity.title}</h3>
           {!activity.isRead ? (
@@ -112,12 +112,12 @@ export function ClientNotificationCard({
         </div>
       </div>
 
-      <div className="mb-3 line-clamp-2 text-sm text-gray-500">
+      <div className="mb-block line-clamp-2 text-sm text-gray-500">
         {activity.message || activity.description || t('notifications.card.noMessage', { defaultValue: 'No message' })}
       </div>
 
       <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {priorityIndicator ? (
             <span className="flex items-center gap-1 text-gray-500" title={t('notifications.card.priority', {
               priority: priorityIndicator.label,

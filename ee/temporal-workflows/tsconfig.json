@@ -106,6 +106,7 @@
       "js-yaml": ["../../node_modules/@types/js-yaml", "../../node_modules/js-yaml"],
       "@alga-psa/workflow-streams": ["../../packages/workflow-streams/src/streams"],
       "@alga-psa/workflow-streams/*": ["../../packages/workflow-streams/src/streams/*"],
+      "@alga-psa/ee-avalara/*": ["../packages/avalara/src/*"],
       "@alga-psa/ee-salesbuildr/*": ["../packages/salesbuildr/src/*"],
       "@alga-psa/workflows": ["../packages/workflows/src/index.ts"],
       "@alga-psa/workflows/runtime": ["../packages/workflows/src/runtime/index.ts"],

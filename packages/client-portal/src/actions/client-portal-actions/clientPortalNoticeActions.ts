@@ -6,6 +6,7 @@ import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { permissionError, type ActionPermissionErrorShape } from '@alga-psa/ui/lib/errorHandling';
 import { isUuidShaped } from '@alga-psa/validation';
 import type { Knex } from 'knex';
+import { canAccessClientPortal, getClientIdFromPortalSession } from '../../lib/clientAuth';
 import type { IUserWithRoles } from '@alga-psa/types';
 import {
   NOTICE_AUDIENCE_TYPES,
@@ -29,6 +30,11 @@ import {
   type NoticeDetail,
   type NoticeListItem,
 } from '../../lib/clientPortalNoticesDb';
+import {
+  dismissPortalNotice,
+  listPortalNotices,
+  type PortalNotice,
+} from '../../lib/clientPortalNoticesPortalDb';
 
 /** Structured, non-throwing outcomes. `code` is a stable key; the UI owns the text. */
 export type NoticeActionFailure =
@@ -204,4 +210,42 @@ export const previewClientPortalNoticeAudience = withAuth(async (user, { tenant 
   if (malformed.length > 0) return { success: false as const, code: 'invalid_targets' as const, missingTargetIds: malformed };
   const clients = await clientReadNarrowing(knex, tenant, user);
   return previewAudienceClientNames(knex, tenant, { audienceType: audience.audienceType, targetIds }, clients);
+});
+
+// ---------------------------------------------------------------------------
+// Portal delivery (S4). The client and user ids come only from the session: neither action
+// accepts a client or user id. Nothing renders these yet (S5).
+// ---------------------------------------------------------------------------
+
+export type DismissClientPortalNoticeResult =
+  | { success: true }
+  | { success: false; code: 'not_found' | 'not_dismissible' };
+
+/**
+ * Notices for the session user's client: live, audience-matched, not dismissed by this user,
+ * critical first then newest. `content` is the raw locale map; resolve it with
+ * resolveNoticeContent(content, userLocale). Users with no client get [].
+ */
+export const getActiveClientPortalNotices = withAuth(async (user, { tenant }): Promise<PortalNotice[]> => {
+  if (!canAccessClientPortal(user)) return [];
+  const { knex } = await createTenantKnex();
+  const clientId = await getClientIdFromPortalSession(knex, user, tenant);
+  if (!clientId) return [];
+  return listPortalNotices(knex, tenant, user.user_id, clientId, new Date());
+});
+
+/**
+ * Dismisses a notice for the calling user only. Idempotent. Refused (nothing written, nothing
+ * thrown) when the notice is not visible to this user (missing, other tenant, not live, not in
+ * their audience, or no client) or is not dismissible (critical is never dismissible).
+ */
+export const dismissClientPortalNotice = withAuth(async (user, { tenant }, noticeId: string): Promise<DismissClientPortalNoticeResult> => {
+  if (!isUuidShaped(noticeId)) return { success: false, code: 'not_found' };
+  if (!canAccessClientPortal(user)) return { success: false, code: 'not_found' };
+  const { knex } = await createTenantKnex();
+  const clientId = await getClientIdFromPortalSession(knex, user, tenant);
+  if (!clientId) return { success: false, code: 'not_found' };
+  const outcome = await dismissPortalNotice(knex, tenant, user.user_id, clientId, noticeId, new Date());
+  if (outcome === 'dismissed') return { success: true };
+  return { success: false, code: outcome === 'not_dismissible' ? 'not_dismissible' : 'not_found' };
 });

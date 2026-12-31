@@ -3,9 +3,10 @@ import {
   buildListViewSettingsSchema,
   clientListViewFiltersSchema,
   contactListViewFiltersSchema,
+  normalizeListColumns,
 } from '@alga-psa/list-views';
 import { createClientListViewAdapter, createContactListViewAdapter } from './clientListViewAdapters';
-import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS, normalizeListColumns } from './clientListColumns';
+import { CLIENT_LIST_COLUMNS, CONTACT_LIST_COLUMNS } from './clientListColumns';
 
 describe('client list view adapter', () => {
   const adapter = createClientListViewAdapter({ defaultPageSize: 10, knownTags: new Set(['vip', 'msp']) });
@@ -21,7 +22,7 @@ describe('client list view adapter', () => {
     const captured = adapter.capture(live);
     expect(schema.safeParse(captured).success).toBe(true);
     const applied = adapter.apply(captured, { ...live, filters: {}, pageSize: 10, columnSizing: undefined });
-    expect(applied).toEqual({ ...live, ...normalizeListColumns(CLIENT_LIST_COLUMNS) });
+    expect(applied).toEqual({ ...live, ...normalizeListColumns(CLIENT_LIST_COLUMNS.columns) });
     expect(adapter.differs(applied, captured)).toBe(false);
     expect(adapter.differs({ ...applied, filters: { ...applied.filters, lifecycle: 'former' } }, captured)).toBe(true);
   });
@@ -107,7 +108,7 @@ describe('contact list view adapter', () => {
     const captured = schema.parse(adapter.capture(live)) as ReturnType<typeof adapter.capture>;
     expect(adapter.apply(captured, initial)).toEqual(live);
     expect(adapter.differs(live, settings)).toBe(false);
-    expect(adapter.apply(null, live)).toMatchObject(normalizeListColumns(CONTACT_LIST_COLUMNS));
+    expect(adapter.apply(null, live)).toMatchObject(normalizeListColumns(CONTACT_LIST_COLUMNS.columns));
   });
 
   const A = '11111111-1111-4111-8111-111111111111';

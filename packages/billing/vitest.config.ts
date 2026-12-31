@@ -281,6 +281,7 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
       'src/models/templateSaveUpsert.citus.test.ts',
+      'src/repositories/taxProviderDocumentUpsert.citus.test.ts',
       // Client AR must stay a single-shard, co-located join on Citus.
       'src/actions/billingProfileArActions.citus.test.ts',
       // Shared pure balance formula used by REST invoice reads and the client portal.

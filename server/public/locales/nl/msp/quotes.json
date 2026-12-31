@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "convertToSalesOrder": "Converteren naar verkooporder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Offerte bewerken",
-      "editTemplate": "Offertesjabloon bewerken",
       "newQuote": "Nieuwe offerte",
       "newTemplate": "Nieuwe offertesjabloon",
       "quote": "Offerte",
@@ -278,16 +276,13 @@
       "newTemplate": "Nieuw offertesjabloon",
       "editQuote": "Offerte bewerken",
       "newQuote": "Nieuwe offerte",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertetotaal",
-      "totalsError": "Belasting en totaal zijn niet actueel: pas de regels opnieuw aan of laad de pagina opnieuw."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nieuwe offerte",
       "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Voor {{clientName}}",
       "expires": "Verloopt op {{date}}"
     },
@@ -404,6 +399,14 @@
       "oneTimeLabel": "Titel van eenmalige sectie",
       "monthlyPlaceholder": "Maandelijks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied van {{count}} regel aangepast aan {{clientName}}.",
+      "changed_other": "Belastinggebied van {{count}} regels aangepast aan {{clientName}}.",
+      "kept_one": "{{count}} regel behoudt een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "kept_other": "{{count}} regels behouden een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "useClientArea": "Belastinggebied van {{clientName}} gebruiken",
+      "newClient": "de nieuwe klant"
     }
   },
   "quoteDetail": {
@@ -557,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Regelitems",
     "actions": {
       "addDiscount": "Korting toevoegen",
       "collapse": "Instorten",
@@ -646,6 +648,13 @@
       "needMoreLocations": "Deze klant heeft maar één actieve locatie. Voeg in klantinstellingen een tweede locatie toe voor offertes met meerdere locaties.",
       "allLocationsInUse": "Elke actieve locatie van deze klant heeft al een groep op deze offerte.",
       "emptyGroup": "Nog geen items voor deze locatie."
+    },
+    "productDescription": {
+      "edited": "Aangepast voor deze offerte",
+      "label": "Productbeschrijving",
+      "matchesProduct": "Komt overeen met het product",
+      "productGone": "Product staat niet meer in de catalogus",
+      "useCurrent": "Huidige productbeschrijving gebruiken"
     },
     "taxUnresolved": {
       "badge": "Geen belastingtarief voor {{region}}",

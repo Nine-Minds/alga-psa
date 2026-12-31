@@ -164,6 +164,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('reports.warranty.columns.device', { defaultValue: 'Device' }),
         dataIndex: 'name',
+        kind: 'name',
         render: (_value: string, row: WarrantyDeviceRow) => (
           <span className="font-medium text-[rgb(var(--color-text-900))]">{row.name || row.asset_id}</span>
         ),
@@ -171,24 +172,28 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('devices.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
+        kind: 'text',
         keep: 4,
         render: (value: string | null) => typeLabelFor(value, t),
       },
       {
         title: t('reports.warranty.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'serial_number',
+        kind: 'identifier',
         keep: 3,
         render: (_value: string | null, row: WarrantyDeviceRow) => serialOf(row) || '—',
       },
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location',
+        kind: 'text',
         keep: 5,
         render: (value: string | null) => value || '—',
       },
       {
         title: t('reports.warranty.columns.expiry', { defaultValue: 'Warranty ends' }),
         dataIndex: 'warranty_end_date',
+        kind: 'date',
         keep: 1,
         render: (value: string, row: WarrantyDeviceRow) => (
           <span
@@ -203,6 +208,7 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('reports.warranty.columns.timeRemaining', { defaultValue: 'Time remaining' }),
         dataIndex: 'bucket',
+        kind: 'text',
         keep: 2,
         // Not sortable: the stored value is a slug, so sorting it would order the groups
         // `d30, d60, d90, expired, later…`. The expiry column sorts the same devices correctly.

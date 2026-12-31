@@ -33,3 +33,8 @@ export function ticketConversationHref(href: string, target: TicketConversationL
   else if (url.hash.startsWith(COMMENT_HASH_PREFIX)) url.hash = '';
   return url.href;
 }
+
+/** The ticket stream behind a drawer may hold the same anchors, so a drawer prefixes its own. */
+export function ticketConversationMessageAnchorId(id: string, commentId: string, isInDrawer?: boolean) {
+  return `${isInDrawer ? `${id}-` : ''}comment-${commentId}`;
+}

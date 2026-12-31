@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Rechercher des tâches...",
     "caseSensitive": "Sensible à la casse",
     "wholeWord": "Mot entier",
-    "spacing": {
-      "compact": "Compacte",
-      "spacious": "Spacieux",
-      "decrease": "Réduire l'espacement de la liste",
-      "increase": "Augmenter l'espacement de la liste",
-      "reset": "Réinitialiser l'espacement de la liste"
-    },
     "selectPhaseToViewKanban": "Veuillez sélectionner ou créer une phase pour afficher le tableau Kanban.",
     "selectPhaseToAddCard": "Veuillez sélectionner une phase avant d’ajouter une carte.",
     "selectPhaseToAddTask": "Veuillez sélectionner une phase avant d’ajouter une tâche.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} terminées",
     "selectedPhaseCompletionHelp": "Affiche le pourcentage de tâches terminées uniquement pour la phase sélectionnée « {{phaseName}} »",
     "showStickyStatusNames": "Afficher les noms de statut figés",
-    "hideStickyStatusNames": "Masquer les noms de statut figés",
     "pinHeader": "Épingler l’en-tête en haut",
-    "unpinHeader": "Désépingler l’en-tête",
-    "showHideColumns": "Afficher/masquer les colonnes",
-    "columns": "Colonnes",
-    "showAll": "Tout afficher",
-    "noColumns": "Aucune colonne disponible",
     "allColumnsHidden": "Toutes les colonnes sont masquées",
     "allColumnsHiddenHint": "Affichez une ou plusieurs colonnes pour voir vos tâches.",
     "showAllColumns": "Afficher toutes les colonnes",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "Mois",
     "today": "Aujourd'hui",
     "dragHint": "Faites glisser une barre pour la replanifier, ou ses bords pour modifier sa durée.",
-    "displayOptions": "Options d'affichage",
     "showBlocking": "Liens bloquants",
     "showBlockingHint": "Flèches entre les tâches à terminer dans l'ordre",
     "showRelated": "Liens associés",
@@ -2112,6 +2098,7 @@
     "cancel": "Annuler"
   },
   "kanbanZoom": {
+    "label": "Largeur des colonnes",
     "compact": {
       "label": "Compact"
     },

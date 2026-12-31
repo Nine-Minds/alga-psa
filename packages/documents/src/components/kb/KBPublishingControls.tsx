@@ -226,7 +226,7 @@ export default function KBPublishingControls({
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium">{t('publishing.title', { defaultValue: 'Publishing' })}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-block">
         {/* Current Status */}
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">{t('publishing.currentStatus', { defaultValue: 'Current status' })}</span>

@@ -1,0 +1,400 @@
+import { validate as isUuid } from 'uuid';
+import { tenantDb, type AdjustmentAccountingConnections, type AlgapayAdjustmentEffectRow } from '@alga-psa/db';
+import type { AccountingExternalChange } from '@alga-psa/types';
+import { ALGAPAY_ACCOUNTING_OPERATIONS } from '@alga-psa/billing/services/accountingSync/accountingSync.types';
+import type {
+  AccountingSyncOperation, AdjustmentSyncPlan, AdjustmentSyncScope, AdjustmentSyncWork,
+} from '@alga-psa/billing/services/accountingSync/accountingSync.types';
+import {
+  getAccountingSyncSettings, type AccountingSyncSettings,
+} from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
+import { isInvoiceEligibleForAutoExport } from '@alga-psa/billing/services/accountingSync/syncProducers';
+import { findInvoiceAccountingMapping } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
+import { collectAdjustmentOriginalHolds, SyncOperationsRepository } from '@alga-psa/billing/services/accountingSync/syncOperationsRepository';
+import { resolveXeroRealmAliasIds } from '@alga-psa/integrations/lib/xero/xeroRealmIdentity';
+import type { ExternalEntityMappingRow } from '@alga-psa/billing/services/accountingSync/syncMappingLedger';
+
+const ACTIVE_INVOICE_STATUSES = ['sent', 'paid', 'overdue', 'partially_applied', 'pending'];
+// Delivery records remote references under the step's mapping type and the
+// immutable effect ID (the draw effect ID for application and restoration).
+// The original document mappings still use the existing invoice/payment keys.
+// A provider can confirm an inbound echo by recording organisationId,
+// entityType and the exact observed syncToken on the step mapping.
+const STEP_MAPPING_TYPES = [
+  'algapay_adjustment_effect', 'algapay_cash_note_refund', 'algapay_credit_application', 'algapay_credit_restoration',
+];
+
+type ConnectionReader = (tenant: string) => Promise<AdjustmentAccountingConnections>;
+type Readiness = Pick<AdjustmentSyncWork, 'state' | 'reason' | 'remoteIds'>;
+
+const waiting = (reason: string): Readiness => ({ state: 'waiting', reason });
+const blocked = (reason: string): Readiness => ({ state: 'blocked', reason });
+const ready = (remoteIds: Record<string, string>): Readiness => ({ state: 'ready', remoteIds });
+
+function destinationRealms(scope: AdjustmentSyncScope, organisation: string, connections: AdjustmentAccountingConnections) {
+  if (scope.adapterType !== 'xero') return [scope.targetRealm];
+  const candidates = connections.candidates.filter(candidate => candidate.adapterType === 'xero');
+  const identities = Object.fromEntries(candidates.flatMap(candidate => candidate.organisationId ? [
+    [candidate.targetRealm, { connectionId: candidate.targetRealm, xeroTenantId: candidate.organisationId }] as const,
+  ] : []));
+  return resolveXeroRealmAliasIds(identities, scope.targetRealm).filter(realm =>
+    realm === scope.targetRealm || !candidates.some(candidate =>
+      candidate.targetRealm === realm && candidate.organisationId !== organisation));
+}
+
+function mappingLookup(scope: AdjustmentSyncScope, organisation: string, realms: string[]) {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  return async (entityType: string, id: string) => {
+    const rows = await db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
+      .where({ alga_entity_type: entityType, alga_entity_id: id });
+    const compatible = rows.filter(row =>
+      row.integration_type === scope.adapterType && realms.includes(row.external_realm_id ?? '') &&
+      !row.deleted_at && row.metadata?.deleted !== true && row.external_entity_id?.trim() &&
+      (STEP_MAPPING_TYPES.includes(entityType)
+        ? row.metadata?.organisationId === organisation
+        : !row.metadata?.organisationId || row.metadata.organisationId === organisation) &&
+      !['voided', 'external_voided', 'unlinked', 'drift', 'reversed'].includes(row.sync_status ?? ''));
+    const remoteIds = new Set(compatible.map(row => row.external_entity_id));
+    return {
+      id: remoteIds.size === 1 ? compatible[0].external_entity_id : undefined,
+      // Existing incompatible links are historical ownership evidence.
+      conflict: rows.length > 0 && remoteIds.size !== 1,
+    };
+  };
+}
+type FindMapping = ReturnType<typeof mappingLookup>;
+
+function originalQueueReason(original: AccountingSyncOperation | undefined, kind: string): Readiness {
+  // Delivery and mapping can be observed on separate cycles. A delivered
+  // original without a usable mapping still cannot release its correction.
+  if (!original || ['pending', 'in_progress', 'done'].includes(original.status)) {
+    return waiting(`awaiting_original_${kind}_mapping`);
+  }
+  return blocked(`original_${kind}_export_requires_resolution`);
+}
+
+async function originalReadiness(
+  scope: AdjustmentSyncScope, operation: AccountingSyncOperation, settings: AccountingSyncSettings,
+  organisation: string, realms: string[], plan: AdjustmentSyncPlan, schedule: boolean,
+): Promise<Readiness> {
+  const source = operation.payload?.source as { invoiceId?: string; paymentId?: string } | undefined;
+  const clientId = operation.payload?.clientId;
+  const currency = operation.payload?.currency;
+  if (!source?.invoiceId || !source.paymentId || typeof clientId !== 'string' || typeof currency !== 'string') {
+    return blocked('missing_original_financial_identity');
+  }
+  const { invoiceId, paymentId } = source;
+
+  // Separate the scheduling transaction from delivery. Lock the source row so
+  // two effects (or cycles) cannot independently create prerequisite work.
+  return scope.knex.transaction(async trx => {
+    const db = tenantDb(trx, scope.tenantId);
+    const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).forUpdate()
+      .first('client_id', 'invoice_date', 'finalized_at', 'status', 'invoice_type', 'is_prepayment', 'tax_source', 'total_amount', 'currency_code');
+    const payment = await db.table('invoice_payments').where({ payment_id: paymentId, invoice_id: invoiceId })
+      .first('amount', 'payment_method', 'reference_number');
+    const amount = Number(payment?.amount);
+    if (!invoice || invoice.client_id !== clientId || invoice.currency_code !== currency ||
+      !payment || !Number.isSafeInteger(amount) || amount <= 0) {
+      return blocked('missing_original_financial_evidence');
+    }
+
+    const mapping = mappingLookup({ ...scope, knex: trx }, organisation, realms);
+    const [customer, sale, settlement] = await Promise.all([
+      mapping('client', clientId), mapping('invoice', invoiceId), mapping('invoice_payment', paymentId),
+    ]);
+    if (sale.conflict) return blocked('original_invoice_mapping_requires_resolution');
+    if (settlement.conflict) return blocked('original_payment_mapping_requires_resolution');
+    if (customer.conflict) return blocked('original_customer_mapping_requires_resolution');
+
+    const repo = new SyncOperationsRepository(trx);
+    const destination = { tenant: scope.tenantId, adapterType: scope.adapterType, targetRealm: scope.targetRealm };
+    if (!sale.id) {
+      const cutoff = Date.parse(settings.autoSyncStartDate?.slice(0, 10) ?? '');
+      const documentDate = invoice.invoice_date ? new Date(invoice.invoice_date).getTime() : NaN;
+      if (!invoice.finalized_at || !Number.isFinite(cutoff) || !Number.isFinite(documentDate)) {
+        return blocked('missing_original_invoice_eligibility_evidence');
+      }
+      if (documentDate < cutoff) return blocked('original_invoice_predates_accounting_cutoff');
+      if (!ACTIVE_INVOICE_STATUSES.includes(invoice.status) || invoice.is_prepayment ||
+        !['standard', null].includes(invoice.invoice_type ?? null) || !(Number(invoice.total_amount) > 0) ||
+        !isInvoiceEligibleForAutoExport(invoice, settings, scope.adapterType)) {
+        return blocked('original_invoice_excluded_from_auto_export');
+      }
+      if (await findInvoiceAccountingMapping(trx, scope.tenantId, invoiceId)) {
+        return blocked('original_invoice_export_history_requires_resolution');
+      }
+      if (!customer.id && !(scope.adapterType === 'quickbooks_online' && settings.autoProvisionCustomers)) {
+        return waiting('awaiting_original_customer_mapping');
+      }
+      const original = await repo.ensureOriginalExport({
+        ...destination, operation: 'export_invoice', algaEntityType: 'invoice', algaEntityId: invoiceId,
+        payload: { adjustmentPrerequisiteOrganisation: organisation },
+      }, schedule);
+      if (original?.payload?.adjustmentPrerequisiteOrganisation &&
+        original.payload.adjustmentPrerequisiteOrganisation !== organisation) {
+        return blocked('original_accounting_destination_changed');
+      }
+      if (original) plan.allowedOriginals.add(original.op_id);
+      plan.heldInvoices.delete(invoiceId);
+      return originalQueueReason(original, 'invoice');
+    }
+    if (schedule) {
+      const existing = await repo.ensureOriginalExport({
+        ...destination, operation: 'export_invoice', algaEntityType: 'invoice', algaEntityId: invoiceId,
+      }, false);
+      if (existing?.status === 'pending') {
+        if (existing.payload?.reason === 'drift_reexport') {
+          // An operator deliberately requested a re-export in this destination.
+          plan.heldInvoices.delete(invoiceId);
+        } else {
+          await repo.satisfyPending(scope.tenantId, scope.adapterType, 'export_invoice', [invoiceId], scope.targetRealm);
+        }
+      }
+    }
+    if (!customer.id) return waiting('awaiting_original_customer_mapping');
+    if (!settlement.id) {
+      if (!payment.reference_number || payment.payment_method !== 'algapay') {
+        return blocked('missing_original_payment_export_evidence');
+      }
+      const original = await repo.ensureOriginalExport({
+        ...destination, operation: 'record_payment', algaEntityType: 'invoice_payment', algaEntityId: paymentId,
+        payload: {
+          adjustmentPrerequisiteOrganisation: organisation,
+          invoiceId, amountCents: amount, referenceNumber: payment.reference_number,
+          provider: payment.payment_method, currencyCode: currency,
+        },
+      }, schedule);
+      if (original && (
+        (original.payload?.adjustmentPrerequisiteOrganisation &&
+          original.payload.adjustmentPrerequisiteOrganisation !== organisation) ||
+        original.payload?.amountCents !== amount ||
+        original.payload?.invoiceId !== invoiceId ||
+        original.payload?.currencyCode !== currency ||
+        original.payload?.referenceNumber !== payment.reference_number
+      )) {
+        return blocked('original_payment_export_payload_mismatch');
+      }
+      if (original) plan.allowedOriginals.add(original.op_id);
+      plan.heldPayments.delete(paymentId);
+      return originalQueueReason(original, 'payment');
+    }
+
+    if (schedule) {
+      await repo.satisfyPending(scope.tenantId, scope.adapterType, 'record_payment', [paymentId], scope.targetRealm);
+    }
+    return ready({ customer: customer.id, invoice: sale.id, payment: settlement.id });
+  });
+}
+
+async function creditWork(
+  scope: AdjustmentSyncScope, operation: AccountingSyncOperation, parent: AdjustmentSyncWork,
+  findMapping: FindMapping | undefined,
+): Promise<AdjustmentSyncWork[]> {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .where({ effect_id: parent.effectId, effect_kind: 'credit_issuance' }).first();
+  if (!issuance?.credit_note_invoice_id || !issuance.credit_tracking_id) return [];
+
+  // The immutable draw and completed restoration transaction ARE the durable
+  // work list. Derive from those records on every pass, including after the
+  // issuance operation completes. No post-commit enqueue can lose a draw.
+  const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .where({ leg_id: issuance.leg_id, effect_kind: 'credit_application' })
+    .orderBy('posted_at').orderBy('effect_id');
+  const note = await findMapping?.('invoice', issuance.credit_note_invoice_id);
+  const result: AdjustmentSyncWork[] = [];
+  for (const effect of effects) {
+    const allocation = await db.table('credit_allocations')
+      .where({ allocation_id: effect.credit_allocation_id, transaction_id: effect.transaction_id })
+      .first('invoice_id', 'billing_profile_id', 'amount');
+    const targetInvoiceId = allocation?.invoice_id as string | undefined;
+    const invoice = targetInvoiceId ? await db.table('invoices').where({ invoice_id: targetInvoiceId })
+      .first('client_id', 'currency_code', 'billing_profile_id') : undefined;
+    const target = targetInvoiceId ? await findMapping?.('invoice', targetInvoiceId) : undefined;
+    const amountMinor = Number(effect.amount_minor);
+    const hasEvidence = invoice && invoice.client_id === operation.payload?.clientId &&
+      invoice.currency_code === operation.payload?.currency &&
+      invoice.billing_profile_id === allocation?.billing_profile_id &&
+      invoice.billing_profile_id === operation.payload?.billingProfileId &&
+      Number.isSafeInteger(amountMinor) && amountMinor > 0 && amountMinor <= Number(allocation?.amount) &&
+      effect.source_effect_key === effect.credit_allocation_id &&
+      effect.adjustment_id === issuance.adjustment_id && effect.attempt_id === issuance.attempt_id;
+    const current = findMapping && parent.state === 'ready' ? (
+      !hasEvidence ? blocked('missing_credit_allocation_evidence')
+        : !note?.id ? (note?.conflict ? blocked('credit_note_mapping_requires_resolution') : waiting('awaiting_credit_note_mapping'))
+        : !target?.id ? (target?.conflict ? blocked('destination_invoice_mapping_requires_resolution') : waiting('awaiting_destination_invoice_mapping'))
+        : ready({ creditNote: note.id, invoice: target.id })
+    ) : { state: parent.state, reason: parent.reason };
+    const [applied, restored] = await Promise.all([
+      findMapping?.('algapay_credit_application', effect.effect_id),
+      findMapping?.('algapay_credit_restoration', effect.effect_id),
+    ]);
+    const identity = {
+      operationId: operation.op_id, effectId: effect.effect_id,
+      allocationId: effect.credit_allocation_id ?? undefined, targetInvoiceId,
+      currency: operation.payload?.currency as string, amountMinor,
+    };
+    if (!applied?.id) result.push({
+      ...identity, step: 'credit_application', reference: effect.effect_id,
+      ...(applied?.conflict || restored?.id || restored?.conflict
+        ? blocked('credit_application_mapping_requires_resolution') : current),
+    });
+
+    if (!targetInvoiceId) continue;
+    const [restoration, ...extra] = await db.table('transactions')
+      .where({ type: 'credit_adjustment', status: 'completed', invoice_id: targetInvoiceId })
+      .whereRaw("metadata ->> 'reversal_of' = ?", [effect.transaction_id]);
+    if (!restoration) continue;
+    if (restored?.id) continue;
+    const draws = restoration.metadata?.restored_credits;
+    const matching = Array.isArray(draws) ? draws.filter(draw => draw.creditId === issuance.credit_tracking_id) : [];
+    const restorationReadiness = extra.length || matching.length !== 1 || matching[0].amount !== amountMinor
+      ? blocked('ambiguous_credit_restoration_evidence')
+      : restored?.conflict ? blocked('credit_restoration_mapping_requires_resolution')
+      : current.state !== 'ready' ? current
+      : !applied?.id ? waiting('awaiting_credit_application_mapping')
+      : ready({ ...current.remoteIds, application: applied.id });
+    result.push({
+      ...identity, step: 'credit_restoration', reference: `${effect.effect_id}:${restoration.transaction_id}`,
+      ...restorationReadiness,
+    });
+  }
+  return result;
+}
+
+export async function planDelivery(
+  scope: AdjustmentSyncScope, readConnections: ConnectionReader, schedule: boolean, includeCashNoteRefund: boolean,
+): Promise<AdjustmentSyncPlan> {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const operations = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+    .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS])
+    .where(builder => builder.where({ status: 'pending' }).orWhere(done =>
+      done.where({ status: 'done', adapter_type: scope.adapterType, target_realm: scope.targetRealm })
+        .whereIn('operation', includeCashNoteRefund
+          ? ['algapay_spendable_credit', 'algapay_cash_correction'] : ['algapay_spendable_credit'])))
+    .whereNotNull('target_realm');
+  const inScope = (op: AccountingSyncOperation) =>
+    op.adapter_type === scope.adapterType && op.target_realm === scope.targetRealm;
+  const holds = collectAdjustmentOriginalHolds(operations
+    .filter(op => op.status === 'pending' && inScope(op)).map(op => op.payload));
+  const plan: AdjustmentSyncPlan = { ...holds, work: [], allowedOriginals: new Set() };
+  if (!operations.length) return plan;
+  const [settings, connections] = await Promise.all([
+    getAccountingSyncSettings(scope.knex, scope.tenantId), readConnections(scope.tenantId),
+  ]);
+  const matchesBinding = (op: AccountingSyncOperation) => {
+    const organisation = op.target_organisation_id;
+    return Boolean(organisation && connections.tenant === scope.tenantId &&
+      connections.candidates.some(candidate => candidate.adapterType === op.adapter_type &&
+        candidate.targetRealm === op.target_realm && candidate.organisationId === organisation) &&
+      (!settings.defaultRealm || [op.target_realm, organisation].includes(settings.defaultRealm)));
+  };
+  for (const operation of operations) {
+    const organisation = operation.target_organisation_id;
+    const compatible = organisation && matchesBinding(operation);
+    const unavailable = connections.unavailableProviders.some(provider => provider === operation.adapter_type);
+    const destinationDelay = unavailable ? waiting('original_accounting_destination_identity_unavailable')
+      : blocked('original_accounting_destination_changed');
+    if (!inScope(operation)) {
+      if (!compatible) {
+        const reason = `${destinationDelay.state}: ${destinationDelay.reason}`;
+        if (operation.last_error !== reason) {
+          await new SyncOperationsRepository(scope.knex).setDependencyReason(scope.tenantId, operation.op_id, reason);
+        }
+      }
+      continue;
+    }
+    const realms = organisation && compatible ? destinationRealms(scope, organisation, connections) : [];
+    const findMapping = organisation && compatible ? mappingLookup(scope, organisation, realms) : undefined;
+    const prerequisite = !organisation || !compatible ? destinationDelay
+      : operation.status === 'done' ? ready({})
+      : await originalReadiness(scope, operation, settings, organisation, realms, plan, schedule);
+    const parent: AdjustmentSyncWork = {
+      operationId: operation.op_id, effectId: operation.alga_entity_id,
+      step: 'correction', reference: operation.alga_entity_id, ...prerequisite,
+    };
+    if (operation.status === 'pending') {
+      plan.work.push(parent);
+      const reason = parent.reason ? `${parent.state}: ${parent.reason}` : null;
+      if (operation.last_error !== reason) {
+        await new SyncOperationsRepository(scope.knex).setDependencyReason(scope.tenantId, operation.op_id, reason);
+      }
+    }
+    if (includeCashNoteRefund && operation.operation === 'algapay_cash_correction') {
+      const noteId = operation.payload?.creditNoteInvoiceId;
+      const note = typeof noteId === 'string' ? await findMapping?.('invoice', noteId) : undefined;
+      const refund = await findMapping?.('algapay_cash_note_refund', parent.effectId);
+      if (!refund?.id) plan.work.push({
+        operationId: parent.operationId, effectId: parent.effectId, reference: `cash-note-refund:${parent.reference}`, step: 'cash_note_refund',
+        ...(parent.state !== 'ready' ? prerequisite
+          : refund?.conflict ? blocked('cash_note_refund_mapping_requires_resolution')
+          : note?.id ? ready({ ...prerequisite.remoteIds, cashNote: note.id })
+          : note?.conflict ? blocked('cash_note_mapping_requires_resolution') : waiting('awaiting_cash_note_mapping')),
+      });
+    }
+    if (operation.operation === 'algapay_spendable_credit') {
+      plan.work.push(...await creditWork(scope, operation, parent, findMapping));
+    }
+  }
+  return plan;
+}
+
+export async function filterEchoes(
+  scope: AdjustmentSyncScope, changes: AccountingExternalChange[], readConnections: ConnectionReader,
+): Promise<AccountingExternalChange[]> {
+  const candidates = changes.filter(change =>
+    ['Payment', 'CreditMemo', 'RefundReceipt'].includes(change.entityType));
+  if (!candidates.length) return changes;
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const query = db.table<ExternalEntityMappingRow>('tenant_external_entity_mappings')
+    .where({ integration_type: scope.adapterType })
+    .whereIn('alga_entity_type', STEP_MAPPING_TYPES)
+    .whereIn('external_entity_id', [...new Set(candidates.map(change => change.externalId))])
+    .whereNull('deleted_at');
+  // QBO has no historical alias. With Xero, either the connection ID
+  // or its organisation ID may have been stored on the step mapping.
+  if (scope.adapterType === 'quickbooks_online') query.where({ external_realm_id: scope.targetRealm });
+  const mappings = (await query).filter(row => candidates.some(change =>
+    row.external_entity_id === change.externalId &&
+    (!row.metadata?.entityType || row.metadata.entityType === change.entityType)));
+  if (!mappings.length) return changes;
+  const connections = await readConnections(scope.tenantId);
+  const organisation = connections.candidates.find(candidate =>
+    candidate.adapterType === scope.adapterType && candidate.targetRealm === scope.targetRealm)?.organisationId;
+  if (!organisation || connections.tenant !== scope.tenantId ||
+    connections.unavailableProviders.some(provider => provider === scope.adapterType)) {
+    // Fail before generic inbound application. The cycle retains its cursor
+    // so a later poll can verify ownership against the original destination.
+    throw new Error('Accounting destination identity unavailable for a potential AlgaPay adjustment echo');
+  }
+  const realms = destinationRealms(scope, organisation, connections);
+  const owned = mappings.filter(row => realms.includes(row.external_realm_id ?? '') &&
+    row.metadata?.organisationId === organisation && isUuid(row.alga_entity_id));
+  if (!owned.length) return changes;
+  const effects = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .whereIn('effect_id', [...new Set(owned.map(row => row.alga_entity_id))]);
+  const applications = new Map(effects.filter(effect => effect.effect_kind === 'credit_application')
+    .map(effect => [effect.effect_id, effect.leg_id]));
+  const issuance = await db.table<AlgapayAdjustmentEffectRow>('algapay_adjustment_effects')
+    .where({ effect_kind: 'credit_issuance' }).whereIn('leg_id', [...new Set(applications.values())]);
+  const bindings = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+    .where({ adapter_type: scope.adapterType, target_realm: scope.targetRealm, target_organisation_id: organisation })
+    .whereIn('algapay_effect_id', [...effects, ...issuance].map(effect => effect.effect_id));
+  const boundEffects = new Set(bindings.map(operation => operation.algapay_effect_id));
+  const boundLegs = new Set(issuance.filter(effect => boundEffects.has(effect.effect_id)).map(effect => effect.leg_id));
+  const echoes = new Set(candidates.filter(change => {
+    if (change.deleted || !change.syncToken) return false;
+    const matches = owned.filter(row => row.external_entity_id === change.externalId &&
+      row.metadata?.entityType === change.entityType);
+    // Provider adapters persist the exact observed version alongside the
+    // remote reference. Edited and ambiguous records keep their normal path.
+    if (matches.length !== 1 || matches[0].metadata?.syncToken !== change.syncToken) return false;
+    const [match] = matches;
+    const legId = applications.get(match.alga_entity_id);
+    return match.alga_entity_type === 'algapay_credit_application' || match.alga_entity_type === 'algapay_credit_restoration'
+      ? Boolean(legId && boundLegs.has(legId))
+      : boundEffects.has(match.alga_entity_id);
+  }));
+  return changes.filter(change => !echoes.has(change));
+}

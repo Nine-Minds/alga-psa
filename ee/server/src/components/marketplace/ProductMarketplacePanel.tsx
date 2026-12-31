@@ -438,18 +438,20 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.vendor', { defaultValue: 'Vendor' }),
         dataIndex: 'vendorName',
+        kind: 'text',
         keep: 3,
         render: (val: string | null) => val || '—',
       },
       {
         title: t('marketplace.product.offers.offer', { defaultValue: 'Offer / SKU' }),
         dataIndex: 'offerName',
+        kind: 'name',
         keep: 'always',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.offerName}</div>
             {row.externalOfferCode && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.externalOfferCode}
               </div>
             )}
@@ -459,6 +461,7 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.term', { defaultValue: 'Term' }),
         dataIndex: 'commitmentTerm',
+        kind: 'text',
         keep: 2,
         render: (_: unknown, row) =>
           [row.commitmentTerm, row.billingTerm].filter(Boolean).join(' / ') || '—',
@@ -466,9 +469,10 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.effectiveCost', { defaultValue: 'Effective wholesale cost' }),
         dataIndex: 'effectiveUnitCost',
+        kind: 'status',
         keep: 1,
         render: (_: unknown, row) => (
-          <div className="space-y-1">
+          <div className="space-y-fact">
             {row.effectiveCostStatus === 'resolved' ? (
               <div className="font-medium tabular-nums">
                 {formatDecimalMoney(format, row.effectiveUnitCost, row.effectiveCurrencyCode)}
@@ -513,6 +517,7 @@ export default function ProductMarketplacePanel({
       {
         title: t('marketplace.product.offers.authorityPolicy', { defaultValue: 'Source of authority' }),
         dataIndex: 'costAuthorityPolicy',
+        kind: 'control',
         keep: 4,
         sortable: false,
         render: (_: unknown, row) => (
@@ -534,6 +539,7 @@ export default function ProductMarketplacePanel({
       {
         title: '',
         dataIndex: 'offerKey',
+        kind: 'actions',
         keep: 'always',
         id: 'offer-actions',
         sortable: false,
@@ -562,7 +568,7 @@ export default function ProductMarketplacePanel({
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4">
+      <div className="rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile">
         <LoadingIndicator
           text={t('marketplace.product.loading', { defaultValue: 'Loading supplier offers & pricing rules...' })}
           spinnerProps={{ size: 'sm' }}
@@ -586,7 +592,7 @@ export default function ProductMarketplacePanel({
   return (
     <div
       id="product-marketplace-panel"
-      className="space-y-4 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-4"
+      className="space-y-field rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile"
     >
       <div className="flex items-center justify-between">
         <div>
@@ -600,7 +606,7 @@ export default function ProductMarketplacePanel({
             })}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="product-marketplace-refresh"
             type="button"
@@ -644,7 +650,7 @@ export default function ProductMarketplacePanel({
       )}
 
       {/* Active Product Pricing Policy Assignment */}
-      <div className="space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3">
+      <div className="space-y-field border-t border-[rgb(var(--color-border-200))] pt-block">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-700))]">
             {t('marketplace.product.policy.title', { defaultValue: 'Product pricing policy' })}
@@ -659,7 +665,7 @@ export default function ProductMarketplacePanel({
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div>
             <Label htmlFor="product-marketplace-policy-select">
               {t('marketplace.product.policy.selectPolicy', { defaultValue: 'Pricing policy' })}
@@ -751,8 +757,8 @@ export default function ProductMarketplacePanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div className="flex items-end gap-2">
+        <div className="flex flex-wrap items-end justify-between gap-toolbar">
+          <div className="flex items-end gap-toolbar">
             <div>
               <Label htmlFor="product-marketplace-publish-date">
                 {t('marketplace.product.policy.effectiveDate', { defaultValue: 'Publication effective date' })}
@@ -795,7 +801,7 @@ export default function ProductMarketplacePanel({
         {catalogPreview && (
           <div
             id="product-marketplace-publish-preview"
-            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-3 text-sm"
+            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-sm"
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-[rgb(var(--color-text-900))]">
@@ -887,7 +893,7 @@ export default function ProductMarketplacePanel({
         title={t('marketplace.product.linkDialog.title', { defaultValue: 'Link supplier offer' })}
         className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="product-link-offer-cancel"
               type="button"
@@ -911,7 +917,7 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="mt-2 space-y-3">
+          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="space-y-field">
             {overview.unmappedOffers.length > 0 && (
               <div>
                 <Label htmlFor="product-link-existing-offer">
@@ -952,7 +958,7 @@ export default function ProductMarketplacePanel({
                     ]}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-field">
                   <div>
                     <Label htmlFor="product-link-offer-name">
                       {t('marketplace.product.linkDialog.offerName', { defaultValue: 'Offer name' })}
@@ -975,7 +981,7 @@ export default function ProductMarketplacePanel({
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-field">
                   <div>
                     <Label htmlFor="product-link-commitment">
                       {t('marketplace.product.linkDialog.commitmentTerm', { defaultValue: 'Commitment' })}
@@ -1045,7 +1051,7 @@ export default function ProductMarketplacePanel({
         })}
         className="max-w-md"
         footer={
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="product-manual-cost-cancel"
               type="button"
@@ -1068,8 +1074,8 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="mt-2 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="space-y-field">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="product-manual-cost-amount">
                   {t('marketplace.product.manualCost.amount', { defaultValue: 'Unit wholesale cost' })}
@@ -1093,7 +1099,7 @@ export default function ProductMarketplacePanel({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="product-manual-cost-unit">
                   {t('marketplace.product.manualCost.unit', { defaultValue: 'Unit of measure' })}

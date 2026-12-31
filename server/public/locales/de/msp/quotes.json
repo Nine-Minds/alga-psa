@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplizieren",
       "back": "Zurück",
-      "moreActions": "Weitere Aktionen",
       "cancel": "Abbrechen",
       "previewPdf": "PDF-Vorschau",
       "convertToSalesOrder": "In Kundenauftrag umwandeln",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Angebot bearbeiten",
-      "editTemplate": "Angebotsvorlage bearbeiten",
       "newQuote": "Neues Angebot",
       "newTemplate": "Neue Angebotsvorlage",
       "quote": "Angebot",
@@ -278,16 +276,13 @@
       "newTemplate": "Neue Angebotsvorlage",
       "editQuote": "Angebot bearbeiten",
       "newQuote": "Neues Angebot",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Angebotsgesamtbetrag",
-      "totalsError": "Steuer und Gesamtsumme sind nicht aktuell – bearbeiten Sie die Positionen erneut oder laden Sie die Seite neu."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Neues Angebot",
       "newQuoteTemplate": "Neue Angebotsvorlage"
     },
     "subtitle": {
-      "template": "Vorlage · {{description}}",
       "forClient": "Für {{clientName}}",
       "expires": "Läuft ab am {{date}}"
     },
@@ -404,6 +399,14 @@
       "oneTimeLabel": "Titel des einmaligen Abschnitts",
       "monthlyPlaceholder": "Monatlich",
       "oneTimePlaceholder": "Einmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Steuergebiet bei {{count}} Position an {{clientName}} angepasst.",
+      "changed_other": "Steuergebiet bei {{count}} Positionen an {{clientName}} angepasst.",
+      "kept_one": "{{count}} Position behält ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "kept_other": "{{count}} Positionen behalten ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "useClientArea": "Steuergebiet von {{clientName}} verwenden",
+      "newClient": "den neuen Kunden"
     }
   },
   "quoteDetail": {
@@ -557,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",
@@ -646,6 +648,13 @@
       "needMoreLocations": "Dieser Kunde hat nur einen aktiven Standort. Fügen Sie in den Kundeneinstellungen einen zweiten Standort hinzu, um Multi-Site-Angebote zu aktivieren.",
       "allLocationsInUse": "Jeder aktive Standort dieses Kunden hat auf diesem Angebot bereits eine Gruppe.",
       "emptyGroup": "Noch keine Positionen für diesen Standort."
+    },
+    "productDescription": {
+      "edited": "Für dieses Angebot bearbeitet",
+      "label": "Produktbeschreibung",
+      "matchesProduct": "Entspricht dem Produkt",
+      "productGone": "Produkt nicht mehr im Katalog",
+      "useCurrent": "Aktuelle Produktbeschreibung verwenden"
     },
     "taxUnresolved": {
       "badge": "Kein Steuersatz für {{region}}",

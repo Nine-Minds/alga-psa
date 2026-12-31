@@ -467,9 +467,7 @@
   },
   "contractDialog": {
     "actions": {
-      "createContract": "Créer un contrat",
-      "saveAsDraft": "Enregistrer en brouillon",
-      "updateContract": "Mettre à jour le contrat"
+      "saveAsDraft": "Enregistrer en brouillon"
     },
     "documents": {
       "loading": "Chargement des documents..."
@@ -477,22 +475,22 @@
     "form": {
       "billingFrequencyLabel": "Fréquence de facturation *",
       "billingFrequencyPlaceholder": "Sélectionnez la fréquence de facturation",
-      "clientLabel": "Client *",
+      "clientLabel": "Client",
       "clientPlaceholder": "Sélectionnez un client",
-      "contractNameLabel": "Nom du contrat *",
+      "contractNameLabel": "Nom du contrat",
       "contractNamePlaceholder": "par ex., Services MSP standard",
       "currencyHint": "La devise est basée sur le paramètre de devise par défaut du client.",
-      "descriptionLabel": "Description (facultatif)",
+      "descriptionLabel": "Description",
       "descriptionPlaceholder": "Ajoutez toute note supplémentaire concernant ce contrat...",
       "endDateHint": "Laisser vide pour les contrats en cours qui n'ont pas de date de fin fixe.",
-      "endDateLabel": "Date de fin (facultatif)",
+      "endDateLabel": "Date de fin",
       "noticePeriodLabel": "Période de préavis (jours)",
       "renewalModePlaceholder": "Sélectionnez le mode de renouvellement",
       "renewalSettingsDescription": "Configurez le comportement de renouvellement pour cette affectation de contrat client.",
       "renewalSettingsTitle": "Paramètres de renouvellement",
       "renewalTermLabel": "Durée de renouvellement (mois)",
       "selectClientFirst": "Sélectionnez d'abord un client",
-      "startDateLabel": "Date de début *",
+      "startDateLabel": "Date de début",
       "useTenantDefaultsDescription": "Appliquer les paramètres de mode de renouvellement et de période de préavis au niveau de l'organisation.",
       "useTenantDefaultsLabel": "Utiliser les valeurs par défaut de renouvellement du locataire",
       "billingProfileLabel": "Profil de facturation",
@@ -501,8 +499,8 @@
       "contractCadencePresetsKeepFrequency": "Les lignes sélectionnées sur le calendrier propre au contrat ({{lineCount}}) conservent leur propre fréquence."
     },
     "po": {
-      "amountLabel": "Montant du bon de commande (facultatif)",
-      "numberLabel": "Numéro de bon de commande *",
+      "amountLabel": "Montant du bon de commande",
+      "numberLabel": "Numéro de bon de commande",
       "numberPlaceholder": "par ex., PO-2024-12345",
       "requirePurchaseOrder": "Exiger un bon de commande",
       "requirePurchaseOrderTooltip": "Si activé, les factures ne peuvent pas être générées pour ce contrat sans fourniture d'un numéro de bon de commande."
@@ -534,7 +532,7 @@
     "presets": {
       "allTypes": "Tous les types",
       "empty": "Aucun préréglage de ligne de contrat disponible. Vous pouvez en ajouter plus tard.",
-      "heading": "Préréglages de ligne de contrat (facultatif)",
+      "heading": "Préréglages de ligne de contrat",
       "headingTooltip": "Sélectionnez les préréglages de ligne de contrat à copier dans ce contrat. Vous pouvez en ajouter d'autres plus tard.",
       "loading": "Chargement des préréglages de ligne de contrat...",
       "noMatches": "Aucun préréglage de ligne de contrat ne correspond à votre recherche.",
@@ -547,19 +545,26 @@
       "typePlaceholder": "Sélectionnez un type"
     },
     "title": {
-      "create": "Créer un contrat",
+      "create": "Nouveau contrat",
       "edit": "Modifier le contrat"
     },
     "validation": {
-      "billingFrequency": "Fréquence de facturation",
-      "client": "Client",
-      "contractName": "Nom du contrat",
+      "client": "Sélectionnez un client.",
+      "contractName": "Saisissez un nom de contrat.",
       "failedToSave": "Échec de l'enregistrement du contrat",
-      "noticePeriodInvalid": "Les jours de période de préavis doivent être un nombre entier non négatif",
-      "poNumberRequired": "Numéro de bon de commande (requis lorsque le bon de commande est activé)",
-      "renewalTermInvalid": "Les mois de durée de renouvellement doivent être un nombre entier positif pour les contrats à renouvellement automatique",
-      "requiredFields": "Veuillez renseigner les champs obligatoires :",
-      "startDate": "Date de début"
+      "noticePeriodInvalid": "Saisissez le préavis en jours entiers, 0 ou plus.",
+      "poNumberRequired": "Saisissez un numéro de bon de commande ou désactivez \"Exiger un bon de commande\".",
+      "renewalTermInvalid": "Saisissez la durée de renouvellement en mois entiers, 1 ou plus.",
+      "startDate": "Saisissez une date de début.",
+      "endBeforeStart": "La date de fin est antérieure à la date de début. Modifiez l’une des deux."
+    },
+    "sections": {
+      "contract": "Contrat",
+      "contractDescription": "À qui s’adresse le contrat et combien de temps il dure.",
+      "purchaseOrder": "Bon de commande",
+      "purchaseOrderDescription": "Pour un client qui ne paie que sur numéro de bon de commande.",
+      "lines": "Lignes de contrat",
+      "linesDescription": "Ce que ce contrat facture."
     }
   },
   "contractForm": {
@@ -2619,7 +2624,11 @@
       "title": "Notes de simulation",
       "scheduleWithoutFixedFee": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. Un calendrier tarifaire remplace un forfait, et cette ligne n'en a aucun : ses services sont facturés à l'unité ou sont des produits tarifés individuellement.",
       "scheduleWithoutService": "{{period}} : le tarif programmé de {{rate}} n'a rien changé sur {{line}}. La ligne n'a aucun service sur lequel facturer le forfait, donc rien n'est facturé à ce tarif.",
-      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingPrice": "{{serviceName}} n'a aucun prix en {{currencyCode}} pour la période {{period}} et en est donc exclu : le total est incomplet. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingHourlyRate": "{{serviceName}} n'a aucun tarif horaire en {{currencyCode}} : ses heures sont donc exclues. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingUsageRate": "{{serviceName}} n'a aucun tarif d'utilisation en {{currencyCode}} : son activité est donc exclue. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingProductPrice": "{{serviceName}} n'a aucun prix de produit en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
+      "missingLicensePrice": "{{serviceName}} n'a aucun prix de licence en {{currencyCode}}. Ajoutez un tarif au catalogue ou au service pour l'inclure.",
       "unnamedLine": "Ligne de contrat"
     },
     "emptyScenario": {

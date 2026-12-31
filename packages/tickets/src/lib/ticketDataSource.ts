@@ -41,6 +41,8 @@ import type {
 } from '../actions/ticketConversationActions';
 import type {
   discardTicketConversationDraft, getTicketConversationDraft, publishTicketConversationDraft, saveTicketConversationDraft,
+  prepareTicketConversationShare, listTicketConversationShareDetails,
+  consumePreparedTicketConversationDraft, listTicketConversationShareFiles,
 } from '../actions/ticketConversationDraftActions';
 import type {
   describeTicketConversationFiles, searchTicketConversationMentions, uploadTicketConversationFile,
@@ -739,7 +741,15 @@ export interface TicketResponsibilityMethods {
  * Ticket-scoped named conversations (S15). Native only: a ticket in another tenant has no local
  * conversations surface, so non-native sources omit this group.
  */
+export interface TicketConversationSharingMethods {
+  prepareTicketConversationShare: typeof prepareTicketConversationShare;
+  listTicketConversationShareDetails: typeof listTicketConversationShareDetails;
+  consumePreparedTicketConversationDraft: typeof consumePreparedTicketConversationDraft;
+  listTicketConversationShareFiles: typeof listTicketConversationShareFiles;
+}
+
 export interface TicketNamedConversationMethods {
+  sharing?: TicketConversationSharingMethods;
   canReadTicketConversationAnchor: typeof canReadTicketConversationAnchor;
   getTicketConversationActivity: typeof getTicketConversationActivity;
   getTicketConversationAttention: typeof getTicketConversationAttention;

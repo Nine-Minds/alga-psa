@@ -74,17 +74,20 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   const hoursColumns: ColumnDefinition<ClientHoursByServiceResult>[] = useMemo(() => [
     {
       title: t('billing.columns.service', { defaultValue: 'Service' }),
-      dataIndex: 'service_name'
+      dataIndex: 'service_name',
+      kind: 'name',
     },
     {
       title: t('billing.hoursByService.columns.serviceType', { defaultValue: 'Service type' }),
       dataIndex: 'service_type_name',
+      kind: 'text',
       keep: 2,
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('billing.hoursByService.columns.hours', { defaultValue: 'Hours' }),
       dataIndex: 'total_duration',
+      kind: 'number',
       keep: 1,
       render: (value: number) => (value / 60).toFixed(2)
     }
@@ -110,14 +113,14 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
 
   // Memoize the date filter card to prevent unnecessary re-renders
   const dateFilterCard = useMemo(() => (
-    <Card id="hours-date-filter-card" className="mb-6">
+    <Card id="hours-date-filter-card" className="mb-block">
       <CardHeader>
         <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date range' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-field">
           <div className="flex flex-col">
-            <label htmlFor="hours-start-date" className="text-sm font-medium text-gray-500 mb-1">
+            <label htmlFor="hours-start-date" className="text-sm font-medium text-gray-500 mb-label">
               {t('billing.filters.startDate', { defaultValue: 'Start date' })}
             </label>
             <DatePicker
@@ -136,7 +139,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
             />
           </div>
           <div className="flex flex-col">
-            <label htmlFor="hours-end-date" className="text-sm font-medium text-gray-500 mb-1">
+            <label htmlFor="hours-end-date" className="text-sm font-medium text-gray-500 mb-label">
               {t('billing.filters.endDate', { defaultValue: 'End date' })}
             </label>
             <DatePicker
@@ -154,7 +157,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               }
             />
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             <Button
               id="apply-date-filter-button"
               variant="outline"
@@ -169,7 +172,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               disabled={isExportBlocked || hoursByService.length === 0}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-2" />
+              <Download className="h-4 w-4 mr-toolbar" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton
@@ -185,23 +188,23 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
   ), [dateRange, handleDateRangeChange, handleExportCsv, hoursByService.length, isExportBlocked, t]);
 
   return (
-    <div id="hours-service-content" className="py-4">
+    <div id="hours-service-content">
       {dateFilterCard}
       
       {isHoursLoading ? (
-        <div id="hours-loading-skeleton" className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+        <div id="hours-loading-skeleton" className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       ) : hoursByService.length === 0 ? (
-        <Card id="hours-empty-state" className="p-6">
-          <div className="flex items-center justify-center py-8">
+        <Card id="hours-empty-state" className="p-card">
+          <div className="flex items-center justify-center py-empty">
             <div className="text-center">
               <Clock className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.hoursByService.empty.title', { defaultValue: 'No hours data available' })}</h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('billing.hoursByService.empty.description', { defaultValue: 'There are no billable hours recorded for the selected date range.' })}
               </p>
             </div>

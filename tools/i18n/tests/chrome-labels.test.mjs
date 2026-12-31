@@ -35,6 +35,8 @@ test('classifies each label class, ignoring case and surrounding space', () => {
     ['Create New Layout', ['createNew']],
     ['Create a ticket', ['createA']],
     ['Create an app', ['createA']],
+    ['Client name *', ['requiredStar']],
+    ['Email*', ['requiredStar']],
   ]) {
     assert.deepEqual(classify(value), expected, value);
   }
@@ -48,6 +50,12 @@ test('leaves longer labels and words that merely start with "back" alone', () =>
 
 test('leaves the wording of create buttons and confirm buttons alone', () => {
   for (const value of ['New ticket', 'Add line', 'Add newsletter', 'Create ticket', 'Create another', 'Create + View ticket', '+1 more']) {
+    assert.deepEqual(classify(value), [], value);
+  }
+});
+
+test('leaves a star that is not a required mark alone', () => {
+  for (const value of ['* Required fields', 'Files such as *.pdf', '5 * 3']) {
     assert.deepEqual(classify(value), [], value);
   }
 });
@@ -66,6 +74,14 @@ test('counts create wording in common.json too', (t) => {
     'features/billing.json': { location: '+ Add location' },
   });
   assert.deepEqual(toBaseline(labels), { common: { addNew: 1 }, 'features/billing': { typedPlus: 1 } });
+});
+
+test('counts typed required marks in common.json too', (t) => {
+  const labels = labelsFor(t, {
+    'common.json': { pickers: { board: 'Board *' } },
+    'msp/clients.json': { name: 'Client name *', hint: '* Required' },
+  });
+  assert.deepEqual(toBaseline(labels), { common: { requiredStar: 1 }, 'msp/clients': { requiredStar: 1 } });
 });
 
 test('accepts counts equal to the baseline', (t) => {

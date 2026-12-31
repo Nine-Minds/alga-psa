@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -44,6 +44,7 @@ vi.mock('@alga-psa/jobs/runner', () => ({ getJobRunner: async () => runner }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn(), unstable_noStore: vi.fn() }));
 
 import { getUserWithRoles, runWithTenant } from '@alga-psa/db';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { completeUploadSession, createUploadSession, receiveChunk } from '@alga-psa/documents/lib/documentUploadSessions';
 import { publishEvent, publishNonCatalogWorkflowEvent, publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { ticketDueDateSource } from '@alga-psa/jobs/lib/dateTriggers/sources/ticketDueDate';
@@ -51,6 +52,7 @@ import { autoCloseTicketsHandler } from '@alga-psa/jobs/handlers/autoCloseTicket
 import { createDateTriggerScanHandler } from '@alga-psa/jobs/handlers/dateTriggerScanHandler';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { MigrationDomainApplier } from '@alga-psa/jobs/lib/migrations/apply/MigrationDomainApplier';
 import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { CORE_DETAIL_MAPPING, WORKSPACE_MAPPING } from '@alga-psa/jobs/lib/migrations/apply/workspaceMapping';
 import { UNCARRIED_DETAILS } from '@alga-psa/jobs/lib/migrations/workspaceTableCoverage';
@@ -65,6 +67,7 @@ import { DUE, seedRecordDetails, type RecordDetailIds } from '../../../test-util
 import { signUp, type Edition, type Workspace } from '../../../test-utils/signedUpWorkspace';
 import { launchDateTriggeredWorkflows } from '@alga-psa/workflows/lib/dateTriggerLauncher';
 import { slaTimerHandler } from '../jobs/handlers/slaTimerHandler';
+import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import { createMigrationJob } from './migrationJobCreation';
 import { confirmTenantImport, getTenantImport, startTenantImport } from './tenantImportActions';
 
@@ -122,6 +125,36 @@ async function work(beforeApply?: (migrationJobId: string) => Promise<unknown>):
     if (name === 'migration_prepare') await handleMigrationPrepareJob(id, data as any);
     else { await beforeApply?.(data.migrationJobId); await handleMigrationApplyJob({ id, data } as any, {}); }
   }
+}
+
+/** The co-managed customer admin's download. Its admission is the handler's; this is the package it serves. */
+async function exportCoManagedPackage(source: Workspace) {
+  signIn(source);
+  const result = await new AmpExportService(db, source.tenant).exportWorkspace(), path = join(directory, `${randomUUID()}.amp`);
+  try { await copyFile(result.path, path); } finally { await result.dispose(); }
+  return { record: undefined, bytes: await readFile(path), path };
+}
+
+/** The installation operator's workspace import, which is how a co-managed download is restored. */
+async function restoreCoManagedPackage({ path }: { path: string }, name: string, change?: (migrationJobId: string) => Promise<unknown>) {
+  const targetTenant = randomUUID(), apply = MigrationDomainApplier.prototype.applyJob;
+  if (change) vi.spyOn(MigrationDomainApplier.prototype, 'applyJob').mockImplementationOnce(async function (this: MigrationDomainApplier, ...args) {
+    await change(args[0]);
+    return apply.apply(this, args);
+  });
+  const result = await new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name, email: 'owner@example.invalid' });
+  expect(result.state).toBe('completed');
+  return targetTenant;
+}
+
+/** A tenant's own export, restored into a tenant signed up for it. */
+async function restoreOwnPackage({ bytes }: { bytes: Buffer }, name: string, change?: (migrationJobId: string) => Promise<unknown>) {
+  const target = await signUp(db, 'community', name);
+  const { migrationJobId, review } = await uploadPackage(target, bytes);
+  expect(review.state, JSON.stringify([review.blockers, review.found])).toBe('ready');
+  expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
+  await work(change);
+  return target.tenant;
 }
 
 /** Settings > Import/Export > Imports, up to the review. */
@@ -333,7 +366,10 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     expect(review.gaps.filter(boards)).toEqual([said]);
   });
 
-  it('restores who may read each document and folder, and never widens it', async () => {
+  it.each([
+    { from: 'the tenant-owner export', exportFrom: exportPackage, restore: restoreOwnPackage, namesOwners: true },
+    { from: 'the co-managed export', exportFrom: exportCoManagedPackage, restore: restoreCoManagedPackage, namesOwners: false },
+  ])('restores who may read each document and folder of $from, and never widens it', async ({ exportFrom, restore, namesOwners }) => {
     const source = await signUp(db, 'community', 'Shared desk IT');
     await finishTicketing(source);
     const add = async (name: string, audience: string, is_client_visible = audience === 'requester') => {
@@ -343,17 +379,15 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const read = async (path: string) => {
       const reader = new AmpSqliteReader(path);
       try {
-        return { version: reader.manifestRows()[0].format_version, columns: reader.columnNames('documents'), folderColumns: reader.columnNames('document_folders') };
+        return { version: reader.manifestRows()[0].format_version, columns: reader.columnNames('documents'), folderColumns: reader.columnNames('document_folders'),
+          ownedFolders: reader.allRows('document_folders').filter(row => row.target_type != null || row.target_id != null) };
       } finally { reader.close(); }
     };
-    const arrive = async (bytes: Buffer, name: string, change?: (migrationJobId: string) => Promise<unknown>) => {
-      const target = await signUp(db, 'community', name);
-      const { migrationJobId, review } = await uploadPackage(target, bytes);
-      expect(review.state, JSON.stringify([review.blockers, review.found])).toBe('ready');
-      expect(await startTenantImport(migrationJobId, { fingerprint: review.fingerprint, acceptGaps: true, acceptReplacements: true })).toEqual({ ok: true });
-      await work(change);
-      expect((await rows('migration_record_outcomes', target.tenant, { action: 'failed' })).map(row => row.errors)).toEqual([]);
-      const found = async (table: string, label: string) => Object.fromEntries((await rows(table, target.tenant).where(label, 'like', 'Audience %'))
+    let arrivedIn = '';
+    const arrive = async (exported: { bytes: Buffer; path: string }, name: string, change?: (migrationJobId: string) => Promise<unknown>) => {
+      arrivedIn = await restore(exported, name, change);
+      expect((await rows('migration_record_outcomes', arrivedIn, { action: 'failed' })).map(row => row.errors)).toEqual([]);
+      const found = async (table: string, label: string) => Object.fromEntries((await rows(table, arrivedIn).where(label, 'like', 'Audience %'))
         .map(row => [row[label], [row.audience, row.is_client_visible]]));
       const documents = await found('documents', 'document_name');
       expect(await found('document_folders', 'folder_name')).toEqual(documents);
@@ -368,21 +402,33 @@ describe('the details, tags and custom fields of a full transfer', { timeout: 18
     const plain = { 'Audience clients': ['requester', true], 'Audience team': ['organization_private', false],
       'Audience shown later': ['requester', true], 'Audience hidden later': ['organization_private', false] };
     // Nothing here needs the field, so this is the package an older export writes: without it.
-    const older = await exportPackage(source), olderFile = await read(older.path);
+    const older = await exportFrom(source), olderFile = await read(older.path);
     expect(olderFile.version).toBe('2.13.0');
     expect([...olderFile.columns, ...olderFile.folderColumns]).not.toContain('audience');
-    expect(await arrive(older.bytes, 'Shared desk IT, from an older package')).toEqual(plain);
+    expect(await arrive(older, 'Shared desk IT, from an older package')).toEqual(plain);
 
     await add('Audience client IT', 'shared_it');
-    const { bytes, path, record } = await exportPackage(source);
-    expect((await read(path)).version).toBe('2.15.0');
-    expect(record.exclusions.filter(({ entity }) => entity === 'documents' || entity === 'document_folders')).toEqual([]);
-    expect(await arrive(bytes, 'Shared desk IT, moved')).toEqual({ ...plain, 'Audience client IT': ['shared_it', false] });
+    // Two folders of one path: the workspace's own, and one that belongs to a client's record.
+    const owner = await rows('clients', source.tenant).first();
+    const twice = { tenant: source.tenant, folder_path: '/Twice', folder_name: 'Twice' };
+    await rows('document_folders', source.tenant).insert([
+      { ...twice, folder_id: randomUUID(), audience: 'requester', is_client_visible: true },
+      { ...twice, folder_id: randomUUID(), audience: 'shared_it', is_client_visible: false, entity_type: 'client', entity_id: owner.client_id },
+    ]);
+    const exported = await exportFrom(source), { record } = exported, file = await read(exported.path);
+    expect(file.version).toBe('2.15.0');
+    expect(record?.exclusions.filter(({ entity }) => entity === 'documents' || entity === 'document_folders') ?? []).toEqual([]);
+    // Only the tenant's own export says whose a folder is: no `target_type` or `target_id` otherwise.
+    expect(file.ownedFolders.length > 0).toBe(namesOwners);
+    expect(await arrive(exported, 'Shared desk IT, moved')).toEqual({ ...plain, 'Audience client IT': ['shared_it', false] });
+    // A package that does not name the owners combines the two folders, under the narrower audience.
+    expect((await rows('document_folders', arrivedIn, { folder_name: 'Twice' })).map(row => [row.audience, row.is_client_visible]).sort())
+      .toEqual(namesOwners ? [['requester', true], ['shared_it', false]] : [['shared_it', false]]);
 
     // Validation refuses an unknown value. Should one get past it, the record arrives private, whatever its client flag says.
     const unknown = (migrationJobId: string) => db('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['documents', 'document_folders'])
       .update({ payload: db.raw(`payload::jsonb || '{"audience": "everyone"}'::jsonb`) });
-    expect(new Set(Object.values(await arrive(bytes, 'Shared desk IT, altered', unknown)).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(['organization_private', false])]));
+    expect(new Set(Object.values(await arrive(exported, 'Shared desk IT, altered', unknown)).map(value => JSON.stringify(value)))).toEqual(new Set([JSON.stringify(['organization_private', false])]));
   });
 
   // A column added to one of these tables shows up here. Carry it, declare it, or say in the list above why it stays.

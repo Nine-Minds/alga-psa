@@ -40,8 +40,9 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
     {
       title: t('marketing.channels.columns.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       render: (value: string, record: IMarketingChannel) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <span className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-[rgb(var(--color-text-500))]">
             {platformChip(record.platform)}
           </span>
@@ -49,16 +50,18 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
         </div>
       ),
     },
-    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform', keep: 1 },
+    { title: t('marketing.channels.columns.platform', 'Platform'), dataIndex: 'platform', kind: 'text', keep: 1 },
     {
       title: t('marketing.channels.columns.handle', 'Handle / URL'),
       dataIndex: 'handle_or_url',
+      kind: 'text',
       keep: 2,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: t('marketing.channels.columns.active', 'Active'),
       dataIndex: 'is_active',
+      kind: 'selection',
       keep: 3,
       sortable: false,
       render: (value: boolean, record: IMarketingChannel) => (
@@ -74,6 +77,7 @@ export function ChannelsList({ items }: { items: IMarketingChannel[] }): React.R
     {
       title: t('marketing.channels.columns.actions', 'Actions'),
       dataIndex: 'channel_id',
+      kind: 'actions',
       keep: 'always',
       sortable: false,
       render: (_value: string, record: IMarketingChannel) => (

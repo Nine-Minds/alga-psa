@@ -136,11 +136,12 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.jobName', { defaultValue: 'Job name' }),
       dataIndex: 'type',
+      kind: 'name',
       render: (type: string, record: JobRecord) => (
         <div className="flex flex-col">
           <span className="font-medium text-[rgb(var(--color-text-900))]">{displayJobType(type)}</span>
           {record.job_id && (
-            <span className="text-xs text-[rgb(var(--color-text-400))] font-mono mt-0.5">
+            <span className="text-xs text-[rgb(var(--color-text-400))] font-identifier mt-0.5">
               {record.job_id.slice(0, 8)}
             </span>
           )}
@@ -150,12 +151,14 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (status: string) => <StatusBadge status={status} label={getStatusLabel(status)} />,
     },
     {
       title: t('recentTable.columns.duration', { defaultValue: 'Duration' }),
       dataIndex: 'processed_at',
+      kind: 'number',
       keep: 4,
       render: (processedAt: Date | undefined, record: JobRecord) => {
         const duration = formatDuration(processedAt, record.updated_at);
@@ -170,6 +173,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
       title: t('recentTable.columns.started', { defaultValue: 'Started' }),
       id: 'started',
       dataIndex: 'processed_at',
+      kind: 'date',
       keep: 2,
       render: (value?: Date) => (
         <span className="text-sm text-[rgb(var(--color-text-700))]">
@@ -180,6 +184,7 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
     {
       title: t('recentTable.columns.completed', { defaultValue: 'Ended' }),
       dataIndex: 'updated_at',
+      kind: 'date',
       keep: 3,
       render: (value?: Date, record?: JobRecord) => {
         if (record?.status === 'processing' || record?.status === 'pending') {

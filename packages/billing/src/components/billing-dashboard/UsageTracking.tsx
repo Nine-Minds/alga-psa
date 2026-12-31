@@ -534,21 +534,25 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'name',
       render: (value, record) => <ClientNameCell clientName={value as string | null | undefined} clientId={record.client_id} logoUrl={record.client_logo_url ?? null} />,
     },
     {
       title: t('usage.table.service', { defaultValue: 'Service' }),
       dataIndex: 'service_name',
+      kind: 'text',
       keep: 1,
     },
     {
       title: t('usage.table.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 2,
     },
     {
       title: t('usage.table.usageDate', { defaultValue: 'Usage date' }),
       dataIndex: 'usage_date',
+      kind: 'date',
       keep: 3,
       // Render the plain calendar day from a local-midnight Date so the shown
       // date is the day the operator picked, never a UTC-boundary shift.
@@ -561,6 +565,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.contractLine', { defaultValue: 'Contract line' }),
       dataIndex: 'contract_line_id',
+      kind: 'text',
       keep: 4,
       render: (value, record) => {
         // This would ideally be populated from a join in the backend
@@ -573,14 +578,14 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
     {
       title: t('usage.table.actions', { defaultValue: 'Actions' }),
       dataIndex: 'usage_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -652,7 +657,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <Card className="mb-block">
             <CardHeader>
               <div className="flex items-center">
-                <Package className="h-5 w-5 text-blue-600 mr-2" />
+                <Package className="h-5 w-5 text-blue-600 mr-toolbar" />
                 <h3 className="text-lg font-semibold">{t('usage.bucketHoursOverview', { defaultValue: 'Bucket hours overview' })}</h3>
               </div>
             </CardHeader>
@@ -737,7 +742,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
             : t('usage.dialog.addTitle', { defaultValue: 'Add usage record' })}
           disableFocusTrap
           footer={(
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end space-x-toolbar">
               <Button
                 id="cancel-usage-button"
                 variant="outline"
@@ -759,7 +764,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           )}
         >
           <DialogContent>
-            <div className="space-y-4">
+            <div className="space-y-field">
               <div>
                 <Label htmlFor="client-select">{t('usage.dialog.fields.client', { defaultValue: 'Client' })}</Label>
                 <ClientPicker
@@ -868,7 +873,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   />
 
                   {eligibleContractLines.length > 1 && (
-                    <div className="mt-1 text-xs text-muted-foreground">
+                    <div className="mt-help text-xs text-muted-foreground">
                       <span className="flex items-center">
                         <AlertTriangle className="h-3 w-3 text-amber-500 mr-1" />
                         {t('usage.contractLineGuidance.wrongContractLineWarning', { defaultValue: 'Selecting the wrong contract line may result in incorrect billing' })}
@@ -877,11 +882,11 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
                   )}
 
                   {!newUsage.client_id ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noClientNotice', { defaultValue: 'Client information not available. Usage will route to the system-managed default contract.' })}
                     </small>
                   ) : eligibleContractLines.length === 0 ? (
-                    <small className="text-muted-foreground mt-1">
+                    <small className="text-muted-foreground mt-fact">
                       {t('usage.contractLineGuidance.noEligibleNotice', { defaultValue: 'No eligible contract lines found for this service.' })}
                     </small>
                   ) : <></>}

@@ -295,7 +295,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           <p className="text-xs text-gray-500 mt-help">{t('numbering.fields.nextPreview.help')}</p>
         </div>
         <div className="inline-block px-4 py-3 bg-gray-50 border border-gray-200 rounded-lg">
-          <span className="text-lg font-mono">{previewNumber}</span>
+          <span className="text-lg font-identifier">{previewNumber}</span>
         </div>
       </div>
 
@@ -309,7 +309,6 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           saveDisabled={!canEdit}
           onCancel={handleCancel}
           onSave={() => setShowConfirmation(true)}
-          className="justify-start"
         />
       )}
 
