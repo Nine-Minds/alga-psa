@@ -3346,20 +3346,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ondersteuningskaartjie bygewerk",
-    "updatedMany": "{{count}} ondersteuningskaartjies bygewerk",
-    "newOne": "1 nuwe ondersteuningskaartjie",
-    "newMany": "{{count}} nuwe ondersteuningskaartjies",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nuwe ondersteuningskaartjie en 1 bygewerkte ondersteuningskaartjie",
-        "manyUpdated": "1 nuwe ondersteuningskaartjie en {{updatedCount}} bygewerkte ondersteuningskaartjies"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nuwe ondersteuningskaartjies en 1 bygewerkte ondersteuningskaartjie",
-        "manyUpdated": "{{newCount}} nuwe ondersteuningskaartjies en {{updatedCount}} bygewerkte ondersteuningskaartjies"
-      }
-    },
+    "newCount_one": "{{count}} nuwe kaartjie",
+    "newCount_few": "{{count}} nuwe kaartjies",
+    "newCount_many": "{{count}} nuwe kaartjies",
+    "newCount_other": "{{count}} nuwe kaartjies",
+    "updatedCount_one": "{{count}} kaartjie bygewerk",
+    "updatedCount_few": "{{count}} kaartjies bygewerk",
+    "updatedCount_many": "{{count}} kaartjies bygewerk",
+    "updatedCount_other": "{{count}} kaartjies bygewerk",
+    "refresh": "Verfris lys",
+    "focusNew_one": "{{count}} nuwe kaartjie word gewys",
+    "focusNew_few": "{{count}} nuwe kaartjies word gewys",
+    "focusNew_many": "{{count}} nuwe kaartjies word gewys",
+    "focusNew_other": "{{count}} nuwe kaartjies word gewys",
+    "focusUpdated_one": "{{count}} bygewerkte kaartjie word gewys",
+    "focusUpdated_few": "{{count}} bygewerkte kaartjies word gewys",
+    "focusUpdated_many": "{{count}} bygewerkte kaartjies word gewys",
+    "focusUpdated_other": "{{count}} bygewerkte kaartjies word gewys",
+    "focusNewCapped_one": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_few": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_many": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusNewCapped_other": "Die eerste {{count}} nuwe kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_one": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_few": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_many": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "focusUpdatedCapped_other": "Die eerste {{count}} bygewerkte kaartjies word gewys (meer word nie gewys nie)",
+    "showAll": "Wys alle kaartjies",
     "updatedBadge": "Bygewerk",
     "boardActivity": "Nuwe aktiwiteit op hierdie bord"
   },
