@@ -4111,7 +4111,7 @@ const handleClose = () => {
                                         {canUpdateTickets ? (
                                             <Button
                                                 id="ticket-bundle-make-master"
-                                                className="ml-3 align-middle"
+                                                className="ml-toolbar align-middle"
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={handleMakeThisTicketMaster}
