@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import type { IClientLocation, IContact } from '@alga-psa/types';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -207,14 +207,14 @@ export function RecurringClientOverridesDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
-      <Button id={`${idPrefix}-cancel`} type="button" variant="outline" onClick={onClose} disabled={saving}>
-        {t('recurring.actions.cancel', 'Cancel')}
-      </Button>
-      <Button id={`${idPrefix}-save`} type="button" onClick={() => void save()} disabled={saving || !draft}>
-        {saving ? t('recurring.actions.saving', 'Saving…') : t('recurring.actions.save', 'Save')}
-      </Button>
-    </div>
+    <FormActions
+      id={idPrefix}
+      mode="edit"
+      isSaving={saving}
+      saveDisabled={!draft}
+      onCancel={onClose}
+      onSave={() => void save()}
+    />
   );
 
   const none = t('recurring.overrides.noneValue', 'None');

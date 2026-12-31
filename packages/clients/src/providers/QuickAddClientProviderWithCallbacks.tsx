@@ -6,7 +6,7 @@ import type { QuickAddClientCallbacks, QuickAddClientRenderProps, QuickAddContac
 import QuickAddClient from '../components/clients/QuickAddClient';
 import QuickAddContact from '../components/contacts/QuickAddContact';
 import { QuickAddInteraction } from '../components/interactions/QuickAddInteraction';
-import InteractionDetails from '../components/interactions/InteractionDetails';
+import dynamic from 'next/dynamic';
 import { getInteractionById } from '../actions/queryActions';
 import { useDrawer } from '@alga-psa/ui';
 import {
@@ -15,11 +15,15 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 
+// Lazy: keeps the editor-heavy InteractionDetails out of the initial client graph.
+const InteractionDetails = dynamic(() => import('../components/interactions/InteractionDetails'), { ssr: false });
+
 export function QuickAddClientProviderWithCallbacks({ children }: { children: ReactNode }) {
   const { openDrawer } = useDrawer();
   const renderQuickAddClient = useCallback(
     (props: QuickAddClientRenderProps) => (
       <QuickAddClient
+        initialClientName={props.initialClientName}
         open={props.open}
         onOpenChange={props.onOpenChange}
         onClientAdded={props.onClientAdded}

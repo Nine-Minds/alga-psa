@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { toast } from 'react-hot-toast';
@@ -11,6 +11,8 @@ import { AlertTriangle, Info } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getLicensePricingAction, reduceLicenseCountAction } from 'ee/server/src/lib/actions/license-actions';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { isBillingCustomerUnverified } from '../../lib/billingErrorCodes';
+import { toastBillingCustomerUnverified } from './BillingCustomerUnverifiedNotice';
 
 interface ReduceLicensesModalProps {
   isOpen: boolean;
@@ -30,7 +32,8 @@ export default function ReduceLicensesModal({
   const { t } = useTranslation('msp/licensing');
   const { t: tCommon } = useTranslation('common');
   const { formatCurrency, formatDate } = useFormatters();
-  const [newQuantity, setNewQuantity] = useState<number>(currentLicenseCount - 1);
+  const [typedQuantity, setTypedQuantity] = useState<number | undefined>(currentLicenseCount - 1);
+  const newQuantity = typedQuantity ?? 0;
   const [loading, setLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [needsDeactivation, setNeedsDeactivation] = useState(false);
@@ -89,7 +92,7 @@ export default function ReduceLicensesModal({
     if (newQuantity >= currentLicenseCount) {
       setValidationError(
         t('removalModal.validation.useAddFlow', {
-          defaultValue: 'Use the "Add Licenses" flow to increase licenses',
+          defaultValue: 'Use the "Add licenses" flow to increase licenses',
         })
       );
       return;
@@ -140,6 +143,8 @@ export default function ReduceLicensesModal({
           );
           setNeedsDeactivation(true);
           setShowConfirmation(false);
+        } else if (isBillingCustomerUnverified(result)) {
+          toastBillingCustomerUnverified(t);
         } else {
           toast.error(
             result.error
@@ -192,7 +197,7 @@ export default function ReduceLicensesModal({
 
   const handleClose = () => {
     // Reset state when closing
-    setNewQuantity(currentLicenseCount - 1);
+    setTypedQuantity(currentLicenseCount - 1);
     setValidationError(null);
     setNeedsDeactivation(false);
     setShowConfirmation(false);
@@ -217,7 +222,7 @@ export default function ReduceLicensesModal({
         onClick={handleShowConfirmation}
         disabled={!!validationError || loading}
       >
-        {t('removalModal.actions.reviewRemoval', { defaultValue: 'Review Removal' })}
+        {t('removalModal.actions.reviewRemoval', { defaultValue: 'Review removal' })}
       </Button>
     </div>
   ) : (
@@ -232,7 +237,7 @@ export default function ReduceLicensesModal({
       >
         {loading
           ? tCommon('status.processing', { defaultValue: 'Processing...' })
-          : t('removalModal.actions.confirmRemoval', { defaultValue: 'Confirm Removal' })}
+          : t('removalModal.actions.confirmRemoval', { defaultValue: 'Confirm removal' })}
       </Button>
     </div>
   );
@@ -241,7 +246,7 @@ export default function ReduceLicensesModal({
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
-      title={t('removalModal.title', { defaultValue: 'Remove Licenses' })}
+      title={t('removalModal.title', { defaultValue: 'Remove licenses' })}
       className="max-w-[500px]"
       footer={footer}
     >
@@ -257,13 +262,13 @@ export default function ReduceLicensesModal({
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-lg border p-3 bg-muted/50">
               <Label className="text-xs text-muted-foreground">
-                {t('removalModal.stats.currentLicenses', { defaultValue: 'Current Licenses' })}
+                {t('removalModal.stats.currentLicenses', { defaultValue: 'Current licenses' })}
               </Label>
               <p className="text-xl font-bold">{currentLicenseCount}</p>
             </div>
             <div className="rounded-lg border p-3 bg-muted/50">
               <Label className="text-xs text-muted-foreground">
-                {t('removalModal.stats.activeUsers', { defaultValue: 'Active Users' })}
+                {t('removalModal.stats.activeUsers', { defaultValue: 'Active users' })}
               </Label>
               <p className="text-xl font-bold text-green-600">{activeUserCount}</p>
             </div>
@@ -272,16 +277,16 @@ export default function ReduceLicensesModal({
           {/* New License Count Input */}
           <div className="space-y-2">
             <Label htmlFor="new-quantity">
-              {t('removalModal.fields.newLicenseCount', { defaultValue: 'New License Count' })}
+              {t('removalModal.fields.newLicenseCount', { defaultValue: 'New license count' })}
             </Label>
-            <Input
+            <NumericInput
               id="new-quantity"
-              type="number"
+              className={validationError ? 'border-destructive' : ''}
+              maxDecimals={0}
               min={1}
               max={currentLicenseCount - 1}
-              value={newQuantity}
-              onChange={(e) => setNewQuantity(parseInt(e.target.value) || 0)}
-              className={validationError ? 'border-destructive' : ''}
+              value={typedQuantity}
+              onChange={setTypedQuantity}
             />
             <p className="text-xs text-muted-foreground">
               {t('removalModal.fields.minimum', {
@@ -305,7 +310,7 @@ export default function ReduceLicensesModal({
                     onClick={handleGoToUserManagement}
                     className="mt-2"
                   >
-                    {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User Management' })}
+                    {t('removalModal.actions.goToUserManagement', { defaultValue: 'Go to User management' })}
                   </Button>
                 )}
               </AlertDescription>
@@ -350,13 +355,13 @@ export default function ReduceLicensesModal({
             <div className="space-y-3 rounded-lg border p-4 bg-muted/50">
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('removalModal.confirmation.currentMonthlyCost', { defaultValue: 'Current Monthly Cost' })}
+                  {t('removalModal.confirmation.currentMonthlyCost', { defaultValue: 'Current monthly cost' })}
                 </span>
                 <span className="font-semibold">{getPerMonthText(currentMonthlyTotal)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-sm text-muted-foreground">
-                  {t('removalModal.confirmation.currentLicenseCount', { defaultValue: 'Current License Count' })}
+                  {t('removalModal.confirmation.currentLicenseCount', { defaultValue: 'Current license count' })}
                 </span>
                 <span className="font-semibold">
                   {t('shared.licenseCount', {
@@ -369,7 +374,7 @@ export default function ReduceLicensesModal({
               <div className="border-t pt-3 mt-3">
                 <div className="flex justify-between items-center">
                   <span className="text-sm text-muted-foreground">
-                    {t('removalModal.confirmation.newMonthlyCost', { defaultValue: 'New Monthly Cost' })}
+                    {t('removalModal.confirmation.newMonthlyCost', { defaultValue: 'New monthly cost' })}
                   </span>
                   <span className="text-lg font-bold" style={{ color: 'rgb(var(--color-secondary-600))' }}>
                     {getPerMonthText(newMonthlyTotal)}
@@ -377,7 +382,7 @@ export default function ReduceLicensesModal({
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm text-muted-foreground">
-                    {t('removalModal.confirmation.newLicenseCount', { defaultValue: 'New License Count' })}
+                    {t('removalModal.confirmation.newLicenseCount', { defaultValue: 'New license count' })}
                   </span>
                   <span className="font-semibold">
                     {t('shared.licenseCount', {
@@ -389,7 +394,7 @@ export default function ReduceLicensesModal({
                 </div>
                 <div className="flex justify-between items-center mt-2">
                   <span className="text-sm font-semibold">
-                    {t('removalModal.confirmation.monthlySavings', { defaultValue: 'Monthly Savings' })}
+                    {t('removalModal.confirmation.monthlySavings', { defaultValue: 'Monthly savings' })}
                   </span>
                   <span className="font-bold" style={{ color: 'rgb(var(--color-secondary-600))' }}>
                     {getPerMonthText(monthlySavings)}

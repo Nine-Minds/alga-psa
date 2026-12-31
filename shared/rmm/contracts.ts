@@ -54,6 +54,8 @@ export interface NormalizedRmmDeviceExtensionSnapshot {
   cpuModel?: string | null;
   cpuCores?: number | null;
   ramGb?: number | null;
+  memoryUsagePercent?: number | null;
+  memoryUsedGb?: number | null;
   diskUsage?: RmmStorageInfo[] | null;
   installedSoftware?: unknown[] | null;
   systemInfo?: Record<string, unknown> | null;

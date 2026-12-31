@@ -82,7 +82,7 @@ export const AssignmentBillingProfileField: React.FC<AssignmentBillingProfileFie
   return (
     <div>
       <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-        {t('contractDetail.clientAssignment.billingProfile', { defaultValue: 'Billing Profile' })}
+        {t('contractDetail.clientAssignment.billingProfile', { defaultValue: 'Billing profile' })}
       </Label>
       {isEditing && isSegmented ? (
         <div className="mt-1 w-full md:w-72">

@@ -156,16 +156,16 @@ export function OnboardingWizard({
 
   const translatedStepLabelsByOriginalIndex = [
     t(isAlgaDesk ? 'onboardingWizard.steps.algadeskWorkspace' : 'onboardingWizard.steps.clientInfo', {
-      defaultValue: isAlgaDesk ? 'Workspace' : 'Your Company'
+      defaultValue: isAlgaDesk ? 'Workspace' : 'Your company'
     }),
     t('onboardingWizard.steps.teamMembers', {
-      defaultValue: 'Team Members'
+      defaultValue: 'Team members'
     }),
     t('onboardingWizard.steps.addClient', {
-      defaultValue: 'Add Client'
+      defaultValue: 'Add client'
     }),
     t('onboardingWizard.steps.clientContact', {
-      defaultValue: 'Client Contact'
+      defaultValue: 'Client contact'
     }),
     t('onboardingWizard.steps.billing', {
       defaultValue: 'Billing'
@@ -205,6 +205,12 @@ export function OnboardingWizard({
               defaultValue: 'Failed to save client info'
             }) }));
             return false;
+          }
+          // The saved address is now the user's own. saveClientInfo records that
+          // server-side for later visits; clear it here so going Back in this
+          // session does not call it a billing prefill either.
+          if (wizardData.companyAddressPrefilled) {
+            setWizardData(prev => ({ ...prev, companyAddressPrefilled: false }));
           }
           if (wizardData.locale && isSupportedLocale(wizardData.locale)) {
             const chosenLocale = wizardData.locale as SupportedLocale;
@@ -596,11 +602,9 @@ export function OnboardingWizard({
         defaultValue: 'Next'
       })}
       finishLabel={t('onboardingWizard.actions.finish', {
-        defaultValue: 'Finish Setup'
+        defaultValue: 'Finish setup'
       })}
-      savingLabel={t('onboardingWizard.actions.saving', {
-        defaultValue: 'Saving...'
-      })}
+      savingLabel={t('common:actions.saving')}
       completingLabel={t('onboardingWizard.actions.completing', {
         defaultValue: 'Completing...'
       })}
@@ -624,19 +628,19 @@ export function OnboardingWizard({
         <div className="mt-4 p-4 bg-gray-100 rounded text-xs">
           <p className="font-bold mb-2">
             {t('onboardingWizard.debug.title', {
-              defaultValue: 'Debug Info:'
+              defaultValue: 'Debug info:'
             })}
           </p>
           <p>
             {t('onboardingWizard.debug.currentStep', {
-              defaultValue: 'Current Step: {{stepIndex}} ({{stepName}})',
+              defaultValue: 'Current step: {{stepIndex}} ({{stepName}})',
               stepIndex: currentStep,
               stepName: translatedSteps[currentStep]
             })}
           </p>
           <p>
             {t('onboardingWizard.debug.isValid', {
-              defaultValue: 'Is Valid: {{value}}',
+              defaultValue: 'Is valid: {{value}}',
               value: isStepValid()
                 ? t('common.yes', { defaultValue: 'Yes' })
                 : t('common.no', { defaultValue: 'No' })
@@ -644,7 +648,7 @@ export function OnboardingWizard({
           </p>
           <p>
             {t('onboardingWizard.debug.isRequired', {
-              defaultValue: 'Is Required: {{value}}',
+              defaultValue: 'Is required: {{value}}',
               value: requiredStepPositions.includes(currentStep)
                 ? t('common.yes', { defaultValue: 'Yes' })
                 : t('common.no', { defaultValue: 'No' })
@@ -653,7 +657,7 @@ export function OnboardingWizard({
           <details className="mt-2">
             <summary className="cursor-pointer">
               {t('onboardingWizard.debug.viewData', {
-                defaultValue: 'View Data'
+                defaultValue: 'View data'
               })}
             </summary>
             <pre className="mt-2 text-xs overflow-auto">
@@ -678,7 +682,7 @@ export function OnboardingWizard({
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900">
               {t(isAlgaDesk ? 'onboardingWizard.shell.algadeskTitle' : 'onboardingWizard.shell.title', {
-                defaultValue: isAlgaDesk ? 'Set Up AlgaDesk' : 'Setup Your System'
+                defaultValue: isAlgaDesk ? 'Set up AlgaDesk' : 'Setup your system'
               })}
             </h1>
             <p className="mt-2 text-lg text-gray-600">
@@ -703,7 +707,7 @@ export function OnboardingWizard({
       isOpen={open}
       onClose={() => onOpenChange?.(false)}
       title={t(isAlgaDesk ? 'onboardingWizard.shell.algadeskTitle' : 'onboardingWizard.shell.title', {
-        defaultValue: isAlgaDesk ? 'Set Up AlgaDesk' : 'Setup Your System'
+        defaultValue: isAlgaDesk ? 'Set up AlgaDesk' : 'Setup your system'
       })}
       className="max-w-4xl"
       footer={wizardNavigation}

@@ -2,8 +2,8 @@ import type { ChangedSinceLoad } from './changedSinceLoad';
 import type { TicketListChange } from './listChangeFilters';
 
 /**
- * Keep search reconciliation independent from in-memory classification.
- * Indexed search membership and board indicators can change even when a
+ * Keep authoritative query reconciliation independent from in-memory classification.
+ * Search and standard-category membership can change even when a
  * repeated or otherwise unclassifiable event does not alter the current state.
  */
 export function handleTicketListChangeForDashboard(
@@ -15,6 +15,6 @@ export function handleTicketListChangeForDashboard(
 ): boolean {
   const changed = state.record(event);
   if (changed) onStateChanged();
-  if (state.hasFallback() || searchQuery.trim()) reconcileCounts();
+  if (state.hasFallback() || searchQuery.trim() || state.needsQueryReconciliation(event)) reconcileCounts();
   return changed;
 }

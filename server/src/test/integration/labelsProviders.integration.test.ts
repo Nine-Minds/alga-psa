@@ -57,24 +57,70 @@ describe('C2 label integration (real providers, real storage)', () => {
   });
 
   describe('T-asset-link', () => {
-    const parts = async (user: LabelWorld['tech'], ticketIds: string[], chosen: Record<string, string> = {}) => {
+    const parts = async (
+      user: LabelWorld['tech'],
+      ticketIds: string[],
+      chosen: Record<string, string> = {},
+      includeWorksheetDetails = false,
+    ) => {
       const { getTicketLinkedAssetLabelParts } = await import('@alga-psa/assets/lib/ticketLinkedAssetLabels');
       // Keyed by ticket for readability: one subject per ticket, carrying that ticket's pick.
       const subjects = ticketIds.map((id) => ({ recordId: id, ...(chosen[id] ? { linkedAssetId: chosen[id] } : {}) }));
-      const list = await asRequest(world.tenant, () => getTicketLinkedAssetLabelParts(ctx(user), subjects));
+      const list = await asRequest(world.tenant, () => getTicketLinkedAssetLabelParts(
+        { ...ctx(user), includeWorksheetDetails },
+        subjects,
+      ));
       return Object.fromEntries(ticketIds.map((id, i) => [id, list[i]]));
     };
 
     it('one readable linked asset gives its tag and the last four of the serial', async () => {
       const r = await parts(world.tech, [world.tickets.withOneAsset, world.tickets.a1]);
-      expect(r[world.tickets.withOneAsset]).toEqual({ assetId: world.assets.a1, assetTag: 'TAG-A1', serialSuffix: '5678', custodyLocation: null, nextAction: null });
+      expect(r[world.tickets.withOneAsset]).toEqual({
+        assetId: world.assets.a1,
+        assetTag: 'TAG-A1',
+        serialSuffix: '5678',
+        custodyLocation: null,
+        nextAction: null,
+        linkedAssetInfo: null,
+      });
       expect(r[world.tickets.a1]).toBeNull(); // no link at all
       expect(JSON.stringify(r)).not.toContain(world.serials.a1);
     });
 
     it('a serial shorter than eight characters yields no suffix', async () => {
       const r = await parts(world.tech, [world.tickets.withShortSerial]);
-      expect(r[world.tickets.withShortSerial]).toEqual({ assetId: world.assets.a2, assetTag: 'TAG-A2', serialSuffix: null, custodyLocation: null, nextAction: null });
+      expect(r[world.tickets.withShortSerial]).toEqual({
+        assetId: world.assets.a2,
+        assetTag: 'TAG-A2',
+        serialSuffix: null,
+        custodyLocation: null,
+        nextAction: null,
+        linkedAssetInfo: null,
+      });
+    });
+
+    it('includes the full serial and asset details only when worksheet details are requested', async () => {
+      const ticketId = world.tickets.withOneAsset;
+      const tag = (await parts(world.tech, [ticketId]))[ticketId];
+      const worksheet = (await parts(world.tech, [ticketId], {}, true))[ticketId];
+
+      expect(tag).toMatchObject({ assetId: world.assets.a1, linkedAssetInfo: null });
+      expect(tag).not.toHaveProperty('assetSerialNumber');
+      expect(worksheet).toMatchObject({
+        assetId: world.assets.a1,
+        assetSerialNumber: world.serials.a1,
+        linkedAssetInfo: expect.objectContaining({ assetId: world.assets.a1 }),
+      });
+    });
+
+    it('worksheet details never reveal a linked asset the user cannot read', async () => {
+      const denied = world.tickets.withDeniedAsset;
+      expect((await parts(world.restricted, [denied], {}, true))[denied]).toBeNull();
+      expect((await parts(world.restricted, [denied], { [denied]: world.assets.b1 }, true))[denied]).toBeNull();
+      const noPerm = world.tickets.withOneAsset;
+      const r = await parts(world.noPerm, [noPerm], {}, true);
+      expect(r[noPerm]).toBeNull();
+      expect(JSON.stringify(r)).not.toContain(world.serials.a1);
     });
 
     it('two readable linked assets and no choice give null; a valid choice picks that one', async () => {

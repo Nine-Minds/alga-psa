@@ -10,7 +10,6 @@ import { CONTACT_WORK_ARRANGEMENTS } from '@alga-psa/types';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
-import { Text } from '@radix-ui/themes';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocations } from '../../actions/clientLocationActions';
 
@@ -155,9 +154,9 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
   return (
     <div id={id} className="space-y-3">
       <div>
-        <Text as="label" size="2" weight="medium" className="block mb-1">
+        <label className="text-sm font-medium block mb-1">
           {t('contactLocations.workArrangement', { defaultValue: 'Work arrangement' })}
-        </Text>
+        </label>
         <CustomSelect
           id={`${id}-work-arrangement`}
           value={workArrangement ?? 'unset'}
@@ -168,21 +167,21 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
       </div>
 
       <div>
-        <Text as="label" size="2" weight="medium" className="block mb-1">
+        <label className="text-sm font-medium block mb-1">
           {t('contactLocations.locations', { defaultValue: 'Locations' })}
-        </Text>
+        </label>
         {!clientId ? (
-          <Text size="1" className="text-gray-500 block" id={`${id}-no-client-hint`}>
+          <span id={`${id}-no-client-hint`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.chooseClientFirst', { defaultValue: 'Choose a client first to pick its locations.' })}
-          </Text>
+          </span>
         ) : isLoading ? (
-          <Text size="1" className="text-gray-500 block">
+          <span className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.loading', { defaultValue: 'Loading locations…' })}
-          </Text>
+          </span>
         ) : allOptions.length === 0 ? (
-          <Text size="1" className="text-gray-500 block" id={`${id}-empty`}>
+          <span id={`${id}-empty`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.noneForClient', { defaultValue: 'This client has no locations yet.' })}
-          </Text>
+          </span>
         ) : (
           <div className="space-y-1">
             {allOptions.map((option) => {
@@ -197,9 +196,9 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
                     disabled={disabled}
                   />
                   {!option.is_active && (
-                    <Text size="1" className="text-gray-500">
+                    <span className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('contactLocations.inactiveMarker', { defaultValue: '(inactive)' })}
-                    </Text>
+                    </span>
                   )}
                   {isSelected && (
                     <RadioGroup

@@ -55,6 +55,8 @@ const RightSidebar: React.FC<RightSidebarProps> = ({
   }, [isEnterpriseEditionEnv]);
 
   if (shouldUseEnterpriseSidebar) {
+    // The Enterprise sidebar renders nothing while closed, so its chunk is requested on first open only.
+    if (!isOpen) return null;
     return (
       <Suspense
         fallback={

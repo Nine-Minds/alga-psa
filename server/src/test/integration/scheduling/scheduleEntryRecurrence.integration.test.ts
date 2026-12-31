@@ -85,6 +85,52 @@ describe('Schedule entry recurrence integration', () => {
   // ── getAll: virtual recurring instances ──────────────────────────────────
 
   describe('getAll() with recurring entries', () => {
+    it('keeps a final occurrence candidate when its duration overlaps the requested start', async () => {
+      const overlaps = await createRecurringEntry({
+        scheduled_start: new Date('2025-01-01T09:00:00Z'),
+        scheduled_end: new Date('2025-01-04T09:00:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-01-01T23:59:59.000Z' }),
+      });
+      const ended = await createRecurringEntry({
+        scheduled_start: new Date('2025-01-01T09:00:00Z'),
+        scheduled_end: new Date('2025-01-02T09:00:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-01-01T23:59:59.000Z' }),
+      });
+      const candidates = await ScheduleEntry.getCalendarCandidates(ctx.db, ctx.tenantId, {
+        start: new Date('2025-01-03T00:00:00Z'), end: new Date('2025-01-04T00:00:00Z'),
+        includeUnassignedAppointmentRequests: false, limit: 500,
+      });
+      expect(candidates.entries.map(entry => entry.entry_id)).toContain(overlaps.entry_id);
+      expect(candidates.entries.map(entry => entry.entry_id)).not.toContain(ended.entry_id);
+    });
+
+    it('reads an old daily COUNT master in a recent month within the bounded recurrence path', async () => {
+      await createRecurringEntry({
+        scheduled_start: new Date('2018-01-01T09:00:00Z'),
+        scheduled_end: new Date('2018-01-01T09:30:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2018-01-01T00:00:00.000Z', count: 100000 }),
+      });
+      const entries = await ScheduleEntry.getAll(ctx.db, ctx.tenantId,
+        new Date('2026-11-01T00:00:00Z'), new Date('2026-11-30T23:59:59Z'));
+      const virtuals = entries.filter(entry => entry.original_entry_id);
+      expect(virtuals.map(entry => new Date(entry.scheduled_start).toISOString().slice(0, 10))).toEqual(
+        Array.from({ length: 30 }, (_, day) => `2026-11-${String(day + 1).padStart(2, '0')}`));
+    });
+
+    it.each([
+      ['month selector', { monthOfYear: 11 }, Array.from({ length: 30 }, (_, day) => `2026-11-${String(day + 1).padStart(2, '0')}`)],
+      ['day selector', { dayOfMonth: 1 }, ['2026-11-01']],
+    ])('reads an old daily COUNT master with a %s', async (_label, selector, expectedDays) => {
+      await createRecurringEntry({
+        scheduled_start: new Date('2018-01-01T09:00:00Z'),
+        scheduled_end: new Date('2018-01-01T09:30:00Z'),
+        recurrence_pattern: JSON.stringify({ frequency: 'daily', interval: 1, startDate: '2018-01-01T00:00:00.000Z', count: 100000, ...selector }),
+      });
+      const entries = await ScheduleEntry.getAll(ctx.db, ctx.tenantId,
+        new Date('2026-11-01T00:00:00Z'), new Date('2026-11-30T23:59:59Z'));
+      expect(entries.filter(entry => entry.original_entry_id).map(entry => new Date(entry.scheduled_start).toISOString().slice(0, 10))).toEqual(expectedDays);
+    });
+
     it('returns virtual instances for a daily recurring entry within the date range', async () => {
       await createRecurringEntry();
 
@@ -262,7 +308,7 @@ describe('Schedule entry recurrence integration', () => {
 
       expect(masterAfter).toBeDefined();
       const pattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(pattern.exceptions.length).toBe(1);
+      expect(pattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: targetDate.toISOString() }]);
 
       // Verify getAll no longer returns that occurrence
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);
@@ -311,7 +357,9 @@ describe('Schedule entry recurrence integration', () => {
 
       // New master should have the original's first date as an exception
       const newPattern = parsePattern(newMaster.recurrence_pattern);
-      expect(newPattern.exceptions.length).toBeGreaterThanOrEqual(1);
+      expect(newPattern.occurrenceExceptions).toContainEqual({
+        kind: 'instant', value: new Date(entry.scheduled_start).toISOString(),
+      });
     });
   });
 
@@ -438,7 +486,7 @@ describe('Schedule entry recurrence integration', () => {
         .where({ entry_id: entry.entry_id, tenant: ctx.tenantId })
         .first();
       const pattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(pattern.exceptions.length).toBe(1);
+      expect(pattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: targetDate.toISOString() }]);
 
       // getAll should include the standalone entry and exclude the old virtual instance
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);
@@ -562,7 +610,7 @@ describe('Schedule entry recurrence integration', () => {
         .where({ entry_id: entry.entry_id, tenant: ctx.tenantId })
         .first();
       const midPattern = parsePattern(masterMid.recurrence_pattern);
-      expect(midPattern.exceptions.length).toBe(1);
+      expect(midPattern.occurrenceExceptions).toEqual([{ kind: 'instant', value: new Date(target.scheduled_start).toISOString() }]);
 
       // Now update ALL with a new title
       const updated = await ScheduleEntry.update(
@@ -585,7 +633,7 @@ describe('Schedule entry recurrence integration', () => {
 
       // Exceptions should be preserved
       const afterPattern = parsePattern(masterAfter.recurrence_pattern);
-      expect(afterPattern.exceptions.length).toBe(1);
+      expect(afterPattern.occurrenceExceptions).toEqual(midPattern.occurrenceExceptions);
 
       // getAll should reflect the new title on all virtual instances
       const entriesAfter = await ScheduleEntry.getAll(ctx.db, ctx.tenantId, start, end);

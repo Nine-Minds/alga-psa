@@ -4,7 +4,7 @@ import { IExtendedWorkItem, IWorkItem } from '@alga-psa/types';
 import { StatusOption } from '@alga-psa/reference-data/actions';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -55,18 +55,19 @@ const WorkItemListPanel: React.FC<WorkItemListPanelProps> = ({
   return (
     <div className="w-1/4 p-2 bg-[rgb(var(--color-border-50))] overflow-y-auto">
       <h2 className="text-xl font-bold mb-4 text-[rgb(var(--color-text-900))]">
-        {t('workItems.title', { defaultValue: 'Work Items' })}
+        {t('workItems.title', { defaultValue: 'Work items' })}
       </h2>
 
       <div className="space-y-3 mb-4">
         <div className="flex gap-2 justify-between">
-          <Input
+          <SearchInput
             id="work-item-search"
-            type="text"
             placeholder={t('workItems.searchPlaceholder', { defaultValue: 'Search work items...' })}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="flex-grow mb-0"
+            onClear={() => onSearchChange('')}
+            className="mb-0 w-full h-9 text-sm"
+            containerClassName="flex-1"
           />
           <Button
             id="sort-work-items"

@@ -177,7 +177,7 @@ function TeamSetupContent() {
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle className="text-destructive">
-              {t('teamSetup.invalidInvitation', { defaultValue: 'Invalid Invitation' })}
+              {t('teamSetup.invalidInvitation', { defaultValue: 'Invalid invitation' })}
             </CardTitle>
             <CardDescription>
               {t('teamSetup.invalidInvitationDescription', { defaultValue: 'There was a problem with your team invitation' })}
@@ -190,7 +190,7 @@ function TeamSetupContent() {
               </AlertDescription>
             </Alert>
             <Button onClick={() => router.push('/auth/msp/signin')} id="btn-signin" className="w-full">
-              {t('teamSetup.goToSignIn', { defaultValue: 'Go to Sign In' })}
+              {t('teamSetup.goToSignIn', { defaultValue: 'Go to Sign in' })}
             </Button>
           </CardContent>
         </Card>
@@ -204,7 +204,7 @@ function TeamSetupContent() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" />
-            {t('teamSetup.title', { defaultValue: 'Set Up Your Account' })}
+            {t('teamSetup.title', { defaultValue: 'Set up your account' })}
           </CardTitle>
           <CardDescription>
             {t('teamSetup.subtitle', { defaultValue: 'Complete your team member account setup' })}
@@ -215,7 +215,7 @@ function TeamSetupContent() {
           <div className="space-y-4 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
             <div className="flex items-center gap-2 text-sm font-medium">
               <User className="h-4 w-4" />
-              {t('teamSetup.accountInformation', { defaultValue: 'Account Information' })}
+              {t('teamSetup.accountInformation', { defaultValue: 'Account information' })}
             </div>
 
             <div className="space-y-2 text-sm">
@@ -265,7 +265,7 @@ function TeamSetupContent() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm Password' })}</Label>
+              <Label htmlFor="confirmPassword">{t('teamSetup.confirmPassword', { defaultValue: 'Confirm password' })}</Label>
               <div className="relative">
                 <Input
                   id="confirmPassword"
@@ -293,7 +293,7 @@ function TeamSetupContent() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-medium">{t('teamSetup.passwordRequirements', { defaultValue: 'Password Requirements' })}</Label>
+              <Label className="text-sm font-medium">{t('teamSetup.passwordRequirements', { defaultValue: 'Password requirements' })}</Label>
               <div className="space-y-1 text-xs">
                 <div className={`flex items-center gap-2 ${passwordRequirements.minLength ? 'text-success' : 'text-[rgb(var(--color-text-500))]'}`}>
                   <div className={`w-2 h-2 rounded-full ${passwordRequirements.minLength ? 'bg-success' : 'bg-[rgb(var(--color-border-300))]'}`}></div>
@@ -329,8 +329,8 @@ function TeamSetupContent() {
               disabled={!isPasswordValid() || isSubmitting}
             >
               {isSubmitting
-                ? t('teamSetup.creatingAccount', { defaultValue: 'Creating Account...' })
-                : t('teamSetup.createAccount', { defaultValue: 'Create Account' })}
+                ? t('teamSetup.creatingAccount', { defaultValue: 'Creating account...' })
+                : t('teamSetup.createAccount', { defaultValue: 'Create account' })}
             </Button>
           </form>
 

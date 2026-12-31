@@ -9,7 +9,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import knexLib from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { marginReport } from './inventoryReportingActions';
+import { CodedError } from '@alga-psa/ui/lib/errorHandling';
+import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
+import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { marginReport, writeOffReport } from './inventoryReportingActions';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
@@ -20,6 +23,15 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
+}));
+
+// This suite is about the report's SQL shape and its currency fallback. The catalog gate in front of
+// it (internal-only, inventory:read, tier, and the refusal for a client-restricted viewer) has its own
+// coverage in packages/reporting/src/catalog, so it is stubbed to "allowed" here rather than having
+// every case drag a product lookup and a licence read along with it.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
 }));
 
 vi.mock('@alga-psa/db', async () => {
@@ -111,6 +123,36 @@ describe('marginReport currency', () => {
     withTransactionMock.mockImplementation(async (knex, callback) => callback(knex));
   });
 
+  it('uses tenant midnights for scheduled margin, write-off rows and totals across DST', async () => {
+    const conn = knexLib({ client: 'pg' });
+    const movements: Array<{ sql: string; bindings: unknown[] }> = [];
+    conn.client.runner = (builder: any) => ({ run: async () => {
+      const query = builder.toSQL();
+      if (query.sql.includes('"stock_movements"')) movements.push(query);
+      return query.sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : [];
+    } });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      await runWithReportExecutionClock({ tenant: TENANT, today: '2026-04-12', timeZone: 'America/New_York' }, async () => {
+        for (const report of [marginReport, writeOffReport]) {
+          await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, { from: '2026-03-01', to: '2026-03-31' });
+        }
+      });
+      for (const report of [marginReport, writeOffReport]) {
+        await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, {
+          from: '2026-03-01', to: '2026-03-31', timeZone: 'America/New_York',
+        });
+      }
+      expect(movements).toHaveLength(6);
+      for (const query of movements) {
+        expect(query.sql).toContain('"sm"."created_at" >= ? and "sm"."created_at" < ?');
+        expect(query.bindings).toEqual(expect.arrayContaining(['2026-03-01T05:00:00.000Z', '2026-04-01T04:00:00.000Z']));
+      }
+    } finally {
+      await conn.destroy();
+    }
+  });
+
   it('returns the tenant default billing currency', async () => {
     const trx = makeReportTransaction({
       currencyCode: 'EUR',
@@ -128,7 +170,7 @@ describe('marginReport currency', () => {
     createTenantKnexMock.mockResolvedValue({ knex: trx });
 
     const report = await (marginReport as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', user_type: 'internal' },
       { tenant: TENANT },
       {},
     );
@@ -141,16 +183,98 @@ describe('marginReport currency', () => {
     });
   });
 
+  /**
+   * `from`/`to` are tenant midnights expressed as UTC instants, so a New York
+   * November window ends at 2026-12-01T04:59:59.999Z. Readers that print or
+   * name the window need the calendar dates, not a slice of that instant.
+   */
+  it('reports the write-off window as tenant calendar dates', async () => {
+    const conn = knexLib({ client: 'pg' });
+    conn.client.runner = (builder: any) => ({ run: async () => (
+      builder.toSQL().sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : []
+    ) });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      const report = await runWithReportExecutionClock(
+        { tenant: TENANT, today: '2026-12-05', timeZone: 'America/New_York' },
+        () => (writeOffReport as any)(
+          { user_id: 'user-1', user_type: 'internal' },
+          { tenant: TENANT },
+          { from: '2026-11-01', to: '2026-11-30' },
+        ),
+      );
+
+      expect(report.to).toBe('2026-12-01T04:59:59.999Z');
+      expect(report).toMatchObject({ from_date: '2026-11-01', to_date: '2026-11-30' });
+    } finally {
+      await conn.destroy();
+    }
+  });
+
   it('falls back to USD when billing settings do not exist', async () => {
     const trx = makeReportTransaction({ currencyCode: null });
     createTenantKnexMock.mockResolvedValue({ knex: trx });
 
     const report = await (marginReport as any)(
-      { user_id: 'user-1' },
+      { user_id: 'user-1', user_type: 'internal' },
       { tenant: TENANT },
       {},
     );
 
     expect(report.currency_code).toBe('USD');
+  });
+});
+
+/**
+ * Which sentence a failure reads as. The shared reporting mapper claims some of the same Postgres codes
+ * these reports do, and it answers them in terms of "report records" — so the order the two are tried in
+ * decides whether the reader is told which control on *this* screen to fix.
+ */
+describe('inventory report error messages', () => {
+  const TENANT = '00000000-0000-0000-0000-000000000001';
+  const user = { user_id: 'user-1', user_type: 'internal' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockResolvedValue(true);
+    withTransactionMock.mockImplementation(async (knex: unknown, callback: any) => callback(knex));
+  });
+
+  it('names the date range for a malformed window, not a "report record"', async () => {
+    createTenantKnexMock.mockRejectedValue(Object.assign(new Error('invalid input syntax'), { code: '22P02' }));
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toEqual({
+      actionError: 'Choose a valid report date range.',
+      messageKey: 'features/inventory:errors.reporting.invalidDateRange',
+    });
+  });
+
+  it('names an inventory record for a vanished reference', async () => {
+    createTenantKnexMock.mockRejectedValue(Object.assign(new Error('fk violation'), { code: '23503' }));
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toMatchObject({
+      messageKey: 'features/inventory:errors.shared.inventoryRecordInvalid',
+    });
+  });
+
+  it('still lets a catalogued refusal keep its own key', async () => {
+    createTenantKnexMock.mockResolvedValue({ knex: makeReportTransaction({ currencyCode: 'USD' }) });
+    vi.mocked(assertReportAccess).mockRejectedValueOnce(
+      new CodedError(
+        'Permission denied: this report is not included in the tenant plan',
+        'PERMISSION_DENIED',
+        'msp/reports:errors.report.access.planRequired',
+      ),
+    );
+
+    const result = await (marginReport as any)(user, { tenant: TENANT }, {});
+
+    expect(result).toMatchObject({
+      messageKey: 'msp/reports:errors.report.access.planRequired',
+    });
   });
 });

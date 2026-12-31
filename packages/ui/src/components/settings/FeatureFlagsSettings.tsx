@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '../FormActions';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -348,7 +349,14 @@ export function FeatureFlagsSettings() {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end space-x-2">
+      <FormActions
+        id="feature-flags"
+        saveId="save-feature-flags"
+        mode="edit"
+        isSaving={saving}
+        saveDisabled={!unsavedChanges}
+        onSave={handleSave}
+      >
         <Button
           id="reset-feature-flags"
           variant="outline"
@@ -357,14 +365,7 @@ export function FeatureFlagsSettings() {
         >
           {tCommon('actions.reset')}
         </Button>
-        <Button
-          id="save-feature-flags"
-          onClick={handleSave}
-          disabled={!unsavedChanges || saving}
-        >
-          {saving ? tCommon('actions.saving') : tCommon('actions.saveChanges')}
-        </Button>
-      </div>
+      </FormActions>
     </div>
   );
 }

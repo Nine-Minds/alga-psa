@@ -4,7 +4,6 @@
 import React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { Theme } from '@radix-ui/themes';
 
 import { useRegisterUIComponent } from "../ui-reflection/useRegisterUIComponent";
 import { DrawerComponent, UIComponent, AutomationProps } from "../ui-reflection/types";
@@ -14,6 +13,7 @@ import { useRadixEscapeOwner } from '../keyboard-shortcuts';
 import { editorPopupOwnsEscape } from '../keyboard-shortcuts/editable';
 import { DismissGuardProvider, useDismissGuard } from './DismissGuard';
 import { useTranslation } from '../lib/i18n/client';
+import { OverlayFormScope } from './FormContext';
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -149,7 +149,7 @@ const Drawer = ({
         >
           {/* Visually hidden title for accessibility */}
           <Dialog.Title className="sr-only">
-            {t('dialogs.contentTitle', { defaultValue: 'Dialog Content' })}
+            {t('dialogs.contentTitle', { defaultValue: 'Dialog content' })}
           </Dialog.Title>
           <InsideDialogContext.Provider value={true}>
             <InsideDrawerContext.Provider value={true}>
@@ -157,13 +157,13 @@ const Drawer = ({
                   `h-full` (e.g. a calendar) fills the panel exactly instead
                   of overflowing it by the padding; auto-height content still
                   scrolls the panel as before. */}
-              <Theme className="flex-1 min-h-0 flex flex-col">
+              <div className="flex-1 min-h-0 flex flex-col">
                 <div className={`p-6 flex-1 min-h-0 ${footer ? 'overflow-y-auto' : ''}`}>
                   <DismissGuardProvider value={dismissGuard.registry}>
-                    {children}
+                    <OverlayFormScope>{children}</OverlayFormScope>
                   </DismissGuardProvider>
                 </div>
-              </Theme>
+              </div>
             </InsideDrawerContext.Provider>
           </InsideDialogContext.Provider>
           {/* Pinned footer — rendered outside the scrollable body */}

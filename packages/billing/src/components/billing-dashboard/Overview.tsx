@@ -21,6 +21,7 @@ import { getBillingOverview } from '@alga-psa/reporting';
 import type { ReportResult, FormattedMetricValue } from '@alga-psa/reporting';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { ContractCadenceFrequencyAuditPanel } from './contracts/ContractCadenceFrequencyAuditPanel';
 
 interface MetricCardProps {
   title: string;
@@ -145,67 +146,71 @@ const Overview = () => {
         </Alert>
       )}
 
+      {/* Lines whose stored frequency is not what they actually bill. Listed,
+          never rewritten: each is resolved by an explicit choice on the line. */}
+      <ContractCadenceFrequencyAuditPanel />
+
       {/* Primary Billing Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <MetricCard
-          title={t('overview.metrics.activeContractLines.title', { defaultValue: 'Active Contract Lines' })}
+          title={t('overview.metrics.activeContractLines.title', { defaultValue: 'Active contract lines' })}
           value={metrics.active_plans_count}
           icon={FileSpreadsheet}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.activeContractLines.subtitle', { defaultValue: 'Active Contract Lines' })}
+          subtitle={t('overview.metrics.activeContractLines.subtitle', { defaultValue: 'Active contract lines' })}
         />
         <MetricCard
-          title={t('overview.metrics.billingClients.title', { defaultValue: 'Billing Clients' })}
+          title={t('overview.metrics.billingClients.title', { defaultValue: 'Billing clients' })}
           value={metrics.active_clients_count}
           icon={Building2}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.billingClients.subtitle', { defaultValue: 'Total Clients' })}
+          subtitle={t('overview.metrics.billingClients.subtitle', { defaultValue: 'Total clients' })}
         />
         <MetricCard
-          title={t('overview.metrics.monthlyRevenue.title', { defaultValue: 'Monthly Revenue' })}
+          title={t('overview.metrics.monthlyRevenue.title', { defaultValue: 'Monthly revenue' })}
           value={metrics.monthly_revenue}
           icon={Coins}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.monthlyRevenue.subtitle', { defaultValue: 'Current Month' })}
+          subtitle={t('overview.metrics.monthlyRevenue.subtitle', { defaultValue: 'Current month' })}
         />
       </div>
 
       {/* Secondary Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <MetricCard
-          title={t('overview.metrics.activeServices.title', { defaultValue: 'Active Services' })}
+          title={t('overview.metrics.activeServices.title', { defaultValue: 'Active services' })}
           value={metrics.active_services_count}
           icon={FileText}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.activeServices.subtitle', { defaultValue: 'In Catalog' })}
+          subtitle={t('overview.metrics.activeServices.subtitle', { defaultValue: 'In catalog' })}
         />
         <MetricCard
-          title={t('overview.metrics.outstandingAmount.title', { defaultValue: 'Outstanding Amount' })}
+          title={t('overview.metrics.outstandingAmount.title', { defaultValue: 'Outstanding amount' })}
           value={metrics.outstanding_amount}
           icon={TrendingUp}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.outstandingAmount.subtitle', { defaultValue: 'Unpaid Invoices' })}
+          subtitle={t('overview.metrics.outstandingAmount.subtitle', { defaultValue: 'Unpaid invoices' })}
         />
         <MetricCard
-          title={t('overview.metrics.creditBalance.title', { defaultValue: 'Credit Balance' })}
+          title={t('overview.metrics.creditBalance.title', { defaultValue: 'Credit balance' })}
           value={metrics.total_credit_balance}
           icon={CreditCard}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.creditBalance.subtitle', { defaultValue: 'Total Credits' })}
+          subtitle={t('overview.metrics.creditBalance.subtitle', { defaultValue: 'Total credits' })}
         />
         <MetricCard
-          title={t('overview.metrics.pendingApprovals.title', { defaultValue: 'Pending Approvals' })}
+          title={t('overview.metrics.pendingApprovals.title', { defaultValue: 'Pending approvals' })}
           value={metrics.pending_time_entries}
           icon={Clock}
           loading={loading}
           error={hasError}
-          subtitle={t('overview.metrics.pendingApprovals.subtitle', { defaultValue: 'Time Entries' })}
+          subtitle={t('overview.metrics.pendingApprovals.subtitle', { defaultValue: 'Time entries' })}
         />
       </div>
 
@@ -213,7 +218,7 @@ const Overview = () => {
       <Card>
         <CardHeader>
           <h3 className="text-lg font-semibold">
-            {t('overview.sections.monthlyActivity.title', { defaultValue: 'Monthly Activity' })}
+            {t('overview.sections.monthlyActivity.title', { defaultValue: 'Monthly activity' })}
           </h3>
         </CardHeader>
         <CardContent>
@@ -239,42 +244,42 @@ const Overview = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <FeatureCard
           icon={CreditCard}
-          title={t('overview.features.paymentProcessing.title', { defaultValue: 'Payment Processing' })}
+          title={t('overview.features.paymentProcessing.title', { defaultValue: 'Payment processing' })}
           description={t('overview.features.paymentProcessing.description', {
             defaultValue: 'Track and manage client payments, process refunds, and handle payment disputes',
           })}
         />
         <FeatureCard
           icon={Clock}
-          title={t('overview.features.billingCycles.title', { defaultValue: 'Billing Cycles' })}
+          title={t('overview.features.billingCycles.title', { defaultValue: 'Billing cycles' })}
           description={t('overview.features.billingCycles.description', {
             defaultValue: 'Manage client billing schedules, cadence defaults, and invoice frequency settings',
           })}
         />
         <FeatureCard
           icon={Calendar}
-          title={t('overview.features.servicePeriods.title', { defaultValue: 'Service Periods' })}
+          title={t('overview.features.servicePeriods.title', { defaultValue: 'Service periods' })}
           description={t('overview.features.servicePeriods.description', {
             defaultValue: 'Review recurring service periods and understand how invoice windows group them',
           })}
         />
         <FeatureCard
           icon={FileText}
-          title={t('overview.features.invoiceManagement.title', { defaultValue: 'Invoice Management' })}
+          title={t('overview.features.invoiceManagement.title', { defaultValue: 'Invoice management' })}
           description={t('overview.features.invoiceManagement.description', {
             defaultValue: 'Generate invoice windows for recurring service periods and create manual or prepayment documents when financial handling differs from recurring coverage',
           })}
         />
         <FeatureCard
           icon={AlertCircle}
-          title={t('overview.features.overduePayments.title', { defaultValue: 'Overdue Payments' })}
+          title={t('overview.features.overduePayments.title', { defaultValue: 'Overdue payments' })}
           description={t('overview.features.overduePayments.description', {
             defaultValue: 'Monitor and follow up on overdue payments and payment reminders',
           })}
         />
         <FeatureCard
           icon={FileSpreadsheet}
-          title={t('overview.features.serviceCatalog.title', { defaultValue: 'Service Catalog' })}
+          title={t('overview.features.serviceCatalog.title', { defaultValue: 'Service catalog' })}
           description={t('overview.features.serviceCatalog.description', {
             defaultValue: 'Manage your service offerings, pricing, and contracts',
           })}
@@ -285,7 +290,7 @@ const Overview = () => {
       <Card>
         <CardHeader>
           <h3 className="text-lg font-semibold">
-            {t('overview.sections.serviceCatalog.title', { defaultValue: 'Service Catalog Management' })}
+            {t('overview.sections.serviceCatalog.title', { defaultValue: 'Service catalog management' })}
           </h3>
         </CardHeader>
         <CardContent>
@@ -304,7 +309,7 @@ const Overview = () => {
                     t('overview.states.zero', { defaultValue: '0' })
                   )}
                 </span>{' '}
-                {t('overview.sections.serviceCatalog.activeServicesLabel', { defaultValue: 'Active Services' })}
+                {t('overview.sections.serviceCatalog.activeServicesLabel', { defaultValue: 'Active services' })}
               </p>
             </div>
             <Button
@@ -312,7 +317,7 @@ const Overview = () => {
               onClick={() => document.querySelector<HTMLButtonElement>('button[data-state="inactive"][value="service-catalog"]')?.click()}
               className="ml-4"
             >
-              {t('overview.sections.serviceCatalog.button', { defaultValue: 'Manage Service Catalog' })}
+              {t('overview.sections.serviceCatalog.button', { defaultValue: 'Manage service catalog' })}
             </Button>
           </div>
         </CardContent>

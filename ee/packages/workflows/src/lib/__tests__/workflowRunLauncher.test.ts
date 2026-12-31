@@ -8,6 +8,7 @@ const {
   startRunMock,
   initializeWorkflowRuntimeV2Mock,
   startWorkflowRuntimeV2TemporalRunMock,
+  evaluateWorkflowAutoPauseMock,
 } = vi.hoisted(() => ({
   workflowGetByIdMock: vi.fn(),
   listByWorkflowMock: vi.fn(),
@@ -16,6 +17,7 @@ const {
   startRunMock: vi.fn(),
   initializeWorkflowRuntimeV2Mock: vi.fn(),
   startWorkflowRuntimeV2TemporalRunMock: vi.fn(),
+  evaluateWorkflowAutoPauseMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/workflows/persistence', () => ({
@@ -31,6 +33,7 @@ vi.mock('@alga-psa/workflows/persistence', () => ({
     update: workflowRunUpdateMock,
     create: vi.fn(),
   },
+  evaluateWorkflowAutoPause: evaluateWorkflowAutoPauseMock,
 }));
 
 vi.mock('@alga-psa/workflows/runtime/core', () => ({
@@ -63,6 +66,8 @@ describe('workflowRunLauncher', () => {
     startRunMock.mockReset();
     initializeWorkflowRuntimeV2Mock.mockReset();
     startWorkflowRuntimeV2TemporalRunMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockReset();
+    evaluateWorkflowAutoPauseMock.mockResolvedValue({ paused: false });
 
     workflowGetByIdMock.mockResolvedValue({
       workflow_id: 'wf-1',
@@ -207,6 +212,13 @@ describe('workflowRunLauncher', () => {
         }),
       }),
       'tenant-1',
+    );
+    // The failed run has to be counted towards auto-pause on failure.
+    expect(evaluateWorkflowAutoPauseMock).toHaveBeenCalledWith(
+      {} as any,
+      'tenant-1',
+      'wf-1',
+      { triggeredByRunId: 'run-1' },
     );
   });
 

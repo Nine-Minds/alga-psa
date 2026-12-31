@@ -1,11 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
 import TicketDetailsContainer from '@alga-psa/tickets/components/ticket/TicketDetailsContainer';
 import { TicketDataSourceProvider } from '@alga-psa/tickets/components/ticket/TicketDataSourceContext';
 import { composeTicketDataSource } from '@alga-psa/tickets/lib/ticketDataSource';
 import type { CoManagedSharedResource, CoManagedSharedWorkSummary } from '@alga-psa/co-managed';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { saveSharedTicketEditAction } from '@/lib/actions/coManagedTicketEditActions';
@@ -80,20 +80,20 @@ export default function SharedTicketScreen({ resource, initialDetails, backHref 
   }, [initialDetails, session, state, conversation]);
 
   if (!initialDetails || !dataSource || !ticketData) {
-    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="p-6 text-sm">
+    return <div id="co-managed-shared-ticket-unavailable" role="alert" className="flex items-center gap-3 p-6 text-sm">
+      <BackNav id="co-managed-shared-ticket-back" href={backHref} backTo="customerTickets" />
       <p>{t('conversation.shared.unavailable', 'This ticket is not available.')}</p>
-      <Link id="co-managed-shared-ticket-back" href={backHref} className="text-primary underline">{t('conversation.shared.back', 'Back to Customer Tickets')}</Link>
     </div>;
   }
   if (state === 'loading') {
     return <p id="co-managed-shared-ticket-loading" role="status" className="p-6 text-sm text-[rgb(var(--color-text-600))]">
-      {t('conversation.shared.loading', 'Loading the conversation...')}
+      {t('conversation.shared.loading', 'Loading the shared conversation...')}
     </p>;
   }
   return <div id="co-managed-shared-ticket" className="bg-[rgb(var(--color-app-ground))]">
     {state === 'failed' && (
       <div id="co-managed-shared-ticket-conversation-error" role="alert" className="flex items-center gap-3 p-4 text-sm">
-        <span>{t('conversation.shared.loadError', 'The conversation could not be loaded.')}</span>
+        <span>{t('conversation.shared.loadError', 'The shared conversation could not be loaded.')}</span>
         <Button id="co-managed-shared-ticket-reload" variant="outline" size="sm" onClick={load}>{t('conversation.shared.reload', 'Reload')}</Button>
       </div>
     )}

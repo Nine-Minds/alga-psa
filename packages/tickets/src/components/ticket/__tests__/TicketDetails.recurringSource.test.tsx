@@ -13,7 +13,7 @@ import { composeTicketDataSource, NATIVE_TICKET_CAPABILITIES } from '../../../li
 let lastTicketInfoProps: any = null;
 void lastTicketInfoProps;
 
-// The header shares one More menu with "Create template from ticket"; its gate is this hook.
+// The header shares one More menu with "New template from ticket"; its gate is this hook.
 const { templatePermsRef } = vi.hoisted(() => ({
   templatePermsRef: { current: { read: false, create: false, update: false, delete: false, loaded: true } },
 }));
@@ -110,6 +110,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     renderAgentSchedule: vi.fn(),
     launchTimeEntry: vi.fn(),

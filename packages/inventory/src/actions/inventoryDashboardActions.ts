@@ -33,6 +33,7 @@ import {
   type UnbilledSoRow,
   totalMoneyByCurrency,
 } from '../lib/dashboardQueries';
+import { ghostTicketNarrowing } from '../lib/ghostUsageScope';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 import { filterReadableRmaCases, resolveRmaReadScope } from '../lib/rma/rmaReadAccess';
 import { overdueVendorReturnAttention } from '../lib/overdueVendorReturnAttention';
@@ -255,7 +256,8 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
     /* ---- tenant default billing currency (money formatting) ---- */
     const currency_code = await resolveTenantCurrency(trx, tenant);
 
-    /* ---- on-hand value + units (footer) ---- */
+    /* ---- on-hand value + units (footer) ----
+       Same stock as the Inventory Value report, so units filed at no location count here too. */
     const settingsCurrency = trx.raw("COALESCE(NULLIF(pis.cost_currency, ''), ?) as currency_code", [currency_code]);
     const nonSerValueRows = await trx('stock_levels as sl')
       .join('product_inventory_settings as pis', function () {
@@ -274,7 +276,6 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
         this.on('su.service_id', '=', 'pis.service_id').andOn('su.tenant', '=', 'pis.tenant');
       })
       .where({ 'su.tenant': tenant, 'su.status': 'in_stock' })
-      .whereNotNull('su.location_id')
       .groupBy('currency_code')
       .select<{ currency_code: string | null; value: string }[]>(
         unitCurrency,
@@ -377,7 +378,12 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
       .first();
 
     /* ---- D1–D9 derivations ---- */
-    const ghost_week = await queryGhostWeek(trx, tenant);
+    // Everything else on this dashboard is the shop's own stock — movements, dead stock, POs, RMAs —
+    // which belongs to the MSP and not to any client, so there is nothing to narrow. The ghost funnel is
+    // the exception: its rows are clients' closed tickets, and the Ghost Usage report it leads to narrows
+    // them. Without the same predicate the tile would count every client's tickets and the report list
+    // only the viewer's.
+    const ghost_week = await queryGhostWeek(trx, tenant, await ghostTicketNarrowing(trx, tenant, user));
     const unbilled = await queryUnbilled(trx, tenant, ghost_week);
     const priceCreep = await queryPriceCreep(trx, tenant);
     const rma_receivables = await queryRmaReceivables(trx, tenant);
@@ -585,6 +591,7 @@ export const getInventoryDashboardData = withAuth(async (user, { tenant }): Prom
           due_at: l.due_at,
           overdue_days: l.overdue_days,
           ...(l.serial_number ? { serial_number: l.serial_number } : {}),
+          ...(l.contact_name ? { contact_name: l.contact_name } : {}),
         },
         amount_cents: l.unit_cost,
         age_days: l.overdue_days,

@@ -3,10 +3,8 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { recordCoManagedWorkAudit } from './sharedWorkAudit';
-import { withAuditOwnerTenant } from './auditOwnerTenant';
 import { CoManagedSharedWorkError, snapshotCoManagedSessionActor, isCoManagedUuid, type CoManagedSessionActor } from './sharedWorkIdentity';
-import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, projectCoManagedChanges } from './sharedWorkProjection';
+import { isCoManagedTaskResourceHidden, projectCoManagedActorAttribution, projectCoManagedChanges } from './sharedWorkProjection';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 export const CO_MANAGED_TASK_AUDIT_OPERATIONS = ['co_managed_project_task_update', 'co_managed_project_task_assignment'] as const;
@@ -36,9 +34,8 @@ export async function findCoManagedTaskReplay<Receipt>(context: CoManagedSharedW
 export async function recordCoManagedTaskAudit(context: CoManagedSharedWorkContext, input: {
   operation: CoManagedTaskAuditOperation; operationId: string; requestHash: string; changes: Record<string, unknown>; receipt: unknown;
 }) {
-  // audit_logs files rows under app.current_tenant; pin it to the customer for the whole audit write (insert and evidence).
-  await withAuditOwnerTenant(context.trx, context.resource.tenant, () => recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId,
-    changes: input.changes, details: { request_hash: input.requestHash, receipt: input.receipt } }));
+  await recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId,
+    changes: input.changes, details: { request_hash: input.requestHash, receipt: input.receipt } });
 }
 
 export interface CoManagedTaskHistoryEntry {
@@ -64,8 +61,8 @@ export async function listCoManagedProjectTaskHistory(db: Knex, inputActor: CoMa
         // The stored audit row keeps MSP user/team ids; the history shown to the customer carries display names only (after redaction).
         field === 'msp_assignee' && change && typeof change === 'object'
           ? [field, { kind: (change as any).kind, name: (change as any).name }] : [field, change]));
-      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, authorName: row.details?.actor_display_name ?? '',
-        organizationName: row.details?.actor_organization_name ?? '', changes };
+      const attribution = projectCoManagedActorAttribution(context.redactedFields, row.details);
+      return { auditId: row.audit_id, at: new Date(row.timestamp).toISOString(), operation: row.operation, ...attribution, changes };
     });
   });
 }

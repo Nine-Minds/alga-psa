@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
-import { AlertTriangle, LockKeyhole, Plus, Pencil, Trash2 } from 'lucide-react';
+import { AlertTriangle, LockKeyhole, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import type { IProjectBillingConfig, IProjectPhase } from '@alga-psa/types';
 import type {
@@ -498,10 +499,7 @@ export default function ScheduleTable({
                 </Button>
               )}
               {canManage && (
-                <Button id="billing-add-entry" variant="ghost" size="xs" onClick={openAdd}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  {t('billing.schedule.addEntry', 'Add milestone or deposit')}
-                </Button>
+                <CreateButton id="billing-add-entry" variant="ghost" size="xs" onClick={openAdd} label={t('billing.schedule.addEntry', 'Add milestone or deposit')} />
               )}
             </td>
           </tr>

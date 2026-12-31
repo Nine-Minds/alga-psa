@@ -227,7 +227,7 @@ export async function resolveProviderSecrets(
 
     if (rawRef !== undefined && !ref) {
       throw new EmailProviderError(
-        `The saved ${config.providerType} credential reference is invalid; re-enter it in Outbound Email settings.`,
+        `The saved ${config.providerType} credential reference is invalid; re-enter it in Outbound email settings.`,
         config.providerId,
         config.providerType,
         false,
@@ -255,7 +255,7 @@ export async function resolveProviderSecrets(
       }
       if (!value) {
         throw new EmailProviderError(
-          `The saved ${labelFor(config.providerType, spec)} could not be read from the secret store; re-enter it in Outbound Email settings.`,
+          `The saved ${labelFor(config.providerType, spec)} could not be read from the secret store; re-enter it in Outbound email settings.`,
           config.providerId,
           config.providerType,
           false,
@@ -293,6 +293,7 @@ function labelFor(providerType: string, spec: ProviderSecretField): string {
 export function redactProviderConfigs(configs: EmailProviderConfig[] | undefined): EmailProviderConfig[] {
   return (configs ?? []).map(config => {
     const nextConfig: Record<string, any> = { ...(isRecord(config.config) ? config.config : {}) };
+    delete nextConfig.__secretFingerprint;
     const specs = PROVIDER_SECRET_FIELDS[config.providerType] ?? [];
 
     for (const spec of specs) {

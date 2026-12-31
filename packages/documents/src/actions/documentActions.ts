@@ -1,11 +1,21 @@
 'use server'
 
+import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
+import {
+  applyAssociationTargetSearchScope,
+  assertAuthorizedAssociationTarget,
+  authorizedAssociationEntityTypes,
+  PICKABLE_ASSOCIATION_ENTITY_TYPES,
+} from '@shared/lib/documentAssociationTargetAuthorization';
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
-import { applyDocumentProductReadScope, canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
+import { canReadDocument, canReadTicketDocuments } from '../lib/documentPermissions';
 import { resolveDocumentTypeForMime } from '../lib/documentTypeLookup';
 import { assertDocumentUploadAllowed } from '../lib/documentUploadAuthorization';
 import { createDocumentFromCommittedFile, ensureEntityFoldersInitializedInternal, publishDocumentUpdatedSearchEvent } from '../lib/createDocumentFromCommittedFile';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { assertFilesCanBackDocument } from '@alga-psa/storage/productArtifacts';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth, hasPermission, checkMultiplePermissions } from '@alga-psa/auth';
 import { createAssetReadContext, isAssetMutationAllowed } from '@alga-psa/authorization/assetReadAuthorization';
@@ -17,6 +27,7 @@ import { writeFile, unlink, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { CacheFactory } from '../cache/CacheFactory';
 import { createDocumentDownloadResponse } from '../lib/documentDownloadResponse';
+import { assertEntityAssociationAllowed, hasEntityAssociationPermission } from '../lib/entityAssociationPolicy';
 
 import DocumentAssociation from '@alga-psa/documents/models/documentAssociation';
 import {
@@ -58,12 +69,14 @@ import {
   type DocumentActionError,
 } from './documentActionErrors';
 import {
-  authorizeAndRedactDocumentsForAction as authorizeDocumentRowsForAction,
+  authorizeAndRedactDocuments as authorizeDocumentRows,
+  isDocumentFieldRedacted,
   resolveDocumentReadScope,
-  type DocumentAuthorizationAction,
   type DocumentReadScope,
 } from '@shared/lib/documentAuthorization';
-import { admitMeetingDocumentsForBrowser } from '../lib/meetingDocumentAdmission';
+import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
+import { authorizeDocumentsForAction, loadAuthorizedDocumentById } from '@shared/lib/documentAccess';
+import { applyDocumentProductReadScope } from '@shared/lib/documentProductReadScope';
 import { getContactAvatarUrlsBatch } from '@alga-psa/formatting/avatarUtils';
 import { authorizeAssetAssociationWrite } from '../lib/assetAssociationAuthorization';
 
@@ -107,7 +120,7 @@ type SafeDocumentSortField = NonNullable<DocumentFilters['sortBy']>;
 type SafeSortOrder = 'asc' | 'desc';
 type SearchableDocumentAssociationEntityType = Extract<
   DocumentAssociationEntityType,
-  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity'
+  'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'quote' | 'opportunity' | 'product'
 >;
 
 interface DocumentAssociationEntitySearchOption {
@@ -133,11 +146,12 @@ const SEARCHABLE_ASSOCIATION_ENTITY_TYPES = new Set<SearchableDocumentAssociatio
   'contract',
   'quote',
   'opportunity',
+  'product',
 ]);
 
 const DOCUMENT_ASSOCIATION_ENTITY_TYPES = new Set<DocumentAssociationEntityType>([
   'user', 'ticket', 'client', 'contact', 'asset', 'project_task', 'contract', 'tenant',
-  'quote', 'invoice', 'sales_order', 'document', 'opportunity',
+  'quote', 'invoice', 'sales_order', 'document', 'opportunity', 'product',
 ]);
 
 // LEVERAGE: pattern tenant-scoped-table — document actions and shared authorization repeat this typed facade.
@@ -147,6 +161,18 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// PostgreSQL clears these with ON DELETE SET NULL. On Citus import_jobs is
+// local and its parents are distributed, so the key never fires.
+async function clearImportJobReferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  column: 'source_document_id' | 'source_document_association_id',
+  deletedIds: string[],
+): Promise<void> {
+  if (!deletedIds.length) return;
+  await tenantScopedTable(trx, 'import_jobs', tenant).whereIn(column, deletedIds).update({ [column]: null });
 }
 
 export const getDocumentAssociationContactsForPicker = withAuth(async (
@@ -164,8 +190,22 @@ export const getDocumentAssociationContactsForPicker = withAuth(async (
     const contactsQuery = tenantScopedTable(trx, 'contacts as c', tenant);
     db.tenantJoin(contactsQuery, 'clients as cl', 'c.client_id', 'cl.client_id', { type: 'left' });
 
+    // The same target-record read scope as the search picker, applied in the query before anything is read or
+    // hydrated, and only the columns an option renders (ContactPicker shows the name, email, client and the
+    // remote-work hint derived from work_arrangement).
+    if (!await applyAssociationTargetSearchScope(contactsQuery, trx, tenant, user, 'contact', 'c')) {
+      return [];
+    }
     const contacts = await contactsQuery
-      .select('c.*', 'cl.client_name')
+      .select(
+        'c.contact_name_id',
+        'c.full_name',
+        'c.email',
+        'c.client_id',
+        'c.is_inactive',
+        'c.work_arrangement',
+        'cl.client_name',
+      )
       .andWhere('c.is_inactive', false)
       .orderBy('c.full_name', 'asc');
 
@@ -209,22 +249,7 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
   documents: T[],
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>
 ): Promise<T[]> {
-  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', verifiedRecipientLifecycleAccess);
-}
-
-/** `authorizeAndRedactDocuments` for any document action; `update` and `delete` also pass the kernel's mutation decision. */
-async function authorizeDocumentsForAction<T extends IDocument>(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUser,
-  documents: T[],
-  action: DocumentAuthorizationAction,
-  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>
-): Promise<T[]> {
-  const admitted = await admitMeetingDocumentsForBrowser(trx, tenant, user, documents);
-  const authorized = await authorizeDocumentRowsForAction(trx, tenant, user, admitted.documents, action, verifiedRecipientLifecycleAccess);
-  await admitted.assertCurrent?.();
-  return authorized;
+  return authorizeDocumentsForAction(trx, tenant, user, documents, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant), verifiedRecipientLifecycleAccess);
 }
 
 export async function getAuthorizedDocumentByFileId(
@@ -252,27 +277,7 @@ export async function getAuthorizedDocumentById(
   user: IUser,
   documentId: string
 ): Promise<IDocument | null> {
-  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read');
-}
-
-async function loadAuthorizedDocumentById(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUser,
-  documentId: string,
-  action: DocumentAuthorizationAction
-): Promise<IDocument | null> {
-  const document = await tenantScopedTable(trx, 'documents', tenant)
-    .modify(query => applyDocumentProductReadScope(query, trx, user))
-    .where('document_id', documentId)
-    .first();
-
-  if (!document) {
-    return null;
-  }
-
-  const [authorizedDocument] = await authorizeDocumentsForAction(trx, tenant, user, [document as IDocument], action);
-  return authorizedDocument ?? null;
+  return loadAuthorizedDocumentById(trx, tenant, user, documentId, 'read', () => resolveMeetingDocumentBrowserActor(user, tenant));
 }
 
 function isActionPermissionErrorResult(value: unknown): value is ActionPermissionError {
@@ -312,7 +317,8 @@ async function assertAuthorizedDocumentSetForMutation(
     tenant,
     user,
     documents as IDocument[],
-    'update'
+    'update',
+    () => resolveMeetingDocumentBrowserActor(user, tenant)
   );
 
   if (authorizedDocuments.length !== uniqueDocumentIds.length) {
@@ -441,6 +447,9 @@ export const addDocument = withAuth(async (user, { tenant }, data: DocumentInput
         document_id: documentId
       };
 
+      await assertFilesCanBackDocument(trx, tenant, [
+        new_document.file_id, new_document.thumbnail_file_id, new_document.preview_file_id,
+      ]);
       console.log('Adding document:', new_document);
       await tenantScopedTable(trx, 'documents', tenant).insert(new_document);
 
@@ -521,14 +530,17 @@ export const updateDocument = withAuth(async (user, { tenant }, documentId: stri
     const { knex } = await createTenantKnex();
 
     const authorizationResult = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const authorizedDocument = await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'update');
+      const authorizedDocument = await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant));
       if (!authorizedDocument) {
         return permissionError('Permission denied: Cannot update documents', 'documents:errors.permissions.update');
       }
-
       // Empty command: issue no UPDATE at all (not even the audit stamp).
       if (changedFields.length === 0) {
         return null;
+      }
+
+      if (isDocumentFieldRedacted(authorizedDocument, 'content')) {
+        return permissionError('Permission denied: Cannot update redacted document content', 'documents:errors.permissions.update');
       }
 
       await tenantScopedTable(trx, 'documents', tenant)
@@ -593,7 +605,7 @@ export const replaceDocumentFile = withAuth(async (user, { tenant }, documentId:
     const { knex } = await createTenantKnex();
 
     const outcome = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const target = await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'update');
+      const target = await loadAuthorizedDocumentById(trx, tenant, user, documentId, 'update', () => resolveMeetingDocumentBrowserActor(user, tenant));
       if (!target) {
         return permissionError('Permission denied: Cannot update documents', 'documents:errors.permissions.update');
       }
@@ -606,6 +618,7 @@ export const replaceDocumentFile = withAuth(async (user, { tenant }, documentId:
       if (target.file_id === fileId) {
         return { changed: false as const };
       }
+      await assertFilesCanBackDocument(trx, tenant, [fileId]);
 
       // Copy the bytes into a file of the target's own. Sharing one external_files row between two
       // documents lets deleting either of them destroy the other's bytes.
@@ -767,7 +780,7 @@ export const deleteDocument = withAuth(async (
   try {
     const { knex } = await createTenantKnex();
     const authorizedDocumentForDelete = await withTransaction(knex, async (trx: Knex.Transaction) =>
-      loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete')
+      loadAuthorizedDocumentById(trx, tenant, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenant))
     );
     if (!authorizedDocumentForDelete) {
       return {
@@ -781,14 +794,14 @@ export const deleteDocument = withAuth(async (
     }
 
     const result = await deleteEntityWithValidation('document', documentId, knex, tenant, async (trx, tenantId) => {
-      const authorizedDocument = await loadAuthorizedDocumentById(trx, tenantId, user, documentId, 'delete');
+      const authorizedDocument = await loadAuthorizedDocumentById(trx, tenantId, user, documentId, 'delete', () => resolveMeetingDocumentBrowserActor(user, tenantId));
       if (!authorizedDocument) {
         throw new Error('Permission denied: Cannot delete documents');
       }
 
       const document = await tenantScopedTable(trx, 'documents', tenantId)
         .where({ document_id: documentId })
-        .first();
+        .forUpdate().first();
       if (!document) {
         throw new Error('Document not found');
       }
@@ -824,6 +837,9 @@ export const deleteDocument = withAuth(async (
         entityType: row.entity_type,
       }));
 
+      await clearImportJobReferences(trx, tenantId, 'source_document_association_id',
+        detachedAssociations.map(row => row.associationId));
+      await clearImportJobReferences(trx, tenantId, 'source_document_id', [document.document_id]);
       await DocumentAssociation.deleteByDocument(trx, document.document_id);
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
@@ -1100,7 +1116,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
       return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
     }
 
-    if (!await hasPermission(user, 'client', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'client')) {
       return permissionError('Permission denied: Cannot modify client documents', 'documents:errors.permissions.modifyClientDocuments');
     }
 
@@ -1112,6 +1128,7 @@ export const associateDocumentWithClient = withAuth(async (user, { tenant }, inp
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'client', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1259,7 +1276,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
     }
 
     // Check billing permission (required for contract documents)
-    if (!await hasPermission(user, 'billing', 'update')) {
+    if (!await hasEntityAssociationPermission(user, 'contract')) {
       return permissionError('Permission denied: Cannot modify contract documents', 'documents:errors.permissions.modifyContractDocuments');
     }
 
@@ -1271,6 +1288,7 @@ export const associateDocumentWithContract = withAuth(async (user, { tenant }, i
         return permissionError('Permission denied: Cannot associate documents', 'documents:errors.permissions.associate');
       }
 
+      await assertEntityAssociationAllowed(trx, tenant, user, 'contract', input.entity_id);
       if (!await isDocumentAssociationCreateAllowed(trx, {
         tenant,
         user,
@@ -1478,7 +1496,7 @@ export const getDocumentPreview = withAuth(async (
         return {
           success: true,
           previewImage: base64Image,
-          content: 'Cached Preview'
+          content: 'Cached preview'
         };
       }
     }
@@ -1506,7 +1524,7 @@ export const getDocumentPreview = withAuth(async (
           return {
             success: true,
             previewImage: base64Image,
-            content: `Cached Preview (${document.document_name || 'document'})`
+            content: `Cached preview (${document.document_name || 'document'})`
           };
         }
       } catch (cacheError) {
@@ -1981,7 +1999,7 @@ export const getAllDocuments = withAuth(async (
           query = query.whereNotExists(
             tenantScopedTable(trx, 'document_associations', tenant)
               .select('*')
-              .whereRaw('document_associations.document_id = documents.document_id')
+              .whereRaw('document_associations.tenant = documents.tenant and document_associations.document_id = documents.document_id')
               .andWhere('document_associations.entity_id', filters.excludeEntityId)
               .andWhere('document_associations.entity_type', filters.excludeEntityType)
           );
@@ -1989,7 +2007,7 @@ export const getAllDocuments = withAuth(async (
         if (filters?.entityType || filters?.entityId) {
           const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
             .select('*')
-            .whereRaw('filter_da.document_id = documents.document_id');
+            .whereRaw('filter_da.tenant = documents.tenant and filter_da.document_id = documents.document_id');
 
           if (filters?.entityType) {
             filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -2043,6 +2061,25 @@ export const getAllDocuments = withAuth(async (
   }
 });
 
+/**
+ * The association entity types the documents screens may offer the user: `read` for the filter (types they can
+ * search and filter by), `create` for the upload picker (types they can attach a document to). A type the user
+ * holds no permission for is not offered, rather than offered and then answered with an empty list or a refusal.
+ */
+export const getDocumentAssociationEntityTypes = withAuth(async (
+  user,
+  { tenant },
+  action: 'read' | 'create' = 'read',
+): Promise<string[]> => {
+  const documentAction = action === 'create' ? 'create' : 'read';
+  if (!await hasPermission(user, 'document', documentAction)) {
+    return [];
+  }
+  const { knex } = await createTenantKnex();
+  return withTransaction(knex, (trx: Knex.Transaction) =>
+    authorizedAssociationEntityTypes(trx, tenant, user, documentAction));
+});
+
 export const searchDocumentAssociationEntities = withAuth(async (
   user,
   { tenant },
@@ -2091,11 +2128,14 @@ export const searchDocumentAssociationEntities = withAuth(async (
     };
 
     const db = tenantDb(trx, tenant);
+    const scoped = (query: Knex.QueryBuilder, alias: string) =>
+      applyAssociationTargetSearchScope(query, trx, tenant, user, entityType, alias);
 
     if (entityType === 'client') {
       let query = tenantScopedTable(trx, 'clients', tenant)
         .select('client_id as value', 'client_name as label')
         .orderBy('client_name', 'asc');
+      if (!await scoped(query, 'clients')) return { options: [], total: 0 };
       query = applySearch(query, ['client_name']);
       const total = await countRows(query, 'client_id');
       const rows = await query.limit(safeLimit).offset(offset);
@@ -2117,6 +2157,7 @@ export const searchDocumentAssociationEntities = withAuth(async (
           `)
         )
         .orderBy('c.full_name', 'asc');
+      if (!await scoped(query, 'c')) return { options: [], total: 0 };
       query = applySearch(query, ['c.full_name', 'c.email', 'cl.client_name']);
       const total = await countRows(query, 'c.contact_name_id');
       const rows = await query.limit(safeLimit).offset(offset);
@@ -2143,7 +2184,18 @@ export const searchDocumentAssociationEntities = withAuth(async (
           `)
         )
         .orderBy('t.updated_at', 'desc');
-      query = applySearch(query, ['t.ticket_number', 't.title', 'cl.client_name']);
+      if (!await scoped(query, 't')) return { options: [], total: 0 };
+      if (searchTerm) {
+        const searchOrigins = await canSearchTicketOrigins(trx, tenant, user);
+        query = query.andWhere(function () {
+          this.where('t.ticket_number', 'ilike', searchPattern)
+            .orWhere('t.title', 'ilike', searchPattern)
+            .orWhere('cl.client_name', 'ilike', searchPattern);
+          if (searchOrigins) {
+            this.orWhereExists(ticketOriginSearch(trx, tenant, searchPattern, user.user_type === 'client'));
+          }
+        });
+      }
       const total = await countRows(query, 't.ticket_id');
       const rows = await query.limit(safeLimit).offset(offset);
       return { options: rows, total };
@@ -2172,6 +2224,7 @@ export const searchDocumentAssociationEntities = withAuth(async (
           `)
         )
         .orderBy('a.name', 'asc');
+      if (!await scoped(query, 'a')) return { options: [], total: 0 };
       query = applySearch(query, ['a.name', 'a.serial_number', 'cl.client_name']);
       const total = await countRows(query, 'a.asset_id');
       const rows = await query.limit(safeLimit).offset(offset);
@@ -2203,6 +2256,7 @@ export const searchDocumentAssociationEntities = withAuth(async (
           `)
         )
         .orderBy('pt.updated_at', 'desc');
+      if (!await scoped(query, 'pt')) return { options: [], total: 0 };
       query = applySearch(query, ['pt.task_name', 'p.project_name', 'cl.client_name']);
       const total = await countRows(query, 'pt.task_id');
       const rows = await query.limit(safeLimit).offset(offset);
@@ -2220,6 +2274,7 @@ export const searchDocumentAssociationEntities = withAuth(async (
         )
         .orderBy('c.contract_name', 'asc')
         .distinct('c.contract_id', 'c.contract_name');
+      if (!await scoped(query, 'c')) return { options: [], total: 0 };
       query = applySearch(query, ['c.contract_name', 'cl.client_name']);
       const total = await countRows(query, 'c.contract_id');
       const rows = await query.limit(safeLimit).offset(offset);
@@ -2246,8 +2301,23 @@ export const searchDocumentAssociationEntities = withAuth(async (
           `)
         )
         .orderBy('o.updated_at', 'desc');
+      if (!await scoped(query, 'o')) return { options: [], total: 0 };
       query = applySearch(query, ['o.opportunity_number', 'o.title', 'cl.client_name']);
       const total = await countRows(query, 'o.opportunity_id');
+      const rows = await query.limit(safeLimit).offset(offset);
+      return { options: rows, total };
+    }
+
+    if (entityType === 'product') {
+      let query = tenantScopedTable(trx, 'service_catalog as sc', tenant)
+        .select(
+          'sc.service_id as value',
+          trx.raw("CASE WHEN sc.sku IS NOT NULL AND sc.sku <> '' THEN CONCAT(sc.service_name, ' (', sc.sku, ')') ELSE sc.service_name END as label")
+        )
+        .orderBy('sc.service_name', 'asc');
+      if (!await scoped(query, 'sc')) return { options: [], total: 0 };
+      query = applySearch(query, ['sc.service_name', 'sc.sku']);
+      const total = await countRows(query, 'sc.service_id');
       const rows = await query.limit(safeLimit).offset(offset);
       return { options: rows, total };
     }
@@ -2271,6 +2341,7 @@ export const searchDocumentAssociationEntities = withAuth(async (
         `)
       )
       .orderBy('q.updated_at', 'desc');
+    if (!await scoped(quoteQuery, 'q')) return { options: [], total: 0 };
     quoteQuery = applySearch(quoteQuery, ['q.quote_number', 'q.title', 'cl.client_name']);
     const total = await countRows(quoteQuery, 'q.quote_id');
     const rows = await quoteQuery.limit(safeLimit).offset(offset);
@@ -2328,6 +2399,10 @@ export const createDocumentAssociations = withAuth(async (
         if (!asset || !await isAssetMutationAllowed(trx, tenant, assetContext, asset, 'update')) {
           return permissionError('Permission denied: Cannot update document associations', 'documents:errors.permissions.updateAssociations');
         }
+      }
+
+      if (!await assertAuthorizedAssociationTarget(trx, tenant, user, entity_type, entity_id, 'update')) {
+        return permissionError('Permission denied: Cannot access association target');
       }
 
       const authorizationResult = await assertAuthorizedDocumentSetForMutation(
@@ -2475,6 +2550,10 @@ export const removeDocumentAssociations = withAuth(async (
         }
       }
 
+      if (!await assertAuthorizedAssociationTarget(trx, tenant, user, entity_type, entity_id, 'update')) {
+        return permissionError('Permission denied: Cannot access association target');
+      }
+
       const targetedDocumentIds = rows.map((row: { document_id: string }) => row.document_id);
       const authorizationResult = await assertAuthorizedDocumentSetForMutation(
         trx,
@@ -2492,6 +2571,11 @@ export const removeDocumentAssociations = withAuth(async (
         if (associationIds.length > 0) {
           await tenantScopedTable(trx, 'document_associations', tenant).whereIn('association_id', associationIds).delete();
         }
+      } else if (entity_type === 'client') {
+        // Only detach the client links locked and authorized above.
+        const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await clearImportJobReferences(trx, tenant, 'source_document_association_id', ids);
+        await query.whereIn('association_id', ids).delete();
       } else {
         await query.delete();
       }
@@ -2563,10 +2647,12 @@ export const uploadDocument = withAuth(async (
     projectTaskId?: string;
     contractId?: string;
     opportunityId?: string;
+    productId?: string;
     folder_path?: string | null;
     /** The document this upload is embedded in — inline editor images point at their article. */
     parentDocumentId?: string;
     commentAttachmentDraft?: boolean;
+    taskDescriptionUpload?: TaskDescriptionUploadScope;
     /** Forces client visibility — used for images embedded in client-facing content. */
     isClientVisible?: boolean;
   }
@@ -2582,6 +2668,19 @@ export const uploadDocument = withAuth(async (
     const { knex } = await createTenantKnex();
     const uploadDenied = await assertDocumentUploadAllowed(user, tenant, knex, options);
     if (uploadDenied) return uploadDenied;
+    if (options.taskDescriptionUpload) {
+      await withTransaction(knex, async trx => {
+        const session = await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload!);
+        if (session.state !== 'open') throw new Error('Description upload session is closed');
+      });
+      const image = file.get('file') as File | null;
+      if (!image?.type.startsWith('image/') || image.size > 10 * 1024 * 1024) {
+        throw new Error('Description uploads must be images smaller than 10 MB');
+      }
+      if (options.commentAttachmentDraft || options.projectTaskId || options.ticketId) {
+        throw new Error('Description uploads cannot use comment or task attachment targets');
+      }
+    }
 
       const authenticatedUserId = user.user_id;
       if (!authenticatedUserId) {
@@ -2799,7 +2898,11 @@ export const getDistinctEntityTypes = withAuth(async (user, { tenant }): Promise
           readScope.apply(this, 'scope_d');
         });
       }
-      return await query;
+      const rows = await query;
+      // A pickable type the user holds no permission for is not offered, even when a readable document has one.
+      const allowed = new Set<string>(await authorizedAssociationEntityTypes(trx, tenant, user, 'read'));
+      return rows.filter((row: { entity_type: string }) =>
+        !(PICKABLE_ASSOCIATION_ENTITY_TYPES as readonly string[]).includes(row.entity_type) || allowed.has(row.entity_type));
     });
 
     return result.map((row: { entity_type: string }) => row.entity_type);
@@ -2880,7 +2983,7 @@ async function _getFolderTreeInternal(
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -2969,7 +3072,7 @@ export const getFolders = withAuth(async (
     implicitFoldersQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = documents.document_id')
+        .whereRaw('da.tenant = documents.tenant and da.document_id = documents.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3022,7 +3125,7 @@ export const getDocumentsByFolder = withAuth(async (
       const associationExistsQuery = () =>
         tenantScopedTable(trx, 'document_associations as da', tenant)
           .select('*')
-          .whereRaw('da.document_id = d.document_id');
+          .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
       if (hasEntityScope) {
         query = query.whereExists(
@@ -3030,11 +3133,6 @@ export const getDocumentsByFolder = withAuth(async (
             .andWhere('da.entity_id', entityId)
             .andWhere('da.entity_type', entityType)
         );
-      } else {
-        query = query.where(function() {
-          this.whereNotExists(associationExistsQuery())
-            .orWhereExists(associationExistsQuery());
-        });
       }
 
       if (folderPath) {
@@ -3127,7 +3225,7 @@ export const getDocumentsByFolder = withAuth(async (
       if (filters?.entityType || filters?.entityId) {
         const filterAssociationQuery = tenantScopedTable(trx, 'document_associations as filter_da', tenant)
           .select('*')
-          .whereRaw('filter_da.document_id = d.document_id');
+          .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
         if (filters?.entityType) {
           filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);
@@ -3358,7 +3456,7 @@ export const toggleFolderVisibility = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3459,7 +3557,7 @@ export const toggleFolderVisibilityByPath = withAuth(async (
     const associationExistsQuery = () =>
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id');
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id');
 
     if (folder.entity_id && folder.entity_type) {
       documentsQuery = documentsQuery.whereExists(
@@ -3866,7 +3964,7 @@ async function enrichFolderTreeWithCounts(
     documentsQuery = documentsQuery.whereExists(
       tenantScopedTable(knex, 'document_associations as da', tenant)
         .select('*')
-        .whereRaw('da.document_id = d.document_id')
+        .whereRaw('da.tenant = d.tenant and da.document_id = d.document_id')
         .andWhere('da.entity_id', entityId)
         .andWhere('da.entity_type', entityType)
     );
@@ -3952,7 +4050,7 @@ async function enrichFolderTreeWithCounts(
   if (filters?.entityType || filters?.entityId) {
     const filterAssociationQuery = tenantScopedTable(knex, 'document_associations as filter_da', tenant)
       .select('*')
-      .whereRaw('filter_da.document_id = d.document_id');
+      .whereRaw('filter_da.tenant = d.tenant and filter_da.document_id = d.document_id');
 
     if (filters?.entityType) {
       filterAssociationQuery.andWhere('filter_da.entity_type', filters.entityType);

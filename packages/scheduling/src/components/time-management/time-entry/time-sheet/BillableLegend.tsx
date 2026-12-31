@@ -16,7 +16,7 @@ export function BillableLegend({ className = '' }: BillableLegendProps): React.J
             <div className="flex items-center justify-between">
                 <div>
                     <h3 className="text-sm font-semibold text-gray-900">
-                        {t('billableLegend.title', { defaultValue: 'Billable Legend' })}
+                        {t('billableLegend.title', { defaultValue: 'Billable legend' })}
                     </h3>
                     <p className="text-xs text-gray-500">
                         {t('billableLegend.description', { defaultValue: 'Color indicators for billable time ratios' })}

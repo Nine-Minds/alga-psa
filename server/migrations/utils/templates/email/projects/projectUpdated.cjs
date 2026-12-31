@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { buildChangesBoxHtml, buildChangesText } = require('../../_shared/changesBox.cjs');
 const {
   BRAND_PRIMARY,
   INFO_BOX_BG,
@@ -121,6 +122,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Projeto atualizado: {{project.name}}';
+SUBJECTS.af = 'Projek bygewerk: {{project.name}}';
 SUBJECTS.sv = 'Projekt uppdaterat: {{project.name}}';
 COPY.pt = {
   headerLabel: 'Projeto atualizado',
@@ -134,6 +136,19 @@ COPY.pt = {
   textHeader: 'Projeto atualizado',
   textIntro: 'Um projeto foi atualizado:',
   textView: 'Ver projeto em',
+};
+COPY.af = {
+  headerLabel: 'Projek bygewerk',
+  intro: 'Die volgende projek is bygewerk:',
+  projectName: 'Projeknaam',
+  status: 'Status',
+  changes: 'Wysigings',
+  updatedBy: 'Bygewerk deur',
+  viewButton: 'Bekyk projek',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Projek bygewerk',
+  textIntro: 'Die volgende projek is bygewerk:',
+  textView: 'Bekyk die projek hier',
 };
 COPY.sv = {
   headerLabel: 'Projekt uppdaterat',
@@ -167,10 +182,7 @@ function buildBodyHtml(c) {
                     <td style="padding:12px 0;border-bottom:1px solid #eef2ff;">{{project.updatedBy}}</td>
                   </tr>
                 </table>
-                <div style="margin:28px 0 16px 0;padding:18px 20px;border-radius:12px;background:${INFO_BOX_BG};border:1px solid ${INFO_BOX_BORDER};">
-                  <div style="font-weight:600;color:${BRAND_DARK};margin-bottom:8px;">${c.changes}</div>
-                  <div style="color:#475467;line-height:1.5;">{{{project.changes}}}</div>
-                </div>
+                ${buildChangesBoxHtml({ label: c.changes, itemsPath: 'project.changeItems' })}
                 <a href="{{project.url}}" style="display:inline-block;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:600;">${c.viewButton}</a>`;
 }
 
@@ -182,7 +194,7 @@ ${c.textIntro}
 ${c.projectName}: {{project.name}}
 ${c.status}: {{project.status}}
 ${c.changes}:
-{{project.changes}}
+${buildChangesText({ itemsPath: 'project.changeItems' })}
 ${c.updatedBy}: {{project.updatedBy}}
 
 ${c.textView}: {{project.url}}`;

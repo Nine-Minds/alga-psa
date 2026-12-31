@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { cn } from '@alga-psa/ui/lib';
@@ -62,11 +62,11 @@ const getQuickStartStatus = (
   t: DashboardTranslator
 ): Record<OnboardingStep['status'], { label: string; variant: import('@alga-psa/ui/components/Badge').BadgeVariant }> => ({
   not_started: {
-    label: t('onboarding.badges.notStarted', { defaultValue: 'Not Started' }),
+    label: t('onboarding.badges.notStarted', { defaultValue: 'Not started' }),
     variant: 'default',
   },
   in_progress: {
-    label: t('onboarding.badges.inProgress', { defaultValue: 'In Progress' }),
+    label: t('onboarding.badges.inProgress', { defaultValue: 'In progress' }),
     variant: 'secondary',
   },
   complete: {
@@ -150,7 +150,7 @@ function ProgressSummaryCard({
           </p>
           <p className="text-xs font-semibold text-slate-700">
             {t('onboarding.progress.steps', {
-              defaultValue: '{{completed}} of {{total}} Steps',
+              defaultValue: '{{completed}} of {{total}} steps',
               completed,
               total,
             })}
@@ -175,7 +175,7 @@ function DismissSectionButton({ t, pending, onClick }: { t: DashboardTranslator;
   return (
     <Button {...automationIdProps} id="hide-completed-onboarding-section" variant="ghost" size="sm" onClick={onClick} disabled={pending}>
       <EyeOff className="mr-1.5 h-4 w-4" />
-      {pending ? t('onboarding.cta.hidingSection', { defaultValue: 'Hiding...' }) : t('onboarding.cta.hideSection', { defaultValue: 'Hide section' })}
+      {pending ? t('msp/dashboard:onboarding.cta.hidingSection', { defaultValue: 'Hiding section…' }) : t('onboarding.cta.hideSection', { defaultValue: 'Hide section' })}
     </Button>
   );
 }
@@ -336,7 +336,7 @@ export default function DashboardOnboardingSection({
   initialDismissedStepIds = EMPTY_DISMISSED_STEP_IDS,
 }: DashboardOnboardingSectionProps) {
   const { t } = useTranslation(['msp/dashboard', 'msp/core']);
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const extraHiddenItems = useHiddenCardsExtras();
   const router = useRouter();
   const [dismissedStepIds, setDismissedStepIds] = useState<OnboardingStepId[]>(() =>

@@ -1,6 +1,6 @@
 import { getSession } from '@alga-psa/auth';
 import { capabilityRouteGuard, notFoundResponse } from '@alga-psa/core/capability/server';
-import { handleCoManagedPortableExport } from '@ee/lib/co-managed/portableExportHandler';
+import { handleCoManagedAmpExport } from '@ee/lib/co-managed/ampExportHandler';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,5 +13,5 @@ export async function POST(request: Request) {
   if (!tenant || session.user.user_type !== 'internal') return notFoundResponse();
   const closed = await capabilityRouteGuard('co-managed', tenant, 'serves');
   if (closed) return closed;
-  return handleCoManagedPortableExport(request);
+  return handleCoManagedAmpExport(request);
 }

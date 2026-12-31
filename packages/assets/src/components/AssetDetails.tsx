@@ -2,7 +2,7 @@
 
 import { useAssetStatusLabel } from '../lib/assetStatus';
 import React from 'react';
-import { Card, Flex, Text, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import type { Asset, AssetMaintenanceReport, AssetRelationship, NetworkDeviceAsset } from '@alga-psa/types';
 import { getAssetMaintenanceReport } from '../actions/assetActions';
 import { unwrapAssetActionResult } from '../actions/assetActionErrors';
@@ -62,25 +62,23 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   useRegisterUIComponent({
     id: 'asset-details',
     type: 'container',
-    label: t('assetDetails.title', { defaultValue: 'Asset Details' })
+    label: t('assetDetails.title', { defaultValue: 'Asset details' })
   });
 
   const [maintenanceReport, setMaintenanceReport] = React.useState<AssetMaintenanceReport | null>(initialMaintenanceReport || null);
   const [isLoading, setIsLoading] = React.useState(!initialMaintenanceReport);
 
-  const toTitleCase = (value: string) =>
-    value
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, (match) => match.toUpperCase());
+  const formatLabel = (value: string) =>
+    value.replace(/_/g, ' ').replace(/^./, (match) => match.toUpperCase());
 
   const getAssetStatusLabel = useAssetStatusLabel();
 
   const getDeviceTypeLabel = (deviceType: NetworkDeviceAsset['device_type']) =>
-    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: toTitleCase(deviceType) });
+    t(`assetDetails.deviceTypes.${deviceType}`, { defaultValue: formatLabel(deviceType) });
 
   const getRelationshipLabel = (relationshipType: AssetRelationship['relationship_type']) =>
     t(`assetDetails.relationshipTypes.${relationshipType}`, {
-      defaultValue: toTitleCase(relationshipType)
+      defaultValue: formatLabel(relationshipType)
     });
 
   React.useEffect(() => {
@@ -118,9 +116,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   const renderBasicInfo = () => (
     <div {...withDataAutomationId({ id: 'basic-info-grid' })} className="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div {...withDataAutomationId({ id: 'asset-status-info' })}>
-        <Text as="div" size="2" className="font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.status', { defaultValue: 'Status' })}
-        </Text>
+        </div>
         <Badge variant={
           asset.status === 'active' ? 'success' :
           asset.status === 'inactive' ? 'default-muted' :
@@ -130,45 +128,45 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </Badge>
       </div>
       <div {...withDataAutomationId({ id: 'asset-serial-info' })}>
-        <Text as="div" size="2" className="font-medium text-gray-700">
-          {t('assetDetails.fields.serialNumber', { defaultValue: 'Serial Number' })}
-        </Text>
-        <Text as="div" size="2">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+          {t('assetDetails.fields.serialNumber', { defaultValue: 'Serial number' })}
+        </div>
+        <div className="text-sm">
           {asset.serial_number || t('assetDetails.empty.notSpecified', { defaultValue: 'Not specified' })}
-        </Text>
+        </div>
       </div>
       <div {...withDataAutomationId({ id: 'asset-location-info' })}>
-        <Text as="div" size="2" className="font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.location', { defaultValue: 'Location' })}
-        </Text>
-        <Text as="div" size="2">
+        </div>
+        <div className="text-sm">
           {asset.location || t('assetDetails.empty.notSpecified', { defaultValue: 'Not specified' })}
-        </Text>
+        </div>
       </div>
       <div {...withDataAutomationId({ id: 'asset-client-info' })}>
-        <Text as="div" size="2" className="font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.client', { defaultValue: 'Client' })}
-        </Text>
-        <Text as="div" size="2">
+        </div>
+        <div className="text-sm">
           {asset.client?.client_name || t('assetDetails.empty.unassigned', { defaultValue: 'Unassigned' })}
-        </Text>
+        </div>
       </div>
       {asset.purchase_date && (
         <div {...withDataAutomationId({ id: 'asset-purchase-date-info' })}>
-          <Text as="div" size="2" className="font-medium text-gray-700">
-            {t('assetDetails.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
-          </Text>
-          <Text as="div" size="2">{new Date(asset.purchase_date).toLocaleDateString()}</Text>
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+            {t('assetDetails.fields.purchaseDate', { defaultValue: 'Purchase date' })}
+          </div>
+          <div className="text-sm">{new Date(asset.purchase_date).toLocaleDateString()}</div>
         </div>
       )}
       {asset.warranty_end_date && (
         <div {...withDataAutomationId({ id: 'asset-warranty-info' })}>
-          <Text as="div" size="2" className="font-medium text-gray-700">
-            {t('assetDetails.fields.warrantyEnd', { defaultValue: 'Warranty End' })}
-          </Text>
-          <Text as="div" size="2" className={new Date(asset.warranty_end_date) < new Date() ? 'text-red-600' : ''}>
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
+            {t('assetDetails.fields.warrantyEnd', { defaultValue: 'Warranty end' })}
+          </div>
+          <div className={`text-sm ${new Date(asset.warranty_end_date) < new Date() ? 'text-red-600' : ''}`}>
             {new Date(asset.warranty_end_date).toLocaleDateString()}
-          </Text>
+          </div>
         </div>
       )}
     </div>
@@ -178,76 +176,76 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (asset.workstation) {
       return (
         <div {...withDataAutomationId({ id: 'workstation-details' })} className="space-y-6">
-          <Flex align="center" gap="4" className="mb-6">
+          <div className="flex items-center gap-4 mb-6">
             <Monitor className="h-16 w-16 text-primary-500" />
             <div>
-              <Text as="div" size="5" weight="medium">
-                {t('assetDetails.sections.workstation', { defaultValue: 'Workstation Details' })}
-              </Text>
-              <Text as="div" size="2" color="gray">{asset.workstation.os_type} {asset.workstation.os_version}</Text>
+              <div className="text-xl font-medium">
+                {t('assetDetails.sections.workstation', { defaultValue: 'Workstation details' })}
+              </div>
+              <div className="text-sm text-muted-foreground">{asset.workstation.os_type} {asset.workstation.os_version}</div>
             </div>
-          </Flex>
+          </div>
           <div {...withDataAutomationId({ id: 'workstation-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card {...withDataAutomationId({ id: 'workstation-cpu-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Cpu className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.cpu', { defaultValue: 'CPU' })}
-                  </Text>
-                  <Text as="div" size="2">{formatCpuSummary(asset.workstation.cpu_model, asset.workstation.cpu_cores) ?? notProvided}</Text>
+                  </div>
+                  <div className="text-sm">{formatCpuSummary(asset.workstation.cpu_model, asset.workstation.cpu_cores) ?? notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'workstation-ram-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <CircuitBoard className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.ram', { defaultValue: 'RAM' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.workstation.ram_gb != null ? `${asset.workstation.ram_gb}GB` : notProvided}</Text>
+                  </div>
+                  <div className="text-sm">{asset.workstation.ram_gb != null ? `${asset.workstation.ram_gb}GB` : notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'workstation-storage-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <HardDrive className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.storage', { defaultValue: 'Storage' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.workstation.storage_type} - {asset.workstation.storage_capacity_gb != null ? `${asset.workstation.storage_capacity_gb}GB` : notProvided}</Text>
+                  </div>
+                  <div className="text-sm">{asset.workstation.storage_type} - {asset.workstation.storage_capacity_gb != null ? `${asset.workstation.storage_capacity_gb}GB` : notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             {asset.workstation.gpu_model && (
               <Card {...withDataAutomationId({ id: 'workstation-gpu-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Monitor className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
+                    <div className="text-sm font-medium">
                       {t('assetDetails.fields.gpu', { defaultValue: 'GPU' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.workstation.gpu_model}</Text>
+                    </div>
+                    <div className="text-sm">{asset.workstation.gpu_model}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             <Card {...withDataAutomationId({ id: 'workstation-login-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Clock className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.lastLogin', { defaultValue: 'Last Login' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.lastLogin', { defaultValue: 'Last login' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.workstation.last_login
                       ? new Date(asset.workstation.last_login).toLocaleString()
                       : t('assetDetails.empty.never', { defaultValue: 'Never' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
           </div>
         </div>
@@ -257,76 +255,76 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (asset.network_device) {
       return (
         <div {...withDataAutomationId({ id: 'network-device-details' })} className="space-y-6">
-          <Flex align="center" gap="4" className="mb-6">
+          <div className="flex items-center gap-4 mb-6">
             {getNetworkDeviceIcon(asset.network_device.device_type)}
             <div>
-              <Text as="div" size="5" weight="medium">
-                {t('assetDetails.sections.networkDevice', { defaultValue: 'Network Device Details' })}
-              </Text>
-              <Text as="div" size="2" color="gray">
+              <div className="text-xl font-medium">
+                {t('assetDetails.sections.networkDevice', { defaultValue: 'Network device details' })}
+              </div>
+              <div className="text-sm text-muted-foreground">
                 {getDeviceTypeLabel(asset.network_device.device_type)}
-              </Text>
+              </div>
             </div>
-          </Flex>
+          </div>
           <div {...withDataAutomationId({ id: 'network-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card {...withDataAutomationId({ id: 'network-device-ip-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Signal className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.managementIp', { defaultValue: 'Management IP' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.network_device.management_ip}</Text>
+                  </div>
+                  <div className="text-sm">{asset.network_device.management_ip}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'network-device-ports-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Layers className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.portCount', { defaultValue: 'Port Count' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.network_device.port_count ?? notProvided}</Text>
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.portCount', { defaultValue: 'Port count' })}
+                  </div>
+                  <div className="text-sm">{asset.network_device.port_count ?? notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'network-device-power-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.powerDraw', { defaultValue: 'Power Draw' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.network_device.power_draw_watts != null ? `${asset.network_device.power_draw_watts}W` : notProvided}</Text>
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.powerDraw', { defaultValue: 'Power draw' })}
+                  </div>
+                  <div className="text-sm">{asset.network_device.power_draw_watts != null ? `${asset.network_device.power_draw_watts}W` : notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'network-device-firmware-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <RotateCw className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware Version' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.network_device.firmware_version}</Text>
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.firmwareVersion', { defaultValue: 'Firmware version' })}
+                  </div>
+                  <div className="text-sm">{asset.network_device.firmware_version}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'network-device-poe-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Power className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.poeSupport', { defaultValue: 'PoE Support' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.poeSupport', { defaultValue: 'PoE support' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.network_device.supports_poe
                       ? t('common.yes', { defaultValue: 'Yes' })
                       : t('common.no', { defaultValue: 'No' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
           </div>
         </div>
@@ -336,77 +334,77 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (asset.server) {
       return (
         <div {...withDataAutomationId({ id: 'server-details' })} className="space-y-6">
-          <Flex align="center" gap="4" className="mb-6">
+          <div className="flex items-center gap-4 mb-6">
             <Server className="h-16 w-16 text-primary-500" />
             <div>
-              <Text as="div" size="5" weight="medium">
-                {t('assetDetails.sections.server', { defaultValue: 'Server Details' })}
-              </Text>
-              <Text as="div" size="2" color="gray">{asset.server.os_type} {asset.server.os_version}</Text>
+              <div className="text-xl font-medium">
+                {t('assetDetails.sections.server', { defaultValue: 'Server details' })}
+              </div>
+              <div className="text-sm text-muted-foreground">{asset.server.os_type} {asset.server.os_version}</div>
             </div>
-          </Flex>
+          </div>
           <div {...withDataAutomationId({ id: 'server-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card {...withDataAutomationId({ id: 'server-cpu-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Cpu className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.cpu', { defaultValue: 'CPU' })}
-                  </Text>
-                  <Text as="div" size="2">{formatCpuSummary(asset.server.cpu_model, asset.server.cpu_cores) ?? notProvided}</Text>
+                  </div>
+                  <div className="text-sm">{formatCpuSummary(asset.server.cpu_model, asset.server.cpu_cores) ?? notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'server-ram-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <CircuitBoard className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.ram', { defaultValue: 'RAM' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.server.ram_gb != null ? `${asset.server.ram_gb}GB` : notProvided}</Text>
+                  </div>
+                  <div className="text-sm">{asset.server.ram_gb != null ? `${asset.server.ram_gb}GB` : notProvided}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'server-type-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Cloud className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
+                  <div className="text-sm font-medium">
                     {t('assetDetails.fields.type', { defaultValue: 'Type' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  </div>
+                  <div className="text-sm">
                     {asset.server.is_virtual
                       ? t('assetDetails.values.virtual', { defaultValue: 'Virtual' })
                       : t('assetDetails.values.physical', { defaultValue: 'Physical' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             {asset.server.hypervisor && (
               <Card {...withDataAutomationId({ id: 'server-hypervisor-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Database className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
+                    <div className="text-sm font-medium">
                       {t('assetDetails.fields.hypervisor', { defaultValue: 'Hypervisor' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.server.hypervisor}</Text>
+                    </div>
+                    <div className="text-sm">{asset.server.hypervisor}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             {asset.server.primary_ip && (
               <Card {...withDataAutomationId({ id: 'server-ip-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Network className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
+                    <div className="text-sm font-medium">
                       {t('assetDetails.fields.primaryIp', { defaultValue: 'Primary IP' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.server.primary_ip}</Text>
+                    </div>
+                    <div className="text-sm">{asset.server.primary_ip}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
           </div>
@@ -417,80 +415,80 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (asset.mobile_device) {
       return (
         <div {...withDataAutomationId({ id: 'mobile-device-details' })} className="space-y-6">
-          <Flex align="center" gap="4" className="mb-6">
+          <div className="flex items-center gap-4 mb-6">
             <PhoneIcon className="h-16 w-16 text-primary-500" />
             <div>
-              <Text as="div" size="5" weight="medium">
-                {t('assetDetails.sections.mobileDevice', { defaultValue: 'Mobile Device Details' })}
-              </Text>
-              <Text as="div" size="2" color="gray">{asset.mobile_device.model}</Text>
+              <div className="text-xl font-medium">
+                {t('assetDetails.sections.mobileDevice', { defaultValue: 'Mobile device details' })}
+              </div>
+              <div className="text-sm text-muted-foreground">{asset.mobile_device.model}</div>
             </div>
-          </Flex>
+          </div>
           <div {...withDataAutomationId({ id: 'mobile-device-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card {...withDataAutomationId({ id: 'mobile-device-os-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <AppWindow className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.operatingSystem', { defaultValue: 'Operating System' })}
-                  </Text>
-                  <Text as="div" size="2">{asset.mobile_device.os_type} {asset.mobile_device.os_version}</Text>
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.operatingSystem', { defaultValue: 'Operating system' })}
+                  </div>
+                  <div className="text-sm">{asset.mobile_device.os_type} {asset.mobile_device.os_version}</div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             {asset.mobile_device.imei && (
               <Card {...withDataAutomationId({ id: 'mobile-device-imei-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Fingerprint className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
+                    <div className="text-sm font-medium">
                       {t('assetDetails.fields.imei', { defaultValue: 'IMEI' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.mobile_device.imei}</Text>
+                    </div>
+                    <div className="text-sm">{asset.mobile_device.imei}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             {asset.mobile_device.phone_number && (
               <Card {...withDataAutomationId({ id: 'mobile-device-phone-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <PhoneIcon className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
-                      {t('assetDetails.fields.phoneNumber', { defaultValue: 'Phone Number' })}
-                    </Text>
-                    <Text as="div" size="2"><PhoneText value={asset.mobile_device.phone_number} /></Text>
+                    <div className="text-sm font-medium">
+                      {t('assetDetails.fields.phoneNumber', { defaultValue: 'Phone number' })}
+                    </div>
+                    <div className="text-sm"><PhoneText value={asset.mobile_device.phone_number} /></div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             {asset.mobile_device.carrier && (
               <Card {...withDataAutomationId({ id: 'mobile-device-carrier-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Signal className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
+                    <div className="text-sm font-medium">
                       {t('assetDetails.fields.carrier', { defaultValue: 'Carrier' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.mobile_device.carrier}</Text>
+                    </div>
+                    <div className="text-sm">{asset.mobile_device.carrier}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             <Card {...withDataAutomationId({ id: 'mobile-device-supervision-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Shield className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.supervisionStatus', { defaultValue: 'Supervision Status' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.supervisionStatus', { defaultValue: 'Supervision status' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.mobile_device.is_supervised
                       ? t('assetDetails.values.supervised', { defaultValue: 'Supervised' })
                       : t('assetDetails.values.unsupervised', { defaultValue: 'Unsupervised' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
           </div>
         </div>
@@ -500,87 +498,87 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (asset.printer) {
       return (
         <div {...withDataAutomationId({ id: 'printer-details' })} className="space-y-6">
-          <Flex align="center" gap="4" className="mb-6">
+          <div className="flex items-center gap-4 mb-6">
             <Printer className="h-16 w-16 text-primary-500" />
             <div>
-              <Text as="div" size="5" weight="medium">
-                {t('assetDetails.sections.printer', { defaultValue: 'Printer Details' })}
-              </Text>
-              <Text as="div" size="2" color="gray">{asset.printer.model}</Text>
+              <div className="text-xl font-medium">
+                {t('assetDetails.sections.printer', { defaultValue: 'Printer details' })}
+              </div>
+              <div className="text-sm text-muted-foreground">{asset.printer.model}</div>
             </div>
-          </Flex>
+          </div>
           <div {...withDataAutomationId({ id: 'printer-specs-grid' })} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {asset.printer.ip_address && (
               <Card {...withDataAutomationId({ id: 'printer-ip-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                   <Network className="h-6 w-6 text-primary-400" />
                   <div>
-                    <Text as="div" size="2" weight="medium">
-                      {t('assetDetails.fields.ipAddress', { defaultValue: 'IP Address' })}
-                    </Text>
-                    <Text as="div" size="2">{asset.printer.ip_address}</Text>
+                    <div className="text-sm font-medium">
+                      {t('assetDetails.fields.ipAddress', { defaultValue: 'IP address' })}
+                    </div>
+                    <div className="text-sm">{asset.printer.ip_address}</div>
                   </div>
-                </Flex>
+                </div>
               </Card>
             )}
             <Card {...withDataAutomationId({ id: 'printer-network-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Wifi className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.networkPrinter', { defaultValue: 'Network Printer' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.networkPrinter', { defaultValue: 'Network printer' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.printer.is_network_printer
                       ? t('common.yes', { defaultValue: 'Yes' })
                       : t('common.no', { defaultValue: 'No' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'printer-color-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <Palette className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.colorSupport', { defaultValue: 'Color Support' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.colorSupport', { defaultValue: 'Color support' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.printer.supports_color
                       ? t('common.yes', { defaultValue: 'Yes' })
                       : t('common.no', { defaultValue: 'No' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             <Card {...withDataAutomationId({ id: 'printer-duplex-card' })} className="p-4">
-              <Flex gap="3" align="center">
+              <div className="flex gap-3 items-center">
                 <FileStack className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.duplexSupport', { defaultValue: 'Duplex Support' })}
-                  </Text>
-                  <Text as="div" size="2">
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.duplexSupport', { defaultValue: 'Duplex support' })}
+                  </div>
+                  <div className="text-sm">
                     {asset.printer.supports_duplex
                       ? t('common.yes', { defaultValue: 'Yes' })
                       : t('common.no', { defaultValue: 'No' })}
-                  </Text>
+                  </div>
                 </div>
-              </Flex>
+              </div>
             </Card>
             {asset.printer.monthly_duty_cycle && (
               <Card {...withDataAutomationId({ id: 'printer-duty-cycle-card' })} className="p-4">
-                <Flex gap="3" align="center">
+                <div className="flex gap-3 items-center">
                 <Gauge className="h-6 w-6 text-primary-400" />
                 <div>
-                  <Text as="div" size="2" weight="medium">
-                    {t('assetDetails.fields.monthlyDutyCycle', { defaultValue: 'Monthly Duty Cycle' })}
-                  </Text>
-                  <Text as="div" size="2">
-                    {asset.printer.monthly_duty_cycle.toLocaleString()} {t('assetDetails.values.pagesUnit', { defaultValue: 'pages' })}
-                  </Text>
+                  <div className="text-sm font-medium">
+                    {t('assetDetails.fields.monthlyDutyCycle', { defaultValue: 'Monthly duty cycle' })}
                   </div>
-                </Flex>
+                  <div className="text-sm">
+                    {asset.printer.monthly_duty_cycle.toLocaleString()} {t('assetDetails.values.pagesUnit', { defaultValue: 'pages' })}
+                  </div>
+                  </div>
+                </div>
               </Card>
             )}
           </div>
@@ -589,9 +587,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     }
 
     return (
-      <Text as="p">
+      <p>
         {t('assetDetails.empty.noAdditionalDetails', { defaultValue: 'No additional details available' })}
-      </Text>
+      </p>
     );
   };
 
@@ -601,43 +599,43 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     return (
       <div {...withDataAutomationId({ id: 'maintenance-summary-grid' })} className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card {...withDataAutomationId({ id: 'active-schedules-card' })} className="p-4">
-          <Flex justify="between" align="center">
+          <div className="flex justify-between items-center">
             <div>
-              <Text as="div" size="2" color="gray" weight="medium">
-                {t('assetDetails.maintenance.activeSchedules', { defaultValue: 'Active Schedules' })}
-              </Text>
-              <Text as="div" size="6" weight="medium">{maintenanceReport.active_schedules}</Text>
+              <div className="text-sm text-muted-foreground font-medium">
+                {t('assetDetails.maintenance.activeSchedules', { defaultValue: 'Active schedules' })}
+              </div>
+              <div className="text-2xl font-medium">{maintenanceReport.active_schedules}</div>
             </div>
             <CheckCircle2 className="h-8 w-8 text-green-500" />
-          </Flex>
+          </div>
         </Card>
 
         <Card {...withDataAutomationId({ id: 'overdue-maintenance-card' })} className="p-4">
-          <Flex justify="between" align="center">
+          <div className="flex justify-between items-center">
             <div>
-              <Text as="div" size="2" color="gray" weight="medium">
+              <div className="text-sm text-muted-foreground font-medium">
                 {t('assetDetails.maintenance.overdue', { defaultValue: 'Overdue' })}
-              </Text>
-              <Text as="div" size="6" weight="medium" className="text-amber-600">
+              </div>
+              <div className="text-2xl font-medium text-amber-600">
                 {maintenanceReport.completed_maintenances}
-              </Text>
+              </div>
             </div>
             <AlertTriangle className="h-8 w-8 text-amber-500" />
-          </Flex>
+          </div>
         </Card>
 
         <Card {...withDataAutomationId({ id: 'upcoming-maintenance-card' })} className="p-4">
-          <Flex justify="between" align="center">
+          <div className="flex justify-between items-center">
             <div>
-              <Text as="div" size="2" color="gray" weight="medium">
+              <div className="text-sm text-muted-foreground font-medium">
                 {t('assetDetails.maintenance.upcoming', { defaultValue: 'Upcoming' })}
-              </Text>
-              <Text as="div" size="6" weight="medium" className="text-blue-600">
+              </div>
+              <div className="text-2xl font-medium text-blue-600">
                 {maintenanceReport.upcoming_maintenances}
-              </Text>
+              </div>
             </div>
             <Clock className="h-8 w-8 text-blue-500" />
-          </Flex>
+          </div>
         </Card>
       </div>
     );
@@ -647,33 +645,33 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     if (!asset.relationships || asset.relationships.length === 0) {
       return (
         <Card {...withDataAutomationId({ id: 'no-related-assets' })} className="p-6">
-          <Text as="p" color="gray">
+          <p className="text-muted-foreground">
             {t('assetDetails.empty.noRelatedAssets', { defaultValue: 'No related assets found' })}
-          </Text>
+          </p>
         </Card>
       );
     }
 
     return (
       <Card {...withDataAutomationId({ id: 'related-assets-card' })} className="p-6">
-        <Text as="div" size="4" weight="medium" className="mb-4">
-          {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related Assets' })}
-        </Text>
+        <div className="text-lg font-medium mb-4">
+          {t('assetDetails.sections.relatedAssets', { defaultValue: 'Related assets' })}
+        </div>
         <div {...withDataAutomationId({ id: 'related-assets-list' })} className="space-y-2">
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
             <div {...withDataAutomationId({ id: `related-asset-${rel.parent_asset_id}-${rel.child_asset_id}` })}
                  key={`${rel.parent_asset_id}-${rel.child_asset_id}`}
-                 className="flex justify-between items-center p-2 bg-gray-50 rounded">
+                 className="flex justify-between items-center p-2 bg-[rgb(var(--color-border-50))] rounded">
               <div>
-                <Text as="div" size="2" weight="medium">
+                <div className="text-sm font-medium">
                   {getRelationshipLabel(rel.relationship_type)}
-                </Text>
-                <Text as="div" size="2" color="gray">
+                </div>
+                <div className="text-sm text-muted-foreground">
                   {rel.parent_asset_id === asset.asset_id
                     ? t('assetDetails.relationships.parentOf', { defaultValue: 'Parent of' })
                     : t('assetDetails.relationships.childOf', { defaultValue: 'Child of' })}{' '}
                   {rel.name}
-                </Text>
+                </div>
               </div>
               <Link
                 {...withDataAutomationId({ id: `view-related-asset-${rel.parent_asset_id === asset.asset_id ? rel.child_asset_id : rel.parent_asset_id}` })}
@@ -696,9 +694,9 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       content: (
         <div {...withDataAutomationId({ id: 'details-tab-content' })} className="space-y-6">
           <Card {...withDataAutomationId({ id: 'basic-info-card' })} className="p-6">
-            <Text as="div" size="4" weight="medium" className="mb-4">
-              {t('assetDetails.sections.basicInformation', { defaultValue: 'Basic Information' })}
-            </Text>
+            <div className="text-lg font-medium mb-4">
+              {t('assetDetails.sections.basicInformation', { defaultValue: 'Basic information' })}
+            </div>
             {renderBasicInfo()}
           </Card>
 
@@ -712,7 +710,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
     },
     {
       id: 'related-assets',
-      label: t('assetDetails.tabs.relatedAssets', { defaultValue: 'Related Assets' }),
+      label: t('assetDetails.tabs.relatedAssets', { defaultValue: 'Related assets' }),
       content: renderRelatedAssets()
     },
     {
@@ -735,15 +733,15 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   ];
 
   return (
-    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-gray-50 p-6">
-      <Flex {...withDataAutomationId({ id: 'asset-details-header' })} justify="between" align="center" className="mb-6">
+    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-[rgb(var(--color-border-50))] p-6">
+      <div {...withDataAutomationId({ id: 'asset-details-header' })} className="flex justify-between items-center mb-6">
         <div {...withDataAutomationId({ id: 'asset-title' })}>
-          <Heading size="6">{asset.name}</Heading>
-          <Text as="p" size="2" color="gray">
-            {t('assetDetails.assetTag', { defaultValue: 'Asset Tag: {{tag}}', tag: asset.asset_tag })}
-          </Text>
+          <h2 className="text-2xl font-semibold">{asset.name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t('assetDetails.assetTag', { defaultValue: 'Asset tag: {{tag}}', tag: asset.asset_tag })}
+          </p>
         </div>
-        <Flex {...withDataAutomationId({ id: 'asset-actions' })} gap="2">
+        <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-2">
           <CreateTicketFromAssetButton asset={asset} />
           <Link href={`/msp/assets/${asset.asset_id}/edit`}>
             <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center gap-2">
@@ -756,16 +754,16 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
             assetName={asset.name}
             redirectTo="/msp/assets"
           />
-        </Flex>
-      </Flex>
+        </div>
+      </div>
 
       <div className="relative">
         {isLoading && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-[rgb(var(--color-card))]/70 backdrop-blur-sm">
             <Spinner size="md" className="text-primary-500" />
-            <Text as="p" size="2" className="mt-2 text-gray-600">
+            <p className="text-sm mt-2 text-[rgb(var(--color-text-600))]">
               {t('assetDetails.loading.details', { defaultValue: 'Loading details...' })}
-            </Text>
+            </p>
           </div>
         )}
         <CustomTabs

@@ -11,6 +11,10 @@ describe('co-managed shared ticket data source', () => {
     expect(Object.values(source.capabilities).every(v => v === false)).toBe(true);
     expect(source.boundTicketId).toBe('tk1');
   });
+  it('sends the back control to the customer ticket list and names it', () => {
+    expect(source.screen.backHref).toBe('/back');
+    expect(source.screen.backTo).toBe('customerTickets');
+  });
   it('serves only the bound ticket and no comments', async () => {
     expect(await source.ticket.getTicketById('tk1')).toMatchObject({ ticket_id: 'tk1', title: 'Printer', status_name: 'Open' });
     expect(await source.ticket.getTicketById('other')).toBeNull();
@@ -59,6 +63,26 @@ describe('co-managed shared ticket data source write path', () => {
     const { source, edit } = build([{ ok: false, code: 'conflict' }]);
     await expect((source.ticket.updateTicket as any)('tk1', { title: 'Scanner' })).rejects.toMatchObject({ code: 'conflict' });
     expect(edit.baselines.title).toBe('Printer');
+  });
+
+  // The composer only renders on the writable-conversation variant, and that is
+  // where the "status after posting" picker was offered and silently dropped: the
+  // shared command posts the message to the owning tenant and carries nothing
+  // else. The two facts below belong together — the writer cannot carry a status,
+  // so the capability the picker is gated on has to stay off.
+  it('drops a status rider on the shared comment write, so it never claims the capability', async () => {
+    const write = vi.fn(async () => ({ comment_id: 'c1' } as never));
+    const conversation = { load: async () => undefined, comments: () => [],
+      writeAudiences: () => ['requester'] as never, write };
+    const source = createCoManagedSharedTicketDataSource(summary, '/back', { conversation: conversation as never });
+
+    await (source.comments.addTicketCommentWithCacheForCurrentUser as any)(
+      'tk1', 'Replying from the shared screen', false, false, false,
+      undefined, undefined, undefined, 'requester', { statusId: 's2' },
+    );
+
+    expect(write).toHaveBeenCalledWith({ content: 'Replying from the shared screen', audience: 'requester' });
+    expect(source.capabilities.commentStatusChange).toBe(false);
   });
 
   it('retries an unknown outcome with the exact request id and baseline, then starts fresh', async () => {

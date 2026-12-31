@@ -20,6 +20,8 @@ export interface CoManagedArchiveSummary {
 }
 export interface CoManagedArchiveEntry {
   id: string; kind: string; event: string; occurredAt: string;
+  /** The ticket or task the record belongs to, with the caption captured with it (comments carry none; the reader fills it from a sibling). */
+  resource?: { id: string; type: string; ticketNumber: string | null; title: string | null };
   author?: { tenant: string; kind: string; id: string | null; name: string; organization: string };
   audience: string | null; note: string | null; markdown: string | null; deleted: boolean;
   changes?: Record<string, string | null>;
@@ -116,8 +118,18 @@ export async function getCoManagedArchiveHistory(db: Knex, inputActor: CoManaged
       if (evidence.source_type === 'work_snapshot' && payload.summary) {
         entry.summary = Object.fromEntries(Object.entries(payload.summary as Record<string, { value: unknown }>).map(([field, candidate]) => [field, candidate.value]));
       }
+      entry.resource = { id: evidence.resource_id, type: evidence.resource_type,
+        ticketNumber: typeof payload.ticketNumber === 'string' ? payload.ticketNumber : null,
+        title: typeof payload.resourceTitle === 'string' ? payload.resourceTitle : typeof payload.title === 'string' ? payload.title : null };
       entries.push(entry);
     }
+    // A caption belongs to the capture that recorded it: share it with the resource's other records on this page.
+    const captions = new Map<string, { ticketNumber: string | null; title: string | null }>();
+    for (const entry of entries) {
+      const r = entry.resource!, known = captions.get(r.id);
+      captions.set(r.id, { ticketNumber: known?.ticketNumber ?? r.ticketNumber, title: known?.title ?? r.title });
+    }
+    for (const entry of entries) entry.resource = { ...entry.resource!, ...captions.get(entry.resource!.id)! };
     const files = page === 0 ? manifest.files.map(([archiveFileId, , size]) => ({ archiveFileId, fileName: null, size })) : [];
     await assertCoManagedSessionUnexpired(trx, actor);
     return { archive: summarize(row, manifest, await clientNameFor(trx, actor.tenant, row.customer_tenant, row.relationship_id)),

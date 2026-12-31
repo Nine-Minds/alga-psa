@@ -89,14 +89,14 @@ export function OutboundEmailDiagnosticsDialog({
       if (!result.success || !result.report) {
         setError(withLiveSend
           ? t('outboundDiagnostics.liveSend.unconfirmed', { defaultValue: 'We could not confirm whether the test email was sent. Check the recipient’s inbox before trying again.' })
-          : result.error || t('outboundDiagnostics.states.failed', { defaultValue: 'Could not check email settings. Try again.' }));
+          : result.error || t('outboundDiagnostics.states.failed', { defaultValue: 'Diagnostics failed' }));
         return;
       }
       setReport(result.report);
     } catch {
       setError(withLiveSend
         ? t('outboundDiagnostics.liveSend.unconfirmed', { defaultValue: 'We could not confirm whether the test email was sent. Check the recipient’s inbox before trying again.' })
-        : t('outboundDiagnostics.states.failed', { defaultValue: 'Could not check email settings. Try again.' }));
+        : t('outboundDiagnostics.states.failed', { defaultValue: 'Diagnostics failed' }));
     } finally {
       setLoading(false);
     }
@@ -201,7 +201,7 @@ export function OutboundEmailDiagnosticsDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={t('outboundDiagnostics.title', { defaultValue: 'Outbound Email Diagnostics' })}
+      title={t('outboundDiagnostics.title', { defaultValue: 'Outbound email diagnostics' })}
       id="outbound-email-diagnostics"
       className="max-w-4xl"
       footer={footer}

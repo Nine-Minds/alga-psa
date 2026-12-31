@@ -5,6 +5,8 @@ import { Alert, AlertDescription } from '../components/Alert';
 import { toast } from 'react-hot-toast';
 import { translate, useTranslation } from '../lib/i18n/client';
 import type {
+  StopwatchSessionView,
+  TicketCommentTimeEntryInput,
   TimeEntryWorkItemContext,
   TicketTimeEntriesSummary,
 } from '@alga-psa/types';
@@ -40,6 +42,26 @@ export interface WorkItemScheduleContext {
   onScheduled?: () => void;
 }
 
+/** What the comment composer's time fields report on every change. */
+export interface CommentTimeLogDraft {
+  value: TicketCommentTimeEntryInput;
+  /** False while the entry could not be saved as it stands (no duration, no service, ...). */
+  isValid: boolean;
+  /** The duration is still the suggested one, not something the author entered. */
+  isSuggested?: boolean;
+}
+
+export interface CommentTimeLogFieldsProps {
+  idPrefix: string;
+  ticketId: string;
+  onChange: (draft: CommentTimeLogDraft) => void;
+  disabled?: boolean;
+  /** The viewer's open stopwatch on this ticket: prefills the duration and is closed by the submit. */
+  stopwatchSession?: StopwatchSessionView | null;
+  /** Minutes to prefill when there is no such session. Read again while the fields are open. */
+  getSuggestedMinutes?: () => number;
+}
+
 export interface SchedulingCallbacks {
   renderAgentSchedule: (
     agentId: string,
@@ -63,6 +85,11 @@ export interface SchedulingCallbacks {
     onComplete?: () => void;
     existingEntryId?: string;
   }) => Promise<void>;
+  /**
+   * The duration, service and billable fields for time logged together with a ticket comment.
+   * Null when this viewer cannot log time that way; the composer then does not offer it.
+   */
+  renderCommentTimeLog: ((props: CommentTimeLogFieldsProps) => React.ReactNode) | null;
   fetchTimeEntriesForTicket: (ticketId: string) => Promise<TicketTimeEntriesSummary>;
   deleteTimeEntry: (entryId: string) => Promise<void | ActionMessageError | ActionPermissionError>;
 }
@@ -88,6 +115,7 @@ const defaultSchedulingCallbacks: SchedulingCallbacks = {
   launchScheduleEntry: async () => {
     toast(translate('msp/schedule', 'fallback.scheduling', { defaultValue: 'Scheduling is managed in Scheduling.' }));
   },
+  renderCommentTimeLog: null,
   fetchTimeEntriesForTicket: async () => ({
     entries: [],
     ownTotalMinutes: 0,

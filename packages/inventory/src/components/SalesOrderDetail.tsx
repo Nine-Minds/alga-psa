@@ -3,8 +3,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
@@ -17,7 +22,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { toast } from 'react-hot-toast';
-import type { ISalesOrder, IStockLocation, IVendor } from '@alga-psa/types';
+import type { AssetOwnership, ISalesOrder, IStockLocation, IVendor } from '@alga-psa/types';
 // Direct path, not the '../lib' barrel — that re-exports db-coupled modules and would pull
 // knex/fs into the browser bundle.
 import { FULFILLABLE_SO_STATUSES, PROCURABLE_SO_STATUSES } from '../lib/salesOrderState';
@@ -46,7 +51,12 @@ import {
  */
 export type FulfillAndInvoiceFn = (
   soLineId: string,
-  input?: { location_id?: string | null; unit_ids?: string[]; quantity?: number },
+  input?: {
+    location_id?: string | null;
+    unit_ids?: string[];
+    quantity?: number;
+    asset_ownership?: AssetOwnership | null;
+  },
 ) => Promise<{
   fulfillment: {
     quantity_fulfilled: number;
@@ -137,9 +147,12 @@ export function SalesOrderDetail({
   const [invoices, setInvoices] = useState<SalesOrderInvoiceLink[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // Product labels for what is going out on this order: the optional "For" line names the client and SO.
+  const [labelLine, setLabelLine] = useState<SalesOrderLineDetail | null>(null);
 
   // Fulfill sub-dialog state.
   const [fulfillLine, setFulfillLine] = useState<SalesOrderLineDetail | null>(null);
+  const [fulfillAssetOwnership, setFulfillAssetOwnership] = useState<AssetOwnership>('client');
   const [fulfillQty, setFulfillQty] = useState('');
   const [fulfillLocation, setFulfillLocation] = useState('');
   const [candidates, setCandidates] = useState<FulfillmentCandidateUnit[]>([]);
@@ -214,12 +227,13 @@ export function SalesOrderDetail({
 
   const openFulfill = async (line: SalesOrderLineDetail) => {
     setFulfillLine(line);
+    setFulfillAssetOwnership(line.default_asset_ownership ?? 'client');
     setFulfillQty(String(remainingOf(line)));
     setFulfillLocation(line.reserved_location_id ?? '');
     setUnitSearch('');
     setCandidates([]);
     setSelectedUnits(new Set());
-    if (line.is_serialized) {
+    if (line.track_stock && line.is_serialized) {
       setCandidatesLoading(true);
       try {
         const units = await listFulfillmentCandidateUnits(line.so_line_id);
@@ -255,12 +269,13 @@ export function SalesOrderDetail({
     if (!fulfillLine || busy) return;
     const line = fulfillLine;
     let input: Parameters<FulfillAndInvoiceFn>[1];
-    if (line.is_serialized) {
+    if (line.track_stock && line.is_serialized) {
       if (selectedUnits.size === 0) {
         toast.error(t('salesOrders.selectUnit', 'Select at least one unit.'));
         return;
       }
       input = { unit_ids: [...selectedUnits] };
+      if (line.creates_asset_on_delivery) input.asset_ownership = fulfillAssetOwnership;
     } else {
       const qty = Number(fulfillQty);
       const remaining = remainingOf(line);
@@ -272,7 +287,10 @@ export function SalesOrderDetail({
         toast.error(t('salesOrders.onlyRemaining', 'Only {{remaining}} remaining on this line.', { remaining }));
         return;
       }
-      input = { quantity: qty, ...(fulfillLocation ? { location_id: fulfillLocation } : {}) };
+      input = {
+        quantity: qty,
+        ...(line.track_stock && fulfillLocation ? { location_id: fulfillLocation } : {}),
+      };
     }
 
     setBusy(`fulfill:${line.so_line_id}`);
@@ -528,7 +546,7 @@ export function SalesOrderDetail({
     <Dialog
       isOpen={soId !== null}
       onClose={onClose}
-      title={so ? t('salesOrders.detailTitle', 'Sales Order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales Order')}
+      title={so ? t('salesOrders.detailTitle', 'Sales order {{number}}', { number: so.so_number }) : t('salesOrders.detailTitleFallback', 'Sales order')}
       id="sales-order-detail-dialog"
       className="max-w-4xl"
     >
@@ -671,18 +689,27 @@ export function SalesOrderDetail({
                             </div>
                           ) : (
                             // No vendor PO yet — confirming would dead-end, so offer creation instead.
-                            <Button
+                            <CreateButton
                               id={`so-line-create-dropship-po-${line.so_line_id}`}
                               variant="outline"
                               size="sm"
                               disabled={busy !== null}
                               onClick={() => openCreatePo(line)}
-                            >
-                              {t('salesOrders.actions.createDropShipPo', 'Create drop-ship PO')}
-                            </Button>
+                              label={t('salesOrders.actions.createDropShipPo', 'Add drop-ship PO')}
+                            />
                           )
                         )}
-                        {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && line.track_stock && (
+                        {line.track_stock && (
+                          <Button
+                            id={`so-line-print-label-${line.so_line_id}`}
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setLabelLine(line)}
+                          >
+                            {t('salesOrders.actions.printLabel', 'Print label')}
+                          </Button>
+                        )}
+                        {line.fulfillment_type === 'from_stock' && canFulfill && remaining > 0 && (
                           <Button
                             id={`so-line-fulfill-${line.so_line_id}`}
                             size="sm"
@@ -746,6 +773,21 @@ export function SalesOrderDetail({
         </div>
       </div>
 
+      {/* Product labels for an outgoing line. The "For" line is off in every shipped template; a tenant
+          template that shows it gets "For {client} \u00b7 {SO number}" from the order. */}
+      {labelLine !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelLine(null)}
+          labelClass="product-identity"
+          ids={[labelLine.service_id]}
+          recordLabels={{ [labelLine.service_id]: labelLine.service_name || labelLine.service_id }}
+          defaultQuantities={{ [labelLine.service_id]: Math.max(1, Number(labelLine.quantity_ordered) || 1) }}
+          {...(so ? { productContext: { salesOrderId: so.so_id } } : {})}
+          idPrefix="so-label-print"
+        />
+      )}
+
       {/* ---- Fulfill sub-dialog ---- */}
       <Dialog
         isOpen={fulfillLine !== null}
@@ -768,13 +810,34 @@ export function SalesOrderDetail({
               })}
             </p>
 
-            {fulfillLine.is_serialized ? (
+            {fulfillLine.track_stock && fulfillLine.is_serialized ? (
               <div className="space-y-2">
-                <Input
+                {fulfillLine.creates_asset_on_delivery && (
+                  <div>
+                    <label
+                      htmlFor="so-fulfill-asset-ownership"
+                      className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1"
+                    >
+                      {t('salesOrders.fulfillDialog.assetOwnership', 'Asset ownership')}
+                    </label>
+                    <CustomSelect
+                      id="so-fulfill-asset-ownership"
+                      options={[
+                        { value: 'client', label: t('salesOrders.fulfillDialog.assetOwnershipClient', 'Client-owned') },
+                        { value: 'msp', label: t('salesOrders.fulfillDialog.assetOwnershipMsp', 'MSP-owned') },
+                      ]}
+                      value={fulfillAssetOwnership}
+                      onValueChange={(value) => setFulfillAssetOwnership(value === 'msp' ? 'msp' : 'client')}
+                    />
+                  </div>
+                )}
+                <SearchInput
                   id="so-fulfill-unit-search"
                   placeholder={t('salesOrders.fulfillDialog.searchPlaceholder', 'Search serial or MAC')}
                   value={unitSearch}
                   onChange={(e) => setUnitSearch(e.target.value)}
+                  onClear={() => setUnitSearch('')}
+                  className="w-full h-9 text-sm"
                 />
                 {candidatesLoading && (
                   <p className="text-sm text-gray-500">{t('salesOrders.fulfillDialog.loadingUnits', 'Loading units…')}</p>
@@ -828,25 +891,33 @@ export function SalesOrderDetail({
               </div>
             ) : (
               <div className="space-y-3">
-                <Input
+                <NumericInput
                   id="so-fulfill-quantity"
                   label={t('common.quantity', 'Quantity')}
-                  type="number"
+                  maxDecimals={0}
                   min={1}
                   max={remainingOf(fulfillLine)}
-                  value={fulfillQty}
-                  onChange={(e) => setFulfillQty(e.target.value)}
+                  value={textToNumber(fulfillQty)}
+                  onChange={(value) => setFulfillQty(numberToText(value))}
                 />
-                <CustomSelect
-                  id="so-fulfill-location"
-                  label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}
-                  options={locationOptions}
-                  value={fulfillLocation}
-                  onValueChange={setFulfillLocation}
-                />
-                <p className="text-xs text-gray-500">
-                  {t('salesOrders.fulfillDialog.shortStockNote', 'Short stock warns but never blocks — consistent with materials auto-bill.')}
-                </p>
+                {fulfillLine.track_stock ? (
+                  <>
+                    <CustomSelect
+                      id="so-fulfill-location"
+                      label={t('salesOrders.fulfillDialog.sourceLocation', 'Source location')}
+                      options={locationOptions}
+                      value={fulfillLocation}
+                      onValueChange={setFulfillLocation}
+                    />
+                    <p className="text-xs text-gray-500">
+                      {t('salesOrders.fulfillDialog.shortStockNote', 'Short stock warns but never blocks — consistent with materials auto-bill.')}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-[rgb(var(--color-text-500))]">
+                    {t('salesOrders.fulfillDialog.nonStockNote', 'This item does not track inventory, so no stock is consumed.')}
+                  </p>
+                )}
               </div>
             )}
 
@@ -923,14 +994,13 @@ export function SalesOrderDetail({
                     </div>
                   </div>
                 ))}
-                <Button
+                <CreateButton
                   id="so-dropship-add-serial"
                   variant="outline"
                   size="sm"
                   onClick={() => setSerialRows((rows) => [...rows, { serial_number: '', mac_address: '' }])}
-                >
-                  {t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
-                </Button>
+                  label={t('salesOrders.dropShipDialog.addSerial', 'Add serial')}
+                />
               </div>
             ) : (
               <p className="text-sm text-gray-500">

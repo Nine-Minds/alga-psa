@@ -3,6 +3,18 @@ import type { IStockLocation } from '@alga-psa/types';
 type Occupancy = Pick<IStockLocation, 'item_type_count' | 'on_hand_qty' | 'unit_count'>;
 
 /**
+ * Stand-in location id for stock that is on hand but filed at no location.
+ * Reported as its own row: it is inventory the business paid for, and leaving
+ * it out of the valuation makes the report disagree with the balance sheet.
+ *
+ * Lives here rather than beside the report action because a `'use server'`
+ * module may only export async functions — exporting this const from
+ * `inventoryReportingActions.ts` fails the Next build for every page that
+ * imports the inventory actions barrel.
+ */
+export const UNASSIGNED_LOCATION_ID = 'unassigned';
+
+/**
  * A location holds stock if any product is on hand or any serialized unit is present (the two facts
  * the deactivate guard checks). Used to gate the Deactivate action.
  */

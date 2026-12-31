@@ -42,6 +42,14 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   getSession: async () => null,
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The documents screens' association-type list checks RBAC through the authorization package's entry point.
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+// The tags package checks the coarse tag:read through its own permission module; the bundle scope stays real.
+vi.mock('../../../../../packages/tags/src/lib/permissions', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  hasPermission: vi.fn(async () => true),
+  throwPermissionError: vi.fn(),
+}));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishEvent: vi.fn(async () => undefined),
@@ -59,7 +67,7 @@ import {
   getFolderTree,
   getFolders,
 } from '../../../../../packages/documents/src/actions/documentActions';
-import { findAllTagsByType, getAllTags } from '../../../../../packages/tags/src/actions/tagActions';
+import { findAllTagsByType, findTagsByEntityId, findTagsByEntityIds, getAllTags } from '../../../../../packages/tags/src/actions/tagActions';
 import { authorizeAndRedactDocuments, resolveDocumentReadScope } from '@shared/lib/documentAuthorization';
 
 const flatten = (nodes: any[]): string[] => nodes.flatMap((node) => [node.path, ...flatten(node.children ?? [])]);
@@ -285,6 +293,29 @@ describe('T014: document lists and tag lists cover only readable records', () =>
     it('no user: the behaviour is unchanged', async () => {
       ref.user = null;
       expect(await getAllTags()).toEqual([]);
+    });
+
+    it('findTagsByEntityIds / findTagsByEntityId return only mappings on records the subject may read', async () => {
+      actAs(ids.narrowed);
+      const narrowedResult = await findTagsByEntityIds([ids.ticketA, ids.ticketC], 'ticket');
+      expect(Array.isArray(narrowedResult)).toBe(true);
+      const narrowed = narrowedResult as any[];
+      expect(narrowed.map((t) => t.tagged_id)).not.toContain(ids.ticketC);
+      expect([...new Set(narrowed.map((t) => t.tagged_id))]).toEqual([ids.ticketA]);
+      const hidden = await findTagsByEntityId(ids.ticketC, 'ticket');
+      expect(Array.isArray(hidden)).toBe(true);
+      expect(hidden).toEqual([]);
+      const visible = await findTagsByEntityId(ids.ticketA, 'ticket');
+      expect(Array.isArray(visible)).toBe(true);
+      expect((visible as any[]).length).toBeGreaterThan(0);
+
+      actAs(ids.control);
+      const allResult = await findTagsByEntityIds([ids.ticketA, ids.ticketC], 'ticket');
+      expect(Array.isArray(allResult)).toBe(true);
+      expect(new Set((allResult as any[]).map((t) => t.tagged_id))).toEqual(new Set([ids.ticketA, ids.ticketC]));
+      const controlHidden = await findTagsByEntityId(ids.ticketC, 'ticket');
+      expect(Array.isArray(controlHidden)).toBe(true);
+      expect((controlHidden as any[]).length).toBeGreaterThan(0);
     });
   });
 

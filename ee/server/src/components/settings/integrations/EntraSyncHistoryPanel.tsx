@@ -3,7 +3,8 @@
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getEntraSyncRunHistory, type EntraSyncHistoryRun } from '@alga-psa/integrations/actions';
+import { getEntraSyncRunHistory, type EntraSyncHistoryRun, type EntraSyncRunUserIssue } from '@alga-psa/integrations/actions';
+import { EntraSyncUserIssueList } from './entra/EntraSyncUserIssueList';
 
 interface EntraRunDetail {
   run: {
@@ -28,12 +29,28 @@ interface EntraRunDetail {
     ambiguous: number;
     inactivated: number;
     skipped?: number;
+    failed?: number;
+    userIssues?: EntraSyncRunUserIssue[];
     errorMessage: string | null;
   }>;
 }
 
 export default function EntraSyncHistoryPanel() {
   const { t } = useTranslation('msp/integrations');
+  const runTypeLabels: Record<string, string> = {
+    initial: t('integrations.entra.syncHistory.runTypes.initial', { defaultValue: 'Initial sync' }),
+    'all-tenants': t('integrations.entra.syncHistory.runTypes.allTenants', { defaultValue: 'All tenants' }),
+    'single-tenant': t('integrations.entra.syncHistory.runTypes.singleTenant', { defaultValue: 'Single tenant' }),
+    preflight: t('integrations.entra.syncHistory.runTypes.preflight', { defaultValue: 'Preflight check' }),
+  };
+  const statusLabels: Record<string, string> = {
+    queued: t('integrations.entra.syncHistory.statuses.queued', { defaultValue: 'Queued' }),
+    running: t('integrations.entra.syncHistory.statuses.running', { defaultValue: 'Running' }),
+    completed: t('integrations.entra.syncHistory.statuses.completed', { defaultValue: 'Completed' }),
+    partial: t('integrations.entra.syncHistory.statuses.partial', { defaultValue: 'Partly completed' }),
+    failed: t('integrations.entra.syncHistory.statuses.failed', { defaultValue: 'Failed' }),
+    skipped: t('integrations.entra.syncHistory.statuses.skipped', { defaultValue: 'Skipped' }),
+  };
   const formatDateTime = React.useCallback((value: string | null): string => {
     if (!value) return t('integrations.entra.syncHistory.run.inProgress');
     const parsed = Date.parse(value);
@@ -86,14 +103,14 @@ export default function EntraSyncHistoryPanel() {
     } | null;
 
     if (!response.ok || !payload?.success || !payload.data) {
-      throw new Error(payload?.error || `Failed to load run ${runId}.`);
+      throw new Error(payload?.error || t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
 
     setDetailsByRunId((current) => ({
       ...current,
       [runId]: payload.data as EntraRunDetail,
     }));
-  }, [detailsByRunId]);
+  }, [detailsByRunId, t]);
 
   const toggleExpanded = React.useCallback(async (runId: string) => {
     if (expandedRunId === runId) {
@@ -107,7 +124,7 @@ export default function EntraSyncHistoryPanel() {
     } catch (detailError) {
       setError(detailError instanceof Error ? detailError.message : t('integrations.entra.syncHistory.errors.loadDetailFailed'));
     }
-  }, [expandedRunId, loadDetails]);
+  }, [expandedRunId, loadDetails, t]);
 
   return (
     <div className="rounded-lg border border-border/70 bg-background p-4" id="entra-sync-history-panel">
@@ -133,7 +150,10 @@ export default function EntraSyncHistoryPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm">
                     <p className="font-medium">
-                      {t('integrations.entra.syncHistory.run.header', { runType: run.runType, status: run.status })}
+                      {t('integrations.entra.syncHistory.run.header', {
+                        runType: runTypeLabels[run.runType] ?? run.runType,
+                        status: statusLabels[run.status] ?? run.status,
+                      })}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {t('integrations.entra.syncHistory.run.timing', {
@@ -173,6 +193,13 @@ export default function EntraSyncHistoryPanel() {
                         })}
                       </p>
                     ) : null}
+                    {typeof details.run?.summary?.failed === 'number' && details.run.summary.failed > 0 ? (
+                      <p className="text-xs text-destructive">
+                        {t('integrations.entra.syncHistory.details.summaryFailed', {
+                          count: details.run.summary.failed,
+                        })}
+                      </p>
+                    ) : null}
                     {details.tenantResults.length === 0 ? (
                       <p className="text-xs text-muted-foreground">{t('integrations.entra.syncHistory.details.noResults')}</p>
                     ) : (
@@ -184,21 +211,27 @@ export default function EntraSyncHistoryPanel() {
                           <p className="font-medium">
                             {t('integrations.entra.syncHistory.details.tenantHeader', {
                               tenant: tenant.managedTenantId || t('integrations.entra.syncHistory.details.unknownTenant'),
-                              status: tenant.status,
+                              status: statusLabels[tenant.status] ?? tenant.status,
                             })}
                           </p>
                           <p className="text-muted-foreground">
-                            {`${t('integrations.entra.syncHistory.details.stats', {
+                            {t('integrations.entra.syncHistory.details.stats', {
                               created: tenant.created,
                               linked: tenant.linked,
                               updated: tenant.updated,
                               ambiguous: tenant.ambiguous,
                               inactivated: tenant.inactivated,
-                            })}, skipped ${tenant.skipped ?? 0}`}
+                              skipped: tenant.skipped ?? 0,
+                            })}
                           </p>
                           {tenant.errorMessage ? (
                             <p className="text-destructive">{tenant.errorMessage}</p>
                           ) : null}
+                          <EntraSyncUserIssueList
+                            failed={tenant.failed ?? 0}
+                            issues={tenant.userIssues ?? []}
+                            idPrefix={`entra-sync-history-issues-${tenant.managedTenantId ?? index}`}
+                          />
                         </div>
                       ))
                     )}

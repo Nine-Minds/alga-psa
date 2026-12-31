@@ -44,6 +44,12 @@ vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(grants.check),
 }));
+// The delegation core imports hasPermission from the rbac subpath, which the
+// package root only re-exports; both specifiers need the same stub.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(grants.check),
+}));
 
 let db: Knex;
 const tenantsToCleanup = new Set<string>();
@@ -135,14 +141,13 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
     expect(rows[0].id).toBe(created.id);
   });
 
-  it('PUT updates the sheet', async () => {
+  it('update writes only lifecycle fields even when called with unvalidated properties', async () => {
     const f = await seed();
     const service = serviceFor(f.tenantId);
     const ctx = contextFor(f.tenantId, f.actor);
     const created = await service.create({ period_id: f.periodId }, ctx);
 
-    const updatedNotes = await service.update(created.id, { notes: 'updated notes' }, ctx);
-    grants.byUser.set(f.actor, new Set(['time_sheet:update']));
+    grants.byUser.set(f.actor, new Set(['time_sheet:submit']));
     await tenantTable(f.tenantId, 'time_entries').insert({
       tenant: f.tenantId, entry_id: uuidv4(), user_id: f.actor, time_sheet_id: created.id,
       work_item_id: uuidv4(), work_item_type: 'ad_hoc', approval_status: 'DRAFT',
@@ -150,13 +155,19 @@ describe('TimeSheetService.create / update (real Postgres)', () => {
       work_date: '2026-01-06', work_timezone: 'UTC', billable_duration: 60,
     });
 
-    const updated = await service.update(created.id, { approval_status: 'SUBMITTED' }, ctx);
+    const update = {
+      approval_status: 'SUBMITTED' as const,
+      notes: 'unsupported notes',
+      user_id: f.subject,
+      updated_at: new Date(),
+    };
+    const updated = await service.update(created.id, update, ctx);
 
-    expect(updatedNotes).toMatchObject({ id: created.id, notes: 'updated notes', approval_status: 'DRAFT' });
-    expect(updated).toMatchObject({ id: created.id, notes: 'updated notes', approval_status: 'SUBMITTED' });
+    expect(updated).toMatchObject({ id: created.id, user_id: f.actor, approval_status: 'SUBMITTED' });
+    expect(updated).not.toHaveProperty('notes');
     const [row] = await sheetsFor(f.tenantId, f.actor);
-    expect(row.notes).toBe('updated notes');
-    expect(row.approval_status).toBe('SUBMITTED');
+    expect(row).toMatchObject({ id: created.id, period_id: f.periodId, approval_status: 'SUBMITTED' });
+    expect(row.notes ?? null).toBeNull();
   });
 
   it('creating a sheet for yourself by explicit user_id needs no delegation rights', async () => {

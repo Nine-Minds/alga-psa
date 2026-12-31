@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serverUnitMatrix } from '../lib/server-unit-scheduling.mjs';
 import { aggregateFlakyTests, renderFlakyTestReport } from '../lib/flaky-test-report.mjs';
 import { collectFlakyArtifacts, FLAKY_ARTIFACT_NAMES, FlakyCollectionError, readFlakyDocumentZip, runFlakyTestCollection } from '../collect-flaky-tests.mjs';
 import { load as loadYaml } from 'js-yaml';
@@ -407,6 +408,9 @@ test('the collector\'s name list is the one the workflow matrices publish', () =
   // evidence would silently never reach the weekly report.
   const workflows = fileURLToPath(new URL('../../.github/workflows/', import.meta.url));
   const published = new Set();
+  // Exercise the dynamic unit plan at capacity.
+  const rows = Array.from({ length: 20 }, (_, i) => ({ test: String(i), ms: 1_800_000 }));
+  const unitShards = serverUnitMatrix({ rows, plans: { combined: rows.map(row => row.test) } });
   for (const file of ['unit-tests.yml', 'integration-tests.yml', 'e2e-fresh-install-tests.yaml']) {
     const document = loadYaml(readFileSync(path.join(workflows, file), 'utf8'));
     for (const job of Object.values(document.jobs)) {
@@ -415,8 +419,7 @@ test('the collector\'s name list is the one the workflow matrices publish', () =
         const [, lane, key] = /^flaky-tests-([\w-]+)-\$\{\{ matrix\.(\w+) \}\}$/.exec(name) ?? [];
         assert.ok(key, `${file}: unexpected artifact name ${name}`);
         const axis = job.strategy.matrix[key];
-        // A literal list, or a fromJSON expression whose longest array literal is the full lane.
-        const values = Array.isArray(axis) ? axis
+        const values = Array.isArray(axis) ? axis : lane === 'unit-shard' ? unitShards
           : JSON.parse([...String(axis).matchAll(/'(\[[^\]]*\])'/g)].map(match => match[1]).sort((a, b) => b.length - a.length)[0]);
         for (const value of values) published.add(`flaky-tests-${lane}-${value}`);
       }

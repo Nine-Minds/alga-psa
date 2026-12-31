@@ -1,7 +1,6 @@
 {
   "page": {
     "title": "Wissensdatenbank",
-    "subtitle": "Erstellen und verwalten Sie Wissensdatenbankartikel",
     "actions": {
       "import": "Importieren",
       "newArticle": "Neuer Artikel"
@@ -13,7 +12,8 @@
     "feedback": {
       "loadError": "Artikel konnten nicht geladen werden",
       "createError": "Artikel konnte nicht erstellt werden",
-      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar."
+      "userLoadError": "Benutzer konnte nicht geladen werden. Die Artikelbearbeitung ist nicht verfügbar.",
+      "categoryLoadError": "Kategorien konnten nicht geladen werden"
     },
     "newArticleTitle": "Neuer Artikel"
   },
@@ -48,11 +48,9 @@
     }
   },
   "list": {
-    "title": "Artikel der Wissensdatenbank",
     "countSummary": "{{count}} Artikel(s)",
     "itemLabel": "Artikel",
     "empty": "Keine Artikel gefunden",
-    "createFirst": "Erstellen Sie Ihren ersten Artikel",
     "table": {
       "title": "Titel",
       "type": "Typ",
@@ -120,21 +118,29 @@
         "delete": "Löschen",
         "clear": "Auswahl aufheben"
       }
+    },
+    "clientScope": {
+      "none": "Kein Kunde",
+      "oneClient": "1 ausgewählter Kunde",
+      "clientCount": "{{count}} Kunden",
+      "tooltip": "Nur diese Kunden können diesen Artikel sehen: {{clients}}",
+      "noneTooltip": "Auf ausgewählte Kunden beschränkt, es ist aber keiner ausgewählt, daher kann kein Kunde ihn sehen."
+    },
+    "externalSource": {
+      "stale": "Quelle fehlt",
+      "staleTooltip": "Der {{integration}}-Artikel, aus dem dies importiert wurde, ist archiviert oder nicht mehr vorhanden. Hier wurde nichts gelöscht; der Inhalt wird nicht mehr aktualisiert."
     }
   },
   "editor": {
     "header": {
-      "untitled": "Artikel ohne Titel",
-      "back": "Zurück"
+      "untitled": "Artikel ohne Titel"
     },
     "actions": {
       "submitForReview": "Zur Überprüfung einreichen",
       "publish": "Veröffentlichen",
       "archive": "Archivieren",
       "saveMetadata": "Metadaten speichern",
-      "saving": "Speichern...",
-      "delete": "Endgültig löschen",
-      "saveContent": "Speichern"
+      "delete": "Endgültig löschen"
     },
     "feedback": {
       "permissionDenied": "Zugriff verweigert",
@@ -149,7 +155,10 @@
       "submitForReviewSuccess": "Artikel zur Überprüfung eingereicht",
       "archiveSuccess": "Artikel archiviert",
       "deleteError": "Artikel konnte nicht gelöscht werden",
-      "deleteSuccess": "Artikel endgültig gelöscht"
+      "deleteSuccess": "Artikel endgültig gelöscht",
+      "snapshotSyncFailed": "Snapshot-Synchronisierung fehlgeschlagen",
+      "contentSaveSuccess": "Artikelinhalt gespeichert",
+      "contentSaveError": "Artikelinhalt konnte nicht gespeichert werden"
     },
     "badges": {
       "reviewOverdue": "Überprüfung überfällig"
@@ -171,7 +180,13 @@
         "category": "Kategorie",
         "reviewCycle": "Überprüfungszyklus",
         "nextReview": "Nächste Überprüfung",
-        "noCategory": "Keine Kategorie"
+        "noCategory": "Keine Kategorie",
+        "clientScope": "Sichtbar für",
+        "clientScopeAll": "Alle Kunden",
+        "clientScopeRestricted": "Ausgewählte Kunden",
+        "clientScopePlaceholder": "Kunden auswählen …",
+        "clientScopeEmpty": "Ohne ausgewählten Kunden kann kein Kunde diesen Artikel sehen.",
+        "clientScopePublicConflict": "Ein öffentlicher Artikel kann nicht auf bestimmte Kunden beschränkt werden. Beim Speichern wird die Einschränkung entfernt."
       }
     },
     "tags": {
@@ -199,7 +214,8 @@
       "audience": "Zielgruppe",
       "articleType": "Artikeltyp",
       "category": "Kategorie",
-      "tags": "Schlagworte"
+      "tags": "Schlagworte",
+      "client": "Auf Kunden beschränkt"
     },
     "placeholders": {
       "search": "Artikel durchsuchen...",
@@ -207,7 +223,8 @@
       "audience": "Zielgruppe auswählen...",
       "articleType": "Typ auswählen...",
       "category": "Kategorie auswählen...",
-      "tags": "Nach Tags filtern..."
+      "tags": "Nach Tags filtern...",
+      "client": "Beliebiger Kunde"
     },
     "options": {
       "status": {

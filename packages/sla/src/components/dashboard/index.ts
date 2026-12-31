@@ -10,3 +10,4 @@ export { SlaTrendChart } from './SlaTrendChart';
 export { SlaBreachChart } from './SlaBreachChart';
 export { SlaBreachesTable } from './SlaBreachesTable';
 export { SlaTicketsAtRisk } from './SlaTicketsAtRisk';
+export { SlaDashboardView, type SlaDashboardData, type SlaDashboardRangeOption } from './SlaDashboardView';

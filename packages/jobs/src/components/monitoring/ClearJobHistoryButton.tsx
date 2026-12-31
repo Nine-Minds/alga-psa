@@ -8,7 +8,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { clearJobHistoryAction, type ClearJobHistoryScope } from '@alga-psa/jobs/actions';
 
@@ -103,7 +104,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
         onClick={() => setIsOpen(true)}
       >
         <Trash2 className="h-4 w-4" />
-        <span>{t('clearHistory.button', { defaultValue: 'Clear History' })}</span>
+        <span>{t('clearHistory.button', { defaultValue: 'Clear history' })}</span>
       </Button>
 
       <Dialog
@@ -138,18 +139,17 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
             {ageEnabled && (
               // Indent the field under the checkbox label (box w-4 + gap).
               <div className="mt-3 pl-6">
-                <Input
+                <NumericInput
                   id="clear-job-history-days"
-                  type="number"
-                  min={1}
-                  step={1}
                   label={t('clearHistory.dialog.daysLabel', { defaultValue: 'Age in days' })}
-                  value={daysInput}
-                  onChange={(e) => setDaysInput(e.target.value)}
                   hasError={!daysValid}
                   error={!daysValid
                     ? t('clearHistory.dialog.daysError', { defaultValue: 'Enter a whole number of days (1 or more).' })
                     : undefined}
+                  maxDecimals={0}
+                  min={1}
+                  value={textToNumber(daysInput)}
+                  onChange={(value) => setDaysInput(numberToText(value))}
                 />
               </div>
             )}
@@ -172,7 +172,7 @@ export default function ClearJobHistoryButton({ canClear = false, className }: C
             >
               {isProcessing
                 ? t('clearHistory.dialog.clearing', { defaultValue: 'Clearing…' })
-                : t('clearHistory.dialog.confirm', { defaultValue: 'Clear History' })}
+                : t('clearHistory.dialog.confirm', { defaultValue: 'Clear history' })}
             </Button>
           </DialogFooter>
         </DialogContent>

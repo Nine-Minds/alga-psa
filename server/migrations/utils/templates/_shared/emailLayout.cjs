@@ -46,11 +46,12 @@ function wrapEmailLayout(opts) {
 
   return `<!DOCTYPE html>
 <html lang="${language}">
-<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
-<body style="margin:0;padding:0;background-color:${OUTER_BG};font-family:${FONT_STACK};color:#0f172a;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${OUTER_BG};padding:32px 0;">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="x-apple-disable-message-reformatting"/></head>
+<body style="margin:0;padding:0;background-color:${OUTER_BG};font-family:${FONT_STACK};color:#0f172a;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${OUTER_BG};padding:32px 0;table-layout:fixed;mso-table-lspace:0pt;mso-table-rspace:0pt;">
   <tr><td align="center">
-    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid ${CARD_BORDER};box-shadow:${CARD_SHADOW};">
+    <!--[if mso]><table role="presentation" align="center" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;mso-table-lspace:0pt;mso-table-rspace:0pt;"><tr><td width="600" style="width:600px;"><![endif]-->
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;table-layout:fixed;mso-table-lspace:0pt;mso-table-rspace:0pt;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid ${CARD_BORDER};box-shadow:${CARD_SHADOW};">
       <tr>
         <td bgcolor="${BRAND_PRIMARY}" style="padding:32px;background-color:${BRAND_PRIMARY};background:${BRAND_GRADIENT};color:#ffffff;">
           <div style="text-transform:uppercase;letter-spacing:0.08em;font-size:12px;font-weight:600;opacity:0.85;">${headerLabel}</div>
@@ -59,7 +60,7 @@ function wrapEmailLayout(opts) {
         </td>
       </tr>
       <tr>
-        <td style="padding:28px 32px 20px 32px;">
+        <td style="padding:28px 32px 20px 32px;overflow-wrap:anywhere;word-break:break-word;">
           ${bodyHtml}
         </td>
       </tr>
@@ -69,6 +70,7 @@ function wrapEmailLayout(opts) {
         </td>
       </tr>
     </table>
+    <!--[if mso]></td></tr></table><![endif]-->
   </td></tr>
 </table>
 </body>

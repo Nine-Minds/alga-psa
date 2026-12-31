@@ -231,6 +231,50 @@ describe('DelayedEmailQueue', () => {
       expect(sentEmails[0].params._retryCount).toBe(1);
     });
 
+    it('restores inline attachment Buffers destroyed by the Redis JSON round-trip', async () => {
+      // Redis stores the params as JSON, which turns a Buffer into
+      // `{type:'Buffer',data:[...]}`. nodemailer refuses that shape outright and Resend
+      // base64s "[object Object]", so a retried ticket email with an inline description
+      // image would be dropped or arrive corrupt.
+      const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 100000 });
+      await queue.initialize(async () => mockRedis, mockSendCallback);
+
+      const image = Buffer.from('inline-description-image-bytes');
+      const id = 'test-id-attachment';
+      const entry: DelayedEmailEntry = {
+        id,
+        params: {
+          mailClass: 'ticket',
+          to: 'test@example.com',
+          subject: 'Test',
+          html: '<p><img src="cid:description-0"></p>',
+          attachments: [
+            { filename: 'screenshot.png', content: image, contentType: 'image/png', cid: 'description-0' },
+            { filename: 'notes.txt', content: 'still a string' },
+          ],
+        } as BaseEmailParams,
+        tenantId: 'tenant-1',
+        retryCount: 0,
+        originalTimestamp: Date.now(),
+        queuedAt: Date.now()
+      };
+
+      mockRedis._data.set(`alga-psa:email-ratelimit:data:${id}`, JSON.stringify(entry));
+      mockRedis._sortedSet.set(id, Date.now() - 1000);
+
+      expect(await queue.processReady()).toBe(1);
+
+      const [inlineImage, textPart] = sentEmails[0].params.attachments!;
+      expect(Buffer.isBuffer(inlineImage.content)).toBe(true);
+      expect(inlineImage.content.equals(image)).toBe(true);
+      // Resend encodes with `content.toString('base64')`; on the broken shape that is
+      // the literal string "[object Object]".
+      expect(inlineImage.content.toString('base64')).toBe(image.toString('base64'));
+      expect(inlineImage.cid).toBe('description-0');
+      // String content is left exactly as it was.
+      expect(textPart.content).toBe('still a string');
+    });
+
     it('should not process emails that are not ready yet', async () => {
       const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 100000 });
       await queue.initialize(async () => mockRedis, mockSendCallback);

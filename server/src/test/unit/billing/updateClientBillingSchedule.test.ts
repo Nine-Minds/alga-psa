@@ -132,7 +132,7 @@ class FakeQuery {
       return Promise.reject(new Error(`relation "${baseTable}" does not exist`));
     }
     const key = `${this.table}:select:${this.isFirst ? 'first' : 'many'}`;
-    return Promise.resolve(this.responses[key]);
+    return Promise.resolve(this.responses[key] ?? (this.isFirst ? undefined : []));
   }
 
   then(onfulfilled?: ((value: any) => any) | null, onrejected?: ((reason: unknown) => any) | null): Promise<any> {
@@ -243,6 +243,9 @@ describe('updateClientBillingSchedule', () => {
   it('T052: updates billing schedule settings, regenerates future recurring service periods beyond billed history, and retires non-invoiced client_billing_cycles from the billed boundary', async () => {
     const responses = {
       'clients:select:first': { client_id: 'client-1', billing_cycle: 'monthly' },
+      // Client-cadence lines of this client's own contracts: read by the
+      // post-change frequency refresh (and by the cadence-change preview).
+      'contract_lines as cl:select:many': [],
       'client_billing_cycles as cbc:select:first': { period_end_date: '2026-01-10T00:00:00Z' },
       // Per-contract billed-boundary ledger (no billed rows): a many-select, not first().
       'recurring_service_periods as rsp:select:many': [],
@@ -364,6 +367,9 @@ describe('updateClientBillingSchedule', () => {
   it('T053: legitimate client billing schedule management still updates client settings while regenerating recurring service periods', async () => {
     const responses = {
       'clients:select:first': { client_id: 'client-1', billing_cycle: 'monthly' },
+      // Client-cadence lines of this client's own contracts: read by the
+      // post-change frequency refresh (and by the cadence-change preview).
+      'contract_lines as cl:select:many': [],
       'client_billing_cycles as cbc:select:first': null,
       // Per-contract billed-boundary ledger (no billed rows): a many-select, not first().
       'recurring_service_periods as rsp:select:many': [],

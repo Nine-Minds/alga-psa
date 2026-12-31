@@ -11,6 +11,7 @@ import { Check, Clock, Undo, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { IWorkItem } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { IUser } from '@alga-psa/types';
@@ -82,7 +83,7 @@ const getStatusConfig = (
     CHANGES_REQUESTED: {
       icon: Undo,
       iconColor: 'text-orange-800',
-      label: t('common.states.changesRequested', { defaultValue: 'Changes Requested' }),
+      label: t('common.states.changesRequested', { defaultValue: 'Changes requested' }),
       badgeVariant: 'warning' as const
     },
   }[status] ?? {
@@ -142,7 +143,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
     {
       status: 'CHANGES_REQUESTED',
       icon: Undo,
-      label: t('common.actions.requestChanges', { defaultValue: 'Request Changes' }),
+      label: t('common.actions.requestChanges', { defaultValue: 'Request changes' }),
       variant: 'destructive'
     },
   ];
@@ -154,13 +155,13 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
     <div className="p-4 bg-[rgb(var(--color-border-100))] border-t border-b border-[rgb(var(--color-border-200))]">
       <div className="flex items-center justify-between mb-3">
         <h4 className="font-semibold text-[rgb(var(--color-text-900))]">
-          {t('approval.sections.timeEntryDetails', { defaultValue: 'Time Entry Details' })}
+          {t('approval.sections.timeEntryDetails', { defaultValue: 'Time entry details' })}
         </h4>
         <StatusBadge status={entry.approval_status} t={t} />
       </div>
       <div className="grid grid-cols-2 gap-y-2 text-sm mb-3">
         <span className="font-medium text-[rgb(var(--color-text-900))]">
-          {t('approval.labels.workItem', { defaultValue: 'Work Item' })}
+          {t('approval.labels.workItem', { defaultValue: 'Work item' })}
         </span>
         <span className="text-[rgb(var(--color-text-700))]">
           {entry.workItem
@@ -195,7 +196,7 @@ const TimeEntryDetailPanel: React.FC<TimeEntryDetailPanelProps> = ({ entry, onUp
       <TimeEntryChangeRequestPanel changeRequests={entry.change_requests} />
       <div className="mb-3">
         <span className="text-sm font-medium text-[rgb(var(--color-text-900))]">
-          {t('approval.labels.entryChangeSuggestion', { defaultValue: 'Entry Change Suggestion' })}
+          {t('approval.labels.entryChangeSuggestion', { defaultValue: 'Entry change suggestion' })}
         </span>
         <TextArea
           value={changeRequestComment}
@@ -364,12 +365,7 @@ export function TimeSheetApproval({
     if (newComment.trim() && !isAddingComment) {
       setIsAddingComment(true);
       try {
-        const addedComment = await addCommentToTimeSheet(
-          timeSheet.id,
-          currentUser.user_id,
-          newComment,
-          true
-        );
+        const addedComment = await addCommentToTimeSheet(timeSheet.id, newComment);
         if (showReturnedActionError(addedComment)) {
           return;
         }
@@ -416,7 +412,7 @@ export function TimeSheetApproval({
           <div className="flex items-center justify-between">
             <CardTitle>
               {t('approval.titleFor', {
-                defaultValue: 'Time Sheet Approval for {{name}}',
+                defaultValue: 'Time sheet approval for {{name}}',
                 name: timeSheet.employee_name
               })}
             </CardTitle>
@@ -459,7 +455,7 @@ export function TimeSheetApproval({
             </div>
             <div className="text-center p-3 rounded-lg bg-[rgb(var(--color-border-100))]">
               <p className="text-2xl font-bold text-[rgb(var(--color-text-600))]">{formatDuration(totalNonBillableHours, t)}</p>
-              <p className="text-xs text-[rgb(var(--color-text-600))]">{t('approval.labels.nonBillable', { defaultValue: 'Non-Billable' })}</p>
+              <p className="text-xs text-[rgb(var(--color-text-600))]">{t('approval.labels.nonBillable', { defaultValue: 'Non-billable' })}</p>
             </div>
           </div>
         </CardContent>
@@ -468,7 +464,7 @@ export function TimeSheetApproval({
       <Card>
         <CardHeader>
           <CardTitle>
-            {t('approval.sections.breakdownByWorkItemType', { defaultValue: 'Breakdown by Work Item Type' })}
+            {t('approval.sections.breakdownByWorkItemType', { defaultValue: 'Breakdown by work item type' })}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -485,7 +481,7 @@ export function TimeSheetApproval({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('approval.sections.dailyBreakdown', { defaultValue: 'Daily Breakdown' })}</CardTitle>
+          <CardTitle>{t('approval.sections.dailyBreakdown', { defaultValue: 'Daily breakdown' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
@@ -504,14 +500,14 @@ export function TimeSheetApproval({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t('approval.sections.detailedEntries', { defaultValue: 'Detailed Time Entries' })}</CardTitle>
+          <CardTitle>{t('approval.sections.detailedEntries', { defaultValue: 'Detailed time entries' })}</CardTitle>
         </CardHeader>
         <CardContent>
           <table className="min-w-full divide-y divide-[rgb(var(--color-border-200))]">
             <thead>
               <tr className="text-left text-xs font-medium text-[rgb(var(--color-text-600))] uppercase tracking-wider">
                 <th className="py-2 pr-3">{t('approval.table.date', { defaultValue: 'Date' })}</th>
-                <th className="py-2 pr-3">{t('approval.table.workItem', { defaultValue: 'Work Item' })}</th>
+                <th className="py-2 pr-3">{t('approval.table.workItem', { defaultValue: 'Work item' })}</th>
                 <th className="py-2 pr-3">{t('approval.table.start', { defaultValue: 'Start' })}</th>
                 <th className="py-2 pr-3">{t('approval.table.end', { defaultValue: 'End' })}</th>
                 <th className="py-2 pr-3">{t('approval.table.billable', { defaultValue: 'Billable' })}</th>
@@ -552,8 +548,8 @@ export function TimeSheetApproval({
                           toggleEntryDetails(entry.entry_id as string);
                         }}
                         title={expandedEntryId === entry.entry_id
-                          ? t('common.actions.hideDetails', { defaultValue: 'Hide Details' })
-                          : t('common.actions.showDetails', { defaultValue: 'Show Details' })}
+                          ? t('common.actions.hideDetails', { defaultValue: 'Hide details' })
+                          : t('common.actions.showDetails', { defaultValue: 'Show details' })}
                       >
                         {expandedEntryId === entry.entry_id ? (
                           <ChevronUp className="h-4 w-4" />
@@ -637,17 +633,26 @@ export function TimeSheetApproval({
               className={timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
                 "border-orange-200 focus:border-orange-500" : ""}
             />
-            <Button
-              id="add-comment-button"
-              onClick={handleAddComment}
-              className={`mt-2 ${timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                'bg-orange-500 hover:bg-orange-600' : ''}`}
-              disabled={isAddingComment}
-            >
-              {isAddingComment ? t('common.actions.adding', { defaultValue: 'Adding...' }) : 
-                timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                t('approval.comments.respondToChanges', { defaultValue: 'Respond to Changes' }) : t('common.actions.addComment', { defaultValue: 'Add Comment' })}
-            </Button>
+            {timeSheet.approval_status === 'CHANGES_REQUESTED' ? (
+              <Button
+                id="add-comment-button"
+                onClick={handleAddComment}
+                className="mt-2 bg-orange-500 hover:bg-orange-600"
+                disabled={isAddingComment}
+              >
+                {isAddingComment
+                  ? t('common.actions.adding', { defaultValue: 'Adding...' })
+                  : t('approval.comments.respondToChanges', { defaultValue: 'Respond to changes' })}
+              </Button>
+            ) : (
+              <CreateButton
+                id="add-comment-button"
+                onClick={handleAddComment}
+                busy={isAddingComment}
+                className="mt-2"
+                label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
+              />
+            )}
           </div>
         </CardContent>
       </Card>
@@ -659,7 +664,7 @@ export function TimeSheetApproval({
             onClick={onReverseApproval}
             variant="destructive"
           >
-            {t('common.actions.reverseApproval', { defaultValue: 'Reverse Approval' })}
+            {t('common.actions.reverseApproval', { defaultValue: 'Reverse approval' })}
           </Button>
         ) : (
           <>
@@ -677,7 +682,7 @@ export function TimeSheetApproval({
               variant="outline"
               disabled={timeSheet.approval_status === 'APPROVED'}
             >
-              {t('common.actions.requestChanges', { defaultValue: 'Request Changes' })}
+              {t('common.actions.requestChanges', { defaultValue: 'Request changes' })}
             </Button>
           </>
         )}

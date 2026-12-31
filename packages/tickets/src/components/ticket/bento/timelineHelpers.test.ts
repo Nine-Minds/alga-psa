@@ -7,6 +7,7 @@ import {
   isReplyEchoEvent,
   dayLabel,
   withDayBreaks,
+  shouldLeaveRepliesForFocus,
   type Lane,
 } from './timelineHelpers';
 
@@ -58,6 +59,18 @@ describe('sortTimelineNodes', () => {
     sortTimelineNodes(nodes, 'asc');
     expect(nodes.map((n) => n.sortId)).toEqual(snapshot);
   });
+
+  it('orders mixed-precision comments and activity by instant before breaking real ties', () => {
+    const nodes = [
+      node('2026-06-01T10:00:00.123900Z', 'a-later', 'reply'),
+      node('2026-06-01T10:00:00.123Z', 'z-earlier', 'reply'),
+      node('2026-06-01T12:00:00.123000+02:00', 'b-tie', 'system'),
+      node('2026-06-01T10:00:00.123100Z', 'c-middle', 'system'),
+    ];
+    const ascending = ['b-tie', 'z-earlier', 'c-middle', 'a-later'];
+    expect(sortTimelineNodes(nodes, 'asc').map(n => n.sortId)).toEqual(ascending);
+    expect(sortTimelineNodes(nodes, 'desc').map(n => n.sortId)).toEqual([...ascending].reverse());
+  });
 });
 
 describe('laneCounts and filterByLane', () => {
@@ -80,6 +93,38 @@ describe('laneCounts and filterByLane', () => {
     expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a', 'b']);
     expect(filterByLane(nodes, 'time').map((n) => n.sortId)).toEqual(['c']);
     expect(filterByLane(nodes, 'alert')).toEqual([]);
+  });
+});
+
+describe('excludeFromReplies', () => {
+  const opener = { ...node('2026-06-01T09:00:00Z', 'opener', 'reply'), excludeFromReplies: true };
+  const nodes = [opener, node('2026-06-01T10:00:00Z', 'a', 'reply'), node('2026-06-01T11:00:00Z', 'c', 'time')];
+
+  it('drops flagged nodes from the reply filter', () => {
+    expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a']);
+  });
+
+  it('keeps flagged nodes under everything', () => {
+    expect(filterByLane(nodes, 'everything').map((n) => n.sortId)).toEqual(['opener', 'a', 'c']);
+  });
+
+  it('does not count flagged nodes as replies', () => {
+    expect(laneCounts(nodes)).toEqual({ reply: 1, time: 1, system: 0, alert: 0 });
+  });
+
+  it('leaves unflagged nodes unchanged', () => {
+    const plain = nodes.slice(1);
+    expect(filterByLane(plain, 'reply').map((n) => n.sortId)).toEqual(['a']);
+    expect(laneCounts(plain).reply).toBe(1);
+  });
+});
+
+describe('shouldLeaveRepliesForFocus', () => {
+  const hidden = new Set(['opener']);
+  it('switches only when Replies is active and the comment is hidden there', () => {
+    expect(shouldLeaveRepliesForFocus('reply', 'opener', hidden)).toBe(true);
+    expect(shouldLeaveRepliesForFocus('reply', 'other', hidden)).toBe(false);
+    expect(shouldLeaveRepliesForFocus('everything', 'opener', hidden)).toBe(false);
   });
 });
 
@@ -134,5 +179,22 @@ describe('isReplyEchoEvent', () => {
     expect(isReplyEchoEvent('TICKET_COMMENT_UPDATED')).toBe(false);
     expect(isReplyEchoEvent(null)).toBe(false);
     expect(isReplyEchoEvent(undefined)).toBe(false);
+  });
+});
+
+describe('opener-only nodes', () => {
+  const nodes = [
+    { ...node('2026-06-01T09:00:00Z', 'opener', 'reply'), excludeFromReplies: true },
+    node('2026-06-01T10:00:00Z', 'a', 'reply'),
+    node('2026-06-01T11:00:00Z', 'c', 'time'),
+  ];
+
+  it('excludes them from the reply count only', () => {
+    expect(laneCounts(nodes)).toEqual({ reply: 1, time: 1, system: 0, alert: 0 });
+  });
+
+  it('keeps them under everything but not in the reply lane', () => {
+    expect(filterByLane(nodes, 'everything')).toHaveLength(3);
+    expect(filterByLane(nodes, 'reply').map((n) => n.sortId)).toEqual(['a']);
   });
 });

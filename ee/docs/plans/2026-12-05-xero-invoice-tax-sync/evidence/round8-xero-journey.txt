@@ -1,0 +1,54 @@
+# Round 8 after (working tree on 735860762b + round-8 changes), 2026-12-11T07:48:21Z
+# TEST_DB_NAME=xero_tax_gate_<pid> DB_HOST=127.0.0.1 DB_PORT=5432 TEST_DB_PORT=5432
+ ✓ |node| src/test/integration/accounting/xeroDelegatedTaxSync.integration.test.ts (49 tests) 207225ms 209 MB heap used
+     ✓ T002/T003: a scheduled cycle exports a ready delegated draft with mapped TaxType and imports nonzero tax  4148ms 202 MB heap used
+     ✓ T002: auto-sync off does not enqueue a delegated draft  4151ms 206 MB heap used
+     ✓ T004: explicit non-taxable stays zero and unresolved intended-taxable fails without export/import  4734ms 209 MB heap used
+     ✓ T004b: a generated line exempt only because its service has no internal rate is persisted taxable and fails without a mapping  4018ms 204 MB heap used
+     ✓ T004c: a deliberately exempt generated delegated charge is stored non_taxable, exports with TaxType NONE and carries zero tax  4581ms 205 MB heap used
+     ✓ T004e: a generated delegated charge explicitly configured non-taxable stays non_taxable and exports as NONE  4279ms 206 MB heap used
+     ✓ T004f: a recurring fixed charge from the real billing engine keeps its tax intent: profile-exempt is non_taxable/NONE, merely rate-less is taxable  4448ms 203 MB heap used
+     ✓ T004d: a legacy line (NULL treatment, is_taxable=false) is not taxed by ordinary export even when its region is mapped  3979ms 208 MB heap used
+     ✓ T005c: after a tax-only refresh the baseline is in major units, so a later total-neutral Xero bump is neither drift nor a new import  4340ms 206 MB heap used
+     ✓ T009: a region mapped DEFAULT→AVALARA exports a draft that is not NoTax and imports nonzero tax  3942ms 205 MB heap used
+     ✓ T010: one failed scheduled export is stored and surfaced as failed, naming invoice, line, service name and region  3929ms 205 MB heap used
+     ✓ T005: a later tax-only Xero edit imports exactly once across overlapping polls  4436ms 203 MB heap used
+     ✓ T006: a material Xero edit stays drift and leaves Alga amounts intact  4021ms 202 MB heap used
+     ✓ T002: cutoff date, blocked status, missing connection and an in-progress edit do not enqueue  4310ms 207 MB heap used
+     ✓ T006: a Xero document-number edit stays drift and leaves Alga amounts intact  4119ms 204 MB heap used
+     ✓ T006: a Xero line added stays drift and leaves Alga amounts intact  4432ms 204 MB heap used
+     ✓ T006: a Xero line removed/replaced stays drift and leaves Alga amounts intact  3978ms 200 MB heap used
+     ✓ T005b: tax-only refresh is refused (drift) once credit is applied  4023ms 212 MB heap used
+     ✓ T005b: tax-only refresh is refused (drift) once a payment is recorded  3920ms 204 MB heap used
+     ✓ SYMPTOM-1: a scheduled cycle exports a ready tax-pending draft without Sync Now  4443ms 202 MB heap used
+     ✓ SYMPTOM-2: a manually exported delegated draft is not sent as NoTax and imports nonzero tax  4106ms 207 MB heap used
+     ✓ SYMPTOM-3: a tax-only Xero edit refreshes Alga tax instead of becoming drift  4054ms 201 MB heap used
+     ✓ F020: legacy NULL-treatment zero-tax draft is repaired with product actions only: same Xero draft, nonzero tax, exactly one write  4042ms 205 MB heap used
+     ✓ F020b: the legacy-line repair action refuses a non-draft invoice  4014ms 204 MB heap used
+     ✓ F020c: repair targets only the confirmed legacy line; the exempt line stays exempt and the Xero invoice is the same document  4505ms 207 MB heap used
+     ✓ T008b: drift re-export after a tax-only refresh keeps the Xero-confirmed tax, so Alga and Xero agree  4258ms 202 MB heap used
+     ✓ T008: re-export updates the same Xero draft with line identity, no duplicate  4059ms 199 MB heap used
+     ✓ T011a: a recurring/service charge on an internal-tax invoice stores the client tax_region (base), not region_code  3948ms 201 MB heap used
+     ✓ T011b: a non-ticket fixed charge on an internal-tax invoice always takes the client region, even if the charge carries one  3734ms 200 MB heap used
+     ✓ T011c: a recurring fixed-plan line from the engine on an internal-tax invoice stores the client tax_region (base)  3680ms 199 MB heap used
+     ✓ T011d: a non-delegated Xero export of a line with no tax_region ignores the client region mapping and sends the service metadata TaxType (base)  3892ms 200 MB heap used
+     ✓ T011e: the delegated counterpart still resolves the client-region mapping (OUTPUT) over service metadata  3767ms 200 MB heap used
+     ✓ T011g: a project-schedule line on an internal-tax invoice stores the client tax_region (base), not region_code  4012ms 200 MB heap used
+     ✓ T011h: the delegated project-schedule counterpart prefers the client region_code  3612ms 200 MB heap used
+     ✓ T055: a QuickBooks-delegated project-schedule line keeps the base region and taxability (Xero-only fallback)  4153ms 199 MB heap used
+     ✓ T050: a QuickBooks tenant with auto-sync on gets no scheduled export of a pending_external draft (event time and through the cycle)  3692ms 199 MB heap used
+     ✓ T051: a finalized invoice on a QuickBooks tenant still auto-exports on finalize exactly as on main, including a zero-total paid one  3932ms 204 MB heap used
+     ✓ T052 (quickbooks_online): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path  3781ms 199 MB heap used
+     ✓ T052 (none): a delegated invoice with a null-rate service line keeps main's is_taxable, tax_treatment and tax_region on every charge path  4021ms 199 MB heap used
+     ✓ T053: the Xero counterpart of T052 persists the null-rate lines taxable with the client region_code  3793ms 198 MB heap used
+     ✓ T054: QuickBooks delegated engine fixed-plan lines are identical to the internal-tax rows (main's rule ignores tax_source)  4403ms 202 MB heap used
+     ✓ T070: a draft still refreshes automatically and gets no History record  3921ms 200 MB heap used
+     ✓ T071: a finalized invoice the client has not received (never emailed) refreshes automatically and records "Tax updated from Xero"  4701ms 196 MB heap used
+     ✓ T071: a finalized invoice the client has not received (email failed) refreshes automatically and records "Tax updated from Xero"  4363ms 191 MB heap used
+     ✓ T072: a sent invoice (invoice email logged) is not refreshed; it is drift with invoice_already_sent and Accept Xero tax is offered  4019ms 197 MB heap used
+     ✓ T073: an overdue invoice is not refreshed; it is drift with invoice_already_sent  3992ms 196 MB heap used
+     ✓ T074: Accept Xero tax applies the refresh, closes the drift and records who accepted it  4164ms 196 MB heap used
+     ✓ T075: Accept Xero tax is refused when a payment was recorded after the drift was filed  3997ms 196 MB heap used
+     ✓ T076: Accept Xero tax is refused when credit was applied after the drift was filed  5092ms 194 MB heap used
+ Test Files  1 passed (1)
+      Tests  49 passed (49)

@@ -74,7 +74,7 @@ export function HuduClientDocumentsSection({ clientId }: HuduClientDocumentsSect
         )}
         <BookOpen className="h-4 w-4 shrink-0 text-gray-500" />
         <span id="hudu-client-docs-title">
-          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu Documentation' })}
+          {t('integrations.hudu.documents.sectionTitle', { defaultValue: 'Hudu documentation' })}
         </span>
         {articles?.state === 'ok' && (
           <span id="hudu-client-docs-count" className="font-normal text-gray-500">

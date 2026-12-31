@@ -89,4 +89,61 @@ describe('ticket conversation thread tabs', () => {
       'client-reply-resolution',
     ]);
   });
+
+  describe('opening email', () => {
+    const opener = (overrides: Partial<IComment> = {}) =>
+      comment({
+        comment_id: 'opener',
+        author_type: 'client',
+        is_internal: false,
+        metadata: { opensTicket: true },
+        ...overrides,
+      });
+    const followUps = () => [
+      comment({ comment_id: 'f1', is_internal: false, created_at: '2026-05-13T10:00:00.000Z' }),
+      comment({ comment_id: 'f2', is_internal: true, created_at: '2026-05-13T11:00:00.000Z' }),
+      comment({ comment_id: 'f3', is_internal: false, created_at: '2026-05-13T12:00:00.000Z' }),
+    ];
+
+    it('does not count an opener-only ticket but still returns it for rendering', () => {
+      const state = buildTicketThreadTabState(buildGroups([opener()]), false);
+      expect(state.counts).toEqual({ all: 0, client: 0, internal: 0, resolution: 0 });
+      expect(state.allTabComments.map((c) => c.comment_id)).toEqual(['opener']);
+      expect(state.clientTabComments.map((c) => c.comment_id)).toEqual(['opener']);
+    });
+
+    it('counts 0 for a portal ticket with no comments', () => {
+      expect(buildTicketThreadTabState([], false).counts).toEqual({ all: 0, client: 0, internal: 0, resolution: 0 });
+    });
+
+    it('matches the equivalent portal ticket when follow-up threads exist', () => {
+      const email = buildTicketThreadTabState(buildGroups([opener(), ...followUps()]), false);
+      const portal = buildTicketThreadTabState(buildGroups(followUps()), false);
+      expect(email.counts).toEqual(portal.counts);
+      expect(email.counts).toEqual({ all: 3, client: 2, internal: 1, resolution: 0 });
+    });
+
+    it('counts an opener with a threaded reply as one thread', () => {
+      const state = buildTicketThreadTabState(
+        buildGroups([
+          opener({ thread_id: 'opener' }),
+          comment({
+            comment_id: 'r1',
+            thread_id: 'opener',
+            parent_comment_id: 'opener',
+            is_internal: false,
+            created_at: '2026-05-13T09:30:00.000Z',
+          }),
+        ]),
+        false
+      );
+      expect(state.counts).toMatchObject({ all: 1, client: 1, internal: 0 });
+    });
+
+    it('applies when internal tab is hidden (client portal)', () => {
+      const state = buildTicketThreadTabState(buildGroups([opener(), ...followUps()]), true);
+      expect(state.counts).toMatchObject({ all: 2, client: 2 });
+      expect(buildTicketThreadTabState(buildGroups([opener()]), true).counts.all).toBe(0);
+    });
+  });
 });

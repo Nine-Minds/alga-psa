@@ -90,7 +90,7 @@ spec:
             - -c
             - |
               . /vault/secrets/worker
-              exec node .
+              exec /app/entrypoint.sh
           {{- end }}
           env:
             # Node.js

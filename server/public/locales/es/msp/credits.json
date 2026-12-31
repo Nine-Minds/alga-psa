@@ -38,6 +38,7 @@
     "edit": "Editar",
     "expire": "Vencer",
     "addCredit": "Añadir crédito",
+    "newCredit": "Nuevo crédito",
     "cancel": "Cancelar",
     "viewAllCredits": "Ver todos los créditos",
     "running": "Ejecutando...",
@@ -46,8 +47,6 @@
     "applying": "Aplicando...",
     "select": "Seleccionar",
     "selected": "Seleccionado",
-    "saveChanges": "Guardar cambios",
-    "saving": "Guardando...",
     "transfer": "Transferir"
   },
   "settings": {
@@ -180,7 +179,6 @@
       "expirationDate": "Fecha de vencimiento (opcional)"
     },
     "placeholders": {
-      "amount": "Introduzca el importe",
       "description": "Motivo del crédito",
       "expirationDate": "Seleccione la fecha de vencimiento"
     },

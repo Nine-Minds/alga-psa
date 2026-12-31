@@ -95,3 +95,31 @@ it('reports teardown failure and permits a fresh pool on a later request', async
   expect(await getConnection()).toBe(pools[1]);
   expect(pools).toHaveLength(2);
 });
+
+it('caps default tenant pool max at 12 and honors DB_POOL_MAX when configured', async () => {
+  const prevPoolMax = process.env.DB_POOL_MAX;
+  delete process.env.DB_POOL_MAX;
+  state.config.mockResolvedValue({ ...config, pool: { max: 20 } });
+  setupFactory();
+
+  try {
+    await getConnection();
+    expect(state.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pool: expect.objectContaining({ max: 12, acquireTimeoutMillis: 10000 }),
+      }),
+    );
+
+    await resetTenantConnectionPool();
+    process.env.DB_POOL_MAX = '18';
+    await getConnection();
+    expect(state.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pool: expect.objectContaining({ max: 18 }),
+      }),
+    );
+  } finally {
+    if (prevPoolMax === undefined) delete process.env.DB_POOL_MAX;
+    else process.env.DB_POOL_MAX = prevPoolMax;
+  }
+});

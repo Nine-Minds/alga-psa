@@ -182,9 +182,9 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
             </Button>
             <Button id="group-calendar-save" onClick={handleSave} disabled={isSaving || isLoading || !canManage}>
               {isSaving
-                ? t('sharing.actions.saving', { defaultValue: 'Saving...' })
+                ? t('common:actions.saving')
                 : isEditing
-                  ? t('sharing.actions.save', { defaultValue: 'Save' })
+                  ? t('common:actions.saveChanges')
                   : t('groupCalendars.actions.create', { defaultValue: 'Create calendar' })}
             </Button>
           </div>

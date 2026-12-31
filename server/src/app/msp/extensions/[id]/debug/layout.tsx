@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.extensions.detail.debug.layout.title', { defaultValue: 'Extension Debug' }),
+    title: t('msp.extensions.detail.debug.layout.title', { defaultValue: 'Extension debug' }),
   };
 }
 

@@ -145,10 +145,10 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
     showCogs ? (
       <>
         <th className="text-right py-2">
-          {t('contractItems.columns.salesOrder', { defaultValue: 'Sales Order' })}
+          {t('contractItems.columns.salesOrder', { defaultValue: 'Sales order' })}
         </th>
         <th className="text-right py-2">
-          {t('contractItems.columns.cogsMargin', { defaultValue: 'COGS / Margin' })}
+          {t('contractItems.columns.cogsMargin', { defaultValue: 'COGS / margin' })}
         </th>
       </>
     ) : null;
@@ -355,7 +355,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
                 {contract.items.map((item, i) => renderItemRow(item, i))}
                 <tr className="border-t font-medium">
                   <td colSpan={3} className="py-2 text-right">
-                    {t('contractItems.labels.contractSubtotal', { defaultValue: 'Contract Subtotal:' })}
+                    {t('contractItems.labels.contractSubtotal', { defaultValue: 'Contract subtotal:' })}
                   </td>
                   <td className="text-right">{formatCurrency(contract.subtotal / 100, tenantCurrency)}</td>
                   {showCogs ? <><td /><td /></> : null}
@@ -369,7 +369,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
       {nonContractItems.length > 0 && (
         <div className="border rounded-md p-4" id="invoice-items-non-contract">
           <h3 className="text-lg font-medium mb-2">
-            {t('contractItems.labels.otherItems', { defaultValue: 'Other Items' })}
+            {t('contractItems.labels.otherItems', { defaultValue: 'Other items' })}
           </h3>
           <table className="w-full">
             <thead className="text-sm text-muted-foreground">
@@ -393,7 +393,7 @@ const ContractInvoiceItems: React.FC<ContractInvoiceItemsProps> = ({ items, clie
               {nonContractItems.map((item, i) => renderItemRow(item, i))}
               <tr className="border-t font-medium">
                 <td colSpan={3} className="py-2 text-right">
-                  {t('contractItems.labels.otherItemsSubtotal', { defaultValue: 'Other Items Subtotal:' })}
+                  {t('contractItems.labels.otherItemsSubtotal', { defaultValue: 'Other items subtotal:' })}
                 </td>
                 <td className="text-right">
                   {formatCurrency(nonContractItems.reduce((sum, item) => sum + item.total_price, 0) / 100, tenantCurrency)}

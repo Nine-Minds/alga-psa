@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import AccountManagement from '../../../components/settings/account/AccountManagement';
 
 export default function AccountPage() {
@@ -14,7 +15,7 @@ export default function AccountPage() {
 
   return (
     <div className="container max-w-4xl mx-auto py-8">
-      <h1 className="text-2xl font-bold mb-6">{t('page.title')}</h1>
+      <PageHeader className="mb-6" title={t('page.title')} />
       <AccountManagement />
     </div>
   );

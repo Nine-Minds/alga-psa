@@ -9,8 +9,9 @@ import { History, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -517,12 +518,14 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
                     </span>
                   </div>
                   <div className="border-b border-gray-200 bg-white px-3 py-2">
-                    <Input
+                    <SearchInput
                       id="chat-history-search"
                       aria-label={t('sidebar.history.searchAriaLabel')}
                       placeholder={t('sidebar.history.searchPlaceholder')}
                       value={historyQuery}
                       onChange={(event) => setHistoryQuery(event.target.value)}
+                      onClear={() => setHistoryQuery('')}
+                      className="w-full h-9 text-sm"
                     />
                   </div>
                   <div className="max-h-56 overflow-y-auto p-2 space-y-1">
@@ -693,26 +696,17 @@ const RightSidebarContent: React.FC<RightSidebarProps> = ({
         className="max-w-md"
         draggable={false}
         footer={(
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="rename-chat-cancel"
-              variant="outline"
-              onClick={() => {
-                setRenameTargetChat(null);
-                setRenameValue('');
-              }}
-              disabled={isRenamingChat}
-            >
-              {t('sidebar.rename.cancel')}
-            </Button>
-            <Button
-              id="rename-chat-save"
-              onClick={() => void handleRenameSubmit()}
-              disabled={isRenamingChat || renameValue.trim().length === 0}
-            >
-              {t('sidebar.rename.save')}
-            </Button>
-          </div>
+          <FormActions
+            id="rename-chat"
+            mode="edit"
+            isSaving={isRenamingChat}
+            saveDisabled={renameValue.trim().length === 0}
+            onCancel={() => {
+              setRenameTargetChat(null);
+              setRenameValue('');
+            }}
+            onSave={() => void handleRenameSubmit()}
+          />
         )}
       >
         <DialogContent>

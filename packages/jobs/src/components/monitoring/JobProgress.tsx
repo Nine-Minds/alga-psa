@@ -69,7 +69,7 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
         {job.header.metadata && Object.keys(job.header.metadata).length > 0 && (
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {t('progress.labels.jobData', { defaultValue: 'Job Data' })}
+              {t('progress.labels.jobData', { defaultValue: 'Job data' })}
             </h4>
             <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
               <pre className="text-xs text-[rgb(var(--color-text-600))] bg-[rgb(var(--color-border-50))] p-3 overflow-auto max-h-[200px]">

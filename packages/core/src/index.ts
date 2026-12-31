@@ -47,6 +47,7 @@ export * from './lib/address';
 export * from './lib/fileNames';
 export * from './lib/projectBillingStatus';
 export * from './lib/appointmentRequestLinks';
+export * from './lib/scheduleEntryLinks';
 
 // Task → phase → project service fallback (shared by scheduling + projects)
 export * from './lib/effectiveService';
@@ -62,6 +63,8 @@ export { generateUUID } from './lib/uuid';
 
 // CSV utilities
 export * from './lib/csvParser';
+export * from './lib/csvFile';
+export * from './lib/csvValues';
 
 // Validation utilities
 export * from './lib/validation';

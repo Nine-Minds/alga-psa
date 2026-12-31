@@ -12,11 +12,11 @@
  *
  * STATUS: written, NOT RUN. It needs the app server and the e2e database, and this slice was built without
  * starting either. Start the server with both capabilities forced on (the pool and the sponsor are seeded
- * below, so eligibility is real; only the release flag is bypassed):
+ * below, so eligibility is real; only the gate's decision is bypassed):
  *
  *   FORCE_CAPABILITIES=co-managed:on,co-managed-seat:on NEXT_PUBLIC_FORCE_CAPABILITIES=co-managed:on,co-managed-seat:on
  *
- * Not covered here: creating a contact from the picker's "Add new contact" and having it selected. That flow is
+ * Not covered here: creating a contact from the picker's "New contact" and having it selected. That flow is
  * covered with a stand-in for the quick-add dialog in CoManagedSeatPanel.test.tsx and CoManagedShapeChooser.test.tsx,
  * and has not been driven through the real dialog.
  *

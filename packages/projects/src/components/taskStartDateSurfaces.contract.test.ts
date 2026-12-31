@@ -12,7 +12,7 @@ const read = (relative: string) => readFileSync(path.resolve(__dirname, relative
 describe('task list start date column', () => {
   const list = read('TaskListView.tsx');
 
-  it('declares a resizable Start Date column next to Due Date that yields before it when space is short', () => {
+  it('declares a resizable Start date column next to Due date that yields before it when space is short', () => {
     const start = list.match(/\{ key: 'start_date',\s*priority: ([\d.]+),[^}]*resizable: true/);
     const due = list.match(/\{ key: 'due_date',\s*priority: ([\d.]+),/);
     expect(start).not.toBeNull();
@@ -20,7 +20,7 @@ describe('task list start date column', () => {
     // Lower priority number survives longer; the due date outlasts the start date.
     expect(Number(start![1])).toBeGreaterThan(Number(due![1]));
     expect(list.indexOf("{ key: 'start_date'")).toBeLessThan(list.indexOf("{ key: 'due_date'"));
-    expect(list).toContain("start_date: t('startDate', 'Start Date'),");
+    expect(list).toContain("start_date: t('startDate', 'Start date'),");
   });
 
   it('edits the start date inline through the shared update handler, capped at the due date', () => {
@@ -33,7 +33,7 @@ describe('task list start date column', () => {
   });
 
   it('includes the start date in the printable columns', () => {
-    expect(list).toMatch(/key: 'startDate',\s*label: t\('startDate', 'Start Date'\),/);
+    expect(list).toMatch(/key: 'startDate',\s*label: t\('startDate', 'Start date'\),/);
   });
 });
 
@@ -50,8 +50,8 @@ describe('template start offset wiring', () => {
   it('passes the offset when the editor creates a task and when the wizard builds one', () => {
     expect(read('project-templates/TemplateEditor.tsx')).toContain('start_offset_days: taskData.start_offset_days,');
     const wizard = read('project-templates/wizard-steps/TemplateTasksStep.tsx');
-    expect(wizard).toContain('start_offset_days: parseStartOffsetDays(e.target.value) ?? undefined,');
-    expect(wizard).toContain('value={formatStartOffsetDays(task.start_offset_days)}');
+    expect(wizard).toContain('onChange={(start_offset_days) => updateTask(task.temp_id, { start_offset_days })}');
+    expect(wizard).toContain('value={task.start_offset_days}');
   });
 
   it('copies the offset when a template is duplicated or created from the wizard, keeping zero', () => {

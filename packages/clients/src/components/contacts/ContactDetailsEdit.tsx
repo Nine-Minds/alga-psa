@@ -3,10 +3,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { ContactEmailAddressInput, ContactLocationInput, ContactPhoneNumberInput, ContactWorkArrangement, CreateContactInput, IClient, IContact, ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Flex, Text, Heading } from '@radix-ui/themes';
-import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
+import { updateContact, getContactsByClient, getContactClientChangeImpact, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
@@ -22,8 +22,6 @@ import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { ButtonComponent, FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
-import ContactAvatarUpload from './ContactAvatarUpload';
-import { getContactAvatarUrlActionAsync } from '../../lib/usersHelpers';
 import ContactPhoneNumbersEditor, {
   compactContactPhoneNumbers,
   validateContactPhoneNumbers,
@@ -33,6 +31,7 @@ import ContactEmailAddressesEditor, {
   validateContactEmailAddresses,
 } from './ContactEmailAddressesEditor';
 import ContactLocationsEditor from './ContactLocationsEditor';
+import { ClientChangeImpactMessage } from './ClientChangeImpactMessage';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { collectReportContactIds } from '../../lib/managerSubtree';
@@ -80,7 +79,6 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   const [filterState, setFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const [error, setError] = useState<string | null>(null);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [inboundDestinationOptions, setInboundDestinationOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
   const [countries, setCountries] = useState<ICountry[]>([]);
@@ -103,6 +101,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
   // removes them all. The count is stated before the save, never discovered after it.
   const [pendingClientChange, setPendingClientChange] = useState<string | null>(null);
   const [pendingLinkCount, setPendingLinkCount] = useState(0);
+  const [pendingGroupNames, setPendingGroupNames] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,17 +143,12 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           return;
         }
         setTags(fetchedTags);
-        
-        if (contact.tenant) {
-          const contactAvatarUrl = await getContactAvatarUrlActionAsync(contact.contact_name_id, contact.tenant);
-          setAvatarUrl(contactAvatarUrl);
-        }
       } catch (err) {
         console.error('Error fetching data:', err);
       }
     };
     fetchData();
-  }, [contact.contact_name_id, contact.tenant]);
+  }, [contact.contact_name_id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -246,20 +240,24 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
       applyClientSelect(clientId);
       return;
     }
-    // What the save would drop: the selection on screen, or — when this contact was opened without
-    // its links loaded — the stored count, so nothing disappears unannounced.
+    // What the save would drop: the location selection on screen, or — when this contact was opened
+    // without its links loaded — the stored count, and its contact groups.
     let count = locationLinks.length;
-    // The stored links only still stand while the form is on the contact's stored client; after a
-    // confirmed change away they are already slated to go, so a second change must not re-ask.
-    if (count === 0 && initialContact.contact_name_id && contact.client_id === initialContact.client_id) {
+    let groupNames: string[] = [];
+    // The stored links and groups only still stand while the form is on the contact's stored client;
+    // after a confirmed change away they are already slated to go, so a second change must not re-ask.
+    if (initialContact.contact_name_id && contact.client_id === initialContact.client_id) {
       try {
-        count = await getContactLocationCount(initialContact.contact_name_id);
-      } catch {
-        count = 0;
+        const impact = await getContactClientChangeImpact(initialContact.contact_name_id);
+        if (count === 0) count = impact.locationCount;
+        groupNames = impact.groups.map((group) => group.name);
+      } catch (impactError) {
+        console.error('Failed to read what a client change removes:', impactError);
       }
     }
-    if (count > 0) {
+    if (count > 0 || groupNames.length > 0) {
       setPendingLinkCount(count);
+      setPendingGroupNames(groupNames);
       setPendingClientChange(clientId ?? '');
       return;
     }
@@ -279,7 +277,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         setError(t('contactDetailsEdit.validation.emailRequired', { defaultValue: 'Email address is required' }));
         return;
       }
-      const currentEmailErrors = validateContactEmailAddresses(contact);
+      const currentEmailErrors = validateContactEmailAddresses(contact, t);
       setEmailValidationErrors(currentEmailErrors);
       if (currentEmailErrors.length > 0) {
         setError(currentEmailErrors[0]);
@@ -379,39 +377,29 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
     <ReflectionContainer
       id={id}
       label={t('contactDetailsEdit.title', {
-        defaultValue: 'Edit Contact - {{name}}',
+        defaultValue: 'Edit contact - {{name}}',
         name: contact.full_name
       })}
     >
-      <div className="p-6 bg-white shadow rounded-lg">
+      <div className="p-6 bg-[rgb(var(--color-card))] shadow rounded-lg">
         {error && (
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <div className="flex justify-between items-center mb-4">
-          <Heading size="6">
+          <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
-              defaultValue: 'Edit Contact: {{name}}',
+              defaultValue: 'Edit contact: {{name}}',
               name: contact.full_name
             })}
-          </Heading>
-        </div>
-        
-        {/* Contact Avatar Upload */}
-        <div className="mb-6">
-          <ContactAvatarUpload
-            contactId={contact.contact_name_id}
-            contactName={contact.full_name}
-            currentAvatarUrl={avatarUrl}
-            onAvatarUpdated={(newAvatarUrl) => setAvatarUrl(newAvatarUrl)}
-          />
+          </h2>
         </div>
         <table className="min-w-full">
           <tbody>
             <TableRow 
               id={`${id}-full-name`}
-              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full Name' })} 
+              label={t('contactDetailsEdit.fields.fullName', { defaultValue: 'Full name' })} 
               value={contact.full_name} 
               onChange={(value) => handleInputChange('full_name', value)} 
             />
@@ -422,6 +410,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               <td className="py-2">
                 <ContactEmailAddressesEditor
                   id={`${id}-email`}
+                  savedPrimaryEmail={initialContact.email}
                   value={contact}
                   onChange={(value) => setContact((previousContact) => ({ ...previousContact, ...value }))}
                   customTypeSuggestions={[]}
@@ -478,11 +467,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                   }
                   disabled={isInboundDestinationOptionsLoading}
                 />
-                <Text size="1" className="text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('contactDetailsEdit.fields.inboundTicketDestinationHelp', {
                     defaultValue: 'Precedence: Contact override -> Client destination -> Provider default.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>
@@ -529,11 +518,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                     </Button>
                   )}
                 </div>
-                <Text size="1" className="text-gray-500 mt-1 block">
+                <span className="text-xs text-[rgb(var(--color-text-500))] mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
-                    defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
+                    defaultValue: 'Must be someone at the same client. In the portal, this person can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. Also used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>
@@ -562,7 +551,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               <td className="py-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-700">
+                    <span className="text-sm text-[rgb(var(--color-text-700))]">
                       {contact.is_inactive
                         ? t('contactDetailsEdit.status.inactive', { defaultValue: 'Inactive' })
                         : t('contactDetailsEdit.status.active', { defaultValue: 'Active' })}
@@ -617,28 +606,19 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
             applyClientSelect(next === '' ? null : next);
           }}
           title={t('contactLocations.clientChange.title', { defaultValue: 'Change client?' })}
-          message={t('contactLocations.clientChange.message', {
-            defaultValue: 'This removes {{count}} location link(s). Locations belong to a client, so they cannot follow the contact.',
-            count: pendingLinkCount,
-          })}
+          message={<ClientChangeImpactMessage locationCount={pendingLinkCount} groupNames={pendingGroupNames} />}
           confirmLabel={t('contactLocations.clientChange.confirm', { defaultValue: 'Change client' })}
           cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
         />
         <DrawerFooter className="gap-4">
-          <Button
-            id={`${id}-cancel-button`}
-            variant="soft"
-            onClick={onCancel}
-          >
-            {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id={`${id}-save-button`}
-            variant="default"
-            onClick={handleSave}
-          >
-            {t('common.actions.save', { defaultValue: 'Save' })}
-          </Button>
+          <FormActions
+            id={id}
+            cancelId={`${id}-cancel-button`}
+            saveId={`${id}-save-button`}
+            mode="edit"
+            onCancel={onCancel}
+            onSave={handleSave}
+          />
         </DrawerFooter>
       </div>
     </ReflectionContainer>

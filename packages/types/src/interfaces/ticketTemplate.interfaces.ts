@@ -93,7 +93,8 @@ export interface TicketTemplateReferenceProblem {
   /** Template saves only ever report the first four; the wider set is shared with recurring schedules. */
   field:
     | 'board_id' | 'category_id' | 'subcategory_id' | 'priority_id' | 'status_id' | 'assigned_to'
-    | 'assigned_team_id' | 'additional_agent_ids' | 'client_id' | 'contact_id' | 'location_id' | 'asset_ids';
+    | 'assigned_team_id' | 'additional_agent_ids' | 'client_id' | 'contact_id' | 'location_id' | 'asset_ids'
+    | 'itil_impact' | 'itil_urgency';
   /** Actionable, user-facing English message. */
   message: string;
 }

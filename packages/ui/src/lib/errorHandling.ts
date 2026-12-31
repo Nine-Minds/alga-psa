@@ -53,8 +53,28 @@ export function isAuthorizationThrow(error: unknown): boolean {
   return false;
 }
 
+/** A translated enum label can be interpolated without leaking its storage token. */
+export type ActionMessageParamTranslation = { messageKey: string; defaultValue: string };
 /** Interpolation values for a localized action-error message. */
-export type ActionMessageParams = Record<string, string | number>;
+export type ActionMessageParams = Record<string, string | number | ActionMessageParamTranslation>;
+
+/**
+ * Whether a param value is a nested translation rather than a literal.
+ *
+ * A type predicate rather than an inline `typeof value === 'object'`: projects
+ * compiled with `strictNullChecks: false` do not narrow the *else* branch of a
+ * `typeof`/`!== null` conjunction, so the literal case would still include this
+ * object type there.
+ */
+export function isActionMessageParamTranslation(
+  value: unknown,
+): value is ActionMessageParamTranslation {
+  return (
+    typeof value === 'object'
+    && value !== null
+    && typeof (value as ActionMessageParamTranslation).messageKey === 'string'
+  );
+}
 
 /**
  * Represents a permission error returned from a server action.

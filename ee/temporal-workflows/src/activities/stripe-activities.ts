@@ -8,6 +8,10 @@ import { createWorkerStripeClient } from '../config/stripeClient.js';
 
 import { Context } from '@temporalio/activity';
 import Stripe from 'stripe';
+import { auditLog, tenantDb } from '@alga-psa/db';
+import { getAdminConnection } from '@alga-psa/db/admin.js';
+import { stampCustomerTenantMetadata, type StripeCustomerStampResult } from '../services/stripe-service.js';
+import { sendBillingOpsAlert } from '../services/billing-ops-alert.js';
 
 const logger = () => Context.current().log;
 
@@ -234,4 +238,110 @@ export async function fetchStripeDetailsFromCheckout(
     });
     throw new Error(`Failed to fetch Stripe details: ${errorMessage}`);
   }
+}
+
+export interface StampStripeCustomerTenantInput {
+  tenantId: string;
+  stripeCustomerId: string;
+}
+
+/**
+ * Stamp tenant_id on the Stripe customer a tenant was just bound to, so the
+ * ownership guard in getOrImportCustomer accepts the mapping.
+ * Refuses unless the tenant's mapping and the global binding both name this
+ * tenant for that customer id. Never overwrites another tenant's stamp.
+ */
+export async function stampStripeCustomerTenant(
+  input: StampStripeCustomerTenantInput,
+): Promise<StripeCustomerStampResult> {
+  const log = logger();
+  const knex = await getAdminConnection();
+  const db = tenantDb(knex, input.tenantId);
+
+  const mapping = await db.table('stripe_customers')
+    .where({ stripe_customer_external_id: input.stripeCustomerId })
+    .first('stripe_customer_external_id');
+  const binding = await db
+    .unscoped('stripe_customer_bindings', 'Stamp guard: confirm the global owner of the Stripe customer id')
+    .where({ stripe_customer_external_id: input.stripeCustomerId })
+    .first('tenant');
+  if (!mapping || binding?.tenant !== input.tenantId) {
+    log.warn('Refusing to stamp Stripe customer: mapping or binding does not name the tenant', {
+      tenantId: input.tenantId,
+      stripeCustomerId: input.stripeCustomerId,
+      hasMapping: !!mapping,
+      bindingMatches: binding?.tenant === input.tenantId,
+    });
+    return { outcome: 'refused', reason: 'mapping_mismatch' };
+  }
+
+  const result = await stampCustomerTenantMetadata(input.stripeCustomerId, input.tenantId);
+  if (result.outcome === 'refused') {
+    log.warn('Refusing to stamp Stripe customer', { ...input, reason: result.reason });
+  } else {
+    log.info('Stripe customer tenant metadata ensured', { ...input, outcome: result.outcome });
+  }
+  return result;
+}
+
+export interface RecordStripeCustomerStampAlertInput {
+  tenantId: string;
+  stripeCustomerId: string;
+  reason: string;
+  detail?: string;
+  source: 'tenant_creation' | 'reactivation';
+}
+
+const STRIPE_CUSTOMER_STAMP_ALERT_MARKER = '[stripe-customer-stamp-failed]';
+
+/**
+ * The tenant exists but its Stripe customer could not be stamped, so license
+ * changes will be refused as `unstamped` until an operator repairs it. Leaves a
+ * durable audit row and emails billing ops.
+ */
+export async function recordStripeCustomerStampAlert(
+  input: RecordStripeCustomerStampAlertInput,
+): Promise<{ success: boolean; emailed: boolean }> {
+  const log = logger();
+  log.error(`${STRIPE_CUSTOMER_STAMP_ALERT_MARKER} Stripe customer tenant metadata was not stamped`, { ...input });
+
+  const knex = await getAdminConnection();
+  await auditLog(knex, {
+    tenant: input.tenantId,
+    operation: 'stripe_customer_stamp_failed',
+    tableName: 'stripe_customers',
+    recordId: input.stripeCustomerId,
+    changedData: {},
+    details: {
+      tenant: input.tenantId,
+      stripe_customer_external_id: input.stripeCustomerId,
+      reason: input.reason,
+      detail: input.detail ?? null,
+      source: input.source,
+      recorded_at: new Date().toISOString(),
+    },
+  });
+
+  const sent = await sendBillingOpsAlert({
+    tenantId: input.tenantId,
+    subject: `Stripe customer not stamped with tenant: ${input.reason}`,
+    title: 'Stripe customer not stamped with tenant',
+    lines: [
+      `Tenant: ${input.tenantId}`,
+      `Stripe customer: ${input.stripeCustomerId}`,
+      `Source: ${input.source}`,
+      `Reason: ${input.reason}`,
+      `Detail: ${input.detail ?? 'n/a'}`,
+      'License changes for this tenant are refused until the customer is stamped. ' +
+        'Verify ownership, then run repairStripeCustomerMetadata for this tenant or stamp tenant_id in Stripe by hand.',
+    ],
+    entityType: 'stripe_customer_stamp',
+    entityId: input.stripeCustomerId,
+  });
+  if (!sent.sent && sent.reason === 'no_recipient') {
+    log.error(`${STRIPE_CUSTOMER_STAMP_ALERT_MARKER} No billing ops address configured (REACTIVATION_REFUND_ALERT_EMAIL / BILLING_OPS_EMAIL); alert is log + audit row only`, {
+      tenantId: input.tenantId,
+    });
+  }
+  return { success: true, emailed: sent.sent };
 }

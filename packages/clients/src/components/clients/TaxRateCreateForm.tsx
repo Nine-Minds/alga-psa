@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
@@ -182,13 +184,13 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 <p className="text-red-600 text-sm">{errorTaxRegions}</p>
             )}
             <div>
-                <Label htmlFor="tax-rate-region">{t('taxRateCreateForm.regionLabel', { defaultValue: 'Tax Region *' })}</Label>
+                <Label htmlFor="tax-rate-region">{t('taxRateCreateForm.regionLabel', { defaultValue: 'Tax region *' })}</Label>
                 <CustomSelect
                     id="tax-rate-region"
                     value={regionCode}
                     onValueChange={handleRegionCodeChange}
                     options={taxRegions.map(r => ({ value: r.region_code, label: r.region_name }))}
-                    placeholder={isLoadingTaxRegions ? t('taxRateCreateForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('taxRateCreateForm.selectRegion', { defaultValue: 'Select Tax Region *' })}
+                    placeholder={isLoadingTaxRegions ? t('taxRateCreateForm.loadingRegions', { defaultValue: 'Loading regions...' }) : t('taxRateCreateForm.selectRegion', { defaultValue: 'Select tax region *' })}
                     disabled={isSubmitting || isLoadingTaxRegions}
                     required={true}
                     className={hasAttemptedSubmit && !regionCode ? 'ring-1 ring-red-500' : ''}
@@ -196,34 +198,34 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
             </div>
             <div>
                 <Label htmlFor="tax-rate-percentage">{t('taxRateCreateForm.percentageLabel', { defaultValue: 'Percentage (%) *' })}</Label>
-                <Input
+                <NumericInput
                     id="tax-rate-percentage"
-                    type="number"
-                    step="0.01" // Allow decimals
-                    value={percentage}
-                    onChange={(e) => handlePercentageChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.percentagePlaceholder', { defaultValue: 'e.g., 8.25 *' })}
                     disabled={isSubmitting}
                     required
                     className={hasAttemptedSubmit && (!percentage.trim() || parseFloat(percentage) <= 0 || parseFloat(percentage) > 100) ? 'border-red-500' : ''}
+                  maxDecimals={4}
+                  min={0}
+                  max={100}
+                  value={textToNumber(percentage)}
+                  onChange={(value) => handlePercentageChange(numberToText(value))}
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-description">{t('taxRateCreateForm.descriptionLabel', { defaultValue: 'Description (Optional)' })}</Label>
+                <Label htmlFor="tax-rate-description">{t('taxRateCreateForm.descriptionLabel', { defaultValue: 'Description (optional)' })}</Label>
                 <Input
                     id="tax-rate-description"
                     value={description}
                     onChange={(e) => handleDescriptionChange(e.target.value)}
-                    placeholder={t('taxRateCreateForm.descriptionPlaceholder', { defaultValue: 'e.g., California State Tax' })}
+                    placeholder={t('taxRateCreateForm.descriptionPlaceholder', { defaultValue: 'e.g., California state tax' })}
                     disabled={isSubmitting}
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-start-date">{t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}</Label>
+                <Label htmlFor="tax-rate-start-date">{t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}</Label>
                 <DatePicker
                     id="tax-rate-start-date"
-                    label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}
-                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start Date *' })}
+                    label={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
+                    placeholder={t('taxRateCreateForm.startDateLabel', { defaultValue: 'Start date *' })}
                     clearable
                     value={dateFromString(startDate)}
                     onChange={(date) => {
@@ -235,11 +237,11 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                 />
             </div>
             <div>
-                <Label htmlFor="tax-rate-end-date">{t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}</Label>
+                <Label htmlFor="tax-rate-end-date">{t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}</Label>
                 <DatePicker
                     id="tax-rate-end-date"
-                    label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}
-                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End Date (Optional)' })}
+                    label={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
+                    placeholder={t('taxRateCreateForm.endDateLabel', { defaultValue: 'End date (optional)' })}
                     clearable
                     className="w-full"
                     value={dateFromString(endDate)}
@@ -261,7 +263,7 @@ const TaxRateCreateForm: React.FC<TaxRateCreateFormProps> = ({ onSuccess, onErro
                     disabled={isSubmitting}
                     className={!regionCode || !percentage.trim() || !startDate ? 'opacity-50' : ''}
                 >
-                    {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create Tax Rate' })}
+                    {isSubmitting ? t('taxRateCreateForm.creating', { defaultValue: 'Creating...' }) : t('taxRateCreateForm.create', { defaultValue: 'Create tax rate' })}
                 </Button>
             </div>
         </form>

@@ -1,7 +1,7 @@
 'use client';
 
 import type { DocumentFilters } from '@alga-psa/types';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -45,7 +45,7 @@ export default function DocumentFilters({
 
   const documentTypes = useMemo<SelectOption[]>(
     () => [
-      { value: 'all', label: t('documents.filters.typeOptions.all', 'All Document Types') },
+      { value: 'all', label: t('documents.filters.typeOptions.all', 'All document types') },
       { value: 'application/pdf', label: t('documents.filters.typeOptions.pdf', 'PDF') },
       { value: 'image', label: t('documents.filters.typeOptions.image', 'Images') },
       { value: 'text', label: t('documents.filters.typeOptions.text', 'Documents') },
@@ -58,8 +58,8 @@ export default function DocumentFilters({
   const clientVisibilityOptions = useMemo<SelectOption[]>(
     () => [
       { value: 'all', label: t('documents.filters.clientVisibility.all', 'All') },
-      { value: 'visible', label: t('documents.filters.clientVisibility.visible', 'Client Visible') },
-      { value: 'hidden', label: t('documents.filters.clientVisibility.hidden', 'Internal Only') },
+      { value: 'visible', label: t('documents.filters.clientVisibility.visible', 'Client visible') },
+      { value: 'hidden', label: t('documents.filters.clientVisibility.hidden', 'Internal only') },
     ],
     [t]
   );
@@ -69,7 +69,7 @@ export default function DocumentFilters({
       { value: 'updated_at', label: t('documents.filters.sortOptions.updated_at', 'Date') },
       { value: 'document_name', label: t('documents.filters.sortOptions.document_name', 'Document name') },
       { value: 'file_size', label: t('documents.filters.sortOptions.file_size', 'File size') },
-      { value: 'created_by_full_name', label: t('documents.filters.sortOptions.created_by_full_name', 'Created By') }
+      { value: 'created_by_full_name', label: t('documents.filters.sortOptions.created_by_full_name', 'Created by') }
     ],
     [t]
   );
@@ -93,18 +93,20 @@ export default function DocumentFilters({
       <div className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.searchLabel', 'Search Documents')}
+            {t('documents.filters.searchLabel', 'Search documents')}
           </label>
-          <Input
+          <SearchInput
             placeholder={t('documents.filters.searchPlaceholder', 'Search by document name...')}
             value={filters.searchTerm || ''}
             onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
+            onClear={() => onFiltersChange({ ...filters, searchTerm: '' })}
+            className="w-full h-9 text-sm"
           />
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.typeLabel', 'Document Type')}
+            {t('documents.filters.typeLabel', 'Document type')}
           </label>
           <CustomSelect
             options={documentTypes}
@@ -128,8 +130,8 @@ export default function DocumentFilters({
           selectedEntityLabel={filters.entityLabel}
           entityTypeOptions={entityTypeOptions}
           noEntityTypeValue="all_entities"
-          noEntityTypeLabel={t('documents.filters.entityOptions.all', 'All Entities')}
-          entityTypeLabel={t('documents.filters.entityTypeLabel', 'Associated Entity Type')}
+          noEntityTypeLabel={t('documents.filters.entityOptions.all', 'All entities')}
+          entityTypeLabel={t('documents.filters.entityTypeLabel', 'Associated entity type')}
           onEntityTypeChange={(value: string) => {
             const newFilters = { ...filters, entityType: value };
             delete newFilters.entityId;
@@ -151,7 +153,7 @@ export default function DocumentFilters({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.uploadedByLabel', 'Uploaded By')}
+            {t('documents.filters.uploadedByLabel', 'Uploaded by')}
           </label>
           <UserPicker
             users={allUsersData}
@@ -160,7 +162,7 @@ export default function DocumentFilters({
               onFiltersChange({ ...filters, uploadedBy: value });
             }}
             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-            placeholder={t('documents.filters.uploadedByPlaceholder', 'All Users')}
+            placeholder={t('documents.filters.uploadedByPlaceholder', 'All users')}
             buttonWidth="full"
             className="w-full"
           />
@@ -170,7 +172,7 @@ export default function DocumentFilters({
           <label className="block text-sm font-medium text-gray-700 mb-1">
             <span className="flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5" />
-              {t('documents.filters.clientVisibilityLabel', 'Client Visibility')}
+              {t('documents.filters.clientVisibilityLabel', 'Client visibility')}
             </span>
           </label>
           <CustomSelect
@@ -190,7 +192,7 @@ export default function DocumentFilters({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.updatedStartLabel', 'Updated Date Start')}
+            {t('documents.filters.updatedStartLabel', 'Updated date start')}
           </label>
           <DatePicker
             value={filters.updated_at_start ? new Date(filters.updated_at_start) : undefined}
@@ -207,7 +209,7 @@ export default function DocumentFilters({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.updatedEndLabel', 'Updated Date End')}
+            {t('documents.filters.updatedEndLabel', 'Updated date end')}
           </label>
           <DatePicker
             value={filters.updated_at_end ? new Date(filters.updated_at_end) : undefined}
@@ -224,7 +226,7 @@ export default function DocumentFilters({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            {t('documents.filters.sortByLabel', 'Sort By')}
+            {t('documents.filters.sortByLabel', 'Sort by')}
           </label>
           <div className="flex items-center space-x-2">
             <CustomSelect
@@ -270,7 +272,7 @@ export default function DocumentFilters({
               variant="default"
               className="w-full"
             >
-              {t('documents.filters.showAllDocuments', 'Show All Documents')}
+              {t('documents.filters.showAllDocuments', 'Show all documents')}
             </Button>
           )}
           <Button
@@ -279,7 +281,7 @@ export default function DocumentFilters({
             variant="outline"
             className="w-full"
           >
-            {t('documents.filters.clear', 'Reset')}
+            {t('documents.filters.clear', 'Clear filters')}
           </Button>
         </div>
       </div>

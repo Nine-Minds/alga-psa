@@ -21,9 +21,10 @@ import { emptyCycleStats } from './accountingSync.types';
 import type { AccountingExternalChange } from '@alga-psa/types';
 import { recordExternalPayment, reverseExternalPayment } from './recordExternalPayment';
 
-function makeFakeLedger(existing: any = null) {
+function makeFakeLedger(existing: any = null, tombstoned: any[] = []) {
   const ledger: any = {
     findByExternalId: vi.fn(async (entityType?: string) => (entityType === 'credit_application' ? null : existing)),
+    findTombstonedByExternalId: vi.fn(async () => tombstoned),
     findByAlgaId: vi.fn(async () => undefined),
     insert: vi.fn(async () => ({})),
     update: vi.fn(async () => undefined),
@@ -34,6 +35,7 @@ function makeFakeLedger(existing: any = null) {
     insert: ledger.insert,
     update: ledger.update,
     findByExternalId: ledger.findByExternalId,
+    findTombstonedByExternalId: ledger.findTombstonedByExternalId,
     findByAlgaId: ledger.findByAlgaId,
     withKnex: ledger.withKnex
   }));
@@ -138,6 +140,54 @@ describe('paymentApplier', () => {
       expect.anything(),
       't1',
       expect.objectContaining({ source: 'accounting_sync' })
+    );
+  });
+
+  // alga-2026-0003364: reversing a synced payment "in AlgaPSA only" tombstones
+  // its mapping, so the live lookup finds nothing and the payment looks brand
+  // new on the next cycle. Re-applying it would hand back exactly the money the
+  // operator just took away.
+  it('a payment reversed in AlgaPSA only is never re-applied by a later sync', async () => {
+    const ledger = makeFakeLedger(null, [
+      {
+        id: 'pmap-1',
+        alga_entity_id: 'pay-1',
+        external_entity_id: 'pay-ext-001',
+        sync_status: 'reversed',
+        deleted_at: '2026-11-19T00:00:00.000Z',
+        metadata: {
+          locally_reversed: true,
+          locally_reversed_by: 'user-1',
+          locally_reversed_at: '2026-11-19T00:00:00.000Z'
+        }
+      }
+    ]);
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'quickbooks_online',
+        targetRealm: 'r1',
+        ledger: ledger as any,
+        exceptions,
+        stats
+      },
+      makeInvoiceChange()
+    );
+
+    expect(recordExternalPayment).not.toHaveBeenCalled();
+    expect(ledger.insert).not.toHaveBeenCalled();
+    expect(stats.paymentsApplied).toBe(0);
+    expect(stats.paymentsSkipped).toBe(1);
+    // Filed, not silent: the two sides disagree on purpose and that is visible.
+    expect(exceptions.createOrUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: 'pay-ext-001',
+        context: expect.objectContaining({ reason: 'locally_reversed', alga_payment_id: 'pay-1' })
+      })
     );
   });
 
@@ -735,6 +785,76 @@ describe('paymentApplier — over-application guard', () => {
 
     expect(recordExternalPayment).toHaveBeenCalled();
     expect(stats.paymentsApplied).toBe(1);
+    expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
+  });
+
+  it('absorbs echoed pushed AlgaPay payment even when QBO bumps SyncToken without reversing or double-posting', async () => {
+    const existingMapping = {
+      id: 'map-algapay-1',
+      alga_entity_id: 'alga-pay-1',
+      external_entity_id: 'pay-ext-100',
+      sync_status: 'synced',
+      metadata: {
+        pushed: true,
+        origin: 'algapay',
+        sync_token: '0',
+        allocations: [
+          {
+            invoiceId: 'alga-inv-1',
+            externalInvoiceId: 'inv-ext-001',
+            amountCents: 20000,
+            paymentRowId: 'alga-pay-1',
+          },
+        ],
+      },
+    };
+    const invoiceMapping = {
+      id: 'imap-1',
+      alga_entity_id: 'alga-inv-1',
+      external_entity_id: 'inv-ext-001',
+      sync_status: 'synced',
+      metadata: {},
+    };
+    const ledger = makeFakeLedger(existingMapping);
+    ledger.findByExternalId
+      .mockResolvedValueOnce(null)             // credit_application echo probe
+      .mockResolvedValueOnce(existingMapping)  // payment mapping (SyncToken bumped 0 -> 3)
+      .mockResolvedValueOnce(invoiceMapping);  // invoice mapping
+
+    const exceptions = makeFakeExceptions();
+    const stats = emptyCycleStats();
+
+    await applyExternalPaymentChange(
+      {
+        knex: makeFakeKnex(),
+        tenantId: 't1',
+        adapterType: 'quickbooks_online',
+        targetRealm: 'r1',
+        ledger: ledger as any,
+        exceptions,
+        stats,
+      },
+      makeInvoiceChange({
+        syncToken: '3',
+        payload: {
+          PaymentRefNum: 'txn_algapay_123',
+          TotalAmt: 200.0,
+          Line: [{ Amount: 200.0, LinkedTxn: [{ TxnType: 'Invoice', TxnId: 'inv-ext-001' }] }],
+        },
+      }),
+    );
+
+    expect(recordExternalPayment).not.toHaveBeenCalled();
+    expect(reverseExternalPayment).not.toHaveBeenCalled();
+    expect(ledger.update).toHaveBeenCalledWith(
+      'map-algapay-1',
+      expect.objectContaining({
+        syncStatus: 'synced',
+        metadata: expect.objectContaining({ sync_token: '3', origin: 'algapay', pushed: true }),
+      }),
+    );
+    expect(stats.paymentsSkipped).toBe(1);
+    expect(stats.paymentsApplied).toBe(0);
     expect(exceptions.createOrUpdate).not.toHaveBeenCalled();
   });
 });

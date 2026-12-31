@@ -1,0 +1,24 @@
+name: Guard (override references)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  override-references-guard:
+    name: Ensure overrides reference direct dependencies
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: "Guard: overrides reference direct dependencies"
+        run: node scripts/guard-override-references.mjs

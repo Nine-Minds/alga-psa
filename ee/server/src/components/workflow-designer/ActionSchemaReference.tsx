@@ -12,6 +12,7 @@ import {
   FileJson,
   Info,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -234,10 +235,12 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(t('schemaReference.pathsCopied', {
-      defaultValue: '{{count}} paths copied',
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
       count: allPaths.length,
-    }));
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (
@@ -361,7 +364,7 @@ export const ActionSchemaReference: React.FC<{
       {showSchemaDetails && (
         <>
           <SchemaReferenceSection
-            title={t('schemaReference.inputSchemaTitle', { defaultValue: 'Input Schema' })}
+            title={t('schemaReference.inputSchemaTitle', { defaultValue: 'Input schema' })}
             icon={<Code className="w-3.5 h-3.5 text-gray-500" />}
             fields={inputFields}
             pathPrefix="input"
@@ -371,7 +374,7 @@ export const ActionSchemaReference: React.FC<{
           />
 
           <SchemaReferenceSection
-            title={t('schemaReference.outputSchemaTitle', { defaultValue: 'Output Schema' })}
+            title={t('schemaReference.outputSchemaTitle', { defaultValue: 'Output schema' })}
             icon={<FileJson className="w-3.5 h-3.5 text-gray-500" />}
             fields={outputFields}
             pathPrefix={saveAs ? saveAsDisplayPath : 'output'}
@@ -436,9 +439,9 @@ export const ActionSchemaReference: React.FC<{
 
           {showRawSchema && (
             <div className="text-[10px] font-mono bg-gray-900 text-gray-100 p-2 rounded-md overflow-x-auto">
-              <div className="text-gray-400 mb-1">{t('schemaReference.rawInputComment', { defaultValue: '// Input Schema' })}</div>
+              <div className="text-gray-400 mb-1">{t('schemaReference.rawInputComment', { defaultValue: '// Input schema' })}</div>
               <pre>{JSON.stringify(action.inputSchema, null, 2)}</pre>
-              <div className="text-gray-400 mt-2 mb-1">{t('schemaReference.rawOutputComment', { defaultValue: '// Output Schema' })}</div>
+              <div className="text-gray-400 mt-2 mb-1">{t('schemaReference.rawOutputComment', { defaultValue: '// Output schema' })}</div>
               <pre>{JSON.stringify(resolvedOutputSchema, null, 2)}</pre>
             </div>
           )}

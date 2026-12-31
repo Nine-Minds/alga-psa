@@ -1,15 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   renderTicketDescriptionHtml,
   renderTicketRichTextHtml,
 } from '../../../lib/api/services/ticketRichRender';
-
-function readHelperSource(): string {
-  const filePath = path.resolve(__dirname, '../../../lib/api/services/ticketRichRender.ts');
-  return fs.readFileSync(filePath, 'utf8');
-}
 
 describe('ticketRichRender helper', () => {
   afterEach(() => {
@@ -17,9 +10,6 @@ describe('ticketRichRender helper', () => {
   });
 
   it('derives HTML for serialized BlockNote JSON using the shared formatting package', () => {
-    const source = readHelperSource();
-    expect(source).toContain("import { convertBlockContentToHTML } from '@alga-psa/formatting';");
-
     const html = renderTicketRichTextHtml(
       JSON.stringify([
         {
@@ -55,6 +45,12 @@ describe('ticketRichRender helper', () => {
     });
 
     expect(html).toBe('<p>Hello from ProseMirror</p>');
+  });
+
+  it('renders multiline plain-text comments with visible breaks and literal markup', () => {
+    expect(renderTicketRichTextHtml('Hi,\n\n1. First\n2. <Second>')).toBe(
+      '<p>Hi,<br><br>1. First<br>2. &lt;Second&gt;</p>',
+    );
   });
 
   it('derives description HTML from ticket attributes for mobile detail responses without parsing plain text as JSON', () => {

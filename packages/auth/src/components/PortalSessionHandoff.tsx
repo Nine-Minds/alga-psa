@@ -13,6 +13,7 @@ interface PortalSessionHandoffProps {
 }
 
 type ExchangeState = 'idle' | 'loading' | 'error';
+type HandoffError = 'missing_token' | 'network' | 'rejected';
 
 interface ExchangeResponse {
   redirectTo?: string;
@@ -76,7 +77,7 @@ export default function PortalSessionHandoff({
   const { t } = useTranslation('common');
   const router = useRouter();
   const [state, setState] = useState<ExchangeState>('idle');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<HandoffError | null>(null);
   const [canonicalHost, setCanonicalHost] = useState<string | null>(null);
 
   const canonicalLoginUrl = useMemo(() => {
@@ -90,7 +91,7 @@ export default function PortalSessionHandoff({
   useEffect(() => {
     if (!ott || ott.length === 0) {
       setState('error');
-      setError('Missing or invalid login token. Please try signing in again.');
+      setError('missing_token');
       toast.error(t('auth.messages.handoffMissingToken'));
       return;
     }
@@ -118,10 +119,10 @@ export default function PortalSessionHandoff({
 
       setState('error');
       if (outcome.networkError) {
-        setError('We encountered a network issue while finalizing your login.');
+        setError('network');
         toast.error(t('auth.messages.handoffNetworkIssue'));
       } else {
-        setError('We could not create a session on this domain. Please try signing in again.');
+        setError('rejected');
         toast.error(t('auth.messages.handoffFinalizeFailed'));
       }
     });
@@ -136,20 +137,33 @@ export default function PortalSessionHandoff({
   };
 
   if (state === 'error') {
+    const errorMessage = (() => {
+      switch (error) {
+        case 'missing_token':
+          return t('auth.handoff.missingToken', 'Missing or invalid login token. Please try signing in again.');
+        case 'network':
+          return t('auth.handoff.networkIssue', 'We encountered a network issue while finalizing your login.');
+        case 'rejected':
+          return t('auth.handoff.sessionFailed', 'We could not create a session on this domain. Please try signing in again.');
+        default:
+          return t('auth.handoff.tokenExpired', 'The one-time access token is no longer valid. Please return to the sign-in page and try again.');
+      }
+    })();
+
     return (
       <div className="flex min-h-screen items-center justify-center bg-[rgb(var(--color-border-50))] px-6 py-24">
         <div className="max-w-md rounded-lg bg-card p-8 shadow-lg">
-          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">We couldn’t finalize your login</h1>
+          <h1 className="text-2xl font-semibold text-[rgb(var(--color-text-900))]">{t('auth.handoff.failedTitle', 'We couldn’t finalize your login')}</h1>
           <p className="mt-4 text-[rgb(var(--color-text-600))]">
-            {error || 'The one-time access token is no longer valid. Please return to the sign-in page and try again.'}
+            {errorMessage}
           </p>
 
           <div className="mt-6 space-y-3">
             <Button id="return-to-signin-button" className="w-full" onClick={handleReturnToSignin}>
-              Return to Sign In
+              {t('auth.verify.returnToSignIn', 'Return to sign in')}
             </Button>
             <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
-              You’ll be redirected to our secure sign-in page to restart the process.
+              {t('auth.handoff.redirectHint', 'You’ll be redirected to our secure sign-in page to restart the process.')}
             </p>
           </div>
         </div>
@@ -162,8 +176,8 @@ export default function PortalSessionHandoff({
       <div className="flex items-center gap-3 rounded-lg bg-card px-6 py-5 shadow-md">
         <Spinner size="sm" className="text-[rgb(var(--color-primary-500))]" />
         <div>
-          <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">Preparing your secure session</p>
-          <p className="text-sm text-[rgb(var(--color-text-500))]">Hold tight—this usually takes just a second.</p>
+          <p className="text-sm font-medium text-[rgb(var(--color-text-900))]">{t('auth.handoff.preparing', 'Preparing your secure session')}</p>
+          <p className="text-sm text-[rgb(var(--color-text-500))]">{t('auth.handoff.preparingHint', 'Hold tight—this usually takes just a second.')}</p>
         </div>
       </div>
     </div>

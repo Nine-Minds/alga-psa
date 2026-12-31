@@ -6,7 +6,7 @@ export function SkeletonTimeSheet() {
       {/* Header skeleton */}
       <div className="flex justify-between items-center mb-6">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-8 w-24" />
+        <Skeleton className="h-control w-24" />
       </div>
 
       {/* Time periods skeleton */}

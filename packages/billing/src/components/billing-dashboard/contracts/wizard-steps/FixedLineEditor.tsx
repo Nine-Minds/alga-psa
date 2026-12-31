@@ -3,25 +3,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ContractWizardFixedLine } from '@alga-psa/types';
 import { Label } from '@alga-psa/ui/components/Label';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
-import { Plus, X, Package, HelpCircle, Coins } from 'lucide-react';
-import { getCurrencySymbol } from '@alga-psa/core';
+import { X, Package, HelpCircle, Coins } from 'lucide-react';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
+import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getServiceCatalogRatesForCurrency } from '@alga-psa/billing/actions/serviceActions';
 import type { ContractWizardData } from '../ContractWizard';
-import { QuantityInput } from '../QuantityInput';
 import { ArrearsFirstInvoiceHint } from '../ArrearsFirstInvoiceHint';
 import type { FirstInvoiceClientSchedule } from '../../../../lib/firstInvoiceDate';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import { BillingFrequencyOverrideSelect } from '../BillingFrequencyOverrideSelect';
 import { BillingTimingField } from '../BillingTimingField';
 import { getRecurringAuthoringPreview } from '../recurringAuthoringPreview';
+import { useClientCadencePeriodRateLabel, useFormatClientBillingCycle } from '../ClientCadenceFrequencyNotice';
 import { FixedServiceConfigPanel } from '../../service-configurations/FixedServiceConfigPanel';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
 import { isServicelessFixedLine } from '../../../../lib/contractWizardFixedLines';
@@ -41,6 +44,7 @@ export interface FixedLineEditorProps {
   contract: Pick<
     ContractWizardData,
     'currency_code' | 'billing_frequency' | 'cadence_owner' | 'billing_timing' | 'start_date' | 'client_id'
+    | 'client_billing_cycle'
   >;
   /**
    * The client's billing schedule, fetched once by the step (not per line). Without it
@@ -70,7 +74,7 @@ function computeWeightedResolvedRate(services: FixedServiceDraft[]): number {
 
 /**
  * One recurring Fixed contract line: its own base rate, members, proration and
- * cadence override. The base-rate input text and the manual/auto flag are local
+ * cadence override. The manual/auto flag of the base rate is local
  * to the line, so editing one line never disturbs another.
  */
 export function FixedLineEditor({ line, index, contract, clientSchedule, updateLine, onRemove }: FixedLineEditorProps) {
@@ -79,32 +83,20 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
   const formatBillingFrequency = useFormatBillingFrequency();
   const idPrefix = `fixed-line-${index}`;
 
-  const [baseRateInput, setBaseRateInput] = useState<string>(() =>
-    typeof line.base_rate === 'number' ? (line.base_rate / 100).toFixed(2) : '',
-  );
   // A populated base rate (manual edit, resumed draft, or existing line) is
   // authoritative; the service-derived total is only a suggestion while the
   // field remains auto-derived.
   const [baseRateIsManual, setBaseRateIsManual] = useState<boolean>(
     () => typeof line.base_rate === 'number' && line.base_rate > 0,
   );
+  // An emptied rate is null at once; the field must outlive that while it is edited.
+  const [baseRateIsEdited, setBaseRateIsEdited] = useState(false);
   // Catalog price in the contract currency, keyed by service so reordering or
   // removing rows cannot attach a price to the wrong service.
   const [catalogRates, setCatalogRates] = useState<Record<string, number | null>>({});
   // Services whose unit rate the operator deliberately emptied: the catalog
   // prefill must not refill them while the replacement is typed.
   const clearedRateServices = useRef<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (typeof line.base_rate === 'number') {
-      setBaseRateInput((line.base_rate / 100).toFixed(2));
-    } else {
-      setBaseRateInput((previous) => (baseRateIsManual ? previous : ''));
-    }
-    // Keyed only on the committed rate: re-running when the manual flag flips
-    // would clobber an in-progress edit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [line.base_rate]);
 
   const autoBaseRate = (services: FixedServiceDraft[]): Partial<ContractWizardFixedLine> => {
     if (baseRateIsManual) return {};
@@ -137,6 +129,8 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
       try {
         const rates = await getServiceCatalogRatesForCurrency(missingRateKey.split(','), contract.currency_code);
         if (cancelled) return;
+        // Denied (or failed) lookups leave the rows unpriced rather than prefilled.
+        if (isActionPermissionError(rates)) return;
         setCatalogRates((prev) => ({ ...prev, ...rates }));
         // Apply against the line as it is now: only a still-unpriced per-unit
         // row on the same service is filled in.
@@ -253,28 +247,39 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
     });
   };
 
-  const currencySymbol = getCurrencySymbol(contract.currency_code);
   const formatCurrency = (cents: number | null | undefined) => money(cents ?? 0, contract.currency_code);
   const selectedServices = line.services.filter((service) => service.service_id);
   const hasBundleMember = hasBundleFixedService(line.services);
   const unitServices = selectedServices.filter((service) => isUnitFixedService(service));
   const recurringTotalCents = fixedServicesRecurringTotalCents(selectedServices, line.base_rate);
-  const effectiveFrequency = line.billing_frequency ?? contract.billing_frequency;
+  // Under client cadence the engine bills one CLIENT billing period at a time
+  // and never reads the line frequency, so there is no alternate frequency to
+  // offer: the rate is simply per client period.
+  const followsClientSchedule = (line.cadence_owner ?? contract.cadence_owner ?? 'client') === 'client';
+  const clientPeriodRateLabel = useClientCadencePeriodRateLabel(contract.client_billing_cycle);
+  const formatClientBillingCycle = useFormatClientBillingCycle();
+  const effectiveFrequency = followsClientSchedule
+    ? (contract.client_billing_cycle ?? contract.billing_frequency)
+    : (line.billing_frequency ?? contract.billing_frequency);
   const hasAlternateBillingFrequency =
-    line.billing_frequency !== undefined && line.billing_frequency !== contract.billing_frequency;
+    !followsClientSchedule
+    && line.billing_frequency !== undefined
+    && line.billing_frequency !== contract.billing_frequency;
   const showBaseRate =
     (line.services.length > 0 && hasBundleMember) ||
-    (line.services.length === 0 && (Boolean(line.base_rate) || baseRateInput !== ''));
+    (line.services.length === 0 && (typeof line.base_rate === 'number' || baseRateIsEdited));
   const servicelessWarning = isServicelessFixedLine(line);
 
   const recurringPreview = getRecurringAuthoringPreview(
     {
-      cadenceOwner: contract.cadence_owner,
+      cadenceOwner: line.cadence_owner ?? contract.cadence_owner,
       billingTiming: line.billing_timing ?? contract.billing_timing,
       billingFrequency: effectiveFrequency,
       enableProration: line.enable_proration,
+      clientBillingCycle: contract.client_billing_cycle,
     },
     t,
+    formatClientBillingCycle,
   );
 
   return (
@@ -351,41 +356,27 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-base-rate`} className="flex items-center gap-2">
             <Coins className="h-4 w-4" />
-            {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring Base Rate' })} *
+            {t('wizardFixed.baseRate.label', { defaultValue: 'Recurring base rate' })} *
+            {followsClientSchedule ? (
+              <span className="font-normal text-xs text-[rgb(var(--color-text-400))]">
+                {clientPeriodRateLabel}
+              </span>
+            ) : null}
           </Label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[rgb(var(--color-text-400))]">
-              {currencySymbol}
-            </span>
-            <Input
-              id={`${idPrefix}-base-rate`}
-              type="text"
-              inputMode="decimal"
-              value={baseRateInput}
-              onChange={(event) => {
-                const value = event.target.value.replace(/[^0-9.]/g, '');
-                const decimalCount = (value.match(/\./g) || []).length;
-                if (decimalCount <= 1) {
-                  // Any edit makes the field authoritative; later service or
-                  // quantity changes must not overwrite the author's value.
-                  setBaseRateIsManual(true);
-                  setBaseRateInput(value);
-                }
-              }}
-              onBlur={() => {
-                if (baseRateInput.trim() === '' || baseRateInput === '.') {
-                  setBaseRateInput('');
-                  updateLine({ base_rate: null });
-                } else {
-                  const cents = Math.round((parseFloat(baseRateInput) || 0) * 100);
-                  updateLine({ base_rate: cents });
-                  setBaseRateInput((cents / 100).toFixed(2));
-                }
-              }}
-              placeholder={t('wizardFixed.baseRate.placeholder', { defaultValue: '0.00' })}
-              className="pl-10"
-            />
-          </div>
+          <CurrencyInput
+            id={`${idPrefix}-base-rate`}
+            currencyCode={contract.currency_code}
+            min={0}
+            value={typeof line.base_rate === 'number' ? line.base_rate / 100 : undefined}
+            onChange={(rate) => {
+              // Any edit makes the field authoritative; later service or
+              // quantity changes must not overwrite the author's value.
+              setBaseRateIsManual(true);
+              setBaseRateIsEdited(true);
+              updateLine({ base_rate: rate === undefined ? null : Math.round(rate * 100) });
+            }}
+            onBlur={() => setBaseRateIsEdited(false)}
+          />
           <p className="text-xs text-[rgb(var(--color-text-400))]">
             {unitServices.length > 0
               ? t('wizardFixed.baseRate.hintWithUnits', {
@@ -403,7 +394,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <SwitchWithLabel
-              label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for Partial Periods' })}
+              label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
               checked={line.enable_proration}
               onCheckedChange={(checked) => updateLine({ enable_proration: checked })}
             />
@@ -467,12 +458,16 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                     ? t('wizardFixed.services.recurringQuantityLabel', { defaultValue: 'Recurring quantity' })
                     : t('wizardFixed.services.allocationQuantityLabel', { defaultValue: 'Allocation quantity' })}
                 </Label>
-                <QuantityInput
+                <NumericInput
                   id={`${idPrefix}-quantity-${serviceIndex}`}
-                  value={service.quantity}
-                  onCommit={(value) => handleQuantityChange(serviceIndex, value)}
                   min={isUnitFixedService(service) ? 0 : 1}
                   className="w-24"
+                  maxDecimals={0}
+                  value={service.quantity}
+                  onChange={(quantity) => {
+                    // An emptied field changes nothing; the quantity comes back when it is left.
+                    if (quantity !== undefined) handleQuantityChange(serviceIndex, quantity);
+                  }}
                 />
               </div>
 
@@ -510,31 +505,29 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
           </div>
         ))}
 
-        <Button
+        <CreateButton
           id={`${idPrefix}-add-service-button`}
           type="button"
           variant="outline"
           onClick={handleAddService}
           className="w-full"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('wizardFixed.services.addService', { defaultValue: 'Add Service' })}
-        </Button>
+          label={t('wizardFixed.services.addService', { defaultValue: 'Add service' })}
+        />
       </div>
 
-      {(line.services.length > 0 || servicelessWarning) && (
+      {(line.services.length > 0 || servicelessWarning) && !followsClientSchedule && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={contract.billing_frequency}
           value={hasAlternateBillingFrequency ? line.billing_frequency : undefined}
           onChange={(value) => updateLine({ billing_frequency: value })}
-          label={t('wizardFixed.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
+          label={t('wizardFixed.alternateFrequencyLabel', { defaultValue: 'Alternate billing frequency (optional)' })}
         />
       )}
 
       {(line.services.length > 0 || servicelessWarning) && (
         <div className="space-y-2">
           <Label htmlFor={`${idPrefix}-billing-timing`} className="text-sm">
-            {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing Timing' })}
+            {t('wizardFixed.billingTimingLabel', { defaultValue: 'Billing timing' })}
           </Label>
           <BillingTimingField
             id={`${idPrefix}-billing-timing`}
@@ -563,7 +556,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
         <Alert variant="info" className="mt-2">
           <AlertDescription>
             <h4 className="text-sm font-semibold mb-2">
-              {t('wizardFixed.preview.title', { defaultValue: 'Recurring Preview Before Save' })}
+              {t('wizardFixed.preview.title', { defaultValue: 'Recurring preview before save' })}
             </h4>
             <div className="text-sm space-y-1">
               <p>
@@ -572,7 +565,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
               </p>
               {hasBundleMember && line.base_rate ? (
                 <p>
-                  <strong>{t('wizardFixed.preview.labels.recurringRate', { defaultValue: 'Recurring Rate:' })}</strong>{' '}
+                  <strong>{t('wizardFixed.preview.labels.recurringRate', { defaultValue: 'Recurring rate:' })}</strong>{' '}
                   {formatCurrency(line.base_rate)}
                 </p>
               ) : null}
@@ -603,12 +596,12 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                 </p>
               )}
               <p>
-                <strong>{t('wizardFixed.preview.labels.cadenceOwner', { defaultValue: 'Cadence Owner:' })}</strong>{' '}
+                <strong>{t('wizardFixed.preview.labels.cadenceOwner', { defaultValue: 'Cadence owner:' })}</strong>{' '}
                 {recurringPreview.cadenceOwnerLabel}
               </p>
               <p>{recurringPreview.cadenceOwnerSummary}</p>
               <p>
-                <strong>{t('wizardFixed.preview.labels.billingTiming', { defaultValue: 'Billing Timing:' })}</strong>{' '}
+                <strong>{t('wizardFixed.preview.labels.billingTiming', { defaultValue: 'Billing timing:' })}</strong>{' '}
                 {recurringPreview.billingTimingLabel}
               </p>
               <p>{recurringPreview.billingTimingSummary}</p>
@@ -617,7 +610,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
                 <p>
                   <strong>
                     {t('wizardFixed.preview.labels.alternateFrequency', {
-                      defaultValue: 'Alternate Billing Frequency:',
+                      defaultValue: 'Alternate billing frequency:',
                     })}
                   </strong>{' '}
                   {formatBillingFrequency(line.billing_frequency)}

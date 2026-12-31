@@ -1,0 +1,105 @@
+{
+  "page1": {
+    "snapshot_id": "snap_sandbox_001",
+    "generated_at": "2027-01-08T15:05:00Z",
+    "high_water_cursor": "evt_seq_20",
+    "high_water_sequence": 20,
+    "open_payment_requests": [
+      {
+        "request_id": "pr_sandbox_rich_002",
+        "external_reference": "inv_opaque_2027_002",
+        "customer_reference": "prof_acme_002",
+        "display_reference": "INV-2027-002",
+        "revision": 1,
+        "state": "open",
+        "amount": 189500,
+        "amount_paid": 0,
+        "amount_remaining": 189500,
+        "currency": "USD",
+        "due_date": "2027-01-31",
+        "time_zone": "America/Chicago",
+        "allowed_methods": ["ach_debit", "card"],
+        "collection": {
+          "mode": "manual",
+          "authority_until": "2027-01-09T12:00:00Z"
+        },
+        "authorization_reference": null,
+        "delivery": {
+          "original": "algapay",
+          "revision": "algapay",
+          "reminders": "algapay",
+          "receipts": "algapay"
+        },
+        "delivery_status": {
+          "original": "sent",
+          "last_send_reference": "send_rich_orig_001",
+          "last_sent_at": "2027-01-01T12:05:00Z"
+        },
+        "hosted_url": "https://sandbox.pay.algapay.com/r/prtok_01jalgapay_rich_002",
+        "active_attempt_id": null,
+        "summary": null,
+        "contact": null,
+        "pdf_transfer": null,
+        "created_at": "2027-01-01T12:00:00Z",
+        "updated_at": "2027-01-01T12:05:00Z",
+        "withdrawn_at": null
+      }
+    ],
+    "transactions": [
+      {
+        "payment_id": "pay_sandbox_ach_001",
+        "transaction_id": "txn_sandbox_ach_001",
+        "allocation_id": "alloc_sandbox_ach_001",
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "customer_reference": "demo-profile",
+        "revision": 1,
+        "status": "returned",
+        "method": "ach_debit",
+        "amount": 345000,
+        "fee_amount": 250,
+        "net_amount": 344750,
+        "currency": "USD",
+        "attempt_id": "att_guest_ach_001",
+        "original_transaction_id": null,
+        "failure_code": null,
+        "failure_message": null,
+        "return_code": "R01",
+        "return_reason": "Insufficient Funds",
+        "created_at": "2027-01-01T15:00:00Z",
+        "settled_at": "2027-01-03T15:00:00Z",
+        "updated_at": "2027-01-08T15:00:00Z"
+      }
+    ],
+    "reversals": [],
+    "next_page_token": "snap_sandbox_001:page:2",
+    "has_more": true
+  },
+  "page2": {
+    "snapshot_id": "snap_sandbox_001",
+    "generated_at": "2027-01-08T15:05:00Z",
+    "high_water_cursor": "evt_seq_20",
+    "high_water_sequence": 20,
+    "open_payment_requests": [],
+    "transactions": [],
+    "reversals": [
+      {
+        "reversal_id": "rev_sandbox_ret_001",
+        "kind": "return",
+        "transaction_id": "txn_sandbox_ret_001",
+        "allocation_id": "alloc_sandbox_ret_001",
+        "original_transaction_id": "txn_sandbox_ach_001",
+        "payment_id": "pay_sandbox_ach_001",
+        "request_id": "pr_sandbox_demo_001",
+        "external_reference": "demo-invoice",
+        "amount": 345000,
+        "currency": "USD",
+        "reason": "R01: Insufficient Funds",
+        "status": "returned",
+        "occurred_at": "2027-01-08T15:00:00Z"
+      }
+    ],
+    "next_page_token": null,
+    "has_more": false
+  }
+}

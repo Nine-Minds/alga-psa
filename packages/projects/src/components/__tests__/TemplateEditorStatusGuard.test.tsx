@@ -20,6 +20,7 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('next-themes', () => ({
@@ -184,17 +185,17 @@ vi.mock('@alga-psa/teams/actions', () => ({
 }));
 
 const DICT: Record<string, string> = {
-  'templates.editor.useTemplate': 'Use Template',
+  'templates.editor.useTemplate': 'Use template',
   'templates.statuses.repair_status_columns': 'Repair status columns',
   'templates.statuses.unresolved_apply_guard': 'Status columns need repair ({{count}})',
   'templates.editor.templateBadge': 'Template',
   'templates.detail.usedCount': 'Used: {{count}} times',
   'projectList.columns.actions': 'Actions',
-  'templates.editor.projectPhases': 'Project Phases',
-  'templates.detail.projectPhases': 'Project Phases',
-  'templates.editor.statusColumnsLabel': 'Status Columns',
-  'templates.editor.clientPortalVisibility': 'Client Portal Visibility',
-  'templates.editor.deleteTemplateTitle': 'Delete Template',
+  'templates.editor.projectPhases': 'Project phases',
+  'templates.detail.projectPhases': 'Project phases',
+  'templates.editor.statusColumnsLabel': 'Status columns',
+  'templates.editor.clientPortalVisibility': 'Client portal visibility',
+  'templates.editor.deleteTemplateTitle': 'Delete template',
   'common:actions.back': 'Back',
   'common:actions.delete': 'Delete',
   'templates.list.deleteMessage': 'Are you sure you want to delete template "{{templateName}}"?',
@@ -236,7 +237,7 @@ describe('TemplateEditor unresolved status mapping guard', () => {
     vi.clearAllMocks();
   });
 
-  it('shows the Repair status columns guard instead of Use Template while unresolved_status_mapping_count > 0', async () => {
+  it('shows the Repair status columns guard instead of Use template while unresolved_status_mapping_count > 0', async () => {
     const { container } = render(
       <TemplateEditor template={makeTemplate({ unresolved_status_mapping_count: 1 })} onTemplateUpdated={vi.fn()} />
     );
@@ -246,7 +247,7 @@ describe('TemplateEditor unresolved status mapping guard', () => {
     expect(screen.getByText('Repair status columns')).toBeInTheDocument();
   });
 
-  it('restores Use Template when the unresolved count drops to zero via a completed replacement', async () => {
+  it('restores Use template when the unresolved count drops to zero via a completed replacement', async () => {
     const { container } = render(
       <TemplateEditor template={makeTemplate({ unresolved_status_mapping_count: 1 })} onTemplateUpdated={vi.fn()} />
     );
@@ -260,10 +261,10 @@ describe('TemplateEditor unresolved status mapping guard', () => {
 
     await waitFor(() => expect(container.querySelector('#use-template')).not.toBeNull());
     expect(container.querySelector('#repair-status-columns')).toBeNull();
-    expect(screen.getByText('Use Template')).toBeInTheDocument();
+    expect(screen.getByText('Use template')).toBeInTheDocument();
   });
 
-  it('shows Use Template directly when there are no unresolved mappings', async () => {
+  it('shows Use template directly when there are no unresolved mappings', async () => {
     const { container } = render(
       <TemplateEditor template={makeTemplate({ unresolved_status_mapping_count: 0 })} onTemplateUpdated={vi.fn()} />
     );

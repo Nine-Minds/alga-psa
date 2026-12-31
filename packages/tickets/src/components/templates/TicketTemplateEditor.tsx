@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { PartialBlock } from '@blocknote/core';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { toast } from 'react-hot-toast';
 import type { ITicketTemplate, PendingTag, TicketTemplateReferenceProblem, TicketTemplateUsage } from '@alga-psa/types';
@@ -14,6 +14,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -23,6 +25,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -239,7 +242,7 @@ export interface TicketTemplateEditorProps {
 
 /**
  * Create / edit page body for a ticket template: name, ticket fields, description, tags, checklist
- * and custom fields. "Create template from ticket" lands here prefilled; nothing is persisted until Save.
+ * and custom fields. "New template from ticket" lands here prefilled; nothing is persisted until Save.
  */
 function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEditorProps) {
   const { t } = useTranslation('features/tickets');
@@ -395,7 +398,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const addLinkFromDraft = () => {
     const system = linkSystems.find((candidate) => candidate.key === linkDraft.system) ?? null;
     if (!linkDraft.system) return setLinkDialogError(t('externalLinks.errors.systemRequired', 'Choose an external system.'));
-    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
     // Stored absolute: the template snapshot never re-resolves at ticket creation.
     const href = resolveExternalLinkPreview(system, linkDraft);
     if (!href) return setLinkDialogError(t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.'));
@@ -473,29 +476,25 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
 
   return (
     <div id={`${ID}-editor`} className="space-y-6 p-6">
-      <div className="space-y-3">
-        {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
-        <BackNav id={`${ID}-back`} href="/msp/tickets/templates">
-          ← {t('templates.editor.back', 'Ticket templates')}
-        </BackNav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold">
-              {isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
-            </h1>
-            {template && (
-              <Badge variant={template.is_active ? 'success' : 'default-muted'}>
-                {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
-              </Badge>
-            )}
-          </div>
-          {!readOnly && (
-            <Button id={`${ID}-save`} type="button" disabled={saving || reference.loading} onClick={() => void save()}>
-              {saving ? t('templates.editor.saving', 'Saving…') : t('templates.editor.save', 'Save')}
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* BackNav routes through UnsavedChangesContext, so an in-app back click respects a dirty form. */}
+      <PageHeader
+        back={<BackNav id={`${ID}-back`} href="/msp/tickets/templates" backTo="ticketTemplates" />}
+        title={isNew ? t('templates.editor.newTitle', 'New ticket template') : form.name}
+        badges={template && (
+          <Badge variant={template.is_active ? 'success' : 'default-muted'}>
+            {template.is_active ? t('templates.status.active', 'Active') : t('templates.status.inactive', 'Inactive')}
+          </Badge>
+        )}
+        actions={!readOnly && (
+          <FormActions
+            id={ID}
+            mode={isNew ? 'create' : 'edit'}
+            isSaving={saving}
+            saveDisabled={reference.loading}
+            onSave={() => void save()}
+          />
+        )}
+      />
 
       {template && !template.is_active && (
         <Alert id={`${ID}-inactive-warning`} variant="warning">
@@ -749,11 +748,10 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </div>
         ))}
         {!readOnly && (
-          <Button id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.checklist.add', 'Add item')}
-          </Button>
+          <CreateButton id={`${ID}-checklist-add`} type="button" variant="outline" size="sm"
+            onClick={() => patch({ checklist: [...form.checklist, { key: nextKey(), item_name: '', is_required: true, description: null, checklist_template_id: null }] })}
+            label={t('templates.checklist.add', 'Add item')}
+          />
         )}
       </SectionCard>
 
@@ -791,10 +789,14 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
         ))}
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button id={`${ID}-links-add`} type="button" variant="outline" size="sm" onClick={() => openLinkDialog()}>
-              <Plus className="h-4 w-4 mr-1" />
-              {t('templates.links.add', 'Add link')}
-            </Button>
+            <CreateButton
+              id={`${ID}-links-add`}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => openLinkDialog()}
+              label={t('templates.links.add', 'Add link')}
+            />
             <HuduArticlePicker
               id={`${ID}-links-hudu`}
               onPick={(article) => openLinkDialog({
@@ -872,11 +874,10 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           </div>
         ))}
         {!readOnly && (
-          <Button id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
-            onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}>
-            <Plus className="h-4 w-4 mr-1" />
-            {t('templates.customFields.add', 'Add field')}
-          </Button>
+          <CreateButton id={`${ID}-custom-field-add`} type="button" variant="outline" size="sm"
+            onClick={() => patch({ customFields: [...form.customFields, { key: nextKey(), name: '', text: '', original: '' }] })}
+            label={t('templates.customFields.add', 'Add field')}
+          />
         )}
       </SectionCard>
     </div>

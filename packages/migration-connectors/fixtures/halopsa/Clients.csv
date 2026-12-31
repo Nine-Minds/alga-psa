@@ -1,0 +1,3 @@
+id,name,website,ref,toplevel_name,inactive,custom_fields
+12,Northwind Example,https://northwind.example,NW-1,Managed clients,false,"{""Service tier"":""Gold""}"
+13,Southbreeze Example,,,Managed clients,true,

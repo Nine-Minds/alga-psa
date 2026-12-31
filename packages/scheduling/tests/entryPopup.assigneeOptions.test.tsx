@@ -57,6 +57,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, options?: string | Record<string, any>) => {
+      if (key === 'calendar.legend.types.nonBillableCategory') return 'Categoria não faturável';
       if (typeof options === 'string') return options;
       const template = options?.defaultValue ?? key;
       return template.replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) =>
@@ -174,10 +175,6 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
       </div>
     );
   },
-}));
-
-vi.mock('@alga-psa/scheduling/components/time-management/time-entry/time-sheet/SelectedWorkItem', () => ({
-  default: () => null,
 }));
 
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
@@ -306,6 +303,41 @@ describe('EntryPopup assignee options', () => {
     expect(pickerValue()).toBe('Tin Woodman');
   });
 
+  it.each([
+    ['project_task', 'Project task'],
+    ['non_billable_category', 'Categoria não faturável'],
+  ])('uses the legend label for an editable %s after loading the work item', async (type, expected) => {
+    const workItem = { type, work_item_id: 'item-1', name: 'Server Maintenance', description: '' };
+    getWorkItemById.mockResolvedValue(workItem);
+    render(
+      <EntryPopup
+        {...baseProps}
+        event={entry({ can_edit: true, work_item_type: type, work_item_id: workItem.work_item_id })}
+        users={[VIEWER, TIN]}
+      />
+    );
+
+    expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument();
+    expect(screen.getByText(workItem.name)).toBeInTheDocument();
+    expect(screen.getByText(expected).closest('.capitalize')).toBeNull();
+  });
+
+  it('shows the translated legend label for a locked work item', async () => {
+    render(
+      <EntryPopup
+        {...baseProps}
+        event={null}
+        slot={{ start: START, end: END }}
+        users={[VIEWER]}
+        lockWorkItem
+        initialWorkItem={{ type: 'non_billable_category', work_item_id: 'training', name: 'Training', description: '' }}
+      />
+    );
+
+    const label = await screen.findByText('Categoria não faturável');
+    expect(label.closest('.capitalize')).toBeNull();
+  });
+
   it('shows the stored assignee and a View Entry title on a read-only entry', async () => {
     render(
       <EntryPopup
@@ -320,6 +352,6 @@ describe('EntryPopup assignee options', () => {
 
     expect(await screen.findByTestId('user-picker')).toBeInTheDocument();
     expect(pickerValue()).toBe('Tin Woodman');
-    expect(screen.getByTestId('dialog-title')).toHaveTextContent('View Entry');
+    expect(screen.getByTestId('dialog-title')).toHaveTextContent('View entry');
   });
 });

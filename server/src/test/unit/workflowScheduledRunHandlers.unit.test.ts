@@ -567,6 +567,82 @@ describe('Workflow scheduled run handlers', () => {
     );
   });
 
+  it('PAUSED: a paused workflow skips the occurrence instead of failing the job every tick', async () => {
+    // Auto-pause (and a manual pause the schedule sync did not reach) leaves the
+    // schedule enabled; launching would throw 'Workflow is paused' and park that
+    // raw message in the schedule's Last Error on every single tick.
+    workflowRecord = { workflow_id: 'workflow-paused-1', is_paused: true };
+    scheduleRecord = {
+      id: 'schedule-paused-1',
+      tenant: 'tenant-1',
+      workflow_id: 'workflow-paused-1',
+      workflow_version: 3,
+      name: 'Nightly sweep',
+      trigger_type: 'recurring',
+      day_type_filter: 'any',
+      business_hours_schedule_id: null,
+      run_at: null,
+      cron: '0 2 * * *',
+      timezone: 'UTC',
+      payload_json: { accountId: 'acct-paused' },
+      enabled: true,
+      status: 'scheduled'
+    };
+
+    await workflowRecurringScheduledRunHandler('job-paused-1', {
+      tenantId: 'tenant-1',
+      workflowId: 'workflow-paused-1',
+      scheduleId: 'schedule-paused-1',
+      jobExecutionId: 'fire-paused-1'
+    });
+
+    expect(launchPublishedWorkflowRun).not.toHaveBeenCalled();
+    expect(updateScheduleState).toHaveBeenCalledWith(
+      'schedule-paused-1',
+      expect.objectContaining({
+        last_fire_key: 'workflow-schedule-fire:schedule-paused-1:fire-paused-1',
+        last_run_status: 'skipped',
+        last_error: null
+      })
+    );
+    // The registration stays intact, so resuming the workflow resumes firing.
+    expect(scheduleRecord?.enabled).toBe(true);
+    expect(scheduleRecord?.status).toBe('scheduled');
+  });
+
+  it('PAUSED: a resumed workflow fires again on the next occurrence', async () => {
+    workflowRecord = { workflow_id: 'workflow-paused-2', is_paused: false };
+    scheduleRecord = {
+      id: 'schedule-paused-2',
+      tenant: 'tenant-1',
+      workflow_id: 'workflow-paused-2',
+      workflow_version: 3,
+      name: 'Nightly sweep',
+      trigger_type: 'recurring',
+      day_type_filter: 'any',
+      business_hours_schedule_id: null,
+      run_at: null,
+      cron: '0 2 * * *',
+      timezone: 'UTC',
+      payload_json: { accountId: 'acct-resumed' },
+      enabled: true,
+      status: 'scheduled'
+    };
+
+    await workflowRecurringScheduledRunHandler('job-paused-2', {
+      tenantId: 'tenant-1',
+      workflowId: 'workflow-paused-2',
+      scheduleId: 'schedule-paused-2',
+      jobExecutionId: 'fire-paused-2'
+    });
+
+    expect(launchPublishedWorkflowRun).toHaveBeenCalledTimes(1);
+    expect(updateScheduleState).toHaveBeenCalledWith(
+      'schedule-paused-2',
+      expect.objectContaining({ last_run_status: 'success', last_error: null })
+    );
+  });
+
   it('T011: filtered recurring schedule with unresolved business-hours configuration records actionable runtime error and does not launch', async () => {
     scheduleRecord = {
       id: 'schedule-error-1',

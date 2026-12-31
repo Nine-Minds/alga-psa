@@ -81,7 +81,7 @@ describe('opportunity win conversions', () => {
       client_id: 'client-1',
       status_id: 'status-1',
       start_date: '2026-07-14',
-    });
+    }, 'user-1');
     expect(result).toEqual({ converted_project_id: 'project-1' });
   });
 });

@@ -9,6 +9,10 @@ type ScheduleEntryEventParams = {
   entryId: string;
   userId: string;
   changes?: Record<string, unknown>;
+  /** Workflow run that caused this change (set by workflow actions); omitted for non-workflow publishers. */
+  workflowRunId?: string;
+  /** Workflow ids that caused this change, oldest first; read by the workflow worker's lineage loop guard. */
+  workflowLineage?: string[];
 };
 
 function scheduleEntryPayload(params: ScheduleEntryEventParams) {
@@ -16,6 +20,8 @@ function scheduleEntryPayload(params: ScheduleEntryEventParams) {
     entryId: params.entryId,
     userId: params.userId,
     ...(params.changes ? { changes: params.changes } : {}),
+    ...(params.workflowRunId ? { workflowRunId: params.workflowRunId } : {}),
+    ...(params.workflowLineage ? { workflowLineage: params.workflowLineage } : {}),
   };
 }
 

@@ -9,8 +9,6 @@
       "invite": "Inviter",
       "next": "Suivant",
       "retry": "Réessayer",
-      "save": "Enregistrer",
-      "saving": "Enregistrement...",
       "skip": "Passer",
       "submit": "Envoyer"
     },
@@ -61,7 +59,6 @@
     },
     "actions": {
       "finish": "Terminer la configuration",
-      "saving": "Enregistrement...",
       "completing": "Finalisation..."
     },
     "shell": {
@@ -140,7 +137,7 @@
       "actions": {
         "manage": "Gérer les types de service",
         "import": "Importer depuis le standard",
-        "add": "Ajouter un nouveau",
+        "add": "Ajouter un type de service",
         "confirmAdd": "Ajouter le type de service"
       },
       "noteLabel": "Note :",
@@ -150,7 +147,7 @@
         "fields": {
           "name": {
             "label": "Nom *",
-            "placeholder": "ex. : Support Premium"
+            "placeholder": "ex. : Support premium"
           },
           "description": {
             "label": "Description",
@@ -276,7 +273,7 @@
         "placeholder": "john.smith@example.com"
       },
       "contactRole": {
-        "label": "Rôle/Titre",
+        "label": "Rôle/titre",
         "placeholder": "Responsable informatique"
       }
     },
@@ -334,7 +331,8 @@
     },
     "address": {
       "title": "Adresse de l'entreprise",
-      "description": "Préremplie à partir de vos informations de facturation — vérifiez et corrigez si nécessaire. Cette adresse figure sur vos factures et devis.",
+      "description": "Cette adresse figure sur vos factures et devis.",
+      "prefilledFromBilling": "Certaines de ces valeurs ont été renseignées à partir de vos informations de facturation. Veuillez les vérifier.",
       "fields": {
         "addressLine1": {
           "label": "Adresse ligne 1",
@@ -348,7 +346,7 @@
           "label": "Ville"
         },
         "stateProvince": {
-          "label": "État/Province"
+          "label": "État/province"
         },
         "postalCode": {
           "label": "Code postal"
@@ -395,6 +393,17 @@
     },
     "footer": {
       "note": "Tous les champs de cette page sont obligatoires pour continuer."
+    },
+    "validation": {
+      "email": {
+        "required": "L’e-mail est requis",
+        "spacesOnly": "L’e-mail ne peut pas contenir uniquement des espaces",
+        "noEmoji": "L’e-mail ne peut pas contenir d’émojis",
+        "invalid": "Veuillez saisir une adresse e-mail valide",
+        "permanentBusiness": "Veuillez utiliser une adresse e-mail professionnelle permanente",
+        "business": "Veuillez saisir une adresse e-mail professionnelle valide",
+        "domain": "Veuillez saisir un domaine de messagerie valide"
+      }
     }
   },
   "teamMembersStep": {
@@ -441,8 +450,6 @@
       "createdBadge": "Créé",
       "invitedBadge": "Invité",
       "actions": {
-        "saving": "Enregistrement...",
-        "save": "Enregistrer",
         "sending": "Envoi...",
         "sendInvite": "Envoyer l'invitation"
       }
@@ -484,7 +491,7 @@
     },
     "actions": {
       "saveCurrentFirst": "Enregistrer d'abord le membre d'équipe actuel",
-      "addAnother": "Ajouter un autre membre d'équipe"
+      "addAnother": "Ajouter un membre d'équipe"
     },
     "unsaved": {
       "title": "Membre d'équipe non enregistré",
@@ -524,7 +531,7 @@
       "tip": "Cliquez sur l'étoile dans la colonne Par défaut pour modifier le tableau par défaut.",
       "actions": {
         "import": "Importer depuis le standard",
-        "add": "Ajouter un nouveau tableau",
+        "add": "Ajouter un tableau",
         "confirmAdd": "Ajouter le tableau"
       },
       "addForm": {
@@ -554,7 +561,8 @@
         "success": {
           "one": "1 tableau importé avec succès.",
           "other": "{{count}} tableaux importés avec succès."
-        }
+        },
+        "empty": "Tous les tableaux standard sont déjà importés."
       },
       "table": {
         "headers": {
@@ -584,9 +592,11 @@
           "placeholder": "Sélectionnez un tableau pour les catégories importées",
           "help": "Toutes les catégories importées seront assignées à ce tableau"
         },
-        "parentAutoSelectTitle": "La catégorie parente sera sélectionnée automatiquement"
+        "parentAutoSelectTitle": "La catégorie parente sera sélectionnée automatiquement",
+        "empty": "Ce tableau possède déjà toutes les catégories standard."
       },
       "errors": {
+        "import": "Échec de l’importation des catégories. Veuillez réessayer.",
         "missingParents": "Impossible d'importer les sous-catégories sans leurs catégories parentes. Veuillez également sélectionner : {{parents}}",
         "duplicate": "La catégorie existe déjà dans ce tableau",
         "create": "Impossible de créer la catégorie. Veuillez réessayer.",
@@ -603,7 +613,7 @@
       "description": "Les catégories aident à organiser les tickets par type de problème ou de demande. Vous pouvez créer des catégories parentes avec des sous-catégories pour une meilleure organisation. Les exemples incluent le support technique (avec des sous-catégories comme matériel, logiciel, réseau) ou les demandes de service.",
       "actions": {
         "import": "Importer depuis le standard",
-        "add": "Ajouter une nouvelle catégorie",
+        "add": "Ajouter une catégorie",
         "confirmAdd": "Ajouter la catégorie"
       },
       "addForm": {
@@ -671,7 +681,7 @@
       "noBoardWarning": "Créez ou importez d'abord un tableau avant de configurer les statuts. Chaque tableau a besoin de son propre statut ouvert par défaut.",
       "actions": {
         "import": "Importer depuis le standard",
-        "add": "Ajouter un nouveau statut",
+        "add": "Ajouter un statut",
         "confirmAdd": "Ajouter le statut"
       },
       "addForm": {
@@ -702,7 +712,8 @@
         "success": {
           "one": "1 statut importé avec succès.",
           "other": "{{count}} statuts importés avec succès."
-        }
+        },
+        "empty": "Ce tableau possède déjà tous les statuts standard."
       },
       "table": {
         "headers": {
@@ -745,7 +756,7 @@
       "description": "Les priorités aident à déterminer l'urgence des tickets et des accords de niveau de service (SLA). Chaque priorité a une couleur pour une identification visuelle rapide. Les priorités typiques incluent Critique (rouge), Élevée (orange), Moyenne (bleu) et Faible (vert).",
       "actions": {
         "import": "Importer depuis le standard",
-        "add": "Ajouter une nouvelle priorité",
+        "add": "Ajouter une priorité",
         "confirmAdd": "Ajouter la priorité"
       },
       "addForm": {
@@ -771,7 +782,8 @@
         "success": {
           "one": "1 priorité importée avec succès.",
           "other": "{{count}} priorités importées avec succès."
-        }
+        },
+        "empty": "Toutes les priorités standard sont déjà importées."
       },
       "table": {
         "headers": {
@@ -797,6 +809,9 @@
       },
       "table": {
         "actions": "Actions"
+      },
+      "import": {
+        "loading": "Chargement des éléments disponibles..."
       }
     },
     "header": {
@@ -905,14 +920,14 @@
         "explanation": {
           "impact": "Impact : combien d'utilisateurs ou de fonctions métier sont affectés ?",
           "urgency": "Urgence : à quelle vitesse cela doit-il être résolu ?",
-          "priority": "Priorité : calculée automatiquement à partir de la matrice Impact × Urgence ci-dessus."
+          "priority": "Priorité : calculée automatiquement à partir de la matrice impact × urgence ci-dessus."
         }
       }
     },
     "supportEmail": {
       "label": "E-mail de support",
       "placeholder": "support@votreentreprise.com",
-      "help": "Enregistrée comme adresse de contact du support — visible par vos clients dans le portail et utilisée dans les e-mails de rendez-vous. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
+      "help": "Enregistrée comme adresse de contact du support — utilisée dans les e-mails de rendez-vous et affichée dans le panneau « Besoin d'aide ? » du portail client dès que vous la sélectionnez dans Paramètres > Portail client > Image de marque. Pour transformer automatiquement les e-mails entrants en tickets, connectez une boîte aux lettres plus tard dans Paramètres > E-mail."
     },
     "finalRequirement": {
       "label": "Obligatoire :",

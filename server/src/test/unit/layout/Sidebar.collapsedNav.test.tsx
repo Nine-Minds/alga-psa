@@ -65,7 +65,7 @@ describe('collapsed rail sub-items', () => {
   it('shows no sub-item labels until the section is opened', () => {
     renderSidebar();
 
-    expect(screen.queryByText('Recurring Tickets')).toBeNull();
+    expect(screen.queryByText('Recurring tickets')).toBeNull();
   });
 
   it('opens a flyout with full-text sub-item labels when the section icon is clicked', async () => {
@@ -75,12 +75,12 @@ describe('collapsed rail sub-items', () => {
     await user.click(within(sectionRow('menu-tickets')).getByRole('button'));
 
     const flyout = await screen.findByLabelText('Tickets');
-    expect(within(flyout).getByText('All Tickets')).toBeTruthy();
-    expect(within(flyout).getByText('Recurring Tickets')).toBeTruthy();
-    expect(within(flyout).getByText('Ticket Templates')).toBeTruthy();
-    expect(within(flyout).getByText('Canned Responses')).toBeTruthy();
+    expect(within(flyout).getByText('All tickets')).toBeTruthy();
+    expect(within(flyout).getByText('Recurring tickets')).toBeTruthy();
+    expect(within(flyout).getByText('Ticket templates')).toBeTruthy();
+    expect(within(flyout).getByText('Canned responses')).toBeTruthy();
     // Each label is a real link, so the flyout is the way to the page too.
-    expect(within(flyout).getByText('Recurring Tickets').closest('a')?.getAttribute('href'))
+    expect(within(flyout).getByText('Recurring tickets').closest('a')?.getAttribute('href'))
       .toBe('/msp/tickets/recurring');
   });
 
@@ -128,8 +128,8 @@ describe('collapsed active highlight', () => {
 
     const row = sectionRow('menu-home');
     expect(row.className).toContain(ACTIVE_CLASS_HINT);
-    // 40x40 centred, matching the collapsed search button directly above it.
-    expect(row.className).toContain('h-10');
+    // As tall as an open entry, centred, matching the collapsed search button directly above it.
+    expect(row.className).toContain('h-nav-item');
     expect(row.className).toContain('w-10');
     expect(row.className).toContain('mx-auto');
     expect(row.className).toContain('justify-center');

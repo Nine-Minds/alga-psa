@@ -5,6 +5,7 @@ import * as SwitchPrimitives from '@radix-ui/react-switch';
 import { useRegisterUIComponent } from '../ui-reflection/useRegisterUIComponent';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { withDataAutomationId } from '../ui-reflection/withDataAutomationId';
+import { useFormFieldControl } from './FormFieldContext';
 
 interface SwitchProps extends Omit<React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>, 'id'> {
   /** Label text */
@@ -42,15 +43,21 @@ const switchThumbCheckedTranslate: Record<'sm' | 'md' | 'lg', string> = {
 
 function Switch({
   className,
-  label,
+  label: ownLabel,
   id,
-  required,
+  required: ownRequired,
   checked,
   disabled,
   size = 'md',
   ref,
   ...props
 }: SwitchProps & AutomationProps) {
+  const generatedId = React.useId();
+  const controlId = id || generatedId;
+  const field = useFormFieldControl(controlId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
+
   // Register with UI reflection system
   const updateMetadata = useRegisterUIComponent<FormFieldComponent>({
     type: 'formField',
@@ -89,12 +96,14 @@ function Switch({
         disabled={disabled}
         required={required}
         {...withDataAutomationId({ id })}
+        {...(field.inField ? { id: controlId } : {})}
+        {...field.aria}
         {...props}
         ref={ref}
       >
         <SwitchPrimitives.Thumb className="switch-thumb" style={thumbStyle} />
       </SwitchPrimitives.Root>
-      {label && (
+      {label && !field.inField && (
         <label className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {label}
         </label>

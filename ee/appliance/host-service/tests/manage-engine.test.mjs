@@ -213,6 +213,21 @@ test('redeemClaimCode surfaces structured workflow errors despite a nonzero exit
   assert.match(response.error, /Invalid claim code/);
 });
 
+test('redeemClaimCode words the refusals that need another code', async () => {
+  for (const [code, message] of [
+    ['install_code_not_activation', /install code, not an activation code/],
+    ['tenant_mismatch', /different account/],
+    ['superseded_claim_code', /newest code/],
+    ['a_newer_code', /readable text from the worker/],
+  ]) {
+    const kube = fakeKube({ run: () => ({ ok: false, code: 1, stdout: JSON.stringify({ ok: false, code, error: 'readable text from the worker' }), stderr: '' }) });
+    const response = await redeemClaimCode({ claimCode: 'ABCDEFGH', kube });
+    assert.equal(response.status, 400);
+    assert.match(response.error, message);
+    assert.equal(kube.calls.some((c) => c[1].includes('patch secret')), false);
+  }
+});
+
 test('redeemClaimCode maps an exec failure with no structured output to 503', async () => {
   const kube = fakeKube({ run: (args) => args.includes('appliance-redeem-claim-code')
     ? { ok: false, code: 1, stdout: '', stderr: 'error: unable to upgrade connection' }
@@ -238,7 +253,7 @@ test('applyAppUrl rewrites app and temporal-worker values, persists runtime, and
   fs.writeFileSync(releaseSelectionFile, JSON.stringify({ selectedChannel: 'stable', runtime: { appHostname: 'https://alga.local' } }));
 
   const coreYaml = 'appUrl: https://alga.local\nhost: alga.local\ndomainSuffix: alga.local\nserver:\n  image:\n    tag: latest\n';
-  const temporalWorkerYaml = 'applicationUrl: http://alga-core.msp.svc.cluster.local:3000\npublicBaseUrl: https://alga.local\nimage:\n  tag: latest\n';
+  const temporalWorkerYaml = 'applicationUrl: http://alga-core.msp.svc.cluster.local:3000\npublicBaseUrl: https://alga.local\npublicWebhookBaseUrl: "$(NEXT_PUBLIC_BASE_URL)"\nimage:\n  tag: latest\n';
   const appliedManifests = [];
   const kube = fakeKube({
     json: (args) => {
@@ -274,6 +289,7 @@ test('applyAppUrl rewrites app and temporal-worker values, persists runtime, and
     .data['temporal-worker.single-node.yaml'];
   assert.match(newTemporalWorkerYaml, /applicationUrl: http:\/\/alga-core\.msp\.svc\.cluster\.local:3000/);
   assert.match(newTemporalWorkerYaml, /publicBaseUrl: "http:\/\/192\.168\.1\.50:3000"/);
+  assert.match(newTemporalWorkerYaml, /publicWebhookBaseUrl: "\$\(NEXT_PUBLIC_BASE_URL\)"/);
 
   // Operator intent persisted.
   const persisted = JSON.parse(fs.readFileSync(releaseSelectionFile, 'utf8'));

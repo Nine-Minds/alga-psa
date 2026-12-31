@@ -19,6 +19,7 @@ vi.mock('../../../actions/externalLinks/externalLinkActions', () => actionMocks)
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, fallbackOrOptions?: string | { defaultValue?: string }) => {
+      if (key === 'externalLinks.fields.sourceSystem') return 'Quellsystem';
       if (typeof fallbackOrOptions === 'string') {
         return fallbackOrOptions;
       }
@@ -55,6 +56,8 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 import { TicketExternalLinksSection } from '../TicketExternalLinksSection';
+import { EMPTY_EXTERNAL_LINK_FIELDS, ExternalLinkFields } from '../ExternalLinkFields';
+import { BUILT_IN_EXTERNAL_SYSTEMS } from '@alga-psa/types';
 
 const CUSTOM_TEMPLATE = 'https://vendor.example/{realm}/cases/{external_id}';
 
@@ -109,5 +112,72 @@ describe('TicketExternalLinksSection custom-system realm', () => {
         realm: 'acme',
       }),
     );
+  });
+});
+
+it('localizes the Previous PSA realm label through its registry key', () => {
+  const system = BUILT_IN_EXTERNAL_SYSTEMS.find(system => system.key === 'psa_import')!;
+  render(<ExternalLinkFields id="previous" systems={[{ ...system, isCustom: false, url_template: null }]}
+    value={{ system: 'psa_import', externalId: '10421', realm: '', url: '', title: '' }} onChange={() => {}} />);
+  expect(screen.getByLabelText('Quellsystem')).toBeTruthy();
+  expect(screen.queryByText('Source system')).toBeNull();
+});
+
+describe('site filled from the URL', () => {
+  const systems = BUILT_IN_EXTERNAL_SYSTEMS.map((system) => ({ ...system, isCustom: false, url_template: null }));
+
+  function Form({ initial = {}, lockIdentity = false }: { initial?: Partial<typeof EMPTY_EXTERNAL_LINK_FIELDS>; lockIdentity?: boolean }) {
+    const [value, setValue] = React.useState({ ...EMPTY_EXTERNAL_LINK_FIELDS, system: 'github', ...initial });
+    return <ExternalLinkFields id="form" systems={systems} value={value} lockIdentity={lockIdentity}
+      onChange={(patch) => setValue((prev) => ({ ...prev, ...patch }))} />;
+  }
+  const field = (name: string) => document.getElementById(`form-${name}`) as HTMLInputElement;
+  const replace = async (name: string, text: string) => {
+    await userEvent.clear(field(name));
+    await userEvent.type(field(name), text);
+  };
+  const url = (repo: string, id = '42') => `https://github.com/acme/${repo}/issues/${id}`;
+
+  it.each([['external-id', 'url'], ['url', 'external-id']])('fills it when %s is entered before %s', async (first, second) => {
+    const text: Record<string, string> = { 'external-id': '42', url: url('one') };
+    render(<Form />);
+    await userEvent.type(field(first), text[first]);
+    expect(field('realm').value).toBe('');
+    await userEvent.type(field(second), text[second]);
+    expect(field('realm').value).toBe('acme/one');
+  });
+
+  it('keeps a filled site in step with the URL instead of leaving the previous one', async () => {
+    render(<Form initial={{ externalId: '42' }} />);
+    await userEvent.type(field('url'), url('one'));
+    await replace('url', url('two'));
+    expect(field('realm').value).toBe('acme/two');
+    await replace('url', url('two', '43'));
+    expect(field('realm').value).toBe('');
+  });
+
+  it('keeps a filled site when the URL is cleared, since the template can render it', async () => {
+    render(<Form initial={{ externalId: '42' }} />);
+    await userEvent.type(field('url'), url('one'));
+    await userEvent.clear(field('url'));
+    expect(field('realm').value).toBe('acme/one');
+  });
+
+  it('keeps a typed site', async () => {
+    render(<Form initial={{ externalId: '42' }} />);
+    await userEvent.type(field('realm'), 'acme/typed');
+    await userEvent.type(field('url'), url('one'));
+    expect(field('realm').value).toBe('acme/typed');
+
+    // An edited fill counts as typed.
+    await replace('realm', 'acme/one');
+    await replace('url', url('two'));
+    expect(field('realm').value).toBe('acme/one');
+  });
+
+  it('leaves an existing link alone', async () => {
+    render(<Form initial={{ externalId: '42' }} lockIdentity />);
+    await userEvent.type(field('url'), url('one'));
+    expect(field('realm').value).toBe('');
   });
 });

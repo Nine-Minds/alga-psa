@@ -80,6 +80,8 @@ describe('workflow runtime node smoke for crm actions', () => {
         pagination: {
           page: 1,
           page_size: 10,
+          next_cursor: null,
+          has_more: false,
         },
       });
 

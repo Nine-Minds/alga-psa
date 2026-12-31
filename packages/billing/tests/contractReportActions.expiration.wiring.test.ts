@@ -46,8 +46,7 @@ describe('contractReportActions expiration report wiring', () => {
   it('keeps fixed-term expiration rows even when renewal fields are unset', () => {
     expect(source).toContain(".whereNotNull('cc.end_date')");
     expect(source).not.toContain(".whereNotNull('cc.renewal_mode')");
-    expect(source).toContain("const useTenantRenewalDefaults = row.use_tenant_renewal_defaults !== false;");
-    expect(source).toContain("?? 'manual';");
+    expect(source).toContain("normalizeClientContract(row, { today: tenantToday }).effective_renewal_mode");
   });
 
   it('keeps expiration-report sort semantics compatible with existing consumers', () => {

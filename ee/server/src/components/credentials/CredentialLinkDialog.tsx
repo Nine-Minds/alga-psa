@@ -19,7 +19,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Link2 } from 'lucide-react';
@@ -109,11 +109,13 @@ export function CredentialLinkDialog({
 
   const body = (
       <div className="space-y-3">
-        <Input
+        <SearchInput
           id="credential-link-search"
           placeholder={t('credentials.link.searchPlaceholder')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch('')}
+          className="w-full h-9 text-sm"
         />
         {isLoading && (
           <p className="text-sm text-[rgb(var(--color-text-500))]">{t('credentials.screen.loading')}</p>

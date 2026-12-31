@@ -107,7 +107,7 @@ export default function BulkAssignTicketsDialog({
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
-      title={t('bulk.assign.dialogTitle', 'Assign Selected Tickets')}
+      title={t('bulk.assign.dialogTitle', 'Assign selected tickets')}
       className="max-w-md"
     >
       <DialogContent>
@@ -176,7 +176,7 @@ export default function BulkAssignTicketsDialog({
               ? t('bulk.assign.submitting', 'Reassigning...')
               : t('bulk.assign.confirm', {
                   count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Reassign {{count}} Ticket' : 'Reassign {{count}} Tickets',
+                  defaultValue: ticketCount === 1 ? 'Reassign {{count}} ticket' : 'Reassign {{count}} tickets',
                 })}
           </Button>
         </div>

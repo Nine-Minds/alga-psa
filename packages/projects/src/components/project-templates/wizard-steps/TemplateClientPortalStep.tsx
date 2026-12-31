@@ -23,7 +23,7 @@ export function TemplateClientPortalStep({
       <div className="flex items-center gap-2 mb-4">
         <Eye className="w-5 h-5 text-[rgb(var(--color-primary-600))]" />
         <h3 className="text-lg font-medium">
-          {t('templates.wizard.clientPortal.title', 'Client Portal Visibility')}
+          {t('templates.wizard.clientPortal.title', 'Client portal visibility')}
         </h3>
       </div>
 
@@ -38,7 +38,7 @@ export function TemplateClientPortalStep({
 
       <Alert variant="info">
         <AlertTitle>
-          {t('templates.wizard.clientPortal.aboutTitle', 'About Client Portal Visibility')}
+          {t('templates.wizard.clientPortal.aboutTitle', 'About client portal visibility')}
         </AlertTitle>
         <AlertDescription>
           {t('templates.wizard.clientPortal.aboutDescription', 'These settings control what project information is visible to clients when they access the client portal. You can choose to show phases, task completion progress, and specific task details. These settings will be applied to all projects created from this template but can be customized per project.')}

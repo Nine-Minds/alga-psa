@@ -9,6 +9,9 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { TicketModel } from '../../models/ticketModel';
+import { resolveTicketPriorityFields } from '../../lib/tickets/boardFieldRules';
+import { recordBoardFieldFallback } from '../../lib/tickets/boardFieldFallbackTrace';
+import { recordTicketContactGroupChange, resolveTicketContactGroupForCreate } from '../../lib/tickets/ticketContactGroup';
 import { SharedNumberingService } from '../../services/numberingService';
 import { applyBoardDefaultWatchers } from '../../lib/tickets/boardDefaultWatchers';
 import { TicketWatcherService } from '../../services/tickets/ticketWatcherService';
@@ -79,12 +82,24 @@ export async function createTicketForAlert(
     throw new Error('No default ticket status configured for tenant');
   }
 
-  const priorityId = actions.priorityOverride ?? (await resolvePriorityForSeverity(trx, tenantId, event.severity));
+  // R6: an alert never loses its ticket. The configured or severity-matched priority is used when
+  // it fits the board, otherwise the board's default (R7) — a rule that names an ITIL priority
+  // still works on a board with the tenant's own priorities, and the other way round.
+  const configuredPriorityId =
+    actions.priorityOverride ?? (await resolvePriorityForSeverity(trx, tenantId, event.severity));
+  const { priority_id: priorityId } = await resolveTicketPriorityFields(trx, tenantId, {
+    boardId,
+    priorityId: configuredPriorityId,
+    policy: 'fallback',
+  });
   const contactId = await resolveRmmTicketContactId(trx, tenantId, {
     clientId: params.clientId,
     mappingDefaultContactId: params.mappingDefaultContactId,
     assetId: params.assetId,
   });
+
+  // Nobody chooses a group for an alert, so the client's default applies.
+  const contactGroupId = await resolveTicketContactGroupForCreate(trx, tenantId, { clientId: params.clientId, boardId });
 
   const title = renderTemplate(actions.ticketTemplate?.titleTemplate, params) ?? defaultTitle(event);
   const description = renderTemplate(actions.ticketTemplate?.descriptionTemplate, params) ?? defaultDescription(event);
@@ -127,6 +142,7 @@ export async function createTicketForAlert(
       title,
       client_id: params.clientId,
       contact_name_id: contactId,
+      contact_group_id: contactGroupId,
       billing_profile_id: billingProfileId,
       status_id: defaultStatusId,
       priority_id: priorityId ?? null,
@@ -140,6 +156,17 @@ export async function createTicketForAlert(
     .returning(['ticket_id', 'ticket_number']);
 
   await TicketWatcherService.seedFromAttributes(trx, tenantId, ticket.ticket_id);
+
+  // R6/D7: this creator inserts its own row, so the fall-back's trace is written here — through the
+  // same function the create funnel uses. A rule that names a priority of the other family is what
+  // an admin most needs to see on the ticket, because the alert arrives with the board's default
+  // instead of the severity that was configured.
+  await recordBoardFieldFallback(trx, tenantId, {
+    ticketId: ticket.ticket_id,
+    configured: { priority_id: configuredPriorityId },
+    used: { priority_id: priorityId ?? null },
+  });
+  await recordTicketContactGroupChange(trx, tenantId, { ticketId: ticket.ticket_id, from: null, to: contactGroupId });
 
   if (params.assetId) {
     await associateAssetWithTicket(trx, tenantId, params.assetId, ticket.ticket_id, now);
@@ -225,6 +252,8 @@ async function resolvePriorityForSeverity(
   for (const exact of [true, false]) {
     for (const name of candidates) {
       const priority = await tenantDb(trx, tenantId).table('priorities')
+        // A project-task priority is never a ticket priority, whatever it is named.
+        .where({ item_type: 'ticket' })
         .whereRaw(
           exact ? 'LOWER(priority_name) = ?' : 'LOWER(priority_name) LIKE ?',
           [exact ? name : `%${name}%`]
@@ -291,6 +320,8 @@ function initialNote(event: NormalizedRmmAlertEvent): string {
 const PROVIDER_LABELS: Record<string, string> = {
   ninjaone: 'NinjaOne',
   tacticalrmm: 'Tactical RMM',
+  xcitium: 'Xcitium',
+  action1: 'Action1',
   datto: 'Datto RMM',
   levelio: 'Level',
   unifi: 'UniFi',

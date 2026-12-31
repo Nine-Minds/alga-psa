@@ -4,7 +4,7 @@ export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-gray-100 py-12 px-4">
       <div className="bg-white p-8 rounded-lg shadow-lg max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-primary-600 mb-2">Privacy Policy</h1>
+        <h1 className="text-3xl font-bold text-primary-600 mb-2">Privacy policy</h1>
         <p className="text-sm text-gray-500 mb-8">Last Updated: April 3, 2026</p>
 
         <div className="prose prose-gray max-w-none text-gray-700 space-y-6">

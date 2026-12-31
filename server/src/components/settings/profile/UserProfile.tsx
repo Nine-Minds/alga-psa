@@ -2,17 +2,18 @@
 
 // App-owned profile settings page (depends on auth/users/etc; keep out of @alga-psa/ui).
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Card } from '@alga-psa/ui/components/Card';
 import { FieldWarnings } from '@alga-psa/ui/components/FieldWarnings';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { Button } from '@alga-psa/ui/components/Button';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { PhoneInput } from '@alga-psa/ui/components/PhoneInput';
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import CustomTabs, { TabContent } from '@alga-psa/ui/components/CustomTabs';
+import { TabCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { updateUser } from '@alga-psa/users/actions/user-actions/userActions';
@@ -22,10 +23,13 @@ import { InternalNotificationPreferences } from '@alga-psa/notifications/compone
 import { EmailNotificationPreferences } from '@alga-psa/notifications/components/settings/EmailNotificationPreferences';
 import PasswordChangeForm from '@alga-psa/users/components/settings/PasswordChangeForm';
 import UserAvatarUpload from '@alga-psa/users/components/profile/UserAvatarUpload';
+import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import SessionManagement from '@alga-psa/auth/components/settings/security/SessionManagement';
 import ApiKeysSetup from './ApiKeysSetup';
 import KeyboardShortcutsPanel from '@/components/keyboard-shortcuts/KeyboardShortcutsPanel';
-import { isCalendarEnterpriseEdition, resolveUserProfileTab } from '@alga-psa/integrations/lib/calendarAvailability';
+import { isCalendarEnterpriseEdition } from '@alga-psa/integrations/lib/calendarAvailability';
+import { HolderEquipmentSection } from '@alga-psa/assets/components/equipment/HolderEquipmentSection';
+import { getEligibleProfileTabIds, isAvatarUploadEligible, resolveEligibleProfileTab } from './profileTabEligibility';
 import { useProduct } from '@/context/ProductContext';
 import { toast } from 'react-hot-toast';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePhoneNumberField } from '@alga-psa/validation';
@@ -35,13 +39,14 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getUserLocaleAction, updateUserLocaleAction } from '@alga-psa/user-composition/actions/localeActions';
 import { getInheritedLocaleAction } from '@alga-psa/tenancy/actions/locale-actions/getInheritedLocale';
 import type { SupportedLocale } from '@alga-psa/core/i18n/config';
+import { getMicrosoftEmailAdminConsentUrl } from '@alga-psa/integrations/actions/integrations/microsoftEmailSetupActions';
 
 function ConnectSsoLoading() {
   const { t } = useTranslation('msp/profile');
 
   return (
     <SettingsTabSkeleton
-      title={t('profile.loadingStates.sso.title', { defaultValue: 'Single Sign-On' })}
+      title={t('profile.loadingStates.sso.title', { defaultValue: 'Single sign-on' })}
       description={t('profile.loadingStates.sso.description', { defaultValue: 'Loading SSO settings...' })}
     />
   );
@@ -75,6 +80,8 @@ const CalendarProfileSettings = dynamic(
   },
 );
 
+const ConnectedClientsCard = dynamic(() => import('../mcp/ConnectedClientsCard'));
+
 type NotificationView = 'email' | 'internal';
 
 interface UserProfileProps {
@@ -87,8 +94,15 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const { t: tValidation } = useTranslation('common');
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
-  const { isAlgaDesk } = useProduct();
+  const { edition, isPsa, isAlgaDesk, surfaceKind } = useProduct();
   const isCalendarTabAvailable = isCalendarEnterpriseEdition() && !isAlgaDesk;
+  const isEquipmentTabAvailable = !isAlgaDesk;
+  const tabEligibility = {
+    surfaceKind,
+    isCalendarTabAvailable,
+    isEquipmentTabAvailable,
+  };
+  const showMcpConnections = isPsa && edition === 'enterprise';
   
   const [user, setUser] = useState<IUserWithRoles | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,17 +121,14 @@ export default function UserProfile({ userId }: UserProfileProps) {
   const [isLocaleLoading, setIsLocaleLoading] = useState(false);
   
   // Determine initial tab from URL or default to "Profile"
-  const initialTab = useMemo(() => {
-    return resolveUserProfileTab(tabParam, isCalendarTabAvailable);
-  }, [isCalendarTabAvailable, tabParam]);
+  const initialTab = resolveEligibleProfileTab(tabParam, tabEligibility);
 
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
   // Update active tab when URL parameter changes
   useEffect(() => {
-    const targetTab = resolveUserProfileTab(tabParam, isCalendarTabAvailable);
-    setActiveTab(prev => prev !== targetTab ? targetTab : prev);
-  }, [isCalendarTabAvailable, tabParam]);
+    setActiveTab(prev => prev !== initialTab ? initialTab : prev);
+  }, [initialTab]);
   
   // Handle tab change and update URL
   const handleTabChange = (tab: string) => {
@@ -301,7 +312,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
 
   if (loading) {
     return (
-      <Card className="p-6">
+      <Card className="p-card">
         <div>{t('profile.loading')}</div>
       </Card>
     );
@@ -309,7 +320,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
 
   if (error) {
     return (
-      <Card className="p-6">
+      <Card className="p-card">
         <div className="text-destructive">{t('profile.messages.error.errorPrefix', {
           defaultValue: 'Error: {{error}}',
           error,
@@ -320,7 +331,7 @@ export default function UserProfile({ userId }: UserProfileProps) {
 
   if (!user) {
     return (
-      <Card className="p-6">
+      <Card className="p-card">
         <div>{t('profile.messages.error.userNotFound')}</div>
       </Card>
     );
@@ -331,240 +342,250 @@ export default function UserProfile({ userId }: UserProfileProps) {
       id: 'profile',
       label: t('profile.tabs.profile', { defaultValue: 'Profile' }),
       content: (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('profile.basicInfo.title')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* User Avatar Upload */}
+        <SettingsSection title={t('profile.basicInfo.title')} description={t('profile.basicInfo.description')}>
+          {/* User Avatar Upload; read-only for a principal whose surface omits the control */}
+          {isAvatarUploadEligible(surfaceKind) ? (
             <UserAvatarUpload
               userId={user.user_id}
               userName={`${user.first_name} ${user.last_name}`}
               avatarUrl={avatarUrl}
               onAvatarChange={() => invalidateUserAvatar(user.user_id, user.tenant)}
-              className="mb-4"
               size="xl"
             />
-            
-            <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-              <div>
-                <Label htmlFor="firstName">
-                  {t('profile.fields.firstName.label')}
-                </Label>
-                <Input
-                  id="firstName"
-                  value={firstName}
-                  onChange={(e) => {
-                    setFirstName(e.target.value);
-                    // Clear error when user starts typing
-                    if (fieldErrors.first_name) {
-                      setFieldErrors(prev => ({ ...prev, first_name: '' }));
-                    }
-                  }}
-                  onBlur={() => {
-                    const error = validateContactName(firstName);
-                    setFieldErrors(prev => ({ ...prev, first_name: error || '' }));
-                  }}
-                  className={fieldErrors.first_name ? 'border-destructive' : ''}
-                />
-                {fieldErrors.first_name && (
-                  <p className="text-sm text-destructive mt-1">{fieldErrors.first_name}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="lastName">
-                  {t('profile.fields.lastName.label')}
-                </Label>
-                <Input
-                  id="lastName"
-                  value={lastName}
-                  onChange={(e) => {
-                    setLastName(e.target.value);
-                    // Clear error when user starts typing
-                    if (fieldErrors.last_name) {
-                      setFieldErrors(prev => ({ ...prev, last_name: '' }));
-                    }
-                  }}
-                  onBlur={() => {
-                    const error = validateContactName(lastName);
-                    setFieldErrors(prev => ({ ...prev, last_name: error || '' }));
-                  }}
-                  className={fieldErrors.last_name ? 'border-destructive' : ''}
-                />
-                {fieldErrors.last_name && (
-                  <p className="text-sm text-destructive mt-1">{fieldErrors.last_name}</p>
-                )}
-              </div>
+          ) : (
+            <div data-automation-id="user-avatar-readonly">
+              <UserAvatar
+                userId={user.user_id}
+                userName={`${user.first_name} ${user.last_name}`}
+                avatarUrl={avatarUrl}
+                size="xl"
+              />
             </div>
-            <div>
-              <Label htmlFor="email">
-                {t('profile.fields.email.label')}
-              </Label>
+          )}
+
+          <div className="grid grid-cols-1 gap-field sm:grid-cols-2">
+            <SettingsField label={t('profile.fields.firstName.label')} htmlFor="firstName">
               <Input
-                id="email"
-                type="email"
-                value={email}
+                id="firstName"
+                value={firstName}
                 onChange={(e) => {
-                  setEmail(e.target.value);
+                  setFirstName(e.target.value);
                   // Clear error when user starts typing
-                  if (fieldErrors.email) {
-                    setFieldErrors(prev => ({ ...prev, email: '' }));
+                  if (fieldErrors.first_name) {
+                    setFieldErrors(prev => ({ ...prev, first_name: '' }));
                   }
                 }}
                 onBlur={() => {
-                  const result = translateFieldValidation(validateEmailAddressField(email), tValidation);
-                  setFieldErrors(prev => ({ ...prev, email: result.error || '' }));
-                  setFieldWarnings(prev => ({ ...prev, email: result.warnings }));
+                  const error = validateContactName(firstName);
+                  setFieldErrors(prev => ({ ...prev, first_name: error || '' }));
                 }}
-                className={fieldErrors.email ? 'border-destructive' : ''}
+                className={fieldErrors.first_name ? 'border-destructive' : ''}
               />
-              <FieldWarnings warnings={fieldWarnings.email ?? []} />
-              {fieldErrors.email && (
-                <p className="text-sm text-destructive mt-1">{fieldErrors.email}</p>
+              {fieldErrors.first_name && (
+                <p className="text-sm text-destructive mt-help">{fieldErrors.first_name}</p>
               )}
-            </div>
-            <div>
-              <PhoneInput
-                id="phone"
-                label={t('profile.fields.phoneNumber.label')}
-                value={phone}
-                extension={phoneExtension}
-                onExtensionChange={setPhoneExtension}
-                extensionLabel={t('profile.fields.phoneExtension.label')}
-                onChange={(value) => {
-                  setPhone(value);
+            </SettingsField>
+            <SettingsField label={t('profile.fields.lastName.label')} htmlFor="lastName">
+              <Input
+                id="lastName"
+                value={lastName}
+                onChange={(e) => {
+                  setLastName(e.target.value);
                   // Clear error when user starts typing
-                  if (fieldErrors.phone) {
-                    setFieldErrors(prev => ({ ...prev, phone: '' }));
+                  if (fieldErrors.last_name) {
+                    setFieldErrors(prev => ({ ...prev, last_name: '' }));
                   }
                 }}
                 onBlur={() => {
-                  if (phone.trim()) {
-                    const result = translateFieldValidation(validatePhoneNumberField(phone), tValidation);
-                    setFieldErrors(prev => ({ ...prev, phone: result.error || '' }));
-                    setFieldWarnings(prev => ({ ...prev, phone: result.warnings }));
-                  }
+                  const error = validateContactName(lastName);
+                  setFieldErrors(prev => ({ ...prev, last_name: error || '' }));
                 }}
-                countryCode="US"
-                allowExtensions={true}
-                data-automation-id="profile-phone"
+                className={fieldErrors.last_name ? 'border-destructive' : ''}
               />
-              <FieldWarnings warnings={fieldWarnings.phone ?? []} />
-              {fieldErrors.phone && (
-                <p className="text-sm text-destructive mt-1">{fieldErrors.phone}</p>
+              {fieldErrors.last_name && (
+                <p className="text-sm text-destructive mt-help">{fieldErrors.last_name}</p>
               )}
-            </div>
-            <div>
-              <Label htmlFor="timezone">{t('profile.fields.timeZone.label')}</Label>
-              <TimezonePicker
-                value={timezone}
-                onValueChange={setTimezone}
-              />
-            </div>
-            <div className="pt-4 border-t border-gray-200">
-              <LanguagePreference
-                value={language}
-                currentEffectiveLocale={currentEffectiveLocale}
-                inheritedSource={inheritedSource}
-                onChange={async (locale) => {
-                  setLanguage(locale);
-                  if (locale === null) {
-                    await updateUserLocaleAction(null);
-                  } else {
-                    await updateUserLocaleAction(locale);
-                  }
-                }}
-                showNoneOption={true}
-                loading={isLocaleLoading}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            </SettingsField>
+          </div>
+          <SettingsField label={t('profile.fields.email.label')} htmlFor="email">
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                // Clear error when user starts typing
+                if (fieldErrors.email) {
+                  setFieldErrors(prev => ({ ...prev, email: '' }));
+                }
+              }}
+              onBlur={() => {
+                const result = translateFieldValidation(validateEmailAddressField(email), tValidation);
+                setFieldErrors(prev => ({ ...prev, email: result.error || '' }));
+                setFieldWarnings(prev => ({ ...prev, email: result.warnings }));
+              }}
+              className={fieldErrors.email ? 'border-destructive' : ''}
+            />
+            <FieldWarnings warnings={fieldWarnings.email ?? []} />
+            {fieldErrors.email && (
+              <p className="text-sm text-destructive mt-help">{fieldErrors.email}</p>
+            )}
+          </SettingsField>
+          <div>
+            <PhoneInput
+              id="phone"
+              label={t('profile.fields.phoneNumber.label')}
+              value={phone}
+              extension={phoneExtension}
+              onExtensionChange={setPhoneExtension}
+              extensionLabel={t('profile.fields.phoneExtension.label')}
+              onChange={(value) => {
+                setPhone(value);
+                // Clear error when user starts typing
+                if (fieldErrors.phone) {
+                  setFieldErrors(prev => ({ ...prev, phone: '' }));
+                }
+              }}
+              onBlur={() => {
+                if (phone.trim()) {
+                  const result = translateFieldValidation(validatePhoneNumberField(phone), tValidation);
+                  setFieldErrors(prev => ({ ...prev, phone: result.error || '' }));
+                  setFieldWarnings(prev => ({ ...prev, phone: result.warnings }));
+                }
+              }}
+              countryCode="US"
+              allowExtensions={true}
+              data-automation-id="profile-phone"
+            />
+            <FieldWarnings warnings={fieldWarnings.phone ?? []} />
+            {fieldErrors.phone && (
+              <p className="text-sm text-destructive mt-help">{fieldErrors.phone}</p>
+            )}
+          </div>
+          <SettingsField label={t('profile.fields.timeZone.label')} htmlFor="timezone">
+            <TimezonePicker
+              value={timezone}
+              onValueChange={setTimezone}
+            />
+          </SettingsField>
+          <SettingsRow className="items-center">
+            <FormActions id="user-profile" saveId="save-button" mode="edit" onSave={handleSave} />
+            {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
+              <span className="text-destructive text-sm" role="alert">
+                {t('profile.messages.error.fillRequiredFields')}
+              </span>
+            )}
+          </SettingsRow>
+          <SettingsPart title={tValidation('language.preference.label')} help={tValidation('language.preference.helper')}>
+            <LanguagePreference
+              label=""
+              helperText=""
+              value={language}
+              currentEffectiveLocale={currentEffectiveLocale}
+              inheritedSource={inheritedSource}
+              onChange={async (locale) => {
+                setLanguage(locale);
+                if (locale === null) {
+                  await updateUserLocaleAction(null);
+                } else {
+                  await updateUserLocaleAction(locale);
+                }
+              }}
+              showNoneOption={true}
+              loading={isLocaleLoading}
+            />
+          </SettingsPart>
+        </SettingsSection>
       ),
     },
     {
       id: 'security',
       label: t('profile.tabs.security', { defaultValue: 'Security' }),
       content: (
-        <div className="space-y-6">
+        <SettingsSections>
           <PasswordChangeForm />
           <SessionManagement />
-        </div>
+        </SettingsSections>
       ),
     },
     {
       id: 'single-sign-on',
-      label: t('profile.tabs.sso', { defaultValue: 'Single Sign-On' }),
+      label: t('profile.tabs.sso', { defaultValue: 'Single sign-on' }),
       content: <ConnectSsoWrapper />,
     },
     {
       id: 'api-keys',
-      label: t('profile.tabs.apiKeys', { defaultValue: 'API Keys' }),
-      content: <ApiKeysSetup />,
+      label: t('profile.tabs.apiKeys', { defaultValue: 'API & MCP' }),
+      content: (
+        <SettingsSections>
+          {showMcpConnections && <ConnectedClientsCard />}
+          <ApiKeysSetup />
+        </SettingsSections>
+      ),
     },
     {
       id: 'notifications',
       label: t('profile.tabs.notifications', { defaultValue: 'Notifications' }),
       content: (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>{t('profile.notifications.title')}</CardTitle>
-              <ViewSwitcher
-                currentView={notificationView}
-                onChange={setNotificationView}
-                options={[
-                  { value: 'email', label: t('profile.notifications.viewSwitcher.email') },
-                  { value: 'internal', label: t('profile.notifications.viewSwitcher.internal') },
-                ] as ViewSwitcherOption<NotificationView>[]}
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {notificationView === 'email' ? (
-              <EmailNotificationPreferences />
-            ) : (
-              <InternalNotificationPreferences />
-            )}
-          </CardContent>
-        </Card>
+        <SettingsSection
+          title={t('profile.notifications.title')}
+          description={t('profile.notifications.description')}
+          actions={(
+            <ViewSwitcher
+              currentView={notificationView}
+              onChange={setNotificationView}
+              options={[
+                { value: 'email', label: t('profile.notifications.viewSwitcher.email') },
+                { value: 'internal', label: t('profile.notifications.viewSwitcher.internal') },
+              ] as ViewSwitcherOption<NotificationView>[]}
+            />
+          )}
+        >
+          {notificationView === 'email' ? (
+            <EmailNotificationPreferences />
+          ) : (
+            <InternalNotificationPreferences />
+          )}
+        </SettingsSection>
       ),
     },
     {
       id: 'keyboard-shortcuts',
-      label: t('profile.tabs.keyboardShortcuts', { defaultValue: 'Keyboard Shortcuts' }),
+      label: t('profile.tabs.keyboardShortcuts', { defaultValue: 'Keyboard shortcuts' }),
       content: <KeyboardShortcutsPanel />,
     },
     ...(isCalendarTabAvailable ? [{
       id: 'calendar',
       label: t('profile.tabs.calendar', { defaultValue: 'Calendar' }),
-      content: <CalendarProfileSettings />,
+      content: <CalendarProfileSettings getMicrosoftAdminConsentUrl={getMicrosoftEmailAdminConsentUrl} />,
+    }] : []),
+    ...(isEquipmentTabAvailable ? [{
+      id: 'equipment',
+      label: t('profile.tabs.equipment', { defaultValue: 'Equipment' }),
+      content: (
+        <HolderEquipmentSection
+          holderKind="user"
+          holderId={user.user_id}
+          id="user-profile-equipment"
+          variant="card"
+          description={t('profile.equipment.description')}
+        />
+      ),
     }] : []),
   ];
 
+  // Navigation and the URL tab come from the same eligibility decision.
+  const eligibleTabIds = getEligibleProfileTabIds(tabEligibility);
+  const eligibleTabs = tabContent.filter((tab) => eligibleTabIds.includes(tab.id));
+
   return (
-    <div className="space-y-6">
-      <CustomTabs 
-        tabs={tabContent}
+    <>
+      <TabCrumb label={eligibleTabs.find((tab) => tab.id === activeTab)?.label} />
+      <CustomTabs
+        tabs={eligibleTabs}
         defaultTab={activeTab}
         onTabChange={handleTabChange}
       />
-
-      {/* Action Buttons */}
-      <div className="flex justify-end items-center space-x-2">
-        {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-          <span className="text-destructive text-sm mr-2" role="alert">
-            {t('profile.messages.error.fillRequiredFields')}
-          </span>
-        )}
-        <Button
-          id="save-button"
-          onClick={handleSave}
-          variant="default"
-        >
-          {t('profile.actions.saveChanges')}
-        </Button>
-      </div>
-    </div>
+    </>
   );
 }

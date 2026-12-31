@@ -9,10 +9,38 @@ vi.mock('uuid', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  assertClientPortalContactAvailable: vi.fn(async () => undefined),
   tenantDb: (conn: any) => ({
     table: (table: string) => conn(table),
     tenantJoin: (query: any) => query.join?.() ?? query,
   }),
+  // The shared user_roles write from @alga-psa/db (alga-2026-0003347). It
+  // carries the linked contact's portal-admin flag, re-derived from the roles
+  // the user ends up holding, so onboarding with a non-admin role clears a
+  // contact that was only pre-seeded as an admin by its invitation. Mirrored
+  // here against the fake tables so this suite sees the end state production
+  // sees; the helper itself is covered by packages/db/src/lib/userRoleWrites.test.ts.
+  addUserRoles: async (trx: any, tenant: string, userId: string, roleIds: string[]) => {
+    const rows = roleIds.map((role_id: string) => ({ tenant, user_id: userId, role_id }));
+    for (const row of rows) {
+      await trx('user_roles').insert(row);
+    }
+
+    const user = await trx('users').where({ tenant, user_id: userId }).first();
+    if (user?.user_type === 'client' && user.contact_id) {
+      const assigned = await Promise.all(
+        rows.map((row) => trx('roles').where({ tenant, role_id: row.role_id }).first())
+      );
+      const isClientAdmin = assigned.some(
+        (role: any) => role?.client === true && String(role?.role_name).toLowerCase() === 'admin'
+      );
+      await trx('contacts')
+        .where({ tenant, contact_name_id: user.contact_id })
+        .update({ is_client_admin: isClientAdmin });
+    }
+
+    return rows;
+  },
 }));
 
 import { createPortalUserInDBWithTrx } from '../../../../shared/models/userModel';
@@ -23,7 +51,6 @@ type UserModelState = {
     tenant: string;
     contact_name_id: string;
     client_id: string;
-    portal_visibility_group_id: string | null;
     is_client_admin: boolean;
     contact_kind?: 'person' | 'shared_mailbox';
   }>;
@@ -36,6 +63,7 @@ type UserModelState = {
   }>;
   users: Array<Record<string, any>>;
   userRoles: Array<Record<string, any>>;
+  memberships: Array<{ tenant: string; group_id: string; contact_name_id: string }>;
   groups: Array<{
     tenant: string;
     group_id: string;
@@ -84,6 +112,10 @@ function createUserModelTrx(state: UserModelState) {
             first: async (...columns: string[]) => pickFields(matches[0], columns),
             // Hierarchy edges: onboarding never sets a manager.
             whereNotNull: () => ({ select: async () => [] }),
+            update: async (patch: Record<string, any>) => {
+              matches.forEach((row) => Object.assign(row, patch));
+              return matches.length;
+            },
           };
         },
       };
@@ -132,15 +164,25 @@ function createUserModelTrx(state: UserModelState) {
       };
     }
 
-    if (table === 'client_portal_visibility_groups') {
-      return {
+    if (table === 'client_portal_visibility_group_contacts as cvgc') {
+      let rows: UserModelState['groups'] = [];
+      const query: any = {
+        join: () => query,
         where: (filters: Record<string, any>) => {
-          const matches = state.groups.filter((row) => matchesFilters(row, filters));
-          return {
-            first: async (...columns: string[]) => pickFields(matches[0], columns),
-          };
+          const memberOf = state.memberships
+            .filter((row) => row.contact_name_id === filters['cvgc.contact_name_id'])
+            .map((row) => row.group_id);
+          rows = state.groups.filter((row) => memberOf.includes(row.group_id) && row.client_id === filters['cvg.client_id']);
+          return query;
         },
+        // The members of the contact's groups, read on the contact's own client.
+        whereIn: (_column: string, groupIds: string[]) => ({
+          select: async () => state.memberships.filter((row) => groupIds.includes(row.group_id)),
+        }),
+        select: () => query,
+        orderBy: async () => rows,
       };
+      return query;
     }
 
     if (table === 'boards') {
@@ -158,24 +200,23 @@ function createUserModelTrx(state: UserModelState) {
       };
     }
 
-    if (table === 'client_portal_visibility_group_boards as cvgb') {
+    // Nor any shared-workspace membership (FR-E7 / FR-E7b).
+    if (table === 'asset_associations as aa' || table === 'asset_group_members as m') {
       return {
-        join: () => ({
-          where: (filters: Record<string, any>) => ({
-            select: async () =>
-              state.groupBoards
-                .filter((row) => {
-                  const board = state.boards.find((candidate) => candidate.board_id === row.board_id);
-                  return (
-                    (!filters['cvgb.tenant'] || row.tenant === filters['cvgb.tenant']) &&
-                    row.group_id === filters['cvgb.group_id'] &&
-                    (!filters['cvgb.tenant'] || board?.tenant === filters['cvgb.tenant'])
-                  );
-                })
-                .map((row) => ({ board_id: row.board_id })),
-          }),
+        where: () => ({ whereIn: () => ({ distinct: async () => [] }) }),
+      };
+    }
+
+    if (table === 'client_portal_visibility_group_boards as cvgb') {
+      const query: any = {
+        join: () => query,
+        whereIn: (_column: string, groupIds: string[]) => ({
+          select: async () => state.groupBoards
+            .filter((row) => groupIds.includes(row.group_id) && state.boards.some((board) => board.board_id === row.board_id))
+            .map(({ group_id, board_id }) => ({ group_id, board_id })),
         }),
       };
+      return query;
     }
 
     throw new Error(`Unexpected table: ${table}`);
@@ -197,9 +238,17 @@ describe('portal user creation preserves client portal visibility assignments', 
           msp: false,
           role_name: 'User',
         },
+        {
+          role_id: 'role-admin',
+          tenant: 'tenant-1',
+          client: true,
+          msp: false,
+          role_name: 'Admin',
+        },
       ],
       users: [],
       userRoles: [],
+      memberships: [{ tenant: 'tenant-1', group_id: 'group-1', contact_name_id: 'contact-1' }],
       groups: [
         {
           tenant: 'tenant-1',
@@ -225,14 +274,18 @@ describe('portal user creation preserves client portal visibility assignments', 
     trx = createUserModelTrx(state);
   });
 
+  // The portal role onboarding assigns is what `contacts.is_client_admin`
+  // mirrors (alga-2026-0003347), so an admin contact onboards with the client
+  // 'Admin' role; the flag the fixture pre-seeds only picks that role.
   it.each([
-    { ticketScope: 'client', isClientAdmin: false, effectiveTicketScope: 'client' },
-    { ticketScope: 'client', isClientAdmin: true, effectiveTicketScope: 'client' },
-    { ticketScope: 'contact', isClientAdmin: false, effectiveTicketScope: 'contact' },
-    { ticketScope: 'contact', isClientAdmin: true, effectiveTicketScope: 'client' },
+    { ticketScope: 'client', isClientAdmin: false, roleId: 'role-user', effectiveTicketScope: 'client' },
+    { ticketScope: 'client', isClientAdmin: true, roleId: 'role-admin', effectiveTicketScope: 'client' },
+    { ticketScope: 'contact', isClientAdmin: false, roleId: 'role-user', effectiveTicketScope: 'contact' },
+    { ticketScope: 'contact', isClientAdmin: true, roleId: 'role-admin', effectiveTicketScope: 'client' },
   ] as const)('T028: onboarding preserves $ticketScope scope and boards (admin=$isClientAdmin)', async ({
     ticketScope,
     isClientAdmin,
+    roleId,
     effectiveTicketScope,
   }) => {
     state.groups[0].ticket_scope = ticketScope;
@@ -240,7 +293,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-1',
       client_id: 'client-a',
-      portal_visibility_group_id: 'group-1',
       is_client_admin: isClientAdmin,
     });
 
@@ -250,12 +302,12 @@ describe('portal user creation preserves client portal visibility assignments', 
       contactId: 'contact-1',
       clientId: 'client-a',
       tenantId: 'tenant-1',
-      roleId: 'role-user',
+      roleId,
     });
 
     expect(result).toMatchObject({
       success: true,
-      roleId: 'role-user',
+      roleId,
     });
     expect(result.userId).toEqual(expect.any(String));
     expect(state.users[0]).toMatchObject({
@@ -271,7 +323,7 @@ describe('portal user creation preserves client portal visibility assignments', 
       isClientAdmin,
       contactId: 'contact-1',
       clientId: 'client-a',
-      visibilityGroupId: 'group-1',
+      visibilityGroupIds: ['group-1'],
       visibleBoardIds: ['board-1'],
       // A brand-new portal user holds no billing-profile ticket grants.
       grantedTicketProfileIds: [],
@@ -281,10 +333,45 @@ describe('portal user creation preserves client portal visibility assignments', 
       effectiveAssetScope: 'client',
       projectScope: 'client',
       effectiveProjectScope: 'client',
-      // Contact scope adds the (empty) hierarchy and the watcher grant; admins
-      // and client-scoped users get neither.
-      ...(effectiveTicketScope === 'contact' ? { visibleContactIds: ['contact-1'], watchGrant: true } : {}),
+      serviceRequestScope: 'contact',
+      effectiveServiceRequestScope: isClientAdmin ? 'client' : 'contact',
+      sameGroupContactIds: ['contact-1'],
+      // Service requests need the (empty) hierarchy of everyone but an admin.
+      ...(isClientAdmin ? {} : { visibleContactIds: ['contact-1'] }),
+      // Contact scope adds the watcher grant and the (empty) shared-workspace
+      // ticket list; admins and client-scoped users get none of them.
+      ...(effectiveTicketScope === 'contact' ? { watchGrant: true, workspaceTicketIds: [] } : {}),
     });
+  });
+
+  // alga-2026-0003347: the pre-seeded flag only survives onboarding if the
+  // assigned role agrees. Onboarded with the plain 'User' role, the contact
+  // stops being a portal admin and narrows back to its group's own scope —
+  // otherwise the user would keep reading the whole client's tickets.
+  it('onboarding with a non-admin role clears the contact pre-seeded as portal admin', async () => {
+    state.groups[0].ticket_scope = 'contact';
+    state.contacts.push({
+      tenant: 'tenant-1',
+      contact_name_id: 'contact-1',
+      client_id: 'client-a',
+      is_client_admin: true,
+    });
+
+    const result = await createPortalUserInDBWithTrx(trx, {
+      email: 'demoted@example.com',
+      password: 'Password123!',
+      contactId: 'contact-1',
+      clientId: 'client-a',
+      tenantId: 'tenant-1',
+      roleId: 'role-user',
+    });
+
+    expect(result).toMatchObject({ success: true, roleId: 'role-user' });
+    expect(state.contacts[0].is_client_admin).toBe(false);
+
+    const visibility = await getClientContactVisibilityContext(trx, 'tenant-1', 'contact-1');
+    expect(visibility.isClientAdmin).toBe(false);
+    expect(visibility.effectiveTicketScope).toBe('contact');
   });
 
   it('T038: unassigned contacts can still complete portal user onboarding with unrestricted ticket visibility', async () => {
@@ -292,7 +379,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-2',
       client_id: 'client-a',
-      portal_visibility_group_id: null,
       is_client_admin: false,
     });
 
@@ -308,7 +394,7 @@ describe('portal user creation preserves client portal visibility assignments', 
     expect(result.success).toBe(true);
 
     const visibility = await getClientContactVisibilityContext(trx, 'tenant-1', 'contact-2');
-    expect(visibility.visibilityGroupId).toBeNull();
+    expect(visibility.visibilityGroupIds).toEqual([]);
     expect(visibility.visibleBoardIds).toBeNull();
     expect(visibility.ticketScope).toBe('client');
     expect(visibility.effectiveTicketScope).toBe('client');
@@ -319,7 +405,6 @@ describe('portal user creation preserves client portal visibility assignments', 
       tenant: 'tenant-1',
       contact_name_id: 'contact-shared',
       client_id: 'client-a',
-      portal_visibility_group_id: null,
       is_client_admin: false,
       contact_kind: 'shared_mailbox',
     });

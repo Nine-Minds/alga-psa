@@ -3,9 +3,9 @@
 import React, { useCallback } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { OpportunityDetailHost } from '@alga-psa/opportunities/components';
+import { LazyOpportunityDetailHost as OpportunityDetailHost, LazyInteractionDetails as InteractionDetails } from '../lazyClients';
 import { getOpportunity } from '@alga-psa/opportunities/actions';
-import InteractionDetails from '@alga-psa/clients/components/interactions/InteractionDetails';
+
 import { getInteractionById } from '@alga-psa/clients/actions/interactionActions';
 
 /**

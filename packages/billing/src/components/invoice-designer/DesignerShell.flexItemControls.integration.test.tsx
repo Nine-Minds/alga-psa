@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from 'i18next';
+import { initReactI18next } from 'react-i18next';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useInvoiceDesignerStore } from './state/designerStore';
 
@@ -26,9 +30,22 @@ vi.mock('./inspector/widgets/DocumentImagePickerWidget', () => ({
   default: () => <div data-automation-id="document-image-picker-mock" />,
 }));
 
+// The shared test setup echoes default values; the sentence check needs the real German file.
+vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTranslation: (await import('react-i18next')).useTranslation,
+}));
+
 import { DesignerShell } from './DesignerShell';
 
-const seedSelectedFlexChild = () => {
+// Read, not imported: a static JSON import from server/ closes a project dependency cycle.
+const invoicing = (locale: string) =>
+  JSON.parse(readFileSync(
+    path.resolve(__dirname, `../../../../../server/public/locales/${locale}/msp/invoicing.json`),
+    'utf8',
+  ));
+
+const seedSelectedFlexChild = (flexDirection: 'row' | 'column' = 'row') => {
   act(() => {
     const store = useInvoiceDesignerStore.getState();
     store.loadWorkspace({
@@ -60,7 +77,7 @@ const seedSelectedFlexChild = () => {
             name: 'Header Row',
             layout: {
               display: 'flex',
-              flexDirection: 'row',
+              flexDirection,
               gap: '16px',
               padding: '16px',
               justifyContent: 'flex-start',
@@ -105,7 +122,19 @@ afterEach(() => {
 });
 
 describe('DesignerShell flex item controls', () => {
-  beforeEach(() => {
+  beforeAll(async () => {
+    await i18n.use(initReactI18next).init({
+      lng: 'en',
+      fallbackLng: 'en',
+      ns: ['msp/invoicing'],
+      resources: Object.fromEntries(['en', 'de', 'pl'].map((locale) => [locale, { 'msp/invoicing': invoicing(locale) }])),
+      interpolation: { escapeValue: false },
+      react: { useSuspense: false },
+    });
+  });
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
     useInvoiceDesignerStore.getState().resetWorkspace();
     // Layout, size and flex controls live on the inspector's "Layout & size" tab.
     useInvoiceDesignerStore.getState().setInspectorTab('layout');
@@ -116,7 +145,7 @@ describe('DesignerShell flex item controls', () => {
 
     render(<DesignerShell />);
 
-    expect(screen.getByText('Flex Item')).toBeTruthy();
+    expect(screen.getByText('Flex item')).toBeTruthy();
     expect(screen.getByText(/shares width with its siblings/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Width behavior: Share' }));
@@ -126,12 +155,28 @@ describe('DesignerShell flex item controls', () => {
     expect((updated.props as any)?.style?.flexShrink).toBe(1);
     expect((updated.props as any)?.style?.flexBasis).toBe('0%');
 
-    fireEvent.click(screen.getByText('Advanced Flex Values'));
+    fireEvent.click(screen.getByText('Advanced flex values'));
     const preferredSizeInput = screen.getByPlaceholderText('auto | 240px | 50%') as HTMLInputElement;
     fireEvent.change(preferredSizeInput, { target: { value: '320px' } });
     fireEvent.blur(preferredSizeInput);
 
     updated = useInvoiceDesignerStore.getState().nodesById['field-1'];
     expect((updated.props as any)?.style?.flexBasis).toBe('320px');
+  });
+
+  it.each([
+    ['en', 'row', 'In this horizontal stack, these settings control how the item shares width with its siblings.'],
+    ['en', 'column', 'In this vertical stack, these settings control how the item shares height with its siblings.'],
+    ['de', 'row', /horizontalen Stapel .* die Breite mit/],
+    ['de', 'column', /vertikalen Stapel .* die Höhe mit/],
+    ['pl', 'row', /szerokość .* poziomego stosu/],
+    ['pl', 'column', /wysokość .* pionowego stosu/],
+  ] as const)('writes the stack direction in the reader\'s language (%s, %s)', async (locale, direction, hint) => {
+    await i18n.changeLanguage(locale);
+    seedSelectedFlexChild(direction);
+
+    render(<DesignerShell />);
+
+    expect(screen.getByText(hint)).toBeTruthy();
   });
 });

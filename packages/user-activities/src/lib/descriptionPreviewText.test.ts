@@ -16,6 +16,21 @@ const outlookBody = [
 ].join('');
 
 describe('descriptionPreviewText', () => {
+  it('shows task text around screenshots without image Markdown or document URLs', () => {
+    const preview = descriptionPreviewText('Before\n![Screenshot](/api/documents/view/image)\nAfter');
+    expect(preview).toBe('Before\n\nAfter');
+    expect(preview).not.toMatch(/!\[|api\/documents/);
+    expect(descriptionPreviewText('![Screenshot](/api/documents/view/image)')).toBe('');
+  });
+  it('projects legacy editor JSON and nested images to text', () => {
+    expect(descriptionPreviewText(JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
+      { type: 'image', props: { url: '/api/documents/view/image' } },
+      { type: 'bulletListItem', content: [{ type: 'text', text: 'After' }], children: [
+        { type: 'image', props: { url: '/api/documents/view/nested-image' } },
+      ] },
+    ]))).toBe('Before\nAfter');
+  });
   it('reduces a synced Outlook body to its text', () => {
     expect(descriptionPreviewText(outlookBody)).toBe(
       'Quarterly review with Acme & Sons Bring the renewal quote — room 3',

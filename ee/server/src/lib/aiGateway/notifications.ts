@@ -28,7 +28,7 @@ export const AI_GATEWAY_EVENT_TYPES: readonly AiGatewayEventType[] = [
 
 const GATEWAY_EVENT_MESSAGES: Record<AiGatewayEventType, { title: string; type: 'info' | 'warning' }> = {
   low_balance_crossed: {
-    title: 'AI credits are running low. Review AI Usage in billing settings to top up.',
+    title: 'AI credits are running low. Review AI usage in billing settings to top up.',
     type: 'warning',
   },
   entered_grace: {
@@ -48,7 +48,7 @@ const GATEWAY_EVENT_MESSAGES: Record<AiGatewayEventType, { title: string; type: 
     type: 'warning',
   },
   auto_topup_disabled: {
-    title: 'AI auto-top-up was disabled after repeated payment failures. Update the payment method and re-enable it in AI Usage settings.',
+    title: 'AI auto-top-up was disabled after repeated payment failures. Update the payment method and re-enable it in AI usage settings.',
     type: 'warning',
   },
 };
@@ -75,7 +75,7 @@ function notificationMessage(feature: BackgroundAiFeature, error: AiCreditsError
     : error.reason === 'out_of_credits'
       ? 'the workspace has run out of AI credits'
       : 'AI data-sharing consent is required';
-  return `The ${feature} AI surface used its non-AI fallback because ${reason}. Review AI Usage in billing settings.`;
+  return `The ${feature} AI surface used its non-AI fallback because ${reason}. Review AI usage in billing settings.`;
 }
 
 /** Best-effort tenant-admin notice, throttled to one attempt per tenant and surface per day. */

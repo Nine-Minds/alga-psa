@@ -2,12 +2,14 @@
 
 import { memo } from 'react';
 import TimeEntryEditForm from './TimeEntryEditForm';
-import { ITimeEntryWithNew, TimeInputs, Service } from './types';
+import { ITimeEntryWithNew, TimeEntryFormProps, TimeInputs, Service } from './types';
 import { ITimePeriodView, TaxRegion } from '@alga-psa/types';
 import type { CatalogPeriod } from '../../../../lib/timeEntryPeriodSelection';
 
 interface SingleTimeEntryFormProps {
   id: string;
+  /** Position in the provider's entries; the multi-day drawer renders one form per entry. */
+  index?: number;
   entry: ITimeEntryWithNew;
   services: Service[];
   taxRegions: TaxRegion[];
@@ -25,10 +27,14 @@ interface SingleTimeEntryFormProps {
   workTimeZone?: string;
   isNewEntry?: boolean;
   serviceOptional?: boolean;
+  errors?: TimeEntryFormProps['errors'];
+  showErrors?: boolean;
+  initialEligibleContractLines?: TimeEntryFormProps['initialEligibleContractLines'];
 }
 
 const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
   id,
+  index = 0,
   entry,
   services,
   taxRegions,
@@ -45,14 +51,17 @@ const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
   date,
   workTimeZone,
   isNewEntry = false,
-  serviceOptional = false
+  serviceOptional = false,
+  errors,
+  showErrors,
+  initialEligibleContractLines,
 }: SingleTimeEntryFormProps) {
   return (
     <div className="space-y-4">
       <TimeEntryEditForm
         id={id}
         entry={entry}
-        index={0}
+        index={index}
         isEditable={isEditable}
         services={services}
         taxRegions={taxRegions}
@@ -69,6 +78,9 @@ const SingleTimeEntryForm = memo(function SingleTimeEntryForm({
         workTimeZone={workTimeZone}
         isNewEntry={isNewEntry}
         serviceOptional={serviceOptional}
+        errors={errors}
+        showErrors={showErrors}
+        initialEligibleContractLines={initialEligibleContractLines}
       />
     </div>
   );

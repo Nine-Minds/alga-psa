@@ -2,20 +2,12 @@ import logger from '@alga-psa/core/logger';
 import { runWithTenant } from '@alga-psa/db';
 import type { CanonicalCallRecord } from '@alga-psa/telephony/types';
 import { runTelephonyAutoTicketTail } from './telephonyPostIngest';
+import { telephonyAutoTicketDeps } from './telephonyAutoTicketPolicy';
 
 export interface TelephonyCanonicalCallJobData extends Record<string, unknown> {
   tenantId: string;
   record: CanonicalCallRecord;
 }
-
-type EeThreecxModule = {
-  getThreecxProviderState: (tenantId: string) => Promise<{ autoCreateTickets: boolean }>;
-};
-
-type EeTeamsPsaModule = {
-  getTeamsTicketCreationDefaults: (params: { tenantId: string }) => Promise<{ boardId: string | null; statusId: string | null }>;
-  resolveDefaultPriorityIdForBoard: (tenantId: string, boardId: string) => Promise<string | null>;
-};
 
 const isEnterpriseEdition =
   (process.env.EDITION ?? '').toLowerCase() === 'ee' ||
@@ -45,6 +37,9 @@ export async function processTelephonyCanonicalCall(
   }
 
   await runWithTenant(data.tenantId, async () => {
+    const isZoom = data.record.provider === 'zoom-phone';
+    const zoom = isZoom ? await (await import('./zoomPhoneArtifacts')).activeZoomProvider(data.tenantId) : null;
+    if (isZoom && !zoom) return;
     const telephony = await import('@alga-psa/telephony');
     const raw = data.record.raw ?? {};
     const preferredContactId = preferredContactFromRaw(raw);
@@ -62,6 +57,11 @@ export async function processTelephonyCanonicalCall(
 
     if (outcome.status !== 'ingested') {
       return;
+    }
+
+    // Media may have arrived before the first matchable number.
+    if (zoom?.row.voicemail_create_tickets && (outcome.matchStatus === 'matched' || outcome.matchStatus === 'resolved')) {
+      await (await import('./zoomPhoneArtifacts')).applyZoomVoicemailPolicy(data.tenantId, outcome.callRecordId);
     }
 
     const transcription = typeof raw.transcription === 'string' ? raw.transcription.trim() : '';
@@ -83,16 +83,13 @@ export async function processTelephonyCanonicalCall(
       }
     }
 
-    const [threecx, teamsPsa] = await Promise.all([
-      import('@alga-psa/ee-threecx/lib') as Promise<EeThreecxModule>,
-      import('@alga-psa/ee-microsoft-teams/lib') as Promise<EeTeamsPsaModule>,
-    ]);
-
-    await runTelephonyAutoTicketTail(data.tenantId, outcome, {
-      getAutoCreateTickets: async () =>
-        (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets,
-      getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
-      getPriorityForBoard: (boardId) => teamsPsa.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
-    });
+    // The auto-ticket policy lives on the provider's own row, so each adapter
+    // that ingests through this handler reads its own toggle.
+    await runTelephonyAutoTicketTail(
+      data.tenantId,
+      outcome,
+      telephonyAutoTicketDeps(data.tenantId, data.record.provider),
+      data.record.direction,
+    );
   });
 }

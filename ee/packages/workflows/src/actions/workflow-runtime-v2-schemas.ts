@@ -237,6 +237,7 @@ export const SchemaRefInput = z.object({
 });
 
 export const SubmitWorkflowEventInput = z.object({
+  eventId: z.string().min(1).optional(),
   eventName: z.string().min(1),
   workflowCorrelationKey: z.string().min(1).optional(),
   correlationKey: z.string().min(1).optional(),
