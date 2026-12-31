@@ -86,6 +86,7 @@ import {
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
 import {
@@ -3598,8 +3599,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         </p>
                         <div className="space-y-field">
                           <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -3610,8 +3611,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                             <span>{t('ticketing.boards.dialog.skipItem')}</span>
                           </label>
                           <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -3641,8 +3642,8 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                           {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
                         </p>
                         <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({

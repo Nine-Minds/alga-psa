@@ -38,6 +38,7 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { ListPage, ListPageActions } from '@alga-psa/ui/components/ListToolbar';
 import { PageHeaderActions } from '@alga-psa/ui/components/PageHeaderActions';
+import { Radio } from '@alga-psa/ui/components/RadioGroup';
 
 const isReturnedActionError = (result: unknown) => (
   isActionMessageError(result) || isActionPermissionError(result)
@@ -624,8 +625,8 @@ const ServiceCategoriesSettings: React.FC = () => {
                         </p>
                         <div className="space-y-field">
                           <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-skip`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'skip'}
                               onChange={() => setConflictResolutions({
@@ -636,8 +637,8 @@ const ServiceCategoriesSettings: React.FC = () => {
                             <span>{t('import.skipItem', { defaultValue: 'Skip this item' })}</span>
                           </label>
                           <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
+                            <Radio
+                              id={`conflict-${itemId}-rename`}
                               name={`conflict-${itemId}`}
                               checked={resolution?.action === 'rename'}
                               onChange={() => setConflictResolutions({
@@ -670,8 +671,8 @@ const ServiceCategoriesSettings: React.FC = () => {
                           })}
                         </p>
                         <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
+                          <Radio
+                            id={`conflict-${itemId}-reorder`}
                             name={`conflict-${itemId}`}
                             checked={resolution?.action === 'reorder'}
                             onChange={() => setConflictResolutions({

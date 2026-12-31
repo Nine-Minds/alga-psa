@@ -1005,7 +1005,7 @@ export function TimeSheet({
                 {delegatedEditingBlocked && (
                     <Alert variant="warning" className="mb-block">
                         <AlertDescription>
-                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-mono">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
+                            {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-identifier">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
                         </AlertDescription>
                     </Alert>
                 )}

@@ -20,11 +20,12 @@ export const UI_CHROME_RATCHETS = [
   "ui-required-mark",
   "ui-settings-group",
   "ui-settings-spacing",
+  "ui-typeface",
   "ui-view-switcher-class",
 ];
 
 // No baseline: every occurrence is an error.
-export const UI_CHROME_PLAIN_RULES = ["ui-raw-number-field"];
+export const UI_CHROME_PLAIN_RULES = ["ui-raw-choice", "ui-raw-number-field"];
 
 export const UI_CHROME_RULES = [...UI_CHROME_RATCHETS, ...UI_CHROME_PLAIN_RULES];
 

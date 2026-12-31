@@ -355,7 +355,7 @@ export default function DocumentTemplatesSettings() {
                             style={{ paddingLeft: `${depth * 16 + 8}px` }}
                           >
                             <FolderTree className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                            <span className="text-sm flex-1 font-mono">{folder.folderPath}</span>
+                            <span className="text-sm flex-1 font-identifier">{folder.folderPath}</span>
                             {!INTERNAL_ONLY_ENTITY_TYPES.has(section.entityType) && (
                               <button
                                 onClick={() => handleToggleVisibility(section.entityType, folder.folderPath)}
@@ -397,7 +397,7 @@ export default function DocumentTemplatesSettings() {
                         nested: '/Parent/Child',
                         defaultValue: '{{folder}} or {{nested}}',
                       })}
-                      className="flex-1 text-sm font-mono"
+                      className="flex-1 text-sm font-identifier"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleAddFolder(section.entityType);
                       }}

@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { toast } from 'react-hot-toast';
 import { toCalendarDateString } from '@alga-psa/core';
 import type { IService, ServiceContractLineCoverage } from '@alga-psa/types';
@@ -261,9 +262,8 @@ export default function GrantHourBlockDialog({ clientId, currencyCode, isOpen, o
               ) : (
                 services.map((service) => (
                   <label key={service.service_id} className="flex cursor-pointer items-center gap-toolbar text-sm">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-[rgb(var(--color-border-200))]"
+                    <Checkbox
+                      id={`grant-hour-block-scope-${service.service_id}`}
                       checked={scopeServiceIds.has(service.service_id)}
                       onChange={() => toggleScope(service.service_id)}
                     />

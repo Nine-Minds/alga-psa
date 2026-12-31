@@ -335,7 +335,7 @@ it('updates result filter and target labels on a language switch without reloadi
   locale.language = 'sv';
   view.rerender(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
   expect(within(element('migration-results-filter-entity')).getByRole('option', { name: copy().entities.work_items })).toHaveValue('work_items');
-  expect(screen.getByText(`${copy().entities.work_items}: TARGET-123`)).toBeTruthy();
+  expect(screen.getByText('TARGET-123').parentElement).toHaveTextContent(`${copy().entities.work_items}: TARGET-123`);
   expect(actions.summary).toHaveBeenCalledOnce();
   expect(actions.records).toHaveBeenCalledOnce();
   expect(actions.provenance).toHaveBeenCalledOnce();

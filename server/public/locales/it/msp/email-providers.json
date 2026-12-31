@@ -1221,6 +1221,9 @@
       "reply_outside_sender_audience": "Risposta fuori dal pubblico della notifica",
       "reply_to_named_conversation": "Risposta a una conversazione denominata",
       "conversation_reply_unserved": "Elaborazione delle risposte alle conversazioni non disponibile",
+      "conversation_reply_evidence_invalid": "Impossibile associare in modo sicuro la risposta a una conversazione",
+      "conversation_reply_sender_unauthenticated": "Mittente della risposta a una conversazione non autenticato",
+      "conversation_reply_identity_conflict": "La risposta a una conversazione è in conflitto con un messaggio già accettato",
       "co_managed_token_refused": "Link di risposta di co-gestione rifiutato",
       "co_managed_token_unserved": "Thread di co-gestione non accettato qui",
       "co_managed_sender_unauthenticated": "Mittente di co-gestione non verificato"
