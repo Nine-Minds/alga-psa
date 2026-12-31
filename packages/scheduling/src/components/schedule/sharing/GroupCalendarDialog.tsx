@@ -1,5 +1,8 @@
 'use client'
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -151,19 +154,24 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
   const canManage = !isEditing || calendar?.access_level === 'manage';
 
   return (
-    <Dialog
+    <Dialog width="small"
       id="group-calendar-dialog"
       isOpen={isOpen}
       onClose={onClose}
       title={isEditing
         ? t('groupCalendars.dialog.manageTitle', { defaultValue: 'Manage group calendar' })
         : t('groupCalendars.dialog.createTitle', { defaultValue: 'New group calendar' })}
-      className="max-w-lg"
       allowOverflow
       footer={
-        <div className="flex justify-between gap-toolbar">
-          <div>
-            {isEditing && canManage && (
+        <FormActions
+          id="group-calendar"
+          form="group-calendar-form"
+          mode={isEditing ? 'edit' : 'create'}
+          onCancel={onClose}
+          isSaving={isSaving}
+          saveDisabled={isLoading || !canManage}
+          extra={
+isEditing && canManage && (
               <Button
                 id="group-calendar-archive"
                 variant="outline"
@@ -174,42 +182,24 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
                   ? t('groupCalendars.actions.restore', { defaultValue: 'Restore' })
                   : t('groupCalendars.actions.archive', { defaultValue: 'Archive' })}
               </Button>
-            )}
-          </div>
-          <div className="flex gap-toolbar">
-            <Button id="group-calendar-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
-              {t('sharing.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button id="group-calendar-save" onClick={handleSave} disabled={isSaving || isLoading || !canManage}>
-              {isSaving
-                ? t('common:actions.saving')
-                : isEditing
-                  ? t('common:actions.saveChanges')
-                  : t('groupCalendars.actions.create', { defaultValue: 'Create calendar' })}
-            </Button>
-          </div>
-        </div>
+            )
+          }
+        />
       }
     >
       <DialogContent>
-        {error && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        <div className="space-y-field">
+        <Form id="group-calendar-form" onSubmit={handleSave} error={error}>
           <div className="flex items-end gap-field">
             <div className="flex-1">
-              <Label htmlFor="group-calendar-name">
-                {t('groupCalendars.fields.name', { defaultValue: 'Name' })}
-              </Label>
-              <Input
+              <FormField required error={!name.trim() ? t('groupCalendars.errors.nameRequired') : null} label={t('groupCalendars.fields.name', { defaultValue: 'Name' })}>
+                <Input
                 id="group-calendar-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t('groupCalendars.fields.namePlaceholder', { defaultValue: 'e.g. On-call rotation' })}
                 disabled={!canManage || isSaving}
               />
+              </FormField>
             </div>
             <ColorPicker
               currentBackgroundColor={color}
@@ -229,17 +219,14 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
               }
             />
           </div>
-          <div>
-            <Label htmlFor="group-calendar-description">
-              {t('groupCalendars.fields.description', { defaultValue: 'Description (optional)' })}
-            </Label>
+          <FormField label={t('groupCalendars.fields.description', { defaultValue: 'Description (optional)' })}>
             <TextArea
               id="group-calendar-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               disabled={!canManage || isSaving}
             />
-          </div>
+          </FormField>
           <div>
             <Label>{t('groupCalendars.fields.members', { defaultValue: 'Members' })}</Label>
             {!isEditing && (
@@ -265,7 +252,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
               />
             )}
           </div>
-        </div>
+        </Form>
       </DialogContent>
     </Dialog>
   );

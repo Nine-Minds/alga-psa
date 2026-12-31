@@ -89,7 +89,6 @@ const ShareCalendarDialog: React.FC<ShareCalendarDialogProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       title={t('sharing.shareDialog.title', { defaultValue: 'Share my calendar' })}
-      className="max-w-lg"
       allowOverflow
       footer={
         <FormActions

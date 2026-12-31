@@ -81,7 +81,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ children }: any) => <div>{children}</div>,
+  Dialog: ({ children, footer }: any) => <div>{children}{footer}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -115,6 +115,7 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 

@@ -194,7 +194,7 @@
   },
   "msp/schedule": {
     "cancel": 4,
-    "requiredStar": 7
+    "requiredStar": 4
   },
   "msp/service-catalog": {
     "cancel": 4,

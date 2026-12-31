@@ -624,10 +624,10 @@
     },
     "fields": {
       "title": "Titel",
-      "assignedUsers": "Zugewiesene Benutzer *",
+      "assignedUsers": "Zugewiesene Benutzer",
       "privateEntry": "Privater Eintrag (für andere Benutzer nicht sichtbar)",
-      "start": "Start *",
-      "end": "Ende *",
+      "start": "Start",
+      "end": "Ende",
       "notes": "Notizen",
       "technician": "Techniker",
       "notesPlaceholder": "Alles, was der Techniker vor dem Start wissen sollte",

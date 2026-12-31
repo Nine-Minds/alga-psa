@@ -624,10 +624,10 @@
     },
     "fields": {
       "title": "Titel",
-      "assignedUsers": "Toegewysde gebruikers *",
+      "assignedUsers": "Toegewysde gebruikers",
       "privateEntry": "Privaat inskrywing (nie vir ander gebruikers sigbaar nie)",
-      "start": "Begin *",
-      "end": "Einde *",
+      "start": "Begin",
+      "end": "Einde",
       "notes": "Notas",
       "technician": "Tegnikus",
       "notesPlaceholder": "Enigiets wat die tegnikus moet weet voordat die werk begin",

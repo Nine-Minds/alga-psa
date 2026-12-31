@@ -503,13 +503,13 @@ describe('AvailabilitySettings rendered regressions', () => {
     await openUserHoursTab();
     fireEvent.change(await screen.findByTestId('user-hours-selector'), { target: { value: 'user-a' } });
 
-    const wednesdayEnd = await screen.findByLabelText('Wednesday end time');
+    const wednesdayEnd = (await screen.findByLabelText('Wednesday end time')).querySelector('input')!;
     expect(wednesdayEnd).toBe(screen.getByTestId('day-3-end-time'));
     expect(wednesdayEnd).toBeEnabled();
-    expect(screen.getByLabelText('Wednesday start time')).toBe(screen.getByTestId('day-3-start-time'));
+    expect(screen.getByLabelText('Wednesday start time').querySelector('input')).toBe(screen.getByTestId('day-3-start-time'));
     expect(screen.getByLabelText('Wednesday available')).toBe(screen.getByTestId('day-3-available'));
     // Sunday is off by default, so an ambiguous name could hand out a disabled field.
-    expect(screen.getByLabelText('Sunday end time')).toBeDisabled();
+    expect(screen.getByLabelText('Sunday end time').querySelector('input')).toBeDisabled();
 
     fireEvent.change(wednesdayEnd, { target: { value: '16:30' } });
     expect(screen.getByTestId('day-3-end-time')).toHaveValue('16:30');

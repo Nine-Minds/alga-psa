@@ -624,10 +624,10 @@
     },
     "fields": {
       "title": "Tytuł",
-      "assignedUsers": "Przydzieleni użytkownicy *",
+      "assignedUsers": "Przydzieleni użytkownicy",
       "privateEntry": "Wpis prywatny (niewidoczny dla innych użytkowników)",
-      "start": "Rozpocznij *",
-      "end": "Koniec *",
+      "start": "Rozpocznij",
+      "end": "Koniec",
       "notes": "Notatki",
       "technician": "Technik",
       "notesPlaceholder": "Wszystko, co technik powinien wiedzieć przed rozpoczęciem",

@@ -1,3 +1,6 @@
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState } from 'react';
 import { ITimeSheet } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -36,25 +39,27 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
   };
 
   const rejectFooter = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="cancel-reject-btn" onClick={() => setIsRejectDialogOpen(false)}>
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id="confirm-reject-btn" onClick={handleReject}>
-        {t('approvalActions.confirm.reject', { defaultValue: 'Confirm reject' })}
-      </Button>
-    </div>
+    <FormActions
+      id="approval-actions"
+      form="approval-actions-form"
+      mode="create"
+      cancelId="cancel-reject-btn"
+      saveId="confirm-reject-btn"
+      saveLabel={t('approvalActions.confirm.reject', { defaultValue: 'Confirm reject' })}
+      onCancel={() => setIsRejectDialogOpen(false)}
+    />
   );
 
   const changesFooter = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="cancel-changes-btn" onClick={() => setIsChangesDialogOpen(false)}>
-        {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-      </Button>
-      <Button id="confirm-changes-btn" onClick={handleRequestChanges}>
-        {t('approvalActions.confirm.changes', { defaultValue: 'Confirm changes' })}
-      </Button>
-    </div>
+    <FormActions
+      id="approval-actions-2"
+      form="approval-actions-2-form"
+      mode="create"
+      cancelId="cancel-changes-btn"
+      saveId="confirm-changes-btn"
+      saveLabel={t('approvalActions.confirm.changes', { defaultValue: 'Confirm changes' })}
+      onCancel={() => setIsChangesDialogOpen(false)}
+    />
   );
 
   return (
@@ -76,14 +81,17 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
         footer={rejectFooter}
       >
         <DialogContent>
-          <TextArea
+          <Form id="approval-actions-form" onSubmit={() => void (handleReject)()}>
+          <FormField label={t('approvalActions.labels.rejectionReason', { defaultValue: 'Rejection reason' })}>
+            <TextArea
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder={t('approvalActions.placeholders.rejectionReason', {
               defaultValue: 'Enter reason for rejection'
             })}
-            label={t('approvalActions.labels.rejectionReason', { defaultValue: 'Rejection reason' })}
           />
+          </FormField>
+          </Form>
         </DialogContent>
       </Dialog>
 
@@ -94,8 +102,10 @@ export function ApprovalActions({ timeSheet, onApprove, onReject, onRequestChang
         footer={changesFooter}
       >
         <DialogContent>
+          <Form id="approval-actions-2-form" onSubmit={() => void (handleRequestChanges)()}>
             <></>
           {/* Implement a form or interface for specifying change requests */}
+          </Form>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,11 +1,13 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { calendarDisplayDates, calendarStoredDates, moveCalendarStart } from '../../lib/calendarDateDisplay';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -1095,33 +1097,34 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
     setIsDeleteDialogOpen(true);
   };
 
-  // The pinned button row of whichever overlay holds the form.
-  const Footer = isInDrawer ? DrawerFooter : DialogFooter;
-
-  // Create the content of the form
-  const content = (
-    <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="flex flex-col" noValidate>
-      {isInDrawer && (
-        <DrawerHeader title={popupTitle} />
+  const footer = viewOnly || (isAppointmentRequest && appointmentRequestData && appointmentRequestData.status !== 'approved') ? null : (
+    <FormActions
+      id="schedule-entry"
+      form="schedule-entry-form"
+      saveId="save-entry-btn"
+      cancelId="cancel-entry-btn"
+      onCancel={isInDrawer ? undefined : onClose}
+      mode={isEditing ? 'edit' : 'create'}
+      saveDisabled={isEditing && !canEditFields}
+      extra={showDeleteButton && (
+          <Button
+            id="delete-entry-btn"
+            type="button"
+            variant="ghost"
+            className="mr-auto gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+            onClick={startDelete}
+          >
+            <Trash2 className="w-4 h-4" />
+            {t('entryPopup.actions.delete', { defaultValue: 'Delete entry' })}
+          </Button>
       )}
-      <div className="flex-1 space-y-block overflow-y-auto">
-        {hasAttemptedSubmit && validationErrors.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>
-              <p className="font-medium mb-head">
-                {t('entryPopup.validation.summaryTitle', {
-                  defaultValue: 'Please fill in the required fields:',
-                })}
-              </p>
-              <ul className="list-disc list-inside space-y-fact">
-                {validationErrors.map((err, index) => (
-                  <li key={index}>{err}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-      </div>  
+    />
+  );
+
+  const content = (
+    <>
+      {isInDrawer && <DrawerHeader title={popupTitle} />}
+      <Form id="schedule-entry-form" onSubmit={handleSave} error={hasAttemptedSubmit && validationErrors.join(' ')}>
         {/* Display message for private events */}
         {privateEventMessage && (
           <Alert variant="warning" className="mb-block">
@@ -1320,14 +1323,15 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
 
                 {teamsMeetingCapability?.available && (
                   <div>
-                    <Switch
+                    <FormField layout="inline" label={t('entryPopup.appointmentRequest.generateTeamsMeeting', {
+                        defaultValue: 'Generate Microsoft Teams meeting link',
+                      })}>
+                      <Switch
                       id="generate-teams-meeting-entry-popup"
                       checked={generateTeamsMeeting}
                       onCheckedChange={setGenerateTeamsMeeting}
-                      label={t('entryPopup.appointmentRequest.generateTeamsMeeting', {
-                        defaultValue: 'Generate Microsoft Teams meeting link',
-                      })}
                     />
+                    </FormField>
                   </div>
                 )}
 
@@ -1377,12 +1381,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   </div>
                 ) : (
                   <div className="space-y-field pt-field border-t">
-                    <div>
-                      <Label htmlFor="decline-reason">
-                        {t('entryPopup.appointmentRequest.declineReasonLabel', {
-                          defaultValue: 'Reason for declining *',
-                        })}
-                      </Label>
+                    <FormField label={t('entryPopup.appointmentRequest.declineReasonLabel', {
+                          defaultValue: 'Reason for declining',
+                        })} required error={String((declineReason) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
                       <TextArea
                         id="decline-reason"
                         value={declineReason}
@@ -1392,7 +1393,7 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         })}
                         rows={4}
                       />
-                    </div>
+                    </FormField>
 
                     <div className="flex gap-toolbar">
                       <Button
@@ -1530,25 +1531,23 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
           </div>
 
           <div className="space-y-field">
-          <div>
-            <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-label">
-              {t('entryPopup.fields.title', { defaultValue: 'Title' })}
-            </label>
+          <FormField label={t('entryPopup.fields.title', { defaultValue: 'Title' })}
+            required={entryData.work_item_type === 'ad_hoc'}
+            error={entryData.work_item_type === 'ad_hoc' && !entryData.title?.trim() ? t('entryPopup.validation.titleRequiredForAdHoc') : null}>
             <Input
               id="title"
               name="title"
               value={entryData.title}
               onChange={handleInputChange}
               ref={titleInputRef}
-              className=""
               disabled={!canEditFields} // Disable based on permissions
             />
-          </div>
+          </FormField>
           {(calendarOptions.length > 0 || entryData.calendar_id) && (
             <div>
-              <CustomSelect
+              <FormField label={t('entryPopup.fields.calendar', { defaultValue: 'Calendar' })}>
+                <CustomSelect
                 id="entry-calendar-select"
-                label={t('entryPopup.fields.calendar', { defaultValue: 'Calendar' })}
                 options={calendarSelectOptions}
                 value={entryData.calendar_id || 'personal'}
                 onValueChange={(value) => {
@@ -1561,18 +1560,19 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                 }}
                 disabled={!canEditFields}
               />
+              </FormField>
             </div>
           )}
           {(showAssigneePicker || (entryData.assigned_user_ids?.length === 1 && entryData.assigned_user_ids[0] === currentUserId)) && (
           <div className="flex flex-col gap-field sm:flex-row sm:items-start">
             {showAssigneePicker && (
               <div className="flex-1">
-                <label htmlFor="assigned_users" className="block text-sm font-medium text-gray-700 mb-label">
-                  {isGroupCalendarEntry
+                <FormField label={isGroupCalendarEntry
                     ? t('entryPopup.fields.assignedUsersOptional', { defaultValue: 'Assigned users' })
-                    : t('entryPopup.fields.assignedUsers', { defaultValue: 'Assigned users *' })}
-                </label>
-                <UserPicker
+                    : t('entryPopup.fields.assignedUsers', { defaultValue: 'Assigned users' })}
+                  required={!isGroupCalendarEntry}
+                  error={!entryData.calendar_id && !entryData.assigned_user_ids?.length ? t('entryPopup.validation.assigneeRequired') : null}>
+                  <UserPicker
                   value={entryData.assigned_user_ids?.[0] || (isGroupCalendarEntry ? '' : currentUserId)}
                   onValueChange={(userId) => handleAssignedUsersChange(userId ? [userId] : [])}
                   users={assigneeOptions}
@@ -1580,12 +1580,16 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   // Disable if loading OR if user lacks permission to assign others
                   disabled={loading || !canModifyAssignment}
                 />
+                </FormField>
               </div>
             )}
             {/* Only show private switch for personal entries of the current user */}
             {!isGroupCalendarEntry && entryData.assigned_user_ids?.length === 1 && entryData.assigned_user_ids[0] === currentUserId && (
               <div className="flex-1 flex items-end">
-                  <Switch
+                  <FormField layout="inline" label={t('entryPopup.fields.privateEntry', {
+                    defaultValue: 'Private entry (not visible to other users)',
+                  })}>
+                    <Switch
                     id="is-private"
                     checked={entryData.is_private || false}
                     onCheckedChange={(checked) => {
@@ -1594,21 +1598,17 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                         is_private: checked
                       }));
                     }}
-                  label={t('entryPopup.fields.privateEntry', {
-                    defaultValue: 'Private entry (not visible to other users)',
-                  })}
                   disabled={!canEditFields}
                 />
+                  </FormField>
               </div>
             )}
           </div>
           )}
           <div className="flex flex-col gap-field sm:flex-row">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700">
-                {t('entryPopup.fields.start', { defaultValue: 'Start *' })}
-              </label>
-              <DateTimePicker
+              <FormField label={t('entryPopup.fields.start', { defaultValue: 'Start' })} required error={!entryData.scheduled_start ? t('entryPopup.validation.startRequired') : isNaN(new Date(entryData.scheduled_start).getTime()) ? t('entryPopup.validation.startInvalid') : null}>
+                <DateTimePicker
                 id="scheduled_start"
                 value={entryData.scheduled_start}
                 onChange={(date) => {
@@ -1623,26 +1623,15 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     scheduled_end: moveCalendarStart(date, prev, event, intendedDurationRef.current)
                   }));
                 }}
-                className="mt-label"
                 disabled={!canEditFields} // Disable based on permissions
               />
+              </FormField>
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700">
-                {t('entryPopup.fields.end', { defaultValue: 'End *' })}
-                {/* Always rendered: letting this appear and disappear resized the
-                    dialog under an open time popover, moving the rows mid-click. */}
-                <span
-                  id="schedule-time-hint"
-                  className={`ml-2 text-xs font-normal ${endsBeforeStart ? 'text-red-500' : 'text-gray-500'}`}
-                >
-                  {endsBeforeStart
-                    ? t('entryPopup.validation.endAfterStart', {
-                        defaultValue: 'End date must be after start date',
-                      })
-                    : durationLabel}
-                </span>
-              </label>
+              <FormField label={t('entryPopup.fields.end', { defaultValue: 'End' })} required
+                error={!entryData.scheduled_end ? t('entryPopup.validation.endRequired')
+                  : isNaN(new Date(entryData.scheduled_end).getTime()) ? t('entryPopup.validation.endInvalid')
+                  : endsBeforeStart ? t('entryPopup.validation.endAfterStart', { defaultValue: 'End date must be after start date' }) : null}>
               <DateTimePicker
                 id="scheduled_end"
                 value={entryData.scheduled_end}
@@ -1658,16 +1647,14 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                     scheduled_end: date
                   }));
                 }}
-                className="mt-label"
                 minDate={entryData.scheduled_start}
                 disabled={!canEditFields} // Disable based on permissions
               />
+              </FormField>
+              <span id="schedule-time-hint" className="text-xs text-muted-foreground">{durationLabel}</span>
             </div>
           </div>
-          <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 mb-label">
-              {t('entryPopup.fields.notes', { defaultValue: 'Notes' })}
-            </label>
+          <FormField label={t('entryPopup.fields.notes', { defaultValue: 'Notes' })}>
             <TextArea
               id="notes"
               name="notes"
@@ -1675,10 +1662,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
               onChange={handleInputChange}
               placeholder={t('entryPopup.fields.notesPlaceholder', { defaultValue: 'Anything the technician should know before starting' })}
               rows={3}
-              className=""
               disabled={!canEditFields} // Disable based on permissions
             />
-          </div>
+          </FormField>
           {/* Teams meeting attached directly to this entry */}
           {isEditing && !isAppointmentRequest && (
             entryTeamsMeeting ? (
@@ -1733,23 +1719,22 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         </div>
         {/* LEVERAGE: pattern recurrence-engine — inline recurrence UI should move onto RecurrenceRuleEditor / shared/lib/recurrence */}
         <div className="relative z-10">
-          <CustomSelect
-            label={t('entryPopup.recurrence.label', { defaultValue: 'Recurrence' })}
+          <FormField label={t('entryPopup.recurrence.label', { defaultValue: 'Recurrence' })}>
+            <CustomSelect
             value={recurrencePattern?.frequency || 'none'}
             onValueChange={handleRecurrenceChange}
             options={recurrenceOptions}
             containerClassName="mb-0"
             disabled={!canEditFields} // Disable based on permissions
           />
+          </FormField>
         </div>
         {recurrencePattern && (
           <div className="space-y-field">
             <div className="flex gap-field">
               <div className="flex-1">
-                <label htmlFor="interval" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}
-                </label>
-                <NumericInput
+                <FormField label={t('entryPopup.recurrence.intervalLabel', { defaultValue: 'Interval' })}>
+                  <NumericInput
                   id="interval"
                   maxDecimals={0}
                   value={recurrencePattern.interval}
@@ -1763,26 +1748,24 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   }}
                   min={1}
                   max={100}
-                  className=""
                   disabled={!canEditFields} // Disable based on permissions
                 />
+                </FormField>
               </div>
               <div className="flex-1">
-                <CustomSelect
-                  label={t('entryPopup.recurrence.endLabel', { defaultValue: 'End' })}
+                <FormField label={t('entryPopup.recurrence.endLabel', { defaultValue: 'End' })}>
+                  <CustomSelect
                   value={recurrencePattern.endDate ? 'date' : recurrencePattern.count ? 'count' : 'never'}
                   onValueChange={handleEndTypeChange}
                   options={endTypeOptions}
                   containerClassName="mb-0"
                   disabled={!canEditFields} // Disable based on permissions
                 />
+                </FormField>
               </div>
             </div>
             {recurrencePattern.endDate && (
-              <div>
-                <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })}
-                </label>
+              <FormField label={t('entryPopup.recurrence.endDateLabel', { defaultValue: 'End date' })}>
                 <DatePicker
                   id="endDate"
                   value={recurrencePattern.endDate instanceof Date ? recurrencePattern.endDate : new Date(recurrencePattern.endDate)}
@@ -1792,13 +1775,10 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   })}
                   disabled={!canEditFields}
                 />
-              </div>
+              </FormField>
             )}
             {recurrencePattern.count && (
-              <div>
-                <label htmlFor="count" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}
-                </label>
+              <FormField label={t('entryPopup.recurrence.occurrencesLabel', { defaultValue: 'Occurrences' })}>
                 <NumericInput
                   id="count"
                   maxDecimals={0}
@@ -1813,14 +1793,16 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                   }}
                   min={1}
                   max={100}
-                  className=""
                   disabled={!canEditFields} // Disable based on permissions
                 />
-              </div>
+              </FormField>
             )}
             {recurrencePattern.frequency === 'daily' && (
               <div className="flex items-center gap-toolbar">
-                <Switch
+                <FormField layout="inline" label={t('entryPopup.recurrence.workdaysOnly', {
+                    defaultValue: 'Workdays only (Mon-Fri, excluding holidays)',
+                  })}>
+                  <Switch
                   id="workdays-only"
                   checked={recurrencePattern.workdaysOnly ?? true}
                   onCheckedChange={(checked) => setRecurrencePattern(prev => {
@@ -1833,11 +1815,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
                       daysOfWeek: checked ? [0, 1, 2, 3, 4] : undefined
                     };
                   })}
-                  label={t('entryPopup.recurrence.workdaysOnly', {
-                    defaultValue: 'Workdays only (Mon-Fri, excluding holidays)',
-                  })}
                   disabled={!canEditFields} // Disable based on permissions
                 />
+                </FormField>
               </div>
             )}
           </div>
@@ -1845,45 +1825,9 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
         </div>
         )}
 
-      <Footer className="items-center">
-        {/* Destructive action sits apart from the primary pair, styled as a quiet action. */}
-        {showDeleteButton && (
-          <Button
-            id="delete-entry-btn"
-            type="button"
-            variant="ghost"
-            className="mr-auto gap-1 text-red-500 hover:text-red-600 hover:bg-red-500/10"
-            onClick={startDelete}
-          >
-            <Trash2 className="w-4 h-4" />
-            {t('entryPopup.actions.delete', { defaultValue: 'Delete entry' })}
-          </Button>
-        )}
-        {/* Only show Cancel/Close button if not in a drawer, since the drawer will have its own close button */}
-        {!isInDrawer && (
-          <Button id="cancel-entry-btn" onClick={onClose} variant="outline">
-            {t('entryPopup.actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-        )}
-
-        {/* Buttons section - different for appointment requests vs regular entries */}
-        {viewOnly || (isAppointmentRequest && appointmentRequestData && appointmentRequestData.status !== 'approved') ? (
-          <Button
-            id="close-entry-btn"
-            onClick={onClose}
-          >
-            {t('entryPopup.actions.close', { defaultValue: 'Close' })}
-          </Button>
-        ) : (
-          <FormActions
-            id="schedule-entry"
-            saveId="save-entry-btn"
-            mode={isEditing ? 'edit' : 'create'}
-            saveDisabled={isEditing && !canEditFields}
-          />
-        )}
-      </Footer>
-    </form>
+      </Form>
+      {isInDrawer && footer && <DrawerFooter>{footer}</DrawerFooter>}
+    </>
   );
 
   // Provide the context value to child components
@@ -1922,8 +1866,8 @@ const EntryPopup: React.FC<EntryPopupProps> = ({
       isOpen={true}
       onClose={onClose}
       hideCloseButton={false}
-      className="max-w-[640px]"
       title={popupTitle}
+      footer={footer}
     >
       <EntryPopupContext value={contextValue}>
         {content}

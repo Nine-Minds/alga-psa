@@ -1,5 +1,6 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
 import { useState, useRef, useCallback, memo, useEffect, useMemo } from 'react';
 import { formatISO } from 'date-fns';
 import { toast } from 'react-hot-toast';
@@ -484,9 +485,10 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           mode={hasExistingEntry ? 'edit' : 'create'}
           isSaving={isSaving}
           onCancel={handleCancel}
-          onSave={handleSave}
+          onSave={inDrawer ? handleSave : undefined}
+          form={inDrawer ? undefined : `${id}-time-form`}
         />
-      ) : (
+      ) : inDrawer && (
         <Button id={`${id}-cancel-dialog-btn`} onClick={handleCancel} variant="outline">
           {t('common:actions.close')}
         </Button>
@@ -495,7 +497,7 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
   );
   const content = (
     <div
-      className="mx-auto w-full max-w-[35rem]"
+      className="w-full"
       data-automation-id={id}
       data-automation-type="container"
     >
@@ -649,8 +651,8 @@ const TimeEntryDialogContent = memo(function TimeEntryDialogContent(props: TimeE
           data-automation-type="time-entry-dialog"
           footer={footerActions}
         >
-          <DialogContent className="w-full max-w-2xl">
-            {content}
+          <DialogContent>
+            <Form id={`${id}-time-form`} onSubmit={handleSave}>{content}</Form>
           </DialogContent>
         </Dialog>
       )}

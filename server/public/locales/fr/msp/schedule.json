@@ -624,10 +624,10 @@
     },
     "fields": {
       "title": "Titre",
-      "assignedUsers": "Utilisateurs assignés *",
+      "assignedUsers": "Utilisateurs assignés",
       "privateEntry": "Entrée privée (non visible par les autres utilisateurs)",
-      "start": "Commencer *",
-      "end": "Fin *",
+      "start": "Commencer",
+      "end": "Fin",
       "notes": "Remarques",
       "technician": "Technicien",
       "notesPlaceholder": "Tout ce que le technicien doit savoir avant de commencer",

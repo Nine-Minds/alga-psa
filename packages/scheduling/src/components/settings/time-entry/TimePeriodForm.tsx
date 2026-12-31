@@ -1,12 +1,14 @@
 // TimePeriodForm.tsx
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useReducer } from 'react';
 import Link from 'next/link';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Label } from '@alga-psa/ui/components/Label';
 import { createTimePeriod, updateTimePeriod, deleteTimePeriod } from '@alga-psa/scheduling/actions/timePeriodsActions';
 import { ITimePeriodSettings, ITimePeriodView } from '@alga-psa/types';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -311,9 +313,8 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
         }
     }
 
-    const mainFooter = settings ? (
-        <div className="flex justify-between w-full">
-            {mode === 'edit' && selectedPeriod && permissions.delete ? (
+    const canDelete = mode === 'edit' && selectedPeriod && permissions.delete;
+    const deleteButton = canDelete && (
                 <Button
                     id='delete-period-button'
                     variant="destructive"
@@ -321,25 +322,18 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                 >
                     {t('timeEntry.periods.form.deletePeriod')}
                 </Button>
-            ) : <div />}
-            <div className="flex ml-auto space-x-2">
-                <Button id="close-button" variant="outline" onClick={onClose}>
-                    {canSave ? t('common:actions.cancel') : t('common:actions.close')}
-                </Button>
-                {canSave && (
-                    <Button id="submit-button" onClick={handleSubmit}>
-                        {mode === 'create' ? t('common:actions.create') : t('common:actions.saveChanges')}
-                    </Button>
-                )}
-            </div>
-        </div>
-    ) : (
-        <div className="flex justify-end">
-            <Button id="settings-close-button" variant="outline" onClick={onClose}>
-                {t('common:actions.close')}
-            </Button>
-        </div>
     );
+    const mainFooter = settings && (canSave ? (
+        <FormActions
+            id="time-period"
+            form="time-period-form"
+            cancelId="close-button"
+            saveId="submit-button"
+            onCancel={onClose}
+            mode={mode === 'create' ? 'create' : 'edit'}
+            extra={deleteButton}
+        />
+    ) : deleteButton);
 
     const deleteFooter = (
         <div className="flex justify-end space-x-2">
@@ -389,7 +383,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
             title={mode === 'create' ? t('timeEntry.periods.form.createTitle') : t('timeEntry.periods.form.editTitle')}
             footer={mainFooter}
         >
-            <div>
+            <Form id="time-period-form" onSubmit={() => { if (canSave && settings) void handleSubmit(); }}>
                 {error && (
                     <div className="text-red-600 mb-head">
                         {error}
@@ -420,28 +414,28 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                         )}
                         {canSave && (
                             <div className="mb-field">
-                                <Checkbox
-                                    label={t('timeEntry.periods.form.overrideDates')}
+                                <FormField layout="inline" label={t('timeEntry.periods.form.overrideDates')}>
+                                  <Checkbox
                                     checked={override}
                                     onChange={(e) => setOverride(e.target.checked)}
                                 />
+                                </FormField>
                             </div>
                         )}
-                        <div className="mb-field">
-                            <Label htmlFor="time-period-start-date-picker">{t('timeEntry.periods.form.startDate')}</Label>
-                            <DatePicker
+                        <FormField label={t('timeEntry.periods.form.startDate')} required error={!startDate ? t('timeEntry.periods.errors.startDateRequired') : null}>
+                          <DatePicker
                                 id="time-period-start-date-picker"
                                 value={plainDateToDate(startDate)}
                                 onChange={handleStartDateChange}
                                 disabled={!override}
                                 placeholder={t('timeEntry.periods.form.startDatePlaceholder')}
                             />
-                        </div>
+                        </FormField>
                         <div className="mb-field">
                             {canSave && (
                                 <div className="mb-field">
-                                    <Checkbox
-                                        label={t('timeEntry.periods.form.noEndDate')}
+                                    <FormField layout="inline" label={t('timeEntry.periods.form.noEndDate')}>
+                                      <Checkbox
                                         checked={noEndDate}
                                         onChange={(e) => {
                                             setNoEndDate(e.target.checked);
@@ -450,21 +444,20 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                                             }
                                         }}
                                     />
+                                    </FormField>
                                 </div>
                             )}
                             {!noEndDate && (
                                 <>
-                                    <Label htmlFor="time-period-end-date-picker">{t('timeEntry.periods.form.endDate')}</Label>
-                                    <DatePicker
+                                    <FormField label={t('timeEntry.periods.form.endDate')} help={t('timeEntry.periods.form.endDateHelp')}>
+                                      <DatePicker
                                         id="time-period-end-date-picker"
                                         value={plainDateToDate(lastDay)}
                                         onChange={handleEndDateChange}
                                         disabled={!override}
                                         placeholder={t('timeEntry.periods.form.endDatePlaceholder')}
                                     />
-                                    <p className="text-sm text-muted-foreground mt-help">
-                                        {t('timeEntry.periods.form.endDateHelp')}
-                                    </p>
+                                    </FormField>
                                 </>
                             )}
                         </div>
@@ -474,6 +467,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                             isOpen={showDeleteConfirm}
                             onClose={() => setShowDeleteConfirm(false)}
                             title={t('timeEntry.periods.form.confirmDeleteTitle')}
+                            width="small"
                             footer={deleteFooter}
                         >
                             <div>
@@ -482,7 +476,7 @@ const TimePeriodForm: React.FC<TimePeriodFormProps> = (props) => {
                         </Dialog>
                     </>
                 ) : null}
-            </div>
+            </Form>
         </Dialog>
     );
 };

@@ -1,5 +1,8 @@
 'use client';
 
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
@@ -790,7 +793,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   return (
     // Fixed height so loading/tab/content swaps scroll internally instead of
     // resizing and re-centering the dialog under in-flight clicks.
-    <Dialog isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })} className="max-w-4xl h-[85vh]">
+    <Dialog width="sections" className="h-[85vh]" isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })}>
       {isLoading ? (
         <div>
           <div className="text-center">{t('availabilitySettings.loading', { defaultValue: 'Loading settings...' })}</div>
@@ -806,73 +809,49 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           </TabsList>
 
           <TabsContent value="general" className="space-y-field mt-block">
-            <Alert variant="info">
-              <div className="space-y-field">
-                <div className="flex items-start space-x-toolbar">
-                  <Switch
-                    id="auto-approval-enabled"
-                    checked={autoApprovalEnabled}
-                    onCheckedChange={setAutoApprovalEnabled}
-                  />
-                  <div className="flex-1">
-                    <Label htmlFor="auto-approval-enabled" className="text-base font-semibold">{t('availabilitySettings.general.autoApproval.title', { defaultValue: 'Enable auto-approval' })}</Label>
-                    <p className="text-sm text-gray-600 mt-label">
-                      {t('availabilitySettings.general.autoApproval.description', { defaultValue: 'Automatically approve appointments that meet the criteria configured below' })}
-                    </p>
-                  </div>
-                </div>
-
+            <FormSection title={t('availabilitySettings.general.autoApproval.title')}
+              description={t('availabilitySettings.general.autoApproval.description')}>
+              <FormField layout="inline" label={t('availabilitySettings.general.autoApproval.title')}>
+                <Switch id="auto-approval-enabled" checked={autoApprovalEnabled} onCheckedChange={setAutoApprovalEnabled} />
+              </FormField>
               {autoApprovalEnabled && (
                 <div className="ml-8 space-y-field border-l-2 border-blue-300 pl-4">
                   <p className="text-sm font-medium text-gray-700">{t('availabilitySettings.general.autoApproval.criteriaTitle', { defaultValue: 'Auto-approval criteria:' })}</p>
 
-                  <div className="flex items-center space-x-toolbar">
+                  <FormField layout="inline" label={t('availabilitySettings.general.autoApproval.criteria.requireAvailability', { defaultValue: 'Technician must have availability configured for requested time' })}>
                     <Switch
                       id="auto-approval-require-availability"
                       checked={autoApprovalRequireAvailability}
                       onCheckedChange={setAutoApprovalRequireAvailability}
                     />
-                    <Label htmlFor="auto-approval-require-availability" className="text-sm">
-                      {t('availabilitySettings.general.autoApproval.criteria.requireAvailability', { defaultValue: 'Technician must have availability configured for requested time' })}
-                    </Label>
-                  </div>
+                  </FormField>
 
-                  <div className="flex items-center space-x-toolbar">
+                  <FormField layout="inline" label={t('availabilitySettings.general.autoApproval.criteria.requireContract', { defaultValue: 'Client must have active contract (if service requires it)' })}>
                     <Switch
                       id="auto-approval-require-contract"
                       checked={autoApprovalRequireContract}
                       onCheckedChange={setAutoApprovalRequireContract}
                     />
-                    <Label htmlFor="auto-approval-require-contract" className="text-sm">
-                      {t('availabilitySettings.general.autoApproval.criteria.requireContract', { defaultValue: 'Client must have active contract (if service requires it)' })}
-                    </Label>
-                  </div>
+                  </FormField>
 
-                  <div className="flex items-center space-x-toolbar">
+                  <FormField layout="inline" label={t('availabilitySettings.general.autoApproval.criteria.checkConflicts', { defaultValue: 'No scheduling conflicts with existing appointments' })}>
                     <Switch
                       id="auto-approval-check-conflicts"
                       checked={autoApprovalCheckConflicts}
                       onCheckedChange={setAutoApprovalCheckConflicts}
                     />
-                    <Label htmlFor="auto-approval-check-conflicts" className="text-sm">
-                      {t('availabilitySettings.general.autoApproval.criteria.checkConflicts', { defaultValue: 'No scheduling conflicts with existing appointments' })}
-                    </Label>
-                  </div>
+                  </FormField>
 
-                  <div className="flex items-center space-x-toolbar">
+                  <FormField layout="inline" label={t('availabilitySettings.general.autoApproval.criteria.respectBuffers', { defaultValue: 'Respect buffer times before/after appointments' })}>
                     <Switch
                       id="auto-approval-respect-buffers"
                       checked={autoApprovalRespectBuffers}
                       onCheckedChange={setAutoApprovalRespectBuffers}
                     />
-                    <Label htmlFor="auto-approval-respect-buffers" className="text-sm">
-                      {t('availabilitySettings.general.autoApproval.criteria.respectBuffers', { defaultValue: 'Respect buffer times before/after appointments' })}
-                    </Label>
-                  </div>
+                  </FormField>
                 </div>
               )}
-              </div>
-            </Alert>
+            </FormSection>
 
             <div>
               <Label htmlFor="general-default-approver">{t('availabilitySettings.general.defaultApprover.label', { defaultValue: 'Approvers' })}</Label>
@@ -892,9 +871,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-field">
-              <div>
-                <Label htmlFor="advance-booking-days">{t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default advance booking (days)' })}</Label>
+            <FormRow>
+              <FormField label={t('availabilitySettings.general.advanceBookingDays.label', { defaultValue: 'Default advance booking (days)' })}>
                 <NumericInput
                   id="advance-booking-days"
                   maxDecimals={0}
@@ -902,9 +880,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   value={defaultAdvanceBookingDays}
                   onChange={(value) => setDefaultAdvanceBookingDays(value ?? 30)}
                 />
-              </div>
-              <div>
-                <Label htmlFor="minimum-notice-hours">{t('availabilitySettings.general.minimumNoticeHours.label', { defaultValue: 'Minimum notice (hours)' })}</Label>
+              </FormField>
+              <FormField label={t('availabilitySettings.general.minimumNoticeHours.label', { defaultValue: 'Minimum notice (hours)' })}>
                 <NumericInput
                   id="minimum-notice-hours"
                   maxDecimals={0}
@@ -912,8 +889,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   value={defaultMinimumNoticeHours}
                   onChange={(value) => setDefaultMinimumNoticeHours(value ?? 24)}
                 />
-              </div>
-            </div>
+              </FormField>
+            </FormRow>
 
             {canManageSystemSettings && <Button id="save-general-settings" onClick={() => handleSaveGeneralSettings()}>
               <Save className="h-4 w-4 mr-toolbar" />
@@ -944,9 +921,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     modal: it pointer-locks the page while open, so any click
                     outside the menu (the trigger again, Edit, Close) is
                     swallowed instead of dismissing it and landing. */}
-                <SearchableSelect
+                <FormField label={t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}>
+                  <SearchableSelect
                   id="team-selector"
-                  label={t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}
                   options={teamOptions}
                   value={selectedTeamId}
                   onChange={setSelectedTeamId}
@@ -954,6 +931,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   dropdownMode="overlay"
                   disabled={isSavingUserHours}
                 />
+                </FormField>
                 <p className="text-xs text-gray-600 -mt-2">
                   {t('availabilitySettings.common.teamSelect.help', { defaultValue: 'This filters the technician list only; booking availability belongs to the technician across every team.' })}
                 </p>
@@ -961,9 +939,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             )}
 
             <div>
-              <SearchableSelect
+              <FormField label={t('availabilitySettings.userHours.userSelect.label', { defaultValue: 'Technician' })}>
+                <SearchableSelect
                 id="user-hours-selector"
-                label={t('availabilitySettings.userHours.userSelect.label', { defaultValue: 'Technician' })}
                 options={userOptions}
                 value={selectedUserId}
                 onChange={setSelectedUserId}
@@ -971,6 +949,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 dropdownMode="overlay"
                 disabled={users.length === 0 || isSavingUserHours}
               />
+              </FormField>
             </div>
 
             {selectedUserId && (
@@ -1005,7 +984,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 ) : (
                 <>
                 <div className="border rounded-lg p-tile bg-gray-50 space-y-field">
-                  <h3 className="text-sm font-semibold">{t('availabilitySettings.userHours.appointmentSettings.title', { defaultValue: 'Appointment settings' })}</h3>
+                  <p className="text-sm font-semibold">{t('availabilitySettings.userHours.appointmentSettings.title', { defaultValue: 'Appointment settings' })}</p>
                   <div className="grid grid-cols-2 gap-field">
                     <div>
                       <Label htmlFor="user-default-duration">{t('availabilitySettings.userHours.appointmentSettings.defaultDuration.label', { defaultValue: 'Default appointment duration (minutes)' })}</Label>
@@ -1021,8 +1000,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                         placeholder={t('availabilitySettings.userHours.appointmentSettings.defaultDuration.placeholder', { defaultValue: 'Leave empty to use service default' })}
                       />
                     </div>
-                    <div>
-                      <Label htmlFor="user-buffer-after">{t('availabilitySettings.userHours.appointmentSettings.bufferAfter.label', { defaultValue: 'Buffer time between appointments (minutes)' })}</Label>
+                    <FormField label={t('availabilitySettings.userHours.appointmentSettings.bufferAfter.label', { defaultValue: 'Buffer time between appointments (minutes)' })}>
                       <NumericInput
                         id="user-buffer-after"
                         maxDecimals={0}
@@ -1030,7 +1008,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                         value={userBufferAfter}
                         onChange={setUserBufferAfter}
                       />
-                    </div>
+                    </FormField>
                   </div>
                   <div>
                     <Label htmlFor="user-default-approver">{t('availabilitySettings.userHours.appointmentSettings.defaultApprover.label', { defaultValue: 'Approvers' })}</Label>
@@ -1096,9 +1074,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                             <TableCell className="py-list-row">
                               {/* Named per day: seven rows of "Select time" tell
                                   nobody which field changes Wednesday's end. */}
-                              <TimePicker
+                              <FormField label={t('availabilitySettings.userHours.schedule.startTimeFor', { defaultValue: '{{day}} start time', day: day.label })}>
+                                <TimePicker
                                 id={`day-${day.value}-start-time`}
-                                label={t('availabilitySettings.userHours.schedule.startTimeFor', { defaultValue: '{{day}} start time', day: day.label })}
                                 value={hours.start_time}
                                 onChange={(time) => {
                                   setUserHours(prev => ({
@@ -1108,11 +1086,12 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                                 }}
                                 disabled={!hours.is_available}
                               />
+                              </FormField>
                             </TableCell>
                             <TableCell className="py-list-row">
-                              <TimePicker
+                              <FormField label={t('availabilitySettings.userHours.schedule.endTimeFor', { defaultValue: '{{day}} end time', day: day.label })}>
+                                <TimePicker
                                 id={`day-${day.value}-end-time`}
-                                label={t('availabilitySettings.userHours.schedule.endTimeFor', { defaultValue: '{{day}} end time', day: day.label })}
                                 value={hours.end_time}
                                 onChange={(time) => {
                                   setUserHours(prev => ({
@@ -1122,6 +1101,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                                 }}
                                 disabled={!hours.is_available}
                               />
+                              </FormField>
                             </TableCell>
                           </TableRow>
                         );
@@ -1142,7 +1122,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             {/* Configured Users Table */}
             <div className="border-t pt-field mt-block">
-              <h3 className="text-lg font-semibold mb-title">{t('availabilitySettings.userHours.configuredUsers.title', { defaultValue: 'Configured users' })}</h3>
+              <p className="text-lg font-semibold mb-title">{t('availabilitySettings.userHours.configuredUsers.title', { defaultValue: 'Configured users' })}</p>
               <p className="text-sm text-gray-600 mb-block">{t('availabilitySettings.userHours.configuredUsers.description', { defaultValue: 'Technicians with saved booking availability in the current filter' })}</p>
               {configuredUsersData.length === 0 ? (
                 <div className="text-center text-gray-500 p-empty border rounded-lg">
@@ -1167,8 +1147,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           </TabsContent>
 
           <TabsContent value="service-rules" className="space-y-field mt-block">
-            <div>
-              <Label>{t('availabilitySettings.serviceRules.serviceSelect.label', { defaultValue: 'Select service to configure' })}</Label>
+            <FormField label={t('availabilitySettings.serviceRules.serviceSelect.label', { defaultValue: 'Select service to configure' })}>
               <SearchableSelect
                 id="service-rules-selector"
                 options={serviceOptions}
@@ -1177,19 +1156,19 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 placeholder={t('availabilitySettings.serviceRules.serviceSelect.placeholder', { defaultValue: 'Select a service to configure' })}
                 dropdownMode="overlay"
               />
-            </div>
+            </FormField>
 
             {selectedServiceId && (
               <div ref={serviceRulesFormRef} className="scroll-mt-4">
                 <div className="border-t pt-field mt-field">
-                  <h3 className="text-lg font-semibold mb-head">
+                  <p className="text-lg font-semibold mb-head">
                     {t('availabilitySettings.serviceRules.editor.title', {
                       defaultValue: 'Edit rules: {{serviceName}}',
                       serviceName: services.find(s => s.service_id === selectedServiceId)?.service_name || ''
                     })}
-                  </h3>
+                  </p>
                   <div className="space-y-field">
-                    <div className="flex items-center space-x-toolbar">
+                    <FormField layout="inline" label={t('availabilitySettings.serviceRules.editor.allowWithoutContract.label', { defaultValue: 'Allow booking without contract' })}>
                       <Switch
                         id="allow-without-contract"
                         checked={serviceSettings[selectedServiceId]?.allow_without_contract ?? false}
@@ -1203,11 +1182,9 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                           }));
                         }}
                       />
-                      <Label htmlFor="allow-without-contract">{t('availabilitySettings.serviceRules.editor.allowWithoutContract.label', { defaultValue: 'Allow booking without contract' })}</Label>
-                    </div>
+                    </FormField>
 
-                    <div>
-                      <Label htmlFor="max-appointments-per-day">{t('availabilitySettings.serviceRules.editor.maxAppointmentsPerDay.label', { defaultValue: 'Max appointments per day' })}</Label>
+                    <FormField label={t('availabilitySettings.serviceRules.editor.maxAppointmentsPerDay.label', { defaultValue: 'Max appointments per day' })}>
                       <NumericInput
                         id="max-appointments-per-day"
                         maxDecimals={0}
@@ -1224,7 +1201,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                         }}
                         placeholder={t('availabilitySettings.serviceRules.common.noLimit', { defaultValue: 'No limit' })}
                       />
-                    </div>
+                    </FormField>
 
                     <div>
                       <Label htmlFor="service-default-duration">{t('availabilitySettings.serviceRules.editor.defaultDuration.label', { defaultValue: 'Default appointment duration (minutes)' })}</Label>
@@ -1253,7 +1230,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     </div>
                   </div>
 
-                  {canManageSystemSettings && <Button id="save-service-rules" onClick={handleSaveServiceRules} className="mt-block">
+                  {canManageSystemSettings && <Button id="save-service-rules" onClick={handleSaveServiceRules}>
                     <Save className="h-4 w-4 mr-toolbar" />
                     {t('availabilitySettings.serviceRules.actions.save', { defaultValue: 'Save service rules' })}
                   </Button>}
@@ -1263,7 +1240,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             {/* Configured Services Table */}
             <div className="border-t pt-field mt-block">
-              <h3 className="text-lg font-semibold mb-title">{t('availabilitySettings.serviceRules.configuredServices.title', { defaultValue: 'Configured services' })}</h3>
+              <p className="text-lg font-semibold mb-title">{t('availabilitySettings.serviceRules.configuredServices.title', { defaultValue: 'Configured services' })}</p>
               <p className="text-sm text-gray-600 mb-block">{t('availabilitySettings.serviceRules.configuredServices.description', { defaultValue: 'Services with appointment rules configured' })}</p>
               {configuredServicesData.length === 0 ? (
                 <div className="text-center text-gray-500 p-empty border rounded-lg">
@@ -1288,10 +1265,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
 
             {/* Lives beside the services it curates: both the default and the
                 "configured only" filter draw on the table above. */}
-            <div className="space-y-field border-t pt-field mt-field">
-              <h3 className="text-lg font-semibold">{t('availabilitySettings.serviceRules.portalBooking.title', { defaultValue: 'Client portal booking' })}</h3>
-              <p className="text-sm text-gray-600 -mt-2">{t('availabilitySettings.serviceRules.portalBooking.description', { defaultValue: 'What clients see when they request an appointment from the portal.' })}</p>
-
+            <FormSection title={t('availabilitySettings.serviceRules.portalBooking.title')}
+              description={t('availabilitySettings.serviceRules.portalBooking.description')}>
               <div className="flex items-start space-x-toolbar">
                 <Switch
                   id="portal-hide-contract-services"
@@ -1309,15 +1284,16 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               </div>
 
               <div>
-                <SearchableSelect
+                <FormField label={t('availabilitySettings.serviceRules.portalDefaultService.label', { defaultValue: 'Default booking service' })}>
+                  <SearchableSelect
                   id="portal-default-service"
-                  label={t('availabilitySettings.serviceRules.portalDefaultService.label', { defaultValue: 'Default booking service' })}
                   options={portalDefaultServiceOptions}
                   value={defaultPortalServiceId}
                   onChange={setDefaultPortalServiceId}
                   placeholder={t('availabilitySettings.serviceRules.portalDefaultService.none', { defaultValue: 'No default — client chooses' })}
                   dropdownMode="overlay"
                 />
+                </FormField>
                 <p className="text-xs text-gray-600 -mt-2">
                   {t('availabilitySettings.serviceRules.portalDefaultService.help', { defaultValue: 'Preselected for clients so they never have to choose a service. Pick one of your configured services — nothing is preselected until you do.' })}
                 </p>
@@ -1348,13 +1324,12 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 <Save className="h-4 w-4 mr-toolbar" />
                 {t('availabilitySettings.serviceRules.actions.savePortalBooking', { defaultValue: 'Save portal booking settings' })}
               </Button>}
-            </div>
+            </FormSection>
           </TabsContent>
 
           <TabsContent value="exceptions" className="space-y-field mt-block">
             {isManager && managedTeams.length > 1 && (
-              <div>
-                <Label>{t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}</Label>
+              <FormField label={t('availabilitySettings.common.teamSelect.label', { defaultValue: 'Filter technicians by team' })}>
                 <SearchableSelect
                   id="team-selector-exceptions"
                   options={managedTeams.map(team => ({
@@ -1366,12 +1341,12 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   placeholder={t('availabilitySettings.common.teamSelect.placeholder', { defaultValue: 'All authorized technicians' })}
                   dropdownMode="overlay"
                 />
-              </div>
+              </FormField>
             )}
 
             <div className="grid grid-cols-2 gap-field">
               <div>
-                <h3 className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</h3>
+                <p className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.form.title', { defaultValue: 'Add exception' })}</p>
                 <div className="space-y-field">
                   <div>
                     <Label>{t('availabilitySettings.exceptions.form.date.label', { defaultValue: 'Select date' })}</Label>
@@ -1383,8 +1358,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                     />
                   </div>
 
-                  <div>
-                    <Label>{t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (optional - leave empty for company-wide)' })}</Label>
+                  <FormField label={t('availabilitySettings.exceptions.form.user.label', { defaultValue: 'User (optional - leave empty for company-wide)' })}>
                     <SearchableSelect
                       id="exception-user-selector"
                       options={[{ value: '__company_wide__', label: t('availabilitySettings.exceptions.common.companyWide', { defaultValue: 'Company-wide' }) }, ...userOptions]}
@@ -1394,26 +1368,24 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       dropdownMode="overlay"
                       disabled={isManager && !selectedTeamId && managedTeams.length > 1}
                     />
-                  </div>
+                  </FormField>
 
-                  <div className="flex items-center space-x-toolbar">
+                  <FormField layout="inline" label={t('availabilitySettings.exceptions.form.isAvailable.label', { defaultValue: 'Available on this day' })}>
                     <Switch
                       id="exception-is-available"
                       checked={exceptionIsAvailable}
                       onCheckedChange={setExceptionIsAvailable}
                     />
-                    <Label htmlFor="exception-is-available">{t('availabilitySettings.exceptions.form.isAvailable.label', { defaultValue: 'Available on this day' })}</Label>
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <Label htmlFor="exception-reason">{t('availabilitySettings.exceptions.form.reason.label', { defaultValue: 'Reason' })}</Label>
+                  <FormField label={t('availabilitySettings.exceptions.form.reason.label', { defaultValue: 'Reason' })}>
                     <Input
                       id="exception-reason"
                       value={exceptionReason}
                       onChange={(e) => setExceptionReason(e.target.value)}
                       placeholder={t('availabilitySettings.exceptions.form.reason.placeholder', { defaultValue: 'Holiday, time off, etc.' })}
                     />
-                  </div>
+                  </FormField>
 
                   {canManageSystemSettings && <CreateButton
                     id="add-exception"
@@ -1424,7 +1396,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               </div>
 
               <div>
-                <h3 className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.list.title', { defaultValue: 'Existing exceptions' })}</h3>
+                <p className="text-lg font-semibold mb-head">{t('availabilitySettings.exceptions.list.title', { defaultValue: 'Existing exceptions' })}</p>
                 <div className="space-y-head">
                   {exceptions.length === 0 ? (
                     <p className="text-gray-500 text-sm">{t('availabilitySettings.exceptions.list.empty', { defaultValue: 'No exceptions configured' })}</p>

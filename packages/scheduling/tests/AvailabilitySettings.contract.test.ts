@@ -10,10 +10,8 @@ describe('AvailabilitySettings UX contracts', () => {
     expect(component).toMatch(/Promise\.all\(\[\s*getAvailabilitySettingsAccess\(\),\s*getServices\(\)/);
     expect(component).toContain('const userOptions: SelectOption[] = useMemo');
     expect(component).toContain('const teamOptions: SelectOption[] = useMemo');
-    // SearchableSelect renders its own associated label from the label prop;
-    // the outer <Label> duplicates were removed so the caption shows once.
-    expect(component).toMatch(/id="team-selector"\s+label=\{t\('availabilitySettings\.common\.teamSelect\.label'/);
-    expect(component).toMatch(/id="user-hours-selector"\s+label=\{t\('availabilitySettings\.userHours\.userSelect\.label'/);
+    expect(component).toMatch(/<FormField label=\{t\('availabilitySettings\.common\.teamSelect\.label'[^\n]+\s+<SearchableSelect\s+id="team-selector"/);
+    expect(component).toMatch(/<FormField label=\{t\('availabilitySettings\.userHours\.userSelect\.label'[^\n]+\s+<SearchableSelect\s+id="user-hours-selector"/);
   });
 
   it('uses non-modal SearchableSelect dropdowns only, never modal Radix selects', () => {

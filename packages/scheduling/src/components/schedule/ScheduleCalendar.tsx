@@ -56,7 +56,6 @@ import { useDrawer } from "@alga-psa/ui";
 import { Trash, ChevronLeft, ChevronRight, CalendarDays as CalendarDaysIcon, Layers, Layers2, Printer, Settings2 } from 'lucide-react';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Label } from '@alga-psa/ui/components/Label';
 import { isSourceOwnedWorkItemType } from '../../lib/entryOwnedWorkItems';
 import { slotFromCalendarSelection } from '../../lib/workItemScheduling';
 import { droppedEntryDates, movedEntryUpdate, resizedEntryDates } from '../../lib/entryMoves';
@@ -1682,14 +1681,7 @@ const ScheduleCalendar: React.FC<ScheduleCalendarProps> = ({ headerActionsSlot, 
         isOpen={busyEntry !== null}
         onClose={handleBusyEntryClose}
         title={t('calendar.busyDialog.title', { defaultValue: 'Busy' })}
-        className="max-w-sm"
-        footer={
-          <div className="flex justify-end">
-            <Button id="busy-entry-close" onClick={handleBusyEntryClose}>
-              {t('calendar.busyDialog.close', { defaultValue: 'Close' })}
-            </Button>
-          </div>
-        }
+        width="small"
       >
         {busyEntry && (
           <p className="text-sm text-[rgb(var(--color-text-700))]">

@@ -3493,20 +3493,16 @@
     "ui-raw-button": 2
   },
   "packages/scheduling/src/components/schedule/AvailabilitySettings.tsx": {
-    "ui-dialog-heading": 7,
-    "ui-overlay-spacing": 7,
+    "ui-overlay-spacing": 6,
     "ui-page-spacing": 2
   },
   "packages/scheduling/src/components/schedule/EntryPopup.tsx": {
-    "ui-error-text": 1,
-    "ui-page-spacing": 5,
-    "ui-raw-label": 8
+    "ui-page-spacing": 4
   },
   "packages/scheduling/src/components/schedule/MonthScheduleChip.tsx": {
     "ui-page-spacing": 1
   },
   "packages/scheduling/src/components/schedule/ScheduleCalendar.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-page-spacing": 16
   },
@@ -3522,16 +3518,13 @@
   "packages/scheduling/src/components/schedule/sharing/CalendarSharingSettings.tsx": {
     "ui-settings-spacing": 1
   },
-  "packages/scheduling/src/components/schedule/sharing/GroupCalendarDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/scheduling/src/components/settings/time-entry/TimeEntrySettings.tsx": {
     "ui-page-spacing": 1
   },
   "packages/scheduling/src/components/settings/time-entry/TimePeriodForm.tsx": {
-    "ui-dialog-footer": 2,
+    "ui-dialog-footer": 1,
     "ui-error-text": 1,
-    "ui-page-spacing": 2
+    "ui-page-spacing": 1
   },
   "packages/scheduling/src/components/settings/time-entry/TimePeriodList.tsx": {
     "ui-page-spacing": 2
@@ -3577,9 +3570,6 @@
   "packages/scheduling/src/components/technician-dispatch/WorkItemListPanel.tsx": {
     "ui-page-spacing": 15,
     "ui-raw-button": 2
-  },
-  "packages/scheduling/src/components/time-management/approvals/ApprovalActions.tsx": {
-    "ui-dialog-footer": 2
   },
   "packages/scheduling/src/components/time-management/approvals/ManagerApprovalDashboard.tsx": {
     "ui-list-spacing": 1,

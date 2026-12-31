@@ -624,10 +624,10 @@
     },
     "fields": {
       "title": "Titel",
-      "assignedUsers": "Tilldelade användare *",
+      "assignedUsers": "Tilldelade användare",
       "privateEntry": "Privat post (inte synlig för andra användare)",
-      "start": "Start *",
-      "end": "Slut *",
+      "start": "Start",
+      "end": "Slut",
       "notes": "Anteckningar",
       "technician": "Tekniker",
       "notesPlaceholder": "Vad teknikern bör veta innan arbetet påbörjas",

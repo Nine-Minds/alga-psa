@@ -80,7 +80,7 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ children }: any) => <div>{children}</div>,
+  Dialog: ({ children, footer }: any) => <div>{children}{footer}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -120,6 +120,7 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: any) => <div>{children}</div>,
+  AlertTitle: ({ children }: any) => <div>{children}</div>,
   AlertDescription: ({ children }: any) => <div>{children}</div>,
 }));
 
@@ -272,8 +273,8 @@ describe('EntryPopup start/end synchronisation', () => {
       expect((screen.getByTestId('endDate') as HTMLInputElement).value).toBe(
         allDay ? new Date(2026, 9, 30).toISOString() : '2026-10-30T00:00:00.000Z');
     } else {
-      fireEvent.change(screen.getByRole('combobox', { name: 'Recurrence', exact: true }), { target: { value: 'weekly' } });
-      fireEvent.change(screen.getByRole('combobox', { name: 'End', exact: true }), { target: { value: 'date' } });
+      fireEvent.change(screen.getByRole('group', { name: 'Recurrence' }).querySelector('select')!, { target: { value: 'weekly' } });
+      fireEvent.change(screen.getAllByRole('group', { name: 'End' }).find(group => group.querySelector('select'))!.querySelector('select')!, { target: { value: 'date' } });
     }
     fireEvent.change(screen.getByTestId('endDate'), { target: { value: new Date(2026, 9, 31).toISOString() } });
     fireEvent.submit(container.querySelector('form')!);
@@ -289,8 +290,8 @@ describe('EntryPopup start/end synchronisation', () => {
     const onSave = vi.fn();
     const { container } = renderPopup(slot, onSave);
     fireEvent.change(container.querySelector('#title')!, { target: { value: 'Series' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Recurrence' }), { target: { value: 'weekly' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'End' }), { target: { value: 'count' } });
+    fireEvent.change(screen.getByRole('group', { name: 'Recurrence' }).querySelector('select')!, { target: { value: 'weekly' } });
+    fireEvent.change(screen.getAllByRole('group', { name: 'End' }).find(group => group.querySelector('select'))!.querySelector('select')!, { target: { value: 'count' } });
     const count = () => container.querySelector('#count') as HTMLInputElement;
 
     fireEvent.change(count(), { target: { value: '12' } });
@@ -315,12 +316,14 @@ describe('EntryPopup start/end synchronisation', () => {
     expect(screen.queryByText(END_AFTER_START)).toBeNull();
   });
 
-  it('warns inline while the end is not after the start, without waiting for submit', () => {
+  it('warns after leaving an end time before the start', async () => {
     renderPopup();
 
     setPicker('scheduled_end', '2026-08-12T13:45:00.000Z');
 
-    expect(screen.getByText(END_AFTER_START)).toBeTruthy();
+    fireEvent.focus(screen.getByTestId('scheduled_end'));
+    fireEvent.blur(screen.getByTestId('scheduled_end'));
+    expect(await screen.findByText(END_AFTER_START)).toBeTruthy();
 
     setPicker('scheduled_end', '2026-08-12T15:20:00.000Z');
 
@@ -367,8 +370,7 @@ describe('EntryPopup start/end synchronisation', () => {
     fireEvent.submit(container.querySelector('form') as HTMLFormElement);
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText('Please fill in the required fields:')).toBeTruthy();
-    // Once inline under the pickers, once in the submit summary.
-    expect(screen.getAllByText(END_AFTER_START)).toHaveLength(2);
+    expect(container.querySelector('[data-form-error-summary] [data-field-link]')?.textContent).toBe('End');
+    expect(screen.getByText(END_AFTER_START)).toBeTruthy();
   });
 });
