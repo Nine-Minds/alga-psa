@@ -403,6 +403,31 @@ Inline markers are the per-site ledger; `grep -rn "LEVERAGE:"` is the count.
 
 ---
 
+## record-page-frame — pattern
+
+- **What:** 44 pages show one record, and each built its own top and columns: six kinds of title row,
+  names between 18 and 24 px, page margins of 0 to 32 px, and four pages
+  had a column grid of their own. Only the ticket showed its name on scroll.
+- **Root cause (wrong layer):** lists had a shared frame and records had none, though a record's first
+  row is a list's heading row with another title.
+- **Where:** `packages/ui/src/components/RecordPage.tsx`, `packages/ui/src/components/bento/BentoBoard.tsx`,
+  `packages/ui/src/components/Breadcrumbs.tsx`.
+- **Gate:** pattern. Frequency is saturated and the rules are settled
+  (`docs/ui/design_guidelines.md#record-pages`).
+- **Decisions:**
+  - `RecordPage.tsx` holds no code of its own. It gives the list pieces the names a record page looks
+    for, so the two heading rows cannot drift apart.
+  - `BentoBoard` has one set of widths. The ticket's `breakpoints` prop is gone: no page picks where
+    its columns start.
+  - The ticket's floating title and its observer were removed, not shared: the top bar already names the
+    record at every scroll position.
+  - `ui-record-spacing` finds the pages by the pieces they render, so there is no list of pages.
+- **Axis-2 (how to land):** **staged-migration**, the most used pages first.
+- **Status:** landed for nine pages; the 33 left are listed in
+  `docs/plans/2026-12-19-page-chrome-consolidation.md` ("Record pages").
+
+---
+
 ## settings-tabs-twice — pattern
 
 - **What:** The settings tabs are listed twice: `settingsNavigationSections` in

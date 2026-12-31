@@ -483,7 +483,6 @@
     "assetTag": "Etykieta zasobu: {{tag}}",
     "actions": {
       "createTicket": "Dodaj zgłoszenie",
-      "menu": "Działania",
       "refreshing": "Odświeżanie...",
       "refreshData": "Odśwież dane",
       "rebootDevice": "Uruchom ponownie urządzenie",

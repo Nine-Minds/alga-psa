@@ -17,6 +17,7 @@ import uiPageHeading from "./ui-page-heading.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
+import uiRecordSpacing from "./ui-record-spacing.js";
 import uiRequiredMark from "./ui-required-mark.js";
 import uiSettingsGroup from "./ui-settings-group.js";
 import uiSettingsSpacing from "./ui-settings-spacing.js";
@@ -46,6 +47,7 @@ export default {
     "ui-raw-button": uiRawButton,
     "ui-raw-label": uiRawLabel,
     "ui-raw-number-field": uiRawNumberField,
+    "ui-record-spacing": uiRecordSpacing,
     "ui-required-mark": uiRequiredMark,
     "ui-settings-group": uiSettingsGroup,
     "ui-settings-spacing": uiSettingsSpacing,

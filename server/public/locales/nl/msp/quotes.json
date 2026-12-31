@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliceren",
       "back": "Terug",
-      "moreActions": "Meer acties",
       "cancel": "Annuleren",
       "previewPdf": "Pdf-voorvertoning",
       "convertToSalesOrder": "Converteren naar verkooporder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Offerte bewerken",
-      "editTemplate": "Offertesjabloon bewerken",
       "newQuote": "Nieuwe offerte",
       "newTemplate": "Nieuwe offertesjabloon",
       "quote": "Offerte",
@@ -278,16 +276,13 @@
       "newTemplate": "Nieuw offertesjabloon",
       "editQuote": "Offerte bewerken",
       "newQuote": "Nieuwe offerte",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertetotaal",
-      "totalsError": "Belasting en totaal zijn niet actueel: pas de regels opnieuw aan of laad de pagina opnieuw."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nieuwe offerte",
       "newQuoteTemplate": "Nieuwe offertesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Voor {{clientName}}",
       "expires": "Verloopt op {{date}}"
     },

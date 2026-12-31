@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliquer",
       "back": "Retour",
-      "moreActions": "Plus d'actions",
       "cancel": "Annuler",
       "previewPdf": "Aperçu PDF",
       "convertToSalesOrder": "Convertir en commande client",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Modifier le devis",
-      "editTemplate": "Modifier le modèle de devis",
       "newQuote": "Nouveau devis",
       "newTemplate": "Nouveau modèle de devis",
       "quote": "Devis",
@@ -278,16 +276,13 @@
       "newTemplate": "Nouveau modèle de devis",
       "editQuote": "Modifier le devis",
       "newQuote": "Nouveau devis",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Total du devis",
-      "totalsError": "La taxe et le total ne sont pas à jour : modifiez à nouveau les lignes ou rechargez la page."
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nouveau devis",
       "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
-      "template": "Modèle · {{description}}",
       "forClient": "Pour {{clientName}}",
       "expires": "Expire le {{date}}"
     },

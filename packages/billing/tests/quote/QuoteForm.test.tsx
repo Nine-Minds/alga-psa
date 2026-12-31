@@ -159,7 +159,7 @@ vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null })
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => null }));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: any) => React.createElement('div', null, children),
+  Alert: ({ children, id }: any) => React.createElement('div', { id }, children),
   AlertTitle: ({ children }: any) => React.createElement('div', null, children),
   AlertDescription: ({ children }: any) => React.createElement('div', null, children),
 }));
@@ -167,8 +167,8 @@ vi.mock('@alga-psa/ui/components/Alert', () => ({
 vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenu: ({ children }: any) => React.createElement('div', null, children),
   DropdownMenuContent: ({ children }: any) => React.createElement('div', null, children),
-  DropdownMenuItem: ({ children, id, onClick }: any) =>
-    React.createElement('button', { type: 'button', id, onClick }, children),
+  DropdownMenuItem: ({ children, id, onSelect }: any) =>
+    React.createElement('button', { type: 'button', id, onClick: onSelect }, children),
   DropdownMenuTrigger: ({ children }: any) => React.createElement('div', null, children),
 }));
 
@@ -873,12 +873,11 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
 
     // Request in flight, nothing returned yet: a placeholder, not a computed figure.
     await waitFor(() => expect(actions.calculateQuoteDraftTax).toHaveBeenCalled(), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total')?.textContent).toBe('—');
+    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
     expect(document.body.textContent).not.toContain('$1210.00');
 
     pending.resolve(engineResult);
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1135.00'));
-    expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'));
     expect(document.body.textContent).toContain('$35.00');
     expect(document.body.textContent).not.toContain('$1210.00');
     expect(document.body.textContent).not.toContain('$110.00');
@@ -896,8 +895,8 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     actions.calculateQuoteDraftTax.mockResolvedValueOnce(engineResult);
     renderForm({ quoteId: 'quote-1' });
     await screen.findByLabelText('Title');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1135.00'), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total-error')).toBeNull();
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1135.00'), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull();
 
     // Next engine call fails (the edit that triggers it is simulated by the line-items editor stub).
     arrange();
@@ -908,10 +907,9 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
       ]);
     });
 
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
-    expect(document.getElementById('quote-form-header-total-error')?.textContent).toContain('not current');
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
+    expect(document.getElementById('quote-form-sidebar-total-error')?.textContent).toContain('could not be calculated');
     expect(document.body.textContent).toContain('could not be calculated and are hidden');
-    expect(document.getElementById('quote-form-header-total')?.textContent).toBe('—');
     expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('—');
   });
 
@@ -932,7 +930,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     actions.calculateQuoteDraftTax.mockResolvedValueOnce(richResult);
     renderForm({ quoteId: 'quote-1' });
     await screen.findByLabelText('Title');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total')?.textContent).toBe('$1093.00'), { timeout: 3000 });
 
     expect(document.body.textContent).toContain('Optional if selected');
     expect(document.body.textContent).toContain('$77.00');
@@ -950,7 +948,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
       });
     };
     await edit('new-1');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).not.toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).not.toBeNull(), { timeout: 3000 });
 
     const text = document.body.textContent ?? '';
     expect(text).not.toContain('$77.00');
@@ -959,7 +957,6 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     expect(text).not.toContain('−$42.00');
     expect(document.getElementById('quote-tax-unresolved-note')).toBeNull();
     expect(hasUnresolvedRows()).toBe(false);
-    // The Alert stub drops ids, so assert the new sidebar copy on the page text.
     expect(text).toContain('Tax and totals could not be calculated and are hidden until the next successful update');
     expect(text).not.toContain('may be out of date');
     const discountRow = Array.from(document.querySelectorAll('dt'))
@@ -969,7 +966,7 @@ describe('QuoteForm engine-sourced totals (alga-2026-0003321)', () => {
     // A following successful call brings the figures back.
     actions.calculateQuoteDraftTax.mockResolvedValue(richResult);
     await edit('new-2');
-    await waitFor(() => expect(document.getElementById('quote-form-header-total-error')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.getElementById('quote-form-sidebar-total-error')).toBeNull(), { timeout: 3000 });
     await waitFor(() => expect(document.body.textContent).toContain('−$42.00'));
     expect(document.body.textContent).toContain('$77.00');
     expect(document.getElementById('quote-tax-unresolved-note')).not.toBeNull();
