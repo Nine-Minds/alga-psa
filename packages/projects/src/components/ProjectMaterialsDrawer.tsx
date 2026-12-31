@@ -454,6 +454,7 @@ export default function ProjectMaterialsDrawer({
   };
 
   const handleSaveMaterial = async () => {
+    if (isSavingEdit) return;
     if (!editingMaterialId) return;
     setIsSavingEdit(true);
     try {

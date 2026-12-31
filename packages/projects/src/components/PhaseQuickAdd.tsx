@@ -56,6 +56,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setHasAttemptedSubmit(true);
     if (phaseName.trim() === '') return;
 

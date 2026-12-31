@@ -234,6 +234,7 @@ export default function PrefillFromTicketDialog({
   }, [tickets, searchValue, selectedCategories, categoryAliases, retainedCategoryAliases, selectedUser, selectedBoard, selectedPriority, selectedTicketStatus, users]);
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!selectedTicketId) return;
     setIsSubmitting(true);
     try {

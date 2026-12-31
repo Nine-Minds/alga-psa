@@ -117,6 +117,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
     renderQuickAddTicket,
     renderCategoryPicker,
   } = useTicketIntegration();
+  const [linkingTicket, setLinkingTicket] = useState(false);
   const [showLinkTicketDialog, setShowLinkTicketDialog] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [shouldLinkNewTicket, setShouldLinkNewTicket] = useState(true);
@@ -762,6 +763,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           footer={
             <FormActions
               id="task-ticket-links"
+              isSaving={linkingTicket}
               form="task-ticket-links-form"
               mode="create"
               cancelId="cancel-link-dialog-button"
@@ -772,7 +774,15 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           }
         >
           <DialogContent>
-            <Form id="task-ticket-links-form" onSubmit={() => void (onLinkTicket)()}>
+            <Form id="task-ticket-links-form" onSubmit={async () => {
+              if (linkingTicket) return;
+              setLinkingTicket(true);
+              try {
+                await onLinkTicket();
+              } finally {
+                setLinkingTicket(false);
+              }
+            }}>
             <div className="relative">
               <div className="[&_select]:z-[200] [&_[role=listbox]]:z-[200] [&_[role=presentation]]:z-[200] [&_.radix-select-content]:z-[200] [&_.radix-select-portal]:z-[200] [&_.radix-select-viewport]:z-[200]">
                   <div className="space-y-field">

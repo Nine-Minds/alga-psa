@@ -700,6 +700,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
             }
           >
             <Form id="staging-edit-quantity-form" onSubmit={async () => {
+              if (busy !== null) return;
               if (!editLine?.quantity) return;
               const { line, quantity } = editLine;
               setEditLine(null);

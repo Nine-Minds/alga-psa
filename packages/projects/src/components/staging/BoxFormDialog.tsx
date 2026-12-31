@@ -53,6 +53,7 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
   }, [isOpen, box]);
 
   const handleSave = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     setError(null);
     const input = {

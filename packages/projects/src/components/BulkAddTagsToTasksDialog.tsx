@@ -42,6 +42,7 @@ export default function BulkAddTagsToTasksDialog({
   const hasTags = trimmedTexts.length > 0;
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!hasTags) return;
     await onConfirm(trimmedTexts);
   };

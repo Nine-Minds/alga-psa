@@ -141,6 +141,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
   ], [availability, serialized, st]);
 
   const handleReserve = async () => {
+    if (isSaving) return;
     setError(null);
     setConflict(null);
     if (!productId) {

@@ -55,6 +55,7 @@ export function AddStatusColumnControls({
   };
 
   const handleAdd = async () => {
+    if (isBusy) return;
     if (!selectedStatusId) return;
     await onAddExisting(selectedStatusId);
     setSelectedStatusId('');

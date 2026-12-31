@@ -128,6 +128,7 @@ export function TemplateStatusManager({
     : t('settings.statuses.scope_project_defaults');
 
   const handleAddStatus = async () => {
+    if (isAdding) return;
     if (!selectedStatusId || !editableMappings) return;
 
     setIsAdding(true);
@@ -380,7 +381,10 @@ export function TemplateStatusManager({
               renderRowExtra={(item, index) => {
                 if (sortedMappings[index]?.statusSource !== 'unresolved') return null;
                 return (
-                  <Form id={`replace-status-form-${item.id}`} onSubmit={() => void handleReplaceStatus(item.id)}>
+                  <Form id={`replace-status-form-${item.id}`} onSubmit={() => {
+                    if (replacingMappingId !== null) return;
+                    void handleReplaceStatus(item.id);
+                  }}>
                     <FormField
                       label={t('templates.statuses.replace_placeholder')}
                       required

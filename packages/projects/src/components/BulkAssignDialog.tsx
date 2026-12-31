@@ -59,6 +59,7 @@ export default function BulkAssignDialog({
   };
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
     try {
       if (pendingTeamId) {

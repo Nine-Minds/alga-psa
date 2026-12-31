@@ -133,6 +133,7 @@ export default function LinkTicketToTaskDialog({
   );
 
   const handleLink = async () => {
+    if (isLinking) return;
     if (!selectedProjectId || !selectedTaskId) return;
     setIsLinking(true);
     try {

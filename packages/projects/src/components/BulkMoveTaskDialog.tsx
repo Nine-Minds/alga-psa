@@ -44,6 +44,7 @@ export default function BulkMoveTaskDialog({
   };
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (!selectedTargetPath || !selectedTargetPath['phase']) {
       toast.error(t('dialogs.moveTask.selectTargetError', 'Please select a target phase.'));
       return;

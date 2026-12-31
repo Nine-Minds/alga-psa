@@ -100,6 +100,7 @@ export default function DuplicateTaskDialog({
   };
  
   const handleConfirm = () => {
+    if (isSubmitting) return;
     if (!selectedTargetPath || !selectedTargetPath['phase']) {
         toast.error(t('dialogs.duplicateTask.selectTargetError', 'Please select a target phase.'));
         return;
