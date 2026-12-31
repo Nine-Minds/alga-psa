@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,9 +28,18 @@ vi.mock('@alga-psa/ui/editor', () => ({
 }));
 vi.mock('@alga-psa/ui/components/ReactionDisplay', () => ({ ReactionDisplay: () => <div data-testid="reactions" /> }));
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
-  DateTimePicker: ({ id, label, onChange }: any) => (
-    <label htmlFor={id}>{label}<input id={id} type="datetime-local" onChange={(event) => onChange(new Date(event.target.value))} /></label>
-  ),
+  DateTimePicker: ({ id, label, onChange }: any) => {
+    const field = useFormFieldControl(id);
+    return (
+      <input
+        id={id}
+        {...field.aria}
+        aria-label={field.labelText ?? label}
+        type="datetime-local"
+        onChange={(event) => onChange(new Date(event.target.value))}
+      />
+    );
+  },
 }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ searchUsersForMentions: vi.fn() }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({

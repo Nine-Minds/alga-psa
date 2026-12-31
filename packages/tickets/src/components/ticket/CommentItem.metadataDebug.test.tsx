@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,13 +40,14 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 // mounting the calendar/time-rail panel.
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
   DateTimePicker: ({ id, label, value, onChange }: {
-    id?: string;
+    id: string;
     label?: string;
     value?: Date;
     onChange: (date: Date | undefined) => void;
   }) => (
     <input
       id={id}
+      {...useFormFieldControl(id).aria}
       data-testid="datetimepicker"
       aria-label={label}
       value={value ? value.toISOString() : ''}

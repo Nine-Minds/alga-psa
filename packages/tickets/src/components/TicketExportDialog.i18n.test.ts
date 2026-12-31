@@ -34,7 +34,8 @@ describe('ticket export dialog i18n wiring contract', () => {
     expect(source).toContain("t('export.exporting', 'Exporting tickets...')");
     expect(source).toContain("t('export.completeTitle', 'Export complete')");
     expect(source).toContain("t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.'");
-    expect(source).toContain("t('export.done', 'Done')");
-    expect(source).toContain("t('actions.cancel', 'Cancel')");
+    expect(source).toContain('onClose={handleClose}');
+    expect(source).toMatch(/footer=\{\s*step === 'complete' \? undefined : \(\s*<FormActions/);
+    expect(source).toContain('onCancel={handleClose}');
   });
 });

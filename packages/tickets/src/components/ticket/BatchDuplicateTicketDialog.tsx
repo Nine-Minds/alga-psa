@@ -404,6 +404,11 @@ export default function BatchDuplicateTicketDialog({
         </p>
       )}
 
+      {loadError && (
+        <Alert id={`${idPrefix}-load-error`} variant="destructive">
+          <AlertDescription>{loadError}</AlertDescription>
+        </Alert>
+      )}
 
       {requestError && (
         <Alert id={`${idPrefix}-request-error`} variant="destructive" className="mb-block">

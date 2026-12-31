@@ -240,13 +240,14 @@ describe('S15 ticket conversation navigator', () => {
 
     const form = screen.getByRole('textbox', { name: 'Name' }).closest('form')!;
     fireEvent.submit(form);
-    expect(screen.getByRole('alert')).toHaveTextContent('1 to 160');
+    expect(screen.getByRole('alert')).toHaveTextContent('1 field needs attention');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAccessibleDescription(/1 to 160/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'é'.repeat(161) } });
     fireEvent.submit(form);
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: '  Escalation  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     fireEvent.submit(form);
     await waitFor(() => expect(create).toHaveBeenCalledExactlyOnceWith('ticket-a', {
       name: 'Escalation', audience: 'shared_it', creationOperationId: expect.stringMatching(/^[a-f0-9-]{36}$/),
@@ -587,7 +588,7 @@ describe('S17 ticket conversation destinations', () => {
     render(view(admitted));
     fireEvent.click(await screen.findByRole('button', { name: 'New conversation' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: privateRow.name } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(create).toHaveBeenCalledOnce());
 
     // The browser changes location before the next page finishes rendering.

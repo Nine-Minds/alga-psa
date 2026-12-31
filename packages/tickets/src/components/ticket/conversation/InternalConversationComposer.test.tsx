@@ -3,6 +3,7 @@
  * server's revision rules, so remounting the screen stands in for a reload.
  */
 import React, { useContext, useState } from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -42,16 +43,19 @@ vi.mock('../../../actions/ticketConversationComposerActions', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({ id, label, options, onValueChange, value, disabled }: {
+  default: function MockSelect({ id, label, options, onValueChange, value, disabled }: {
     id: string; label: string; value: string; disabled?: boolean;
     options: Array<{ label: string; value: string }>; onValueChange: (value: string) => void;
-  }) => (
-    <select id={id} aria-label={label} value={value} disabled={disabled}
-      onChange={(event) => onValueChange(event.target.value)}>
-      <option value="" />
-      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-  ),
+  }) {
+    const field = useFormFieldControl(id);
+    return (
+      <select id={id} {...field.aria} aria-label={label} value={value} disabled={disabled}
+        onChange={(event) => onValueChange(event.target.value)}>
+        <option value="" />
+        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+    );
+  },
 }));
 
 // A plain textarea in place of BlockNote: one paragraph block per line.
@@ -883,7 +887,7 @@ describe('T013 sharing and prepared draft lifecycle', () => {
 
     await press('New conversation');
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: first.name } });
-    await press('Create');
+    await press('Save');
     await screen.findByRole('heading', { name: first.name });
     await choose('Ticket');
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Share' })).toHaveLength(6));
