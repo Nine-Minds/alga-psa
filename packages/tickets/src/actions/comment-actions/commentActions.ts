@@ -4,7 +4,7 @@
 import { isClientUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { attachThreadAudiencesOnSeatTicket } from './commentAudienceRead';
 import { assertNativeEditKeepsAudience, resolveCommentWriteAuthor } from '@alga-psa/shared/lib/commentAudience';
-import { persistCommentPublication } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { persistCommentPublication, scheduledCommentPublicationColumns } from '@alga-psa/shared/lib/ticketCommentAttachments';
 
 import { withdrawCommentAttachments } from '@shared/lib/ticketCommentAttachments';
 import Comment from '../../models/comment';
@@ -34,8 +34,13 @@ import {
   type CommentEmailRecipientsInput,
 } from '@shared/lib/tickets/commentEmailRecipients';
 import { authorizeTicketRecordAccess, authorizeTicketRecordAccessConcealed } from '../../lib/ticketRecordAuthorization';
+import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
+import { attachCommentTimeEntries } from '../../lib/commentTimeEntryLinks';
 import { projectCommentsForPrincipal, type CommentThreadVisibility } from '../../lib/commentVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from '../ticketActionErrors';
+import { assertMentionsReadable, isConversationUuid } from '@alga-psa/conversations/server';
+import { resolveNamedCommentMutationTarget } from '../../lib/conversations/namedCommentMutationTarget';
+import { deleteConversationMessageFileRows, removeDeletedConversationFiles } from '@alga-psa/conversations/files';
 import { scheduleJobAt as scheduleBackgroundJobAt, cancelScheduledJob } from '@alga-psa/core';
 
 const SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
@@ -158,9 +163,13 @@ async function assertCanCreateComment(
         'parent.thread_id',
         'thread.thread_id'
       )
-      .select('thread.is_internal as thread_is_internal')
+      .select('thread.is_internal as thread_is_internal', 'thread.conversation_id as thread_conversation_id')
       .where('parent.comment_id', comment.parent_comment_id)
       .first();
+    // A named conversation's thread is refused as if the parent did not exist.
+    if (parentThread?.thread_conversation_id) {
+      throw new Error('Parent comment not found');
+    }
     if (parentThread?.thread_is_internal) {
       throw new Error('Reply visibility must match the thread root visibility');
     }
@@ -218,7 +227,8 @@ export const findCommentsByTicketId = withAuth(async (user, { tenant }, ticketId
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, comments);
-      return projectCommentsForPrincipal(user, comments, threads);
+      return projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, ticketId, comments), threads);
     });
   } catch (error) {
     console.error(error);
@@ -242,7 +252,8 @@ export const findCommentById = withAuth(async (user, { tenant }, commentId: stri
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, [comment]);
-      const [projected] = projectCommentsForPrincipal(user, [comment], threads);
+      const [projected] = projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, comment.ticket_id, [comment]), threads);
       if (!projected) {
         throw commentReadNotFound();
       }
@@ -332,7 +343,9 @@ export const createComment = withAuth(async (
     // Create a copy of the comment object to ensure markdown_content is included
     const commentToInsert = {
       ...comment,
-      markdown_content: comment.markdown_content || "[No markdown content]"
+      markdown_content: comment.markdown_content || "[No markdown content]",
+      // Stored with the insert so the publishing job can report this write's origin.
+      ...(comment.publish_state === 'scheduled' ? scheduledCommentPublicationColumns() : {}),
     };
     
     console.log(`[createComment] Final comment object for insertion:`, {
@@ -359,9 +372,16 @@ export const createComment = withAuth(async (
             'parent.thread_id',
             'thread.thread_id'
           )
-          .select('thread.is_internal as thread_is_internal', 'thread.collaboration_audience as thread_audience')
+          .select(
+            'thread.is_internal as thread_is_internal',
+            'thread.collaboration_audience as thread_audience',
+            'thread.conversation_id as thread_conversation_id'
+          )
           .where('parent.comment_id', commentToInsert.parent_comment_id)
           .first();
+        if (parentThread?.thread_conversation_id) {
+          throw new Error('Parent comment not found');
+        }
         if (parentThread) {
           effectiveIsInternal = Boolean(parentThread.thread_is_internal);
           // Replies inherit a labelled thread's audience; Comment.insert asserts it against the parent.
@@ -408,8 +428,17 @@ export const createComment = withAuth(async (
         });
       }
 
-      // Update ticket response state based on comment (F005-F008)
+      // A scheduled public comment is not a client reply until publication.
+      // Reopening a bundle master here would make its deferred visibility
+      // observable through ticket state before the scheduled instant.
+      // Run before applyCommentResponseState so a freshly reopened sync_updates
+      // master receives awaiting_internal.
       const isScheduled = comment.publish_state === 'scheduled';
+      if (!isScheduled && !comment.is_internal && comment.ticket_id && commentTenant) {
+        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id, comment.user_id ?? null);
+      }
+
+      // Update ticket response state based on comment (F005-F008)
       if (!isScheduled && comment.ticket_id && commentTenant) {
         const { previousState, newState } = await applyCommentResponseState(trx, {
           tenant: commentTenant,
@@ -522,23 +551,22 @@ export const createComment = withAuth(async (
       if (isScheduled && labelledAudience && commentTenant && comment.ticket_id) {
         // Keep the audience with the durable intent so the scheduled dispatch cannot widen it.
         const scheduledComment = insertedComment;
-        await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update({
-          comment_publication_payload: JSON.stringify({
-            ...buildTicketCommentAddedPayload({
-              tenantId: commentTenant,
-              occurredAt: new Date().toISOString(),
-              ticketId: comment.ticket_id,
-              commentId,
-              userId: comment.user_id ?? undefined,
-              thread_id: scheduledComment?.thread_id,
-              parent_comment_id: scheduledComment?.parent_comment_id ?? null,
-              is_reply: Boolean(scheduledComment?.parent_comment_id),
-              comment: { content: comment.note!, author: 'Unknown User', isInternal: effectiveIsInternal, authorType: comment.author_type },
-              collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
-            }),
+        const publicationColumns = scheduledCommentPublicationColumns({
+          ...buildTicketCommentAddedPayload({
+            tenantId: commentTenant,
+            occurredAt: new Date().toISOString(),
+            ticketId: comment.ticket_id,
             commentId,
+            userId: comment.user_id ?? undefined,
+            thread_id: scheduledComment?.thread_id,
+            parent_comment_id: scheduledComment?.parent_comment_id ?? null,
+            is_reply: Boolean(scheduledComment?.parent_comment_id),
+            comment: { content: comment.note!, author: 'Unknown User', isInternal: effectiveIsInternal, authorType: comment.author_type },
+            collaboration_audience: labelledAudience as 'requester' | 'shared_it' | 'organization_private',
           }),
+          commentId,
         });
+        await tenantDb(trx, commentTenant).table('comments').where({ comment_id: commentId }).update(publicationColumns);
       }
 
       if (isScheduled && commentTenant && comment.ticket_id && comment.scheduled_publish_at) {
@@ -554,13 +582,6 @@ export const createComment = withAuth(async (
             .where({ comment_id: commentId, publish_state: 'scheduled' })
             .update({ schedule_job_id: scheduled.jobId });
         }, `schedule comment publication ${commentId}`);
-      }
-
-      // A scheduled public comment is not a client reply until publication.
-      // Reopening a bundle master here would make its deferred visibility
-      // observable through ticket state before the scheduled instant.
-      if (!isScheduled && !comment.is_internal && commentTenant) {
-        await maybeReopenBundleMasterFromChildReply(trx, commentTenant, comment.ticket_id!, comment.user_id ?? null);
       }
 
       // Write a unified activity row so the timeline interleaves the comment
@@ -652,12 +673,57 @@ export const createComment = withAuth(async (
  * that arrived by email). A co-managed collaborator's comment changes only
  * through the collaboration commands.
  */
-async function assertMayChangeComment(trx: Knex.Transaction, user: { user_id: string; user_type: string }, existing: IComment, tenant: string): Promise<void> {
-  // Every principal (MSP or client) may only reach comments on tickets it can still see: authorship alone
-  // (e.g. a row written before the write path was guarded) does not grant access.
-  // LEVERAGE: pattern ticket-comment-record-authz — same guard as createComment / toggleCommentReaction.
+async function assertMayChangeComment(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string },
+  existing: IComment,
+  tenant: string,
+  operation: 'update' | 'delete',
+): Promise<void> {
+  if (operation !== 'delete' || !existing.ticket_id) {
+    return assertMayChangeCommentByTicketRules(trx, user, existing, tenant, operation);
+  }
+  try {
+    return await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'delete');
+  } catch (refusal) {
+    // A subject a built-in rule resolver governs (a co-managed seat technician) works a ticket's conversation, not
+    // the ticket's lifecycle, and never holds a ticket delete: removing their own comment is an update of a ticket
+    // they may work, as it is on a project task (withTaskCommentAccess), and never reaches anyone else's comment.
+    // Asked only after the delete rules refuse, so an ordinary delete issues no extra statement.
+    if (!(await isResolverGovernedUser(trx, { tenant, user: user as any }))) throw refusal;
+  }
+  await assertMayChangeCommentByTicketRules(trx, user, existing, tenant, 'update');
+  if (existing.user_id !== user.user_id) throw new Error('You can only delete your own comments');
+}
+
+async function assertMayChangeCommentByTicketRules(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string },
+  existing: IComment,
+  tenant: string,
+  operation: 'update' | 'delete',
+): Promise<void> {
+  // authorizeTicketRecordAccess performs the coarse delete permission check
+  // itself after its per-record decision. Keep update's coarse RBAC check here,
+  // where the record authorization kernel intentionally evaluates only the
+  // ticket-specific policy.
+  if ((operation === 'update' || !existing.ticket_id) && !(await hasPermission(user as any, 'ticket', operation, trx))) {
+    throw new Error(`Permission denied: Cannot ${operation} comment`);
+  }
+  // Authorship alone does not preserve access after ticket permissions or
+  // record visibility change. Pass the requested operation through so
+  // delete-specific ticket rules take precedence over update-rule fallback.
+  // Every principal is denied indistinguishably when the ticket is no longer
+  // visible, even if the comment author still matches.
   if (existing.ticket_id) {
-    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: 'update', conceal: 'all' });
+    await authorizeTicketRecordAccessConcealed({ trx, tenant, user: user as any, ticketId: existing.ticket_id, action: operation, conceal: 'all' })
+      .catch((error: unknown) => {
+        // The ticket's delete rule stands in for the comment's: report the refusal as the comment's.
+        if (error instanceof Error && error.message === 'Permission denied: Cannot delete ticket') {
+          throw new Error('Permission denied: Cannot delete comment');
+        }
+        throw error;
+      });
   }
   if (existing.actor_reference_id) throw new Error('This comment belongs to a co-managed collaborator and cannot be changed here.');
   if (existing.user_id === user.user_id) return;
@@ -665,14 +731,38 @@ async function assertMayChangeComment(trx: Knex.Transaction, user: { user_id: st
   throw new Error('You can only edit your own comments');
 }
 
-export const updateComment = withAuth(async (user, { tenant }, id: string, requested: Partial<IComment>) => {
-  console.log(`[updateComment] Starting update for comment ID: ${id}`, {
-    commentData: {
-      ...requested,
-      note: requested.note ? `${requested.note.substring(0, 50)}...` : undefined
-    }
+/**
+ * Scheduled comments may only be changed by their internal author while that
+ * author can currently update the owning ticket. Ticket access does not grant
+ * authority over another user's withheld reply.
+ */
+async function assertMayManageScheduledComment(
+  trx: Knex.Transaction,
+  user: { user_id: string; user_type: string },
+  existing: IComment,
+  tenant: string,
+): Promise<void> {
+  if (!(await hasPermission(user as any, 'ticket', 'update', trx))) {
+    throw new Error('Permission denied: Cannot manage scheduled comment');
+  }
+  // Fail closed: a scheduled comment with no resolvable owning ticket cannot be
+  // record-authorized, so refuse rather than fall through to an allow.
+  if (!existing.ticket_id) {
+    throw new Error('Permission denied: Cannot manage scheduled comment');
+  }
+  await authorizeTicketRecordAccess({
+    trx,
+    tenant,
+    user: user as any,
+    ticketId: existing.ticket_id,
+    action: 'update',
   });
+  if (!isMspPrincipalUserType(user.user_type) || existing.user_id !== user.user_id) {
+    throw new Error('Permission denied: Cannot manage scheduled comment');
+  }
+}
 
+export const updateComment = withAuth(async (user, { tenant }, id: string, requested: Partial<IComment>) => {
   const { knex: db } = await createTenantKnex();
   const commentTenant = tenant;
   if (!commentTenant) {
@@ -680,8 +770,9 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
   }
   try {
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      // Fetch existing comment to verify it exists
-      const existingComment = await Comment.get(trx, commentTenant, id);
+      const nativeComment = isConversationUuid(id) ? await Comment.get(trx, commentTenant, id) : undefined;
+      const namedTarget = nativeComment ? undefined : await resolveNamedCommentMutationTarget(trx, commentTenant, user, id);
+      const existingComment = nativeComment ?? namedTarget?.comment;
       if (!existingComment) {
         console.error(`[updateComment] Comment with ID ${id} not found`);
         throw new Error(`Comment with id ${id} not found`);
@@ -689,7 +780,67 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
       if (existingComment.is_system_generated) {
         throw new Error('This comment is system-generated and cannot be edited.');
       }
-      console.log(`[updateComment] Found existing comment:`, existingComment);
+      await assertMayChangeComment(trx, user, existingComment, commentTenant, 'update');
+      if (namedTarget) {
+        // Named messages only carry editable text. Native flags and attachment reconciliation
+        // are part of the main-stream write path.
+        if (requested.is_internal === false) throw new Error('Named messages must remain internal');
+        if (requested.note === undefined) return;
+        if (typeof requested.note !== 'string' || !requested.note.trim() ||
+            requested.note.includes('\0') || /\p{Surrogate}/u.test(requested.note)) {
+          throw new Error('Invalid conversation message');
+        }
+        await assertMentionsReadable(trx, namedTarget.conversation, requested.note);
+      }
+
+      // Only the text and its two flags are editable; authorship, timestamps,
+      // publication and deletion are history and have their own commands.
+      const comment: Partial<IComment> = {};
+      if (requested.note !== undefined) comment.note = requested.note;
+      // Portal contacts may only revise the note body; ignore all other
+      // caller-controlled fields just as the portal action does.
+      if (nativeComment && isMspPrincipalUserType(user.user_type)) {
+        if (requested.is_resolution !== undefined) comment.is_resolution = requested.is_resolution;
+        // MSP edits may change visibility only when the thread audience permits it.
+        if (requested.is_internal !== undefined) {
+          if (requested.is_internal !== Boolean(existingComment.is_internal)) {
+            // A native text edit can never relabel a labelled thread, nor publish a legacy note in
+            // a co-managed workspace. Only a real visibility change pays for the lookup.
+            const editedThread = await tenantDb(trx, commentTenant).table('comment_threads')
+              .where({ thread_id: existingComment.thread_id }).first('collaboration_audience');
+            await assertNativeEditKeepsAudience(trx, commentTenant, editedThread, { isInternal: requested.is_internal });
+          }
+          comment.is_internal = requested.is_internal;
+        }
+      }
+
+      // Convert BlockNote JSON to Markdown if note is being updated
+      if (comment.note !== undefined) {
+        console.log(`[updateComment] Converting note to markdown for comment update`);
+
+        try {
+          comment.markdown_content = await convertBlockNoteToMarkdown(comment.note);
+
+          if (!comment.markdown_content || comment.markdown_content.trim() === '') {
+            console.warn(`[updateComment] Markdown conversion returned empty result, using fallback`);
+            comment.markdown_content = "[Fallback markdown content]";
+          }
+
+          console.log(`[updateComment] Markdown conversion successful:`, {
+            length: comment.markdown_content.length
+          });
+        } catch (conversionError) {
+          console.error(`[updateComment] Error during markdown conversion:`, conversionError);
+          comment.markdown_content = "[Error during content conversion]";
+        }
+      }
+
+      if (!nativeComment) {
+        await tenantScopedTable(trx, 'comments', commentTenant)
+          .where({ comment_id: id })
+          .update({ ...comment, updated_at: new Date().toISOString() });
+        return;
+      }
 
       // Store old comment data for event publishing
       const oldCommentData = {
@@ -705,65 +856,22 @@ export const updateComment = withAuth(async (user, { tenant }, id: string, reque
         .first();
       const oldAuthorName = oldAuthor ? `${oldAuthor.first_name} ${oldAuthor.last_name}` : 'Unknown User';
 
-      await assertMayChangeComment(trx, user, existingComment, commentTenant);
-      // Only the text and its two flags are editable; authorship, timestamps,
-      // publication and deletion are history and have their own commands.
-      const comment: Partial<IComment> = {};
-      if (requested.note !== undefined) comment.note = requested.note;
-      if (requested.is_resolution !== undefined) comment.is_resolution = requested.is_resolution;
-      // A client can never make a comment internal, nor change an internal one.
-      if (requested.is_internal !== undefined) {
-        if (isMspPrincipalUserType(user.user_type)) {
-          if (requested.is_internal !== Boolean(existingComment.is_internal)) {
-            // A native text edit can never relabel a labelled thread, nor publish a legacy note in
-            // a co-managed workspace. Only a real visibility change pays for the lookup.
-            const editedThread = await tenantDb(trx, commentTenant).table('comment_threads')
-              .where({ thread_id: existingComment.thread_id }).first('collaboration_audience');
-            await assertNativeEditKeepsAudience(trx, commentTenant, editedThread, { isInternal: requested.is_internal });
-          }
-          comment.is_internal = requested.is_internal;
-        } else if (requested.is_internal !== Boolean(existingComment.is_internal)) {
-          throw new Error('Only MSP users can set comments as internal');
-        }
-      }
+      // Create a copy of the comment object to ensure markdown_content is included
+      const commentToUpdate = {
+        ...comment,
+        markdown_content: comment.note !== undefined ?
+          (comment.markdown_content || "[No markdown content]") :
+          comment.markdown_content
+      };
 
-    // Convert BlockNote JSON to Markdown if note is being updated
-    if (comment.note !== undefined) {
-      console.log(`[updateComment] Converting note to markdown for comment update`);
-
-      try {
-        comment.markdown_content = await convertBlockNoteToMarkdown(comment.note);
-
-        if (!comment.markdown_content || comment.markdown_content.trim() === '') {
-          console.warn(`[updateComment] Markdown conversion returned empty result, using fallback`);
-          comment.markdown_content = "[Fallback markdown content]";
-        }
-
-        console.log(`[updateComment] Markdown conversion successful:`, {
-          length: comment.markdown_content.length
-        });
-      } catch (conversionError) {
-        console.error(`[updateComment] Error during markdown conversion:`, conversionError);
-        comment.markdown_content = "[Error during content conversion]";
-      }
-    }
-
-    // Create a copy of the comment object to ensure markdown_content is included
-    const commentToUpdate = {
-      ...comment,
-      markdown_content: comment.note !== undefined ?
-        (comment.markdown_content || "[No markdown content]") :
-        comment.markdown_content
-    };
-
-    console.log(`[updateComment] Proceeding with update`, {
-      finalUpdateData: {
-        ...commentToUpdate,
-        note: commentToUpdate.note ? `${commentToUpdate.note.substring(0, 50)}...` : undefined
-      },
-      hasMarkdownContent: commentToUpdate.markdown_content !== undefined,
-      markdownContentLength: commentToUpdate.markdown_content ? commentToUpdate.markdown_content.length : 0
-    });
+      console.log(`[updateComment] Proceeding with update`, {
+        finalUpdateData: {
+          ...commentToUpdate,
+          note: commentToUpdate.note ? `${commentToUpdate.note.substring(0, 50)}...` : undefined
+        },
+        hasMarkdownContent: commentToUpdate.markdown_content !== undefined,
+        markdownContentLength: commentToUpdate.markdown_content ? commentToUpdate.markdown_content.length : 0
+      });
 
       // Use the Comment model to update the comment
       const updatedComment = await Comment.update(trx, commentTenant, id, commentToUpdate, user.user_id);
@@ -873,27 +981,38 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
   const { knex: db } = await createTenantKnex();
   const tenant = _ctx?.tenant;
   try {
+    let storedFileRemovals: string[] = [];
     const deletedTicketId = await withTransaction(db, async (trx: Knex.Transaction) => {
       if (!tenant) {
         throw new Error('Tenant is required to delete comment');
       }
 
-      const existingComment = await Comment.get(trx, tenant, id);
-      if (existingComment?.is_system_generated) {
+      const nativeComment = isConversationUuid(id) ? await Comment.get(trx, tenant, id) : undefined;
+      const existingComment = nativeComment ?? (await resolveNamedCommentMutationTarget(trx, tenant, user, id))?.comment;
+      if (!existingComment) throw new Error(`Comment with id ${id} not found`);
+      if (existingComment.is_system_generated) {
         throw new Error('This comment is system-generated and cannot be deleted.');
       }
-      if (existingComment) await assertMayChangeComment(trx, user, existingComment, tenant);
+      await assertMayChangeComment(trx, user, existingComment, tenant, 'delete');
 
       // Delete comment reactions before comment (CitusDB doesn't support ON DELETE CASCADE)
       await tenantScopedTable(trx, 'comment_reactions', tenant)
         .where({ comment_id: id })
         .delete();
 
+      if (!nativeComment) {
+        // A deleted message takes its files with it, whether or not a tombstone stays for replies.
+        storedFileRemovals = await deleteConversationMessageFileRows(trx, tenant,
+          { ticketId: existingComment.ticket_id!, commentId: id });
+        await Comment.deleteRecord(trx, tenant, existingComment, { withdrawNativeAttachments: false });
+        return null;
+      }
+
       await tenantScopedTable(trx, 'email_reply_tokens', tenant)
         .where({ comment_id: id })
         .update({ comment_id: null });
 
-      if (existingComment) await Comment.deleteRecord(trx, tenant, existingComment);
+      await Comment.deleteRecord(trx, tenant, existingComment);
 
       if (existingComment?.ticket_id) {
         await publishTicketUpdate({
@@ -910,6 +1029,8 @@ export const deleteComment = withAuth(async (user, _ctx, id: string) => {
 
       return existingComment?.ticket_id ?? null;
     });
+
+    if (tenant) await removeDeletedConversationFiles(db, tenant, storedFileRemovals);
 
     if (tenant && deletedTicketId) {
       try {
@@ -950,7 +1071,7 @@ export const rescheduleScheduledComment = withAuth(async (user, { tenant }, id: 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const existing = await Comment.get(trx, tenant, id);
     if (!existing || existing.publish_state !== 'scheduled') throw new Error('Only scheduled comments can be rescheduled');
-    if (user?.user_id !== existing.user_id && user?.user_type !== 'internal') throw new Error('You can only reschedule your own comments');
+    await assertMayManageScheduledComment(trx, user, existing, tenant);
     if (existing.schedule_job_id) await cancelScheduledJob(existing.schedule_job_id, tenant);
     const scheduled = await scheduleBackgroundJobAt(
       SCHEDULED_COMMENT_JOB, { tenantId: tenant, ticketId: existing.ticket_id!, commentId: id }, at,
@@ -974,7 +1095,7 @@ export const cancelScheduledComment = withAuth(async (user, { tenant }, id: stri
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const existing = await Comment.get(trx, tenant, id);
     if (!existing || existing.publish_state !== 'scheduled') throw new Error('Only scheduled comments can be canceled');
-    if (user?.user_id !== existing.user_id && user?.user_type !== 'internal') throw new Error('You can only cancel your own comments');
+    await assertMayManageScheduledComment(trx, user, existing, tenant);
     await tenantScopedTable(trx, 'comments', tenant).where({ comment_id: id, publish_state: 'scheduled' }).update({
       publish_state: 'canceled', deleted_at: trx.fn.now(), schedule_job_id: null, updated_at: trx.fn.now(),
     });

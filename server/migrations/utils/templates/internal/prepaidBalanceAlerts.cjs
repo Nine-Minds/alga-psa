@@ -50,6 +50,11 @@ const TEMPLATES = [
         message:
           'O crédito pré-pago de {{clientName}} caiu abaixo do limite configurado. Disponível: {{available}} {{currency}} (limite: {{threshold}} {{currency}}). [Ver cliente]({{link}}).',
       },
+      af: {
+        title: 'Vooruitbetaalde krediet raak min: {{clientName}}',
+        message:
+          '{{clientName}} se vooruitbetaalde krediet het tot onder die ingestelde drempel gedaal. Beskikbaar: {{available}} {{currency}} (drempel: {{threshold}} {{currency}}). [Bekyk kliënt]({{link}}).',
+      },
       sv: {
         title: 'Förbetalt saldo börjar ta slut: {{clientName}}',
         message:
@@ -100,6 +105,11 @@ const TEMPLATES = [
         title: 'Limite do pacote de horas pré-pago atingido: {{clientName}}',
         message:
           'Um pacote de horas pré-pago de {{clientName}} atingiu {{usedPercent}}% da capacidade (limite configurado: {{percent}}%). Usado: {{used}} de {{capacity}}. Período de uso: {{periodStart}} - {{periodEnd}}. [Ver cliente]({{link}}).',
+      },
+      af: {
+        title: 'Drempel vir vooruitbetaalde urepoel bereik: {{clientName}}',
+        message:
+          '{{usedPercent}}% van {{clientName}} se vooruitbetaalde urepoel is verbruik (ingestelde drempel: {{percent}}%). Verbruik: {{used}} van {{capacity}}. Verbruikstydperk: {{periodStart}} - {{periodEnd}}. [Bekyk kliënt]({{link}}).',
       },
       sv: {
         title: 'Tröskelvärde för förbetald timpott uppnått: {{clientName}}',

@@ -29,14 +29,20 @@ import {
   type DocumentTemplateListItem,
 } from '../lib/document-templates/storage';
 import { labelClassOfCustomTemplate, labelClassOfStandardCode } from '../lib/label-template-ast/labelTemplates';
-import { buildLabelModel } from '../lib/label-batch/renderLabelBatchHtml';
+import {
+  buildLabelModel,
+  findDisallowedLabelQrContent,
+  labelQrContentMessage,
+} from '../lib/label-batch/renderLabelBatchHtml';
+import { isWorksheetLabelTemplate } from '../lib/label-batch/layout';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
+import { findBarcodeNodes } from '../lib/invoice-template-ast/barcode/prepass.server';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
 import { renderTemplateAstHtmlDocument } from '../lib/invoice-template-ast/server-render';
 import { resolveTemplatePreviewSheetFromAst } from '../lib/invoice-template-ast/printSettings';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
-import { overlaySalesOrderSampleTenant } from '../components/invoice-designer/preview/tenantBrandingOverlay';
+import { overlayLabelSampleTenant, overlaySalesOrderSampleTenant } from '../components/invoice-designer/preview/tenantBrandingOverlay';
 import { createPDFGenerationService } from '../services/pdfGenerationService';
 
 /**
@@ -99,6 +105,39 @@ function validateWorkTagMetadata(ast: TemplateAst): string | null {
   return null;
 }
 
+/**
+ * The print path refuses a label QR that carries anything but the record link (or, on a product label,
+ * the SKU). The designer applies the SAME rule to the template being written — against the class's
+ * sample record, which stands in for every record the template will print — so a QR the printer would
+ * refuse is caught where it is authored, not months later on a print job.
+ */
+function labelQrContentError(ast: TemplateAst, locale?: string): ActionMessageError | null {
+  // A template with no QR (the Code 128 product label, every plain tag) is never evaluated here.
+  if (!findBarcodeNodes(ast).some((node) => node.symbology === 'qr')) return null;
+  const labelClass = labelClassOfCustomTemplate(ast);
+  const sample = {
+    ...(getDocumentTypeRegistryEntry('work-tag').buildSampleViewModel(labelClass) as unknown as LabelViewModel),
+    labelClass,
+  };
+  // Same model the print path evaluates: hidden fields nulled, so a QR bound to a hidden field reads
+  // empty here exactly as it does on paper (the barcode prepass names an empty code, not this rule).
+  const model = buildLabelModel(sample, sample.tenantClient, ast.metadata?.labelSettings?.hiddenFields, {
+    worksheet: isWorksheetLabelTemplate(labelClass, ast.metadata),
+  });
+  const evaluation = evaluateTemplateAst(ast, model as unknown as Record<string, unknown>, {
+    bindingAliases: INVOICE_TEMPLATE_BINDING_ALIASES,
+  });
+  const violation = findDisallowedLabelQrContent(ast, evaluation, sample, locale ? { locale } : {});
+  if (!violation) return null;
+  return actionError(
+    labelQrContentMessage(violation),
+    violation.skuAllowed
+      ? 'msp/billing:errors.documentTemplate.labelQrContentProduct'
+      : 'msp/billing:errors.documentTemplate.labelQrContent',
+    { node: violation.nodeId },
+  );
+}
+
 export const saveDocumentTemplate = withAuth(
   async (
     user,
@@ -118,6 +157,8 @@ export const saveDocumentTemplate = withAuth(
     if (type === 'work-tag') {
       const metadataError = validateWorkTagMetadata(input.templateAst);
       if (metadataError) return { success: false, error: metadataError };
+      const qrError = labelQrContentError(input.templateAst);
+      if (qrError) return qrError;
     }
 
     const { knex } = await createTenantKnex();
@@ -346,20 +387,41 @@ export const runAuthoritativeTemplatePreview = withAuth(
       }
       previewModel = existing as unknown as Record<string, unknown>;
     } else {
-      const sample = getDocumentTypeRegistryEntry(type).buildSampleViewModel();
+      // A label template names the class it prints, so the sample matches what the template binds.
+      const sample = getDocumentTypeRegistryEntry(type).buildSampleViewModel(
+        typeof templateAst.metadata?.labelClass === 'string' ? templateAst.metadata.labelClass : undefined,
+      );
       // Show the tenant's real "Your Company" branding on the sample, resolved through the same adapter
-      // the live document uses. Null branding keeps the sample's synthetic issuer.
+      // the live document uses. Null branding keeps the sample's synthetic issuer. Labels carry their
+      // issuer in the camelCase `LabelTenantClient` shape, so they overlay through their own helper.
       const tenantParty = await fetchTenantParty(knex, tenant).catch(() => null);
-      previewModel = overlaySalesOrderSampleTenant(sample, tenantParty);
+      previewModel = type === 'work-tag'
+        ? (overlayLabelSampleTenant(sample as unknown as LabelViewModel, tenantParty) as unknown as Record<string, unknown>)
+        : overlaySalesOrderSampleTenant(sample, tenantParty);
     }
 
+    const previewLocale = normalizeLocale(locale) ?? undefined;
+
     if (type === 'work-tag') {
-      // The preview shows what the printed label shows: hidden fields nulled, display lines derived.
-      const sampleLabel = previewModel as unknown as LabelViewModel;
+      // A QR the print path would refuse must not preview as if the label were fine: the same rule
+      // runs here, against the same sample, so the author sees it before the warehouse does.
+      const qrError = labelQrContentError(templateAst, previewLocale);
+      if (qrError) return qrError;
+      // The preview shows what the printed label shows: hidden fields nulled, display lines derived,
+      // and the same worksheet line-budget rules as the print path (`renderLabelBatchHtml`), keyed
+      // on the page size the template declares.
+      // The template decides what the preview shows: its own label class (the editor always records
+      // it in `metadata.labelClass`; a custom without it keeps the read-time default) and its declared
+      // page size — never the sample's hard-coded class. An asset, RMA or staging template therefore
+      // previews with the same field gates the print path applies to those labels, even when it is
+      // authored on worksheet-sized paper.
+      const templateLabelClass = labelClassOfCustomTemplate(templateAst);
+      const sampleLabel = { ...previewModel, labelClass: templateLabelClass } as unknown as LabelViewModel;
       previewModel = buildLabelModel(
         sampleLabel,
         sampleLabel.tenantClient,
-        templateAst.metadata?.labelSettings?.hiddenFields
+        templateAst.metadata?.labelSettings?.hiddenFields,
+        { worksheet: isWorksheetLabelTemplate(templateLabelClass, templateAst.metadata) }
       ) as unknown as Record<string, unknown>;
     }
 
@@ -371,14 +433,26 @@ export const runAuthoritativeTemplatePreview = withAuth(
     const dateFormat = await createPDFGenerationService(tenant).resolveRenderCountry(
       existingDocumentId ? { salesOrderId: existingDocumentId } : {}
     );
+    const printGeometry = getDocumentTypeRegistryEntry(type).printGeometry;
     const html = await renderTemplateAstHtmlDocument(templateAst, evaluation, {
       title: 'Preview',
       knex,
-      locale: normalizeLocale(locale) ?? undefined,
+      locale: previewLocale,
       dateFormat,
-      // A label is drawn on the cell it prints in (same size, margin and clipping); documents stay unframed.
-      previewSheet: resolveTemplatePreviewSheetFromAst(templateAst, getDocumentTypeRegistryEntry(type).printGeometry) ?? undefined,
+      // A label is drawn on the single cell it prints in (same size, margin and clipping). A document
+      // prints across many pages, so it is drawn as those pages below instead of framed here.
+      previewSheet:
+        printGeometry === 'label-cell'
+          ? resolveTemplatePreviewSheetFromAst(templateAst, printGeometry) ?? undefined
+          : undefined,
+      printGeometry,
     });
-    return { html };
+    if (printGeometry === 'label-cell') {
+      return { html };
+    }
+    const { paginateDocumentPreviewHtml } = await import('../lib/invoice-template-ast/previewPagination.server');
+    // No caption locale: the author reading the preview is captioned in their own language, whatever
+    // language they asked to see the document itself in.
+    return { html: (await paginateDocumentPreviewHtml(html, templateAst)).html };
   },
 );

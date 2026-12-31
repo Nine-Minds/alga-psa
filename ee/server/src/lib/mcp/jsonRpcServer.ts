@@ -20,6 +20,9 @@ import { writeAgentAudit } from './agentAudit';
 import { resolvePublicBaseUrl, resolveInternalBaseUrl } from './baseUrl';
 import { looksLikeAlgaToken, verifyAccessToken } from './oauth/tokens';
 import { isGrantActive } from './oauth/grants';
+import { discoverResult, serverCapabilities } from './events/capabilities';
+import type { McpEventsOwner } from './events/owner';
+import { shouldAdvertiseEvents } from './events/settings';
 import { mintUserSessionKey } from './oauth/userSession';
 import { isApiCredentialsRefusedError } from '@alga-psa/authorization/subject/principalKind';
 
@@ -33,6 +36,7 @@ import { isApiCredentialsRefusedError } from '@alga-psa/authorization/subject/pr
 // through the authorization kernel (see docs/plans/.../design.md §10).
 
 const PROTOCOL_VERSION = '2025-06-18';
+const SERVER_INFO = { name: 'alga-psa', version: '0.1.0' };
 
 interface JsonRpcMessage {
   jsonrpc?: string;
@@ -48,6 +52,8 @@ interface DispatchCtx {
   // When set, this is an agent session — tool calls are attributed + audited.
   agentId?: string;
   tenant?: string;
+  owner: McpEventsOwner;
+  protocolVersionHeader: string | null;
 }
 
 /** Header that makes a service-principal key act as a named user (PRD R5). */
@@ -117,8 +123,8 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
     case 'initialize':
       return rpcResult(id, {
         protocolVersion: (m.params?.protocolVersion as string) ?? PROTOCOL_VERSION,
-        capabilities: { tools: {} },
-        serverInfo: { name: 'alga-psa', version: '0.1.0' },
+        capabilities: serverCapabilities(await shouldAdvertiseEvents(ctx.owner.tenant)),
+        serverInfo: SERVER_INFO,
         instructions: MCP_SERVER_INSTRUCTIONS,
       });
     case 'notifications/initialized':
@@ -174,6 +180,18 @@ async function handleOne(m: JsonRpcMessage, ctx: DispatchCtx): Promise<object | 
       }
       return rpcResult(id, out);
     }
+    case 'server/discover':
+      // Answered only with events on: it moves dual-era clients to protocol 2026-07-28, tools included.
+      return await shouldAdvertiseEvents(ctx.owner.tenant)
+        ? rpcResult(id, discoverResult(SERVER_INFO, MCP_SERVER_INSTRUCTIONS))
+        : rpcError(id, -32601, `Method not found: ${m.method}`);
+    case 'events/list':
+    case 'events/subscribe':
+    case 'events/unsubscribe': {
+      // Loaded on demand: tool traffic does not need the authorization and webhook modules.
+      const { handleEventsRpc } = await import('./events/rpc');
+      return { jsonrpc: '2.0', id, ...(await handleEventsRpc(ctx.owner, m.method, m.params, ctx.protocolVersionHeader)) };
+    }
     default:
       return rpcError(id, -32601, `Method not found: ${m?.method}`);
   }
@@ -183,6 +201,8 @@ interface ResolvedAuth {
   apiKey: string;
   agentId?: string;
   tenant?: string;
+  /** Who is calling, by the credential that outlives this request. */
+  owner: McpEventsOwner;
 }
 
 /**
@@ -217,7 +237,16 @@ async function resolveAuth(
       if (isApiCredentialsRefusedError(error)) return { ok: false, status: 403, error: error.message };
       throw error;
     }
-    return { ok: true, auth: { apiKey: sessionKey, tenant: claims.tenant } };
+    return {
+      ok: true,
+      auth: {
+        apiKey: sessionKey,
+        tenant: claims.tenant,
+        owner: {
+          tenant: claims.tenant, ownerKind: 'mcp_user', ownerUserId: claims.userId, ownerConnectionId: claims.grantId,
+        },
+      },
+    };
   }
 
   // (2) IdP-delegated agent JWT (legacy/unattended path — unchanged).
@@ -247,14 +276,38 @@ async function resolveAuth(
       }
       throw error;
     }
-    return { ok: true, auth: { apiKey: sessionKey, agentId: resolved.agent.agent_id, tenant: resolved.tenant } };
+    return {
+      ok: true,
+      auth: {
+        apiKey: sessionKey,
+        agentId: resolved.agent.agent_id,
+        tenant: resolved.tenant,
+        owner: {
+          tenant: resolved.tenant,
+          ownerKind: 'mcp_agent',
+          ownerUserId: resolved.backingUserId as string,
+          ownerConnectionId: resolved.agent.agent_id,
+        },
+      },
+    };
   }
 
   const apiKey = xApiKey ?? bearer;
   if (!apiKey) return { ok: false, status: 401, error: 'Authentication required', wwwAuthenticate: true };
   const keyRecord = await ApiKeyServiceForApi.validateApiKeyAnyTenant(apiKey);
   if (!keyRecord) return { ok: false, status: 401, error: 'Invalid or expired API key' };
-  return { ok: true, auth: { apiKey } };
+  return {
+    ok: true,
+    auth: {
+      apiKey,
+      owner: {
+        tenant: keyRecord.tenant,
+        ownerKind: 'mcp_api_key',
+        ownerUserId: keyRecord.user_id,
+        ownerConnectionId: keyRecord.api_key_id,
+      },
+    },
+  };
 }
 
 export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> {
@@ -288,6 +341,8 @@ export async function handleMcpJsonRpc(req: NextRequest): Promise<NextResponse> 
     baseUrl: resolveInternalBaseUrl(),
     agentId: auth.agentId,
     tenant: auth.tenant,
+    owner: auth.owner,
+    protocolVersionHeader: req.headers.get('mcp-protocol-version'),
   };
 
   const responses: object[] = [];

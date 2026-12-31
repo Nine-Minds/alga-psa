@@ -1,8 +1,6 @@
 {
   "common": {
     "actions": {
-      "save": "Enregistrer les paramètres",
-      "saving": "Enregistrement...",
       "reset": "Réinitialiser",
       "refresh": "Actualiser",
       "close": "Fermer",
@@ -129,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Nom d'utilisateur",
@@ -170,7 +167,8 @@
         "label": "Boîte aux lettres d'envoi",
         "placeholder": "Sélectionner une boîte aux lettres Microsoft 365 connectée",
         "none": "Ajoutez et autorisez d'abord un fournisseur Microsoft 365 dans l'onglet E-mail entrant.",
-        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send."
+        "help": "Les messages sont envoyés depuis cette boîte aux lettres via Microsoft Graph et enregistrés dans Éléments envoyés. Reconnectez les boîtes aux lettres existantes pour accorder Mail.Send.",
+        "loadFailed": "Échec du chargement des boîtes aux lettres Microsoft 365"
       }
     },
     "domains": {
@@ -254,7 +252,7 @@
         "unknownBoard": "Tableau inconnu"
       },
       "actions": {
-        "add": "Ajouter",
+        "add": "Ajouter un expéditeur",
         "verify": "Vérifier",
         "delete": "Supprimer"
       },
@@ -264,7 +262,7 @@
         "domain": "Domaine vérifié",
         "sendThrough": "Envoyer via",
         "displayName": "Nom affiché",
-        "displayNamePlaceholder": "Équipe Assistance"
+        "displayNamePlaceholder": "Équipe assistance"
       },
       "smtpHelp": "Votre relais SMTP doit autoriser cette adresse.",
       "microsoftHelp": "La boîte connectée doit disposer de l’autorisation Exchange Send As pour cette adresse.",
@@ -273,6 +271,11 @@
         "saveFailed": "Impossible d’ajouter l’expéditeur. Vérifiez l’adresse et réessayez.",
         "duplicateRoute": "Cette route d’expéditeur existe déjà.",
         "saveRoutingFailed": "Impossible d’enregistrer la route d’expéditeur. Réessayez."
+      },
+      "status": {
+        "unverified": "Non vérifié",
+        "verified": "Vérifié",
+        "failed": "Échec"
       }
     }
   },
@@ -317,7 +320,7 @@
       "description": "Configurez les valeurs par défaut pour les tickets créés à partir du traitement des e-mails"
     },
     "actions": {
-      "addDefaults": "Ajouter des valeurs par défaut"
+      "addDefaults": "Nouvelles valeurs par défaut"
     },
     "form": {
       "editTitle": "Modifier les valeurs par défaut du ticket",
@@ -330,7 +333,8 @@
     },
     "badges": {
       "active": "Actif",
-      "inactive": "Inactif"
+      "inactive": "Inactif",
+      "priorityNotOnBoard": "Priorité absente de ce tableau"
     },
     "fields": {
       "board": "Tableau :",
@@ -349,6 +353,7 @@
     },
     "help": {
       "title": "Fonctionnement",
+      "description": "Quand ces valeurs par défaut s'appliquent à un ticket.",
       "items": {
         "providerReference": "• Chaque fournisseur de messagerie peut référencer une configuration de valeurs par défaut de ticket",
         "requiredValues": "• Lorsqu'un e-mail crée un ticket, ces valeurs par défaut fournissent les champs obligatoires",
@@ -378,7 +383,8 @@
       "clientPortfolio": "enregistrements pour le portefeuille client du principal",
       "selectedClients": "enregistrements dans les portées client sélectionnées",
       "sameTeam": "enregistrements appartenant à la même équipe",
-      "selectedBoards": "enregistrements dans les tableaux sélectionnés"
+      "selectedBoards": "enregistrements dans les tableaux sélectionnés",
+      "sameVisibilityGroup": "enregistrements des contacts qui partagent un groupe de contacts avec la personne qui consulte"
     },
     "constraintSummaries": {
       "notSelfApprover": "bloque l'auto-approbation",
@@ -397,7 +403,6 @@
       "description": "La gestion avancée des bundles d'autorisation est disponible dans le forfait Pro. Effectuez une mise à niveau pour gérer les bundles de restriction réutilisables."
     },
     "hero": {
-      "badge": "Espace Pro",
       "title": "Bundles d'autorisation",
       "subtitle": "Gérez la restriction d'accès Pro avec des révisions de brouillon, des affectations ciblées et une simulation sûre depuis un centre de contrôle unique.",
       "newBundle": "Nouveau bundle",
@@ -423,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliothèque",
       "title": "Bibliothèque de bundles d'autorisation",
       "description": "Parcourez le statut des bundles, gérez les changements de cycle de vie et ouvrez un espace de travail dédié pour un bundle à la fois.",
       "searchPlaceholder": "Rechercher des bundles par nom ou description",
@@ -466,7 +470,6 @@
       }
     },
     "workspace": {
-      "backToLibrary": "Retour à la bibliothèque",
       "updatedWithAssignments": "Mis à jour {{date}} · {{count}} affectation(s) active(s)",
       "eyebrow": "Espace de travail du bundle",
       "fallbackBundleName": "Bundle sélectionné",
@@ -561,8 +564,7 @@
       "groupEmpty": "Aucune affectation {{target}}.",
       "statusActions": {
         "disable": "Désactiver",
-        "enable": "Activer",
-        "saving": "Enregistrement..."
+        "enable": "Activer"
       },
       "statusLabels": {
         "active": "actif",
@@ -616,7 +618,7 @@
       "descriptionPlaceholder": "Bundle de restriction réutilisable pour une équipe, un groupe de clients ou un workflow spécifique."
     },
     "clone": {
-      "copySuffix": "{{name}} Copie"
+      "copySuffix": "{{name}} copie"
     },
     "errors": {
       "loadBundles": "Échec du chargement des bundles.",
@@ -644,6 +646,7 @@
         "unsupportedAction": "Le simulateur prend en charge les vérifications Lire, Créer, Modifier, Supprimer et Approuver. Choisissez l’une de ces actions et réessayez.",
         "unsupportedResource": "Ce type d'enregistrement n'est pas encore disponible dans le simulateur. Choisissez un type d'enregistrement pris en charge et réessayez.",
         "clientTicketNotSupported": "Les vérifications de tickets pour les utilisateurs clients ne sont pas encore disponibles dans le simulateur, car la visibilité du tableau de tickets n'est pas incluse. Essayez avec un utilisateur interne, ou vérifiez l'accès aux tickets client dans l'application.",
+        "serviceRequestNotSupported": "Les vérifications des demandes de service ne sont pas encore disponibles dans le simulateur, car les groupes de contacts et les liens hiérarchiques ne sont pas pris en compte. Vérifiez l'accès dans le portail client.",
         "syntheticRecordRequired": "Ce type d’enregistrement n’a pas d’enregistrements stockés à choisir. Utilisez un scénario d’enregistrement synthétique et réessayez."
       },
       "saveBaseline": "Impossible de modifier le statut fermé du bundle."
@@ -659,7 +662,8 @@
       "client": "Clients",
       "contact": "Contacts",
       "interaction": "Interactions",
-      "schedule_entry": "Entrées de planning"
+      "schedule_entry": "Entrées de planning",
+      "service_request_submission": "Demandes de service"
     },
     "actions": {
       "read": "Lire",
@@ -676,7 +680,6 @@
       "empty": "Aucun client. Un utilisateur dont le portefeuille est vide se voit refuser tout ce que couvre une règle de portefeuille de clients.",
       "removeClient": "Retirer {{client}}",
       "save": "Enregistrer le portefeuille",
-      "saving": "Enregistrement...",
       "saved": "Portefeuille de clients enregistré.",
       "errors": {
         "load": "Impossible de charger le portefeuille de clients.",
@@ -699,10 +702,8 @@
       "startDate": "Date de début",
       "endDate": "Date de fin",
       "status": "Statut",
-      "recipient": "Destinataire",
-      "recipientPlaceholder": "Rechercher un e-mail…",
-      "ticket": "Ticket",
-      "ticketPlaceholder": "Ticket n°…",
+      "recipientPlaceholder": "Rechercher par destinataire…",
+      "ticket": "Numéro de ticket",
       "statusOptions": {
         "all": "Tous",
         "sent": "Envoyé",
@@ -858,7 +859,8 @@
           "pass": "Réussi",
           "warn": "Avertissement",
           "fail": "Échec",
-          "skip": "Ignoré"
+          "skip": "Ignoré",
+          "info": "Info"
         },
         "steps": {
           "edition_tier_rbac": "Édition, niveau et disponibilité de l’accès",
@@ -936,8 +938,9 @@
             "other": "Autre"
           },
           "details": {
-            "completed": "Terminé",
-            "latestSyncFailure": "Dernier échec de synchronisation"
+            "latestSyncFailure": "Dernier échec de synchronisation",
+            "completeYes": "Terminé : oui",
+            "completeNo": "Terminé : non"
           },
           "columns": {
             "client": "Client",
@@ -948,7 +951,8 @@
             "details": "Détails"
           },
           "complete": "Terminé",
-          "partial": "Partiel"
+          "partial": "Partiel",
+          "partialRun": "(partiel)"
         },
         "remedies": {
           "connectEntra": "Connectez Microsoft Entra depuis Paramètres > Intégrations > Entra.",
@@ -1002,6 +1006,11 @@
           "schedulePaused": "La synchronisation automatique est activée, mais la planification Temporal est suspendue ; aucune exécution ne sera lancée.",
           "temporalWorkerUnknown": "Temporal est accessible, mais aucune donnée sur les processus interrogeant la file n’est disponible ; leur disponibilité n’a pas pu être confirmée.",
           "managedTenantConsentMissing": "Microsoft a accepté la connexion, mais a refusé la liste des locataires gérés. Un administrateur général doit consentir aux autorisations demandées."
+        },
+        "connectionStatuses": {
+          "connected": "Connecté",
+          "disconnected": "Déconnecté",
+          "validation_failed": "Échec de la validation"
         }
       }
     }

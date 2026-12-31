@@ -1,0 +1,78 @@
+[
+  {
+    "id": "T001",
+    "description": "DB-backed: create a draft with two lines over the service, submit it, receive a line; statuses move draft, open, partially_received and line defaults came from the vendor price list",
+    "featureIds": [
+      "F001",
+      "F003",
+      "F004",
+      "F008",
+      "F011"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T002",
+    "description": "DB-backed: add, edit and remove a line on a draft; totals and line rows reflect each change",
+    "featureIds": [
+      "F005",
+      "F006",
+      "F007"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T003",
+    "description": "DB-backed guards: line currency mismatch, zero quantity, submit with no lines, remove a received line, cancel after receipt and delete of a non-draft are each refused with the right status and leave the order unchanged",
+    "featureIds": [
+      "F001",
+      "F007",
+      "F008",
+      "F009",
+      "F010",
+      "F013"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T004",
+    "description": "Cancel is idempotent on a cancelled order",
+    "featureIds": [
+      "F009"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T005",
+    "description": "Permission: a key without purchase_order create, update or delete gets 403 on the matching routes",
+    "featureIds": [
+      "F012"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T006",
+    "description": "Create, submit and cancel emit the purchase order events once, after commit",
+    "featureIds": [
+      "F014"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T007",
+    "description": "Existing purchase order server action tests still pass against the extracted cores",
+    "featureIds": [
+      "F002"
+    ],
+    "implemented": false
+  },
+  {
+    "id": "T008",
+    "description": "OpenAPI registry contains the seven routes with body schemas",
+    "featureIds": [
+      "F015",
+      "F016"
+    ],
+    "implemented": false
+  }
+]

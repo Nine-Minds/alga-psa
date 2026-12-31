@@ -5,7 +5,9 @@
  *
  * Two credential types are accepted:
  *
- * - An API key (`x-api-key`) that validates and belongs to MASTER_BILLING_TENANT_ID.
+ * - An API key (`x-api-key`) that validates, belongs to MASTER_BILLING_TENANT_ID, and whose
+ *   owner holds TENANT_MANAGEMENT_PERMISSION. Any internal user can mint a key for
+ *   themselves, so tenant membership alone would let them act as an operator.
  *   This is how the control-panel extensions reach these routes via uiProxy; the
  *   runner forwards the acting operator as `x-user-id` / `x-user-email` for audit only.
  * - A browser session for an internal user of the master billing tenant who holds
@@ -18,6 +20,7 @@
 import type { NextRequest } from 'next/server';
 import { hasPermission } from '@alga-psa/auth';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { findUserByIdForApi } from '@alga-psa/users/actions';
 import { ApiKeyServiceForApi } from '@/lib/services/apiKeyServiceForApi';
 
 export interface MasterTenantCaller {
@@ -50,6 +53,18 @@ export async function assertMasterTenantAccess(request: NextRequest): Promise<Ma
     }
     if (keyRecord.tenant !== masterTenantId) {
       throw new Error(MASTER_TENANT_ERRORS.wrongTenant);
+    }
+    // Checked against the key's owner, never the caller-supplied x-user-id.
+    const owner = await findUserByIdForApi(keyRecord.user_id, masterTenantId);
+    if (
+      !owner ||
+      !(await hasPermission(
+        { ...owner, tenant: masterTenantId } as Parameters<typeof hasPermission>[0],
+        TENANT_MANAGEMENT_PERMISSION.resource,
+        TENANT_MANAGEMENT_PERMISSION.action,
+      ))
+    ) {
+      throw new Error(MASTER_TENANT_ERRORS.missingPermission);
     }
 
     const extensionId = request.headers.get('x-alga-extension');

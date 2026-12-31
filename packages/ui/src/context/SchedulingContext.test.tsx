@@ -45,6 +45,7 @@ describe('SchedulingContext', () => {
       renderAgentSchedule: (agentId: string) => <div data-testid={`custom-${agentId}`} />,
       launchTimeEntry: launchSpy,
       launchScheduleEntry: vi.fn(),
+      renderCommentTimeLog: () => null,
       fetchTimeEntriesForTicket: vi.fn(),
       deleteTimeEntry: vi.fn(),
     };

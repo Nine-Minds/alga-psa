@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { BaseEmailParams } from './BaseEmailService';
+import { reviveQueuedAttachmentParams } from './queuedAttachments';
 
 /**
  * Delayed email entry stored in Redis
@@ -463,7 +464,10 @@ export class DelayedEmailQueue {
         );
         if (data) {
           try {
-            const entry = JSON.parse(data) as DelayedEmailEntry;
+            const parsed = JSON.parse(data) as DelayedEmailEntry;
+            // JSON.parse leaves attachment Buffers as `{type:'Buffer',data}`; restore them
+            // before any provider sees them.
+            const entry = { ...parsed, params: reviveQueuedAttachmentParams(parsed.params) };
             if (!byTenant.has(entry.tenantId)) {
               byTenant.set(entry.tenantId, []);
             }

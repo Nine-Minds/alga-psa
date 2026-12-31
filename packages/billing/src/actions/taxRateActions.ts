@@ -3,6 +3,7 @@
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { ITaxRate, DeletionValidationResult } from '@alga-psa/types';
 import { TaxService, normalizeTaxCapAmount } from '../services/taxService';
+import { deleteUnmappedTaxComponents, TaxComponentInUseError } from '../lib/taxComponentDeletion';
 import { v4 as uuid4 } from 'uuid';
 import { createTenantKnex } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -32,7 +33,7 @@ type TaxRateActionError = ActionMessageError | ActionPermissionError;
 
 class TenantDefaultTaxRateDeleteError extends Error {
   constructor() {
-    super('This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.');
+    super('This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.');
     this.name = 'TenantDefaultTaxRateDeleteError';
   }
 }
@@ -42,7 +43,7 @@ function tenantDefaultDeleteResult(): DeleteTaxRateResult {
     success: false,
     canDelete: false,
     code: 'IS_DEFAULT',
-    message: 'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.',
+    message: 'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.',
     dependencies: [{
       type: 'tenant_default_tax_rate',
       count: 1,
@@ -52,12 +53,15 @@ function tenantDefaultDeleteResult(): DeleteTaxRateResult {
     alternatives: [{
       action: 'replace_default',
       label: 'Choose a replacement default',
-      description: 'Set another rate as the tenant default in Billing Settings → Tax Rates, then delete this one.',
+      description: 'Set another rate as the tenant default in Billing settings → Tax rates, then delete this one.',
     }],
   };
 }
 
 function taxRateActionErrorFrom(error: unknown): TaxRateActionError | null {
+  if (error instanceof TaxComponentInUseError) {
+    return actionError(error.message, 'msp/billing-settings:errors.tax.componentInUse');
+  }
   if (error instanceof ProductAccessError) {
     return permissionError('Permission denied: Billing tax rates are not available for this tenant.', 'msp/billing-settings:errors.taxRate.notAvailableForTenant');
   }
@@ -94,9 +98,9 @@ function taxRateActionErrorFrom(error: unknown): TaxRateActionError | null {
           'This tax rate is the tenant default and these changes would make it invalid. Choose a different default first, then edit this rate.',
           'msp/billing-settings:errors.taxRate.defaultMutationBlocked'
         );
-      case 'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.':
+      case 'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.':
         return actionError(
-          'This tax rate is the tenant default. Choose a different default in Billing Settings before deleting it.',
+          'This tax rate is the tenant default. Choose a different default in Billing settings before deleting it.',
           'msp/billing-settings:errors.taxRate.defaultDeleteBlocked'
         );
     }
@@ -353,6 +357,7 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
       const db = tenantDb(trx, tenantId);
       const exists = await db.table('tax_rates')
         .where({ tax_rate_id: taxRateId })
+        .forUpdate()
         .first('tax_rate_id');
       if (!exists) {
         throw new Error('Tax rate not found or already deleted.');
@@ -369,11 +374,11 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
       await db.parentScopedTable('composite_tax_mappings')
         .where({ composite_tax_id: taxRateId })
         .del();
-      await db.table('tax_components').where({ tax_rate_id: taxRateId }).del();
+      await deleteUnmappedTaxComponents(trx, tenantId, { tax_rate_id: taxRateId });
       await db.parentScopedTable('tax_holidays')
         .where({ tax_rate_id: taxRateId })
         .del();
-      await db.parentScopedTable('tax_rate_thresholds')
+      await db.unscoped('tax_rate_thresholds', 'Parent rate locked for this tenant above, Citus requires a separate write')
         .where({ tax_rate_id: taxRateId })
         .del();
 
@@ -414,6 +419,8 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
     }
     if (isActionMessageError(expected)) {
       return {
+        // withAuth localizes actionError using the original messageKey.
+        ...expected,
         success: false,
         canDelete: false,
         code: 'VALIDATION_FAILED',

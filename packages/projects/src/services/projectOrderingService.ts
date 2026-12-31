@@ -34,7 +34,8 @@ async function writeOrderKeys(
 ): Promise<boolean> {
   return withTransaction(conn, async trx => {
     const isPhase = 'projectId' in scope;
-    const query = scopedRows(trx, tenant, scope).orderByRaw('order_key ASC NULLS LAST');
+    // Byte order, as needsRepair and the board compare keys; a locale collation would scramble a healthy long column.
+    const query = scopedRows(trx, tenant, scope).orderByRaw('order_key COLLATE "C" ASC NULLS LAST');
     if (isPhase) query.orderBy('end_date');
     const rows = await query.orderBy(isPhase ? 'phase_id' : 'task_id') as OrderedRow[];
     if (rows.length === 0 || (!force && !needsRepair(rows))) return false;

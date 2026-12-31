@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const statusMock = vi.hoisted(() => vi.fn());
 const warnMock = vi.hoisted(() => vi.fn());
 
-vi.mock('../lib/portalDomainStatus', () => ({ getPortalDomainStatusForTenant: statusMock }));
+vi.mock('../lib/portalDomainStatus', () => ({ getPortalDomainForTenant: statusMock }));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: warnMock, info: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));

@@ -56,7 +56,10 @@
     "hint": "Passa il mouse su un tasto per l'anteprima, fai clic per riassociare. Attiva i livelli dei modificatori qui sopra per vedere le scorciatoie con prefisso.",
     "modified": "Modificata",
     "notSet": "Non impostata",
-    "modHint": "mod corrisponde a {{modKey}} su questo dispositivo"
+    "modHint": "mod corrisponde a {{modKey}} su questo dispositivo",
+    "layers": {
+      "plain": "Senza modificatori"
+    }
   },
   "help": {
     "title": "Scorciatoie da tastiera",
@@ -127,7 +130,7 @@
     },
     "ai": {
       "quickAsk": {
-        "label": "Chiedi rapidamente all’IA",
+        "label": "Domanda rapida all’IA",
         "description": "Avvia una richiesta rapida all’assistente IA."
       }
     },
@@ -396,6 +399,12 @@
         "label": "Mostra suggerimenti per i link in una nuova scheda",
         "description": "Mostra i suggerimenti da tastiera e, quando possibile, apre i link in una nuova scheda."
       }
+    },
+    "designer": {
+      "toggleFocusMode": {
+        "label": "Attiva o disattiva la modalità focus",
+        "description": "Espandi l’editor di layout a tutta la finestra o torna al layout normale."
+      }
     }
   },
   "platform": {
@@ -426,5 +435,10 @@
       "recordPrompt": "Registra macro: premi un registro",
       "playPrompt": "Esegui macro: premi un registro"
     }
+  },
+  "profiles": {
+    "default": "Predefinito",
+    "vim": "Stile Vim",
+    "emacs": "Stile Emacs"
   }
 }

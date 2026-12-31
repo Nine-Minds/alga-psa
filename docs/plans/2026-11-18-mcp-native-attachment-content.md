@@ -320,7 +320,7 @@ Bytes come from `StorageService.downloadFile(file_id)` inside `AttachmentSource.
 
 **OpenAPI and registry**
 
-- The endpoint is registered in `server/src/lib/api/openapi/routes/documents.ts` (`x-rbac-resource: ticket`, `x-rbac-action: read`) with **`x-chat-exclude: true`**.
+- The endpoint is registered in `server/src/lib/api/openapi/routes/documents.ts` (`x-rbac-resource: ticket`, `x-rbac-action: read`) with **`x-chat-callable: false`**.
 - `ee/scripts/generate-chat-registry.mjs` gains a check that skips operations carrying that flag. Reason: through `call_api_endpoint` this response would reach the model as base64 inside JSON text, which is the bug being fixed. Only `read_attachment` calls it.
 - Registry overrides in `ee/docs/api-registry/tickets.json` for `GET /api/v1/tickets/{id}/documents/{documentId}`, and in `documents.json` for both download routes, say: "to read an attachment's content, use read_attachment".
 
@@ -474,7 +474,7 @@ Each stage ends green before the next starts. Stage 1 must merge with byte-ident
    - *Proof:* existing preview generator tests still pass.
 5. **Ticket read gate.** Extract `authorizeTicketDocuments` and point `ApiTicketController.getDocuments`/`assertTicketDocumentReadAllowed` at it. Add `listReadableDocuments` to the ticket adapter, and add the ticket-number resolution.
    - *Proof:* the existing ticket document API tests pass unchanged.
-6. **REST endpoint.** Add `ApiDocumentController.readContent()`, the route, the zod schema, OpenAPI with `x-chat-exclude`, the generator skip, the registry overrides, and the regeneration.
+6. **REST endpoint.** Add `ApiDocumentController.readContent()`, the route, the zod schema, OpenAPI with `x-chat-callable: false`, the generator skip, the registry overrides, and the regeneration.
    - *Proof:* integration tests:
      - another tenant's ticket → 404;
      - no `ticket:read` → 403;

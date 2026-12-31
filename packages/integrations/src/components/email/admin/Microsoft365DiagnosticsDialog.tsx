@@ -12,6 +12,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { CheckCircle, AlertCircle, XCircle, Clock, Copy } from 'lucide-react';
 import type { PublicEmailProvider } from '../types';
 import { runMicrosoft365Diagnostics } from '@alga-psa/integrations/actions';
@@ -91,7 +92,7 @@ export function Microsoft365DiagnosticsDialog({
   };
 
   const title = provider?.providerType === 'microsoft'
-    ? t('microsoft365.title.microsoft', { defaultValue: 'Microsoft 365 Diagnostics' })
+    ? t('microsoft365.title.microsoft', { defaultValue: 'Microsoft 365 diagnostics' })
     : t('microsoft365.title.default', { defaultValue: 'Diagnostics' });
 
   const renderStatusBadge = (status: Microsoft365DiagnosticsStep['status']) => {
@@ -111,7 +112,7 @@ export function Microsoft365DiagnosticsDialog({
   const overallStatusKey = `microsoft365.statuses.${report?.summary.overallStatus ?? 'skip'}`;
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="m365-diag-close" variant="outline" onClick={onClose}>
         {t('common.actions.close', { defaultValue: 'Close' })}
       </Button>
@@ -139,7 +140,7 @@ export function Microsoft365DiagnosticsDialog({
         </Alert>
 
         {provider && (
-          <div className="text-sm text-muted-foreground mb-4">
+          <div className="text-sm text-muted-foreground mb-block">
             {t('microsoft365.labels.provider', { defaultValue: 'Provider:' })}{' '}
             <span className="font-medium text-foreground">{provider.providerName}</span> ·{' '}
             {t('microsoft365.labels.mailbox', { defaultValue: 'Mailbox:' })}{' '}
@@ -148,7 +149,7 @@ export function Microsoft365DiagnosticsDialog({
         )}
 
         {loading && (
-          <div className="flex items-center justify-center p-6">
+          <div className="flex items-center justify-center p-empty">
             <LoadingIndicator
               layout="stacked"
               text={t('microsoft365.states.running', { defaultValue: 'Running diagnostics...' })}
@@ -164,7 +165,7 @@ export function Microsoft365DiagnosticsDialog({
         )}
 
         {report && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {report.diagnosticSource === 'oauth_callback' && (
               <Alert>
                 <AlertDescription>
@@ -175,7 +176,7 @@ export function Microsoft365DiagnosticsDialog({
                 </AlertDescription>
               </Alert>
             )}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="text-sm">
                 {t('microsoft365.labels.overall', { defaultValue: 'Overall:' })}{' '}
                 <span className="font-medium">
@@ -194,20 +195,20 @@ export function Microsoft365DiagnosticsDialog({
                 )}
               </div>
               <Button id="m365-diag-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                <Copy className="h-4 w-4 mr-2" />
+                <Copy className="h-4 w-4 mr-toolbar" />
                 {copied
                   ? t('microsoft365.actions.copied', { defaultValue: 'Copied' })
-                  : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy Support Bundle' })}
+                  : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
               </Button>
             </div>
 
             {report.recommendations?.length > 0 && (
               <Alert>
                 <AlertDescription>
-                  <div className="font-medium mb-1">
+                  <div className="font-medium mb-label">
                     {t('microsoft365.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {report.recommendations.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -218,16 +219,16 @@ export function Microsoft365DiagnosticsDialog({
 
             <div className="border rounded-md divide-y">
               {report.steps.map((step) => (
-                <details key={step.id} className="p-3">
-                  <summary className="cursor-pointer select-none flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                <details key={step.id} className="p-tile">
+                  <summary className="cursor-pointer select-none flex items-center justify-between gap-block">
+                    <div className="flex items-center gap-toolbar min-w-0">
                       {statusIcon(step.status)}
                       <span className="font-medium truncate">{step.title}</span>
                       <span className="text-xs text-muted-foreground">({step.durationMs}ms)</span>
                     </div>
                     <div className="shrink-0">{renderStatusBadge(step.status)}</div>
                   </summary>
-                  <div className="mt-2 text-sm space-y-2">
+                  <div className="mt-head text-sm space-y-2">
                     {step.http && (
                       <div className="text-xs text-muted-foreground">
                         {step.http.method} {step.http.path || step.http.url || ''}{' '}
@@ -242,7 +243,7 @@ export function Microsoft365DiagnosticsDialog({
                           {t('microsoft365.labels.error', { defaultValue: 'Error' })}
                         </div>
                         <div>{step.error.message}</div>
-                        <div className="text-xs mt-1">
+                        <div className="text-xs mt-fact">
                           {step.error.status ? `status: ${step.error.status}` : ''}
                           {step.error.code ? ` · code: ${step.error.code}` : ''}
                           {step.error.requestId ? ` · request-id: ${step.error.requestId}` : ''}
@@ -250,9 +251,9 @@ export function Microsoft365DiagnosticsDialog({
                       </div>
                     )}
                     {step.data && (
-                      <pre className="text-xs bg-muted rounded p-2 overflow-auto">
+                      <CodeBlock>
                         {JSON.stringify(step.data, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     )}
                   </div>
                 </details>

@@ -24,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Activity, ActivityType } from '@alga-psa/types';
 import { useUserPreference } from '@alga-psa/user-composition/hooks';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Input } from '@alga-psa/ui/components/Input';
 import {
@@ -34,7 +35,6 @@ import {
 } from '@alga-psa/ui/components/DropdownMenu';
 import { toast } from 'react-hot-toast';
 import {
-  Plus,
   Trash2,
   ChevronDown,
   ChevronRight,
@@ -101,40 +101,22 @@ function DroppableContainer({
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
-export function getActivityTypeLabel(type: ActivityType, t?: TFn): string {
-  if (t) {
-    switch (type) {
-      case ActivityType.SCHEDULE:
-        return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
-      case ActivityType.PROJECT_TASK:
-        return t('table.activityTypes.projectTask', { defaultValue: 'Project Task' });
-      case ActivityType.TICKET:
-        return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
-      case ActivityType.WORKFLOW_TASK:
-        return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow Task' });
-      case ActivityType.TIME_ENTRY:
-        return t('table.activityTypes.timeEntry', { defaultValue: 'Time Entry' });
-      case ActivityType.NOTIFICATION:
-        return t('table.activityTypes.notification', { defaultValue: 'Notification' });
-      default:
-        return t('table.activityTypes.activity', { defaultValue: 'Activity' });
-    }
-  }
+export function getActivityTypeLabel(type: ActivityType, t: TFn): string {
   switch (type) {
     case ActivityType.SCHEDULE:
-      return 'Schedule';
+      return t('table.activityTypes.schedule', { defaultValue: 'Schedule' });
     case ActivityType.PROJECT_TASK:
-      return 'Project Task';
+      return t('table.activityTypes.projectTask', { defaultValue: 'Project task' });
     case ActivityType.TICKET:
-      return 'Ticket';
+      return t('table.activityTypes.ticket', { defaultValue: 'Ticket' });
     case ActivityType.WORKFLOW_TASK:
-      return 'Workflow Task';
+      return t('table.activityTypes.workflowTask', { defaultValue: 'Workflow task' });
     case ActivityType.TIME_ENTRY:
-      return 'Time Entry';
+      return t('table.activityTypes.timeEntry', { defaultValue: 'Time entry' });
     case ActivityType.NOTIFICATION:
-      return 'Notification';
+      return t('table.activityTypes.notification', { defaultValue: 'Notification' });
     default:
-      return 'Activity';
+      return t('table.activityTypes.activity', { defaultValue: 'Activity' });
   }
 }
 
@@ -252,7 +234,7 @@ function SortableActivityRow({ activity, onActionComplete, onOpenDrawer, readOnl
       data-activity-key={`${activity.type}:${activity.id}`}
       data-highlighted={highlighted ? 'true' : undefined}
       className={cn(
-        'relative flex items-center gap-3 px-3 py-2 border-b border-border/50 bg-background',
+        'relative flex items-center gap-block px-3 py-2 border-b border-border/50 bg-background',
         'hover:bg-muted/30 transition-colors group'
       )}
     >
@@ -366,13 +348,13 @@ function GroupedViewColumnHeader({
   };
 
   return (
-    <div className="flex items-center gap-3 px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
+    <div className="flex items-center gap-block px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide border-b border-border bg-muted/20 rounded-t-md">
       <div className="flex-shrink-0 w-5" aria-hidden="true" />
       <div className="flex-shrink-0 w-6" aria-hidden="true" />
       {renderHeader('title', t('groupedView.columns.title', { defaultValue: 'Title' }), 'flex-1 min-w-0')}
       {renderHeader('status', t('groupedView.columns.status', { defaultValue: 'Status' }), 'flex-shrink-0 w-44')}
       {renderHeader('priority', t('groupedView.columns.priority', { defaultValue: 'Priority' }), 'flex-shrink-0 w-40')}
-      {renderHeader('dueDate', t('groupedView.columns.dueDate', { defaultValue: 'Due Date' }), 'flex-shrink-0 w-28')}
+      {renderHeader('dueDate', t('groupedView.columns.dueDate', { defaultValue: 'Due date' }), 'flex-shrink-0 w-28')}
       <div className="flex-shrink-0 w-8" aria-hidden="true" />
     </div>
   );
@@ -815,12 +797,12 @@ export function GroupedActivitiesView({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="space-y-4" ref={containerRef}>
+      <div className="space-y-field" ref={containerRef}>
         {/* Toolbar — group management is hidden when viewing another user's groups */}
         {!readOnly && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           {showNewGroupInput ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="new-group-name"
                 value={newGroupName}
@@ -852,15 +834,13 @@ export function GroupedActivitiesView({
               </Button>
             </div>
           ) : (
-            <Button
+            <CreateButton
               id="add-group"
               size="sm"
               variant="outline"
               onClick={() => setShowNewGroupInput(true)}
-            >
-              <Plus className="h-4 w-4 mr-1" />
-              {t('groupedView.addGroup', { defaultValue: 'Add Group' })}
-            </Button>
+              label={t('groupedView.addGroup', { defaultValue: 'Add group' })}
+            />
           )}
         </div>
         )}
@@ -919,13 +899,13 @@ export function GroupedActivitiesView({
 
       <DragOverlay>
         {activeActivity && (
-          <div className="bg-background shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-2 max-w-md">
+          <div className="bg-background shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
             {getTypeIcon(activeActivity.type)}
             <span className="text-sm font-medium truncate">{activeActivity.title}</span>
           </div>
         )}
         {activeGroup && (
-          <div className="bg-card shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-2 max-w-md">
+          <div className="bg-card shadow-lg border border-border rounded-md px-3 py-2 flex items-center gap-toolbar max-w-md">
             <GripVertical className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-semibold truncate">{activeGroup.groupName}</span>
             <Badge variant="default" className="text-xs">
@@ -1015,7 +995,7 @@ function GroupSection({
       className="border border-border rounded-md bg-card"
     >
       {/* Group header */}
-      <div className="flex items-center gap-2 px-3 py-2 bg-muted/30 border-b border-border">
+      <div className="flex items-center gap-toolbar px-3 py-2 bg-muted/30 border-b border-border">
         {/* Group drag handle (hidden in read-only mode) */}
         {!readOnly && (
           <button
@@ -1044,7 +1024,7 @@ function GroupSection({
         </button>
 
         {isEditing ? (
-          <div className="flex-1 flex items-center gap-2">
+          <div className="flex-1 flex items-center gap-toolbar">
             <Input
               id={`rename-${group.groupId}`}
               value={editedGroupName}
@@ -1146,7 +1126,7 @@ function GroupSection({
         <SortableContext id={group.groupId} items={itemIds} strategy={verticalListSortingStrategy}>
           <DroppableContainer id={group.groupId} className="min-h-[48px]">
             {group.activities.length === 0 ? (
-              <div className="py-6 px-3 text-center text-xs text-muted-foreground">
+              <div className="py-empty px-3 text-center text-xs text-muted-foreground">
                 {group.isDefault
                   ? t('groupedView.defaultGroupEmpty', { defaultValue: 'New work assigned to you will appear here' })
                   : t('groupedView.dropActivitiesHere', { defaultValue: 'Drop activities here' })}
@@ -1208,7 +1188,7 @@ function UngroupedSection({
   return (
     <div className="border border-dashed border-border rounded-md bg-background">
       <div
-        className="flex items-center gap-2 px-3 py-2 bg-muted/10 border-b border-dashed border-border cursor-pointer"
+        className="flex items-center gap-toolbar px-3 py-2 bg-muted/10 border-b border-dashed border-border cursor-pointer"
         onClick={() => {
           // Toggling while force-expanded only drops the local override (the saved preference
           // is still "collapsed", so the section collapses without a write).
@@ -1234,7 +1214,7 @@ function UngroupedSection({
       <SortableContext id={UNGROUPED_ID} items={itemIds} strategy={verticalListSortingStrategy}>
         <DroppableContainer id={UNGROUPED_ID} className="min-h-[48px]">
           {activities.length === 0 ? (
-            <div className="py-4 px-3 text-center text-xs text-muted-foreground">
+            <div className="py-empty px-3 text-center text-xs text-muted-foreground">
               {t('groupedView.allInGroups', { defaultValue: 'All activities are in groups' })}
             </div>
           ) : (

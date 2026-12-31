@@ -5,9 +5,13 @@ import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BucketUsageChart from './BucketUsageChart';
+import { countryDateFormat } from '@alga-psa/core/i18n/countryDateFormat';
 import type { ClientBucketUsageResult } from '@alga-psa/client-portal/actions';
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  // The period chip goes through usePortalDateFormatter, which reads the
+  // language and the client's country from here.
+  useFormatters: () => ({ locale: 'en', dateFormat: countryDateFormat('US') }),
   useTranslation: () => ({
     t: (key: string, fallback?: string | ({ defaultValue?: string } & Record<string, unknown>)) => {
       if (!fallback) return key;
@@ -29,6 +33,7 @@ function bucket(overrides: Partial<ClientBucketUsageResult> = {}): ClientBucketU
     service_id: 'service-1',
     service_name: 'Help Desk',
     display_label: 'Managed Support - Help Desk',
+    covers_all_services: false,
     total_minutes: 1200,
     minutes_used: 900,
     rolled_over_minutes: 120,
@@ -53,6 +58,16 @@ describe('BucketUsageChart remaining-first meter', () => {
     cleanup();
   });
 
+  it.each([
+    ['Help Desk', 'Named pool', false, 'Help Desk'],
+    ['', 'Named pool', true, 'Named pool'],
+    ['', '', true, 'Managed Support - All services'],
+    ['', '', false, 'Managed Support - Bucket pool'],
+  ])('renders a heading for service %j and pool %j (covers all: %s)', (serviceName, displayLabel, coversAll, heading) => {
+    render(<BucketUsageChart bucketData={bucket({ service_name: serviceName, display_label: displayLabel, covers_all_services: coversAll })} />);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
   it('T160: shows remaining-first headline matching the getRemainingBucketUnits formula', () => {
     const data = bucket();
     render(<BucketUsageChart bucketData={data} />);
@@ -61,8 +76,8 @@ describe('BucketUsageChart remaining-first meter', () => {
     expect(
       screen.getByText('7.0 hours left of 22.0 (incl. 2.0 rollover)')
     ).toBeInTheDocument();
-    // Period chip
-    expect(screen.getByText('1/1/2026 – 2/1/2026')).toBeInTheDocument();
+    // Period chip, in the client country's shape (US here)
+    expect(screen.getByText('01/01/2026 – 02/01/2026')).toBeInTheDocument();
   });
 
   it('T161: omits the rollover clause when there is no rollover', () => {

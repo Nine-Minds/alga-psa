@@ -17,9 +17,17 @@ vi.mock('./paymentActions', () => ({
 }));
 
 vi.mock('@alga-psa/tenancy/lib/portalDomainStatus', () => ({
-  getPortalDomainStatusForTenant: vi.fn(async () => ({ status: 'none' })),
+  getPortalDomainForTenant: vi.fn(async () => ({ status: 'none' })),
 }));
 
+vi.mock('@alga-psa/db', () => ({
+  getConnection: vi.fn(async () => ({})),
+  tenantDb: vi.fn(() => {
+    const empty = { where: () => empty, whereIn: () => empty, first: async () => undefined };
+    return { table: () => empty };
+  }),
+  algapayTables: () => ({ invoiceDelegations: () => ({ where: () => ({ first: async () => null }) }) }),
+}));
 vi.mock('@alga-psa/core/logger', () => ({
   default: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));

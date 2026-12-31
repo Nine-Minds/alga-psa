@@ -41,13 +41,6 @@ export interface ICSVImportOptions {
   dryRun: boolean;
 }
 
-export interface ImportContactResult {
-  success: boolean;
-  message: string;
-  contact?: IContact;
-  originalData: Record<string, any>;
-}
-
 export type MappableField =
   | 'full_name'
   | 'phone_number'

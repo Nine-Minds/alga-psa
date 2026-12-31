@@ -2,13 +2,16 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { toast } from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -21,7 +24,6 @@ import {
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   Save,
-  ArrowLeft,
   Eye,
   ThumbsUp,
   ThumbsDown,
@@ -46,10 +48,12 @@ import {
   deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
+  IKBArticleCategory,
   ArticleType,
   ArticleAudience,
   ArticleStatus,
 } from '../../actions/kbArticleActions';
+import type { KbArticleClientScopeValue } from '@alga-psa/types';
 import { TagManager, findTagsByEntityId, isTagActionError } from '@alga-psa/tags';
 import type { ITag } from '@alga-psa/types';
 import {
@@ -84,7 +88,7 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
-  categories?: Array<{ id: string; name: string }>;
+  categories?: IKBArticleCategory[];
 }
 
 export default function KBArticleEditor({
@@ -139,10 +143,20 @@ export default function KBArticleEditor({
   const [audience, setAudience] = useState<ArticleAudience>('internal');
   const [categoryId, setCategoryId] = useState<string>('');
   const [reviewCycleDays, setReviewCycleDays] = useState<string>('');
+  // The optional per-client restriction. Only meaningful for the `client`
+  // audience: internal staff always see every article and `public` means the
+  // whole internet, which a client list cannot narrow.
+  const [clientScope, setClientScope] = useState<KbArticleClientScopeValue>('all');
+  const [restrictedClientIds, setRestrictedClientIds] = useState<string[]>([]);
 
   const formatStatus = useFormatArticleStatus();
   const typeOptions: SelectOption[] = useArticleTypeOptions();
   const audienceOptions: SelectOption[] = useArticleAudienceOptions();
+
+  const clientScopeOptions: SelectOption[] = [
+    { value: 'all', label: t('editor.metadata.fields.clientScopeAll', { defaultValue: 'All clients' }) },
+    { value: 'restricted', label: t('editor.metadata.fields.clientScopeRestricted', { defaultValue: 'Selected clients' }) },
+  ];
 
   const reviewCycleOptions: SelectOption[] = REVIEW_CYCLE_OPTION_DEFAULTS.map((option) => ({
     ...option,
@@ -156,6 +170,11 @@ export default function KBArticleEditor({
     { value: '', label: t('editor.metadata.fields.noCategory', { defaultValue: 'No category' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
+  // Resolve only the displayed option. Loading or saving other metadata must preserve the
+  // article's board-owned category id even if another board becomes the representative.
+  const displayedCategoryId = categories.find(cat =>
+    cat.id === categoryId || cat.aliasIds?.includes(categoryId)
+  )?.id ?? categoryId;
 
   const loadArticle = useCallback(async () => {
     setIsLoading(true);
@@ -177,6 +196,8 @@ export default function KBArticleEditor({
       setAudience(articleData.audience);
       setCategoryId(articleData.category_id || '');
       setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -226,6 +247,18 @@ export default function KBArticleEditor({
       if (newReviewCycleDays !== article.review_cycle_days) {
         updates.reviewCycleDays = newReviewCycleDays;
       }
+      // A public article cannot be restricted, so moving to `public` sends the
+      // restriction off in the same call rather than letting the server refuse.
+      const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
+      const storedClientIds = article.client_ids ?? [];
+      const clientIdsChanged =
+        nextScope === 'restricted' &&
+        (restrictedClientIds.length !== storedClientIds.length ||
+          restrictedClientIds.some((id) => !storedClientIds.includes(id)));
+      if (nextScope !== (article.client_scope ?? 'all') || clientIdsChanged) {
+        updates.clientScope = nextScope;
+        updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
+      }
 
       if (Object.keys(updates).length === 0) {
         toast.success(t('editor.feedback.noChanges', { defaultValue: 'No changes to save' }));
@@ -271,7 +304,7 @@ export default function KBArticleEditor({
           const message =
             result && 'message' in result && result.message
               ? result.message
-              : 'Snapshot sync failed';
+              : t('editor.feedback.snapshotSyncFailed', { defaultValue: 'Snapshot sync failed' });
           throw new Error(message);
         }
         const contentResult = await updateBlockContent(documentId, {
@@ -377,59 +410,62 @@ export default function KBArticleEditor({
 
   if (!article) {
     return (
-      <div className="text-center py-12">
-        <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+      <div className="flex items-start gap-toolbar">
         {onBack && (
-          <Button id="kb-editor-back" variant="outline" onClick={onBack} className="mt-4">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            {t('editor.header.back', { defaultValue: 'Back' })}
-          </Button>
+          <BackNav id="kb-editor-back" onBack={onBack} backTo="knowledgeBase" />
         )}
+        <div className="flex-1 text-center py-empty">
+          <p className="text-muted-foreground">{t('editor.feedback.notFound', { defaultValue: 'Article not found' })}</p>
+        </div>
       </div>
     );
   }
 
+  const articleName = title || t('editor.header.untitled', { defaultValue: 'Untitled article' });
+
   return (
-    <div className="flex flex-col lg:flex-row gap-6">
-      {/* Main Editor */}
-      <div className="flex-1 min-w-0">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            {onBack && (
-              <Button id="kb-editor-back-nav" variant="ghost" size="sm" onClick={onBack}>
-                <ArrowLeft className="w-4 h-4" />
+    <RecordPage>
+      <RecordHeading
+        back={onBack && <BackNav id="kb-editor-back-nav" onBack={onBack} backTo="knowledgeBase" />}
+        title={articleName}
+        crumb={articleName}
+        badges={
+          <>
+            <Badge className={STATUS_COLORS[article.status]}>
+              {formatStatus(article.status)}
+            </Badge>
+            {isStale && (
+              <Badge className="bg-orange-100 text-orange-700">
+                <AlertCircle className="w-3 h-3 mr-1" />
+                {t('editor.badges.reviewOverdue', { defaultValue: 'Review overdue' })}
+              </Badge>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {(article.status === 'draft' || article.status === 'archived') && (
+              <Button
+                id="kb-editor-delete"
+                variant="destructive"
+                onClick={() => setDeleteDialogOpen(true)}
+                disabled={isSaving || isDeleting}
+              >
+                <Trash2 className="w-4 h-4 mr-toolbar" />
+                {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
               </Button>
             )}
-            <div>
-              <h2 className="text-lg font-semibold">{title || t('editor.header.untitled', { defaultValue: 'Untitled Article' })}</h2>
-              <div className="flex items-center gap-2 mt-1">
-                <Badge className={STATUS_COLORS[article.status]}>
-                  {formatStatus(article.status)}
-                </Badge>
-                {isStale && (
-                  <Badge className="bg-orange-100 text-orange-700">
-                    <AlertCircle className="w-3 h-3 mr-1" />
-                    {t('editor.badges.reviewOverdue', { defaultValue: 'Review Overdue' })}
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-          {/* Status Actions */}
-          <div className="flex items-center gap-2">
             {!isFallbackMode && (
               <Button
                 id="kb-editor-save-content"
                 variant="outline"
-                size="sm"
                 onClick={() => void saveContent()}
                 disabled={isSavingContent}
               >
-                <Save className="w-4 h-4 mr-2" />
+                <Save className="w-4 h-4 mr-toolbar" />
                 {isSavingContent
-                  ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                  : t('editor.actions.saveContent', { defaultValue: 'Save' })}
+                  ? t('common:actions.saving')
+                  : t('common:actions.saveChanges')}
               </Button>
             )}
             {article.status === 'draft' && (
@@ -437,20 +473,18 @@ export default function KBArticleEditor({
                 <Button
                   id="kb-editor-submit-review"
                   variant="outline"
-                  size="sm"
                   onClick={() => handleStatusChange('review')}
                   disabled={isSaving}
                 >
-                  <Send className="w-4 h-4 mr-2" />
-                  {t('editor.actions.submitForReview', { defaultValue: 'Submit for Review' })}
+                  <Send className="w-4 h-4 mr-toolbar" />
+                  {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
                 </Button>
                 <Button
                   id="kb-editor-publish"
-                  size="sm"
                   onClick={() => handleStatusChange('published')}
                   disabled={isSaving}
                 >
-                  <CheckCircle className="w-4 h-4 mr-2" />
+                  <CheckCircle className="w-4 h-4 mr-toolbar" />
                   {t('editor.actions.publish', { defaultValue: 'Publish' })}
                 </Button>
               </>
@@ -458,11 +492,10 @@ export default function KBArticleEditor({
             {article.status === 'review' && (
               <Button
                 id="kb-editor-publish"
-                size="sm"
                 onClick={() => handleStatusChange('published')}
                 disabled={isSaving}
               >
-                <CheckCircle className="w-4 h-4 mr-2" />
+                <CheckCircle className="w-4 h-4 mr-toolbar" />
                 {t('editor.actions.publish', { defaultValue: 'Publish' })}
               </Button>
             )}
@@ -470,235 +503,280 @@ export default function KBArticleEditor({
               <Button
                 id="kb-editor-archive"
                 variant="outline"
-                size="sm"
                 onClick={() => setArchiveDialogOpen(true)}
                 disabled={isSaving}
               >
-                <Archive className="w-4 h-4 mr-2" />
+                <Archive className="w-4 h-4 mr-toolbar" />
                 {t('editor.actions.archive', { defaultValue: 'Archive' })}
               </Button>
             )}
-            {(article.status === 'draft' || article.status === 'archived') && (
-              <Button
-                id="kb-editor-delete"
-                variant="destructive"
-                size="sm"
-                onClick={() => setDeleteDialogOpen(true)}
-                disabled={isSaving || isDeleting}
-              >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
-              </Button>
-            )}
-          </div>
+          </>
+        }
+      />
+
+      <div className="flex flex-col gap-block lg:flex-row">
+        {/* Main Editor */}
+        <div className="min-w-0 flex-1">
+          {/* Document Editor */}
+          {isFallbackMode ? (
+            <DocumentEditor
+              documentId={article.document_id}
+              userId={userId}
+              initialContent={article.block_data ?? null}
+              imageNamePrefix={article.slug}
+            />
+          ) : (
+            <CollaborativeEditor
+              documentId={article.document_id}
+              tenantId={tenantId || article.tenant || ''}
+              userId={userId}
+              userName={userName || userId}
+              editorRef={collabEditorRef}
+              searchMentions={searchUsersForMentions}
+              aiAssistantEnabled={aiAssistantEnabled}
+              initialContent={article.block_data ?? undefined}
+              imageNamePrefix={article.slug}
+              onConnectionStatusChange={(status) => {
+                if (status === 'connected') collabConnectedRef.current = true;
+                if (status === 'disconnected') setIsFallbackMode(true);
+              }}
+            />
+          )}
         </div>
 
-        {/* Document Editor */}
-        {isFallbackMode ? (
-          <DocumentEditor
-            documentId={article.document_id}
-            userId={userId}
-            initialContent={article.block_data ?? null}
-            imageNamePrefix={article.slug}
-          />
-        ) : (
-          <CollaborativeEditor
-            documentId={article.document_id}
-            tenantId={tenantId || article.tenant || ''}
-            userId={userId}
-            userName={userName || userId}
-            editorRef={collabEditorRef}
-            searchMentions={searchUsersForMentions}
-            aiAssistantEnabled={aiAssistantEnabled}
-            initialContent={article.block_data ?? undefined}
-            imageNamePrefix={article.slug}
-            onConnectionStatusChange={(status) => {
-              if (status === 'connected') collabConnectedRef.current = true;
-              if (status === 'disconnected') setIsFallbackMode(true);
-            }}
-          />
-        )}
-      </div>
-
-      {/* Metadata Sidebar */}
-      <div className="w-full lg:w-80 space-y-4">
-        {/* Article Stats */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <Eye className="w-4 h-4" />
-                {t('editor.stats.views', { defaultValue: 'Views' })}
-              </span>
-              <span className="font-medium">{article.view_count}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <ThumbsUp className="w-4 h-4" />
-                {t('editor.stats.helpful', { defaultValue: 'Helpful' })}
-              </span>
-              <span className="font-medium">{article.helpful_count}</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="flex items-center gap-2 text-muted-foreground">
-                <ThumbsDown className="w-4 h-4" />
-                {t('editor.stats.notHelpful', { defaultValue: 'Not helpful' })}
-              </span>
-              <span className="font-medium">{article.not_helpful_count}</span>
-            </div>
-            {article.published_at && (
+        {/* Metadata Sidebar */}
+        <div className="w-full lg:w-80 space-y-block">
+          {/* Article Stats */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <Calendar className="w-4 h-4" />
-                  {t('editor.stats.published', { defaultValue: 'Published' })}
+                <span className="flex items-center gap-toolbar text-muted-foreground">
+                  <Eye className="w-4 h-4" />
+                  {t('editor.stats.views', { defaultValue: 'Views' })}
                 </span>
-                <span className="font-medium">{formatDate(article.published_at)}</span>
+                <span className="font-medium">{article.view_count}</span>
               </div>
-            )}
-          </CardContent>
-        </Card>
+              <div className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-toolbar text-muted-foreground">
+                  <ThumbsUp className="w-4 h-4" />
+                  {t('editor.stats.helpful', { defaultValue: 'Helpful' })}
+                </span>
+                <span className="font-medium">{article.helpful_count}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="flex items-center gap-toolbar text-muted-foreground">
+                  <ThumbsDown className="w-4 h-4" />
+                  {t('editor.stats.notHelpful', { defaultValue: 'Not helpful' })}
+                </span>
+                <span className="font-medium">{article.not_helpful_count}</span>
+              </div>
+              {article.published_at && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-toolbar text-muted-foreground">
+                    <Calendar className="w-4 h-4" />
+                    {t('editor.stats.published', { defaultValue: 'Published' })}
+                  </span>
+                  <span className="font-medium">{formatDate(article.published_at)}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-        {/* Metadata Form */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">{t('editor.metadata.title', { defaultValue: 'Metadata' })}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Title */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.title', { defaultValue: 'Title' })}
-              </label>
-              <Input
-                type="text"
-                value={title}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setTitle(e.target.value);
-                  handleMetadataChange();
-                }}
-              />
-            </div>
-
-            {/* Slug */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.slug', { defaultValue: 'URL Slug' })}
-              </label>
-              <Input
-                type="text"
-                value={slug}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  setSlug(e.target.value);
-                  handleMetadataChange();
-                }}
-              />
-            </div>
-
-            {/* Article Type */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.articleType', { defaultValue: 'Article Type' })}
-              </label>
-              <CustomSelect
-                options={typeOptions}
-                value={articleType}
-                onValueChange={(value) => {
-                  setArticleType(value as ArticleType);
-                  handleMetadataChange();
-                }}
-              />
-            </div>
-
-            {/* Audience */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.audience', { defaultValue: 'Audience' })}
-              </label>
-              <CustomSelect
-                options={audienceOptions}
-                value={audience}
-                onValueChange={(value) => {
-                  setAudience(value as ArticleAudience);
-                  handleMetadataChange();
-                }}
-              />
-            </div>
-
-            {/* Category */}
-            {categories.length > 0 && (
+          {/* Metadata Form */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">{t('editor.metadata.title', { defaultValue: 'Metadata' })}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-field">
+              {/* Title */}
               <div>
-                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                  {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
+                <label className="text-xs font-medium text-muted-foreground mb-label block">
+                  {t('editor.metadata.fields.title', { defaultValue: 'Title' })}
                 </label>
-                <CustomSelect
-                  options={categoryOptions}
-                  value={categoryId}
-                  onValueChange={(value) => {
-                    setCategoryId(value);
+                <Input
+                  type="text"
+                  value={title}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    setTitle(e.target.value);
                     handleMetadataChange();
                   }}
                 />
               </div>
-            )}
 
-            {/* Review Cycle */}
-            <div>
-              <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
-                {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review Cycle' })}
-              </label>
-              <CustomSelect
-                options={reviewCycleOptions}
-                value={reviewCycleDays}
-                onValueChange={(value) => {
-                  setReviewCycleDays(value);
-                  handleMetadataChange();
-                }}
-              />
-              {article.next_review_due && (
-                <p className={`text-xs mt-1 ${isStale ? 'text-orange-600' : 'text-muted-foreground'}`}>
-                  {t('editor.metadata.fields.nextReview', { defaultValue: 'Next review' })}: {formatDate(article.next_review_due)}
+              {/* Slug */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-label block">
+                  {t('editor.metadata.fields.slug', { defaultValue: 'URL slug' })}
+                </label>
+                <Input
+                  type="text"
+                  value={slug}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                    setSlug(e.target.value);
+                    handleMetadataChange();
+                  }}
+                />
+              </div>
+
+              {/* Article Type */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-label block">
+                  {t('editor.metadata.fields.articleType', { defaultValue: 'Article type' })}
+                </label>
+                <CustomSelect
+                  options={typeOptions}
+                  value={articleType}
+                  onValueChange={(value) => {
+                    setArticleType(value as ArticleType);
+                    handleMetadataChange();
+                  }}
+                />
+              </div>
+
+              {/* Audience */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-label block">
+                  {t('editor.metadata.fields.audience', { defaultValue: 'Audience' })}
+                </label>
+                <CustomSelect
+                  options={audienceOptions}
+                  value={audience}
+                  onValueChange={(value) => {
+                    setAudience(value as ArticleAudience);
+                    handleMetadataChange();
+                  }}
+                />
+              </div>
+
+              {/* Client restriction — every audience a per-client list can narrow.
+                  Not `public` (the whole internet; the save path forces `all`
+                  there), but internal counts: it is what a co-managed seat
+                  technician reads, and a Hudu-imported article is internal and
+                  restricted, so hiding it here left that article's restriction
+                  invisible to the person editing it. */}
+              {audience !== 'public' && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-label block">
+                    {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
+                  </label>
+                  <CustomSelect
+                    id="kb-editor-client-scope"
+                    options={clientScopeOptions}
+                    value={clientScope}
+                    onValueChange={(value) => {
+                      setClientScope(value as KbArticleClientScopeValue);
+                      handleMetadataChange();
+                    }}
+                  />
+                  {clientScope === 'restricted' && (
+                    <div className="mt-2">
+                      <AsyncClientPicker
+                        id="kb-editor-client-restriction"
+                        selectedClientIds={restrictedClientIds}
+                        onSelectedClientIdsChange={(ids) => {
+                          setRestrictedClientIds(ids);
+                          handleMetadataChange();
+                        }}
+                        placeholder={t('editor.metadata.fields.clientScopePlaceholder', {
+                          defaultValue: 'Select clients...',
+                        })}
+                      />
+                      {restrictedClientIds.length === 0 && (
+                        <p className="mt-help text-xs text-[rgb(var(--color-status-warning))]">
+                          {t('editor.metadata.fields.clientScopeEmpty', {
+                            defaultValue: 'With no client selected, no client can see this article.',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
+                <p className="text-xs text-[rgb(var(--color-status-warning))]">
+                  {t('editor.metadata.fields.clientScopePublicConflict', {
+                    defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
+                  })}
                 </p>
               )}
-            </div>
 
-            {/* Save Button */}
-            <Button
-              id="kb-editor-save"
-              onClick={handleSaveMetadata}
-              disabled={!hasUnsavedMetadata || isSaving}
-              className="w-full"
-            >
-              <Save className="w-4 h-4 mr-2" />
-              {isSaving
-                ? t('editor.actions.saving', { defaultValue: 'Saving...' })
-                : t('editor.actions.saveMetadata', { defaultValue: 'Save Metadata' })}
-            </Button>
-          </CardContent>
-        </Card>
+              {/* Category */}
+              {categories.length > 0 && (
+                <div>
+                  <label className="text-xs font-medium text-muted-foreground mb-label block">
+                    {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
+                  </label>
+                  <CustomSelect
+                    id="kb-editor-category"
+                    options={categoryOptions}
+                    value={displayedCategoryId}
+                    onValueChange={(value) => {
+                      setCategoryId(value);
+                      handleMetadataChange();
+                    }}
+                  />
+                </div>
+              )}
 
-        {/* Tags */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Tags className="w-4 h-4" />
-              {t('editor.tags.title', { defaultValue: 'Tags' })}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <TagManager
-              id={`kb-article-tags-${article.article_id}`}
-              entityId={article.article_id}
-              entityType="knowledge_base_article"
-              initialTags={articleTags}
-              onTagsChange={setArticleTags}
-              size="sm"
-              useInlineInput
-            />
-          </CardContent>
-        </Card>
+              {/* Review Cycle */}
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-label block">
+                  {t('editor.metadata.fields.reviewCycle', { defaultValue: 'Review cycle' })}
+                </label>
+                <CustomSelect
+                  options={reviewCycleOptions}
+                  value={reviewCycleDays}
+                  onValueChange={(value) => {
+                    setReviewCycleDays(value);
+                    handleMetadataChange();
+                  }}
+                />
+                {article.next_review_due && (
+                  <p className={`text-xs mt-help ${isStale ? 'text-orange-600' : 'text-muted-foreground'}`}>
+                    {t('editor.metadata.fields.nextReview', { defaultValue: 'Next review' })}: {formatDate(article.next_review_due)}
+                  </p>
+                )}
+              </div>
+
+              {/* Save Button */}
+              <Button
+                id="kb-editor-save"
+                onClick={handleSaveMetadata}
+                disabled={!hasUnsavedMetadata || isSaving}
+                className="w-full"
+              >
+                <Save className="w-4 h-4 mr-toolbar" />
+                {isSaving
+                  ? t('common:actions.saving')
+                  : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Tags */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-toolbar">
+                <Tags className="w-4 h-4" />
+                {t('editor.tags.title', { defaultValue: 'Tags' })}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TagManager
+                id={`kb-article-tags-${article.article_id}`}
+                entityId={article.article_id}
+                entityType="knowledge_base_article"
+                initialTags={articleTags}
+                onTagsChange={setArticleTags}
+                size="sm"
+                useInlineInput
+              />
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Archive Confirmation Dialog */}
@@ -707,7 +785,7 @@ export default function KBArticleEditor({
         isOpen={archiveDialogOpen}
         onClose={() => setArchiveDialogOpen(false)}
         onConfirm={handleArchive}
-        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive Article' })}
+        title={t('editor.dialogs.archive.title', { defaultValue: 'Archive article' })}
         message={t('editor.dialogs.archive.message', {
           defaultValue:
             'Are you sure you want to archive "{{title}}"? Archived articles are hidden from the client portal and can be deleted permanently later.',
@@ -723,7 +801,7 @@ export default function KBArticleEditor({
         isOpen={deleteDialogOpen}
         onClose={() => setDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete Article' })}
+        title={t('editor.dialogs.delete.title', { defaultValue: 'Delete article' })}
         message={t('editor.dialogs.delete.message', {
           defaultValue:
             'Are you sure you want to permanently delete "{{title}}"? This will remove the article and its content, and cannot be undone.',
@@ -732,6 +810,6 @@ export default function KBArticleEditor({
         confirmLabel={t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
         isConfirming={isDeleting}
       />
-    </div>
+    </RecordPage>
   );
 }

@@ -31,7 +31,7 @@ is reported as `{ "binary": true, ... }` rather than decoded.
 Two environment variables are required:
 
 - `ALGA_INSTANCE_URL` — your AlgaPSA base URL, e.g. `https://alga.example.com`
-- `ALGA_API_TOKEN` — an AlgaPSA API key (Settings → API Keys)
+- `ALGA_API_TOKEN` — an AlgaPSA API key, from Profile → API keys (API & MCP in Enterprise)
 
 Optional: `ALGA_TENANT_ID`, `ALGA_REQUEST_TIMEOUT_MS` (default 30000),
 `ALGA_REGISTRY_PATH` (default `/api/v1/meta/mcp-registry`),

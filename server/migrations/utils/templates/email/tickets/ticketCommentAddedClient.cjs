@@ -30,6 +30,7 @@ const SUBJECTS = {
   it: 'Nuovo commento sul suo ticket • {{ticket.title}}',
   pl: 'Nowy komentarz do Twojego zgłoszenia • {{ticket.title}}',
   pt: 'Novo comentário no seu ticket • {{ticket.title}}',
+  af: 'Nuwe opmerking op u ondersteuningskaartjie • {{ticket.title}}',
   sv: 'Ny kommentar i ditt ärende • {{ticket.title}}',
 };
 
@@ -154,6 +155,21 @@ const COPY = {
     textHeader: 'Novo comentário no seu ticket',
     textComment: 'Comentário',
     textView: 'Ver ticket',
+  },
+  af: {
+    headerLabel: 'Nuwe opmerking',
+    intro: '’n Nuwe opmerking is by u ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> gevoeg.',
+    badgePrefix: 'Ondersteuningskaartjie #',
+    priority: 'Prioriteit',
+    status: 'Status',
+    commentBy: 'Opmerking deur',
+    assignedTo: 'Toegewys aan',
+    commentLabel: '&#x1F4AC; Opmerking',
+    viewButton: 'Bekyk ondersteuningskaartjie',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+    textHeader: 'Nuwe opmerking op u ondersteuningskaartjie',
+    textComment: 'Opmerking',
+    textView: 'Bekyk ondersteuningskaartjie',
   },
   sv: {
     headerLabel: 'Ny kommentar',

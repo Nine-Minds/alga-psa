@@ -45,7 +45,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 
 import { ClientPortalProjectMetrics } from '../ClientPortalProjectMetrics';
 
-describe('ClientPortalProjectMetrics — Budget Hours visibility', () => {
+describe('ClientPortalProjectMetrics — Budget hours visibility', () => {
   // Use distinctive decimal values that can't collide with task counts ("3 of 7")
   // so substring checks for hour leakage are unambiguous.
   const SPENT_HOURS = 12.3;         // tracked / logged time
@@ -72,16 +72,16 @@ describe('ClientPortalProjectMetrics — Budget Hours visibility', () => {
     cleanup();
   });
 
-  it('renders the Budget Hours card when showBudgetHours=true', async () => {
+  it('renders the Budget hours card when showBudgetHours=true', async () => {
     render(
       <ClientPortalProjectMetrics projectId="p-1" showBudgetHours={true} />
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Task Completion')).toBeInTheDocument();
+      expect(screen.getByText('Task completion')).toBeInTheDocument();
     });
-    expect(screen.getByText('Budget Hours')).toBeInTheDocument();
-    expect(screen.getByText(`${HOURS_PCT}% of Budget Used`)).toBeInTheDocument();
+    expect(screen.getByText('Budget hours')).toBeInTheDocument();
+    expect(screen.getByText(`${HOURS_PCT}% of budget used`)).toBeInTheDocument();
     // Tracked time + budget are both rendered as part of the "X of Y hours" line.
     expect(
       screen.getByText(`${SPENT_HOURS.toFixed(1)} of ${BUDGETED_HOURS.toFixed(1)} hours`)
@@ -97,13 +97,13 @@ describe('ClientPortalProjectMetrics — Budget Hours visibility', () => {
     // the real render and the negative assertions below would pass trivially.
     await waitFor(() => {
       expect(calculateProjectCompletionMock).toHaveBeenCalled();
-      expect(screen.getByText('Task Completion')).toBeInTheDocument();
+      expect(screen.getByText('Task completion')).toBeInTheDocument();
     });
 
     // Card header is gone.
-    expect(screen.queryByText('Budget Hours')).not.toBeInTheDocument();
-    // % of Budget Used line is gone.
-    expect(screen.queryByText(/of Budget Used/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Budget hours')).not.toBeInTheDocument();
+    // % of budget used line is gone.
+    expect(screen.queryByText(/of budget used/i)).not.toBeInTheDocument();
 
     // CRITICAL — the actual hour numbers are absent from the DOM.
     // Budgeted total (budget):
@@ -120,32 +120,32 @@ describe('ClientPortalProjectMetrics — Budget Hours visibility', () => {
     expect(screen.queryByTestId('hours-progress-bar')).not.toBeInTheDocument();
   });
 
-  it('defaults to hiding the Budget Hours card when the prop is omitted', async () => {
+  it('defaults to hiding the Budget hours card when the prop is omitted', async () => {
     render(<ClientPortalProjectMetrics projectId="p-1" />);
 
     await waitFor(() => {
-      expect(screen.getByText('Task Completion')).toBeInTheDocument();
+      expect(screen.getByText('Task completion')).toBeInTheDocument();
     });
-    expect(screen.queryByText('Budget Hours')).not.toBeInTheDocument();
+    expect(screen.queryByText('Budget hours')).not.toBeInTheDocument();
     // Double-check raw numbers are not leaking either.
     expect(document.body.textContent ?? '').not.toContain(BUDGETED_HOURS.toFixed(1));
     expect(document.body.textContent ?? '').not.toContain(SPENT_HOURS.toFixed(1));
     expect(screen.queryByTestId('hours-progress-bar')).not.toBeInTheDocument();
   });
 
-  it('always renders the Task Completion card regardless of Budget Hours flag', async () => {
+  it('always renders the Task completion card regardless of Budget hours flag', async () => {
     const { rerender } = render(
       <ClientPortalProjectMetrics projectId="p-1" showBudgetHours={false} />
     );
     await waitFor(() => {
-      expect(screen.getByText('Task Completion')).toBeInTheDocument();
+      expect(screen.getByText('Task completion')).toBeInTheDocument();
     });
 
     rerender(
       <ClientPortalProjectMetrics projectId="p-1" showBudgetHours={true} />
     );
     await waitFor(() => {
-      expect(screen.getByText('Task Completion')).toBeInTheDocument();
+      expect(screen.getByText('Task completion')).toBeInTheDocument();
     });
   });
 });

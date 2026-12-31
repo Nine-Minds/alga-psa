@@ -4,9 +4,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { DragDropContext, Draggable, Droppable, DropResult, type DraggableProvided } from '@hello-pangea/dnd';
 import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
-import { createPortal } from 'react-dom';
 import {
-  Plus, ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
+  ChevronRight, ChevronDown, AlertTriangle, Copy, Info, HelpCircle,
   Check, Play, Trash2,
   // Dense palette icons
   GitBranch, Repeat, Shield, CornerDownRight, ArrowRight, Clock, User, Settings,
@@ -16,7 +15,7 @@ import {
   MessageSquare, Edit, UserPlus, CheckCircle, Paperclip, Building, Users, Bot,
   Bell, Calendar, SquareCheck, StickyNote, ClipboardList, Ticket,
   FolderKanban, Handshake, Contact, Wand2, AppWindow, Hourglass, ShieldAlert,
-  CalendarPlus, Timer, BellRing, Gauge, ShieldCheck, MessagesSquare, Wifi
+  CalendarPlus, Timer, BellRing, Gauge, ShieldCheck, MessagesSquare, Wifi, Laptop, Tags
 } from 'lucide-react';
 import {
   getStepTypeColor,
@@ -30,9 +29,13 @@ import {
   CollapsibleBlock
 } from './pipeline/PipelineComponents';
 
+import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -47,6 +50,7 @@ import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { TFunction } from 'i18next';
+import { humanizeWorkflowFieldName } from './workflowFieldNames';
 import { isWorkflowSessionExpiredError, mapWorkflowServerError } from './workflowServerErrors';
 import { analytics } from '@alga-psa/analytics/client';
 import WorkflowRunList from './WorkflowRunList';
@@ -70,6 +74,12 @@ import WorkflowSchedules from './WorkflowSchedules';
 import { MappingPanel, type ActionInputField } from './mapping';
 import { ExpressionEditor, type ExpressionEditorHandle, type ExpressionContext, type JsonSchema as ExprJsonSchema } from './expression-editor';
 import { getCurrentUser, getCurrentUserPermissions } from '@alga-psa/user-composition/actions';
+import { useDesignerFocusPreference } from '@alga-psa/user-composition/hooks/useDesignerFocusPreference';
+import { DesignerFocusSurface, DesignerFocusToggle } from '@alga-psa/ui/components/designer';
+import { RecordHeading } from '@alga-psa/ui/components/RecordPage';
+import { PageHeaderActionsOutlet, PageHeaderActionsScope } from '@alga-psa/ui/components/PageHeaderActions';
+import { ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import {
   useWorkflowCanvasViewOptions,
   useWorkflowOnErrorOptions,
@@ -96,8 +106,6 @@ import {
   updateWorkflowDefinitionMetadataAction
 } from '@alga-psa/workflows/actions';
 import {
-  WORKFLOW_CAUGHT_ERROR_FIELDS,
-  WORKFLOW_CAUGHT_ERROR_SCHEMA,
   buildWorkflowDesignerActionCatalog,
   dateTriggerSourceDefinitions,
   getDateTriggerSourceByCatalogEvent,
@@ -121,7 +129,7 @@ import {
   getGroupedActionCatalogRecordForStep,
 } from './groupedActionStep';
 import { GroupedActionConfigSection } from './GroupedActionConfigSection';
-import { applyCatalogActionChoiceToStep } from './groupedActionSelection';
+import { applyCatalogActionChoiceToStep, getGroupedActionLabels, getDefaultStepLabel } from './groupedActionSelection';
 import { readWorkflowIdFromEditorPath, replaceEditorAddress } from './workflowEditorRoute';
 import {
   collectSaveAsNames,
@@ -180,6 +188,11 @@ import {
   type WorkflowEntityLookupSuggestion,
 } from './workflowEntityLookupSuggestions';
 import { ExpressionSyntaxHelp } from './expression-editor/ExpressionSyntaxHelp';
+import {
+  getWorkflowCaughtErrorFields,
+  getWorkflowCaughtErrorSchema,
+  getWorkflowMetaDescriptions,
+} from './expression-editor/workflowMetaDescriptions';
 import { resolveLocalJsonSchemaRef } from './jsonSchemaRefs';
 import { buildWorkflowReferenceFieldOptions } from './workflowReferenceOptions';
 import { shouldRenderWorkflowAiSchemaSection } from './workflowAiStepUtils';
@@ -233,8 +246,6 @@ import {
   composeTimeWaitDurationMs,
   decomposeTimeWaitDurationMs,
   formatTimeWaitDuration,
-  formatTimeWaitDurationPart,
-  parseTimeWaitDurationPart,
 } from './timeWaitDuration';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -261,6 +272,8 @@ type WorkflowDefinitionRecord = {
   auto_pause_on_failure?: boolean;
   failure_rate_threshold?: number | string | null;
   failure_rate_min_runs?: number | null;
+  auto_paused_at?: string | null;
+  auto_pause_details?: Record<string, unknown> | null;
   retention_policy_override?: Record<string, unknown> | null;
   published_version?: number | null;
   schedule_state?: {
@@ -286,6 +299,14 @@ type WorkflowStepQuotaSummary = {
   remaining: number | null;
   tier: string;
   limitSource: string;
+};
+
+/** Figures of the usual length, for the width of the quota line before the real ones are loaded. */
+const WORKFLOW_QUOTA_PLACEHOLDER: Pick<WorkflowStepQuotaSummary, 'periodEnd' | 'effectiveLimit' | 'usedCount' | 'remaining'> = {
+  periodEnd: '2026-12-28T12:00:00.000Z',
+  effectiveLimit: 750,
+  usedCount: 375,
+  remaining: 375,
 };
 
 type NodeRegistryItem = {
@@ -424,9 +445,9 @@ const workflowPickerActions: WorkflowPickerActions = {
 // (category stays a literal grouping key — see designer.palette.categories.*).
 const CONTROL_BLOCKS: Array<{ id: Step['type']; label: string; category: string; description: string }> = [
   { id: 'control.if', label: 'If', category: 'Control', description: 'Conditional branching' },
-  { id: 'control.forEach', label: 'For Each', category: 'Control', description: 'Iterate over items' },
-  { id: 'control.tryCatch', label: 'Try/Catch', category: 'Control', description: 'Handle errors' },
-  { id: 'control.callWorkflow', label: 'Call Workflow', category: 'Control', description: 'Invoke another workflow' },
+  { id: 'control.forEach', label: 'For each', category: 'Control', description: 'Iterate over items' },
+  { id: 'control.tryCatch', label: 'Try/catch', category: 'Control', description: 'Handle errors' },
+  { id: 'control.callWorkflow', label: 'Call workflow', category: 'Control', description: 'Invoke another workflow' },
   { id: 'control.return', label: 'Return', category: 'Control', description: 'Stop execution' }
 ];
 
@@ -935,7 +956,12 @@ const buildStepPathMap = (steps: Step[], prefix = 'root'): Record<string, string
   return map;
 };
 
-const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): string[] => {
+const buildPathBreadcrumbs = (
+  steps: Step[],
+  targetPath: string,
+  stepLabel: (step: Step) => string,
+  t: TFunction,
+): string[] => {
   const crumbs: string[] = [];
   const regex = /steps\[(\d+)\](?:\.(then|else|try|catch|body))?/g;
   let match: RegExpExecArray | null;
@@ -943,11 +969,11 @@ const buildPathBreadcrumbs = (steps: Step[], targetPath: string, t: TFunction): 
   while ((match = regex.exec(targetPath)) !== null) {
     const index = Number(match[1]);
     const step = currentSteps[index];
-    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || step?.type || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
+    const label = (step && 'name' in step ? (step as NodeStep).name : undefined) || (step && stepLabel(step)) || t('designer.validation.stepFallbackName', { defaultValue: 'Step {{index}}', index: index + 1 });
     crumbs.push(label);
     const branch = match[2];
     if (branch && step) {
-      crumbs.push(branch.toUpperCase());
+      crumbs.push(t(`designer.blockSection.${branch}`, { defaultValue: branch.toUpperCase() }));
       if (step.type === 'control.if') {
         const ifStep = step as IfBlock;
         currentSteps = branch === 'then' ? ifStep.then : ifStep.else ?? [];
@@ -1030,27 +1056,20 @@ const getStepLabel = (
     t ? t(key, { defaultValue: fallback }) : fallback;
 
   if (step.type === 'control.if') return translate('designer.palette.controlBlocks.control.if.label', 'If');
-  if (step.type === 'control.forEach') return translate('designer.palette.controlBlocks.control.forEach.label', 'For Each');
-  if (step.type === 'control.tryCatch') return translate('designer.palette.controlBlocks.control.tryCatch.label', 'Try/Catch');
-  if (step.type === 'control.callWorkflow') return translate('designer.palette.controlBlocks.control.callWorkflow.label', 'Call Workflow');
+  if (step.type === 'control.forEach') return translate('designer.palette.controlBlocks.control.forEach.label', 'For each');
+  if (step.type === 'control.tryCatch') return translate('designer.palette.controlBlocks.control.tryCatch.label', 'Try/catch');
+  if (step.type === 'control.callWorkflow') return translate('designer.palette.controlBlocks.control.callWorkflow.label', 'Call workflow');
   if (step.type === 'control.return') return translate('designer.palette.controlBlocks.control.return.label', 'Return');
 
   const registryItem = nodeRegistry[step.type];
   const name = (step as NodeStep).name?.trim();
 
-  // action.call → use the designer catalog's group label (translated via designer.palette.groups.<groupKey>.label)
   const groupedRecord = designerActionCatalog
     ? getGroupedActionCatalogRecordForStep(step, designerActionCatalog)
     : undefined;
   if (groupedRecord) {
-    const groupLabelKey = `designer.palette.groups.${groupedRecord.groupKey}.label`;
-    const translatedGroupLabel = translate(groupLabelKey, groupedRecord.label);
-    // If the user never renamed the step (or named it the default English/translated group label),
-    // render the translated group label so the pipeline card stays localized.
-    if (!name || name === groupedRecord.label || name === translatedGroupLabel) {
-      return translatedGroupLabel;
-    }
-    return name;
+    const labels = getGroupedActionLabels(step as NodeStep, groupedRecord, t);
+    return getDefaultStepLabel(name, labels) ?? name ?? labels.displayedGroupLabel;
   }
 
   if (name) return name;
@@ -1156,8 +1175,10 @@ const syntaxHighlightJson = (json: string) => {
  */
 const buildExpressionContext = (
   payloadSchema: JsonSchema | null,
-  dataContext: DataContext | null
+  dataContext: DataContext | null,
+  t: TFunction
 ): ExpressionContext => {
+  const metaDescriptions = getWorkflowMetaDescriptions(t);
   // Build vars schema from step outputs
   const varsProperties: Record<string, ExprJsonSchema> = {};
   if (dataContext?.steps) {
@@ -1174,15 +1195,15 @@ const buildExpressionContext = (
   const metaSchema: ExprJsonSchema = {
     type: 'object',
     properties: {
-      state: { type: 'string', description: 'Workflow state' },
-      traceId: { type: 'string', description: 'Trace ID' },
-      tags: { type: 'object', description: 'Workflow tags' },
+      state: { type: 'string', description: metaDescriptions.state },
+      traceId: { type: 'string', description: metaDescriptions.traceId },
+      tags: { type: 'object', description: metaDescriptions.tags },
     },
   };
 
   // Error schema (only relevant in catch blocks)
   const errorSchema: ExprJsonSchema | undefined = dataContext?.inCatchBlock
-    ? (WORKFLOW_CAUGHT_ERROR_SCHEMA as unknown as ExprJsonSchema)
+    ? (getWorkflowCaughtErrorSchema(t) as unknown as ExprJsonSchema)
     : undefined;
 
   return {
@@ -1391,6 +1412,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 }) => {
   const { t } = useTranslation('msp/workflows');
   const describeWorkflowTrigger = useDescribeWorkflowTrigger();
+  // Focus mode belongs to the designer only: the workflow list and the control panel keep the
+  // app chrome whatever this user saved.
+  const focus = useDesignerFocusPreference('workflow');
+  const isDesignerFocusMode = mode === 'editor-designer' && focus.isFocused;
   const [activeTab, setActiveTab] = useState('Workflows');
   const [definitions, setDefinitions] = useState<WorkflowDefinitionRecord[]>([]);
   const [activeDefinition, setActiveDefinition] = useState<WorkflowDefinition | null>(null);
@@ -1499,6 +1524,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   const [isDesignerSidebarResizing, setIsDesignerSidebarResizing] = useState(false);
 
   const nodeRegistryMap = useMemo(() => Object.fromEntries(nodeRegistry.map((node) => [node.id, node])), [nodeRegistry]);
+  const breadcrumbStepLabel = (step: Step) => getStepLabel(step, nodeRegistryMap, designerActionCatalog, t);
   const router = useRouter();
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
@@ -1737,16 +1763,18 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     return inferredSchemaRef ?? current;
   }, [activeDefinition?.payloadSchemaRef, inferredSchemaRef, payloadSchemaModeDraft]);
 
+  const metaDescriptions = useMemo(() => getWorkflowMetaDescriptions(t), [t]);
+
   const triggerMappingDataContext = useMemo(() => {
     const globals = {
       env: [] as SchemaField[],
       secrets: [] as SchemaField[],
       meta: [
-        { name: 'state', type: 'string', required: false, nullable: true, description: 'Workflow state' },
-        { name: 'traceId', type: 'string', required: false, nullable: true, description: 'Trace ID' },
-        { name: 'tags', type: 'object', required: false, nullable: true, description: 'Workflow tags' }
+        { name: 'state', type: 'string', required: false, nullable: true, description: metaDescriptions.state },
+        { name: 'traceId', type: 'string', required: false, nullable: true, description: metaDescriptions.traceId },
+        { name: 'tags', type: 'object', required: false, nullable: true, description: metaDescriptions.tags }
       ] as SchemaField[],
-      error: WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => ({
+      error: getWorkflowCaughtErrorFields(t).map((field) => ({
         name: field.name,
         type: field.type,
         required: field.alwaysPresent,
@@ -1761,7 +1789,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       steps: [],
       globals
     };
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, t, triggerSourceSchema]);
 
   const triggerMappingFieldOptions = useMemo(() => {
     const base = buildFieldOptions(triggerSourceSchema);
@@ -1786,13 +1814,13 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       metaSchema: {
         type: 'object',
         properties: {
-          state: { type: 'string', description: 'Workflow state' },
-          traceId: { type: 'string', description: 'Trace ID' },
-          tags: { type: 'object', description: 'Workflow tags' }
+          state: { type: 'string', description: metaDescriptions.state },
+          traceId: { type: 'string', description: metaDescriptions.traceId },
+          tags: { type: 'object', description: metaDescriptions.tags }
         }
       }
     } as ExpressionContext;
-  }, [triggerSourceSchema]);
+  }, [metaDescriptions, triggerSourceSchema]);
 
   const activeWorkflowRecord = useMemo(
     () => definitions.find((definition) => definition.workflow_id === activeWorkflowId) ?? null,
@@ -3157,7 +3185,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
       });
     }
     return t('designer.firstPublish.messageManual', {
-      defaultValue: 'Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow Control Panel.',
+      defaultValue: 'Publishing makes this workflow available to run. Nothing starts it automatically: run it with Run, or add a schedule in the Workflow control panel.',
     });
   })();
 
@@ -3173,6 +3201,30 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   } | null>(null);
   const [isTogglingPaused, setIsTogglingPaused] = useState(false);
   const savedIsPaused = activeWorkflowRecord?.is_paused ?? false;
+  // The runtime pauses a workflow itself once its failure rate crosses the configured
+  // threshold, and records why. Say so, so a "Paused" nobody switched on is explained.
+  const autoPausedWording = useMemo(() => {
+    if (!activeWorkflowRecord?.auto_paused_at) return null;
+    const details = activeWorkflowRecord.auto_pause_details ?? {};
+    const finished = Number(details.finishedCount ?? 0);
+    const failed = Number(details.failedCount ?? 0);
+    const rawRate = Number(details.failureRate ?? (finished > 0 ? failed / finished : 0));
+    const values = {
+      rate: Math.round((Number.isFinite(rawRate) ? rawRate : 0) * 100),
+      failed: Number.isFinite(failed) ? failed : 0,
+      finished: Number.isFinite(finished) ? finished : 0,
+    };
+    return {
+      notice: t('designer.propsPanel.autoPausedNotice', {
+        ...values,
+        defaultValue: 'Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs).',
+      }),
+      title: t('designer.toolbar.autoPausedTitle', {
+        ...values,
+        defaultValue: 'Paused automatically after {{rate}}% failures ({{failed}} of {{finished}} runs). Click to make it active.',
+      }),
+    };
+  }, [activeWorkflowRecord?.auto_paused_at, activeWorkflowRecord?.auto_pause_details, t]);
   const workflowIsPaused =
     optimisticPaused
     && optimisticPaused.workflowId === activeWorkflowId
@@ -3926,6 +3978,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     if (itemWithAction.groupKey || itemWithAction.iconToken) {
       switch (itemWithAction.iconToken ?? itemWithAction.groupKey) {
         case 'ticket': return <Ticket className={iconClass} />;
+        case 'asset': return <Laptop className={iconClass} />;
         case 'maintenance': return <Cog className={iconClass} />;
         case 'contact': return <Contact className={iconClass} />;
         case 'client': return <Building className={iconClass} />;
@@ -3936,6 +3989,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         case 'crm': return <Handshake className={iconClass} />;
         case 'activities': return <ClipboardList className={iconClass} />;
         case 'data-store': return <Database className={iconClass} />;
+        case 'tags': return <Tags className={iconClass} />;
         case 'transform': return <Wand2 className={iconClass} />;
         case 'ai': return <Bot className={iconClass} />;
         case 'ninjaone': return <ShieldAlert className={iconClass} />;
@@ -4084,12 +4138,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                 visible={Boolean(designerFloatAnchorRect)}
                 style={designerFloatingLayout?.paletteStyle}
                 layout={isDesignerStacked ? 'stacked' : 'floating'}
-                className={isDesignerStacked ? 'order-1 mx-auto mt-4 w-[calc(100%-2rem)] max-w-4xl flex-none' : undefined}
+                className={isDesignerStacked ? 'order-1 mx-auto mt-block w-[calc(100%-2rem)] max-w-4xl flex-none' : undefined}
                 search={search}
                 onSearchChange={setSearch}
                 registryError={registryError}
                 insertionHint={canManage && activeDefinition ? (
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-toolbar">
                     <span className="min-w-0">
                       <span>{t('designer.insertion.paletteLabel', { defaultValue: 'Adds to:' })}</span>{' '}
                       <span className="font-medium text-[rgb(var(--color-text-800))] break-words">{insertionTargetDescription}</span>
@@ -4132,7 +4186,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
           {/* Floating Properties (right) */}
           <aside
             id="workflow-designer-sidebar-scroll"
-            className={`pointer-events-auto relative max-h-[calc(100vh-220px)] bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-4 space-y-4 z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-4 flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
+            className={`pointer-events-auto relative bg-white/95 dark:bg-[rgb(var(--color-card))]/95 backdrop-blur border border-gray-200 dark:border-[rgb(var(--color-border-200))] rounded-lg shadow-lg overflow-y-auto p-card space-y-block z-40 ${isDesignerStacked ? 'order-3 mx-4 mb-block flex-none' : ''} ${designerFloatAnchorRect ? '' : 'hidden'}`}
             style={designerFloatingLayout?.sidebarStyle}
           >
             <div
@@ -4168,7 +4222,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             </div>
             {selectedStep && activeDefinition ? (
               canManage || selectedStep.type === 'action.call' ? (
-                <div className="space-y-3">
+                <div className="space-y-block">
                   {!canManage && (
                     <div className="text-sm text-gray-500">{t('designer.stepPanel.readOnlyNotice')}</div>
                   )}
@@ -4202,11 +4256,20 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             )}
 
             {activeWorkflowRecord && metadataDraft && canEditMetadata && (
-              <Card className="p-3 space-y-3">
+              <Card className="p-tile space-y-field">
                 <div>
                   <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">{t('designer.propsPanel.settingsTitle')}</div>
                   <div className="text-xs text-gray-500">{t('designer.propsPanel.settingsSubtitle')}</div>
                 </div>
+                {autoPausedWording && savedIsPaused && (
+                  <div
+                    id="workflow-settings-auto-paused-notice"
+                    role="status"
+                    className="rounded border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-2 py-1.5 text-xs text-[rgb(var(--badge-warning-text))]"
+                  >
+                    {autoPausedWording.notice}
+                  </div>
+                )}
                 <Switch
                   id="workflow-settings-visible"
                   checked={metadataDraft.isVisible}
@@ -4223,15 +4286,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.paused')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-concurrency"
                   label={t('designer.propsPanel.concurrencyLimit')}
-                  type="number"
-                  value={metadataDraft.concurrencyLimit}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: event.target.value } : prev))
-                  }
                   placeholder={t('designer.propsPanel.unlimited')}
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.concurrencyLimit)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, concurrencyLimit: numberToText(value) } : prev))}
                 />
                 <Switch
                   id="workflow-settings-auto-pause"
@@ -4241,34 +4303,32 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   }
                   label={t('designer.propsPanel.autoPauseFailureRate')}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-threshold"
                   label={t('designer.propsPanel.failureRateThreshold')}
-                  type="number"
-                  value={metadataDraft.failureRateThreshold}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: event.target.value } : prev))
-                  }
-                  placeholder="0.5"
+                  maxDecimals={20}
+                  min={0}
+                  max={1}
+                  step={0.1}
+                  value={textToNumber(metadataDraft.failureRateThreshold)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateThreshold: numberToText(value) } : prev))}
                 />
-                <Input
+                <NumericInput
                   id="workflow-settings-failure-min"
                   label={t('designer.propsPanel.minRunsBeforeAutoPause')}
-                  type="number"
-                  value={metadataDraft.failureRateMinRuns}
                   disabled={!metadataDraft.autoPauseOnFailure}
-                  onChange={(event) =>
-                    setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: event.target.value } : prev))
-                  }
-                  placeholder="10"
+                  maxDecimals={0}
+                  min={0}
+                  value={textToNumber(metadataDraft.failureRateMinRuns)}
+                  onChange={(value) => setMetadataDraft((prev) => (prev ? { ...prev, failureRateMinRuns: numberToText(value) } : prev))}
                 />
                 <Button
                   id="workflow-settings-save"
                   onClick={handleSaveMetadata}
                   disabled={isSavingMetadata || !activeWorkflowId}
                 >
-                  {isSavingMetadata ? t('designer.form.saving', { defaultValue: 'Saving...' }) : t('designer.form.saveSettings', { defaultValue: 'Save Settings' })}
+                  {isSavingMetadata ? t('common:actions.saving') : t('designer.form.saveSettings', { defaultValue: 'Save settings' })}
                 </Button>
               </Card>
             )}
@@ -4280,28 +4340,28 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
               />
             )}
             {currentValidationErrors.length > 0 && activeDefinition && (
-              <div className="mt-6">
-                <h3 className="text-sm font-semibold text-destructive flex items-center gap-2 mb-2">
-                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.errorsHeading', { defaultValue: 'Validation Errors' })}
+              <div className="mt-block">
+                <h3 className="text-sm font-semibold text-destructive flex items-center gap-toolbar mb-head">
+                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.errorsHeading', { defaultValue: 'Validation errors' })}
                 </h3>
-                <div className="mb-3 rounded border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="mb-block rounded border border-gray-200 bg-gray-50 p-tile text-xs text-gray-700">
+                  <div className="flex items-center justify-between gap-block">
                     <div>
                       <span className="font-semibold">{t('designer.stepPanel.contractMode')}</span>{' '}
                       {payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}
                     </div>
                     {effectivePayloadSchemaRef && (
-                      <div className="font-mono break-all">{effectivePayloadSchemaRef}</div>
+                      <div className="font-identifier break-all">{effectivePayloadSchemaRef}</div>
                     )}
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-block">
                   {currentValidationErrors.map((error, index) => (
-                    <Card key={`${error.stepPath}-${index}`} className="p-3 border border-destructive/30">
+                    <Card key={`${error.stepPath}-${index}`} className="p-tile border border-destructive/30">
                       <div className="text-xs font-semibold text-destructive">{error.code}</div>
                       <div className="text-sm text-gray-800">{error.message}</div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, t).join(' > ') || error.stepPath}
+                      <div className="text-xs text-gray-500 mt-fact">
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], error.stepPath, breadcrumbStepLabel, t).join(' > ') || error.stepPath}
                       </div>
                     </Card>
                   ))}
@@ -4309,28 +4369,28 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
               </div>
             )}
             {currentValidationWarnings.length > 0 && activeDefinition && (
-              <div className="mt-6">
-                <h3 className="text-sm font-semibold text-yellow-700 flex items-center gap-2 mb-2">
-                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.warningsHeading', { defaultValue: 'Validation Warnings' })}
+              <div className="mt-block">
+                <h3 className="text-sm font-semibold text-yellow-700 flex items-center gap-toolbar mb-head">
+                  <AlertTriangle className="h-4 w-4" /> {t('designer.validation.warningsHeading', { defaultValue: 'Validation warnings' })}
                 </h3>
-                <div className="mb-3 rounded border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="mb-block rounded border border-gray-200 bg-gray-50 p-tile text-xs text-gray-700">
+                  <div className="flex items-center justify-between gap-block">
                     <div>
                       <span className="font-semibold">{t('designer.stepPanel.contractMode')}</span>{' '}
                       {payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}
                     </div>
                     {effectivePayloadSchemaRef && (
-                      <div className="font-mono break-all">{effectivePayloadSchemaRef}</div>
+                      <div className="font-identifier break-all">{effectivePayloadSchemaRef}</div>
                     )}
                   </div>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-block">
                   {currentValidationWarnings.map((warning, index) => (
-                    <Card key={`${warning.stepPath}-${index}`} className="p-3 border border-warning/30">
+                    <Card key={`${warning.stepPath}-${index}`} className="p-tile border border-warning/30">
                       <div className="text-xs font-semibold text-warning">{warning.code}</div>
                       <div className="text-sm text-gray-800">{warning.message}</div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, t).join(' > ') || warning.stepPath}
+                      <div className="text-xs text-gray-500 mt-fact">
+                        {buildPathBreadcrumbs(activeDefinition.steps as Step[], warning.stepPath, breadcrumbStepLabel, t).join(' > ') || warning.stepPath}
                       </div>
                     </Card>
                   ))}
@@ -4345,18 +4405,18 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
             className={isDesignerStacked ? 'order-2 flex-none min-h-0 overflow-visible p-4' : 'flex-1 min-h-0 overflow-y-auto p-6 pl-72 pr-[460px]'}
             style={designerFloatingLayout?.centerScrollStyle}
           >
-          <div className="max-w-4xl mx-auto space-y-6" style={designerFloatingLayout?.centerPaneStyle}>
+          <div className="max-w-4xl mx-auto space-y-block" style={designerFloatingLayout?.centerPaneStyle}>
                 {showInitialDesignerSkeleton ? (
                   <>
-                    <Card className="p-4 space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
+                    <Card className="p-card space-y-block">
+                      <div className="grid grid-cols-2 gap-block">
                         <div className="space-y-2">
                           <Skeleton className="h-3 w-24" />
-                          <Skeleton className="h-9 w-full" />
+                          <Skeleton className="h-control w-full" />
                         </div>
                         <div className="space-y-2">
                           <Skeleton className="h-3 w-16" />
-                          <Skeleton className="h-9 w-full" />
+                          <Skeleton className="h-control w-full" />
                         </div>
                         <div className="col-span-2">
                           <Skeleton className="h-3 w-48" />
@@ -4368,23 +4428,23 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       </div>
                       <div className="space-y-2">
                         <Skeleton className="h-3 w-28" />
-                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-control w-full" />
                       </div>
                       <div className="space-y-2">
                         <Skeleton className="h-3 w-32" />
-                        <Skeleton className="h-10 w-full" />
+                        <Skeleton className="h-control w-full" />
                       </div>
                     </Card>
 
                     <div>
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center justify-between mb-head">
                         <div className="space-y-2">
                           <Skeleton className="h-5 w-40" />
                           <Skeleton className="h-4 w-80" />
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Skeleton className="h-8 w-16 rounded-md" />
-                          <Skeleton className="h-8 w-16 rounded-md" />
+                        <div className="flex items-center gap-toolbar">
+                          <Skeleton className="h-control w-16 rounded-md" />
+                          <Skeleton className="h-control w-16 rounded-md" />
                         </div>
                       </div>
                       <Skeleton className="h-[650px] w-full rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))]" />
@@ -4396,7 +4456,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       <div
                         id="workflow-designer-draft-backup-banner"
                         role="status"
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-4 py-3 text-sm text-[rgb(var(--badge-warning-text))]"
+                        className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] px-tile-x py-tile-y text-sm text-[rgb(var(--badge-warning-text))]"
                       >
                         <span>
                           {t('designer.draftBackup.message', {
@@ -4404,7 +4464,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             time: new Date(restorableDraftBackup.savedAt).toLocaleString(),
                           })}
                         </span>
-                        <span className="flex items-center gap-2">
+                        <span className="flex items-center gap-toolbar">
                           <Button id="workflow-designer-draft-backup-restore" size="sm" onClick={handleRestoreDraftBackup}>
                             {t('designer.draftBackup.restore', { defaultValue: 'Restore changes' })}
                           </Button>
@@ -4414,21 +4474,21 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         </span>
                       </div>
                     )}
-                    <Card className="p-4 space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                    <Card className="p-card space-y-field">
+                  <div className="grid grid-cols-2 gap-field">
                     <Input
                       id="workflow-designer-name"
                       label={t('designer.form.nameLabel', { defaultValue: 'Workflow name' })}
                       value={activeDefinition?.name ?? ''}
                       onChange={(event) => handleDefinitionChange({ name: event.target.value })}
                     />
-                    <Input
+                    <NumericInput
                       id="workflow-designer-version"
                       label={t('designer.form.nextVersionLabel', { defaultValue: 'Next version to publish' })}
-                      type="number"
+                      maxDecimals={0}
                       min={1}
                       value={activeDefinition?.version ?? 1}
-                      onChange={(event) => handleDefinitionChange({ version: Number(event.target.value) })}
+                      onChange={(version) => handleDefinitionChange({ version: version ?? 1 })}
                     />
                     <div
                       id="workflow-designer-published-version"
@@ -4464,21 +4524,22 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     const showTriggerSchemaDetails = contractSettingsExpanded;
                     const showEventConfiguration = currentTriggerSelection === 'event';
                     const dateTrigger = activeDefinition?.trigger?.type === 'date' ? activeDefinition.trigger : null;
-                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName);
+                    const eventCategoryOptions = buildWorkflowTriggerEventCategoryOptions(eventCatalogOptions, selectedEventName, t);
                     const eventOptions = buildWorkflowTriggerEventOptions(
                       eventCatalogOptions,
                       selectedTriggerEventCategory,
-                      selectedEventName
+                      selectedEventName,
+                      t
                     );
                     const eventPickerDisabled =
                       !canManage ||
                       eventCatalogStatus === 'loading';
 
                     return (
-                      <div className="space-y-3">
-                        <div className="space-y-4">
+                      <div className="space-y-field">
+                        <div className="space-y-field">
                           <div>
-                            <label htmlFor="workflow-designer-trigger-type" className="block text-sm font-medium text-gray-700 mb-1">
+                            <label htmlFor="workflow-designer-trigger-type" className="block text-sm font-medium text-gray-700 mb-label">
                               {t('designer.form.triggerTypeLabel', { defaultValue: 'Trigger type' })}
                             </label>
                             <SearchableSelect
@@ -4490,18 +4551,18 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               options={workflowTriggerModeOptions}
                               disabled={!canManage}
                             />
-                            <div className="mt-1 text-xs text-gray-500">
+                            <div className="mt-help text-xs text-gray-500">
                               {t('designer.form.triggerTypeHelp', {
-                                defaultValue: 'Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow Control Panel.',
+                                defaultValue: 'Choose how this workflow starts: only when you run it, when an event happens, or on a date from a record (like a contract’s end date). Reusable schedules are managed in the Workflow control panel.',
                               })}
                             </div>
                           </div>
 
-                          <div className="space-y-3">
+                          <div className="space-y-field">
                             {currentTriggerSelection === 'manual' && (
-                              <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-3 text-xs text-gray-600">
+                              <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-tile-y text-xs text-gray-600">
                                 {t('designer.form.manualTriggerNote', {
-                                  defaultValue: 'This workflow has no trigger. It can still be run manually and scheduled from the Workflow Control Panel once it has a pinned payload schema and a published version.',
+                                  defaultValue: 'This workflow has no trigger. It can still be run manually and scheduled from the Workflow control panel once it has a pinned payload schema and a published version.',
                                 })}
                               </div>
                             )}
@@ -4509,11 +4570,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             {showEventConfiguration && (
                               <div className="space-y-2">
                                 <div>
-                                  <label htmlFor="workflow-designer-trigger-event-category" className="block text-sm font-medium text-gray-700 mb-1">
+                                  <label htmlFor="workflow-designer-trigger-event-category" className="block text-sm font-medium text-gray-700 mb-label">
                                     {t('designer.form.eventCategoryLabel', { defaultValue: 'Event category' })}
                                   </label>
                                   {eventCatalogStatus === 'loading' ? (
-                                    <Skeleton className="h-10 w-full" />
+                                    <Skeleton className="h-control w-full" />
                                   ) : (
                                     <SearchableSelect
                                       id="workflow-designer-trigger-event-category"
@@ -4548,11 +4609,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 </div>
 
                                 <div>
-                                  <label htmlFor="workflow-designer-trigger-event" className="block text-sm font-medium text-gray-700 mb-1">
+                                  <label htmlFor="workflow-designer-trigger-event" className="block text-sm font-medium text-gray-700 mb-label">
                                     {t('designer.form.eventLabel', { defaultValue: 'Event' })}
                                   </label>
                                   {eventCatalogStatus === 'loading' ? (
-                                    <Skeleton className="h-10 w-full" />
+                                    <Skeleton className="h-control w-full" />
                                   ) : (
                                     <SearchableSelect
                                       id="workflow-designer-trigger-event"
@@ -4644,7 +4705,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                                 {eventCatalogStatus === 'loading' && (
                                   <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-toolbar">
                                       <Skeleton className="h-5 w-16 rounded-full" />
                                       <Skeleton className="h-5 w-16 rounded-full" />
                                       <Skeleton className="h-5 w-20 rounded-full" />
@@ -4654,17 +4715,17 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 )}
 
                                 {selectedOption && (
-                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-1">
+                                  <div className="rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2 space-y-fact">
                                     {selectedOption.description && (
                                       <div className="text-xs text-gray-600">{selectedOption.description}</div>
                                     )}
                                     {showTriggerSchemaDetails && (
-                                      <div className="flex flex-wrap items-center justify-between gap-3">
+                                      <div className="flex flex-wrap items-center justify-between gap-toolbar">
                                         <div className="text-[11px] text-gray-600">
                                           <span className="text-gray-500">{t('designer.stepPanel.catalogSchema')}</span>{' '}
-                                          <span className="font-mono break-all">{selectedOption.payload_schema_ref ?? '—'}</span>
+                                          <span className="font-identifier break-all">{selectedOption.payload_schema_ref ?? '—'}</span>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-toolbar">
                                           <Button
                                             id="workflow-designer-trigger-event-view-catalog-schema"
                                             variant="ghost"
@@ -4697,7 +4758,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       </div>
                                     )}
                                     {eventCatalogStatus === 'loaded' && selectedOption.payload_schema_ref_status !== 'known' && (
-                                      <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                                      <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                                         {t('designer.trigger.eventMissingSchemaRef', { defaultValue: 'This event is missing a valid schema reference. Publishing and running are disabled until it is fixed.' })}
                                       </div>
                                     )}
@@ -4706,7 +4767,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                                 {eventCatalogStatus === 'loaded' && !selectedOption && selectedEventName && (
                                   <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                    {t('designer.trigger.eventNotInCatalogPrefix', { defaultValue: 'Trigger event' })} <span className="font-mono">{selectedEventName}</span> {t('designer.trigger.eventNotInCatalogSuffix', { defaultValue: 'is not present in the event catalog. Publishing and running are disabled until it is fixed.' })}
+                                    {t('designer.trigger.eventNotInCatalogPrefix', { defaultValue: 'Trigger event' })} <span className="font-identifier">{selectedEventName}</span> {t('designer.trigger.eventNotInCatalogSuffix', { defaultValue: 'is not present in the event catalog. Publishing and running are disabled until it is fixed.' })}
                                   </div>
                                 )}
 
@@ -4731,9 +4792,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             )}
 
                             {currentTriggerSelection === 'date' && dateTrigger && (
-                              <div className="space-y-3 rounded border border-[rgb(var(--color-border-200))] p-3">
+                              <div className="space-y-field rounded border border-[rgb(var(--color-border-200))] p-tile">
                                 <div>
-                                  <label htmlFor="workflow-date-source" className="mb-1 block text-sm font-medium">{t('designer.form.dateSource', { defaultValue: 'Date source' })}</label>
+                                  <label htmlFor="workflow-date-source" className="mb-label block text-sm font-medium">{t('designer.form.dateSource', { defaultValue: 'Date source' })}</label>
                                   <CustomSelect
                                     id="workflow-date-source"
                                     value={dateTrigger.source}
@@ -4758,20 +4819,26 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                     onChange={(params) => handleDefinitionChange({ trigger: { ...dateTrigger, params } })}
                                   />
                                 )}
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-2 gap-field">
                                   {getDateTriggerSourceDefinition(dateTrigger.source)?.usesOffset !== false && (<>
                                   <div>
-                                    <label htmlFor="workflow-date-offset" className="mb-1 block text-sm font-medium">{t('designer.form.dateOffset', { defaultValue: 'Days' })}</label>
-                                    <Input id="workflow-date-offset" type="number" min={0} max={365} value={Math.abs(dateTrigger.offsetDays)} disabled={!canManage} onChange={(event) => {
-                                      const amount = Math.min(365, Math.max(0, Number(event.target.value) || 0));
+                                    <label htmlFor="workflow-date-offset" className="mb-label block text-sm font-medium">{t('designer.form.dateOffset', { defaultValue: 'Days' })}</label>
+                                    <NumericInput id="workflow-date-offset" disabled={!canManage}
+                                      maxDecimals={0}
+                                      min={0}
+                                      max={365}
+                                      value={Math.abs(dateTrigger.offsetDays)}
+                                      onChange={(days) => {
+                                      const amount = Math.min(365, Math.max(0, days ?? 0));
                                       const direction = amount === 0 ? 'on' : dateOffsetDirection === 'on' ? 'after' : dateOffsetDirection;
                                       if (direction !== dateOffsetDirection) setDateOffsetDirection(direction);
                                       const sign = direction === 'before' ? -1 : direction === 'after' ? 1 : 0;
                                       handleDefinitionChange({ trigger: { ...dateTrigger, offsetDays: sign * amount } });
-                                    }} />
+                                    }}
+                                    />
                                   </div>
                                   <div>
-                                    <label htmlFor="workflow-date-direction" className="mb-1 block text-sm font-medium">{t('designer.form.dateDirection', { defaultValue: 'Timing' })}</label>
+                                    <label htmlFor="workflow-date-direction" className="mb-label block text-sm font-medium">{t('designer.form.dateDirection', { defaultValue: 'Timing' })}</label>
                                     <CustomSelect id="workflow-date-direction" value={dateOffsetDirection} disabled={!canManage} options={[{value:'before',label:t('designer.form.before',{defaultValue:'Before'})},{value:'on',label:t('designer.form.onDate',{defaultValue:'On the day'})},{value:'after',label:t('designer.form.after',{defaultValue:'After'})}]} onValueChange={(value) => {
                                       const days = Math.abs(dateTrigger.offsetDays);
                                       const direction = value as 'before' | 'on' | 'after';
@@ -4781,11 +4848,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   </div>
                                   </>)}
                                   <div>
-                                    <label htmlFor="workflow-date-local-time" className="mb-1 block text-sm font-medium">{t('designer.form.localTime', { defaultValue: 'Local time' })}</label>
+                                    <label htmlFor="workflow-date-local-time" className="mb-label block text-sm font-medium">{t('designer.form.localTime', { defaultValue: 'Local time' })}</label>
                                     <Input id="workflow-date-local-time" type="time" value={dateTrigger.localTime} disabled={!canManage} onChange={(event) => handleDefinitionChange({ trigger: { ...dateTrigger, localTime: event.target.value } })} />
                                   </div>
                                   <div>
-                                    <label htmlFor="workflow-date-timezone" className="mb-1 block text-sm font-medium">{t('designer.form.timezoneOptional', { defaultValue: 'Timezone (optional)' })}</label>
+                                    <label htmlFor="workflow-date-timezone" className="mb-label block text-sm font-medium">{t('designer.form.timezoneOptional', { defaultValue: 'Timezone (optional)' })}</label>
                                     <SearchableSelect
                                       id="workflow-date-timezone"
                                       value={dateTrigger.timezone ?? ''}
@@ -4802,8 +4869,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   </div>
                                 </div>
                                 <p className="text-xs text-[rgb(var(--color-text-500))]">{dateTrigger.source === 'ticket.status_age'
-                                  ? t('designer.form.statusAgeSummary', { defaultValue: 'Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days', time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'tenant timezone' }) })
-                                  : t('designer.form.dateTriggerSummary', { defaultValue: 'Runs {{days}} {{direction}} {{source}} at {{time}} ({{timezone}})', days: Math.abs(dateTrigger.offsetDays), direction: t(dateOffsetDirection === 'before' ? 'designer.form.daysBefore' : dateOffsetDirection === 'after' ? 'designer.form.daysAfter' : 'designer.form.onDate', { defaultValue: dateOffsetDirection === 'before' ? 'days before' : dateOffsetDirection === 'after' ? 'days after' : 'on' }), source: t(getDateTriggerSourceDefinition(dateTrigger.source)?.labelKey ?? '', { defaultValue: dateTrigger.source }), time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'tenant timezone' }) })}</p>
+                                  ? t('designer.form.statusAgeSummary', { defaultValue: 'Runs daily at {{time}} ({{timezone}}) for each ticket that has been in the chosen status for the set number of days', time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'Tenant timezone' }) })
+                                  : t('designer.form.dateTriggerSummary', { defaultValue: 'Runs {{days}} {{direction}} {{source}} at {{time}} ({{timezone}})', days: Math.abs(dateTrigger.offsetDays), direction: t(dateOffsetDirection === 'before' ? 'designer.form.daysBefore' : dateOffsetDirection === 'after' ? 'designer.form.daysAfter' : 'designer.form.onDate', { defaultValue: dateOffsetDirection === 'before' ? 'days before' : dateOffsetDirection === 'after' ? 'days after' : 'On the day' }), source: t(getDateTriggerSourceDefinition(dateTrigger.source)?.labelKey ?? '', { defaultValue: dateTrigger.source }), time: dateTrigger.localTime, timezone: dateTrigger.timezone || t('designer.form.tenantTimezoneDefault', { defaultValue: 'Tenant timezone' }) })}</p>
                               </div>
                             )}
 
@@ -4831,15 +4898,15 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         : t('designer.trigger.usingTriggerPayload', { defaultValue: 'Using trigger payload as workflow input.' }));
 
                     return (
-                      <div className="mt-3 rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2">
+                      <div className="mt-block rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] px-3 py-2">
                         <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.trigger.summary')}</div>
 
-                        <div className="mt-2 space-y-1 text-[11px] text-gray-600">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="mt-head space-y-fact text-[11px] text-gray-600">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-gray-500">{t('designer.trigger.triggerLabel', { defaultValue: 'Trigger:' })}</span>
-                            <span className="font-mono break-all">{activeDefinition.trigger.eventName}</span>
+                            <span className="font-identifier break-all">{activeDefinition.trigger.eventName}</span>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span>{summaryMessage}</span>
                             {mappingRequired ? (
                               <Badge variant="warning">{t('designer.trigger.actionNeeded')}</Badge>
@@ -4851,17 +4918,17 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                         {!triggerSourceSchemaRef && (
                           <div className="mt-2 text-xs text-destructive">
-                            {t('designer.trigger.noSourceSchemaPrefix', { defaultValue: 'No source schema available for this event yet. Add' })} <code className="bg-destructive/10 px-1 rounded">payload_schema_ref</code> {t('designer.trigger.noSourceSchemaSuffix', { defaultValue: 'in the event catalog or set an override.' })}
+                            {t('designer.trigger.noSourceSchemaPrefix', { defaultValue: 'No source schema available for this event yet. Add' })} <Code boxed className="bg-destructive/10">payload_schema_ref</Code> {t('designer.trigger.noSourceSchemaSuffix', { defaultValue: 'in the event catalog or set an override.' })}
                           </div>
                         )}
 
                         {mappingRequired && !mappingProvided && (
-                          <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                            <div className="flex flex-wrap items-center justify-between gap-toolbar">
                               <div>
                                 {t('designer.trigger.mappingRequiredMismatch', { defaultValue: 'Mapping is required because trigger schema and workflow input schema do not match.' })}
                               </div>
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-toolbar">
                                 {showUseEventSchemaSuggestion && triggerSourceSchemaRef && (
                                   <Button
                                     id="workflow-designer-trigger-use-event-schema"
@@ -4891,10 +4958,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           </div>
                         )}
 
-                        <div className="mt-3 space-y-3 border-t border-gray-200 pt-3">
+                        <div className="mt-block space-y-block border-t border-gray-200 pt-block">
                             <div>
                               <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.trigger.sourceSchemaOverride')}</div>
-                              <div className="mt-2">
+                              <div className="mt-head">
                                 <SearchableSelect
                                   id="workflow-designer-trigger-source-schema"
                                   options={(() => {
@@ -4905,7 +4972,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return [{ value: '', label: t('designer.trigger.useCatalogSchemaDefault') }, ...base];
                                   })()}
@@ -4930,7 +4997,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             </div>
 
                             <div>
-                              <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center justify-between gap-toolbar">
                                 <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.trigger.mappingTitle')}</div>
                                 {!mappingRequired && (
                                   <Button
@@ -4948,34 +5015,38 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               </div>
 
                               {!showEditor && !mappingRequired && !mappingProvided && (
-                                <div className="mt-2 text-xs text-gray-600">{t('designer.trigger.mappingNotRequired')}</div>
+                                <div className="mt-help text-xs text-gray-600">{t('designer.trigger.mappingNotRequired')}</div>
                               )}
 
                               {(mappingErrors.length > 0 || mappingWarnings.length > 0) && (
-                                <div className="mt-3 space-y-2">
+                                <div className="mt-block space-y-board-card">
                                   {mappingErrors.length > 0 && (
                                     <div className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                      <div className="font-semibold mb-1">{t('designer.trigger.mappingErrors')}</div>
-                                      <ul className="list-disc pl-4 space-y-1">
+                                      <div className="font-semibold mb-label">{t('designer.trigger.mappingErrors')}</div>
+                                      <ul className="list-disc pl-4 space-y-fact">
                                         {mappingErrors.slice(0, 5).map((err, idx) => (
                                           <li key={`${err.code}-${idx}`}>{err.message}</li>
                                         ))}
                                       </ul>
                                       {mappingErrors.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingErrors.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingErrors.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
                                   {mappingWarnings.length > 0 && (
                                     <div className="rounded border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">
-                                      <div className="font-semibold mb-1">{t('designer.trigger.mappingWarnings')}</div>
-                                      <ul className="list-disc pl-4 space-y-1">
+                                      <div className="font-semibold mb-label">{t('designer.trigger.mappingWarnings')}</div>
+                                      <ul className="list-disc pl-4 space-y-fact">
                                         {mappingWarnings.slice(0, 5).map((warn, idx) => (
                                           <li key={`${warn.code}-${idx}`}>{warn.message}</li>
                                         ))}
                                       </ul>
                                       {mappingWarnings.length > 5 && (
-                                        <div className="mt-1 text-[11px] opacity-80">+{mappingWarnings.length - 5} more</div>
+                                        <div className="mt-1 text-[11px] opacity-80">
+                                          {t('designer.trigger.moreIssues', { count: mappingWarnings.length - 5, defaultValue: '+{{count}} more' })}
+                                        </div>
                                       )}
                                     </div>
                                   )}
@@ -4983,9 +5054,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               )}
 
                               {showEditor && (
-                                <div className="mt-3">
-                                  <p className="text-xs text-gray-500 mb-3">
-                                    {t('designer.trigger.mapDataFromPrefix', { defaultValue: 'Map data from' })} <code className="bg-gray-100 px-1 rounded">event.payload</code> {t('designer.trigger.mapDataFromSuffix', { defaultValue: 'to workflow input.' })}
+                                <div className="mt-block">
+                                  <p className="text-xs text-gray-500 mb-block">
+                                    {t('designer.trigger.mapDataFromPrefix', { defaultValue: 'Map data from' })} <Code boxed>event.payload</Code> {t('designer.trigger.mapDataFromSuffix', { defaultValue: 'to workflow input.' })}
                                   </p>
                                   <MappingPanel
                                     value={mapping}
@@ -5012,7 +5083,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     );
                   })()}
 
-                  <div id="workflow-designer-contract-section" className="mt-4">
+                  <div id="workflow-designer-contract-section" className="mt-field">
                     <div>
                       <Label>{t('designer.form.inputDataLabel', { defaultValue: 'Workflow input data' })}</Label>
                       <div className="text-xs text-gray-500">
@@ -5024,20 +5095,20 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           })
                         ) : activeDefinition?.trigger?.type === 'date' ? (
                           <>
-                            {t('designer.form.inputDataDatePrefix', { defaultValue: 'This workflow receives the date source payload defined by' })}{' '}
-                            <span className="font-mono">{DATE_TRIGGER_PAYLOAD_SCHEMA_REFS[activeDefinition.trigger.source]}</span>.
+                            {t('designer.form.inputDataDatePrefix', { defaultValue: 'This workflow receives the payload defined by' })}{' '}
+                            <span className="font-identifier">{DATE_TRIGGER_PAYLOAD_SCHEMA_REFS[activeDefinition.trigger.source]}</span>.
                           </>
                         ) : isTimeTrigger(activeDefinition?.trigger) ? (
                           <>
                             {t('designer.form.inputDataTimePrefix', {
                               defaultValue: 'This workflow receives a fixed synthetic clock payload. The contract is pinned to',
                             })}{' '}
-                            <span className="font-mono">{WORKFLOW_CLOCK_PAYLOAD_SCHEMA_REF}</span>.
+                            <span className="font-identifier">{WORKFLOW_CLOCK_PAYLOAD_SCHEMA_REF}</span>.
                           </>
                         ) : (
                           <>
                             {t('designer.form.inputDataManualPrefix', { defaultValue: 'No trigger uses' })}{' '}
-                            <span className="font-mono">{EMPTY_WORKFLOW_PAYLOAD_SCHEMA_REF}</span>{' '}
+                            <span className="font-identifier">{EMPTY_WORKFLOW_PAYLOAD_SCHEMA_REF}</span>{' '}
                             {t('designer.form.inputDataManualSuffix', {
                               defaultValue: 'by default. Change it in Advanced schema settings if this workflow needs a different manual contract.',
                             })}
@@ -5045,7 +5116,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         )}
                       </div>
                       {activeDefinition?.trigger?.type === 'event' && triggerPayloadMappingInfo.mappingRequired && !contractSettingsExpanded && (
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-warning-foreground">
+                        <div className="mt-1 flex flex-wrap items-center gap-toolbar text-xs text-warning-foreground">
                           <span>
                             {t('designer.form.triggerMappingRequired', {
                               defaultValue: 'Trigger mapping is required. Open Advanced schema settings to configure it.',
@@ -5082,21 +5153,21 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                       </span>
 
                       {payloadSchemaModeDraft === 'inferred' && inferredSchemaStatus === 'loading' && (
-                        <div className="mt-2">
+                        <div className="mt-fact">
                           <Skeleton className="h-4 w-56" />
                         </div>
                       )}
 
                       {payloadSchemaModeDraft === 'inferred' && !effectivePayloadSchemaRef && inferredSchemaStatus !== 'loading' && (
-                        <div className="mt-2 text-xs text-gray-500">
+                        <div className="mt-fact text-xs text-gray-500">
                           {t('designer.form.chooseTriggerHint', { defaultValue: 'Choose a trigger to define available fields.' })}
                         </div>
                       )}
 
                       {inferredSchemaStatus === 'error' && activeDefinition?.trigger?.type === 'event' && (
-                        <div className="mt-2 rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                        <div className="mt-head rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                           {t('designer.form.schemaLoadErrorPrefix', { defaultValue: 'We could not load schema information for' })}{' '}
-                          <span className="font-mono">{activeDefinition.trigger.eventName}</span>.{' '}
+                          <span className="font-identifier">{activeDefinition.trigger.eventName}</span>.{' '}
                           {t('designer.form.schemaLoadErrorSuffix', { defaultValue: 'Check the event catalog entry.' })}
                         </div>
                       )}
@@ -5109,14 +5180,14 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <div className="font-semibold">
                             {t('designer.form.draftDifferent', { defaultValue: 'Draft contract differs from published' })}
                           </div>
-                          <div className="mt-1 opacity-90">
+                          <div className="mt-title opacity-90">
                             {t('designer.form.publishedUsesPrefix', { defaultValue: 'The published version uses' })}{' '}
-                            <span className="font-mono">{activeWorkflowRecord.payload_schema_ref}</span>.{' '}
+                            <span className="font-identifier">{activeWorkflowRecord.payload_schema_ref}</span>.{' '}
                             {t('designer.form.draftResolvesTo', { defaultValue: 'This draft currently resolves to' })}{' '}
-                            <span className="font-mono">{effectivePayloadSchemaRef}</span>.
+                            <span className="font-identifier">{effectivePayloadSchemaRef}</span>.
                           </div>
                           {canManage && (
-                            <div className="mt-2">
+                            <div className="mt-head">
                               <Button
                                 id="workflow-designer-pin-to-published-contract"
                                 variant="outline"
@@ -5157,8 +5228,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     )}
 
                     {contractSettingsExpanded && (
-                      <div id="workflow-designer-contract-advanced-panel" className="mt-2 rounded border border-gray-200 bg-gray-50 p-3">
-                        <div className="flex items-center justify-between gap-3">
+                      <div id="workflow-designer-contract-advanced-panel" className="mt-head rounded border border-gray-200 bg-gray-50 p-tile">
+                        <div className="flex items-center justify-between gap-toolbar">
                           <div>
                             <div className="text-xs font-semibold text-gray-800 dark:text-gray-200">{t('designer.schemaSettings.lockVersion')}</div>
                             <div className="text-xs text-gray-500">
@@ -5218,10 +5289,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
                         {payloadSchemaModeDraft === 'pinned' ? (
                           <>
-                            <div className="mt-3 text-xs text-gray-600">{t('designer.schemaSettings.lockedVersion')}</div>
-                            <div className="mt-2">
+                            <div className="mt-help text-xs text-gray-600">{t('designer.schemaSettings.lockedVersion')}</div>
+                            <div className="mt-head">
                               {registryStatus === 'loading' ? (
-                                <Skeleton className="h-10 w-full" />
+                                <Skeleton className="h-control w-full" />
                               ) : (
                                 <SearchableSelect
                                   id="workflow-designer-schema-ref-select"
@@ -5233,7 +5304,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                       return { value: ref, label: `${ref}${title}` };
                                     });
                                     if (current && !schemaRefs.includes(current)) {
-                                      return [{ value: current, label: `${current} (unknown)` }, ...base];
+                                      return [{ value: current, label: t('designer.schemaSettings.unknownSchema', { schema: current, defaultValue: '{{schema}} (unknown)' }) }, ...base];
                                     }
                                     return base;
                                   })()}
@@ -5278,7 +5349,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               )}
                             </div>
                             {schemaRefAdvanced && !isTimeTrigger(activeDefinition?.trigger) && (
-                              <div className="mt-2">
+                              <div className="mt-head">
                                 <Input
                                   id="workflow-designer-schema"
                                   label={t('designer.schemaSettings.payloadRefAdvanced')}
@@ -5295,11 +5366,11 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             )}
                           </>
                         ) : (
-                          <div className="mt-3 text-xs text-gray-600">
+                          <div className="mt-help text-xs text-gray-600">
                             {effectivePayloadSchemaRef ? (
                               <>
                                 {t('designer.form.inferredSchemaPrefix', { defaultValue: 'Current inferred schema:' })}
-                                <span className="ml-1 font-mono break-all">{effectivePayloadSchemaRef}</span>
+                                <span className="ml-1 font-identifier break-all">{effectivePayloadSchemaRef}</span>
                               </>
                             ) : (
                               t('designer.form.noSchemaInferred', { defaultValue: 'No schema inferred yet.' })
@@ -5312,7 +5383,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     {effectivePayloadSchemaRef &&
                       schemaRefs.length > 0 &&
                       !schemaRefs.includes(effectivePayloadSchemaRef) && (
-                      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-destructive">
+                      <div className="mt-2 flex items-center justify-between gap-toolbar text-xs text-destructive">
                         <div>
                           {t('designer.form.unknownSchemaRef', {
                             defaultValue: 'Unknown schema ref. Open Advanced schema settings and choose a valid schema version.',
@@ -5340,10 +5411,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     )}
 
                     {contractSettingsExpanded && effectivePayloadSchemaRef && (
-                      <div className="mt-3 rounded border border-gray-200 bg-gray-50 p-3">
-                        <div className="flex items-center justify-between gap-3">
+                      <div className="mt-block rounded border border-gray-200 bg-gray-50 p-tile">
+                        <div className="flex items-center justify-between gap-toolbar">
                           <div className="text-xs font-semibold text-gray-700">{t('designer.schemaSettings.availableFieldsPreview')}</div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-toolbar">
                             <Button
                               id="workflow-designer-schema-preview-toggle"
                               variant="ghost"
@@ -5370,7 +5441,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   : false
                               }
                             >
-                              {t('designer.schemaSettings.viewJsonSchema', { defaultValue: 'View JSON schema' })}
+                              {t('designer.schemaSettings.viewJsonSchema', { defaultValue: 'View JSON Schema' })}
                             </Button>
                             {activeWorkflowRecord?.published_version != null && (
                               <Button
@@ -5387,10 +5458,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           </div>
                         </div>
                         {schemaPreviewExpanded && (
-                          <div id="workflow-designer-schema-preview-content" className="mt-2 text-xs text-gray-600">
-                            {payloadSchemaStatus === 'loading' && 'Loading schema…'}
+                          <div id="workflow-designer-schema-preview-content" className="mt-help text-xs text-gray-600">
+                            {payloadSchemaStatus === 'loading' && t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}
                             {payloadSchemaStatus === 'error' && t('designer.schemaSettings.loadPreviewFailed')}
-                            {payloadSchemaStatus === 'idle' && 'Schema preview is available once loaded.'}
+                            {payloadSchemaStatus === 'idle' && t('designer.schemaSettings.previewWhenLoaded', { defaultValue: 'Schema preview is available once loaded.' })}
                             {payloadSchemaStatus === 'loaded' && payloadSchema && (() => {
                               // Follow $ref/definitions so payload.X.v1 schemas (which are emitted as
                               // { $ref, definitions } by zod-to-json-schema) show their fields here.
@@ -5408,7 +5479,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                     </span>
                                   ))}
                                   {keys.length > shown.length && (
-                                    <span className="text-gray-500">+{keys.length - shown.length} more</span>
+                                    <span className="text-gray-500">
+                                      {t('designer.schemaSettings.moreFields', { count: keys.length - shown.length, defaultValue: '+{{count}} more' })}
+                                    </span>
                                   )}
                                 </div>
                               );
@@ -5435,175 +5508,106 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                   </div>
                 </Card>
 
-                {showSchemaModal && effectivePayloadSchemaRef && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-6"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowSchemaModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{t('designer.schemaSettings.payloadContract')}</div>
-                        <Button
-                          id="workflow-designer-schema-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowSchemaModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="px-4 py-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-gray-50 dark:bg-[rgb(var(--color-background))]">
-                        <div className="text-[11px] text-gray-600">
-                          <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                          <span className="font-mono break-all">{effectivePayloadSchemaRef}</span>
-                          <span className="text-gray-400"> · </span>
-                          <span className="text-gray-500">{t('designer.schemaSettings.modeLabel', { defaultValue: 'Mode:' })}</span>{' '}
-                          <span className="font-semibold">{payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}</span>
-                        </div>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-4">
-                        {payloadSchemaStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {payloadSchemaStatus === 'error' && (
-                          <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
-                        )}
-                        {payloadSchemaStatus === 'loaded' && payloadSchema && (
-                          <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
-                            dangerouslySetInnerHTML={{
-                              __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
-                            }}
-                          />
-                        )}
-                        {payloadSchemaStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>,
-                  document.body
-                )}
+                <Dialog
+                  id="workflow-designer-schema"
+                  isOpen={showSchemaModal && Boolean(effectivePayloadSchemaRef)}
+                  onClose={() => setShowSchemaModal(false)}
+                  title={t('designer.schemaSettings.payloadContract')}
+                >
+                  <div className="mb-block text-[11px] text-gray-600">
+                    <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
+                    <span className="font-identifier break-all">{effectivePayloadSchemaRef}</span>
+                    <span className="text-gray-400"> · </span>
+                    <span className="text-gray-500">{t('designer.schemaSettings.modeLabel', { defaultValue: 'Mode:' })}</span>{' '}
+                    <span className="font-semibold">{payloadSchemaModeDraft === 'pinned' ? t('designer.schemaSettings.modePinned', { defaultValue: 'Pinned' }) : t('designer.schemaSettings.modeInferred', { defaultValue: 'Inferred' })}</span>
+                  </div>
+                  {payloadSchemaStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {payloadSchemaStatus === 'error' && (
+                    <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
+                  )}
+                  {payloadSchemaStatus === 'loaded' && payloadSchema && (
+                    <CodeBlock
+                      className="text-[11px] leading-relaxed"
+                      dangerouslySetInnerHTML={{
+                        __html: syntaxHighlightJson(JSON.stringify(payloadSchema, null, 2))
+                      }}
+                    />
+                  )}
+                  {payloadSchemaStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
-                {showTriggerSchemaModal && triggerSchemaModalRef && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-6"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowTriggerSchemaModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">{triggerSchemaModalTitle}</div>
-                        <Button
-                          id="workflow-designer-trigger-schema-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowTriggerSchemaModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="px-4 py-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-gray-50 dark:bg-[rgb(var(--color-background))]">
-                        <div className="text-[11px] text-gray-600">
-                          <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
-                          <span className="font-mono break-all">{triggerSchemaModalRef}</span>
-                        </div>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-4">
-                        {triggerSchemaModalStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {triggerSchemaModalStatus === 'error' && (
-                          <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
-                        )}
-                        {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
-                          <pre
-                            className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
-                            dangerouslySetInnerHTML={{
-                              __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
-                            }}
-                          />
-                        )}
-                        {triggerSchemaModalStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
-                    </div>
-                  </div>,
-                  document.body
-                )}
+                <Dialog
+                  id="workflow-designer-trigger-schema"
+                  isOpen={showTriggerSchemaModal && Boolean(triggerSchemaModalRef)}
+                  onClose={() => setShowTriggerSchemaModal(false)}
+                  title={triggerSchemaModalTitle}
+                >
+                  <div className="mb-block text-[11px] text-gray-600">
+                    <span className="text-gray-500">{t('designer.schemaSettings.ref')}</span>{' '}
+                    <span className="font-identifier break-all">{triggerSchemaModalRef}</span>
+                  </div>
+                  {triggerSchemaModalStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {triggerSchemaModalStatus === 'error' && (
+                    <div className="text-xs text-destructive">{t('designer.schemaSettings.loadFailed')}</div>
+                  )}
+                  {triggerSchemaModalStatus === 'loaded' && triggerSchemaModalSchema && (
+                    <CodeBlock
+                      className="text-[11px] leading-relaxed"
+                      dangerouslySetInnerHTML={{
+                        __html: syntaxHighlightJson(JSON.stringify(triggerSchemaModalSchema, null, 2))
+                      }}
+                    />
+                  )}
+                  {triggerSchemaModalStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
-                {showPublishedContractModal && createPortal(
-                  <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-6"
-                    role="dialog"
-                    aria-modal="true"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) setShowPublishedContractModal(false);
-                    }}
-                  >
-                    <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-[rgb(var(--color-card))] shadow-xl border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-                        <div className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                          {t('designer.schemaSettings.publishedContractSchema', { defaultValue: 'Published contract schema' })}{publishedContractModalVersion ? ` (v${publishedContractModalVersion})` : ''}
-                        </div>
-                        <Button
-                          id="workflow-designer-published-contract-modal-close"
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setShowPublishedContractModal(false)}
-                        >
-                          {t('designer.schemaSettings.close', { defaultValue: 'Close' })}
-                        </Button>
-                      </div>
-                      <div className="max-h-[70vh] overflow-auto p-4">
-                        {publishedContractModalStatus === 'loading' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
-                        )}
-                        {publishedContractModalStatus === 'error' && (
-                          <div className="text-xs text-destructive">
-                            {publishedContractModalError ?? t('designer.schemaSettings.publishedLoadFailed', { defaultValue: 'Failed to load published schema.' })}
-                          </div>
-                        )}
-                        {publishedContractModalStatus === 'loaded' && publishedContractModalSchema && (
-                          <>
-                            <div className="mb-3 text-[11px] text-gray-500">
-                              {publishedContractModalSource === 'registry'
-                                ? t('designer.schemaSettings.publishedSnapshotMissing', { defaultValue: 'Published schema snapshot missing; showing current schema registry output.' })
-                                : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
-                            </div>
-                            <pre
-                              className="text-[11px] leading-relaxed font-mono whitespace-pre break-words rounded border border-gray-200 bg-gray-50 p-3"
-                              dangerouslySetInnerHTML={{
-                                __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
-                              }}
-                            />
-                          </>
-                        )}
-                        {publishedContractModalStatus === 'idle' && (
-                          <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
-                        )}
-                      </div>
+                <Dialog
+                  id="workflow-designer-published-contract"
+                  isOpen={showPublishedContractModal}
+                  onClose={() => setShowPublishedContractModal(false)}
+                  title={`${t('designer.schemaSettings.publishedContractSchema', { defaultValue: 'Published contract schema' })}${publishedContractModalVersion ? ` (v${publishedContractModalVersion})` : ''}`}
+                >
+                  {publishedContractModalStatus === 'loading' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.loadingSchema', { defaultValue: 'Loading schema…' })}</div>
+                  )}
+                  {publishedContractModalStatus === 'error' && (
+                    <div className="text-xs text-destructive">
+                      {publishedContractModalError ?? t('designer.schemaSettings.publishedLoadFailed', { defaultValue: 'Failed to load published schema.' })}
                     </div>
-                  </div>,
-                  document.body
-                )}
+                  )}
+                  {publishedContractModalStatus === 'loaded' && publishedContractModalSchema && (
+                    <>
+                      <div className="mb-block text-[11px] text-gray-500">
+                        {publishedContractModalSource === 'registry'
+                          ? t('designer.schemaSettings.publishedSnapshotMissing', { defaultValue: 'Published schema snapshot missing; showing current schema registry output.' })
+                          : t('designer.schemaSettings.publishedSnapshot', { defaultValue: 'Published schema snapshot.' })}
+                      </div>
+                      <CodeBlock
+                        className="text-[11px] leading-relaxed"
+                        dangerouslySetInnerHTML={{
+                          __html: syntaxHighlightJson(JSON.stringify(publishedContractModalSchema, null, 2))
+                        }}
+                      />
+                    </>
+                  )}
+                  {publishedContractModalStatus === 'idle' && (
+                    <div className="text-xs text-gray-500">{t('designer.schemaSettings.notLoaded')}</div>
+                  )}
+                </Dialog>
 
                 <div>
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between mb-head">
                     <div>
                       <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                        {t('designer.form.workflowStepsHeading', { defaultValue: 'Workflow Steps' })}
+                        {t('designer.form.workflowStepsHeading', { defaultValue: 'Workflow steps' })}
                       </h2>
                       <p className="text-sm text-gray-500">
                         {stepsViewMode === 'list'
@@ -5611,7 +5615,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           : t('designer.form.workflowStepsGraphHint', { defaultValue: 'Pan/zoom the graph. Branches render as separate lanes.' })}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-toolbar">
                       <ViewSwitcher
                         aria-label={t('designer.form.workflowStepsViewAria', { defaultValue: 'Workflow steps view' })}
                         currentView={stepsViewMode}
@@ -5629,7 +5633,10 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                     </div>
                   </div>
                   {stepsViewMode === 'graph' ? (
-                    <div className="h-[650px] rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden">
+                    <div
+                      id="workflow-designer-graph-container"
+                      className={`${isDesignerFocusMode ? 'h-[calc(100vh-17rem)] min-h-[650px]' : 'h-[650px]'} rounded border border-gray-200 dark:border-[rgb(var(--color-border-200))] bg-white dark:bg-[rgb(var(--color-card))] overflow-hidden`}
+                    >
                       <WorkflowGraph
                         key={activeWorkflowId ?? 'none'}
                         steps={(activeDefinition?.steps ?? []) as Step[]}
@@ -5715,11 +5722,90 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
     />
   );
 
+  const eventCatalogContent = (
+    <div className="h-full min-h-0 overflow-y-auto pb-page-edge">
+      <EventsCatalogV2 pickerActions={workflowPickerActions} />
+    </div>
+  );
+  const schedulesContent = <WorkflowSchedules />;
+  const isControlPanelMode = mode === 'control-panel';
+  const isEditorDesignerMode = mode === 'editor-designer';
+
+  const controlPanelTabs = [
+    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
+    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
+    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
+    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event catalog' }), content: eventCatalogContent },
+    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead letter' }), content: deadLetterContent }] : [])
+  ];
+
+  // While the quota loads, figures of the usual length take its place unseen, so the page does not move.
+  const workflowStepQuotaPending = workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle';
+  const shownWorkflowStepQuota = workflowStepQuotaPending
+    ? workflowStepQuotaSummary ?? WORKFLOW_QUOTA_PLACEHOLDER
+    : workflowStepQuotaSummary;
+  const workflowStepQuotaUsed = shownWorkflowStepQuota?.usedCount ?? null;
+  const workflowStepQuotaLimit = shownWorkflowStepQuota?.effectiveLimit ?? null;
+  const workflowStepQuotaRemaining = shownWorkflowStepQuota?.remaining ?? null;
+  const workflowStepQuotaReset = formatWorkflowQuotaReset(shownWorkflowStepQuota?.periodEnd);
+  const workflowStepQuotaPercent =
+    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
+      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
+      : null;
+
+  // Where the heading row is narrow the limit (used and remaining add up to it) and the bar give way,
+  // so the line keeps clear of the width at which it would break with the next digit.
+  const workflowStepQuotaLine = (
+    <span
+      id="workflow-control-quota-summary"
+      className="inline-flex flex-wrap items-center gap-x-toolbar"
+    >
+      <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
+      <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
+      {workflowStepQuotaPending && (
+        <span className="sr-only">{t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}</span>
+      )}
+      {workflowStepQuotaStatus === 'error' ? (
+        <span className="text-red-600 dark:text-red-400">
+          {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
+        </span>
+      ) : (
+        <span className={workflowStepQuotaPending ? 'invisible contents' : 'contents'}>
+          <span className="font-medium text-[rgb(var(--color-text-900))]">
+            {`${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`}
+          </span>
+          {workflowStepQuotaLimit != null && (
+            <span className="font-medium text-[rgb(var(--color-text-900))]">
+              {`${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`}
+            </span>
+          )}
+          <span className={workflowStepQuotaLimit == null ? undefined : 'hidden @3xl:inline'}>
+            {workflowStepQuotaLimit == null
+              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
+              : t('designer.controlPanel.quota.planLimit', {
+                  defaultValue: '{{limit}} limit',
+                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
+                })}
+          </span>
+          {workflowStepQuotaReset && (
+            <span>
+              {t('designer.controlPanel.quota.resetsOn', { defaultValue: 'Resets {{date}}', date: workflowStepQuotaReset })}
+            </span>
+          )}
+        </span>
+      )}
+      {workflowStepQuotaPercent != null && (
+        <span className={`${workflowStepQuotaPending ? 'invisible ' : ''}hidden h-1.5 w-24 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))] @7xl:block`} aria-hidden="true">
+          <span className="block h-full rounded-full bg-primary-600" style={{ width: `${workflowStepQuotaPercent}%` }} />
+        </span>
+      )}
+    </span>
+  );
+
   const workflowListContent = (
     <WorkflowListV2
-      onSelectWorkflow={(workflowId) => {
-        router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}`);
-      }}
+      title={t('designer.page.editorTitle', { defaultValue: 'Workflow editor' })}
+      headingSummary={workflowStepQuotaLine}
       onOpenEventCatalog={() => {
         router.push('/msp/workflow-control?section=event-catalog');
       }}
@@ -5732,123 +5818,6 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         router.push(`/msp/workflow-editor/${encodeURIComponent(workflowId)}?run=1`);
       }}
     />
-  );
-
-  const eventCatalogContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <EventsCatalogV2 pickerActions={workflowPickerActions} />
-    </div>
-  );
-  const schedulesContent = (
-    <div className="h-full min-h-0 overflow-y-auto px-6 py-4">
-      <WorkflowSchedules />
-    </div>
-  );
-  const isControlPanelMode = mode === 'control-panel';
-  const isEditorDesignerMode = mode === 'editor-designer';
-  const isEditorListMode = mode === 'editor-list';
-
-  const controlPanelTabs = [
-    { id: 'schedules', label: t('designer.controlPanel.tabs.schedules', { defaultValue: 'Schedules' }), content: schedulesContent },
-    { id: 'runs', label: t('designer.controlPanel.tabs.runs', { defaultValue: 'Runs' }), content: runListContent },
-    { id: 'events', label: t('designer.controlPanel.tabs.events', { defaultValue: 'Events' }), content: eventListContent },
-    { id: 'event-catalog', label: t('designer.controlPanel.tabs.eventCatalog', { defaultValue: 'Event Catalog' }), content: eventCatalogContent },
-    ...(canAdmin ? [{ id: 'dead-letter', label: t('designer.controlPanel.tabs.deadLetter', { defaultValue: 'Dead Letter' }), content: deadLetterContent }] : [])
-  ];
-
-  const pageTitle =
-    isControlPanelMode
-      ? t('designer.page.controlPanelTitle', { defaultValue: 'Workflow Control Panel' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerTitle', { defaultValue: 'Workflow Designer' })
-        : t('designer.page.editorTitle', { defaultValue: 'Workflow Editor' });
-
-  const pageDescription =
-    isControlPanelMode
-      ? t('designer.page.controlPanelDescription', { defaultValue: 'Manage schedules, runs, events, and the event catalog.' })
-      : isEditorDesignerMode
-        ? t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })
-        : t('designer.page.editorDescription', { defaultValue: 'Choose a workflow to edit or create a new workflow.' });
-
-  const workflowStepQuotaUsed = workflowStepQuotaSummary?.usedCount ?? null;
-  const workflowStepQuotaLimit = workflowStepQuotaSummary?.effectiveLimit ?? null;
-  const workflowStepQuotaRemaining = workflowStepQuotaSummary?.remaining ?? null;
-  const workflowStepQuotaReset = formatWorkflowQuotaReset(workflowStepQuotaSummary?.periodEnd);
-  const workflowStepQuotaPercent =
-    workflowStepQuotaLimit != null && workflowStepQuotaLimit > 0 && workflowStepQuotaUsed != null
-      ? Math.min(100, Math.max(0, (workflowStepQuotaUsed / workflowStepQuotaLimit) * 100))
-      : null;
-
-  const workflowStepQuotaCard = (
-    <div
-      id="workflow-control-quota-summary"
-      className="w-full max-w-sm rounded-md border border-gray-200 bg-gray-50 px-4 py-3 text-sm card-elevated dark:border-[rgb(var(--color-border-200))] dark:bg-[rgb(var(--color-card))]"
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 font-medium text-gray-900 dark:text-gray-100">
-          <Zap className="h-4 w-4 text-primary-600" aria-hidden="true" />
-          <span>{t('designer.controlPanel.quota.title', { defaultValue: 'Workflow actions' })}</span>
-        </div>
-        {workflowStepQuotaStatus === 'loading' || workflowStepQuotaStatus === 'idle' ? (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.loading', { defaultValue: 'Loading...' })}
-          </span>
-        ) : workflowStepQuotaStatus === 'error' ? (
-          <span className="text-xs text-red-600 dark:text-red-400">
-            {t('designer.controlPanel.quota.unavailable', { defaultValue: 'Unavailable' })}
-          </span>
-        ) : (
-          <span className="text-xs text-gray-500 dark:text-gray-400">
-            {workflowStepQuotaLimit == null
-              ? t('designer.controlPanel.quota.unlimitedPlan', { defaultValue: 'Unlimited plan' })
-              : t('designer.controlPanel.quota.planLimit', {
-                  defaultValue: '{{limit}} limit',
-                  limit: formatWorkflowQuotaNumber(workflowStepQuotaLimit, t),
-                })}
-          </span>
-        )}
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.consumedLabel', { defaultValue: 'Consumed' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? `${formatWorkflowQuotaNumber(workflowStepQuotaUsed, t)} ${t('designer.controlPanel.quota.consumedUnit', { defaultValue: 'consumed' })}`
-              : '--'}
-          </div>
-        </div>
-        <div>
-          <div className="text-[11px] uppercase tracking-normal text-gray-500 dark:text-gray-400">
-            {t('designer.controlPanel.quota.remainingLabel', { defaultValue: 'Remaining' })}
-          </div>
-          <div className="text-lg font-semibold leading-6 text-gray-900 dark:text-gray-100">
-            {workflowStepQuotaStatus === 'loaded'
-              ? workflowStepQuotaLimit == null
-                ? t('designer.controlPanel.quota.unlimitedRemaining', { defaultValue: 'Unlimited' })
-                : `${formatWorkflowQuotaNumber(workflowStepQuotaRemaining, t)} ${t('designer.controlPanel.quota.remainingUnit', { defaultValue: 'remaining' })}`
-              : '--'}
-          </div>
-        </div>
-      </div>
-      {workflowStepQuotaPercent != null && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-[rgb(var(--color-border-100))]">
-          <div
-            className="h-full rounded-full bg-primary-600"
-            style={{ width: `${workflowStepQuotaPercent}%` }}
-          />
-        </div>
-      )}
-      {workflowStepQuotaStatus === 'loaded' && workflowStepQuotaReset && (
-        <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('designer.controlPanel.quota.resetsOn', {
-            defaultValue: 'Resets {{date}}',
-            date: workflowStepQuotaReset,
-          })}
-        </div>
-      )}
-    </div>
   );
 
   // Starting another new workflow from the designer. When this designer is still mounted on the
@@ -5867,10 +5836,12 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   }, [handleCreateDefinition, isNew, mode, router]);
 
   const handleBackToWorkflowList = useCallback(() => {
+    // The list puts its filters into the link to a workflow, as `BackNav` expects them.
+    const returnFilters = new URLSearchParams(searchParamsString).get('returnFilters');
     requestDiscardChangesConfirmation(() => {
-      router.push('/msp/workflow-editor');
+      router.push(`/msp/workflow-editor${returnFilters ? `?${decodeURIComponent(returnFilters)}` : ''}`);
     });
-  }, [requestDiscardChangesConfirmation, router]);
+  }, [requestDiscardChangesConfirmation, router, searchParamsString]);
 
   const designerContentKey = useMemo(() => {
     if (activeWorkflowId) {
@@ -5883,175 +5854,181 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
   }, [activeDefinition?.id, activeWorkflowId, requestedNewWorkflow]);
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
-      <div ref={designerHeaderRef} className="border-b bg-white dark:bg-[rgb(var(--color-card))] px-6 py-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            {isEditorDesignerMode && (
-              <Button
+    <DesignerFocusSurface
+      id="workflow-designer-surface"
+      focused={isDesignerFocusMode}
+      onFocusedChange={focus.setFocused}
+      focusable={isEditorDesignerMode}
+      focusedClassName="p-card"
+      className="h-full min-h-0 flex flex-col"
+    >
+      {isEditorDesignerMode && (
+        <div ref={designerHeaderRef} className="shrink-0">
+          <RecordHeading
+            back={
+              <BackNav
                 id="workflow-designer-back-to-list"
-                variant="ghost"
-                size="sm"
-                className="mb-2 px-0"
-                onClick={handleBackToWorkflowList}
-              >
-                <ChevronRight className="mr-1 h-4 w-4 rotate-180" />
-                {t('designer.toolbar.backToList', { defaultValue: 'Back to workflows' })}
-              </Button>
-            )}
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">{pageTitle}</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{pageDescription}</p>
-          </div>
-          {isControlPanelMode ? (
-            workflowStepQuotaCard
-          ) : isEditorDesignerMode ? (
-            <div className="flex items-center gap-2">
-              {activeWorkflowRecord && (
-                <span
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-medium ${workflowValidationBadge.className}`}
-                  title={activeWorkflowRecord.validated_at
-                    ? t('designer.toolbar.validation.lastValidated', {
-                      defaultValue: 'Last validated: {{timestamp}}',
-                      timestamp: activeWorkflowRecord.validated_at,
-                    })
-                    : t('designer.toolbar.validation.unknown', { defaultValue: 'Validation status unknown' })}
-                >
-                  {workflowValidationBadge.label}
-                  {currentValidationErrors.length > 0 && <span>({currentValidationErrors.length})</span>}
-                </span>
-              )}
-              {activeWorkflowRecord && (
-                <span
-                  id="workflow-designer-publish-status"
-                  className={`inline-flex items-center px-2 py-1 rounded-full border text-xs font-medium ${
-                    activeWorkflowRecord.published_version
-                      ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
-                      : 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]'
-                  }`}
-                  role="status"
-                >
-                  {activeWorkflowRecord.published_version
-                    ? t('designer.toolbar.publishedVersionBadge', {
-                        defaultValue: 'Published v{{version}}',
-                        version: activeWorkflowRecord.published_version,
-                      })
-                    : t('designer.toolbar.notPublishedBadge', { defaultValue: 'Not published' })}
-                </span>
-              )}
-              {activeWorkflowRecord?.published_version ? (
-                canEditMetadata ? (
-                  <button
-                    id="workflow-designer-active-toggle"
-                    type="button"
-                    role="switch"
-                    aria-checked={!workflowIsPaused}
-                    disabled={isTogglingPaused}
-                    onClick={() => void handleTogglePaused()}
-                    title={workflowIsPaused ? pauseWording.resumeTitle : pauseWording.pauseTitle}
-                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-medium transition-colors disabled:opacity-60 ${
-                      workflowIsPaused
-                        ? 'border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]'
-                        : 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`relative inline-block h-3 w-5 rounded-full ${workflowIsPaused ? 'bg-[rgb(var(--color-border-300))]' : 'bg-[rgb(var(--badge-success-text))]'}`}
-                    >
-                      <span className={`absolute top-0.5 h-2 w-2 rounded-full bg-[rgb(var(--color-card))] transition-all ${workflowIsPaused ? 'left-0.5' : 'left-2.5'}`} />
-                    </span>
-                    {workflowIsPaused
-                      ? t('designer.toolbar.pausedBadge', { defaultValue: 'Paused' })
-                      : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
-                  </button>
-                ) : (
+                onBack={handleBackToWorkflowList}
+                backTo="workflows"
+              />
+            }
+            title={activeWorkflowRecord?.name || t('designer.page.designerTitle', { defaultValue: 'Workflow designer' })}
+            crumb={activeWorkflowRecord?.name}
+            badges={
+              <>
+                {activeWorkflowRecord && (
                   <span
-                    id="workflow-designer-active-status"
-                    role="status"
-                    className="inline-flex items-center px-2 py-1 rounded-full border border-[rgb(var(--color-border-200))] text-xs font-medium text-[rgb(var(--color-text-600))]"
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-medium ${workflowValidationBadge.className}`}
+                    title={activeWorkflowRecord.validated_at
+                      ? t('designer.toolbar.validation.lastValidated', {
+                        defaultValue: 'Last validated: {{timestamp}}',
+                        timestamp: activeWorkflowRecord.validated_at,
+                      })
+                      : t('designer.toolbar.validation.unknown', { defaultValue: 'Validation status unknown' })}
                   >
-                    {workflowIsPaused
-                      ? t('designer.toolbar.pausedBadge', { defaultValue: 'Paused' })
-                      : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
+                    {workflowValidationBadge.label}
+                    {currentValidationErrors.length > 0 && <span>({currentValidationErrors.length})</span>}
                   </span>
-                )
-              ) : null}
-              {canManage && (
-                // Starting another workflow isn't an action on this one: a quiet "+ New workflow"
-                // set apart from Save and Publish, saying what it does.
-                <Button
-                  id="workflow-designer-create"
-                  variant="ghost"
-                  size="sm"
-                  className="mr-2 border-r border-[rgb(var(--color-border-200))] pr-3 text-[rgb(var(--color-text-600))]"
-                  title={t('designer.toolbar.newWorkflowTitle', {
-                    defaultValue: 'Start a new, empty workflow. This one stays as it was last saved.',
-                  })}
-                  onClick={() => requestDiscardChangesConfirmation(startNewWorkflow)}
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  {t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
-                </Button>
-              )}
-              {canManage && <WorkflowSaveStatus state={saveState} />}
-              {canManage && (
-                <Button
-                  id="workflow-designer-save"
-                  onClick={handleSaveDefinition}
-                  disabled={isSaving || !activeDefinition}
-                >
-                  {isSaving
-                    ? t('designer.toolbar.saving', { defaultValue: 'Saving...' })
-                    : t('designer.toolbar.saveDraft', { defaultValue: 'Save Draft' })}
-                </Button>
-              )}
-              {(canPublishPermission) && (
-                <Button
-                  id="workflow-designer-publish"
-                  onClick={requestPublish}
-                  disabled={isPublishing || !activeDefinition || !canPublishEnabled}
-                  title={!canPublishEnabled ? publishDisabledReason || undefined : undefined}
-                >
-                  {isPublishing
-                    ? t('designer.toolbar.publishing', { defaultValue: 'Publishing...' })
-                    : t('designer.toolbar.publish', { defaultValue: 'Publish' })}
-                </Button>
-              )}
-              {(canRunPermission) && (
-                <Button
-                  id="workflow-designer-run"
-                  onClick={openRunDialog}
-                  disabled={
-                    !activeDefinition
-                    || !activeWorkflowId
-                    || activeWorkflowRecord?.is_paused
-                    || !canRunEnabled
-                  }
-                  title={
-                    // The runtime refuses every new run of a paused workflow, manual ones included.
-                    activeWorkflowRecord?.is_paused
-                      ? t('designer.toolbar.runPausedReason', { defaultValue: 'Paused: resume the workflow to run it.' })
-                      : !canRunEnabled ? runDisabledReason || undefined
-                      : !activeWorkflowRecord?.published_version
-                        ? t('designer.toolbar.previewOnly', { defaultValue: 'Preview only until a version is published.' })
-                        : undefined
-                  }
-                >
-                  {t('designer.toolbar.run', { defaultValue: 'Run' })}
-                </Button>
-              )}
-            </div>
-          ) : isEditorListMode ? (
-            workflowStepQuotaCard
-          ) : null}
-        </div>
-        {isEditorDesignerMode && activeWorkflowId && (
-          <WorkflowLaunchSkipBanner
-            workflowId={activeWorkflowId}
-            isPublished={hasPublishedVersion}
+                )}
+                {activeWorkflowRecord && (
+                  <span
+                    id="workflow-designer-publish-status"
+                    className={`inline-flex items-center px-2 py-1 rounded-full border text-xs font-medium ${
+                      activeWorkflowRecord.published_version
+                        ? 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
+                        : 'border-[rgb(var(--color-border-200))] text-[rgb(var(--color-text-600))]'
+                    }`}
+                    role="status"
+                  >
+                    {activeWorkflowRecord.published_version
+                      ? t('designer.toolbar.publishedVersionBadge', {
+                          defaultValue: 'Published v{{version}}',
+                          version: activeWorkflowRecord.published_version,
+                        })
+                      : t('designer.toolbar.notPublishedBadge', { defaultValue: 'Not published' })}
+                  </span>
+                )}
+                {activeWorkflowRecord?.published_version ? (
+                  canEditMetadata ? (
+                    <button
+                      id="workflow-designer-active-toggle"
+                      type="button"
+                      role="switch"
+                      aria-checked={!workflowIsPaused}
+                      disabled={isTogglingPaused}
+                      onClick={() => void handleTogglePaused()}
+                      title={workflowIsPaused
+                        ? (autoPausedWording && savedIsPaused ? autoPausedWording.title : pauseWording.resumeTitle)
+                        : pauseWording.pauseTitle}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs font-medium transition-colors disabled:opacity-60 ${
+                        workflowIsPaused
+                          ? 'border-[rgb(var(--badge-warning-border))] bg-[rgb(var(--badge-warning-bg))] text-[rgb(var(--badge-warning-text))]'
+                          : 'border-[rgb(var(--badge-success-border))] bg-[rgb(var(--badge-success-bg))] text-[rgb(var(--badge-success-text))]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-block h-3 w-5 rounded-full ${workflowIsPaused ? 'bg-[rgb(var(--color-border-300))]' : 'bg-[rgb(var(--badge-success-text))]'}`}
+                      >
+                        <span className={`absolute top-0.5 h-2 w-2 rounded-full bg-[rgb(var(--color-card))] transition-all ${workflowIsPaused ? 'left-0.5' : 'left-2.5'}`} />
+                      </span>
+                      {workflowIsPaused
+                        ? t('designer.toolbar.pausedBadge', { defaultValue: 'Paused' })
+                        : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
+                    </button>
+                  ) : (
+                    <span
+                      id="workflow-designer-active-status"
+                      role="status"
+                      title={workflowIsPaused && autoPausedWording && savedIsPaused ? autoPausedWording.notice : undefined}
+                      className="inline-flex items-center px-2 py-1 rounded-full border border-[rgb(var(--color-border-200))] text-xs font-medium text-[rgb(var(--color-text-600))]"
+                    >
+                      {workflowIsPaused
+                        ? t('designer.toolbar.pausedBadge', { defaultValue: 'Paused' })
+                        : t('designer.toolbar.activeBadge', { defaultValue: 'Active' })}
+                    </span>
+                  )
+                ) : null}
+              </>
+            }
+            subtitle={t('designer.page.designerDescription', { defaultValue: 'Build and maintain workflow automations.' })}
+            actions={
+              <>
+                {canManage && (
+                  // Starting another workflow isn't an action on this one: a quiet "+ New workflow"
+                  // set apart from Save and Publish, saying what it does.
+                  <CreateButton
+                    id="workflow-designer-create"
+                    variant="ghost"
+                    className="text-[rgb(var(--color-text-600))]"
+                    title={t('designer.toolbar.newWorkflowTitle', {
+                      defaultValue: 'Start a new, empty workflow. This one stays as it was last saved.',
+                    })}
+                    onClick={() => requestDiscardChangesConfirmation(startNewWorkflow)}
+                    label={t('designer.toolbar.newWorkflowShort', { defaultValue: 'New workflow' })}
+                  />
+                )}
+                <DesignerFocusToggle id="workflow-designer-focus-toggle" />
+                {canManage && <WorkflowSaveStatus state={saveState} />}
+                {canManage && (
+                  <Button
+                    id="workflow-designer-save"
+                    variant="outline"
+                    onClick={handleSaveDefinition}
+                    disabled={isSaving || !activeDefinition}
+                  >
+                    {isSaving
+                      ? t('common:actions.saving')
+                      : t('designer.toolbar.saveDraft', { defaultValue: 'Save draft' })}
+                  </Button>
+                )}
+                {(canRunPermission) && (
+                  <Button
+                    id="workflow-designer-run"
+                    variant="outline"
+                    onClick={openRunDialog}
+                    disabled={
+                      !activeDefinition
+                      || !activeWorkflowId
+                      || activeWorkflowRecord?.is_paused
+                      || !canRunEnabled
+                    }
+                    title={
+                      // The runtime refuses every new run of a paused workflow, manual ones included.
+                      activeWorkflowRecord?.is_paused
+                        ? t('designer.toolbar.runPausedReason', { defaultValue: 'Paused: resume the workflow to run it.' })
+                        : !canRunEnabled ? runDisabledReason || undefined
+                        : !activeWorkflowRecord?.published_version
+                          ? t('designer.toolbar.previewOnly', { defaultValue: 'Preview only until a version is published.' })
+                          : undefined
+                    }
+                  >
+                    {t('designer.toolbar.run', { defaultValue: 'Run' })}
+                  </Button>
+                )}
+                {(canPublishPermission) && (
+                  <Button
+                    id="workflow-designer-publish"
+                    onClick={requestPublish}
+                    disabled={isPublishing || !activeDefinition || !canPublishEnabled}
+                    title={!canPublishEnabled ? publishDisabledReason || undefined : undefined}
+                  >
+                    {isPublishing
+                      ? t('designer.toolbar.publishing', { defaultValue: 'Publishing...' })
+                      : t('designer.toolbar.publish', { defaultValue: 'Publish' })}
+                  </Button>
+                )}
+              </>
+            }
           />
-        )}
-      </div>
+          {activeWorkflowId && (
+            <WorkflowLaunchSkipBanner
+              workflowId={activeWorkflowId}
+              isPublished={hasPublishedVersion}
+            />
+          )}
+        </div>
+      )}
 
       <WorkflowRunDialog
         isOpen={showRunDialog}
@@ -6081,7 +6058,7 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
         title={t('designer.sessionExpired.title', { defaultValue: 'Your session ended' })}
         className="max-w-md"
         footer={(
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <Button
               id="workflow-designer-session-expired-close"
               variant="ghost"
@@ -6159,24 +6136,33 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
 
       <div className="flex-1 min-h-0 overflow-hidden">
         {isControlPanelMode ? (
-          <CustomTabs
-            idPrefix="workflow-control-tabs"
-            value={activeTab}
-            onTabChange={handleControlPanelTabChange}
-            tabs={controlPanelTabs}
-            tabStyles={{
-              root: 'h-full min-h-0 flex flex-col',
-              content: 'flex-1 min-h-0 overflow-hidden',
-              list: 'px-6 bg-white dark:bg-[rgb(var(--color-card))] border-b border-gray-200 dark:border-[rgb(var(--color-border-200))] mb-0'
-            }}
-          />
+          <PageHeaderActionsScope>
+            <div className="flex h-full min-h-0 flex-col">
+              <ListPageHeading
+                title={t('designer.page.controlPanelTitle', { defaultValue: 'Workflow control panel' })}
+                summary={workflowStepQuotaLine}
+                actions={<PageHeaderActionsOutlet />}
+              />
+              <CustomTabs
+                idPrefix="workflow-control-tabs"
+                value={activeTab}
+                onTabChange={handleControlPanelTabChange}
+                tabs={controlPanelTabs}
+                tabStyles={{
+                  root: 'min-h-0 flex-1 flex flex-col',
+                  content: 'flex-1 min-h-0 overflow-hidden',
+                  list: 'shrink-0 mb-head'
+                }}
+              />
+            </div>
+          </PageHeaderActionsScope>
         ) : isEditorDesignerMode ? (
           <React.Fragment key={designerContentKey}>{designerContent}</React.Fragment>
         ) : (
           workflowListContent
         )}
       </div>
-    </div>
+    </DesignerFocusSurface>
   );
 };
 
@@ -6246,7 +6232,7 @@ const Pipe: React.FC<{
               <div className="flex items-center justify-center w-8 h-8 rounded-full bg-success/15 border-2 border-success" data-testid="pipeline-start">
                 <Play className="h-4 w-4 text-green-600 ml-0.5" />
               </div>
-              <div className="text-xs text-gray-500 mt-1">
+              <div className="text-xs text-gray-500 mt-fact">
                 {t('pipeline.start', { defaultValue: 'Start' })}
               </div>
               {onInsertStep && !disabled && (
@@ -6395,14 +6381,14 @@ const StepCard: React.FC<{
 
   return (
     <Card
-      className={`p-3 border-l-4 ${colors.border} ${
+      className={`p-tile border-l-4 ${colors.border} ${
         selected ? 'ring-2 ring-primary-300 border-r border-t border-b border-primary-200' : 'border-r border-t border-b border-gray-200'
       } ${errorCount > 0 ? 'ring-2 ring-red-200' : ''} ${
         !selected ? 'hover:bg-gray-50' : ''
       } transition-all`}
       data-testid={`step-card-${step.id}`}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-toolbar">
         <button
           id={`workflow-step-select-${step.id}`}
           className="text-left flex-1 min-w-0"
@@ -6410,7 +6396,7 @@ const StepCard: React.FC<{
           onClick={() => onSelectStep(step.id)}
           aria-label={t('designer.stepCard.selectAriaLabel', { defaultValue: 'Select {{label}} step', label })}
         >
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-toolbar flex-wrap">
             {/* Step type icon */}
             <div className={`flex-shrink-0 ${colors.icon}`}>
               {icon}
@@ -6539,7 +6525,7 @@ const StepCard: React.FC<{
         const thenPath = `${stepPath}.then`;
         const elsePath = `${stepPath}.else`;
         return (
-          <div className="mt-3 space-y-2">
+          <div className="mt-block space-y-board-card">
             <BlockSection title={t('designer.blockSection.then', { defaultValue: 'THEN' })} idPrefix={`${step.id}-then`}>
               <Pipe
                 steps={ifStep.then}
@@ -6589,7 +6575,7 @@ const StepCard: React.FC<{
         const tryPath = `${stepPath}.try`;
         const catchPath = `${stepPath}.catch`;
         return (
-          <div className="mt-3 space-y-2">
+          <div className="mt-block space-y-board-card">
             <BlockSection title={t('designer.blockSection.try', { defaultValue: 'TRY' })} idPrefix={`${step.id}-try`}>
               <Pipe
                 steps={tcStep.try}
@@ -6638,8 +6624,8 @@ const StepCard: React.FC<{
         const feStep = step as ForEachBlock;
         const bodyPath = `${stepPath}.body`;
         return (
-          <div className="mt-3">
-            <div className="text-xs text-gray-500 mb-2">
+          <div className="mt-block">
+            <div className="text-xs text-gray-500 mb-head">
               {t('designer.stepCard.forEachSummary', {
                 defaultValue: 'Item: {{itemVar}} | Concurrency: {{concurrency}}',
                 itemVar: feStep.itemVar,
@@ -6679,14 +6665,14 @@ const BlockSection: React.FC<{ title: string; idPrefix: string; children: React.
     <div className="border border-gray-200 rounded-md">
       <button
         id={`workflow-designer-block-${idPrefix}`}
-        className="flex items-center gap-2 px-3 py-2 text-xs font-semibold uppercase text-gray-600 w-full"
+        className="flex items-center gap-toolbar px-3 py-2 text-xs font-semibold uppercase text-gray-600 w-full"
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
       >
         {isOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         {title}
       </button>
-      {isOpen && <div className="p-3 bg-gray-50">{children}</div>}
+      {isOpen && <div className="p-tile bg-gray-50">{children}</div>}
     </div>
   );
 };
@@ -6978,8 +6964,8 @@ export const StepConfigPanel: React.FC<{
 
   // Build data context for this step position
   const dataContext = useMemo(() =>
-    buildDataContext(definition, step.id, actionRegistry, payloadSchema),
-    [definition, step.id, actionRegistry, payloadSchema]
+    buildDataContext(definition, step.id, actionRegistry, payloadSchema, t),
+    [definition, step.id, actionRegistry, payloadSchema, t]
   );
 
   // For action.call steps, get the selected action
@@ -7081,18 +7067,17 @@ export const StepConfigPanel: React.FC<{
     onChange(applyCatalogActionChoiceToStep(step as NodeStep, nextAction, {
       generateSaveAsName,
       takenSaveAsNames: collectSaveAsNames((definition.steps ?? []) as Step[], { excludeStepId: step.id }),
-      currentGroupLabel: groupedActionRecord.label,
-      currentActionLabel: selectedAction?.ui?.label ?? selectedAction?.id,
+      ...getGroupedActionLabels(step as NodeStep, groupedActionRecord, t),
       nextGroupLabel: groupedActionRecord.label,
     }));
-  }, [definition.steps, groupedActionRecord, onChange, selectedAction, step]);
+  }, [definition.steps, groupedActionRecord, onChange, step, t]);
 
   // §16.2 - Enhanced field options with step outputs
   const effectivePayloadSchema = dataContext.payloadSchema ?? payloadSchema;
 
   const enhancedFieldOptions = useMemo(() =>
-    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildWorkflowReferenceFieldOptions(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   const conditionFields = useMemo(
@@ -7104,8 +7089,8 @@ export const StepConfigPanel: React.FC<{
 
   // §20 - Expression context for Monaco editor autocomplete
   const expressionContext = useMemo(() =>
-    buildExpressionContext(effectivePayloadSchema, dataContext),
-    [effectivePayloadSchema, dataContext]
+    buildExpressionContext(effectivePayloadSchema, dataContext, t),
+    [effectivePayloadSchema, dataContext, t]
   );
 
   // §16.5 - Expression validation for this step
@@ -7146,8 +7131,8 @@ export const StepConfigPanel: React.FC<{
       };
     }
 
-    return validateWorkflowSaveAsPathShape(saveAs);
-  }, [saveAs, dataContext.steps]);
+    return validateWorkflowSaveAsPathShape(saveAs, t);
+  }, [saveAs, dataContext.steps, t]);
 
   const removeInvalidWaitConfigFields = useCallback((config: Record<string, unknown>): Record<string, unknown> => {
     const nextConfig = { ...config };
@@ -7243,14 +7228,14 @@ export const StepConfigPanel: React.FC<{
     });
   }, [onChange, removeInvalidWaitConfigFields, step]);
 
-  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', raw: string) => {
+  const updateTimeWaitDurationPart = useCallback((unit: 'days' | 'hours' | 'minutes' | 'seconds', value: number | undefined) => {
     if (!timeWaitConfig) {
       return;
     }
 
     const nextDurationMs = composeTimeWaitDurationMs({
       ...timeWaitDurationParts,
-      [unit]: parseTimeWaitDurationPart(raw)
+      [unit]: value ?? 0
     });
 
     updateWaitNodeConfig({
@@ -7320,16 +7305,16 @@ export const StepConfigPanel: React.FC<{
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-field">
       <div>
         <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">{getStepLabel(step, nodeRegistry, designerActionCatalog, t)}</div>
         <div className="text-xs text-gray-500">{stepPath ?? step.id}</div>
       </div>
 
       {errors.length > 0 && (
-        <Card className="border border-destructive/30 bg-destructive/10 p-3">
-          <div className="text-xs font-semibold text-destructive mb-1">{t('designer.validation.errors')}</div>
-          <ul className="text-xs text-destructive space-y-1">
+        <Card className="border border-destructive/30 bg-destructive/10 p-tile">
+          <div className="text-xs font-semibold text-destructive mb-label">{t('designer.validation.errors')}</div>
+          <ul className="text-xs text-destructive space-y-fact">
             {errors.map((error, index) => (
               <li key={`${error.code}-${index}`}>{error.message}</li>
             ))}
@@ -7339,47 +7324,47 @@ export const StepConfigPanel: React.FC<{
 
       {/* §16.5 - Expression validation errors/warnings */}
       {expressionValidations.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {expressionErrors.length > 0 && (
-            <Card className="border border-destructive/30 bg-destructive/10 p-3">
-              <div className="text-xs font-semibold text-destructive mb-1 flex items-center gap-1">
+            <Card className="border border-destructive/30 bg-destructive/10 p-tile">
+              <div className="text-xs font-semibold text-destructive mb-label flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.errorsHeading', { defaultValue: 'Expression errors' })}
               </div>
-              <ul className="text-xs text-destructive space-y-1">
+              <ul className="text-xs text-destructive space-y-fact">
                 {expressionErrors.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'error'}-${validation.field}-${i}`}>
-                    <code className="bg-destructive/15 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed className="bg-destructive/15">{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                   ))}
               </ul>
             </Card>
           )}
           {expressionWarnings.length > 0 && (
-            <Card className="border border-warning/30 bg-warning/10 p-3">
-              <div className="text-xs font-semibold text-warning-foreground mb-1 flex items-center gap-1">
+            <Card className="border border-warning/30 bg-warning/10 p-tile">
+              <div className="text-xs font-semibold text-warning-foreground mb-label flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 {t('designer.expression.warningsHeading', { defaultValue: 'Warnings' })}
               </div>
-              <ul className="text-xs text-warning-foreground space-y-1">
+              <ul className="text-xs text-warning-foreground space-y-fact">
                 {expressionWarnings.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'warning'}-${validation.field}-${i}`}>
-                    <code className="bg-warning/15 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed className="bg-warning/15">{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                   ))}
               </ul>
             </Card>
           )}
           {expressionInfo.length > 0 && (
-            <Card className="border border-muted/50 bg-muted/20 p-3">
-              <div className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
+            <Card className="border border-muted/50 bg-muted/20 p-tile">
+              <div className="text-xs font-semibold text-muted-foreground mb-label flex items-center gap-1">
                 <Info className="w-3.5 h-3.5" />
                 {t('designer.expression.infoHeading', { defaultValue: 'Expression info' })}
               </div>
-              <ul className="text-xs text-muted-foreground space-y-1">
+              <ul className="text-xs text-muted-foreground space-y-fact">
                 {expressionInfo.map((validation, i) => (
                   <li key={`${validation.diagnostic.code ?? 'info'}-${validation.field}-${i}`}>
-                    <code className="bg-muted/40 px-1 rounded">{validation.field}</code>: {validation.diagnostic.message}
+                    <Code boxed>{validation.field}</Code>: {validation.diagnostic.message}
                   </li>
                 ))}
               </ul>
@@ -7445,7 +7430,7 @@ export const StepConfigPanel: React.FC<{
         const ifStep = step as IfBlock;
         const conditionExpr = ensureExpr(ifStep.condition);
         return (
-          <div className="space-y-3">
+          <div className="space-y-block">
           {getLookupActionLabel && onAddEntityLookupStep && (
             <WorkflowEntityLookupHint
               idPrefix={`if-condition-${step.id}`}
@@ -7483,7 +7468,7 @@ export const StepConfigPanel: React.FC<{
       {step.type === 'control.forEach' && (() => {
         const feStep = step as ForEachBlock;
         return (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <ExpressionField
               idPrefix={`foreach-items-${step.id}`}
               label={t('designer.stepConfig.itemsExpression')}
@@ -7498,12 +7483,13 @@ export const StepConfigPanel: React.FC<{
               value={feStep.itemVar}
               onChange={(event) => onChange({ ...feStep, itemVar: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`foreach-concurrency-${step.id}`}
               label={t('designer.stepConfig.concurrency')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={feStep.concurrency ?? 1}
-              onChange={(event) => onChange({ ...feStep, concurrency: Number(event.target.value) })}
+              onChange={(concurrency) => onChange({ ...feStep, concurrency: concurrency ?? 1 })}
             />
             <CustomSelect
               id={`foreach-onitemerror-${step.id}`}
@@ -7534,19 +7520,20 @@ export const StepConfigPanel: React.FC<{
       {step.type === 'control.callWorkflow' && (() => {
         const cwStep = step as CallWorkflowBlock;
         return (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <Input
               id={`call-workflow-id-${step.id}`}
               label={t('designer.stepConfig.workflowId')}
               value={cwStep.workflowId}
               onChange={(event) => onChange({ ...cwStep, workflowId: event.target.value })}
             />
-            <Input
+            <NumericInput
               id={`call-workflow-version-${step.id}`}
               label={t('designer.stepConfig.workflowVersion')}
-              type="number"
+              maxDecimals={0}
+              min={1}
               value={cwStep.workflowVersion}
-              onChange={(event) => onChange({ ...cwStep, workflowVersion: Number(event.target.value) })}
+              onChange={(workflowVersion) => onChange({ ...cwStep, workflowVersion: workflowVersion ?? 1 })}
             />
             <MappingExprEditor
               idPrefix={`call-workflow-input-${step.id}`}
@@ -7573,7 +7560,7 @@ export const StepConfigPanel: React.FC<{
       )}
 
       {step.type === 'event.wait' && eventWaitConfig && (
-        <div className="space-y-3">
+        <div className="space-y-field">
           <SearchableSelect
             id={`event-wait-event-${step.id}`}
             label={t('designer.stepConfig.eventLabel', { defaultValue: 'Event' })}
@@ -7598,7 +7585,7 @@ export const StepConfigPanel: React.FC<{
 
           <ExpressionField
             idPrefix={`event-wait-correlation-${step.id}`}
-            label={t('designer.stepConfig.correlationKey', { defaultValue: 'Correlation Key Expression' })}
+            label={t('designer.stepConfig.correlationKey', { defaultValue: 'Correlation key expression' })}
             value={ensureExpr((eventWaitConfig.correlationKey as Expr | undefined) ?? { $expr: '' })}
             onChange={(expr) => updateWaitNodeConfig({ ...eventWaitConfig, correlationKey: expr })}
             fieldOptions={enhancedFieldOptions}
@@ -7608,16 +7595,15 @@ export const StepConfigPanel: React.FC<{
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload Filters' })}</Label>
-              <Button
+              <Label>{t('designer.stepConfig.payloadFilters', { defaultValue: 'Payload filters' })}</Label>
+              <CreateButton
                 id={`event-wait-filter-add-${step.id}`}
                 variant="outline"
                 size="sm"
                 onClick={addEventFilterClause}
                 disabled={!editable}
-              >
-                {t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
-              </Button>
+                label={t('designer.stepConfig.addFilter', { defaultValue: 'Add filter' })}
+              />
             </div>
             {eventWaitPayloadSchemaStatus === 'loading' && (
               <div className="text-xs text-gray-500">
@@ -7642,8 +7628,8 @@ export const StepConfigPanel: React.FC<{
                   : String(filter.value);
 
               return (
-                <Card key={`event-filter-${index}`} className="p-3 space-y-2">
-                  <div className="grid grid-cols-12 gap-2">
+                <Card key={`event-filter-${index}`} className="p-tile space-y-field">
+                  <div className="grid grid-cols-12 gap-field">
                     <div className="col-span-5">
                       {eventFilterFieldOptions.length > 0 ? (
                         <CustomSelect
@@ -7738,13 +7724,13 @@ export const StepConfigPanel: React.FC<{
                           disabled={!editable}
                         />
                       ) : fieldMeta?.type === 'number' && !expectsArray ? (
-                        <Input
+                        <NumericInput
                           id={`event-wait-filter-value-${step.id}-${index}`}
                           label={t('designer.stepConfig.value')}
-                          type="number"
-                          value={valueAsString}
                           disabled={!editable}
-                          onChange={(event) => updateEventFilterClause(index, { value: Number(event.target.value) })}
+                          maxDecimals={20}
+                          value={textToNumber(valueAsString)}
+                          onChange={(value) => updateEventFilterClause(index, { value: value ?? '' })}
                         />
                       ) : (
                         <Input
@@ -7775,19 +7761,14 @@ export const StepConfigPanel: React.FC<{
             })}
           </div>
 
-          <Input
+          <NumericInput
             id={`event-wait-timeout-${step.id}`}
             label={t('designer.stepConfig.timeoutMs', { defaultValue: 'Timeout (ms)' })}
-            type="number"
-            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : ''}
             disabled={!editable}
-            onChange={(event) => {
-              const raw = event.target.value.trim();
-              updateWaitNodeConfig({
-                ...eventWaitConfig,
-                timeoutMs: raw ? Number(raw) : undefined
-              });
-            }}
+            maxDecimals={0}
+            min={1}
+            value={typeof eventWaitConfig.timeoutMs === 'number' ? eventWaitConfig.timeoutMs : undefined}
+            onChange={(timeoutMs) => updateWaitNodeConfig({ ...eventWaitConfig, timeoutMs })}
           />
 
           <MappingExprEditor
@@ -7806,7 +7787,7 @@ export const StepConfigPanel: React.FC<{
         const fixedUntilValue = parseFixedTimeWaitUntilExpr(timeWaitConfig.until as Expr | undefined) ?? undefined;
 
         return (
-          <div className="space-y-3">
+          <div className="space-y-field">
             <CustomSelect
               id={`time-wait-mode-${step.id}`}
               label={t('designer.stepConfig.mode')}
@@ -7829,38 +7810,42 @@ export const StepConfigPanel: React.FC<{
             {timeWaitConfig.mode !== 'until' ? (
               <div className="space-y-2">
                 <Label>{t('designer.stepConfig.duration', { defaultValue: 'Duration' })}</Label>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                  <Input
+                <div className="grid grid-cols-2 gap-field md:grid-cols-4">
+                  <NumericInput
                     id={`time-wait-duration-days-${step.id}`}
                     label={t('designer.stepConfig.days')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.days)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('days', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.days || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('days', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-hours-${step.id}`}
                     label={t('designer.stepConfig.hours')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.hours)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('hours', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.hours || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('hours', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-minutes-${step.id}`}
                     label={t('designer.stepConfig.minutes')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.minutes)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('minutes', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.minutes || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('minutes', value)}
                   />
-                  <Input
+                  <NumericInput
                     id={`time-wait-duration-seconds-${step.id}`}
                     label={t('designer.stepConfig.seconds')}
-                    type="number"
-                    value={formatTimeWaitDurationPart(timeWaitDurationParts.seconds)}
                     disabled={!editable}
-                    onChange={(event) => updateTimeWaitDurationPart('seconds', event.target.value)}
+                    maxDecimals={0}
+                    min={0}
+                    value={timeWaitDurationParts.seconds || undefined}
+                    onChange={(value) => updateTimeWaitDurationPart('seconds', value)}
                   />
                 </div>
                 <p className="text-xs text-[rgb(var(--color-text-500))]">
@@ -7873,7 +7858,7 @@ export const StepConfigPanel: React.FC<{
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-field">
                 <CustomSelect
                   id={`time-wait-until-authoring-mode-${step.id}`}
                   label={t('designer.stepConfig.untilInput')}
@@ -7884,7 +7869,7 @@ export const StepConfigPanel: React.FC<{
                 />
 
                 {timeWaitUntilAuthoringMode === 'fixed' ? (
-                  <div className="space-y-2">
+                  <div className="space-y-label">
                     <Label htmlFor={`time-wait-until-picker-${step.id}`}>{t('designer.stepConfig.specificDateTime')}</Label>
                     <DateTimePicker
                       id={`time-wait-until-picker-${step.id}`}
@@ -7967,7 +7952,7 @@ export const StepConfigPanel: React.FC<{
       {nonFailingNotFoundInputs.length > 0 && (
         <div
           id={`workflow-step-not-found-hint-${step.id}`}
-          className="space-y-2 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]"
+          className="space-y-head rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]"
           role="note"
         >
           <p>
@@ -8031,7 +8016,7 @@ export const StepConfigPanel: React.FC<{
 
       {/* §16.1 - Action Schema Reference for action.call steps */}
       {step.type === 'action.call' && (
-        <div className="mt-4 pt-4 border-t border-gray-200">
+        <div className="mt-block pt-block border-t border-gray-200">
           <ActionSchemaReference
             action={selectedAction}
             saveAs={saveAs}
@@ -8042,10 +8027,10 @@ export const StepConfigPanel: React.FC<{
       )}
 
       {/* §16.3 - Data Context Panel (collapsible) */}
-      <div className="mt-4 pt-4 border-t border-gray-200">
+      <div className="mt-block pt-block border-t border-gray-200">
         <button
           onClick={() => setShowDataContext(!showDataContext)}
-          className="flex items-center gap-2 text-xs text-gray-600 hover:text-gray-800"
+          className="flex items-center gap-toolbar text-xs text-gray-600 hover:text-gray-800"
         >
           {showDataContext ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
           <HelpCircle className="w-3.5 h-3.5" />
@@ -8053,7 +8038,7 @@ export const StepConfigPanel: React.FC<{
         </button>
 
         {showDataContext && (
-          <div className="mt-3">
+          <div className="mt-block">
             <DataContextPanel context={dataContext} onCopyPath={handleCopyPath} />
           </div>
         )}
@@ -8069,26 +8054,26 @@ export const StepConfigPanel: React.FC<{
 const FIELD_METADATA_DEFAULTS: Record<string, { label: string; description?: string; advanced?: boolean }> = {
   actionId: { label: 'Action', description: 'The action to invoke' },
   version: { label: 'Version', description: 'Action version number' },
-  inputMapping: { label: 'Input Mapping', description: 'Map data to action inputs' },
-  saveAs: { label: 'Save Result As', description: 'Variable name or assignment path (e.g., result, vars.result, payload.result)' },
+  inputMapping: { label: 'Input mapping', description: 'Map data to action inputs' },
+  saveAs: { label: 'Save result as', description: 'Variable name or assignment path (e.g., result, vars.result, payload.result)' },
   idempotencyKey: {
-    label: 'Idempotency Key',
+    label: 'Idempotency key',
     description: 'Expression that produces a unique key to prevent duplicate executions. If the same key is seen twice, the cached result is returned.',
     advanced: true
   },
-  onError: { label: 'Error Handling', description: 'How to handle errors', advanced: true },
-  eventName: { label: 'Event Name', description: 'Name of the event to wait for' },
-  correlationKey: { label: 'Correlation Key', description: 'Expression to match incoming events' },
-  filters: { label: 'Payload Filters', description: 'Optional event payload filters (AND semantics)' },
+  onError: { label: 'Error handling', description: 'How to handle errors', advanced: true },
+  eventName: { label: 'Event name', description: 'Name of the event to wait for' },
+  correlationKey: { label: 'Correlation key', description: 'Expression to match incoming events' },
+  filters: { label: 'Payload filters', description: 'Optional event payload filters (AND semantics)' },
   timeoutMs: { label: 'Timeout (ms)', description: 'Maximum time to wait in milliseconds', advanced: true },
-  mode: { label: 'Wait Mode', description: 'Duration or until time' },
+  mode: { label: 'Wait mode', description: 'Duration or until time' },
   durationMs: { label: 'Duration', description: 'Relative duration stored in milliseconds' },
   until: { label: 'Until', description: 'Expression resolving to an absolute date/time' },
-  state: { label: 'State Name', description: 'The state to transition to' },
+  state: { label: 'State name', description: 'The state to transition to' },
   assign: { label: 'Assignments', description: 'Variables to assign' },
-  taskType: { label: 'Task Type', description: 'Type of human task' },
+  taskType: { label: 'Task type', description: 'Type of human task' },
   title: { label: 'Title', description: 'Task title shown to assignee' },
-  contextData: { label: 'Context Data', description: 'Additional data to include with the task' },
+  contextData: { label: 'Context data', description: 'Additional data to include with the task' },
 };
 
 const getFieldMeta = (
@@ -8105,9 +8090,7 @@ const getFieldMeta = (
       advanced: defaults.advanced,
     };
   }
-  // Convert camelCase to Title Case as fallback
-  const fallbackLabel = key.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()).trim();
-  return { label: fallbackLabel };
+  return { label: humanizeWorkflowFieldName(key) };
 };
 
 const getSchemaFormVisibleEntries = (
@@ -8148,7 +8131,7 @@ const SchemaForm: React.FC<{
   disabled = false
 }) => {
   const { t } = useTranslation('msp/workflows');
-  const resolvedSectionTitle = sectionTitle ?? t('designer.schemaForm.sectionTitle', { defaultValue: 'Node Configuration' });
+  const resolvedSectionTitle = sectionTitle ?? t('designer.schemaForm.sectionTitle', { defaultValue: 'Node configuration' });
   const resolved = resolveSchema(schema, rootSchema);
   const configValue = value ?? {};
   const fieldEntries = getSchemaFormVisibleEntries(schema, rootSchema, excludeFields);
@@ -8210,7 +8193,7 @@ const SchemaForm: React.FC<{
             onValueChange={(val) => updateValue(key, val)}
             disabled={disabled}
           />
-          {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
+          {fieldDescription && <div className="text-xs text-gray-500 mt-help">{fieldDescription}</div>}
         </div>
       );
     }
@@ -8226,7 +8209,7 @@ const SchemaForm: React.FC<{
             disabled={disabled}
             onChange={(event) => updateValue(key, event.target.value)}
           />
-          {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
+          {fieldDescription && <div className="text-xs text-gray-500 mt-help">{fieldDescription}</div>}
         </div>
       );
     }
@@ -8234,15 +8217,15 @@ const SchemaForm: React.FC<{
     if (propType === 'number' || propType === 'integer') {
       return (
         <div key={key}>
-          <Input
+          <NumericInput
             id={`config-${stepId}-${key}`}
             label={meta.label}
-            type="number"
-            value={(configValue[key] as number) ?? 0}
             disabled={disabled}
-            onChange={(event) => updateValue(key, Number(event.target.value))}
+            maxDecimals={propType === 'integer' ? 0 : 20}
+            value={(configValue[key] ?? undefined) as number | undefined}
+            onChange={(next) => updateValue(key, next ?? resolvedProp.default)}
           />
-          {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
+          {fieldDescription && <div className="text-xs text-gray-500 mt-help">{fieldDescription}</div>}
         </div>
       );
     }
@@ -8294,9 +8277,9 @@ const SchemaForm: React.FC<{
       }
 
       return (
-        <div key={key} className="border border-gray-200 rounded-md p-3 space-y-2">
+        <div key={key} className="border border-gray-200 rounded-md p-tile space-y-2">
           <div className="text-xs font-semibold text-gray-500 uppercase">{meta.label}</div>
-          {fieldDescription && <div className="text-xs text-gray-500 mb-2">{fieldDescription}</div>}
+          {fieldDescription && <div className="text-xs text-gray-500 mb-head">{fieldDescription}</div>}
           <SchemaForm
             schema={resolvedProp}
             rootSchema={rootSchema}
@@ -8323,7 +8306,7 @@ const SchemaForm: React.FC<{
             onChange={(nextValue) => updateValue(key, nextValue)}
             disabled={disabled}
           />
-          {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
+          {fieldDescription && <div className="text-xs text-gray-500 mt-help">{fieldDescription}</div>}
         </div>
       );
     }
@@ -8337,7 +8320,7 @@ const SchemaForm: React.FC<{
           onChange={(nextValue) => updateValue(key, nextValue)}
           disabled={disabled}
         />
-        {fieldDescription && <div className="text-xs text-gray-500 mt-1">{fieldDescription}</div>}
+        {fieldDescription && <div className="text-xs text-gray-500 mt-help">{fieldDescription}</div>}
       </div>
     );
   };
@@ -8347,7 +8330,7 @@ const SchemaForm: React.FC<{
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {showSectionHeader && (
         <div>
           <div className="text-sm font-semibold text-gray-800 dark:text-gray-200">{resolvedSectionTitle}</div>
@@ -8367,18 +8350,18 @@ const SchemaForm: React.FC<{
 
       {/* Advanced fields (collapsible) */}
       {advancedFields.length > 0 && (
-        <div className="border-t border-gray-200 pt-3">
+        <div className="border-t border-gray-200 pt-block">
           <button
             type="button"
             disabled={disabled}
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-700"
+            className="flex items-center gap-toolbar text-xs text-gray-500 hover:text-gray-700"
           >
             {showAdvanced ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            {t('designer.schemaForm.advancedOptions', { defaultValue: 'Advanced Options' })}
+            {t('designer.schemaForm.advancedOptions', { defaultValue: 'Advanced options' })}
           </button>
           {showAdvanced && (
-            <div className="mt-3 space-y-4">
+            <div className="mt-block space-y-block">
               {advancedFields.map(([key, propSchema]) => renderField(key, propSchema))}
             </div>
           )}
@@ -8557,7 +8540,7 @@ export const MappingExprEditor: React.FC<{
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       <div className="flex items-center justify-between">
         <Label>{label}</Label>
         <Button id={`${idPrefix}-add`} variant="outline" size="sm" onClick={handleAdd} disabled={disabled}>
@@ -8569,10 +8552,10 @@ export const MappingExprEditor: React.FC<{
           {t('designer.mappingExpr.empty', { defaultValue: 'No mappings yet.' })}
         </div>
       )}
-      <div className="space-y-3">
+      <div className="space-y-block">
         {rows.map((row, index) => (
-          <Card key={row.id} className="p-3 space-y-2">
-            <div className="flex items-center gap-2">
+          <Card key={row.id} className="p-tile space-y-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id={`${idPrefix}-key-${index}`}
                 value={row.key}
@@ -8636,7 +8619,7 @@ const JsonField: React.FC<{
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-label">
       <Label htmlFor={`${idPrefix}-json`}>{label}</Label>
       <TextArea
         id={`${idPrefix}-json`}
@@ -8687,18 +8670,62 @@ const SchemaFieldRow: React.FC<{
   const constraintLines: string[] = [];
   if (field.constraints) {
     if (field.constraints.enum) {
-      constraintLines.push(`Values: ${field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ')}${field.constraints.enum.length > 5 ? '...' : ''}`);
+      const preview = field.constraints.enum.slice(0, 5).map(v => JSON.stringify(v)).join(', ');
+      const suffix = field.constraints.enum.length > 5 ? '...' : '';
+      constraintLines.push(t('schemaReference.constraints.values', {
+        defaultValue: 'Values: {{list}}{{suffix}}',
+        list: preview,
+        suffix,
+      }));
     }
-    if (field.constraints.minimum !== undefined) constraintLines.push(`Min: ${field.constraints.minimum}`);
-    if (field.constraints.maximum !== undefined) constraintLines.push(`Max: ${field.constraints.maximum}`);
-    if (field.constraints.minLength !== undefined) constraintLines.push(`Min length: ${field.constraints.minLength}`);
-    if (field.constraints.maxLength !== undefined) constraintLines.push(`Max length: ${field.constraints.maxLength}`);
-    if (field.constraints.pattern) constraintLines.push(`Pattern: ${field.constraints.pattern}`);
-    if (field.constraints.format) constraintLines.push(`Format: ${field.constraints.format}`);
-    if (field.constraints.examples) constraintLines.push(`Examples: ${field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', ')}`);
+    if (field.constraints.minimum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.min', {
+        defaultValue: 'Min: {{value}}',
+        value: field.constraints.minimum,
+      }));
+    }
+    if (field.constraints.maximum !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.max', {
+        defaultValue: 'Max: {{value}}',
+        value: field.constraints.maximum,
+      }));
+    }
+    if (field.constraints.minLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.minLength', {
+        defaultValue: 'Min length: {{value}}',
+        value: field.constraints.minLength,
+      }));
+    }
+    if (field.constraints.maxLength !== undefined) {
+      constraintLines.push(t('schemaReference.constraints.maxLength', {
+        defaultValue: 'Max length: {{value}}',
+        value: field.constraints.maxLength,
+      }));
+    }
+    if (field.constraints.pattern) {
+      constraintLines.push(t('schemaReference.constraints.pattern', {
+        defaultValue: 'Pattern: {{value}}',
+        value: field.constraints.pattern,
+      }));
+    }
+    if (field.constraints.format) {
+      constraintLines.push(t('schemaReference.constraints.format', {
+        defaultValue: 'Format: {{value}}',
+        value: field.constraints.format,
+      }));
+    }
+    if (field.constraints.examples) {
+      constraintLines.push(t('schemaReference.constraints.examples', {
+        defaultValue: 'Examples: {{list}}',
+        list: field.constraints.examples.slice(0, 3).map(v => JSON.stringify(v)).join(', '),
+      }));
+    }
   }
   if (field.defaultValue !== undefined) {
-    constraintLines.push(`Default: ${JSON.stringify(field.defaultValue)}`);
+    constraintLines.push(t('schemaReference.constraints.default', {
+      defaultValue: 'Default: {{value}}',
+      value: JSON.stringify(field.defaultValue),
+    }));
   }
 
   return (
@@ -8727,11 +8754,11 @@ const SchemaFieldRow: React.FC<{
 
         {/* §16.4 - Type with tooltip for constraints */}
         <span
-          className={`${typeColor} font-mono relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
+          className={`${typeColor} relative ${hasConstraints || field.defaultValue !== undefined ? 'cursor-help underline decoration-dotted' : ''}`}
           onMouseEnter={() => setShowTooltip(true)}
           onMouseLeave={() => setShowTooltip(false)}
         >
-          {field.type}
+          <Code>{field.type}</Code>
           {showTooltip && constraintLines.length > 0 && (
             <div className="absolute left-0 top-full mt-1 z-50 bg-gray-900 text-white text-[10px] px-2 py-1.5 rounded shadow-lg whitespace-nowrap">
               {constraintLines.map((line, i) => (
@@ -8813,14 +8840,19 @@ const SchemaReferenceSection: React.FC<{
     navigator.clipboard.writeText(allPaths.join('\n'));
     setCopiedAll(true);
     setTimeout(() => setCopiedAll(false), 2000);
-    onCopyPath?.(`${allPaths.length} paths copied`);
+    // The paths are on the clipboard already; onCopyPath would overwrite them with this message.
+    toast.success(t('schemaReference.pathsCopied', {
+      count: allPaths.length,
+      defaultValue_one: '{{count}} path copied',
+      defaultValue_other: '{{count}} paths copied',
+    }), { duration: 1500 });
   };
 
   return (
     <div className="border border-gray-200 rounded-md overflow-hidden">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
+        className="w-full flex items-center gap-toolbar px-3 py-2 bg-gray-50 hover:bg-gray-100 transition-colors text-left"
       >
         {expanded ? (
           <ChevronDown className="w-4 h-4 text-gray-500" />
@@ -8842,7 +8874,7 @@ const SchemaReferenceSection: React.FC<{
           ) : (
             <>
               {/* §16.7 - Copy all paths button */}
-              <div className="flex justify-end mb-1">
+              <div className="flex justify-end mb-fact">
                 <button
                   onClick={handleCopyAllPaths}
                   className="text-[10px] text-gray-500 hover:text-gray-700 flex items-center gap-1"
@@ -8884,8 +8916,8 @@ const DataContextPanel: React.FC<{
 }> = ({ context, onCopyPath }) => {
   const { t } = useTranslation('msp/workflows');
   return (
-    <div className="space-y-3">
-      <div className="text-xs font-semibold text-gray-700 flex items-center gap-2">
+    <div className="space-y-block">
+      <div className="text-xs font-semibold text-gray-700 flex items-center gap-toolbar">
         <HelpCircle className="w-3.5 h-3.5" />
         {t('designer.dataContext.availableDataAtStep')}
       </div>

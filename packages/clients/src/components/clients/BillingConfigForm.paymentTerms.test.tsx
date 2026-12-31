@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 const getTenantDefaultPaymentTerms = vi.fn();
 
 vi.mock('../../actions/clientBillingProfileActions', () => ({
+  getClientPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
   getTenantDefaultPaymentTerms: (...args: unknown[]) => getTenantDefaultPaymentTerms(...(args as [])),
 }));
 
@@ -24,9 +25,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/CurrencyPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/Input', () => ({ Input: () => null }));
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));

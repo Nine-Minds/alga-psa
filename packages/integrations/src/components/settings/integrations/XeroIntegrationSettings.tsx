@@ -6,15 +6,18 @@ import { useSearchParams } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
-import { CheckCircle2, ExternalLink, KeyRound } from 'lucide-react';
+import { SettingsField, SettingsPart, SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { ExternalLink, KeyRound } from 'lucide-react';
 import { disconnectXero, forceFinalizeXeroDisconnect, getXeroConnectionStatus, saveXeroCredentials } from '../../../actions/integrations/xeroActions';
 import { XeroLiveMappingManager } from '../../xero/XeroLiveMappingManager';
+import { useToast } from '@alga-psa/ui/hooks/use-toast';
+import { copyTextToClipboard } from '@alga-psa/ui/lib/clipboard';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useAccountingCapabilities } from './useAccountingCapabilities';
+
+const XERO_DEVELOPER_PORTAL_URL = 'https://developer.xero.com/app/manage';
 
 type XeroStatus = Awaited<ReturnType<typeof getXeroConnectionStatus>>;
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
@@ -87,18 +90,15 @@ function describeCallbackError(code: string | null, t: TranslateFn): string | nu
   }
 }
 
-function statusBadgeVariant(status?: 'connected' | 'expired'): 'success' | 'secondary' | 'error' {
-  if (status === 'expired') {
-    return 'error';
-  }
-  if (status === 'connected') {
-    return 'success';
-  }
-  return 'secondary';
+interface XeroIntegrationSettingsProps {
+  syncHealthSlot?: React.ReactNode;
+  /** Reports the status after each load, for the state shown with the provider's name. Null when it failed. */
+  onStatusChange?: (status: XeroStatus | null) => void;
 }
 
-export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealthSlot?: React.ReactNode } = {}) {
+export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange }: XeroIntegrationSettingsProps = {}) {
   const { t } = useTranslation('msp/integrations');
+  const { toast } = useToast();
   const caps = useAccountingCapabilities();
   const searchParams = useSearchParams();
   const [status, setStatus] = React.useState<XeroStatus | null>(null);
@@ -139,6 +139,10 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
       setLoading(false);
     }
   }, [t]);
+
+  React.useEffect(() => {
+    if (!loading) onStatusChange?.(status);
+  }, [loading, onStatusChange, status]);
 
   React.useEffect(() => {
     if (oauthStatus) return;
@@ -249,12 +253,16 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
       setClientId('');
       setClientSecret('');
       setEditingCredentials(false);
-      setSuccessMessage(
-        t('integrations.xero.settings.credentialsSaved', {
-          defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
-        })
-      );
-      await load();
+      // Reload connection status before announcing readiness so the Connect Xero
+      // action is already enabled when the saved confirmation becomes visible.
+      const reloaded = await load();
+      if (reloaded) {
+        setSuccessMessage(
+          t('integrations.xero.settings.credentialsSaved', {
+            defaultValue: 'Xero credentials saved. You can now start the live Xero OAuth flow.'
+          })
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -332,7 +340,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
         setError(
           result.error ??
             t('integrations.xero.settings.errors.disconnect', {
-              defaultValue: 'Failed to finalize the Xero disconnect.'
+              defaultValue: 'Failed to disconnect Xero.'
             })
         );
         return;
@@ -349,13 +357,22 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
   };
 
   const readyToSave = clientId.trim().length > 0 && clientSecret.trim().length > 0;
-  const canConnect = Boolean(status?.credentials.ready);
   const defaultConnection = status?.defaultConnection;
   const canManageConnections = caps.connectionsManage;
   const canManageMappings = caps.mappingsManage;
   const disconnectPending = Boolean(status?.disconnect && status.disconnect.status !== 'finalized');
   const disconnectFailedPermanent = status?.disconnect?.status === 'failed_permanent';
   const reconnectRequired = defaultConnection?.status === 'expired' || Boolean(syncIssue?.reconnectRequired);
+  // `credentials.ready` is also true when only the deployment's shared Xero app
+  // is available. Xero caps connections per app, so the workspace's own app is
+  // the default path and the shared one is an explicit secondary choice.
+  const ownAppReady = Boolean(status?.credentials.clientIdConfigured && status.credentials.clientSecretConfigured);
+  const sharedAppAvailable = Boolean(status?.credentials.ready) && !ownAppReady;
+  // Refreshing and revoking a grant need the app that issued it, so an existing
+  // shared-app connection must be disconnected before own credentials are saved.
+  const usingSharedApp =
+    sharedAppAvailable && (Boolean(defaultConnection) || Boolean(status?.connections.length) || disconnectPending);
+  const needsOwnApp = status !== null && !ownAppReady && !usingSharedApp;
 
   React.useEffect(() => {
     window.dispatchEvent(
@@ -365,26 +382,282 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
     );
   }, [reconnectRequired]);
 
+  const startConnect = () => window.location.assign('/api/integrations/xero/connect');
+
+  const handleCopyRedirectUri = async () => {
+    const copied = await copyTextToClipboard(status?.redirectUri ?? '');
+    toast(copied
+      ? { title: t('integrations.xero.settings.ownApp.redirectUriCopied', { defaultValue: 'Redirect URI copied' }) }
+      : {
+          title: t('integrations.xero.settings.ownApp.redirectUriCopyFailed', { defaultValue: 'The redirect URI could not be copied.' }),
+          variant: 'destructive'
+        });
+  };
+
   // Wait for the capability check to resolve before hiding the panel, so a
   // capable user never sees a brief "no permission" card while it loads.
   if (caps.loaded && !caps.hasAny) {
     return (
-      <div className="space-y-6" id="xero-integration-settings">
-        <Card id="xero-integration-no-permission-card">
-          <CardHeader>
-            <CardTitle>{t('integrations.xero.settings.title', { defaultValue: 'Xero' })}</CardTitle>
-            <CardDescription>
-              {t('integrations.xero.settings.noPermissionDescription', {
-                defaultValue: 'You do not have permission to view or configure accounting integrations.'
-              })}
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <div id="xero-integration-settings">
+        <SettingsSection
+          id="xero-integration-no-permission-card"
+          title={t('integrations.xero.settings.connection.title', { defaultValue: 'Xero connection' })}
+          description={t('integrations.xero.settings.connection.description', { defaultValue: 'One Xero authorization links these organisations to Alga PSA.' })}
+        >
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.xero.settings.noPermissionDescription', {
+              defaultValue: 'You do not have permission to view or configure accounting integrations.'
+            })}
+          </p>
+        </SettingsSection>
       </div>
     );
   }
+
+  const credentialsSection = (
+    <SettingsSection
+      id="xero-integration-credentials-card"
+      title={t('integrations.xero.settings.tenantOauthTitle', { defaultValue: 'Xero app credentials' })}
+      description={needsOwnApp
+        ? t('integrations.xero.settings.ownApp.description', {
+            defaultValue: 'AlgaPSA connects through a Xero app that belongs to your business. Set it up once, then click “Connect Xero”.'
+          })
+        : t('integrations.xero.settings.tenantOauthDescription', {
+            defaultValue: 'Enter the Client ID and Client Secret from your Xero app. Alga PSA stores them securely.'
+          })}
+    >
+      {loading ? (
+        <div className="text-sm text-muted-foreground">
+          {t('integrations.xero.settings.loading', {
+            defaultValue: 'Loading Xero settings…'
+          })}
+        </div>
+      ) : (
+        <>
+          {usingSharedApp ? (
+            <Alert variant="info" id="xero-shared-app-alert">
+              <AlertTitle>
+                {t('integrations.xero.settings.sharedApp.connectedTitle', { defaultValue: 'Using the shared AlgaPSA app' })}
+              </AlertTitle>
+              <AlertDescription>
+                {t('integrations.xero.settings.sharedApp.connectedDescription', {
+                  defaultValue: 'To switch to your own Xero app, disconnect Xero first, then enter your credentials here. The new connection does not keep your current mappings.'
+                })}
+              </AlertDescription>
+            </Alert>
+          ) : ownAppReady && !editingCredentials ? (
+            <>
+              <div className="text-sm">
+                <p className="font-medium">{t('integrations.xero.settings.badges.credentialsReady', { defaultValue: 'Credentials saved' })}</p>
+                <p className="text-muted-foreground">
+                  {t('integrations.xero.settings.credentialsStoredDescription', {
+                    defaultValue: 'The Client ID and Client secret are stored securely.'
+                  })}
+                </p>
+              </div>
+              {canManageConnections ? (
+                <SettingsRow>
+                  <Button id="xero-replace-credentials" type="button" variant="outline" onClick={() => setEditingCredentials(true)}>
+                    <KeyRound className="mr-2 h-4 w-4" />
+                    {t('integrations.xero.settings.actions.replaceCredentials', { defaultValue: 'Replace credentials' })}
+                  </Button>
+                </SettingsRow>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {needsOwnApp ? (
+                <Alert variant="info" id="xero-own-app-alert">
+                  <AlertTitle>
+                    {t('integrations.xero.settings.ownApp.stepsTitle', { defaultValue: 'Set up your Xero app' })}
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ol className="mt-2 list-decimal space-y-1.5 pl-5" id="xero-own-app-steps">
+                      <li>
+                        {t('integrations.xero.settings.ownApp.stepCreate', {
+                          defaultValue: 'Sign in to the Xero developer portal, click “New app”, and choose “Web app”.'
+                        })}{' '}
+                        <a
+                          id="xero-developer-portal-link"
+                          href={XERO_DEVELOPER_PORTAL_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium underline underline-offset-4"
+                        >
+                          {t('integrations.xero.settings.ownApp.openPortal', { defaultValue: 'Open the Xero developer portal' })}
+                        </a>
+                      </li>
+                      <li>
+                        {t('integrations.xero.settings.ownApp.stepRedirect', {
+                          defaultValue: 'Enter your company website and the redirect URI shown below, then create the app.'
+                        })}
+                      </li>
+                      <li>
+                        {t('integrations.xero.settings.ownApp.stepCredentials', {
+                          defaultValue: 'Open the app’s “Configuration” page, copy the client ID, and generate a client secret. Xero shows the secret only once.'
+                        })}
+                      </li>
+                      <li>
+                        {t('integrations.xero.settings.ownApp.stepSave', {
+                          defaultValue: 'Paste both values into the fields below and save them.'
+                        })}
+                      </li>
+                    </ol>
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+
+              {needsOwnApp && status?.redirectUri ? (
+                <SettingsField
+                  label={t('integrations.xero.settings.redirectUri', { defaultValue: 'Redirect URI' })}
+                  htmlFor="xero-redirect-uri"
+                >
+                  <SettingsRow>
+                    <Input id="xero-redirect-uri" containerClassName="min-w-0 flex-1" value={status.redirectUri} readOnly />
+                    <Button id="xero-copy-redirect-uri" type="button" variant="outline" onClick={() => void handleCopyRedirectUri()}>
+                      {t('common:actions.copy', { defaultValue: 'Copy' })}
+                    </Button>
+                  </SettingsRow>
+                </SettingsField>
+              ) : null}
+
+              <SettingsField
+                label={t('integrations.xero.settings.clientIdLabel', { defaultValue: 'Client ID' })}
+                htmlFor="xero-client-id"
+              >
+                <Input
+                  id="xero-client-id"
+                  value={clientId}
+                  disabled={!canManageConnections}
+                  onChange={(event) => setClientId(event.target.value)}
+                  placeholder={t('integrations.xero.settings.clientIdPlaceholder', { defaultValue: 'Paste the Client ID from Xero' })}
+                />
+              </SettingsField>
+              <SettingsField
+                label={t('integrations.xero.settings.clientSecretLabel', { defaultValue: 'Client secret' })}
+                htmlFor="xero-client-secret"
+              >
+                <Input
+                  id="xero-client-secret"
+                  type="password"
+                  value={clientSecret}
+                  disabled={!canManageConnections}
+                  onChange={(event) => setClientSecret(event.target.value)}
+                  placeholder={t('integrations.xero.settings.clientSecretPlaceholder', { defaultValue: 'Paste the Client Secret from Xero' })}
+                />
+              </SettingsField>
+
+              <SettingsRow>
+                {ownAppReady ? (
+                  <Button
+                    id="xero-cancel-credentials"
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setClientId('');
+                      setClientSecret('');
+                      setEditingCredentials(false);
+                    }}
+                  >
+                    {t('integrations.accounting.dialog.cancel', { defaultValue: 'Cancel' })}
+                  </Button>
+                ) : null}
+                <Button id="xero-settings-save" type="button" onClick={() => void handleSave()} disabled={!readyToSave || saving || !canManageConnections}>
+                  {saving
+                    ? t('common:actions.saving')
+                    : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save Xero credentials' })}
+                </Button>
+              </SettingsRow>
+            </>
+          )}
+
+          <details className="rounded-lg border px-4 py-3" id="xero-app-setup-details">
+            <summary className="cursor-pointer text-sm font-medium text-foreground">
+              {t('integrations.xero.settings.howItWorksTitle', {
+                defaultValue: 'Xero app setup details'
+              })}
+            </summary>
+            <div className="mt-4 space-y-4 border-t pt-4">
+              {needsOwnApp ? null : (
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {t('integrations.xero.settings.redirectUri', {
+                      defaultValue: 'Redirect URI'
+                    })}
+                  </p>
+                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  {t('integrations.xero.settings.requiredScopes', {
+                    defaultValue: 'Permissions requested from Xero'
+                  })}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {status?.scopes?.map((scope) => (
+                    <Badge key={scope} variant="secondary">
+                      {scope}
+                    </Badge>
+                  ))}
+                  {status?.scopeSource === 'override' ? (
+                    <Badge id="xero-scope-override-badge" variant="outline">
+                      {t('integrations.xero.settings.scopeOverride', {
+                        defaultValue: 'Deployment override (XERO_OAUTH_SCOPES)'
+                      })}
+                    </Badge>
+                  ) : null}
+                </div>
+                {status?.scopeOverrideInvalid?.length ? (
+                  <p id="xero-scope-override-invalid" className="mt-2 text-xs text-destructive">
+                    {t('integrations.xero.settings.scopeOverrideInvalid', {
+                      defaultValue: 'The XERO_OAUTH_SCOPES override was ignored because it contains invalid entries ({{scopes}}). The default scopes are used instead.',
+                      scopes: status.scopeOverrideInvalid.join(', ')
+                    })}
+                  </p>
+                ) : null}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t('integrations.xero.settings.scopeReconnectNote', {
+                    defaultValue: 'Reconnect Xero after changing permissions. Token refreshes keep the permissions granted during the last authorization.'
+                  })}
+                </p>
+              </div>
+            </div>
+          </details>
+
+          <p className="text-sm text-muted-foreground">
+            {t('integrations.xero.settings.csvAvailablePrefix', {
+              defaultValue: 'If you prefer a manual workflow, keep using'
+            })}{' '}
+            <Link href="/msp/settings/integrations?category=accounting&accounting_integration=xero_csv" className="font-medium text-foreground underline underline-offset-4">
+              {t('integrations.xero.settings.xeroCsv', {
+                defaultValue: 'Use Xero CSV'
+              })}
+            </Link>
+            .
+          </p>
+
+          {needsOwnApp && sharedAppAvailable ? (
+            <SettingsPart
+              title={t('integrations.xero.settings.sharedApp.title', { defaultValue: 'Shared AlgaPSA app' })}
+              help={t('integrations.xero.settings.sharedApp.optionDescription', {
+                defaultValue: 'You can also connect without your own app. Xero limits how many organisations the shared app can link, so Xero may refuse the connection.'
+              })}
+            >
+              <SettingsRow>
+                <Button id="xero-connect-shared-app" type="button" variant="outline" disabled={!canManageConnections} onClick={startConnect}>
+                  {t('integrations.xero.settings.sharedApp.connect', { defaultValue: 'Connect with the shared app' })}
+                </Button>
+              </SettingsRow>
+            </SettingsPart>
+          ) : null}
+        </>
+      )}
+    </SettingsSection>
+  );
+
   return (
-    <div className="space-y-6" id="xero-integration-settings">
+    <div className="space-y-block" id="xero-integration-settings">
       {successMessage ? (
         <Alert variant="success">
           <AlertDescription>{successMessage}</AlertDescription>
@@ -415,57 +688,38 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
         </Alert>
       ) : null}
 
-      <Card id="xero-integration-connection-card">
-        <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
-          <div className="space-y-1.5">
-            <CardTitle>
-              {t('integrations.xero.settings.connection.title', {
-                defaultValue: 'Xero connection'
-              })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.xero.settings.connection.description', {
-                defaultValue: 'One Xero authorization links these organisations to Alga PSA.'
-              })}
-            </CardDescription>
-          </div>
-          {!loading && !reconnectRequired ? (
-            <Badge size="lg" variant={defaultConnection ? statusBadgeVariant(defaultConnection.status) : 'secondary'}>
-              {defaultConnection
-                  ? t('integrations.xero.settings.badges.defaultConnected', {
-                      defaultValue: 'Connected'
-                    })
-                  : t('integrations.xero.settings.badges.noOrganisation', {
-                      defaultValue: 'Not connected'
-                    })}
-            </Badge>
-          ) : null}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {loading ? (
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.xero.settings.loading', {
-                defaultValue: 'Checking the Xero connection…'
-              })}
-            </div>
-          ) : null}
+      {needsOwnApp ? credentialsSection : null}
 
-          {status?.disconnect && status.disconnect.status !== 'finalized' ? (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10" id="xero-disconnect-progress">
-              <p className="text-sm font-medium text-foreground">
-                {t('integrations.xero.settings.disconnect.inProgressTitle', {
-                  defaultValue: 'Xero disconnect in progress'
-                })}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
+      <SettingsSection
+        id="xero-integration-connection-card"
+        title={t('integrations.xero.settings.connection.title', { defaultValue: 'Xero connection' })}
+        description={t('integrations.xero.settings.connection.description', { defaultValue: 'One Xero authorization links these organisations to Alga PSA.' })}
+      >
+        {loading ? (
+          <div className="text-sm text-muted-foreground">
+            {t('integrations.xero.settings.loading', {
+              defaultValue: 'Loading Xero settings…'
+            })}
+          </div>
+        ) : null}
+
+        {status?.disconnect && status.disconnect.status !== 'finalized' ? (
+          <Alert variant="warning" id="xero-disconnect-progress">
+            <AlertTitle>
+              {t('integrations.xero.settings.disconnect.inProgressTitle', {
+                defaultValue: 'Xero disconnect in progress'
+              })}
+            </AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
                 {t('integrations.xero.settings.disconnect.inProgressDescription', {
                   defaultValue: 'Provider connections are being revoked. Sync and exports stay paused until every connection is confirmed removed.'
                 })}
               </p>
-              <ul className="mt-3 space-y-1.5 text-xs">
+              <ul className="space-y-1.5 text-xs">
                 {status.disconnect.targets.map((target) => (
                   <li key={target.targetId} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono">
+                    <span className={`truncate ${target.targetId === '__xero_oauth_grant__' ? '' : 'font-identifier'}`}>
                       {target.targetId === '__xero_oauth_grant__' ? t('integrations.xero.settings.disconnect.grantTarget', { defaultValue: 'OAuth grant revocation' }) : target.targetId}
                     </span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>
@@ -479,87 +733,83 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                 ))}
               </ul>
               {status.disconnect.status === 'failed_permanent' ? (
-                <Alert variant="destructive" className="mt-3">
-                  <AlertDescription>
-                    {t('integrations.xero.settings.disconnect.failedPermanentDescription', {
-                      defaultValue: 'Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record.'
-                    })}
-                  </AlertDescription>
-                </Alert>
-              ) : null}
-            </div>
-          ) : null}
-
-          {defaultConnection ? (
-            <div className="rounded-lg border bg-muted/20 p-5 text-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {t('integrations.xero.settings.connection.linkedOrganisations', {
-                  count: status?.connections.length ?? 0,
-                  defaultValue: 'Linked organisations ({{count}})'
-                })}
-              </p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t('integrations.xero.settings.connection.organisationScope', {
-                  defaultValue: 'Reconnect and disconnect apply to every organisation in this list.'
-                })}
-              </p>
-              <ul className="mt-3 divide-y rounded-md border bg-background">
-                {status?.connections.map((connection) => (
-                  <li key={connection.connectionId} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <span className="font-medium text-foreground">{connection.tenantName || connection.xeroTenantId}</span>
-                    {connection.connectionId === status.defaultConnectionId ? (
-                      <Badge variant="secondary">
-                        {t('integrations.xero.settings.connection.defaultBadge', { defaultValue: 'Default for sync' })}
-                      </Badge>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : status?.errorCode === 'SELECTION_AMBIGUOUS' ? null : (
-            <Alert variant="info">
-              <AlertDescription>
-                {t('integrations.xero.settings.connection.notConnected', {
-                  defaultValue: 'No live Xero organisation is connected yet. Save credentials, then click Connect Xero.'
-                })}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {reconnectRequired ? (
-            <Alert variant="destructive" id="xero-reconnect-required-alert">
-              <AlertTitle>{t('integrations.xero.settings.connection.reconnectRequiredTitle', { defaultValue: 'Connection expired' })}</AlertTitle>
-              <AlertDescription className="space-y-3">
-                <p>
-                  {t('integrations.xero.settings.connection.reconnectRequiredDescription', {
-                    count: status?.connections.length ?? 0,
-                    defaultValue: 'Sync and exports are paused. Reconnect once to resume them for all {{count}} linked organisations.'
+                <p className="text-destructive">
+                  {t('integrations.xero.settings.disconnect.failedPermanentDescription', {
+                    defaultValue: 'Provider cleanup hit a permanent error. You can retry, or force-finalize to remove the stored credentials with an audit record.'
                   })}
                 </p>
-                <Button
-                  id="xero-reconnect-required-button"
-                  type="button"
-                  disabled={!canConnect || !canManageConnections || disconnectPending}
-                  onClick={() => window.location.assign('/api/integrations/xero/connect')}
-                >
-                  {t('integrations.xero.settings.actions.reconnect', { defaultValue: 'Reconnect Xero' })}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : status?.error && (defaultConnection || status?.errorCode === 'SELECTION_AMBIGUOUS') ? (
-            <Alert variant={status.connected ? 'info' : 'destructive'}>
-              <AlertDescription>{status.error}</AlertDescription>
-            </Alert>
-          ) : null}
-        </CardContent>
-        <CardFooter className="flex-col items-stretch gap-4 border-t bg-muted/10">
-          <div className="flex flex-1 flex-wrap items-center gap-2">
+              ) : null}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {defaultConnection ? (
+          <SettingsField
+            label={t('integrations.xero.settings.connection.linkedOrganisations', {
+              count: status?.connections.length ?? 0,
+              defaultValue: 'Linked organisations ({{count}})'
+            })}
+            help={t('integrations.xero.settings.connection.organisationScope', {
+              defaultValue: 'Reconnect and disconnect apply to every organisation in this list.'
+            })}
+          >
+            <ul className="divide-y rounded-md border text-sm">
+              {status?.connections.map((connection) => (
+                <li key={connection.connectionId} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <span className="font-medium text-foreground">{connection.tenantName || connection.xeroTenantId}</span>
+                  {connection.connectionId === status.defaultConnectionId ? (
+                    <Badge variant="secondary">
+                      {t('integrations.xero.settings.connection.defaultBadge', { defaultValue: 'Default for sync' })}
+                    </Badge>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </SettingsField>
+        ) : status?.errorCode === 'SELECTION_AMBIGUOUS' ? null : (
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.xero.settings.connection.notConnected', {
+                defaultValue: 'No live Xero organisation is connected yet. Save credentials, then click Connect Xero.'
+              })}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {reconnectRequired ? (
+          <Alert variant="destructive" id="xero-reconnect-required-alert">
+            <AlertTitle>{t('integrations.xero.settings.connection.reconnectRequiredTitle', { defaultValue: 'Connection expired' })}</AlertTitle>
+            <AlertDescription className="space-y-3">
+              <p>
+                {t('integrations.xero.settings.connection.reconnectRequiredDescription', {
+                  count: status?.connections.length ?? 0,
+                  defaultValue: 'Sync and exports are paused. Reconnect once to resume them for all {{count}} linked organisations.'
+                })}
+              </p>
+              <Button
+                id="xero-reconnect-required-button"
+                type="button"
+                disabled={!status?.credentials.ready || !canManageConnections || disconnectPending}
+                onClick={startConnect}
+              >
+                {t('integrations.xero.settings.actions.reconnect', { defaultValue: 'Reconnect Xero' })}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : status?.error && (defaultConnection || status?.errorCode === 'SELECTION_AMBIGUOUS') ? (
+          <Alert variant={status.connected ? 'info' : 'destructive'}>
+            <AlertDescription>{status.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {!defaultConnection || (caps.exportsExecute && !reconnectRequired) ? (
+          <SettingsRow>
             {!defaultConnection ? (
               <Button
                 id="xero-connect-button"
                 type="button"
-                disabled={!canConnect || !canManageConnections || disconnectPending}
-                onClick={() => window.location.assign('/api/integrations/xero/connect')}
+                disabled={!ownAppReady || !canManageConnections || disconnectPending}
+                onClick={startConnect}
               >
                 {t('integrations.xero.settings.actions.connect', { defaultValue: 'Connect Xero' })}
               </Button>
@@ -568,41 +818,38 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
               <Button id="xero-open-accounting-exports" asChild>
                 <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
                   {t('integrations.csv.settings.exports.openButton', {
-                    defaultValue: 'Open Accounting Exports'
+                    defaultValue: 'Open Accounting exports'
                   })}
                   <ExternalLink className="h-4 w-4 opacity-80" />
                 </Link>
               </Button>
             ) : null}
-          </div>
+          </SettingsRow>
+        ) : null}
 
-          <div className="flex flex-wrap items-center gap-4">
-            {defaultConnection ? (
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-foreground">
-                  {t('integrations.xero.settings.disconnect.dangerTitle', { defaultValue: 'Disconnect Xero' })}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t('integrations.xero.settings.disconnect.dangerDescription', {
-                    count: status?.connections.length ?? 0,
-                    defaultValue: 'Stops sync and exports and removes all {{count}} linked organisations. App credentials remain saved.'
+        {defaultConnection || disconnectPending ? (
+          <SettingsPart
+            title={t('integrations.xero.settings.disconnect.dangerTitle', { defaultValue: 'Disconnect Xero' })}
+            help={defaultConnection
+              ? t('integrations.xero.settings.disconnect.dangerDescription', {
+                  count: status?.connections.length ?? 0,
+                  defaultValue: 'Stops sync and exports and removes all {{count}} linked organisations. App credentials remain saved.'
+                })
+              : undefined}
+          >
+            <SettingsRow>
+              {disconnectPending ? (
+                <Button id="xero-retry-disconnect-button" type="button" variant="outline" disabled={disconnecting || !canManageConnections} onClick={() => void handleRetryDisconnect()}>
+                  {t('integrations.xero.settings.actions.retryDisconnect', {
+                    defaultValue: 'Retry disconnect'
                   })}
-                </p>
-              </div>
-            ) : null}
-            {disconnectPending ? (
-              <Button id="xero-retry-disconnect-button" type="button" variant="outline" disabled={disconnecting || !canManageConnections} onClick={() => void handleRetryDisconnect()}>
-                {t('integrations.xero.settings.actions.retryDisconnect', {
-                  defaultValue: 'Retry Disconnect'
-                })}
-              </Button>
-            ) : null}
-            {disconnectFailedPermanent ? (
-              <Button id="xero-force-finalize-disconnect-button" type="button" variant="destructive" disabled={disconnecting || !canManageConnections} onClick={() => void handleForceFinalize()}>
-                {t('integrations.xero.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force Finalize' })}
-              </Button>
-            ) : null}
-            {defaultConnection || disconnectPending ? (
+                </Button>
+              ) : null}
+              {disconnectFailedPermanent ? (
+                <Button id="xero-force-finalize-disconnect-button" type="button" variant="destructive" disabled={disconnecting || !canManageConnections} onClick={() => void handleForceFinalize()}>
+                  {t('integrations.xero.settings.actions.forceFinalizeDisconnect', { defaultValue: 'Force finalize' })}
+                </Button>
+              ) : null}
               <Button
                 id="xero-disconnect-button"
                 type="button"
@@ -623,10 +870,10 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
                         defaultValue: 'Disconnect Xero'
                       })}
               </Button>
-            ) : null}
-          </div>
-        </CardFooter>
-      </Card>
+            </SettingsRow>
+          </SettingsPart>
+        ) : null}
+      </SettingsSection>
 
       <ConfirmationDialog
         id="xero-disconnect-confirmation"
@@ -654,250 +901,58 @@ export default function XeroIntegrationSettings({ syncHealthSlot }: { syncHealth
 
       {defaultConnection ? syncHealthSlot : null}
 
-      <Card id="xero-integration-credentials-card">
-        <CardHeader>
-          <CardTitle>
-            {t('integrations.xero.settings.tenantOauthTitle', {
-              defaultValue: 'Xero app credentials'
-            })}
-          </CardTitle>
-          <CardDescription>
-            {t('integrations.xero.settings.tenantOauthDescription', {
-              defaultValue: 'Enter the Client ID and Client Secret from your Xero app. Alga PSA stores them securely.'
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {loading ? (
-            <div className="text-sm text-muted-foreground">
-              {t('integrations.xero.settings.loading', {
-                defaultValue: 'Loading Xero settings…'
-              })}
-            </div>
-          ) : (
-            <>
-              {status?.credentials.ready && !editingCredentials ? (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/20 p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-full bg-success/10 p-2 text-success">
-                      <CheckCircle2 className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-foreground">{t('integrations.xero.settings.badges.credentialsReady', { defaultValue: 'Credentials saved' })}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {t('integrations.xero.settings.credentialsStoredDescription', {
-                          defaultValue: 'The Client ID and Client Secret are stored securely.'
-                        })}
-                      </p>
-                    </div>
-                  </div>
-                  {canManageConnections ? (
-                    <Button id="xero-replace-credentials" type="button" variant="outline" onClick={() => setEditingCredentials(true)}>
-                      <KeyRound className="mr-2 h-4 w-4" />
-                      {t('integrations.xero.settings.actions.replaceCredentials', { defaultValue: 'Replace credentials' })}
-                    </Button>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {!status?.credentials.ready ? (
-                    <Alert variant="info">
-                      <AlertTitle>{t('integrations.xero.settings.badges.credentialsRequired', { defaultValue: 'Credentials required' })}</AlertTitle>
-                      <AlertDescription>
-                        {t('integrations.xero.settings.connection.notConnected', {
-                          defaultValue: 'Add credentials from your Xero app before connecting an organisation.'
-                        })}
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="xero-client-id">
-                        {t('integrations.xero.settings.clientIdLabel', {
-                          defaultValue: 'Client ID'
-                        })}
-                      </Label>
-                      <Input
-                        id="xero-client-id"
-                        value={clientId}
-                        disabled={!canManageConnections}
-                        onChange={(event) => setClientId(event.target.value)}
-                        placeholder={t('integrations.xero.settings.clientIdPlaceholder', { defaultValue: 'Paste the Client ID from Xero' })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="xero-client-secret">
-                        {t('integrations.xero.settings.clientSecretLabel', {
-                          defaultValue: 'Client Secret'
-                        })}
-                      </Label>
-                      <Input
-                        id="xero-client-secret"
-                        type="password"
-                        value={clientSecret}
-                        disabled={!canManageConnections}
-                        onChange={(event) => setClientSecret(event.target.value)}
-                        placeholder={t('integrations.xero.settings.clientSecretPlaceholder', { defaultValue: 'Paste the Client Secret from Xero' })}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {status?.credentials.ready ? (
-                      <Button
-                        id="xero-cancel-credentials"
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          setClientId('');
-                          setClientSecret('');
-                          setEditingCredentials(false);
-                        }}
-                      >
-                        {t('integrations.accounting.dialog.cancel', { defaultValue: 'Cancel' })}
-                      </Button>
-                    ) : null}
-                    <Button id="xero-settings-save" type="button" onClick={() => void handleSave()} disabled={!readyToSave || saving || !canManageConnections}>
-                      {saving
-                        ? t('integrations.xero.settings.actions.saving', {
-                            defaultValue: 'Saving…'
-                          })
-                        : t('integrations.xero.settings.actions.saveCredentials', { defaultValue: 'Save credentials' })}
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              <details className="rounded-lg border px-4 py-3" id="xero-app-setup-details">
-                <summary className="cursor-pointer text-sm font-medium text-foreground">
-                  {t('integrations.xero.settings.howItWorksTitle', {
-                    defaultValue: 'Xero app setup details'
-                  })}
-                </summary>
-                <div className="mt-4 space-y-4 border-t pt-4">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {t('integrations.xero.settings.redirectUri', {
-                        defaultValue: 'Redirect URI'
-                      })}
-                    </p>
-                    <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{status?.redirectUri}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">
-                      {t('integrations.xero.settings.requiredScopes', {
-                        defaultValue: 'Permissions requested from Xero'
-                      })}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {status?.scopes?.map((scope) => (
-                        <Badge key={scope} variant="secondary">
-                          {scope}
-                        </Badge>
-                      ))}
-                      {status?.scopeSource === 'override' ? (
-                        <Badge id="xero-scope-override-badge" variant="outline">
-                          {t('integrations.xero.settings.scopeOverride', {
-                            defaultValue: 'Deployment override (XERO_OAUTH_SCOPES)'
-                          })}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    {status?.scopeOverrideInvalid?.length ? (
-                      <p id="xero-scope-override-invalid" className="mt-2 text-xs text-destructive">
-                        {t('integrations.xero.settings.scopeOverrideInvalid', {
-                          defaultValue: 'The XERO_OAUTH_SCOPES override was ignored because it contains invalid entries ({{scopes}}). The default scopes are used instead.',
-                          scopes: status.scopeOverrideInvalid.join(', ')
-                        })}
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {t('integrations.xero.settings.scopeReconnectNote', {
-                        defaultValue: 'Reconnect Xero after changing permissions. Token refreshes keep the permissions granted during the last authorization.'
-                      })}
-                    </p>
-                  </div>
-                </div>
-              </details>
-
-              <p className="text-sm text-muted-foreground">
-                {t('integrations.xero.settings.csvAvailablePrefix', {
-                  defaultValue: 'Prefer a file-based workflow?'
-                })}{' '}
-                <Link href="/msp/settings/integrations?category=accounting&accounting_integration=xero_csv" className="font-medium text-foreground underline underline-offset-4">
-                  {t('integrations.xero.settings.xeroCsv', {
-                    defaultValue: 'Use Xero CSV'
-                  })}
-                </Link>
-                .
-              </p>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      {needsOwnApp ? null : credentialsSection}
 
       {defaultConnection ? (
-        <Card id="xero-integration-mapping-card">
-          <CardHeader>
-            <CardTitle>
-              {t('integrations.xero.settings.mapping.title', {
-                defaultValue: 'Live Xero Mapping & Configuration'
-              })}
-            </CardTitle>
-            <CardDescription>
+        <SettingsSection
+          id="xero-integration-mapping-card"
+          wide
+          title={t('integrations.xero.settings.mapping.title', { defaultValue: 'Live Xero mapping & configuration' })}
+          description={
+            <>
               {t('integrations.xero.settings.mapping.descriptionPrefix', {
                 defaultValue: 'Configure live Xero mappings for the default connected organisation. These mappings are scoped to'
               })}{' '}
               <strong>{defaultConnection.tenantName || defaultConnection.xeroTenantId}</strong>.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Alert variant="info">
+            </>
+          }
+        >
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.xero.settings.mapping.alert', {
+                defaultValue:
+                  'Xero items, revenue accounts, tax rates, and tracking categories are loaded from the selected default organisation, and mappings are saved against that connection so live exports and reconciliation use the same organisation.'
+              })}
+            </AlertDescription>
+          </Alert>
+          {canManageMappings ? (
+            <XeroLiveMappingManager defaultConnection={defaultConnection} />
+          ) : (
+            <Alert variant="info" id="xero-mapping-permission-notice">
               <AlertDescription>
-                {t('integrations.xero.settings.mapping.alert', {
-                  defaultValue:
-                    'Xero items, revenue accounts, tax rates, and tracking categories are loaded from the selected default organisation, and mappings are saved against that connection so live exports and reconciliation use the same organisation.'
+                {t('integrations.xero.settings.mapping.permissionNotice', {
+                  defaultValue: 'You can view the default connected organisation, but editing mappings requires the manage-mappings capability. Ask an administrator to grant it.'
                 })}
               </AlertDescription>
             </Alert>
-            {canManageMappings ? (
-              <XeroLiveMappingManager defaultConnection={defaultConnection} />
-            ) : (
-              <Alert variant="info" id="xero-mapping-permission-notice">
-                <AlertDescription>
-                  {t('integrations.xero.settings.mapping.permissionNotice', {
-                    defaultValue: 'You can view the default connected organisation, but editing mappings requires the manage-mappings capability. Ask an administrator to grant it.'
-                  })}
-                </AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
+          )}
+        </SettingsSection>
       ) : (
-        <Card id="xero-integration-mapping-placeholder-card">
-          <CardHeader>
-            <CardTitle>
-              {t('integrations.xero.settings.mapping.title', {
-                defaultValue: 'Live Xero Mapping & Configuration'
+        <SettingsSection
+          id="xero-integration-mapping-placeholder-card"
+          title={t('integrations.xero.settings.mapping.title', { defaultValue: 'Live Xero mapping & configuration' })}
+          description={t('integrations.xero.settings.mapping.placeholderDescription', {
+            defaultValue: 'Connect a live Xero organisation before configuring live Xero item and tax mappings.'
+          })}
+        >
+          <Alert variant="info">
+            <AlertDescription>
+              {t('integrations.xero.settings.mapping.placeholderAlert', {
+                defaultValue: 'The mapping manager becomes available after the first Xero organisation is connected and set as the default live Xero context.'
               })}
-            </CardTitle>
-            <CardDescription>
-              {t('integrations.xero.settings.mapping.placeholderDescription', {
-                defaultValue: 'Connect a live Xero organisation before configuring live Xero item and tax mappings.'
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Alert variant="info">
-              <AlertDescription>
-                {t('integrations.xero.settings.mapping.placeholderAlert', {
-                  defaultValue: 'The mapping manager becomes available after the first Xero organisation is connected and set as the default live Xero context.'
-                })}
-              </AlertDescription>
-            </Alert>
-          </CardContent>
-        </Card>
+            </AlertDescription>
+          </Alert>
+        </SettingsSection>
       )}
     </div>
   );

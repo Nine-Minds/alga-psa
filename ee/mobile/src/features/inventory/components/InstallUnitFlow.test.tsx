@@ -106,6 +106,34 @@ describe("InstallUnitFlow", () => {
     expect(text).toContain("Asset will belong to Emerald City");
   });
 
+  it("searches server-side so an imported source ticket number finds its ticket", async () => {
+    vi.useFakeTimers();
+    try {
+      const { tree } = await renderFlow();
+      // The first page does not contain the ticket the technician is quoting.
+      mockListTickets.mockResolvedValue(
+        ok({
+          data: [
+            { ticket_id: "tk-9", ticket_number: "TK-900", title: "Replace switch", status_name: "Open", client_name: "Munchkin Dental" },
+          ],
+          pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+        }),
+      );
+      await act(async () => byLabel(tree, "inventory-install-ticket-search")[0].props.onChangeText("MSPM-4821"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+
+      // The source number goes to the REST search, which matches origin links.
+      expect(mockListTickets).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ search: "MSPM-4821", filters: { is_open: true } }),
+      );
+      expect(hosts(tree, "inventory-install-ticket-tk-9")).toHaveLength(1);
+      expect(hosts(tree, "inventory-install-ticket-tk-1")).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("installs the unit against the ticket with the prefilled price and reports the minted asset", async () => {
     const { tree, onInstalled } = await renderFlow();
     await act(async () => hosts(tree, "inventory-install-ticket-tk-1")[0].props.onPress());

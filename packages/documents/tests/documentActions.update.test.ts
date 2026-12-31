@@ -56,6 +56,11 @@ vi.mock('@alga-psa/db', () => {
         }
         return query;
       },
+      whereIn(column: string, values: unknown[]) {
+        predicates.push((row) => values.includes(row[column]));
+        return query;
+      },
+      forUpdate() { return query; },
       async first() {
         return state.documents.find((row) => predicates.every((p) => p(row)));
       },
@@ -92,16 +97,19 @@ vi.mock('@alga-psa/auth', () => ({
 }));
 
 vi.mock('@shared/lib/documentAuthorization', () => ({
+  isDocumentFieldRedacted: (document: object, field: string) => !Object.prototype.hasOwnProperty.call(document, field),
   authorizeAndRedactDocumentsForAction: async (_trx: unknown, _tenant: string, _user: unknown, docs: Row[]) =>
     docs.filter((doc) => state.readable.has(doc.document_id)),
 }));
-vi.mock('../src/lib/meetingDocumentAdmission', () => ({
+vi.mock('@shared/lib/meetingDocumentAdmission', () => ({
   admitMeetingDocumentsForBrowser: async (_t: unknown, _te: string, _u: unknown, documents: Row[]) => ({
     documents,
   }),
 }));
-vi.mock('../src/lib/documentPermissions', () => ({
+vi.mock('@shared/lib/documentProductReadScope', () => ({
   applyDocumentProductReadScope: (query: unknown) => query,
+}));
+vi.mock('../src/lib/documentPermissions', () => ({
   canReadDocument: vi.fn(),
   canReadTicketDocuments: vi.fn(),
   canUploadDocument: vi.fn(),
@@ -145,6 +153,11 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
       state.deletedFiles.push(fileId);
     },
   },
+}));
+
+// The export-artifact guard reads the file store, which this fake database does not model.
+vi.mock('@alga-psa/storage/productArtifacts', () => ({
+  assertFilesCanBackDocument: async () => undefined,
 }));
 
 // Heavy, irrelevant imports of the actions module.
@@ -196,6 +209,7 @@ const { updateDocument, replaceDocumentFile, deleteDocument, getAuthorizedDocume
 const baseDoc = (overrides: Row = {}): Row => ({
   document_id: 'doc-1',
   document_name: 'Original',
+  content: null,
   tenant: TENANT,
   file_id: 'file-1',
   preview_file_id: 'preview-1',

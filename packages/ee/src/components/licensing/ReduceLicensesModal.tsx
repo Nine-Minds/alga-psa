@@ -5,6 +5,8 @@
 'use client';
 
 import React from 'react';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogDescription } from '@alga-psa/ui/components/Dialog';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface ReduceLicensesModalProps {
@@ -22,26 +24,24 @@ export default function ReduceLicensesModal({
   const { t } = useTranslation('msp/licensing');
   const { t: tCommon } = useTranslation('common');
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 max-w-md">
-        <h2 className="text-xl font-semibold mb-4">
-          {t('reduceModal.title', { defaultValue: 'Reduce Licenses' })}
-        </h2>
-        <p className="text-muted-foreground mb-4">
-          {t('reduceModal.enterpriseOnly', {
-            defaultValue: 'This feature is only available in Pro.'
-          })}
-        </p>
-        <button
-          onClick={onClose}
-          className="px-4 py-2 bg-primary text-white rounded hover:bg-primary/90"
-        >
+    <Dialog
+      id="reduce-licenses"
+      isOpen={isOpen}
+      onClose={onClose}
+      title={t('reduceModal.title', { defaultValue: 'Reduce licenses' })}
+      className="max-w-md"
+      footer={
+        <Button id="reduce-licenses-close-btn" onClick={onClose}>
           {tCommon('actions.close', { defaultValue: 'Close' })}
-        </button>
-      </div>
-    </div>
+        </Button>
+      }
+    >
+      <DialogDescription className="text-muted-foreground">
+        {t('reduceModal.enterpriseOnly', {
+          defaultValue: 'This feature is only available in Pro.'
+        })}
+      </DialogDescription>
+    </Dialog>
   );
 }

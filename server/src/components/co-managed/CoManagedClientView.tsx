@@ -5,15 +5,16 @@ import type { CoManagedClientManagementView, CoManagedClientRelationshipView } f
 import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { resolveClientRelationshipSummary } from '@/lib/co-managed/clientRelationshipSummary';
+import { resolveClientRelationshipSummary, workspaceSetupOpen } from '@/lib/co-managed/clientRelationshipSummary';
 import CoManagedClientSetup from './CoManagedClientSetup';
 import CoManagedClientRecovery from './CoManagedClientRecovery';
 import CoManagedRelationshipHistory from './CoManagedRelationshipHistory';
+import type { SeatEnableStory } from '@/lib/co-managed/seatEnableStory';
 
 /** Embeddable client-relationship sections: status/setup, capacity, access and
  * SLA, delegation, and history/departure. Detailed settings mount only while
  * this view is open, and every control is namespaced by the instance prefix. */
-export default function CoManagedClientView({ view, clientId, clientName, idPrefix, relationshipId, onSelectRelationship, onReload, resetKey, onDirtyChange, renderSetup }: {
+export default function CoManagedClientView({ view, clientId, clientName, idPrefix, relationshipId, onSelectRelationship, onReload, resetKey, onDirtyChange, renderSetup, notEnabledHeading = 'notEnabled' }: {
   view: CoManagedClientManagementView;
   clientId: string;
   clientName: string;
@@ -25,6 +26,8 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
   onDirtyChange?: (dirty: boolean) => void;
   /** Wraps the workspace setup in the shape chooser when the seat shape is open; absent, the setup renders as it always has. */
   renderSetup?: (workspaceSetup: React.ReactNode) => React.ReactNode;
+  /** The heading variant for a client with no relationship, from `resolveSeatEnableStory`. */
+  notEnabledHeading?: SeatEnableStory['heading'];
 }) {
   const { t } = useTranslation('msp/licensing');
   const { formatDate } = useFormatters();
@@ -46,10 +49,10 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
   const needsRecovery = Boolean(selected && !selected.ended &&
     (selected.canRetry || selected.canCancel || ['queued', 'provisioning', 'failed', 'cleanup_requested', 'pending_acceptance'].includes(selected.state)));
   return (
-    <div id={`${idPrefix}-view`} className="space-y-4">
+    <div id={`${idPrefix}-view`} className="space-y-block">
       <Card id={`${idPrefix}-status`}>
-        <CardContent className="space-y-3 pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="space-y-field pt-card-y">
+        <div className="flex flex-wrap items-center justify-between gap-field">
           <div>
             <p className="text-sm text-[rgb(var(--color-text-500))]">{t('coManaged.client.forClient', { defaultValue: 'Co-managed IT for {{name}}', name: clientName })}</p>
             <h3 className="text-lg font-semibold">
@@ -58,8 +61,10 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
                 : phase.kind === 'attention'
                   ? t('coManaged.client.inconsistent', { defaultValue: 'Co-managed record needs attention' })
                   : phase.kind === 'selection_required' && phase.multiple
-                    ? t('coManaged.client.selectionRequired', { defaultValue: 'Select a co-managed relationship' })
-                    : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}
+                    ? t('coManaged.client.selectionRequired', { defaultValue: 'Multiple co-managed relationships' })
+                    : notEnabledHeading === 'trialEnables'
+                      ? t('coManaged.client.notEnabledTrialEnables', { defaultValue: 'Co-managed IT is not enabled yet. Starting the free 15-day seat trial enables it for this client.' })
+                      : t('coManaged.client.notEnabled', { defaultValue: 'Co-managed IT not enabled' })}
             </h3>
             {endedOn && <p id={`${idPrefix}-ended-on`} className="text-sm text-[rgb(var(--color-text-600))]">{endedOn}</p>}
             {!selected && view.inconsistent && !hasLiveRelationship && (
@@ -68,7 +73,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               </p>
             )}
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             {(hasLiveRelationship || hasRetainedRelationship) && (view.selectionRequired ? view.relationships.length > 0 : view.relationships.length > 1) && (
               <div className="min-w-64">
                 <CustomSelect
@@ -77,7 +82,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
                   value={relationshipId ?? view.selectedRelationshipId ?? ''}
                   options={view.relationships.map((entry) => ({
                     value: entry.relationshipId,
-                    label: entry.workspaceName || t('coManaged.provisioning.workspace', { defaultValue: 'Workspace' }),
+                    label: entry.workspaceName || t('coManaged.provisioning.workspace', { defaultValue: 'Workspace name' }),
                   }))}
                   onValueChange={openRelationship}
                 />
@@ -85,15 +90,15 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
             )}
             {onReload && (
               <Button id={`${idPrefix}-refresh`} variant="outline" size="sm" onClick={() => void onReload()}>
-                {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh' })}
+                {t('coManaged.provisioning.refresh', { defaultValue: 'Refresh workspaces' })}
               </Button>
             )}
           </div>
         </div>
         {selected && (
-          <dl className="grid gap-3 sm:grid-cols-2 text-sm">
+          <dl className="grid gap-field sm:grid-cols-2 text-sm">
             <div>
-              <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Seats' })}</dt>
+              <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.provisioning.seats', { defaultValue: 'Technician seats' })}</dt>
               <dd className="font-medium">
                 {selected.ended || selected.state === 'cancelled'
                   ? t('coManaged.client.seatsReleased', { defaultValue: 'Seats released' })
@@ -116,11 +121,11 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               <dt className="text-[rgb(var(--color-text-500))]">{t('coManaged.client.invitation', { defaultValue: 'Administrator invitation' })}</dt>
               <dd className="font-medium">
                 {selected.invitationExpired
-                  ? t('coManaged.provisioning.invitationExpired', { defaultValue: 'Invitation expired' })
+                  ? t('coManaged.provisioning.invitationExpired', { defaultValue: 'Administrator invitation expired. Send a new link to the same administrator.' })
                   : selected.deliveryFailed
-                    ? t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Delivery failed' })
+                    ? t('coManaged.provisioning.deliveryFailed', { defaultValue: 'Invitation delivery failed; retry to send it.' })
                     : selected.state === 'pending_acceptance'
-                      ? t('coManaged.provisioning.invitationSent', { defaultValue: 'Invitation sent' })
+                      ? t('coManaged.provisioning.invitationSent', { defaultValue: 'Administrator invitation sent' })
                       : '—'}
               </dd>
             </div>
@@ -129,7 +134,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
         </CardContent>
       </Card>
 
-      {!hasLiveRelationship && !hasRetainedRelationship && !view.inconsistent && view.canManage && (() => {
+      {workspaceSetupOpen(view) && (() => {
         const setup = <CoManagedClientSetup key={resetKey} clientId={clientId} clientName={clientName} idPrefix={idPrefix}
           onProvisioned={() => onReload?.()} onDirtyChange={onDirtyChange} />;
         // LEVERAGE: friction co-managed-setup-slot — the shape chooser has to wrap the workspace setup through a render prop because this view owns the "setup is open" derivation; a setup slot that knows its shapes would let the chooser sit beside it.
@@ -139,7 +144,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
       {selected && needsRecovery && (
         <Card aria-labelledby={`${idPrefix}-recovery-title`}>
           <CardHeader><CardTitle id={`${idPrefix}-recovery-title`}>{t('coManaged.client.progress', { defaultValue: 'Setup progress' })}</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-block">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {selected.state === 'pending_acceptance'
                 ? t('coManaged.client.awaitingAcceptance', { defaultValue: 'The customer administrator must accept before access is granted.' })

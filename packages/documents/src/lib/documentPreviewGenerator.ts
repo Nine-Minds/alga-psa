@@ -381,11 +381,15 @@ async function storeDerivatives(
   const encode = (kind: 'thumbnail' | 'preview') =>
     base
       .clone()
+      // Apply the EXIF orientation: the JPEG copy carries no EXIF data that could do it later.
+      .rotate()
       .resize(PREVIEW_SIZES[kind].width, PREVIEW_SIZES[kind].height, {
         fit: PREVIEW_SIZES[kind].fit,
         // Thumbnails are always produced at full size; previews are never enlarged.
         withoutEnlargement: kind === 'preview',
       })
+      // JPEG has no transparency; without this, transparent areas turn black.
+      .flatten({ background: '#ffffff' })
       .jpeg({ quality: QUALITY_SETTINGS[kind] })
       .toBuffer();
 

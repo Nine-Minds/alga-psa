@@ -217,6 +217,7 @@ describe('QuickAddClient hybrid inline-contact payloads', () => {
       clientId: 'client-1',
       fullName: 'Alex Contact',
       email: 'alex@acme.com',
+      setAsClientDefault: true,
       primaryEmailCanonicalType: 'work',
       primaryEmailCustomType: null,
       additionalEmailAddresses: [

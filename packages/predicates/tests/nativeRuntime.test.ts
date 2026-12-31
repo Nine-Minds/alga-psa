@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,8 +10,15 @@ const require = createRequire(import.meta.url);
 
 it('builds a native Node package that executes the frozen Unicode mappings', () => {
   // Build independently of any existing dist or Vitest source aliases. Keep the
-  // output inside the package so Node can resolve its external dependencies.
-  const buildDirectory = mkdtempSync(path.join(packageRoot, '.native-runtime-'));
+  // output under the package so Node resolves its external dependencies and
+  // tsup finds its tsconfig, but inside node_modules/.cache: parallel tests walk
+  // the package source tree, and a scratch copy of src there can vanish between
+  // their directory listing and file read.
+  const sourceTree = () => readdirSync(packageRoot).filter(entry => entry !== 'node_modules').sort();
+  const sourceTreeBefore = sourceTree();
+  const cacheDirectory = path.join(packageRoot, 'node_modules', '.cache');
+  mkdirSync(cacheDirectory, { recursive: true });
+  const buildDirectory = mkdtempSync(path.join(cacheDirectory, 'native-runtime-'));
   try {
     cpSync(path.join(packageRoot, 'src'), path.join(buildDirectory, 'src'), { recursive: true });
     execFileSync(process.execPath, [
@@ -35,6 +42,8 @@ it('builds a native Node package that executes the frozen Unicode mappings', () 
       process.stdout.write(JSON.stringify(inputs.map(unicodeLowerV1)));
     `], { input: JSON.stringify(cases.map(([input]) => input)), encoding: 'utf8', timeout: 10000 });
     expect(JSON.parse(output)).toEqual(cases.map(([, expected]) => expected));
+    // Source-tree scanners running alongside this build must see no scratch entries.
+    expect(sourceTree()).toEqual(sourceTreeBefore);
   } finally {
     rmSync(buildDirectory, { recursive: true, force: true });
   }

@@ -117,7 +117,7 @@ export type DateTriggerOccurrence = {
 
 export type DateTriggerOccurrenceRule = {
   /** The kind of record a run of this source is about (the picker kind of its id field). */
-  recordKind: 'client' | 'contract' | 'asset' | 'ticket';
+  recordKind: 'client' | 'contract' | 'asset' | 'ticket' | 'license';
   /** Payload field holding the occurrence date itself, when the payload has one. */
   payloadDateField?: string;
   /** The occurrence for a record, as the scheduler would build it; null when the record has no such date. */
@@ -180,6 +180,18 @@ export const DATE_TRIGGER_OCCURRENCE_RULES: Record<WorkflowDateTriggerSourceId, 
       return occursOn ? { occursOn, payload: { warrantyEndDate: occursOn } } : null;
     },
   },
+  'license.expiration': {
+    // There is no license record picker in the Run dialog, so no pick ever matches this kind and the
+    // dialog degrades to typed fields: the author enters expirationDate/trigger/occursOn by hand.
+    // `payloadDateField` still derives occursOn/fireDate from a typed expirationDate. (For a reminder
+    // run the author sets occursOn to the reminder date themselves.)
+    recordKind: 'license',
+    payloadDateField: 'expirationDate',
+    fromRecord: (record) => {
+      const occursOn = toIsoDateOnly(record.expiration_date);
+      return occursOn ? { occursOn, payload: { expirationDate: occursOn, trigger: 'expiration' } } : null;
+    },
+  },
   'asset.maintenance_due': {
     recordKind: 'asset',
     payloadDateField: 'dueDate',
@@ -188,6 +200,17 @@ export const DATE_TRIGGER_OCCURRENCE_RULES: Record<WorkflowDateTriggerSourceId, 
     fromRecord: (record) => {
       const occursOn = toIsoDateOnly(record.next_maintenance ?? record.due_date);
       return occursOn ? { occursOn, payload: { dueDate: occursOn } } : null;
+    },
+  },
+  'asset.checkin_due': {
+    recordKind: 'asset',
+    payloadDateField: 'dueDate',
+    // The scheduler fires per open checkout: a `due` occurrence on the expected check-in date and, when a
+    // reminder lead time is set, a `reminder` earlier. The Run dialog has no checkout picker, so a picked
+    // asset's open-checkout date stands in for a test payload (the `due` phase).
+    fromRecord: (record) => {
+      const occursOn = toIsoDateOnly(record.expected_checkin_at ?? record.due_date);
+      return occursOn ? { occursOn, payload: { dueDate: occursOn, phase: 'due', daysUntilDue: 0 } } : null;
     },
   },
   'ticket.due_date': {

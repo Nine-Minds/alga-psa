@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, useTransition } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState, useTransition } from 'react';
 import { Command } from 'cmdk';
 import { Search } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -10,7 +10,10 @@ import {
   searchAppTypeaheadAction,
   type SearchResultRow,
 } from '@/lib/actions/searchActions';
-import { CommandPalette } from './CommandPalette';
+
+// The command palette loads the first time its shortcut opens it, not with every page; it stays mounted
+// afterwards so closing and reopening keep their state.
+const CommandPalette = lazy(() => import('./CommandPalette').then((module) => ({ default: module.CommandPalette })));
 
 function toDomIdPart(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -32,6 +35,13 @@ export default function SearchPalette({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isDismissed, setIsDismissed] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const hasOpenedCommandPalette = useRef(false);
+  if (isCommandPaletteOpen) hasOpenedCommandPalette.current = true;
+  const commandPalette = hasOpenedCommandPalette.current ? (
+    <Suspense fallback={null}>
+      <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+    </Suspense>
+  ) : null;
   const [focusAfterExpand, setFocusAfterExpand] = useState(false);
   const [isPending, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -177,7 +187,7 @@ export default function SearchPalette({
   if (collapsed) {
     return (
       <>
-        <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+        {commandPalette}
         {/* Rail-relative tokens, not fixed greys: a collapsed rail that paints
             lighter than the expanded one reads as a different app. my-2 keeps the
             box at the same height as the expanded input's wrapper. */}
@@ -185,7 +195,7 @@ export default function SearchPalette({
           id="app-search-collapsed-button"
           type="button"
           onClick={onCollapsedClick}
-          className="mx-3 my-2 flex h-10 w-10 items-center justify-center rounded-md border border-sidebar-text/20 bg-sidebar-text/5 text-sidebar-icon hover:bg-sidebar-text/10"
+          className="mx-3 my-2 flex h-nav-item w-10 shrink-0 items-center justify-center rounded-md border border-sidebar-text/20 bg-sidebar-text/5 text-sidebar-icon hover:bg-sidebar-text/10"
           aria-label={t('search.placeholder')}
         >
           <Search className="h-5 w-5" aria-hidden="true" />
@@ -195,8 +205,8 @@ export default function SearchPalette({
   }
 
   return (
-    <div className="px-4 py-2">
-      <CommandPalette open={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
+    <div className="px-tile-x py-list-row">
+      {commandPalette}
       <Command shouldFilter={false} className="relative">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-icon" aria-hidden="true" />
@@ -213,13 +223,13 @@ export default function SearchPalette({
             onValueChange={handleQueryChange}
             onKeyDown={handleInputKeyDown}
             placeholder={t('search.placeholder')}
-            className="app-sidebar-search-input h-10 w-full rounded-md border border-sidebar-text/20 bg-sidebar-text/5 py-2 pl-8 pr-3 text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
+            className="app-sidebar-search-input h-nav-item w-full rounded-md border border-sidebar-text/20 bg-sidebar-text/5 py-2 pl-8 pr-3 text-sm text-sidebar-text outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-500/30"
           />
         </div>
         {isOpen && (
           <Command.List
             id="app-search-typeahead-list"
-            className="absolute left-0 right-0 top-11 z-50 max-h-72 overflow-y-auto rounded-md border border-gray-700 bg-subMenu-bg p-1 text-sm text-subMenu-text shadow-xl"
+            className="absolute left-0 right-0 top-10 z-50 max-h-72 overflow-y-auto rounded-md border border-gray-700 bg-subMenu-bg p-1 text-sm text-subMenu-text shadow-xl"
           >
             {isPending && (
               <Command.Loading className="px-3 py-2 text-gray-400">
@@ -236,7 +246,7 @@ export default function SearchPalette({
                   id={`app-search-option-${toDomIdPart(result.type)}-${toDomIdPart(result.id)}`}
                   data-result-row-id={`app-search-result-row-${toDomIdPart(result.type)}-${toDomIdPart(result.id)}`}
                   href={result.url}
-                  className={`block cursor-pointer rounded px-3 py-2 aria-selected:bg-white/10 ${
+                  className={`block cursor-pointer rounded px-tile-x py-list-row aria-selected:bg-white/10 ${
                     activeIndex === index ? 'bg-white/10' : ''
                   }`}
                 >
@@ -249,7 +259,7 @@ export default function SearchPalette({
                 <a
                   id="app-search-option-see-all-results"
                   href={seeAllUrl}
-                  className={`mt-1 block cursor-pointer rounded border-t border-gray-700 px-3 py-2 text-primary-300 aria-selected:bg-white/10 ${
+                  className={`mt-1 block cursor-pointer rounded border-t border-gray-700 px-tile-x py-list-row text-primary-300 aria-selected:bg-white/10 ${
                     activeIndex === visibleResults.length ? 'bg-white/10' : ''
                   }`}
                 >

@@ -10,6 +10,7 @@ const {
   pushMock,
   listServiceRequestDefinitionsActionMock,
   listServiceRequestTemplatesActionMock,
+  createBlankServiceRequestDefinitionActionMock,
   createServiceRequestDefinitionFromTemplateActionMock,
   toastSuccessMock,
   toastErrorMock,
@@ -17,6 +18,7 @@ const {
   pushMock: vi.fn(),
   listServiceRequestDefinitionsActionMock: vi.fn(),
   listServiceRequestTemplatesActionMock: vi.fn(),
+  createBlankServiceRequestDefinitionActionMock: vi.fn(),
   createServiceRequestDefinitionFromTemplateActionMock: vi.fn(),
   toastSuccessMock: vi.fn(),
   toastErrorMock: vi.fn(),
@@ -24,6 +26,7 @@ const {
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('next/link', () => ({
@@ -34,7 +37,8 @@ vi.mock('next/link', () => ({
 
 vi.mock('../../../../../app/msp/service-requests/actions', () => ({
   archiveServiceRequestDefinitionAction: vi.fn(),
-  createBlankServiceRequestDefinitionAction: vi.fn(),
+  createBlankServiceRequestDefinitionAction: (...args: unknown[]) =>
+    createBlankServiceRequestDefinitionActionMock(...args),
   createServiceRequestDefinitionFromTemplateAction: (...args: unknown[]) =>
     createServiceRequestDefinitionFromTemplateActionMock(...args),
   duplicateServiceRequestDefinitionAction: vi.fn(),
@@ -109,6 +113,9 @@ const { default: ServiceRequestsManagementPage } = await import(
   '../../../../../app/msp/service-requests/ServiceRequestsManagementPage'
 );
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('ServiceRequestsManagementPage', () => {
   // RTL auto-cleanup only registers for the first test file in the shared fork
   // (externalized @testing-library/react is cached process-wide), so clean up
@@ -134,6 +141,26 @@ describe('ServiceRequestsManagementPage', () => {
       success: true,
       data: { definition_id: 'definition-123' },
     });
+    createBlankServiceRequestDefinitionActionMock.mockResolvedValue({
+      definition_id: 'definition-456',
+    });
+  });
+
+  it('creates a blank draft and reloads the table it was added to', async () => {
+    render(<ServiceRequestsManagementPage />);
+
+    await screen.findByText('New Hire Onboarding');
+    listServiceRequestDefinitionsActionMock.mockClear();
+
+    fireEvent.click(document.getElementById('service-request-create-blank')!);
+
+    await waitFor(() => {
+      expect(createBlankServiceRequestDefinitionActionMock).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(listServiceRequestDefinitionsActionMock).toHaveBeenCalled();
+    });
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('creates a draft from an example and opens the editor page immediately', async () => {
@@ -210,7 +237,7 @@ describe('ServiceRequestsManagementPage', () => {
     // The toggle label is now i18n-driven (key shown by the shared test t());
     // target the switch by its stable id instead of label text.
     const archivedToggle = document.getElementById(
-      'service-request-show-archived-toggle'
+      'service-requests-filter-archived'
     ) as HTMLInputElement;
     expect(archivedToggle).not.toBeNull();
     fireEvent.click(archivedToggle);

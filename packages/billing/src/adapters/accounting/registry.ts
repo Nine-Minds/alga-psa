@@ -34,6 +34,53 @@ export function adapterSupportsOutboundOperation(
   return Boolean(caps[adapterType]?.[operation]);
 }
 
+/**
+ * Delegated-tax behaviour per adapter. Both flags are opt-in per provider so a
+ * new provider (QuickBooks included) keeps main's behaviour until its own
+ * delegated-tax lifecycle is built and verified, at which point flipping its
+ * value here is the whole switch.
+ *
+ * - `autoExportsTaxPendingDrafts`: a draft whose tax is pending the provider's
+ *   calculation (`tax_source = 'pending_external'`) is auto-exported by the
+ *   event-time producer and the scheduled cycle, so the provider can return the
+ *   tax before finalization. Finalized-invoice auto-export is unaffected.
+ * - `taxesUnratedDelegatedLines`: on an invoice that delegates tax, a charge
+ *   with no internal tax rate is persisted as taxable (the provider applies its
+ *   realm-scoped mapping) and a charge without its own region takes the client's
+ *   `region_code` first. Otherwise charges keep the internal-tax rules.
+ */
+export const ADAPTER_DELEGATED_TAX_CAPABILITIES = {
+  quickbooks_online: { autoExportsTaxPendingDrafts: false, taxesUnratedDelegatedLines: false },
+  quickbooks_desktop: { autoExportsTaxPendingDrafts: false, taxesUnratedDelegatedLines: false },
+  quickbooks_csv: { autoExportsTaxPendingDrafts: false, taxesUnratedDelegatedLines: false },
+  xero: { autoExportsTaxPendingDrafts: true, taxesUnratedDelegatedLines: true },
+  xero_csv: { autoExportsTaxPendingDrafts: false, taxesUnratedDelegatedLines: false }
+} as const satisfies Record<string, { autoExportsTaxPendingDrafts: boolean; taxesUnratedDelegatedLines: boolean }>;
+
+type DelegatedTaxCapability = keyof (typeof ADAPTER_DELEGATED_TAX_CAPABILITIES)['xero'];
+
+function adapterHasDelegatedTaxCapability(
+  adapterType: string | null | undefined,
+  capability: DelegatedTaxCapability
+): boolean {
+  if (!adapterType) return false;
+  const caps = ADAPTER_DELEGATED_TAX_CAPABILITIES as Record<
+    string,
+    Record<DelegatedTaxCapability, boolean> | undefined
+  >;
+  return caps[adapterType]?.[capability] === true;
+}
+
+/** Whether `pending_external` drafts auto-export for this adapter (Xero only today). */
+export function adapterAutoExportsTaxPendingDrafts(adapterType: string | null | undefined): boolean {
+  return adapterHasDelegatedTaxCapability(adapterType, 'autoExportsTaxPendingDrafts');
+}
+
+/** Whether delegated invoices treat no-rate charges as provider-taxable (Xero only today). */
+export function adapterTaxesUnratedDelegatedLines(adapterType: string | null | undefined): boolean {
+  return adapterHasDelegatedTaxCapability(adapterType, 'taxesUnratedDelegatedLines');
+}
+
 export class AccountingAdapterRegistry {
   private readonly adapters = new Map<string, AccountingExportAdapter>();
 

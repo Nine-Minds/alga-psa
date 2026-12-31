@@ -88,10 +88,11 @@ describe('comment_threads migrations', () => {
     expect(primaryKey?.definition).toContain('PRIMARY KEY (tenant, thread_id)');
 
     const checkConstraint = constraints.find(
-      (constraint) => constraint.contype === 'c' && String(constraint.definition).includes('ticket_id')
+      (constraint) => constraint.conname === 'comment_threads_exactly_one_parent_check'
     );
     expect(checkConstraint?.definition).toContain('CHECK');
-    expect(checkConstraint?.definition).toContain('project_task_id');
+    expect(checkConstraint?.definition).toContain('ticket_id IS NOT NULL');
+    expect(checkConstraint?.definition).toContain('project_task_id IS NOT NULL');
 
     const foreignKeys = constraints.filter((constraint) => constraint.contype === 'f');
     expect(foreignKeys.some((constraint) =>

@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateApiKeyRequest } from '@/lib/api/middleware/apiAuthMiddleware';
-import { runWithTenant } from '@/lib/db';
+import { runWithApiContext } from '@/lib/api/middleware/apiWriteOrigin';
 import { hasPermission } from '@/lib/auth/rbac';
 import { getConnection } from '@/lib/db/db';
 import { validateEmoji } from '@alga-psa/types';
@@ -43,7 +43,7 @@ export const POST = async (
     const apiRequest = await authenticateApiKeyRequest(req);
     const { tenant: tenantId, userId, user } = apiRequest.context!;
 
-    return await runWithTenant(tenantId, async () => {
+    return await runWithApiContext(apiRequest.context!, async () => {
       const canRead = await hasPermission(user, 'ticket', 'read');
       if (!canRead) throw new ForbiddenError('Permission denied');
 

@@ -3,6 +3,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FormFieldContext } from '@alga-psa/ui/components/FormFieldContext';
 
 type ChildrenProps = { children?: React.ReactNode };
 type ValuePickerProps = { value: string; onValueChange: (value: string) => void };
@@ -10,15 +11,13 @@ type SelectProps = ValuePickerProps & {
   options: { value: string; textValue?: string; label: React.ReactNode }[];
   placeholder: string;
 };
-type MultiPickerProps = { values: string[]; onValuesChange: (values: string[]) => void; label: string };
-type SwitchProps = { checked: boolean; onCheckedChange: (checked: boolean) => void; label: string };
-type DatePickerProps = { label: string; value?: Date; onChange: (date?: Date) => void };
+type MultiPickerProps = { values: string[]; onValuesChange: (values: string[]) => void };
+type SwitchProps = { checked: boolean; onCheckedChange: (checked: boolean) => void };
+type DatePickerProps = { value?: Date; onChange: (date?: Date) => void };
 type DialogProps = ChildrenProps & { isOpen: boolean; onClose: () => void; footer: React.ReactNode };
-type ButtonProps = ChildrenProps & {
-  onClick?: React.MouseEventHandler<HTMLButtonElement>;
-  type?: 'button' | 'submit' | 'reset';
-  disabled?: boolean;
-};
+
+/** The name a control takes from the FormField around it. */
+const useFieldLabel = () => React.useContext(FormFieldContext)?.labelText;
 
 const mocks = vi.hoisted(() => ({
   permissions: vi.fn(),
@@ -29,10 +28,11 @@ const mocks = vi.hoisted(() => ({
     getTeamsMeetingCapability: vi.fn(),
     scheduleTeamsMeeting: vi.fn(),
   },
-  t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,
+  t: (_key: string, options?: string | { defaultValue?: string }) =>
+    (typeof options === 'string' ? options : options?.defaultValue) ?? _key,
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ t: mocks.t }) }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('@alga-psa/ui/components/providers/TenantProvider', () => ({ useTenant: () => 'tenant' }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({ useOptionalClientCrossFeature: () => mocks.teams }));
@@ -81,18 +81,6 @@ vi.mock('@alga-psa/ui/components/Dialog', () => ({
   ) : null,
   DialogContent: ({ children }: ChildrenProps) => <>{children}</>,
 }));
-vi.mock('@alga-psa/ui/components/Button', () => ({
-  Button: ({ children, onClick, type, disabled }: ButtonProps) => (
-    <button onClick={onClick} type={type} disabled={disabled}>{children}</button>
-  ),
-}));
-vi.mock('@alga-psa/ui/components/Input', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
-}));
-vi.mock('@alga-psa/ui/components/Alert', () => ({
-  Alert: ({ children }: ChildrenProps) => <div>{children}</div>,
-  AlertDescription: ({ children }: ChildrenProps) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ value, onValueChange, options, placeholder }: SelectProps) => (
     <select aria-label={placeholder} value={value} onChange={(event) => onValueChange(event.target.value)}>
@@ -109,21 +97,23 @@ vi.mock('@alga-psa/ui/components/UserPicker', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/MultiUserPicker', () => ({
-  default: ({ values, onValuesChange, label }: MultiPickerProps) => (
-    <select multiple aria-label={label} value={values}
-      onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
-      <option value="creator">Creator</option><option value="colleague">Colleague</option>
-    </select>
-  ),
+  default: function MultiUserPicker({ values, onValuesChange }: MultiPickerProps) {
+    return (
+      <select multiple aria-label={useFieldLabel()} value={values}
+        onChange={(event) => onValuesChange(Array.from(event.target.selectedOptions, (option) => option.value))}>
+        <option value="creator">Creator</option><option value="colleague">Colleague</option>
+      </select>
+    );
+  },
 }));
 vi.mock('@alga-psa/ui/components/Switch', () => ({
-  Switch: ({ checked, onCheckedChange, label }: SwitchProps) => (
-    <input type="checkbox" aria-label={label} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
+  Switch: ({ checked, onCheckedChange }: SwitchProps) => (
+    <input type="checkbox" aria-label={useFieldLabel()} checked={checked} onChange={(event) => onCheckedChange(event.target.checked)} />
   ),
 }));
 vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
-  DateTimePicker: ({ label, value, onChange }: DatePickerProps) => (
-    <input aria-label={label} value={value?.toISOString() ?? ''}
+  DateTimePicker: ({ value, onChange }: DatePickerProps) => (
+    <input aria-label={useFieldLabel()} value={value?.toISOString() ?? ''}
       onChange={(event) => onChange(event.target.value ? new Date(event.target.value) : undefined)} />
   ),
 }));
@@ -197,10 +187,10 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('resets scheduling after a successful submit', async () => {
     const view = render(<QuickAddInteraction {...props} />);
     await enableScheduling();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'call' } });
-    fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'call' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Follow-up' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.addInteraction).toHaveBeenCalledWith(
       expect.objectContaining({ user_id: 'colleague', ticket_id: 'ticket' }),
@@ -216,7 +206,7 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('describes the selected calendars in the Teams summary', async () => {
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     await screen.findByRole('listbox', { name: 'Schedule for' });
     const summary = document.getElementById('quick-add-interaction-meeting-summary');
     expect(summary).toHaveTextContent('your AlgaPSA calendar');
@@ -232,17 +222,17 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
   it('submits multiple calendar assignees through Teams from a ticket', async () => {
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     const picker = await screen.findByRole('listbox', { name: 'Schedule for' });
-    fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Team follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Team follow-up' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
     for (const option of Array.from((picker as HTMLSelectElement).options)) option.selected = true;
     fireEvent.change(picker);
     expect(screen.queryByRole('checkbox', { name: 'Add to schedule' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.teams.scheduleTeamsMeeting).toHaveBeenCalledWith(expect.objectContaining({
@@ -260,10 +250,10 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
     mocks.permissions.mockResolvedValue([]);
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Call' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: type } });
-    fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: type } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Follow-up' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
     if (type === 'online') {
       await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Add to schedule' })).toBeNull());
@@ -272,7 +262,7 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
       if (!toggle.checked) fireEvent.click(toggle);
     }
     expect(screen.queryByRole('listbox', { name: 'Schedule for' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     if (type === 'online') {
@@ -294,17 +284,17 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
     mocks.teams.scheduleTeamsMeeting.mockResolvedValue({ success: false, error });
     render(<QuickAddInteraction {...props} />);
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
     await screen.findByRole('listbox', { name: 'Schedule for' });
-    fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Follow-up' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Follow-up' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Owner' }), { target: { value: 'colleague' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText(error)).toBeInTheDocument();
     expect(screen.getByRole('listbox', { name: 'Schedule for' })).toHaveValue(['colleague']);
-    expect(screen.getByPlaceholderText('Title')).toHaveValue('Follow-up');
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Follow-up');
     expect(props.onClose).not.toHaveBeenCalled();
     expect(props.onInteractionAdded).not.toHaveBeenCalled();
     expect(mocks.addInteraction).not.toHaveBeenCalled();
@@ -331,17 +321,17 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
       />,
     );
     await screen.findByRole('option', { name: 'Online Meeting' });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Select Interaction Type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
 
     // 0a00f3ad7c: the deal's contact seeds the invite instead of falling back to the client.
     await waitFor(() =>
       expect(screen.getByTestId('meeting-attendee-defaults')).toHaveTextContent('dana@example.com'),
     );
 
-    fireEvent.change(screen.getByPlaceholderText('Title'), { target: { value: 'Deal review' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Start Time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'End Time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Interaction' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Deal review' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Start time' }), { target: { value: '2026-10-01T12:00:00.000Z' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'End time' }), { target: { value: '2026-10-01T12:30:00.000Z' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce());
     expect(mocks.teams.scheduleTeamsMeeting).toHaveBeenCalledWith(expect.objectContaining({
@@ -354,5 +344,22 @@ describe('QuickAddInteraction scheduling lifecycle', () => {
       createScheduleEntry: true,
     }));
     expect(mocks.addInteraction).not.toHaveBeenCalled();
+  });
+
+  it('asks for the end time only while a Teams meeting will be created', async () => {
+    render(<QuickAddInteraction {...props} />);
+    await screen.findByRole('option', { name: 'Online Meeting' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Select interaction type' }), { target: { value: 'online' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Follow-up' } });
+    const teamsToggle = await screen.findByRole('checkbox', { name: 'Create Teams meeting' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter an end time. A Teams meeting needs one.')).toBeInTheDocument();
+    expect(mocks.teams.scheduleTeamsMeeting).not.toHaveBeenCalled();
+
+    fireEvent.click(teamsToggle);
+    expect(screen.queryByText('Enter an end time. A Teams meeting needs one.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocks.addInteraction).toHaveBeenCalledOnce());
   });
 });

@@ -77,6 +77,19 @@ const scenarios: Array<{
     expectedMessage: 'Pro trial expires in 3 days. Enter a license key to keep Pro features.',
   },
   {
+    name: 'active trial with a stored license for another registration',
+    status: {
+      ...baseStatus,
+      state: 'trial',
+      tier: 'pro',
+      daysRemaining: 12,
+      expiresAt: '2030-01-31T12:00:00.000Z',
+      trialUsed: true,
+      storedLicenseWrongTenant: true,
+    },
+    expectedMessage: /^Pro trial active until .*2030\. The stored license was issued for a different appliance and will not take over after that\./,
+  },
+  {
     name: 'available trial',
     status: baseStatus,
     expectedMessage: 'Running Essentials features. Start a free 15-day Pro trial to unlock all features.',
@@ -206,6 +219,19 @@ describe('LicenseBanner', () => {
     vi.clearAllMocks();
   });
 
+  it('uses streamed license status from a non-chaining React thenable', async () => {
+    const initialStatus = {
+      then: vi.fn().mockImplementation((resolve: (status: LicenseStatus) => void) => {
+        queueMicrotask(() => resolve(baseStatus));
+      }),
+    };
+
+    render(<LicenseBanner initialStatus={initialStatus} />);
+
+    expect(await screen.findByText('Running Essentials features. Start a free 15-day Pro trial to unlock all features.')).toBeInTheDocument();
+    expect(mockGetLicenseStatus).not.toHaveBeenCalled();
+  });
+
   it.each(scenarios)('names the $name as Pro', async ({ status, expectedMessage }) => {
     mockGetLicenseStatus.mockResolvedValue(status);
 
@@ -317,5 +343,34 @@ describe('LicenseBanner refresh signal', () => {
     act(() => notifyLicenseStatusChanged());
     expect(await screen.findByText(/12 days remaining/)).toBeInTheDocument();
     expect(mockGetLicenseStatus).toHaveBeenCalledTimes(2);
+  });
+
+  describe('server seed', () => {
+    beforeEach(() => {
+      cleanup();
+      mockGetLicenseStatus.mockReset();
+      mockGetLicenseStatus.mockResolvedValue(baseStatus);
+    });
+
+    it('renders the seeded status without a browser fetch', async () => {
+      render(<LicenseBanner initialStatus={Promise.resolve(baseStatus)} />);
+      expect(await screen.findByText(/Start a free 15-day Pro trial/)).toBeInTheDocument();
+      expect(mockGetLicenseStatus).not.toHaveBeenCalled();
+    });
+
+    it('treats a seeded permission error as final', async () => {
+      render(<LicenseBanner initialStatus={Promise.resolve({ permissionError: 'no' } as never)} />);
+      await act(async () => { await Promise.resolve(); });
+      expect(mockGetLicenseStatus).not.toHaveBeenCalled();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('fetches when the shell could not seed it, and on a status-changed event', async () => {
+      render(<LicenseBanner initialStatus={Promise.resolve(null)} />);
+      expect(await screen.findByText(/Start a free 15-day Pro trial/)).toBeInTheDocument();
+      expect(mockGetLicenseStatus).toHaveBeenCalledTimes(1);
+      await act(async () => { notifyLicenseStatusChanged(); });
+      expect(mockGetLicenseStatus).toHaveBeenCalledTimes(2);
+    });
   });
 });

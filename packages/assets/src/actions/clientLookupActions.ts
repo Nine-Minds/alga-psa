@@ -3,7 +3,6 @@
 import { projectClientForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
-import type { AuthorizationDecision } from '@alga-psa/authorization/kernel';
 import {
   type IClient,
   type IClientLocation,
@@ -13,7 +12,11 @@ import {
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { getClientLogoUrl } from '@alga-psa/formatting/avatarUtils';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
-import { createAssetReadContext } from '../lib/assetReadAuthorization';
+import {
+  createAssetClientReadAuthorizer,
+  type AssetClientReadAuthorizer,
+} from '../lib/assetClientReadAuthorization';
+import { resolveTenantOwnClient, type TenantOwnClient } from '../lib/tenantOwnClient';
 
 function tenantScopedTable(conn: Knex | Knex.Transaction, tenant: string, table: string): Knex.QueryBuilder<any, any> {
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder<any, any>;
@@ -29,49 +32,6 @@ function withClientSinceDateString<T extends Record<string, any>>(row: T): T {
   if (!(value instanceof Date)) return row;
   const pad = (part: number) => String(part).padStart(2, '0');
   return { ...row, client_since: `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}` };
-}
-
-type AssetClientReadAuthorizer = (clientId: string) => Promise<boolean>;
-
-function clientMatchesAssetReadScope(
-  clientId: string,
-  decision: AuthorizationDecision,
-): boolean {
-  // Kernel grants and row constraints are separate; client lookups must enforce
-  // the full conjunction because they do not pass through a scoped SQL adapter.
-  if (!decision.allowed || decision.scope.denied) return false;
-
-  return (decision.scope.constraints ?? []).every((constraint) => {
-    if (!constraint || typeof constraint !== 'object' || constraint.field !== 'client_id') return false;
-
-    if (constraint.operator === 'eq') {
-      return typeof constraint.value === 'string' && clientId === constraint.value;
-    }
-    if (constraint.operator === 'in') {
-      return Array.isArray(constraint.value) &&
-        constraint.value.every((value): value is string => typeof value === 'string') &&
-        constraint.value.includes(clientId);
-    }
-    return false;
-  });
-}
-
-async function createAssetClientReadAuthorizer(
-  trx: Knex | Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles,
-): Promise<AssetClientReadAuthorizer> {
-  const context = await createAssetReadContext(trx, tenant, user);
-  return async (clientId) => {
-    const decision = await context.authorizationKernel.authorizeResource({
-      subject: context.subject,
-      resource: { type: 'asset', action: 'read', id: clientId },
-      record: { id: clientId, clientId },
-      requestCache: context.requestCache,
-      knex: trx,
-    });
-    return clientMatchesAssetReadScope(clientId, decision);
-  };
 }
 
 function assertAssetReadPermission(user: IUserWithRoles): Promise<boolean> {
@@ -232,4 +192,30 @@ export const getClientBillingProfilesForAssets = withAuth(async (
       .orderBy('is_default', 'desc')
       .orderBy('name', 'asc');
   }) as unknown as Array<{ billing_profile_id: string; name: string; is_default: boolean }>;
+});
+
+/**
+ * F087: resolves the tenant's own default client record (`tenant_companies.is_default = true`)
+ * for MSP-owned asset creation and editing, without SQL-joining coordinator-local
+ * `tenant_companies` against distributed `clients`.
+ */
+export const getTenantOwnClientForAssets = withAuth(async (
+  user,
+  { tenant }
+): Promise<TenantOwnClient | null> => {
+  await assertPsaOnlyTenantAccess({ tenantId: tenant, userId: user.user_id }, 'asset_rmm_actions');
+  if (!await hasPermission(user, 'asset', 'read')) {
+    throw new Error('Permission denied: Cannot read asset client options');
+  }
+  const { knex } = await createTenantKnex();
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const ownClient = await resolveTenantOwnClient(trx, tenant);
+    if (!ownClient) {
+      return null;
+    }
+    const authorizer = await createAssetClientReadAuthorizer(trx, tenant, user);
+    await assertClientReadAllowed(authorizer, ownClient.client_id);
+    return ownClient;
+  });
 });

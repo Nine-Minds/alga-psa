@@ -34,3 +34,20 @@ export class NotFoundError extends Error {
     this.name = 'NotFoundError';
   }
 }
+
+export class AlreadyAssignedError extends Error {
+  statusCode = 409;
+  code = 'ALREADY_ASSIGNED';
+  currentAssigneeId: string | null;
+  currentAssigneeName: string | null;
+
+  constructor(
+    message: string = 'Ticket is already assigned',
+    options: { currentAssigneeId?: string | null; currentAssigneeName?: string | null } = {}
+  ) {
+    super(message);
+    this.name = 'AlreadyAssignedError';
+    this.currentAssigneeId = options.currentAssigneeId ?? null;
+    this.currentAssigneeName = options.currentAssigneeName ?? null;
+  }
+}

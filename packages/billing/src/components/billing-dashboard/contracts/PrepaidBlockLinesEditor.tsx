@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Plus, X, Coins } from 'lucide-react';
+import { X, Coins } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
@@ -89,7 +90,7 @@ export function PrepaidBlockLinesEditor({
   };
 
   return (
-    <div id={`${idPrefix}-section`} className="space-y-4">
+    <div id={`${idPrefix}-section`} className="space-y-field">
       <div>
         <h4 className="text-base font-semibold">
           {t('wizardPrepaidBlock.heading', { defaultValue: 'Prepaid block lines' })}
@@ -122,17 +123,17 @@ export function PrepaidBlockLinesEditor({
           <div
             key={lineIndex}
             id={`${linePrefix}-card`}
-            className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-4"
+            className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-toolbar">
+              <div className="flex-1 space-y-label">
                 <Label htmlFor={`${linePrefix}-name`}>
                   {t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name (optional)' })}
                 </Label>
                 <Input
                   id={`${linePrefix}-name`}
                   value={line.name ?? ''}
-                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid Block' })}
+                  placeholder={t('wizardPrepaidBlock.lineNamePlaceholder', { defaultValue: 'Prepaid block' })}
                   onChange={(e) => updateLine(lineIndex, { name: e.target.value })}
                 />
               </div>
@@ -150,8 +151,8 @@ export function PrepaidBlockLinesEditor({
             </div>
 
             {line.services.map((service, serviceIndex) => (
-              <div key={serviceIndex} className="flex items-start gap-3">
-                <div className="flex-1 space-y-1">
+              <div key={serviceIndex} className="flex items-start gap-field">
+                <div className="flex-1 space-y-label">
                   <Label htmlFor={`${linePrefix}-service-${serviceIndex}`}>
                     {t('wizardPrepaidBlock.serviceItem', {
                       defaultValue: 'Service {{index}}',
@@ -169,7 +170,7 @@ export function PrepaidBlockLinesEditor({
                   />
                 </div>
                 {!neutral && (
-                  <div className="w-40 space-y-1">
+                  <div className="w-40 space-y-label">
                     <Label htmlFor={`${linePrefix}-rate-${serviceIndex}`} className="flex items-center gap-1 text-sm">
                       <Coins className="h-3 w-3" />
                       {t('wizardPrepaidBlock.overageRate', { defaultValue: 'Hourly rate' })}
@@ -202,7 +203,7 @@ export function PrepaidBlockLinesEditor({
               </div>
             ))}
 
-            <Button
+            <CreateButton
               id={`${linePrefix}-add-service`}
               type="button"
               variant="outline"
@@ -212,10 +213,8 @@ export function PrepaidBlockLinesEditor({
                   services: [...line.services, { service_id: '', service_name: '', hourly_rate: undefined }],
                 })
               }
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t('wizardPrepaidBlock.addService', { defaultValue: 'Add service to this line' })}
-            </Button>
+              label={t('wizardPrepaidBlock.addService', { defaultValue: 'Add service' })}
+            />
 
             <PrepaidBlockConfigFields
               idPrefix={linePrefix}
@@ -230,16 +229,14 @@ export function PrepaidBlockLinesEditor({
         );
       })}
 
-      <Button
+      <CreateButton
         id={`${idPrefix}-add-line`}
         type="button"
         variant="outline"
         className="w-full"
         onClick={() => onChange([...lines, emptyPrepaidBlockLineDraft()])}
-      >
-        <Plus className="mr-2 h-4 w-4" />
-        {t('wizardPrepaidBlock.addLine', { defaultValue: 'Add Prepaid Block Line' })}
-      </Button>
+        label={t('wizardPrepaidBlock.addLine', { defaultValue: 'Add prepaid block line' })}
+      />
     </div>
   );
 }

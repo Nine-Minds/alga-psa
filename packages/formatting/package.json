@@ -35,6 +35,11 @@
       "types": "./src/timeFormatting.ts",
       "import": "./dist/timeFormatting.js",
       "require": "./dist/timeFormatting.js"
+    },
+    "./historicalTimestamp": {
+      "types": "./src/historicalTimestamp.ts",
+      "import": "./dist/historicalTimestamp.js",
+      "require": "./dist/historicalTimestamp.js"
     }
   },
   "scripts": {

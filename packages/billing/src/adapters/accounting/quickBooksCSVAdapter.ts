@@ -1,3 +1,7 @@
+import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import { serializeAccountingCsv } from '../../services/accountingCsv';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 import { toDateOnly } from '../../lib/billing/dateOnly';
@@ -10,7 +14,7 @@ import { toDateOnly } from '../../lib/billing/dateOnly';
  */
 
 import logger from '@alga-psa/core/logger';
-import { minorUnitsToPlainDecimalText } from '@alga-psa/core';
+import { currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { Knex } from 'knex';
 import {
   AccountingExportAdapter,
@@ -23,19 +27,19 @@ import {
   PendingTaxImportRecord
 } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
-import { resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { lockInvoiceForExternalSync } from '../../lib/invoiceExternalSyncLock';
 import { AccountingMappingResolver } from '../../services/accountingMappingResolver';
 import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingRepository';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
 
 const QBO_CSV_MAX_QUANTITY_DECIMALS = 6;
+// Importer precision still requires a real CSV import verification.
+const QBO_CSV_MAX_UNIT_PRICE_DECIMALS = 7;
 
 /**
  * Database types for invoices and charges
  */
-type DbInvoice = {
+type DbInvoice = InvoiceTermSnapshot & {
   invoice_id: string;
   invoice_number: string;
   po_number?: string | null;
@@ -54,6 +58,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -65,8 +70,8 @@ type DbCharge = {
 type DbClient = {
   client_id: string;
   client_name: string;
-  billing_email?: string | null;
   payment_terms?: string | null;
+  billing_email?: string | null;
 };
 
 type InvoiceTaxSourceRow = {
@@ -178,11 +183,13 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
     const chargesById = expanded.charges;
     context = { ...context, lines: expanded.lines };
     const clientData = await this.loadClients(knex, tenantId, invoicesById);
-    // Resolved once per batch: the term for clients that hold none of their own.
-    const tenantDefaultPaymentTerms = await resolveTenantDefaultPaymentTerms(knex, tenantId);
 
     // Set up mapping resolver
     const resolver = await AccountingMappingResolver.create();
+    let tenantDefault: string | undefined;
+    const getTerm = mappedInvoiceTerm(resolver, {
+      tenantId, adapterType: this.type, targetRealm: context.batch.target_realm,
+    });
 
     // Group lines by invoice
     const linesByInvoice = this.groupBy(context.lines, (line) => line.document_id);
@@ -259,11 +266,14 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
 
         // Calculate amounts
         const lineAmount = charge.net_amount ?? charge.total_price;
-        const { quantity, unitPriceCents: unitPrice } = reconcileExportLineQuantity({
+        const { quantity, unitPriceCents: unitPrice, strategy } = reconcileExportLineQuantity({
           quantity: charge.quantity,
           unitPriceCents: charge.unit_price ?? null,
           amountCents: lineAmount,
-          maxQuantityDecimals: QBO_CSV_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: QBO_CSV_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: QBO_CSV_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(currency)
         });
         const taxAmount = shouldExcludeTax ? 0 : (charge.tax_amount ?? 0);
 
@@ -282,16 +292,15 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
           taxCode = taxMapping?.external_entity_id ?? '';
         }
 
-      // Resolve payment terms
-      // `''` and legacy free text count as unset, like everywhere else.
-      const paymentTermId = normalizePaymentTerms(client.payment_terms) ?? tenantDefaultPaymentTerms;
-      const termMapping = await resolver.resolvePaymentTermMapping({
-        tenantId: context.batch.tenant,
-        adapterType: this.type,
-        paymentTermId,
-        targetRealm: context.batch.target_realm
-      });
-      const terms = termMapping?.external_entity_id ?? paymentTermId;
+      let legacyTerm: string | null = null;
+      if (invoice.payment_term_id == null) {
+        legacyTerm = normalizePaymentTerms(client.payment_terms);
+        if (!legacyTerm) {
+          tenantDefault ??= await resolveTenantDefaultPaymentTerms(knex, tenantId).catch(() => '');
+          legacyTerm = tenantDefault;
+        }
+      }
+      const terms = await getTerm(invoice, legacyTerm);
 
       // Resolve optional client/customer mapping
       const customerMapping = await resolver.resolveClientMapping({
@@ -310,7 +319,9 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
         '*Item': itemName,
         ItemDescription: charge.description ?? '',
         '*ItemQuantity': quantity.toString(),
-          '*ItemRate': minorUnitsToPlainDecimalText(unitPrice, 'en-US', currency),
+          '*ItemRate': strategy === 'repriced'
+            ? minorUnitsToUnitPriceText(unitPrice, currency, QBO_CSV_MAX_UNIT_PRICE_DECIMALS)
+            : minorUnitsToPlainDecimalText(unitPrice, 'en-US', currency),
           '*ItemAmount': minorUnitsToPlainDecimalText(lineAmount, 'en-US', currency),
           Terms: terms,
           Memo: buildQuickBooksCsvMemo(invoiceId, invoice.po_number),
@@ -548,6 +559,7 @@ export class QuickBooksCSVAdapter implements AccountingExportAdapter {
         'po_number',
         'invoice_date',
         'due_date',
+        'payment_term_id', 'payment_term_name', 'payment_term_rule', 'payment_term_source', 'due_date_overridden',
         'total_amount',
         'client_id',
         'currency_code',

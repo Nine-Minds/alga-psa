@@ -4,6 +4,8 @@ import { ZodError } from 'zod';
 import logger from '@alga-psa/core/logger';
 import { getRedisConfig, getEventStream, getConsumerName, DEFAULT_EVENT_CHANNEL } from './config/redisConfig';
 import { getSecret } from '@alga-psa/core/secrets';
+import { runWithWriteOrigin, withCurrentWriteOrigin } from '@alga-psa/db/writeOrigin';
+import { isWriteOriginEventType } from '@alga-psa/event-schemas';
 import {
   BaseEvent,
   Event,
@@ -97,6 +99,15 @@ let clientPromise: Promise<Awaited<ReturnType<typeof createRedisClient>>> | null
 let eventBusDisabled = false;
 let eventBusDisabledReason: string | null = null;
 
+/**
+ * Cool-down after a failed connect attempt. A failed attempt no longer poisons every later call,
+ * but without a window every caller during an outage starts its own full connect cycle and waits
+ * it out: requests that publish hang, and each subscriber registration retries on its own. Inside
+ * the window a caller fails at once with the last error; the first caller after it tries again.
+ */
+const CONNECT_COOLDOWN_MS = 2_000;
+let lastConnectFailure: { at: number; error: unknown } | null = null;
+
 async function resetClient(reason: string, details?: Record<string, unknown>) {
   const currentClient = client;
   client = null;
@@ -128,14 +139,33 @@ async function getClient() {
   if (!client) {
     // If another call is already creating the client, wait for it
     if (!clientPromise) {
+      if (lastConnectFailure && Date.now() - lastConnectFailure.at < CONNECT_COOLDOWN_MS) {
+        // Inside the cool-down: answer with the last error immediately rather than spend another
+        // connect cycle per caller. The window is short, so recovery is still prompt.
+        throw lastConnectFailure.error;
+      }
       logger.info('[EventBus] Creating new Redis client');
-      clientPromise = (async () => {
+      const attempt = (async () => {
         const newClient = await createRedisClient();
         await newClient.connect();
         client = newClient;
         isConnected = true;
+        lastConnectFailure = null;
         return newClient;
-      })();
+      })().catch((error) => {
+        // A rejected attempt must not poison every later publish or consumer
+        // retry. Keep sharing the in-flight attempt, but let the next caller
+        // reconnect after setup or Redis's bounded reconnect cycle fails —
+        // once the cool-down above has passed.
+        if (clientPromise === attempt) {
+          clientPromise = null;
+          isConnected = false;
+          isReconnecting = false;
+        }
+        lastConnectFailure = { at: Date.now(), error };
+        throw error;
+      });
+      clientPromise = attempt;
     }
     return await clientPromise;
   }
@@ -671,7 +701,8 @@ export class EventBus {
               if (!forceRedelivery && await this.isHandlerProcessed(event, handlerKey, subscription.channel)) {
                 continue;
               }
-              await handler(event);
+              // What a handler writes is a reaction, not a continuation of whatever started this loop.
+              await runWithWriteOrigin({ kind: 'system' }, () => handler(event));
               await this.markHandlerProcessed(event, handlerKey, subscription.channel);
             } catch (error) {
               anyFailure = true;
@@ -865,9 +896,12 @@ export class EventBus {
     handler: EventHandler,
     options?: { channel?: string; subscriberId?: string }
   ): Promise<void> {
-    await this.initialize();
+    if (this.closed) throw new Error('Event bus is closed; obtain a new instance with getEventBus()');
 
     const channel = options?.channel || this.defaultChannel;
+    // The handler goes into this process's own map first: a Redis that is down must not decide
+    // which handlers this process has. Registering at boot during an outage would otherwise leave
+    // the subscribers before the recovery registered and the ones after it not, or the reverse.
     const handlers = this.getChannelHandlers(eventType, channel, true)!;
     handlers.add(handler);
     if (options?.subscriberId) {
@@ -875,7 +909,22 @@ export class EventBus {
     }
 
     const stream = this.getStreamKey(eventType, channel);
-    await this.ensureStreamAndGroup(stream);
+    try {
+      await this.initialize();
+      await this.ensureStreamAndGroup(stream);
+    } catch (error) {
+      // Redis is unavailable. The handler stays registered and the processing loop ensures the
+      // stream and group of every active subscription on each cycle, so the registration of this
+      // process completes whenever Redis comes back — whatever moment that is.
+      void this.startEventProcessing();
+      logger.warn('[EventBus] Subscribed while Redis was unavailable; the stream and group are ensured on reconnect', {
+        eventType,
+        channel,
+        handlerName: handler.name,
+        error: error instanceof Error ? error.message : String(error)
+      });
+      return;
+    }
 
     logger.info('[EventBus] Added handler:', {
       eventType,
@@ -935,6 +984,11 @@ export class EventBus {
         throw new Error(eventBusDisabledReason ?? 'Event bus is disabled');
       }
       return;
+    }
+
+    // The one place that says where a change came from, read from the entry point's context.
+    if (event.payload && isWriteOriginEventType(event.eventType)) {
+      event = { ...event, payload: withCurrentWriteOrigin(event.payload as object) } as typeof event;
     }
 
     // Plan step F: validate catalogued payloads against the schema the workflow worker uses.

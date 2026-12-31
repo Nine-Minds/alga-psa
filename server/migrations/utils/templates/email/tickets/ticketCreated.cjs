@@ -6,6 +6,7 @@
  */
 
 const { wrapEmailLayout } = require('../../_shared/emailLayout.cjs');
+const { htmlBodyCopy } = require('../../_shared/descriptionHtmlOverride.cjs');
 const {
   BADGE_BG,
   BRAND_DARK,
@@ -192,6 +193,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Novo ticket • {{ticket.title}} ({{ticket.priority}})';
+SUBJECTS.af = 'Nuwe ondersteuningskaartjie • {{ticket.title}} ({{ticket.priority}})';
 SUBJECTS.sv = 'Nytt ärende • {{ticket.title}} ({{ticket.priority}})';
 COPY.pt = {
   headerLabel: 'Novo ticket criado',
@@ -215,6 +217,29 @@ COPY.pt = {
   textRequester: 'Solicitante',
   textDescription: 'Descrição',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Nuwe ondersteuningskaartjie geskep',
+  intro: '’n Nuwe ondersteuningskaartjie is vir <strong>{{ticket.clientName}}</strong> aangeteken. Gaan die opsomming hieronder na en volg die skakel om die nodige te doen.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  created: 'Geskep',
+  assignedTo: 'Toegewys aan',
+  requester: 'Versoeker',
+  board: 'Bord',
+  category: 'Kategorie',
+  location: 'Ligging',
+  descriptionLabel: 'Beskrywing',
+  descriptionVar: '{{{ticket.description}}}',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Nuwe ondersteuningskaartjie vir {{ticket.clientName}} geskep',
+  textCreated: 'Geskep',
+  textAssigned: 'Toegewys aan',
+  textRequester: 'Versoeker',
+  textDescription: 'Beskrywing',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Nytt ärende skapat',
@@ -328,7 +353,7 @@ function getTemplate() {
         headerLabel: copy.headerLabel,
         headerTitle: '{{ticket.title}}',
         headerMeta: '{{ticket.metaLine}}',
-        bodyHtml: buildBodyHtml(copy),
+        bodyHtml: buildBodyHtml(htmlBodyCopy(copy)),
         footerText: copy.footer,
       }),
       textContent: buildText(copy),

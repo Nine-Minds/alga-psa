@@ -7,6 +7,16 @@ import { validateDeletionOrder } from '../../../../../scripts/validate-tenant-ma
 const repoRoot = path.resolve(__dirname, '../../../../..');
 
 describe('tenant deletion manifest coverage', () => {
+  it('registers payment terms for migrations and the Temporal export worker', () => {
+    const migrationDb = readFileSync(path.join(repoRoot, 'server/migrations/utils/tenantDb.cjs'), 'utf8');
+    const worker = readFileSync(path.join(repoRoot, 'ee/temporal-workflows/src/activities/tenant-export-activities.ts'), 'utf8');
+    expect(migrationDb).toContain("tenant_payment_terms: { scope: 'tenant' }");
+    expect(worker).toContain("'tenant_payment_terms'");
+    expect(TENANT_TABLE_MANIFEST.find(entry => entry.table === 'tenant_payment_terms')).toMatchObject({
+      deletion: 'ordered', citus: 'distributed', export: { rank: expect.any(Number) },
+    });
+  });
+
   it('every excluded manifest entry carries a reason', () => {
     for (const entry of TENANT_TABLE_MANIFEST.filter(e => e.deletion === 'excluded')) {
       expect(entry.reason, entry.table).toBeTruthy();

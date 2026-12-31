@@ -51,11 +51,13 @@ describe('filterPseudoLocales', () => {
     expect(LOCALE_CONFIG.localeNames.pt).toBe('Português (Brasil)');
   });
 
-  it('registers Swedish as Svenska before the pseudo-locales', () => {
+  it('registers Swedish and Afrikaans before the pseudo-locales', () => {
     expect(LOCALE_CONFIG.supportedLocales).toEqual([
-      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'xx', 'yy',
+      'en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af', 'xx', 'yy',
     ]);
     expect(LOCALE_CONFIG.localeNames.sv).toBe('Svenska');
+    expect(LOCALE_CONFIG.localeNames.af).toBe('Afrikaans');
+    expect(INCOMPLETE_LOCALES).toContain('af');
   });
 
   it('keeps production locales untouched', () => {
@@ -84,6 +86,8 @@ describe('normalizeLocale', () => {
     ['sv', 'sv'],
     ['sv-SE', 'sv'],
     ['SV_se', 'sv'],
+    ['af', 'af'],
+    ['af-ZA', 'af'],
   ])('normalizes %s to %s', (input, expected) => {
     expect(normalizeLocale(input)).toBe(expected);
   });
@@ -131,6 +135,7 @@ describe('normalizeLocale', () => {
     vi.stubEnv('NODE_ENV', 'production');
     expect(getBestMatchingLocale(['xx', 'en'])).toBe('en');
     expect(getBestMatchingLocale(['xx'])).toBe(LOCALE_CONFIG.defaultLocale);
+    expect(getBestMatchingLocale(['af-ZA', 'fr'])).toBe('fr');
   });
 
   it('matches Swedish from Accept-Language in production', () => {

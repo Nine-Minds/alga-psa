@@ -5,12 +5,15 @@
       "security": "Bezpieczeństwo",
       "sso": "Pojedyncze logowanie",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "notifications": "Powiadomienia",
       "calendar": "Kalendarz",
-      "keyboardShortcuts": "Skróty klawiaturowe"
+      "keyboardShortcuts": "Skróty klawiaturowe",
+      "equipment": "Sprzęt"
     },
     "basicInfo": {
-      "title": "Podstawowe informacje"
+      "title": "Podstawowe informacje",
+      "description": "Imię i nazwisko oraz dane kontaktowe widoczne dla innych, adres e-mail używany do logowania oraz strefa czasowa, która decyduje, do którego dnia należą wpisy czasu."
     },
     "fields": {
       "firstName": {
@@ -32,11 +35,9 @@
         "label": "Strefa czasowa"
       }
     },
-    "actions": {
-      "saveChanges": "Zapisz zmiany"
-    },
     "notifications": {
       "title": "Preferencje powiadomień",
+      "description": "Wybierz, które powiadomienia mają przychodzić e-mailem, a które w aplikacji. Zmiana dotyczy tylko Twoich powiadomień.",
       "viewSwitcher": {
         "email": "E-mail",
         "internal": "Wewnętrzne"
@@ -63,6 +64,7 @@
     "pageTitle": "Twój profil",
     "changePassword": {
       "title": "Zmień hasło",
+      "description": "Wybierz nowe hasło do logowania. Do zmiany potrzebne jest obecne hasło.",
       "current": "Obecne hasło",
       "new": "Nowe hasło",
       "confirm": "Potwierdź nowe hasło",
@@ -83,10 +85,14 @@
         "title": "Kalendarz",
         "description": "Ładowanie ustawień kalendarza..."
       }
+    },
+    "equipment": {
+      "description": "Przypisane do Ciebie zasoby, stanowiska licencji i akcesoria oraz zainstalowane w nich komponenty."
     }
   },
   "security": {
     "title": "Ustawienia bezpieczeństwa",
+    "description": "Zarządzaj rolami, uprawnieniami, logowaniem i dostępem do API w swoim zespole.",
     "tabs": {
       "roles": "Role",
       "sessions": "Sesje",
@@ -95,6 +101,7 @@
       "userRoles": "Role użytkowników",
       "policies": "Zasady",
       "apiKeys": "Klucze API",
+      "apiAndMcp": "API i MCP",
       "webhooks": "Webhooki",
       "userProvisioning": "Inicjowanie obsługi użytkowników",
       "servicePrincipals": "Podmioty usług"
@@ -114,7 +121,7 @@
     "sso": {
       "advanced": {
         "title": "Zaawansowane: niestandardowe kierowanie do dostawcy tożsamości",
-        "description": "Kieruj pojedyncze logowanie MSP do własnego dostawcy tożsamości przy użyciu zweryfikowanych domen logowania. Jest to potrzebne tylko w instalacjach niestandardowych lub lokalnych.",
+        "description": "Kieruj pojedyncze logowanie MSP do własnego dostawcy tożsamości przy użyciu zweryfikowanych domen logowania. Jest to wymagane, gdy pracownicy logują się przez realm Keycloak lub aplikację Google albo Microsoft należącą do Twojej organizacji.",
         "inertNotice": "Nie skonfigurowano dostawcy tożsamości organizacji, dlatego deklaracje domen nie mają obecnie żadnego skutku. Skonfiguruj powyżej Keycloak lub – w Enterprise Edition – poświadczenia aplikacji Google / Microsoft, a następnie zgłoś tutaj domenę logowania."
       }
     },
@@ -164,8 +171,8 @@
     },
     "sessions": {
       "title": "Wszystkie sesje użytkowników",
+      "description": "Wszystkie osoby zalogowane w tej chwili: użytkownicy wewnętrzni i użytkownicy portalu klienta. Unieważnienie sesji wylogowuje daną osobę na tym urządzeniu.",
       "filters": {
-        "search": "Szukaj",
         "searchPlaceholder": "Szukaj po nazwie, e-mailu, urządzeniu lub adresie IP...",
         "user": "Użytkownik",
         "allUsers": "Wszyscy użytkownicy",
@@ -174,9 +181,7 @@
         "userType": "Typ użytkownika",
         "allTypes": "Wszystkie typy",
         "from": "Od",
-        "to": "Do",
-        "selectDate": "Wybierz datę",
-        "reset": "Resetuj"
+        "to": "Do"
       },
       "loginMethods": {
         "password": "Hasło",
@@ -263,7 +268,6 @@
           "editTitle": "Edytuj webhook przychodzący",
           "cancel": "Anuluj",
           "create": "Utwórz webhook",
-          "save": "Zapisz zmiany",
           "saveUnavailable": "Kontynuuj"
         },
         "identity": {
@@ -488,6 +492,93 @@
           "next_version": "Następna wersja"
         }
       },
+      "assetPayload": {
+        "entity": "Zasób",
+        "fields": {
+          "name": "Nazwa",
+          "asset_tag": "Tag zasobu",
+          "serial_number": "Numer seryjny",
+          "asset_type": "Typ zasobu",
+          "status": "Status",
+          "previous_status": "Poprzedni status",
+          "location_id": "ID lokalizacji",
+          "changed_fields": "Zmienione pola",
+          "created_at": "Utworzono",
+          "updated_at": "Zaktualizowano",
+          "deleted_at": "Usunięto",
+          "client_id": "ID klienta",
+          "checkout_id": "ID wydania",
+          "item_kind": "Rodzaj elementu",
+          "item_id": "ID elementu",
+          "quantity": "Ilość",
+          "holder_kind": "Rodzaj posiadacza",
+          "holder_id": "ID posiadacza",
+          "holder_name": "Nazwa posiadacza",
+          "expected_checkin_at": "Planowany zwrot",
+          "checked_out_at": "Wydano",
+          "checked_in_at": "Zwrócono",
+          "source": "Źródło",
+          "acceptance_state": "Stan akceptacji",
+          "note": "Notatka",
+          "transfer": "Przekazanie",
+          "previous_checkout_id": "ID poprzedniego wydania",
+          "purchase_cost": "Koszt zakupu",
+          "purchase_cost_currency": "Waluta kosztu zakupu",
+          "purchase_date": "Data zakupu",
+          "order_number": "Numer zamówienia",
+          "vendor_id": "ID dostawcy"
+        }
+      },
+      "checkoutPayload": {
+        "entity": "Wydanie",
+        "fields": {
+          "asset_id": "ID zasobu",
+          "name": "Nazwa",
+          "asset_tag": "Tag zasobu",
+          "serial_number": "Numer seryjny",
+          "asset_type": "Typ zasobu",
+          "status": "Status",
+          "previous_status": "Poprzedni status",
+          "location_id": "ID lokalizacji",
+          "changed_fields": "Zmienione pola",
+          "created_at": "Utworzono",
+          "updated_at": "Zaktualizowano",
+          "deleted_at": "Usunięto",
+          "client_id": "ID klienta",
+          "item_kind": "Rodzaj elementu",
+          "item_id": "ID elementu",
+          "quantity": "Ilość",
+          "holder_kind": "Rodzaj posiadacza",
+          "holder_id": "ID posiadacza",
+          "holder_name": "Nazwa posiadacza",
+          "expected_checkin_at": "Planowany zwrot",
+          "checked_out_at": "Wydano",
+          "checked_in_at": "Zwrócono",
+          "source": "Źródło",
+          "acceptance_state": "Stan akceptacji",
+          "note": "Notatka",
+          "requested_by_user_id": "ID użytkownika wnioskującego",
+          "requested_at": "Data wniosku",
+          "approved_by_user_id": "ID użytkownika zatwierdzającego",
+          "approved_at": "Zatwierdzono",
+          "rejected_by_user_id": "ID użytkownika odrzucającego",
+          "rejected_at": "Odrzucono",
+          "rejection_note": "Powód odrzucenia",
+          "checkin_requested_by_user_id": "ID użytkownika wnioskującego o zwrot",
+          "checkin_requested_at": "Data wniosku o zwrot",
+          "method": "Metoda decyzji",
+          "signer_name": "Imię i nazwisko podpisującego",
+          "accepted_at": "Data akceptacji",
+          "declined_at": "Data odrzucenia",
+          "transfer": "Przekazanie",
+          "previous_checkout_id": "ID poprzedniego wydania",
+          "purchase_cost": "Koszt zakupu",
+          "purchase_cost_currency": "Waluta kosztu zakupu",
+          "purchase_date": "Data zakupu",
+          "order_number": "Numer zamówienia",
+          "vendor_id": "ID dostawcy"
+        }
+      },
       "form": {
         "createTitle": "Utwórz webhook",
         "editTitle": "Edytuj webhook",
@@ -506,8 +597,6 @@
         "retryConfig": "Konfiguracja ponowień (JSON)",
         "verifySsl": "Weryfikuj certyfikaty SSL",
         "webhookActive": "Webhook jest aktywny",
-        "save": "Zapisz zmiany",
-        "saving": "Zapisywanie…",
         "create": "Utwórz webhook",
         "clear": "Wyczyść",
         "delete": "Usuń",
@@ -544,8 +633,7 @@
         "rotateSecret": "Rotuj sekret",
         "rotating": "Rotacja…",
         "retryFailed": "Ponów nieudane dostarczenia",
-        "retryingFailed": "Ponawianie…",
-        "back": "Wstecz do webhooków"
+        "retryingFailed": "Ponawianie…"
       },
       "deliveries": {
         "title": "Historia dostarczeń",
@@ -564,7 +652,31 @@
         "noResponseBody": "Nie zarejestrowano treści odpowiedzi.",
         "retry": "Ponów",
         "previous": "Poprzednia",
-        "next": "Następna"
+        "next": "Następna",
+        "skipReasons": {
+          "connection_inactive": "Klient został odłączony lub jego klucz nie jest już ważny.",
+          "user_inactive": "Konto właściciela jest nieaktywne.",
+          "user_type_refused": "Ten typ użytkownika nie może otrzymywać zdarzeń.",
+          "principal_tier": "Obecny plan nie obejmuje tego podmiotu usługi.",
+          "principal_archived": "Podmiot usługi jest zarchiwizowany.",
+          "credentials_refused": "Właściciel nie może już używać poświadczeń API.",
+          "ticket_read_refused": "Właściciel nie może już odczytywać zgłoszeń.",
+          "edition_unavailable": "MCP nie jest dostępne w tej edycji.",
+          "events_disabled": "Powiadomienia o zdarzeniach MCP zostały wyłączone.",
+          "tenant_suspended": "Obszar roboczy jest zawieszony.",
+          "tenant_awaiting_acceptance": "Współzarządzany obszar roboczy nie został jeszcze zaakceptowany.",
+          "product_unavailable": "Zgłoszenia nie są dostępne w tym produkcie.",
+          "unsupported_event": "Subskrypcje MCP nie obsługują tego typu zdarzenia.",
+          "ticket_missing": "Zgłoszenie już nie istnieje.",
+          "board_refused": "Właściciel nie może odczytać tablicy tego zgłoszenia.",
+          "ticket_refused": "Właściciel nie może odczytać tego zgłoszenia.",
+          "comment_refused": "Właściciel nie może odczytać tego komentarza.",
+          "subscription_expired": "Subskrypcja wygasła wcześniej."
+        },
+        "waitReasons": {
+          "rate_limited": "Webhook zbyt długo przekraczał limit na minutę, dlatego zdarzenie nie zostało wysłane.",
+          "lease_held": "Inne dostarczenie tego samego zdarzenia blokowało je zbyt długo, dlatego to porzucono."
+        }
       },
       "messages": {
         "loadFailed": "Nie udało się załadować ustawień webhooka.",
@@ -603,7 +715,38 @@
         "delivered": "dostarczone",
         "retrying": "ponawianie",
         "abandoned": "porzucone",
-        "pending": "oczekujące"
+        "pending": "oczekujące",
+        "failed": "nieudane",
+        "rejected": "odrzucone",
+        "skipped_access": "pominięte, brak dostępu",
+        "wait_expired": "nie wysłano, zbyt długie oczekiwanie"
+      },
+      "mcp": {
+        "title": "Subskrypcje MCP",
+        "description": "Powiadomienia o zdarzeniach zgłoszeń, o które poprosiły klienty MCP. AlgaPSA wysyła je na adres podany przy każdej subskrypcji, znajdujący się poza Twoim obszarem roboczym.",
+        "total": "Subskrypcje łącznie",
+        "empty": "Brak subskrypcji MCP.",
+        "ownerFilter": "Właściciel",
+        "allOwners": "Wszyscy właściciele",
+        "unknownOwner": "Nieznany właściciel",
+        "expired": "Wygasła {{date}}",
+        "readOnly": "Tą subskrypcją zarządza klient MCP. Możesz ją wstrzymać, wznowić lub usunąć, ale nie możesz jej zmienić.",
+        "accessPaused": "Wstrzymano {{date}}, ponieważ właściciel utracił dostęp. Przywróć dostęp przed wznowieniem subskrypcji.",
+        "scope": {
+          "label": "Typ webhooka",
+          "webhooks": "Webhooki",
+          "subscriptions": "Subskrypcje MCP"
+        },
+        "columns": {
+          "owner": "Właściciel",
+          "connection": "Połączenie klienta",
+          "expires": "Wygasa"
+        },
+        "ownerKind": {
+          "mcp_user": "Użytkownik",
+          "mcp_agent": "Agent",
+          "mcp_api_key": "Klucz API"
+        }
       }
     },
     "apiKeys": {
@@ -622,7 +765,6 @@
         "actions": {
           "edit": "Edytuj",
           "override": "Nadpisz",
-          "save": "Zapisz",
           "cancel": "Anuluj",
           "reset": "Resetuj"
         },
@@ -633,6 +775,7 @@
       },
       "generate": {
         "title": "Wygeneruj klucz API",
+        "sectionDescription": "Klucz pozwala skryptowi lub innemu programowi korzystać z API w Twoim imieniu i z Twoimi uprawnieniami. Klucz jest wyświetlany tylko raz, zaraz po wygenerowaniu.",
         "description": "Opis",
         "descriptionPlaceholder": "np. Klucz API do rozwoju",
         "expiration": "Data wygaśnięcia (opcjonalnie)",
@@ -641,14 +784,14 @@
       },
       "list": {
         "title": "Twoje klucze API",
+        "description": "Wygenerowane przez Ciebie klucze. Dezaktywowany klucz nie daje już dostępu do API.",
         "searchPlaceholder": "Szukaj po opisie",
         "filters": {
           "allStatuses": "Wszystkie statusy",
           "active": "Aktywny",
           "inactive": "Nieaktywny",
           "lastUsedAfter": "Ostatnio użyty po",
-          "expiresBefore": "Wygasa przed",
-          "reset": "Resetuj"
+          "expiresBefore": "Wygasa przed"
         },
         "columns": {
           "description": "Opis",
@@ -677,6 +820,7 @@
       },
       "admin": {
         "title": "Administracja kluczami API",
+        "description": "Klucze API wszystkich użytkowników. Możesz dezaktywować klucz lub nadać mu własny limit żądań.",
         "searchPlaceholder": "Szukaj według użytkownika lub opisu",
         "columns": {
           "user": "Użytkownik"
@@ -722,6 +866,7 @@
       },
       "health": {
         "title": "Kondycja połączenia",
+        "description": "Kiedy usługa Microsoft Entra wysłała ostatnie żądanie, kiedy ostatnio żądanie się powiodło i kiedy utworzono bieżący token.",
         "lastRequest": "Ostatnie uwierzytelnione żądanie",
         "lastSuccess": "Ostatnie powodzenie",
         "tokenAge": "Utworzenie bieżącego tokenu",
@@ -739,6 +884,7 @@
       },
       "links": {
         "title": "Zarządzani użytkownicy",
+        "description": "Użytkownicy, których dostęp zależy od ich konta Microsoft Entra. Odłączenie użytkownika kończy tę zależność i nie zmienia jego obecnego dostępu.",
         "user": "Użytkownik Alga",
         "directory": "Tożsamość katalogowa",
         "state": "Stan",
@@ -759,11 +905,37 @@
         "active": "Aktywny w źródle nadrzędnym",
         "inactive": "Nieaktywny w źródle nadrzędnym"
       }
+    },
+    "mcpConnections": {
+      "title": "Połączone klienty MCP",
+      "description": "Aplikacje AI, które użytkownicy połączyli z AlgaPSA przez MCP. Każda aplikacja działa z uprawnieniami swojego właściciela. Data ostatniej aktywności jest przybliżona: pokazuje, kiedy aplikacja ostatnio odnowiła dostęp.",
+      "searchPlaceholder": "Szukaj według właściciela lub aplikacji",
+      "columns": {
+        "owner": "Właściciel",
+        "app": "Aplikacja",
+        "host": "Host",
+        "connected": "Połączono",
+        "lastActive": "Ostatnia aktywność (ok.)",
+        "actions": "Akcje"
+      },
+      "inactiveOwner": "Nieaktywny",
+      "unknownOwner": "Nieznany właściciel",
+      "neverActive": "Nigdy",
+      "empty": "Brak połączonych klientów.",
+      "disconnect": "Odłącz",
+      "subscriptionsLink": "Wyświetl subskrypcje MCP",
+      "dialog": {
+        "title": "Odłącz klienta",
+        "message": "Odłączyć klienta „{{app}}”? Właściciel tego połączenia: {{owner}}. Dostęp zakończy się natychmiast, a subskrypcje zdarzeń klienta również zostaną usunięte. Aby połączyć się ponownie, właściciel musi jeszcze raz autoryzować aplikację."
+      },
+      "errors": {
+        "loadFailed": "Nie udało się załadować połączeń.",
+        "disconnectFailed": "Nie udało się rozłączyć."
+      }
     }
   },
   "platformUpdates": {
     "detail": {
-      "back": "Wstecz",
       "labels": {
         "info": "Informacja",
         "warning": "Ostrzeżenie",
@@ -805,10 +977,11 @@
     "providers": {
       "title": "Połącz dostawcę",
       "description": "Wybierz dostawcę, aby zakończyć łączenie SSO. Zostaniesz przekierowany przez proces logowania dostawcy.",
-      "noneConfigured": "Dla tego środowiska nie skonfigurowano żadnych dostawców SSO. Poproś administratora o skonfigurowanie poświadczeń Google lub Microsoft.",
-      "noneConfiguredAdmin": "Nie skonfigurowano jeszcze żadnych dostawców SSO. Najpierw skonfiguruj aplikację Google lub Microsoft swojej organizacji.",
-      "openProviderSetup": "Skonfiguruj dostawcę SSO",
+      "noneConfigured": "Dla Twojej organizacji nie skonfigurowano żadnych dostawców SSO. Poproś administratora o skonfigurowanie jednego z nich.",
+      "noneConfiguredAdmin": "Nie skonfigurowano jeszcze żadnych dostawców SSO. Aby rozpocząć, użyj linku konfiguracji przy jednym z dostawców poniżej.",
       "notConfigured": "Nie skonfigurowano",
+      "setUpProvider": "Skonfiguruj {{provider}}",
+      "askAdministrator": "Poproś administratora o konfigurację.",
       "branding": {
         "google": "Kontynuuj z Google",
         "microsoft": "Kontynuuj z Microsoft",
@@ -840,12 +1013,18 @@
       "notFound": "Nie znaleziono klucza API.",
       "rateLimitsPositive": "Limity szybkości API muszą być dodatnimi liczbami całkowitymi."
     },
+    "mcpConnections": {
+      "internalOnly": "Odmowa uprawnień: zarządzanie połączeniami MCP jest zastrzeżone dla użytkowników wewnętrznych",
+      "notFound": "Nie znaleziono połączenia."
+    },
     "webhooks": {
       "invalidInput": "Sprawdź ustawienia webhooka i spróbuj ponownie.",
       "notFound": "Nie znaleziono webhooka.",
       "signingSecretMissing": "Brak sekretu podpisu webhooka. Wymień sekret podpisu i spróbuj ponownie.",
       "deliveryNotFound": "Nie znaleziono dostarczenia.",
       "testNotRetryable": "Dostarczeń testowych nie można ponowić.",
+      "managedByMcp": "Tym webhookiem zarządza klient MCP. Można go tylko wstrzymać, wznowić lub usunąć.",
+      "tenantImportActive": "Żaden webhook nie zostanie wysłany, dopóki pełny import do tego obszaru roboczego nie zostanie potwierdzony.",
       "validation": {
         "unknownEntity": "Nieznany typ encji webhooka „{{entity}}”.",
         "unknownField": "Nieznane pole „{{field}}” dla encji webhooka „{{entity}}”."

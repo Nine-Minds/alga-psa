@@ -6,6 +6,27 @@ const mocks = vi.hoisted(() => ({
   resolveDateFormatCountry: vi.fn(),
   getTenantThemeByTenantId: vi.fn(),
   readDontNotifyCustomerDefault: vi.fn(async () => false),
+  loadProductPrincipal: vi.fn(async () => ({ rawProductCode: 'psa', surfaceKind: null as string | null })),
+  resolveAuthorizationSubject: vi.fn(),
+  clientRow: { client_name: 'Acme Co' } as Record<string, unknown> | undefined,
+}));
+
+vi.mock('@shared/services/productPrincipal', () => ({
+  loadProductPrincipal: mocks.loadProductPrincipal,
+}));
+
+vi.mock('@alga-psa/authorization/subject', () => ({
+  resolveAuthorizationSubject: mocks.resolveAuthorizationSubject,
+}));
+
+vi.mock('@alga-psa/db', async (importOriginal) => ({
+  ...(await importOriginal() as Record<string, unknown>),
+  tenantDb: () => ({
+    table: () => {
+      const builder: any = { where: () => builder, first: async () => mocks.clientRow };
+      return builder;
+    },
+  }),
 }));
 
 vi.mock('@/lib/productAccess', () => ({
@@ -50,8 +71,8 @@ const context = {
   db,
 };
 
-const CRM_ALL = { clientsCreate: true, clientsUpdate: true, contactsCreate: true, contactsUpdate: true };
-const ASSETS_ALL = { assets: true, assetAudit: true };
+const CRM_ALL = { clientsCreate: true, clientsUpdate: true, contactsCreate: true, contactsUpdate: true, operationalOnly: false };
+const ASSETS_ALL = { assets: true, assetAudit: true, assetsUpdate: true };
 
 const customTokens = (overrides: Record<string, string> = {}) => ({
   ...CUSTOM_THEME_PRESETS.forest.light,
@@ -66,6 +87,65 @@ describe('MobileCapabilitiesService', () => {
     mocks.hasPermission.mockResolvedValue(true);
     mocks.resolveDateFormatCountry.mockResolvedValue(null);
     mocks.getTenantThemeByTenantId.mockResolvedValue({ pairId: 'alga' });
+    mocks.loadProductPrincipal.mockResolvedValue({ rawProductCode: 'psa', surfaceKind: null });
+    mocks.clientRow = { client_name: 'Acme Co' };
+  });
+
+  describe('a co-managed seat technician', () => {
+    const seatFacts = {
+      'co-managed-seat': {
+        assignments: [{ arrangement_id: 'a1', state: 'active' }],
+        arrangements: [{ arrangement_id: 'a1', client_id: 'client-9', state: 'active' }],
+        boards: [{ arrangement_id: 'a1', board_id: 'board-1', can_create: true }, { arrangement_id: 'a1', board_id: 'board-2', can_create: false }],
+        projects: [],
+      },
+    };
+
+    beforeEach(() => {
+      mocks.loadProductPrincipal.mockResolvedValue({ rawProductCode: 'psa', surfaceKind: 'co_managed_seat' });
+      mocks.resolveAuthorizationSubject.mockResolvedValue({ tenant: 'tenant-1', userId: 'user-1', resolverFacts: seatFacts });
+    });
+
+    it('gets the operational surface only, whatever RBAC grants', async () => {
+      const result = await new MobileCapabilitiesService().getMyCapabilities(context);
+
+      expect(result.features).toEqual({
+        inventory: false,
+        opportunities: false,
+        opportunitiesCreate: false,
+        projects: true,
+        assets: true,
+        assetAudit: false,
+        assetsUpdate: false,
+        clientsCreate: false,
+        clientsUpdate: false,
+        contactsCreate: false,
+        contactsUpdate: false,
+        dontNotifyCustomerDefault: false,
+        operationalOnly: true,
+      });
+    });
+
+    it('is told its own client and the boards it may open tickets on', async () => {
+      const result = await new MobileCapabilitiesService().getMyCapabilities(context);
+
+      expect(result.operationalScope).toEqual({
+        client: { clientId: 'client-9', clientName: 'Acme Co' },
+        creatableBoardIds: ['board-1'],
+      });
+    });
+
+    it('gets no client when its seat is not live', async () => {
+      mocks.resolveAuthorizationSubject.mockResolvedValue({
+        tenant: 'tenant-1', userId: 'user-1',
+        resolverFacts: { 'co-managed-seat': { ...seatFacts['co-managed-seat'], assignments: [{ arrangement_id: 'a1', state: 'revoked' }] } },
+      });
+
+      const result = await new MobileCapabilitiesService().getMyCapabilities(context);
+
+      expect(result.features.operationalOnly).toBe(true);
+      expect(result.operationalScope).toEqual({ client: null, creatableBoardIds: [] });
+    });
   });
 
   it('T050 enables inventory and opportunities for a PSA user with both read permissions', async () => {
@@ -96,6 +176,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities({ ...context, viaPrincipalUserId: 'delegating-user' });
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
     expect(result.features.projects).toBe(true);
   });
 
@@ -111,6 +192,7 @@ describe('MobileCapabilitiesService', () => {
       projects: false,
       assets: false,
       assetAudit: false,
+      assetsUpdate: false,
       dontNotifyCustomerDefault: false,
       ...CRM_ALL,
     });
@@ -128,6 +210,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(true);
     expect(result.features.assetAudit).toBe(true);
+    expect(result.features.assetsUpdate).toBe(true);
     expect(mocks.hasPermission).toHaveBeenCalledWith(user, 'asset', 'read', db);
     expect(mocks.hasPermission).toHaveBeenCalledWith(user, 'asset', 'update', db);
   });
@@ -141,6 +224,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(true);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('T002 leaves assetAudit off when asset read is missing but update is granted', async () => {
@@ -152,6 +236,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('T003 keeps assets and assetAudit off for an AlgaDesk tenant with asset permissions', async () => {
@@ -161,6 +246,7 @@ describe('MobileCapabilitiesService', () => {
     const result = await service.getMyCapabilities(context);
     expect(result.features.assets).toBe(false);
     expect(result.features.assetAudit).toBe(false);
+    expect(result.features.assetsUpdate).toBe(false);
   });
 
   it('reads the dont-notify-customer default from the tenant notification settings', async () => {

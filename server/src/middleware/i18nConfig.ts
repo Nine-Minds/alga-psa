@@ -6,7 +6,7 @@
 
 export const LOCALE_CONFIG = {
   defaultLocale: 'en',
-  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'] as const,
+  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af'] as const,
   cookie: {
     name: 'locale',
     maxAge: 60 * 60 * 24 * 365, // 1 year
@@ -22,12 +22,14 @@ export function isSupportedLocale(locale: string): locale is SupportedLocale {
 }
 
 /**
- * Mirror of PREVIEW_LOCALES in @alga-psa/core i18n config, duplicated because
+ * Mirror the preview and incomplete lists in @alga-psa/core i18n config because
  * this file must stay import-free for the Edge runtime. Keep the two in sync.
  */
 const PREVIEW_LOCALES: ReadonlyArray<SupportedLocale> = [];
+const INCOMPLETE_LOCALES: ReadonlyArray<SupportedLocale> = ['af'];
 
 function isAutoAssignable(locale: SupportedLocale): boolean {
+  if (INCOMPLETE_LOCALES.includes(locale)) return false;
   return (
     process.env.NODE_ENV === 'development' ||
     !(PREVIEW_LOCALES as readonly string[]).includes(locale)

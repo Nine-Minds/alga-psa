@@ -3,19 +3,13 @@
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
+import { remapProjectTaskStatuses } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import type { DeletionValidationResult, IProjectStatusMapping, IStatus } from '@alga-psa/types';
+import type { DeletionValidationResult, IProject, IProjectStatusMapping, IStatus } from '@alga-psa/types';
 import type { IUserWithRoles } from '@alga-psa/types';
 import ProjectModel, { statusMappingSemanticKey } from '@alga-psa/projects/models/project';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  type AuthorizationRecord,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
+import { createProjectReadAuthorizer } from '../lib/projectReadAuthorization';
+import { assertProjectChildFieldsWritable, isProjectChildFieldRedacted, isProjectFieldRedacted, isWholeProjectRedacted } from '../lib/projectReadProjection';
 import {
   actionError,
   permissionError,
@@ -24,6 +18,8 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 
 import { getScopedProjectStatusMappings, ProjectStatusMappingDetails } from '../lib/projectStatusMappingUtils';
+import { validateData } from '@alga-psa/validation';
+import { updateProjectStatusMappingSchema } from '../schemas/project.schemas';
 import {
   bucketProjectStatusRenameImpact,
   type ProjectStatusRenameImpact,
@@ -232,112 +228,55 @@ export async function buildTenantProjectStatusDeletionValidation(
   };
 }
 
-function extractRoleIdsFromUser(user: IUserWithRoles): string[] {
-  if (!Array.isArray(user.roles)) {
-    return [];
-  }
-
-  return user.roles
-    .map((role) => {
-      if (typeof role === 'string') {
-        return role;
-      }
-      return typeof role?.role_id === 'string' ? role.role_id : null;
-    })
-    .filter((value): value is string => Boolean(value));
-}
-
-// LEVERAGE: pattern authorization-subject-resolution — swallows lookup failures where the project read path fails closed (S5 scope); the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
-async function resolveAuthorizationSubjectForUser(
-  trx: Knex.Transaction,
-  tenant: string,
-  user: IUserWithRoles
-): Promise<AuthorizationSubject> {
-  let roleIds = extractRoleIdsFromUser(user);
-  if (roleIds.length === 0) {
-    try {
-      const roleRows = await tenantScopedTable(trx, 'user_roles', tenant)
-        .where({ user_id: user.user_id })
-        .select<{ role_id: string }[]>('role_id');
-      roleIds = roleRows.map((row) => row.role_id);
-    } catch {
-      roleIds = [];
-    }
-  }
-
-  const [teamRows, managedRows] = await Promise.all([
-    tenantScopedTable(trx, 'team_members', tenant).where({ user_id: user.user_id }).select<{ team_id: string }[]>('team_id').catch(() => []),
-    tenantScopedTable(trx, 'users', tenant).where({ reports_to: user.user_id }).select<{ user_id: string }[]>('user_id').catch(() => []),
-  ]);
-
-  return {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    roleIds,
-    teamIds: teamRows.map((row) => row.team_id),
-    managedUserIds: managedRows.map((row) => row.user_id),
-    clientId: user.clientId ?? null,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-}
-
-function toProjectAuthorizationRecord(project: {
-  project_id?: string | null;
-  client_id?: string | null;
-  assigned_to?: string | null;
-}): AuthorizationRecord {
-  const assignedUserIds =
-    typeof project.assigned_to === 'string' && project.assigned_to.length > 0 ? [project.assigned_to] : [];
-
-  return {
-    id: project.project_id ?? null,
-    ownerUserId: project.assigned_to ?? null,
-    assignedUserIds,
-    clientId: project.client_id ?? null,
-  };
-}
-
 async function assertProjectReadAllowed(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projectId: string
-): Promise<void> {
+): Promise<IProject> {
   const project = await ProjectModel.getById(trx, tenant, projectId);
   if (!project) {
     throw new Error('Project not found');
   }
 
-  const subject = await resolveAuthorizationSubjectForUser(trx, tenant, user);
-  const authorizationKernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider(),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(trx, input);
-        } catch {
-          return [];
-        }
-      },
-    }),
-    rbacEvaluator: async () => true,
-  });
-  const requestCache = new RequestLocalAuthorizationCache();
-
-  const decision = await authorizationKernel.authorizeResource({
-    subject,
-    resource: { type: 'project', action: 'read', id: projectId },
-    record: toProjectAuthorizationRecord(project),
-    requestCache,
-    knex: trx,
-  });
-
+  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+  const decision = await authorizeProjectRead(project);
   if (!decision.allowed) {
     throw new Error('Permission denied: Cannot read project');
   }
+  return project;
 }
 
+async function assertProjectMutationAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string,
+  actionOrWrites: 'update' | 'delete' | readonly { resource: string; fields: readonly string[] }[] = 'update',
+): Promise<void> {
+  const project = await ProjectModel.getById(trx, tenant, projectId);
+  if (!project) throw new Error('Project not found');
+  const authorizeRead = await createProjectReadAuthorizer(trx, tenant, user, 'read');
+  const readDecision = await authorizeRead(project);
+  if (!readDecision.allowed) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  const action = typeof actionOrWrites === 'string' ? actionOrWrites : 'update';
+  const authorizeUpdate = await createProjectReadAuthorizer(trx, tenant, user, action);
+  const decision = await authorizeUpdate(project);
+  const redactedFields = [
+    ...(readDecision.redactedFields ?? []),
+    ...(decision.redactedFields ?? []),
+  ];
+  if (!decision.allowed || isWholeProjectRedacted(redactedFields)) {
+    throw new Error(`Permission denied: Cannot ${action} project`);
+  }
+  if (Array.isArray(actionOrWrites)) {
+    for (const write of actionOrWrites) {
+      assertProjectChildFieldsWritable(redactedFields, write.resource, write.fields);
+    }
+  }
+}
 function resolveReplacementStatusMapping(
   sourceMapping: ProjectStatusMappingDetails,
   targetMappings: ProjectStatusMappingDetails[]
@@ -397,7 +336,15 @@ export const addStatusToProject = withAuth(async (
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      const writes = [
+        { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+        ...(phaseId ? [{ resource: 'project_tasks', fields: ['project_status_mapping_id'] }] : []),
+      ];
+      await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, writes);
+      if (phaseId) {
+        const phase = await tenantScopedTable(trx, 'project_phases', tenant).where({ phase_id: phaseId }).first();
+        if (!phase || phase.project_id !== projectId) throw new Error('Project phase not found');
+      }
 
       // When adding the first phase-scoped mapping, the phase is about to move
       // from "defaults" (phase_id IS NULL) to "custom" (phase-scoped) scope.
@@ -406,7 +353,7 @@ export const addStatusToProject = withAuth(async (
       // dropped from the phase's columns. If the phase already has scoped
       // mappings (or the project has no defaults) this is a no-op.
       if (phaseId) {
-        await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);
+        await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId: user.user_id });
       }
 
       // Get next display_order
@@ -563,7 +510,27 @@ export const getProjectStatusRenameImpact = withAuth(async (
           'p.project_name as project_name'
         );
 
-      return bucketProjectStatusRenameImpact(rows, statusId, status.name);
+      const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user as IUserWithRoles);
+      const visibleRows: ProjectStatusRenameImpactRow[] = [];
+      const decisions = new Map<string, Awaited<ReturnType<typeof authorizeProjectRead>>>();
+      for (const row of rows) {
+        let decision = decisions.get(row.project_id);
+        if (!decision) {
+          const project = await ProjectModel.getById(trx, tenant, row.project_id);
+          decision = project ? await authorizeProjectRead(project) : { allowed: false, redactedFields: [], governed: false };
+          decisions.set(row.project_id, decision);
+        }
+        if (!decision.allowed || isWholeProjectRedacted(decision.redactedFields ?? [])
+          || isProjectFieldRedacted(decision.redactedFields ?? [], 'project_name')
+          || isProjectChildFieldRedacted(decision.redactedFields ?? [], 'project_status_mappings', 'custom_name')
+          || isProjectChildFieldRedacted(decision.redactedFields ?? [], 'statuses', 'name')
+          || isProjectChildFieldRedacted(decision.redactedFields ?? [], 'standard_statuses', 'name')) {
+          continue;
+        }
+        visibleRows.push(row);
+      }
+
+      return bucketProjectStatusRenameImpact(visibleRows, statusId, status.name);
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -591,12 +558,17 @@ export const copyProjectStatusesToPhase = withAuth(async (
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, [
+        { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+        { resource: 'project_tasks', fields: ['project_status_mapping_id'] },
+      ]);
+      const phase = await tenantScopedTable(trx, 'project_phases', tenant).where({ phase_id: phaseId }).first();
+      if (!phase || phase.project_id !== projectId) throw new Error('Project phase not found');
 
       // Clone project defaults into the phase and remap existing phase tasks by
       // stable semantic identity (never nullable status_id alone, which
       // collapsed every standard mapping onto the first clone).
-      return await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId);
+      return await ProjectModel.copyProjectStatusMappingsToPhase(trx, tenant, projectId, phaseId, { userId: user.user_id });
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -630,7 +602,10 @@ export const removePhaseStatuses = withAuth(async (
     if (!phase) {
       throw new Error('Project phase not found');
     }
-    await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, phase.project_id);
+    await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, phase.project_id, [
+      { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+      { resource: 'project_tasks', fields: ['project_status_mapping_id'] },
+    ]);
 
     const phaseMappings = await getScopedProjectStatusMappings(trx, tenant, phase.project_id, phaseId);
     if (phaseMappings.length === 0) {
@@ -642,8 +617,7 @@ export const removePhaseStatuses = withAuth(async (
       throw new Error('Cannot remove phase statuses without project default statuses');
     }
 
-    // Group phase mappings by their replacement target to batch updates
-    const updatesByReplacement = new Map<string, string[]>();
+    const replacements = new Map<string, string>();
     for (const phaseMapping of phaseMappings) {
       const replacementMapping = resolveReplacementStatusMapping(phaseMapping, defaultMappings);
 
@@ -651,18 +625,10 @@ export const removePhaseStatuses = withAuth(async (
         throw new Error('Phase task status removal could not resolve a replacement status mapping.');
       }
 
-      const existing = updatesByReplacement.get(replacementMapping.project_status_mapping_id) || [];
-      existing.push(phaseMapping.project_status_mapping_id);
-      updatesByReplacement.set(replacementMapping.project_status_mapping_id, existing);
+      replacements.set(phaseMapping.project_status_mapping_id, replacementMapping.project_status_mapping_id);
     }
 
-    // Batch update: one UPDATE per replacement target
-    for (const [replacementId, oldIds] of updatesByReplacement) {
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ phase_id: phaseId })
-        .whereIn('project_status_mapping_id', oldIds)
-        .update({ project_status_mapping_id: replacementId });
-    }
+    await remapProjectTaskStatuses(trx, tenant, { userId: user.user_id }, { phaseId }, replacements);
 
       await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ phase_id: phaseId })
@@ -691,6 +657,7 @@ export const updateProjectStatusMapping = withAuth(async (
   }
 ): Promise<void | ProjectTaskStatusActionError> => {
   try {
+    const validatedUpdates = validateData(updateProjectStatusMappingSchema, updates);
     // RBAC check
     if (!await hasPermission(user, 'project', 'update')) {
       throw new Error('Permission denied: Cannot update project');
@@ -707,11 +674,13 @@ export const updateProjectStatusMapping = withAuth(async (
       throw new Error('Status mapping not found');
     }
 
-    await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, existingMapping.project_id);
+    await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, existingMapping.project_id, [
+      { resource: 'project_status_mappings', fields: Object.keys(validatedUpdates) },
+    ]);
 
       await tenantScopedTable(trx, 'project_status_mappings', tenant)
         .where({ project_status_mapping_id: mappingId })
-        .update(updates);
+        .update(validatedUpdates);
     });
   } catch (error) {
     const expected = projectTaskStatusActionErrorFrom(error);
@@ -785,7 +754,10 @@ export const deleteProjectStatusMapping = withAuth(async (
     if (!mapping) {
       throw new Error('Status mapping not found');
     }
-    await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id);
+    await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, mapping.project_id, [
+      { resource: 'project_status_mappings', fields: ['project_status_mapping_id', 'tenant', 'project_id', 'phase_id', 'status_id', 'standard_status_id', 'is_standard', 'custom_name', 'display_order', 'is_visible', 'created_at', 'updated_at'] },
+      ...(moveTasksToMappingId ? [{ resource: 'project_tasks', fields: ['project_status_mapping_id'] }] : []),
+    ]);
 
     // Move tasks if a target mapping is provided
     if (moveTasksToMappingId) {
@@ -796,9 +768,7 @@ export const deleteProjectStatusMapping = withAuth(async (
         throw new Error('Project task status not found in the same project and phase scope');
       }
       if (moveTasksToMappingId === mappingId) throw new Error('Cannot delete status by moving tasks to itself');
-      await tenantScopedTable(trx, 'project_tasks', tenant)
-        .where({ project_status_mapping_id: mappingId })
-        .update({ project_status_mapping_id: moveTasksToMappingId });
+      await remapProjectTaskStatuses(trx, tenant, { userId: user.user_id }, {}, new Map([[mappingId, moveTasksToMappingId]]));
     } else {
       // Check for orphaned tasks
       const taskCount = await tenantScopedTable(trx, 'project_tasks', tenant)
@@ -863,7 +833,9 @@ export const reorderProjectStatuses = withAuth(async (
     const { knex } = await createTenantKnex();
 
     return await withTransaction(knex, async (trx) => {
-      await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
+      await assertProjectMutationAllowed(trx, tenant, user as IUserWithRoles, projectId, [
+        { resource: 'project_status_mappings', fields: ['display_order'] },
+      ]);
 
     for (const { mapping_id, display_order } of statusOrder) {
       const query = tenantScopedTable(trx, 'project_status_mappings', tenant)

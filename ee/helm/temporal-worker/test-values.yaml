@@ -5,6 +5,8 @@ enabled: true
 db:
   host: "postgresql.default.svc.cluster.local"
   port: "5432"
+  adminHost: "postgresql.default.svc.cluster.local"
+  adminPort: "5432"
   serverDatabase: "msp_server"
   user: "msp_server"
   serverPasswordSecret:

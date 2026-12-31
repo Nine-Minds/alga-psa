@@ -546,7 +546,7 @@ describe('GET /api/v1/documents/content', () => {
       expect(fs.readFileSync(path.join(root, file), 'utf8')).not.toContain('/api/v1/documents/content');
     }
     const spec = JSON.parse(fs.readFileSync(path.join(root, 'sdk/docs/openapi/alga-openapi.ce.json'), 'utf8'));
-    expect(spec.paths['/api/v1/documents/content'].get.extensions['x-chat-exclude']).toBe(true);
+    expect(spec.paths['/api/v1/documents/content'].get.extensions['x-chat-callable']).toBe(false);
   });
 
   it('the readable entity types of the adapters match the schema and the tool definition', async () => {

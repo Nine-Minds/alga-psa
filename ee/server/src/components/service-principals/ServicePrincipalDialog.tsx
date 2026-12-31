@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
@@ -124,18 +126,17 @@ export function ServicePrincipalDialog({
           : t('servicePrincipals.dialog.createTitle', { defaultValue: 'New service principal' })
       }
       footer={
-        <div className="flex justify-end gap-2">
-          <Button id="service-principal-cancel" variant="outline" onClick={onClose} disabled={saving}>
-            {t('servicePrincipals.dialog.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button id="service-principal-save" onClick={handleSave} disabled={saving}>
-            {t('servicePrincipals.dialog.save', { defaultValue: 'Save' })}
-          </Button>
-        </div>
+        <FormActions
+          id="service-principal"
+          mode={principal ? 'edit' : 'create'}
+          isSaving={saving}
+          onCancel={onClose}
+          onSave={handleSave}
+        />
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {error && (
             <p role="alert" className="text-sm text-red-600" data-testid="service-principal-dialog-error">
               {error}
@@ -168,7 +169,7 @@ export function ServicePrincipalDialog({
               ))}
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Switch
               id="service-principal-allow-act-as"
               label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}
@@ -183,26 +184,30 @@ export function ServicePrincipalDialog({
           </div>
           <div className="space-y-2">
             <Label>{t('servicePrincipals.dialog.rateLimit', { defaultValue: 'Rate limit override (optional)' })}</Label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Input
+            <div className="grid gap-field sm:grid-cols-2">
+              <NumericInput
                 id="service-principal-rate-max"
-                type="number"
                 label={t('servicePrincipals.dialog.rateLimitBurst', {
                   defaultValue: 'Burst size (max {{max}})',
                   max: rateLimitCeiling.maxTokens,
                 })}
-                value={maxTokens}
-                onChange={(e) => setMaxTokens(e.target.value)}
+                maxDecimals={0}
+                min={1}
+                max={rateLimitCeiling.maxTokens}
+                value={textToNumber(maxTokens)}
+                onChange={(value) => setMaxTokens(numberToText(value))}
               />
-              <Input
+              <NumericInput
                 id="service-principal-rate-refill"
-                type="number"
                 label={t('servicePrincipals.dialog.rateLimitRefill', {
                   defaultValue: 'Requests per minute (max {{max}})',
                   max: rateLimitCeiling.refillPerMin,
                 })}
-                value={refill}
-                onChange={(e) => setRefill(e.target.value)}
+                maxDecimals={0}
+                min={1}
+                max={rateLimitCeiling.refillPerMin}
+                value={textToNumber(refill)}
+                onChange={(value) => setRefill(numberToText(value))}
               />
             </div>
           </div>

@@ -9,10 +9,12 @@ import { surveyContracts } from './contracts/surveys';
 import { emailContracts } from './contracts/email';
 import { notificationContracts } from './contracts/notifications';
 import { integrationContracts } from './contracts/integrations';
+import { marketplaceContracts } from './contracts/marketplace';
 import { inventoryContracts } from './contracts/inventory';
 import { assetContracts } from './contracts/assets';
 import { opportunityContracts } from './contracts/opportunities';
 import { quoteContracts } from './contracts/quotes';
+import { serviceRequestContracts } from './contracts/serviceRequests';
 import { workerSchemaContracts } from './contracts/workerSchemaEvents';
 import { projectBillingContracts } from './contracts/projectBilling';
 
@@ -45,10 +47,12 @@ export const emitterContracts: EmitterContracts = {
   ...emailContracts,
   ...notificationContracts,
   ...integrationContracts,
+  ...marketplaceContracts,
   ...assetContracts,
   ...inventoryContracts,
   ...projectBillingContracts,
   ...opportunityContracts,
   ...quoteContracts,
+  ...serviceRequestContracts,
   ...workerSchemaContracts,
 };

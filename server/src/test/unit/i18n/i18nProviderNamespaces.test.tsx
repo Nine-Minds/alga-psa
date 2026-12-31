@@ -13,6 +13,8 @@ const pendingReads = vi.hoisted(() => [] as Array<{
   callback: (error: Error | null, data: Record<string, unknown>) => void;
 }>);
 
+const commonReads = vi.hoisted(() => [] as string[]);
+
 // Control only transport; namespace caching and translation use the real engine.
 vi.mock('i18next-http-backend', () => ({
   default: {
@@ -23,7 +25,10 @@ vi.mock('i18next-http-backend', () => ({
       namespace: string,
       callback: (error: Error | null, data: Record<string, unknown>) => void,
     ) => {
-      if (namespace === 'common') callback(null, {});
+      if (namespace === 'common') {
+        commonReads.push(language);
+        callback(null, {});
+      }
       else pendingReads.push({ language, namespace, callback });
     },
   },
@@ -39,6 +44,7 @@ describe('I18nProvider route namespaces (T016-T019)', () => {
   beforeEach(() => {
     vi.resetModules();
     pendingReads.length = 0;
+    commonReads.length = 0;
   });
   afterEach(cleanup);
 
@@ -85,6 +91,31 @@ describe('I18nProvider route namespaces (T016-T019)', () => {
     firstMount.unmount();
     render(provider);
     await screen.findByRole('heading', { name: 'Tableau de bord' });
+    expect(pendingReads).toEqual([]);
+  });
+
+  it('renders immediately from a complete directory seed with its English fallback', async () => {
+    const { I18nProvider, useTranslation } = await import('@alga-psa/ui/lib/i18n/client');
+    function Child() {
+      const { t } = useTranslation('common');
+      return <h1>{t('fallbackOnly')}</h1>;
+    }
+
+    render(
+      <I18nProvider
+        initialLocale="fr"
+        namespaces={getNamespacesForRoute('/msp/clients')}
+        preloadedResources={{ common: {}, 'msp/core': {}, 'msp/clients': {} }}
+        renderFromSeed
+        preloadedFallbackResources={{ common: { fallbackOnly: 'English fallback' } }}
+      >
+        <Child />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'English fallback' })).toBeTruthy();
+    await act(async () => {});
+    expect(commonReads).toEqual([]);
     expect(pendingReads).toEqual([]);
   });
 

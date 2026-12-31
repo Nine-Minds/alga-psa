@@ -8,10 +8,11 @@
  * - Operators with descriptions
  */
 
-import { WORKFLOW_CAUGHT_ERROR_FIELDS } from '@alga-psa/workflows/authoring';
+import type { TFunction } from 'i18next';
 import type * as monaco from 'monaco-editor';
-import { findFunction, findRuntimeFunction } from './functionDefinitions';
+import { describeFunction, findFunction, findRuntimeFunction, type FunctionDefinition } from './functionDefinitions';
 import { LANGUAGE_ID } from './jsonataLanguage';
+import { getExpressionEditorTranslator, getWorkflowCaughtErrorFields } from './workflowMetaDescriptions';
 import type { ExpressionContext, JsonSchema } from './completionProvider';
 
 /**
@@ -118,6 +119,7 @@ function getTypeString(schema: JsonSchema | undefined): string {
  * Format schema as markdown for hover display
  */
 function formatSchemaHover(path: string, schema: JsonSchema | undefined): string {
+  const t = getExpressionEditorTranslator();
   if (!schema) {
     return `**${path}**: \`unknown\``;
   }
@@ -129,7 +131,7 @@ function formatSchemaHover(path: string, schema: JsonSchema | undefined): string
   let content = `**${path}**: \`${typeStr}\``;
 
   if (isNullable) {
-    content += ` *(nullable)*`;
+    content += ` *${t('expressionEditor.hover.nullable', { defaultValue: '(nullable)' })}*`;
   }
 
   if (resolved?.description) {
@@ -140,7 +142,7 @@ function formatSchemaHover(path: string, schema: JsonSchema | undefined): string
   if (resolved?.properties) {
     const props = Object.keys(resolved.properties).slice(0, 5);
     if (props.length > 0) {
-      content += `\n\n**Properties:** ${props.join(', ')}`;
+      content += `\n\n**${t('expressionEditor.hover.properties', { defaultValue: 'Properties:' })}** ${props.join(', ')}`;
       if (Object.keys(resolved.properties).length > 5) {
         content += `, ...`;
       }
@@ -150,49 +152,152 @@ function formatSchemaHover(path: string, schema: JsonSchema | undefined): string
   // Show array item type
   if (resolved?.items) {
     const itemType = getTypeString(resolved.items);
-    content += `\n\n**Items:** \`${itemType}\``;
+    content += `\n\n**${t('expressionEditor.hover.items', { defaultValue: 'Items:' })}** \`${itemType}\``;
   }
 
   // Show enum values
   if (resolved?.enum && resolved.enum.length <= 5) {
-    content += `\n\n**Values:** ${resolved.enum.map(v => `\`${JSON.stringify(v)}\``).join(', ')}`;
+    content += `\n\n**${t('expressionEditor.hover.values', { defaultValue: 'Values:' })}** ${resolved.enum.map(v => `\`${JSON.stringify(v)}\``).join(', ')}`;
   }
 
   return content;
 }
 
 /**
+ * Documentation of one function, headed by the name the author typed (with or without the $ prefix)
+ */
+function formatFunctionHover(definition: FunctionDefinition, word: string): string {
+  const t = getExpressionEditorTranslator();
+  const fn = describeFunction(definition, t);
+  const examples = fn.examples?.map(e => `  ${e}`).join('\n') || '';
+  const optional = ` *${t('expressionEditor.hover.optional', { defaultValue: '(optional)' })}*`;
+
+  return [
+    `**${word}**`,
+    '',
+    '```',
+    word.startsWith('$') ? fn.signature : fn.signature.replace(/^\$/, ''),
+    '```',
+    '',
+    fn.description,
+    '',
+    fn.parameters.length > 0 ? `**${t('expressionEditor.hover.parameters', { defaultValue: 'Parameters:' })}**` : '',
+    ...fn.parameters.map(p => `- \`${p.name}\`: ${p.type}${p.optional ? optional : ''} - ${p.description}`),
+    '',
+    `**${t('expressionEditor.hover.returns', { defaultValue: 'Returns:' })}** \`${fn.returnType}\``,
+    examples ? `\n**${t('expressionEditor.hover.examples', { defaultValue: 'Examples:' })}**\n\`\`\`\n${examples}\n\`\`\`` : '',
+  ].filter(Boolean).join('\n');
+}
+
+/**
  * Get hover content for context roots
  */
 function getContextRootHover(root: string, ctx: ExpressionContext): string | null {
+  const t = getExpressionEditorTranslator();
+  const properties = `**${t('expressionEditor.hover.properties', { defaultValue: 'Properties:' })}**`;
+  const describe = (type: string, ...paragraphs: string[]) => [`**${root}**: \`${type}\``, ...paragraphs].join('\n\n');
+
   switch (root) {
     case 'payload':
       if (ctx.allowPayloadRoot === false) {
-        return `**payload** is not available in this context.\n\nUse \`event.payload\` instead.`;
+        return [
+          t('expressionEditor.hover.payload.unavailable', { defaultValue: '**payload** is not available in this context.' }),
+          t('expressionEditor.hover.payload.useEvent', { defaultValue: 'Use `event.payload` instead.' }),
+        ].join('\n\n');
       }
-      return `**payload**: \`object\`\n\nWorkflow input data (trigger payload).\n\nAccess fields with dot notation: \`payload.fieldName\``;
+      return describe(
+        'object',
+        t('expressionEditor.hover.payload.summary', { defaultValue: 'Workflow input data (trigger payload).' }),
+        t('expressionEditor.hover.payload.usage', { defaultValue: 'Access fields with dot notation: `payload.fieldName`' })
+      );
     case 'event':
-      return `**event**: \`object\`\n\nIncoming trigger event.\n\nSource payload is at \`event.payload\`.`;
+      return describe(
+        'object',
+        t('expressionEditor.hover.event.summary', { defaultValue: 'Incoming trigger event.' }),
+        t('expressionEditor.hover.event.usage', { defaultValue: 'Source payload is at `event.payload`.' })
+      );
     case 'vars':
-      return `**vars**: \`object\`\n\nWorkflow variables set by previous steps.\n\nEach step with \`saveAs\` creates a variable accessible here.`;
-    case 'meta':
-      return `**meta**: \`object\`\n\nWorkflow metadata.\n\n**Properties:**\n- \`state\`: Current workflow state\n- \`traceId\`: Trace identifier\n- \`tags\`: Workflow tags`;
-    case 'error':
+      return describe(
+        'object',
+        t('expressionEditor.hover.vars.summary', { defaultValue: 'Workflow variables set by previous steps.' }),
+        t('expressionEditor.hover.vars.usage', {
+          defaultValue: 'Each step with `saveAs` creates a variable accessible here.',
+        })
+      );
+    case 'meta': {
+      const fields = [
+        `- \`state\`: ${t('expressionEditor.hover.meta.state', { defaultValue: 'Current workflow state' })}`,
+        `- \`traceId\`: ${t('expressionEditor.hover.meta.traceId', { defaultValue: 'Trace identifier' })}`,
+        `- \`tags\`: ${t('expressionEditor.metaFields.tags', { defaultValue: 'Workflow tags' })}`,
+      ];
+      return describe(
+        'object',
+        t('expressionEditor.hover.meta.summary', { defaultValue: 'Workflow metadata.' }),
+        [properties, ...fields].join('\n')
+      );
+    }
+    case 'error': {
       if (!ctx.inCatchBlock) {
-        return `**error**: \`object\` *(only available in catch blocks)*\n\nThe caught error object.`;
+        const onlyInCatch = t('expressionEditor.hover.error.onlyInCatch', { defaultValue: '(only available in catch blocks)' });
+        return [
+          `**error**: \`object\` *${onlyInCatch}*`,
+          t('expressionEditor.hover.error.object', { defaultValue: 'The caught error object.' }),
+        ].join('\n\n');
       }
-      return `**error**: \`object\`\n\nThe error caught by this Try/Catch.\n\n**Properties:**\n${WORKFLOW_CAUGHT_ERROR_FIELDS.map((field) => `- \`${field.name}\`: ${field.description}`).join('\n')}`;
+      const fields = getWorkflowCaughtErrorFields(t).map((field) => `- \`${field.name}\`: ${field.description}`);
+      return describe(
+        'object',
+        t('expressionEditor.hover.error.summary', { defaultValue: 'The error caught by this try/catch.' }),
+        [properties, ...fields].join('\n')
+      );
+    }
     default:
       // Check for forEach item variable
       if (ctx.forEachItemVar && root === ctx.forEachItemVar) {
-        const itemType = ctx.forEachItemSchema ? getTypeString(ctx.forEachItemSchema) : 'unknown';
-        return `**${root}**: \`${itemType}\`\n\nCurrent item in forEach loop.`;
+        return describe(
+          ctx.forEachItemSchema ? getTypeString(ctx.forEachItemSchema) : 'unknown',
+          t('expressionEditor.hover.forEach.item', { defaultValue: 'Current item in forEach loop.' })
+        );
       }
       if (ctx.forEachIndexVar && root === ctx.forEachIndexVar) {
-        return `**${root}**: \`number\`\n\nCurrent index in forEach loop (0-based).`;
+        return describe(
+          'number',
+          t('expressionEditor.hover.forEach.index', { defaultValue: 'Current index in forEach loop (0-based).' })
+        );
       }
       return null;
   }
+}
+
+/** What the operators and literals mean, by the word the author typed */
+function getOperatorDocs(t: TFunction): Record<string, string[]> {
+  return {
+    and: [
+      t('expressionEditor.hover.operators.and.summary', { defaultValue: 'Logical AND operator.' }),
+      t('expressionEditor.hover.operators.and.usage', {
+        defaultValue: '`a and b` returns `true` if both `a` and `b` are truthy.',
+      }),
+    ],
+    or: [
+      t('expressionEditor.hover.operators.or.summary', { defaultValue: 'Logical OR operator.' }),
+      t('expressionEditor.hover.operators.or.usage', {
+        defaultValue: '`a or b` returns `true` if either `a` or `b` is truthy.',
+      }),
+    ],
+    not: [
+      t('expressionEditor.hover.operators.not.summary', { defaultValue: 'Logical NOT operator.' }),
+      t('expressionEditor.hover.operators.not.usage', { defaultValue: '`not a` returns `true` if `a` is falsy.' }),
+    ],
+    in: [
+      t('expressionEditor.hover.operators.in.summary', { defaultValue: 'Membership operator.' }),
+      t('expressionEditor.hover.operators.in.usage', {
+        defaultValue: '`a in b` returns `true` if `a` is contained in array `b`.',
+      }),
+    ],
+    true: [t('expressionEditor.hover.literals.true', { defaultValue: 'Boolean literal representing truth.' })],
+    false: [t('expressionEditor.hover.literals.false', { defaultValue: 'Boolean literal representing falsehood.' })],
+    null: [t('expressionEditor.hover.literals.null', { defaultValue: 'Null literal representing absence of a value.' })],
+  };
 }
 
 /**
@@ -225,26 +330,9 @@ export function createHoverProvider(
       if (word.startsWith('$')) {
         const fn = findFunction(word);
         if (fn) {
-          const examples = fn.examples?.map(e => `  ${e}`).join('\n') || '';
-          const content = [
-            `**${fn.name}**`,
-            '',
-            '```',
-            fn.signature,
-            '```',
-            '',
-            fn.description,
-            '',
-            fn.parameters.length > 0 ? '**Parameters:**' : '',
-            ...fn.parameters.map(p => `- \`${p.name}\`: ${p.type}${p.optional ? ' *(optional)*' : ''} - ${p.description}`),
-            '',
-            `**Returns:** \`${fn.returnType}\``,
-            examples ? `\n**Examples:**\n\`\`\`\n${examples}\n\`\`\`` : '',
-          ].filter(Boolean).join('\n');
-
           return {
             range,
-            contents: [{ value: content }],
+            contents: [{ value: formatFunctionHover(fn, word) }],
           };
         }
       }
@@ -252,26 +340,9 @@ export function createHoverProvider(
       // Runtime functions written without the $ prefix (truncate(...), coalesce(...)).
       const helperDoc = /^[A-Za-z_][A-Za-z0-9_]*$/.test(word) ? findRuntimeFunction(`$${word}`) : undefined;
       if (helperDoc) {
-        const examples = helperDoc.examples?.map(e => `  ${e}`).join('\n') || '';
-        const content = [
-          `**${word}**`,
-          '',
-          '```',
-          helperDoc.signature.replace(/^\$/, ''),
-          '```',
-          '',
-          helperDoc.description,
-          '',
-          helperDoc.parameters.length > 0 ? '**Parameters:**' : '',
-          ...helperDoc.parameters.map(p => `- \`${p.name}\`: ${p.type}${p.optional ? ' *(optional)*' : ''} - ${p.description}`),
-          '',
-          `**Returns:** \`${helperDoc.returnType}\``,
-          examples ? `\n**Examples:**\n\`\`\`\n${examples}\n\`\`\`` : '',
-        ].filter(Boolean).join('\n');
-
         return {
           range,
-          contents: [{ value: content }],
+          contents: [{ value: formatFunctionHover(helperDoc, word) }],
         };
       }
 
@@ -310,20 +381,11 @@ export function createHoverProvider(
       }
 
       // Operator descriptions
-      const operatorDocs: Record<string, string> = {
-        'and': '**and**\n\nLogical AND operator.\n\n`a and b` returns `true` if both `a` and `b` are truthy.',
-        'or': '**or**\n\nLogical OR operator.\n\n`a or b` returns `true` if either `a` or `b` is truthy.',
-        'not': '**not**\n\nLogical NOT operator.\n\n`not a` returns `true` if `a` is falsy.',
-        'in': '**in**\n\nMembership operator.\n\n`a in b` returns `true` if `a` is contained in array `b`.',
-        'true': '**true**\n\nBoolean literal representing truth.',
-        'false': '**false**\n\nBoolean literal representing falsehood.',
-        'null': '**null**\n\nNull literal representing absence of a value.',
-      };
-
-      if (operatorDocs[word]) {
+      const operatorDocs = getOperatorDocs(getExpressionEditorTranslator());
+      if (Object.hasOwn(operatorDocs, word)) {
         return {
           range,
-          contents: [{ value: operatorDocs[word] }],
+          contents: [{ value: [`**${word}**`, ...operatorDocs[word]].join('\n\n') }],
         };
       }
 

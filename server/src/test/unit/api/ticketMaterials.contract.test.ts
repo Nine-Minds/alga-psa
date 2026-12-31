@@ -24,4 +24,19 @@ describe('Ticket materials controller contract', () => {
     expect(source).toContain('const validatedData = await this.validateData(apiRequest, createTicketMaterialSchema);');
     expect(source).toContain('const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);');
   });
+
+  it('S6: the controller hands the validated body (incl. billing_mode/contract_id/asset_ownership) to the service unchanged', () => {
+    const source = readControllerSource();
+    const addMaterial = source.slice(source.indexOf('  addMaterial() {'), source.indexOf('  addComment() {'));
+    // No field picking between validateData and the service: new fields cannot be dropped here.
+    expect(addMaterial).not.toMatch(/billing_mode|contract_id|asset_ownership/);
+    expect(addMaterial).toContain('addTicketMaterial(ticketId, validatedData');
+  });
+
+  it('S6: POST runs under the API-key user so the post-commit delivered-asset creation (createAsset server action) has a caller', () => {
+    const source = readControllerSource();
+    const addMaterial = source.slice(source.indexOf('  addMaterial() {'), source.indexOf('  addComment() {'));
+    expect(addMaterial).toContain('return await this.runWithApiKeyContext(apiRequest, async () => {');
+    expect(addMaterial).not.toContain('runWithTenant(');
+  });
 });

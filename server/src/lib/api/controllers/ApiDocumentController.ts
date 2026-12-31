@@ -35,7 +35,8 @@ import {
   mapFetchError,
   resolveSource,
 } from '../services/documents/resolveSource';
-import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
+import { tenantDb, withTransaction } from '@alga-psa/db';
+import { runWithApiContext } from '../middleware/apiWriteOrigin';
 import { getConnection } from '../../db/db';
 import { hasPermission } from '../../auth/rbac';
 import {
@@ -60,7 +61,7 @@ export class ApiDocumentController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const knex = await getConnection(apiRequest.context.tenant);
 
           // `document:create` matches the web UI server action.
@@ -106,6 +107,8 @@ export class ApiDocumentController extends ApiBaseController {
               mapSourceError: (error) => mapFetchError(error, apiRequest.context.tenant, providerMax),
             },
             source: input.source.type,
+            options: { isClientVisible: input.is_client_visible === true },
+            permissionContext: apiRequest.context,
           });
 
           return createSuccessResponse(document, 201, undefined, apiRequest);
@@ -133,7 +136,7 @@ export class ApiDocumentController extends ApiBaseController {
       try {
         const apiRequest = await this.authenticate(req);
 
-        return await runWithTenant(apiRequest.context.tenant, async () => {
+        return await runWithApiContext(apiRequest.context, async () => {
           const tenant = apiRequest.context.tenant;
           const user = apiRequest.context.user as any;
           const knex = await getConnection(tenant);

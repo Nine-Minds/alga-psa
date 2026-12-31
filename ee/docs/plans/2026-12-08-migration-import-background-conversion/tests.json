@@ -1,0 +1,388 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "C02",
+    "description": "Unit: in-request conversion above the stopgap threshold is refused before any parsing",
+    "featureIds": [
+      "F001"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "commitGroup": "C03",
+    "description": "DB integration: a migration-source upload session completes into a system-artifact file with no document row; a document upload creates its session with purpose document and still produces a document",
+    "featureIds": [
+      "F002",
+      "F004",
+      "F005",
+      "F033"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "commitGroup": "C03",
+    "description": "DB integration: creating a migration-source session without import_export:manage is refused",
+    "featureIds": [
+      "F003"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "commitGroup": "C05",
+    "description": "Unit: job-creation endpoint persists the job with its source metadata and schedules migration_prepare",
+    "featureIds": [
+      "F009",
+      "F012",
+      "F014"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T005",
+    "commitGroup": "C04",
+    "description": "DB integration: job-creation endpoint rejects a file id owned by another tenant and an incomplete ConnectWise file set",
+    "featureIds": [
+      "F010",
+      "F011"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T006",
+    "commitGroup": "C05",
+    "description": "Unit: migration_prepare converts a ConnectWise set from stored sources, stores the package and hands staging the validation result bound to its checksum",
+    "featureIds": [
+      "F015",
+      "F016",
+      "F017",
+      "F018",
+      "F021"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T007",
+    "commitGroup": "C05",
+    "description": "Unit: staging refuses a validation result whose checksum does not match the stored package, and does not validate again when it matches",
+    "featureIds": [
+      "F034"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T008",
+    "commitGroup": "C05",
+    "description": "Unit: migration_prepare on a package that fails validation ends rejected with its findings persisted on the job, bounded",
+    "featureIds": [
+      "F021",
+      "F022"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T009",
+    "commitGroup": "C05",
+    "description": "Integration: the host event loop answers a 50 ms timer throughout a generated ConnectWise set converting in the worker thread",
+    "featureIds": [
+      "F019"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T010",
+    "commitGroup": "C05",
+    "description": "Integration: a conversion that exceeds the memory ceiling fails with the memory reason and leaves the host process able to convert again",
+    "featureIds": [
+      "F020"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T011",
+    "commitGroup": "C05",
+    "description": "Unit: re-running migration_prepare for a staged job changes nothing; a crashed attempt restarts from the stored sources and leaves no temporary directory",
+    "featureIds": [
+      "F023",
+      "F024"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T012",
+    "commitGroup": "C07",
+    "description": "Temporal: migration_prepare is handled natively by the worker and is absent from the forwarded-handler set (extended to migration_apply in C11)",
+    "featureIds": [
+      "F026",
+      "F043",
+      "F044"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T013",
+    "commitGroup": "C08",
+    "description": "Unit: streaming conversion of the existing ConnectWise, MSP Manager and spreadsheet fixtures yields packages equal to the current converter's, including diagnostics",
+    "featureIds": [
+      "F040",
+      "F038",
+      "F039"
+    ],
+    "implemented": true,
+    "verificationNote": "Loader regression follow-up: all three streamingParity fixtures pass with byte-identical records, identities, content hashes and diagnostics. SDK ordering/source-loader tests: 4 passed; connector parity/diagnostic/benchmark tests: 8 passed; conversion-thread/workbook tests: 9 passed. Logs: .verification-mc3/loader-fix/. Main merge: existing parity suite and unmodified main price-book connector tests pass. New priceBookStreaming tests pass for record/hash/diagnostic parity, 500-row batching, 1200 total warnings/500 samples, and disk-backed duplicate detection. Review merge-fallout regression: priceBookUploadLimits.test.ts exercises declared and streamed oversize CSV/XLSX rejection and exact-boundary parsing for both request routes. CI test-portability follow-up: fixture roots now resolve from streamingParity.test.ts. From server/, all 112 connector tests (14 files) pass, including all three byte-identical records/identities/content-hash/diagnostic parity cases. No assertions changed. Log: .verification-mc3/ci-test-portability/connectors.log."
+  },
+  {
+    "id": "T014",
+    "commitGroup": "C08",
+    "description": "Integration: converting a generated large CSV keeps peak heap under a fixed bound that does not grow with row count",
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "implemented": true,
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: Node 22.23.5, 2 CPU/2 GiB; 198833519-byte CSV converted with peak sampled heap 42232952 bytes, RSS 297246720 bytes, cgroup peak 1243656192 bytes and no OOM kills. Legacy conversion exhausted the 768 MiB ceiling. Scaling: 49576338/198833519-byte inputs used 101799600/101887488-byte sampled heaps, both below 256 MiB. Prior run read during diagnostics reporting follow-up; not rerun. CI test-portability follow-up: always-on T014 passed from server/ in 123.700 seconds with the production 768 MiB thread ceiling and unchanged fixed <256 MiB sampled-heap assertion at both input scales (large input >150 MiB). Existing 900-second timeout leaves over seven times this measured runtime for slower CI. Log: .verification-mc3/ci-test-portability/connectors.log. Retained RSS/cgroup evidence above remains applicable; no fresh total-RSS measurement in this round."
+  },
+  {
+    "id": "T015",
+    "commitGroup": "C11",
+    "description": "DB integration: apply run through the worker entry point creates clients, contacts, tickets, comments and assets from a fixture package, and a second run after a forced interruption skips applied records",
+    "featureIds": [
+      "F041",
+      "F042",
+      "F045",
+      "F046"
+    ],
+    "implemented": true,
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed, including native apply and cancellation checkpoints. Worker PID 86380 killed after one committed identity; PID 86397 completed attempt 2 after TIMEOUT_TYPE_HEARTBEAT, preserving that identity and creating six total without duplicates (clients 2, contacts/tickets/comments/assets 1 each). alga-jobs / amp-verify-mc3; no server execution. Prior run read, not rerun. UI cancellation NOT VERIFIED - missing browser-stage execution; deferred to browser_check. Merge repair: 13 reconciliation/resolution/enrichment DB tests and a new 1502-record page-boundary test passed against isolated Postgres amp-merge-pg-mc3 / amp_merge_mc3; 41 focused unit/portability tests passed. These are fresh integration checks, not a fresh Temporal SIGKILL or UI-cancellation run. Deployment blocker follow-up: temporal-worker-direct-database.helm.test.ts adds 11 passing render/config checks (appliance endpoint and application-secret parity, unset/partial settings, example/test values, compose and StackGres direct port); existing shared-tenant-secrets suite adds 6 passing checks. Apply/lock/recovery code unchanged. UI cancellation NOT VERIFIED - missing browser-stage execution; deferred per operator self-check limit. Operator confirms browser cancellation passed on c55fdb4ae0: 100000 comments, Cancelled within 0.5s at 14650 comments, counts fixed for 25s, 14668 mappings equal 14668 applied records. Main merge preserves regular AMP checkpoints. Main-merge DB run: all 70 incoming price-book scenarios pass, including native Temporal success/stale-review failure, interrupted two-price apply/resume and cancellation. Private amp-merge-pg-mc3 removed; see SCRATCHPAD."
+  },
+  {
+    "id": "T016",
+    "commitGroup": "C06",
+    "description": "UI: the dialog uploads each file through the session client with per-file progress and cancel, creates the job and closes to it; the job detail lists a rejected job\u2019s persisted findings",
+    "featureIds": [
+      "F006",
+      "F007",
+      "F029",
+      "F031"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T017",
+    "commitGroup": "C09",
+    "description": "Unit: validator accepts a package with more than 500,000 rows of one entity and rejects one over the new per-entity and per-package limits",
+    "featureIds": [
+      "F048"
+    ],
+    "implemented": true,
+    "verificationNote": "SDK row-limit acceptance/boundary checks passed in the 58-test run. Review F1 adds a 1201-ticket/comment preflight regression asserting bounded queries, tenant isolation, ledger-matched opening dates, exact counts and 20-ID samples."
+  },
+  {
+    "id": "T018",
+    "commitGroup": "C09",
+    "description": "DB integration: a converted package between 250 MB and the storage upload limit is stored and staged; one over the limit fails the job with the size reason, and an oversized source file is refused at session creation",
+    "featureIds": [
+      "F049",
+      "F050",
+      "F051"
+    ],
+    "implemented": true,
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/evidence.log: T018 stored and staged >250 MiB with 500001 organizations. Storage policy bound 524288000 bytes, oversized artifact rejected, oversized upload-session handler returned HTTP 413. Prior run read during diagnostics reporting follow-up; not rerun. CI test-portability follow-up: removed AMP_LARGE_PACKAGE_DB_TEST gate without changing size/count/assertions. Focused run with that variable unset passed in 48.883 seconds, 410 MB heap, 77.37 seconds including setup, with Node capped at 2 GiB and private Postgres capped at 2 CPU/2 GiB. Retained normal integration-lane collection; no skip exemption. Log: .verification-mc3/ci-test-portability/pipeline-t018.log. Complete affected pipeline file under normal server config: 113 passed, zero skipped, 104.01 seconds total. Disposable mc3 Postgres/Redis and generated data removed; log: .verification-mc3/ci-test-portability/pipeline.log."
+  },
+  {
+    "id": "T019",
+    "commitGroup": "C09",
+    "description": "Unit: workspace export still refuses an entity over its export bound after the import limit is raised",
+    "featureIds": [
+      "F052"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T020",
+    "commitGroup": "C01",
+    "description": "Benchmark smoke: the script runs a small generated set end to end and emits wall time, event-loop delay and peak memory for each stage",
+    "featureIds": [
+      "F054",
+      "F055",
+      "F056"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T021",
+    "commitGroup": "C10",
+    "description": "DB integration: staging run through the worker entry point stages a fixture package identically to server staging (same staged rows and validation outcome)",
+    "featureIds": [
+      "F059",
+      "F060"
+    ],
+    "implemented": true,
+    "verificationNote": "Pipeline evidence at a870fc4b06, .verification-mc3/revision-a870fc/: 42 pipeline tests passed including staging parity. Native prepare completed on alga-jobs / amp-verify-mc3 with worker handler stack; six stored ConnectWise files reached needs_configuration on amp-source-mc3. CE pg-boss prepare/apply completed with six identities. This supersedes revision-d00e80 source-loader failure. Prior run read during diagnostics reporting follow-up; not rerun."
+  },
+  {
+    "id": "T022",
+    "commitGroup": "C05",
+    "description": "Unit: an accepted package's conversion notes are persisted as a conversion report (bounded, count preserved) and none is written when the converter reported nothing; the job detail renders them translated with the count behind the bound",
+    "featureIds": [
+      "F063"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T023",
+    "commitGroup": "C05",
+    "description": "Unit: an uploaded .amp package whose allowlisted tables are all empty fails the job with no_importable_records and schedules no staging",
+    "featureIds": [
+      "F064"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T024",
+    "commitGroup": "C06",
+    "description": "Unit: the maintenance sweep deletes an abandoned migration-source upload's bytes and file row, keeps files a job names by list or by stored package, keeps uploads inside the grace window, and is idempotent",
+    "featureIds": [
+      "F065"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T025",
+    "commitGroup": "C05",
+    "description": "Unit: a converting job stamped inside the stale window is left alone by a second delivery; one whose host stopped stamping is taken over and prepared",
+    "featureIds": [
+      "F066"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T026",
+    "commitGroup": "C07",
+    "description": "Unit: scheduling migration_prepare passes its four-hour timeout as the Temporal workflow execution timeout and as the pg-boss expiry, while a ten-minute handler keeps the previous hour and pg-boss default",
+    "featureIds": [
+      "F067"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T027",
+    "commitGroup": "C06",
+    "description": "Unit: the dialog posts sourceType 'amp' with no entity type for a .amp selection, and the job endpoint accepts that body and records an amp job",
+    "featureIds": [
+      "F068"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T028",
+    "commitGroup": "C05",
+    "description": "Unit: a connector that raises AmpConnectorValidationError leaves the job rejected with persisted findings and the count behind the thread's bound, not failed",
+    "featureIds": [
+      "F069"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T029",
+    "commitGroup": "C07",
+    "description": "Unit: executeJobHandler rethrows a migration_prepare handler failure and keeps returning success:false for every other job",
+    "featureIds": [
+      "F070"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T030",
+    "commitGroup": "C06",
+    "description": "Unit: GET /api/migrations/export still answers with an AMP 2 ZIP (content type, length, filename, row counts), disposes the temporary package, and refuses a caller without import_export:manage",
+    "featureIds": [
+      "F013"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T031",
+    "commitGroup": "C05",
+    "description": "Unit: the sweep fails a converting job unstamped past three takeover windows, leaves a stamping attempt and every other state alone, and is a no-op before the failure_code column exists",
+    "featureIds": [
+      "F071"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T032",
+    "commitGroup": "C07",
+    "description": "Unit: the prepare graph in @alga-psa/jobs names no server-tree module and reaches outside the package only for workspace packages and node builtins; the worker's activity module imports the handler from @alga-psa/jobs",
+    "featureIds": [
+      "F072"
+    ],
+    "implemented": true,
+    "verificationNote": "Review merge-fallout regression: coverageContracts.fixtures.test.ts verifies relocated db reads stay visible to both audits and a real authorization fix retires the violation. Full server typecheck also covers the live price-book route imports."
+  },
+  {
+    "id": "T033",
+    "commitGroup": "C07",
+    "description": "Unit: a storage read failure in prepare reports the configured provider and base path with the source_missing reason, and docker-compose.ee.yaml's temporal-worker carries the provider, EDITION, the server's base path and the files_data mount",
+    "featureIds": [
+      "F073"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T034",
+    "commitGroup": "C06",
+    "description": "Unit: neither deleted migration route has a handler, and the route inventory, schema coverage and the three published OpenAPI specs name /api/migrations/jobs instead of them",
+    "featureIds": [
+      "F074"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T035",
+    "commitGroup": "C06",
+    "description": "Unit: a lone workbook of any name validates to workbook.xlsx (and a feed-named file or a workbook beside other files does not), the conversion thread converts that workbook to the fixtures' row counts, a workbook missing feeds fails naming them, and the endpoint creates the job from one .xlsx",
+    "featureIds": [
+      "F075"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T036",
+    "commitGroup": "C06",
+    "description": "Unit: the endpoint refuses a convertible selection over the conversion ceiling before any row exists and accepts one at it, a 400 MB .amp package is still accepted, and the dialog states both limits and refuses an oversized export before uploading while letting a package past",
+    "featureIds": [
+      "F076"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T037",
+    "commitGroup": "C05",
+    "description": "Unit: the slot gate allows one conversion per host, honours MIGRATION_CONVERSION_CONCURRENCY and never drops below one, and a prepare delivery that finds no slot reschedules itself without claiming the job, converting once the slot frees",
+    "featureIds": [
+      "F077"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T038",
+    "commitGroup": "C05",
+    "description": "Unit: the stage handler stamps the inspecting row every minute while staging and stops when the attempt ends, and the sweep fails an unstamped inspecting job with the abandoned reason while leaving a stamping one alone",
+    "featureIds": [
+      "F078"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T039",
+    "commitGroup": "C05",
+    "description": "Unit: the source_missing failure names the provider and not the base path, and the base path appears in the host's log instead",
+    "featureIds": [
+      "F079"
+    ],
+    "implemented": true
+  }
+]

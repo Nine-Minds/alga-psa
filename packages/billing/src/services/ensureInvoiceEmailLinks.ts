@@ -68,7 +68,7 @@ function ctaBlockHtml(url: string, label: string): string {
     </div>`;
 }
 
-function insertBeforeBodyClose(html: string, block: string): string {
+export function insertBeforeBodyClose(html: string, block: string): string {
   const bodyClose = html.lastIndexOf('</body>');
   if (bodyClose === -1) {
     return `${html}\n${block}`;

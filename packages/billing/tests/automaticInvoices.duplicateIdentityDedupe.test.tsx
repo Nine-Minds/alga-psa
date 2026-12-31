@@ -53,6 +53,7 @@ vi.mock('next/navigation', () => ({
     push: vi.fn(),
     replace: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -215,6 +216,9 @@ const buildUsageMember = (billingCycleId: string) => ({
   },
 });
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('AutomaticInvoices duplicate execution identity dedupe', () => {
   afterEach(() => {
     cleanup();
@@ -293,7 +297,7 @@ describe('AutomaticInvoices duplicate execution identity dedupe', () => {
     });
     fireEvent.click(childCheckbox);
 
-    const previewButton = await screen.findByRole('button', { name: 'Preview Selected' });
+    const previewButton = await screen.findByRole('button', { name: 'Preview selected' });
     fireEvent.click(previewButton);
 
     await waitFor(() => {
@@ -323,7 +327,7 @@ describe('AutomaticInvoices duplicate execution identity dedupe', () => {
     });
     fireEvent.click(childCheckbox);
 
-    const generateButton = await screen.findByRole('button', { name: 'Generate Invoices (1)' });
+    const generateButton = await screen.findByRole('button', { name: 'Generate invoices (1)' });
     fireEvent.click(generateButton);
 
     await waitFor(() => {

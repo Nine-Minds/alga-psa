@@ -3,6 +3,7 @@
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { useJobMonitor } from '@alga-psa/jobs/hooks';
 
 interface JobProgressProps {
@@ -29,7 +30,7 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
 
   if (error) {
     return (
-      <Card className="p-4">
+      <Card className="p-card">
         <div className="text-[rgb(var(--color-accent-600))]">{error}</div>
       </Card>
     );
@@ -37,14 +38,14 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
 
   if (!job) {
     return (
-      <Card className="p-4">
+      <Card className="p-card">
         <div className="text-[rgb(var(--color-text-500))]">{t('progress.loading', { defaultValue: 'Loading job details...' })}</div>
       </Card>
     );
   }
 
   return (
-    <Card className="p-6 space-y-6">
+    <Card className="p-card space-y-head">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
           {job.header.type}
@@ -56,9 +57,9 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
         </Badge>
       </div>
 
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-sm text-[rgb(var(--color-text-600))]">
-          <div className="space-y-1">
+      <div className="space-y-block">
+        <div className="grid grid-cols-2 gap-block text-sm text-[rgb(var(--color-text-600))]">
+          <div className="space-y-fact">
             <span className="font-medium">{t('progress.labels.created', { defaultValue: 'Created:' })}</span>
             <div className="text-[rgb(var(--color-text-500))]">
               {formatRelativeTime(job.header.createdAt)}
@@ -67,15 +68,13 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
         </div>
 
         {job.header.metadata && Object.keys(job.header.metadata).length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-head">
             <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
-              {t('progress.labels.jobData', { defaultValue: 'Job Data' })}
+              {t('progress.labels.jobData', { defaultValue: 'Job data' })}
             </h4>
-            <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
-              <pre className="text-xs text-[rgb(var(--color-text-600))] bg-[rgb(var(--color-border-50))] p-3 overflow-auto max-h-[200px]">
-                {JSON.stringify(job.header.metadata, null, 2)}
-              </pre>
-            </div>
+            <CodeBlock className="max-h-[200px]">
+              {JSON.stringify(job.header.metadata, null, 2)}
+            </CodeBlock>
           </div>
         )}
       </div>

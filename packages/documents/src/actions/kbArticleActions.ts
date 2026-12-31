@@ -1,11 +1,18 @@
 'use server';
 
+import { sameCategoryOrStandardCopy } from '@alga-psa/shared/lib/ticketQuery/ticketQuerySchema';
 import { randomUUID } from 'crypto';
 import { canReadKnowledgeBase } from '@alga-psa/auth/lib/knowledgeBasePermissions';
 import { withAuth, hasPermission } from '@alga-psa/auth';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { canMutateKnowledgeBaseArticles, resolveKnowledgeBaseReadScope } from '@alga-psa/authorization/knowledgeBaseReadAuthorization';
+import {
+  isKbArticleClientScope,
+  kbArticleClientScopeViolation,
+  loadKbArticleClientIds,
+  type KbArticleClientScope,
+} from '@alga-psa/authorization/knowledgeBaseClientScope';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
@@ -22,8 +29,10 @@ import {
   createKbArticle,
   generateKbArticleSlug as generateSlug,
   publishKbArticleCreated,
+  replaceKbArticleClients,
   syncKbArticleClientVisibility,
 } from '@alga-psa/shared/models/kbArticleModel';
+import { standardCategoryFilterOptions } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import type {
   ArticleAudience,
   ArticleStatus,
@@ -55,6 +64,9 @@ export interface ICreateArticleInput {
   categoryId?: string;
   reviewCycleDays?: number;
   content?: any; // BlockNote JSON
+  /** `all` (the default) or `restricted` to `clientIds`. */
+  clientScope?: KbArticleClientScope;
+  clientIds?: string[];
 }
 
 export interface IUpdateArticleInput {
@@ -65,6 +77,10 @@ export interface IUpdateArticleInput {
   categoryId?: string | null;
   reviewCycleDays?: number | null;
   status?: ArticleStatus;
+  /** `all` or `restricted`. Omitted leaves the stored restriction alone. */
+  clientScope?: KbArticleClientScope;
+  /** The restricted article's clients. Omitted leaves them alone. */
+  clientIds?: string[];
 }
 
 export interface IArticleFilters {
@@ -75,11 +91,15 @@ export interface IArticleFilters {
   search?: string;
   tagIds?: string[];
   tags?: string[];
+  /** Only articles restricted to this client. */
+  clientId?: string;
 }
 
 export interface IKBArticleCategory {
   id: string;
   name: string;
+  /** Other board copies represented by this option; stored article ids stay unchanged. */
+  aliasIds?: string[];
 }
 
 function tenantScopedTable(
@@ -132,6 +152,50 @@ async function kbArticleReadable(
   return Boolean(await query.first('ka.article_id'));
 }
 
+/**
+ * The restriction an article should end up with, validated. `undefined` means
+ * "leave it alone" (an update that names neither field). A client id that is
+ * not this tenant's is refused rather than stored: a stale id in a restricted
+ * list is an article nobody can read.
+ */
+async function resolveKbArticleClientRestriction(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  audience: string | null | undefined,
+  input: { clientScope?: unknown; clientIds?: unknown },
+): Promise<{ clientScope: KbArticleClientScope; clientIds: string[] } | undefined> {
+  const hasScope = input.clientScope !== undefined;
+  const hasIds = input.clientIds !== undefined;
+  if (!hasScope && !hasIds) return undefined;
+
+  if (hasScope && !isKbArticleClientScope(input.clientScope)) {
+    throw new Error(`Unknown article client scope '${String(input.clientScope)}'.`);
+  }
+  const clientScope: KbArticleClientScope = hasScope
+    ? (input.clientScope as KbArticleClientScope)
+    : 'restricted';
+
+  const violation = kbArticleClientScopeViolation(audience, clientScope);
+  if (violation) throw new Error(violation);
+
+  if (clientScope === 'all') return { clientScope, clientIds: [] };
+
+  const requested = Array.isArray(input.clientIds)
+    ? [...new Set(input.clientIds.filter((id): id is string => typeof id === 'string' && id.length > 0))]
+    : [];
+  if (requested.length > 0) {
+    const rows = await tenantScopedTable(knex, 'clients', tenant)
+      .whereIn('client_id', requested)
+      .select<Array<{ client_id: string }>>('client_id');
+    const known = new Set(rows.map((row) => String(row.client_id)));
+    const unknown = requested.filter((id) => !known.has(id));
+    if (unknown.length > 0) {
+      throw new Error('One or more selected clients do not belong to this tenant.');
+    }
+  }
+  return { clientScope, clientIds: requested };
+}
+
 async function publishKbArticleSearchEvent(
   eventType: 'KB_ARTICLE_CREATED' | 'KB_ARTICLE_UPDATED' | 'KB_ARTICLE_DELETED',
   tenant: string,
@@ -178,8 +242,18 @@ export const createArticle = withAuth(
       return permissionError('Permission denied', 'documents:errors.permissions.denied');
     }
 
+    const restriction = await resolveKbArticleClientRestriction(
+      knex,
+      tenant,
+      input.audience ?? 'internal',
+      input,
+    );
+
     const article = await withTransaction(knex, (trx) =>
-      createKbArticle(trx, { tenant, userId: user.user_id }, input)
+      createKbArticle(trx, { tenant, userId: user.user_id }, {
+        ...input,
+        ...(restriction ? { clientScope: restriction.clientScope, clientIds: restriction.clientIds } : {}),
+      })
     );
 
     // Published after the writes land, never from inside a transaction.
@@ -272,9 +346,29 @@ export const updateArticle = withAuth(
         updates.status = input.status;
       }
 
+      // The restriction is validated against the audience the article ENDS UP
+      // with, not the one it had: switching to `public` and keeping a
+      // restriction must be refused in the same call.
+      const restriction = await resolveKbArticleClientRestriction(
+        trx,
+        tenant,
+        input.audience ?? existing.audience,
+        input,
+      );
+      if (restriction) {
+        updates.client_scope = restriction.clientScope;
+      } else if (input.audience === 'public' && existing.client_scope === 'restricted') {
+        // Changing the audience alone cannot leave an illegal pair behind.
+        throw new Error(kbArticleClientScopeViolation('public', 'restricted') as string);
+      }
+
       await tenantScopedTable(trx, 'kb_articles', tenant)
         .where({ article_id: articleId })
         .update(updates);
+
+      if (restriction) {
+        await replaceKbArticleClients(trx, tenant, articleId, restriction.clientIds, user.user_id);
+      }
 
       const article = await tenantScopedTable(trx, 'kb_articles', tenant)
         .select(KB_ARTICLE_SELECT_COLUMNS)
@@ -665,18 +759,54 @@ export const getKnowledgeBaseCategories = withAuth(
 
     const rows = await categoriesQuery
       .select(
-        'c.category_id as id',
+        'c.category_id as category_id',
+        'c.board_id as board_id',
+        'c.parent_category as parent_category',
+        'c.standard_category_id as standard_category_id',
         'c.category_name as name',
         'p.category_name as parentName'
       )
       .orderBy('c.category_name', 'asc');
 
-    return rows.map((row: { id: string; name: string; parentName?: string | null }) => ({
-      id: row.id,
+    // R9: every ITIL board owns its own copy of each standard category, so this tenant-wide list
+    // would otherwise offer "Hardware" once per ITIL board. One entry stands for all the copies.
+    const grouped = standardCategoryFilterOptions(
+      rows as Array<{
+        category_id: string;
+        board_id: string | null;
+        parent_category: string | null;
+        standard_category_id: string | null;
+        name: string;
+        parentName?: string | null;
+      }>
+    );
+    const aliasIdsByCategory = new Map<string, string[]>();
+    for (const [alias, representative] of Object.entries(grouped.aliases)) {
+      const aliases = aliasIdsByCategory.get(representative) ?? [];
+      aliases.push(alias);
+      aliasIdsByCategory.set(representative, aliases);
+    }
+    return grouped.categories.map((row) => ({
+      id: row.category_id,
       name: row.parentName ? `${row.parentName} / ${row.name}` : row.name,
+      aliasIds: aliasIdsByCategory.get(row.category_id) ?? [],
     }));
   }
 );
+
+/** Only the articles restricted to `clientId`. An unrestricted article is not "that client's". */
+function filterArticlesByRestrictedClient(
+  knex: Knex,
+  tenant: string,
+  query: Knex.QueryBuilder,
+  clientId: string,
+): void {
+  const subquery = tenantDb(knex, tenant).table('kb_article_clients as kac')
+    .select(knex.raw('1'))
+    .whereRaw('kac.article_id = ka.article_id')
+    .where('kac.client_id', clientId);
+  query.whereExists(subquery).andWhere('ka.client_scope', 'restricted');
+}
 
 /**
  * Gets paginated articles with filters.
@@ -720,7 +850,12 @@ export const getArticles = withAuth(
     }
 
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
+    }
+
+    if (filters.clientId) {
+      filterArticlesByRestrictedClient(knex, tenant, query, filters.clientId);
     }
 
     if (filters.search) {
@@ -812,6 +947,11 @@ async function reconcileOrphanedKBDocuments(
       article_type: 'how_to' as ArticleType,
       audience: 'internal' as ArticleAudience,
       status: 'draft' as ArticleStatus,
+      // Explicit: a document that arrives here carries no restriction of its
+      // own. An importer that needs one writes the document AND its article in
+      // one transaction so this reconciler cannot win the race (the Hudu KB
+      // pull does exactly that).
+      client_scope: 'all',
       created_by: userId,
       updated_by: userId,
     };
@@ -838,6 +978,10 @@ export const getArticlesWithTags = withAuth(
     totalPages: number;
     articleTags: Record<string, ITag[]>;
     availableTags: ITag[];
+    /** Per article: the clients a restricted article is visible to, named for the list. */
+    articleClients: Record<string, Array<{ client_id: string; client_name: string }>>;
+    /** Per article: the external system it was imported from, and whether that source has gone. */
+    articleSources: Record<string, { integration: string; url: string | null; stale: boolean }>;
   } | ActionPermissionError> => {
     const effectivePageSize = Math.min(Math.max(pageSize, 1), 100);
     const { knex } = await createTenantKnex();
@@ -868,7 +1012,11 @@ export const getArticlesWithTags = withAuth(
       query = query.andWhere('ka.article_type', filters.articleType);
     }
     if (filters.categoryId) {
-      query = query.andWhere('ka.category_id', filters.categoryId);
+      const category = sameCategoryOrStandardCopy('ka', 'category_id', [filters.categoryId], tenant);
+      query = query.andWhereRaw(category.sql, category.bindings);
+    }
+    if (filters.clientId) {
+      filterArticlesByRestrictedClient(knex, tenant, query, filters.clientId);
     }
     if (filters.search) {
       query = query.andWhere(function () {
@@ -971,9 +1119,82 @@ export const getArticlesWithTags = withAuth(
       totalPages: Math.ceil(total / effectivePageSize),
       articleTags,
       availableTags,
+      articleClients: await loadRestrictedClientNames(knex, tenant, articles),
+      articleSources: await loadArticleExternalSources(knex, tenant, articles),
     };
   }
 );
+
+/**
+ * Where each article on this page came from, for the articles that were
+ * imported. An imported article whose source has been archived or deleted must
+ * not go on looking freshly synced, so the integration flags its link `stale`
+ * and the list says so. Nothing is deleted on either side.
+ *
+ * Read from the SHARED mapping table (`tenant_external_entity_mappings`), which
+ * CE code may name; the Hudu integration itself is EE.
+ */
+async function loadArticleExternalSources(
+  knex: Knex,
+  tenant: string,
+  articles: Array<{ article_id: string; document_id: string }>,
+): Promise<Record<string, { integration: string; url: string | null; stale: boolean }>> {
+  const sources: Record<string, { integration: string; url: string | null; stale: boolean }> = {};
+  const documentIds = articles.map((article) => article.document_id).filter(Boolean);
+  if (documentIds.length === 0) return sources;
+
+  const rows = await tenantScopedTable(knex, 'tenant_external_entity_mappings', tenant)
+    .where({ alga_entity_type: 'document' })
+    .whereIn('alga_entity_id', documentIds)
+    .select<Array<{ alga_entity_id: string; integration_type: string; metadata: Record<string, unknown> | null }>>(
+      'alga_entity_id',
+      'integration_type',
+      'metadata',
+    );
+  const byDocument = new Map(rows.map((row) => [String(row.alga_entity_id), row]));
+
+  for (const article of articles) {
+    const row = byDocument.get(String(article.document_id));
+    if (!row) continue;
+    const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+    sources[article.article_id] = {
+      integration: String(row.integration_type),
+      url: typeof metadata.url === 'string' ? metadata.url : null,
+      stale: metadata.stale === true,
+    };
+  }
+  return sources;
+}
+
+/**
+ * The clients each RESTRICTED article on this page is visible to, named. Only
+ * restricted articles are read, so an ordinary list costs nothing extra.
+ */
+async function loadRestrictedClientNames(
+  knex: Knex,
+  tenant: string,
+  articles: Array<{ article_id: string; client_scope?: string | null }>,
+): Promise<Record<string, Array<{ client_id: string; client_name: string }>>> {
+  const restricted = articles.filter((article) => article.client_scope === 'restricted');
+  const byArticle: Record<string, Array<{ client_id: string; client_name: string }>> = {};
+  if (restricted.length === 0) return byArticle;
+
+  const db = tenantDb(knex, tenant);
+  const rowsQuery = tenantScopedTable(knex, 'kb_article_clients as kac', tenant)
+    .whereIn('kac.article_id', restricted.map((article) => article.article_id))
+    .select('kac.article_id', 'kac.client_id', 'c.client_name');
+  db.tenantJoin(rowsQuery, 'clients as c', 'c.client_id', 'kac.client_id', { type: 'left' });
+  const rows = await rowsQuery;
+
+  for (const article of restricted) byArticle[article.article_id] = [];
+  for (const row of rows as Array<{ article_id: string; client_id: string; client_name: string | null }>) {
+    byArticle[row.article_id]?.push({
+      client_id: String(row.client_id),
+      client_name: row.client_name ?? '',
+    });
+  }
+  return byArticle;
+}
 
 /**
  * Gets a single article with its document content.
@@ -1018,7 +1239,12 @@ export const getArticle = withAuth(
       return null;
     }
 
-    return article as IKBArticleWithDocument;
+    // The editor needs the restriction to render and round-trip it.
+    const clientIds = article.client_scope === 'restricted'
+      ? (await loadKbArticleClientIds(knex, tenant, [articleId])).get(articleId) ?? []
+      : [];
+
+    return { ...article, client_ids: clientIds } as IKBArticleWithDocument;
   }
 );
 

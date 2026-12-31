@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -7,13 +6,13 @@ import { Button } from '@alga-psa/ui/components/Button';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 interface ClientExternalCreditSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
 /**
@@ -24,15 +23,16 @@ interface ClientExternalCreditSettingsProps {
  * credit. The flag and note render as a notice on the client portal billing
  * page.
  */
-const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> = ({ clientId }) => {
+const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [hasExternalCredit, setHasExternalCredit] = useState(false);
   const [note, setNote] = useState('');
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setHasExternalCredit(Boolean(clientSettings.hasExternalCredit));
           setNote(clientSettings.externalCreditNote ?? '');
@@ -79,19 +79,19 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-field">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
-          {t('clientExternalCreditSettings.title', { defaultValue: 'External Credit on File' })}
-        </Text>
-        <div className="space-y-4">
-          <div className="flex items-center space-x-2">
+        <div className="text-base mb-block font-medium text-[rgb(var(--color-text-900))]">
+          {t('clientExternalCreditSettings.title', { defaultValue: 'External credit on file' })}
+        </div>
+        <div className="space-y-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="client-has-external-credit"
               checked={hasExternalCredit}
               onCheckedChange={handleFlagChange}
             />
-            <div className="space-y-1">
+            <div className="space-y-label">
               <Label htmlFor="client-has-external-credit">
                 {t('clientExternalCreditSettings.enable', { defaultValue: 'Customer holds credit in the accounting system' })}
               </Label>
@@ -105,11 +105,11 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
           </div>
 
           {hasExternalCredit && (
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-credit-note">
                 {t('clientExternalCreditSettings.note', { defaultValue: 'Note shown to the customer' })}
               </Label>
-              <div className="flex space-x-2 items-start">
+              <div className="flex space-x-toolbar items-start">
                 <Input
                   id="external-credit-note"
                   value={note}
@@ -120,7 +120,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
                   className="max-w-md"
                 />
                 <Button onClick={saveNote} id="save-external-credit-note">
-                  {t('clientExternalCreditSettings.save', { defaultValue: 'Save' })}
+                  {t('common:actions.save')}
                 </Button>
               </div>
             </div>

@@ -23,6 +23,14 @@ import { setupCommonMocks, createMockUser, setMockUser } from '../../../test-uti
 import { NextRequest } from 'next/server';
 
 const portalRouteMocks = vi.hoisted(() => ({ downloadFile: vi.fn() }));
+// Parent-ticket checks must use the same coarse grants as the document actions.
+vi.mock('@alga-psa/authorization/rbac', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/authorization/rbac')>()),
+  hasPermission: vi.fn(async (...args: Parameters<typeof import('@alga-psa/authorization/rbac').hasPermission>) => {
+    const { hasPermission } = await import('@alga-psa/auth');
+    return hasPermission(args[0] as import('@alga-psa/types').IUser, args[1], args[2], args[3]);
+  }),
+}));
 vi.mock('@alga-psa/storage/StorageService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/storage/StorageService')>();
   return { ...actual, StorageService: { ...actual.StorageService, downloadFile: portalRouteMocks.downloadFile } };

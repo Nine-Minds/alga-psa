@@ -41,12 +41,12 @@ export const HuduDocumentationCard: React.FC<HuduDocumentationCardProps> = ({ as
 
   const syncedAt = typeof attributes?.hudu_synced_at === 'string' ? attributes.hudu_synced_at : null;
 
-  const title = t('huduDocumentationCard.title', { defaultValue: 'Hudu Documentation' });
+  const title = t('huduDocumentationCard.title', { defaultValue: 'Hudu documentation' });
   const content = (
     <>
       <div className="flex flex-col gap-2">
         {fields.map((field, idx) => (
-          <div key={`${field.label}-${idx}`} id={`hudu-doc-field-${idx}`} className="flex items-start gap-2 min-h-[24px]">
+          <div key={`${field.label}-${idx}`} id={`hudu-doc-field-${idx}`} className="flex items-start gap-toolbar min-h-[24px]">
             <span className="text-sm font-bold text-gray-700 w-32 shrink-0">{field.label}:</span>
             <span className="text-sm text-gray-900 flex-1 whitespace-pre-wrap break-words">
               {field.value === null || field.value === undefined || field.value === ''
@@ -57,7 +57,7 @@ export const HuduDocumentationCard: React.FC<HuduDocumentationCardProps> = ({ as
         ))}
       </div>
       {syncedAt && (
-        <p className="text-xs text-gray-400 mt-3">
+        <p className="text-xs text-gray-400 mt-block">
           {t('huduDocumentationCard.syncedAt', {
             defaultValue: 'Last synced from Hudu: {{value}}',
             value: new Date(syncedAt).toLocaleString(),

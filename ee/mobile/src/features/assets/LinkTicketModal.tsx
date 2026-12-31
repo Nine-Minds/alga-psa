@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
@@ -44,16 +44,24 @@ export function LinkTicketModal({
     if (!visible) return;
     setSearch("");
     setLinkingId(null);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
     if (!client || !apiKey) return;
     let canceled = false;
+    const controller = new AbortController();
     setLoading(true);
     setLoadError(false);
-    void (async () => {
+    setTickets([]);
+    const load = async () => {
       const result = await listTickets(client, {
         apiKey,
         page: 1,
         limit: 50,
         filters: { is_open: true, ...(clientId ? { client_id: clientId } : {}) },
+        search: search.trim() || undefined,
+        signal: controller.signal,
       });
       if (canceled) return;
       setLoading(false);
@@ -62,20 +70,17 @@ export function LinkTicketModal({
         return;
       }
       setTickets(result.data.data);
-    })();
+    };
+    // REST search includes authorized source ticket numbers, even when the
+    // ticket is outside the first page or its identity is not in the projection.
+    const timer = search.trim() ? setTimeout(() => void load(), 250) : undefined;
+    if (!timer) void load();
     return () => {
       canceled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [apiKey, client, clientId, visible]);
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return tickets;
-    return tickets.filter((ticket) => {
-      const haystack = `${ticket.ticket_number} ${ticket.title}`.toLowerCase();
-      return haystack.includes(term);
-    });
-  }, [search, tickets]);
+  }, [apiKey, client, clientId, search, visible]);
 
   const linkTicket = useCallback(
     async (ticketId: string) => {
@@ -133,7 +138,7 @@ export function LinkTicketModal({
             <Text style={{ ...theme.typography.body, color: theme.colors.textSecondary }}>
               {t("linkTicket.loading", "Loading tickets…")}
             </Text>
-          ) : filtered.length === 0 ? (
+          ) : tickets.length === 0 ? (
             <View style={{ gap: theme.spacing.md }}>
               <Text style={{ ...theme.typography.body, color: theme.colors.textSecondary }}>
                 {t("linkTicket.empty", "No open tickets for this client.")}
@@ -145,7 +150,7 @@ export function LinkTicketModal({
               ) : null}
             </View>
           ) : (
-            filtered.map((ticket, index) => (
+            tickets.map((ticket, index) => (
               <View key={ticket.ticket_id}>
                 {index > 0 ? <Separator /> : null}
                 <Pressable
@@ -175,7 +180,7 @@ export function LinkTicketModal({
           )}
         </View>
 
-        {onCreateInstead && filtered.length > 0 ? (
+        {onCreateInstead && tickets.length > 0 ? (
           <Text
             onPress={onCreateInstead}
             testID="asset-detail-link-ticket-create-instead"

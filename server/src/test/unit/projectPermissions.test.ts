@@ -7,7 +7,10 @@ import ProjectModel from '@alga-psa/projects/models/project';
 vi.mock('@alga-psa/projects/models/project', () => ({
   default: {
     getAll: vi.fn(),
+    getAllRecords: vi.fn(),
     getById: vi.fn(),
+    getByIdRecord: vi.fn(),
+    enrichDisplayData: vi.fn(async (_trx: any, _tenant: string, rows: IProject[]) => rows),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -147,6 +150,7 @@ vi.mock('@alga-psa/db', async () => {
     }
     builder.first = () => Promise.resolve(undefined);
     builder.pluck = () => Promise.resolve([]);
+    builder.columnInfo = () => Promise.resolve({ tenant: {}, project_id: {}, description: {} });
     // count() now feeds either a direct await (resolves to the rows array) or a
     // chained .first() (resolves to the single count row), so return a hybrid
     // thenable rather than a bare Promise.
@@ -332,7 +336,9 @@ describe('Project Permissions', () => {
 
     // Mock ProjectModel methods
     vi.mocked(ProjectModel.getAll).mockResolvedValue([mockProject]);
+    vi.mocked(ProjectModel.getAllRecords).mockResolvedValue([mockProject]);
     vi.mocked(ProjectModel.getById).mockResolvedValue(mockProject);
+    vi.mocked(ProjectModel.getByIdRecord).mockResolvedValue(mockProject);
     vi.mocked(ProjectModel.create).mockResolvedValue(mockProject);
     vi.mocked(ProjectModel.update).mockResolvedValue(mockProject);
     vi.mocked(ProjectModel.delete).mockResolvedValue(undefined);

@@ -14,7 +14,7 @@ describe('categories settings quick-add refactor contract', () => {
 
     expect(source).toContain("const { t } = useTranslation('features/tickets');");
     expect(source).toContain("t('settings.categories.title', 'Categories')");
-    expect(source).toContain("t('settings.categories.allBoards', 'All Boards')");
+    expect(source).toContain("t('settings.categories.allBoards', 'All boards')");
     expect(source).toContain("t('settings.categories.name', 'Name')");
     expect(source).toContain("t('fields.board', 'Board')");
     expect(source).toContain("t('settings.categories.orderColumn', 'Order')");
@@ -27,7 +27,7 @@ describe('categories settings quick-add refactor contract', () => {
     expect(source).toContain("t('settings.categories.fetchFailed', 'Failed to fetch categories')");
     expect(source).toContain("t('settings.categories.validateDeleteFailed', 'Failed to validate category deletion.')");
     expect(source).toContain("t('settings.categories.nameRequired', 'Category name is required')");
-    expect(source).toContain("t('settings.categories.editTitle', 'Edit Category')");
+    expect(source).toContain("t('settings.categories.editTitle', 'Edit category')");
     expect(source).toContain("entityName={deleteDialog.categoryName || t('fields.category', 'Category')}");
     expect(source).toContain("t('settings.categories.saveSuccess', 'Category updated successfully')");
     expect(source).toContain("t('settings.categories.deleteSuccess', 'Category deleted successfully')");
@@ -55,9 +55,12 @@ describe('categories settings quick-add refactor contract', () => {
     const source = read('../CategoriesSettings.tsx');
 
     expect(source).toContain('{editingCategory && (');
-    expect(source).toContain("title={t('settings.categories.editTitle', 'Edit Category')}");
+    expect(source).toContain("title={t('settings.categories.editTitle', 'Edit category')}");
     expect(source).toContain('await updateCategory(editingCategory.category_id, updateData);');
     expect(source).toContain("toast.success(t('settings.categories.saveSuccess', 'Category updated successfully'));");
     expect(source).toContain('await fetchCategories();');
   });
 });
+
+// T095–T096 run through the rendered Settings screen in
+// server/src/test/unit/itilCategorySettingsMutations.test.tsx.

@@ -3,7 +3,7 @@
 
 export const LOCALE_CONFIG = {
   defaultLocale: 'en',
-  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv'] as const,
+  supportedLocales: ['en', 'fr', 'es', 'de', 'nl', 'it', 'pl', 'pt', 'sv', 'af'] as const,
   localeNames: {
     en: 'English',
     fr: 'Français',
@@ -14,6 +14,7 @@ export const LOCALE_CONFIG = {
     pl: 'Polski',
     pt: 'Português (Brasil)',
     sv: 'Svenska',
+    af: 'Afrikaans',
   } as const,
   rtlLocales: [] as string[],
 } as const;

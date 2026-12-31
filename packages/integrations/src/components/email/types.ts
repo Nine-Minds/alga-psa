@@ -1,3 +1,5 @@
+import type { InboundAuthTrustPolicy } from '@alga-psa/shared/lib/email/authResultsChain';
+
 export interface EmailProvider {
   id: string;
   tenant: string;
@@ -13,6 +15,8 @@ export interface EmailProvider {
   isActive: boolean;
   inboundPausedAt?: string | null;
   inboundPauseReason?: 'manual' | 'tenant_cancelled' | 'auth_failure' | null;
+  /** Trusted inbound gateway policy for contact attribution; absent/`off` = receiving MTA only. */
+  inboundAuthTrust?: InboundAuthTrustPolicy;
   inboundAuthFailureCount?: number;
   inboundAuthFailureLastAt?: string | null;
   inboundAuthFailureCode?: string | null;
@@ -88,12 +92,28 @@ export interface ImapEmailProviderConfig {
   allow_starttls: boolean;
   auth_type: 'password' | 'oauth2';
   username: string;
+  /** Internal secret namespace; excluded from the public provider projection. */
+  credential_generation?: string | null;
   password?: string;
   folder_filters: string[];
+  /**
+   * authserv-ids whose topmost Authentication-Results block this mailbox trusts. On write:
+   * `undefined` keeps the stored list, `[]`/`null` clears it, an array replaces it. Empty
+   * means the mailbox's Authentication-Results is not trusted at all.
+   */
+  trusted_authserv_ids?: string[] | null;
   auto_process_emails: boolean;
   max_emails_per_sync: number;
   oauth_authorize_url?: string | null;
   oauth_token_url?: string | null;
+  /** Issuer currently authorized to use the stored OAuth credentials. */
+  oauth_credentials_token_url?: string | null;
+  /** 0 reads legacy secret keys; 1 reads endpoint-scoped secret keys only. */
+  oauth_credentials_secret_version?: number;
+  /** UI state, independent of the active credential issuer binding. */
+  oauth_reauthorization_required?: boolean;
+  /** Safe UI state; never contains credential material. */
+  oauth_authorization_status?: 'connected' | 'not_connected' | 'reauthorization_required';
   oauth_client_id?: string | null;
   oauth_client_secret?: string | null;
   oauth_scopes?: string | null;
@@ -142,7 +162,7 @@ export interface PublicGoogleConfig
 export interface PublicImapConfig
   extends Omit<
     ImapEmailProviderConfig,
-    'password' | 'oauth_client_secret' | 'access_token' | 'refresh_token'
+    'password' | 'oauth_client_secret' | 'access_token' | 'refresh_token' | 'credential_generation'
   > {
   has_client_secret: boolean;
   has_access_token: boolean;

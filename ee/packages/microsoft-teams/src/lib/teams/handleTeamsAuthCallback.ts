@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTeamsAvailability } from './teamsAvailability';
 import { resolveTeamsTabAuthState, type TeamsTabAuthState } from './resolveTeamsTabAuthState';
-import { buildTeamsReauthUrl } from './buildTeamsReauthUrl';
-import { isBotConnectorConfigured, sendBotActivity } from './bot/teamsBotConnector';
+import { redirectToAppPath } from '@alga-psa/core/redirectToAppPath';
+import { buildTeamsReauthPath } from './buildTeamsReauthUrl';
+import { getTeamsBrandNameForTenant } from './resolveTeamsBrandName';
+import { sendBotActivity } from './bot/teamsBotConnector';
+import { isBotConnectorConfigured } from './bot/teamsBotCredentials';
 import { findTeamsConversationReferenceByConversationId } from './bot/teamsConversationReferences';
 import { buildTeamsAdaptiveCard, buildAdaptiveImBackAction } from './bot/teamsAdaptiveCards';
 
@@ -157,7 +160,7 @@ async function sendTeamsBotWelcomeCard(params: {
   userName: string | null;
 }): Promise<void> {
   try {
-    if (!isBotConnectorConfigured()) {
+    if (!(await isBotConnectorConfigured(params.tenantId))) {
       return;
     }
 
@@ -169,7 +172,7 @@ async function sendTeamsBotWelcomeCard(params: {
       return;
     }
 
-    const title = 'You are signed in to AlgaPSA';
+    const title = `You are signed in to ${await getTeamsBrandNameForTenant(params.tenantId)}`;
     const text = `${params.userName ? `${params.userName}, your` : 'Your'} Microsoft account is now linked. Try “my tickets” to see your queue, or “help” for everything the bot can do.`;
     const welcomeActivity = {
       type: 'message' as const,
@@ -188,6 +191,7 @@ async function sendTeamsBotWelcomeCard(params: {
 
     try {
       await sendBotActivity({
+        tenant: params.tenantId,
         serviceUrl: reference.serviceUrl,
         conversationId: params.conversationId,
         activity: welcomeActivity,
@@ -195,6 +199,7 @@ async function sendTeamsBotWelcomeCard(params: {
     } catch {
       // Hero-card fallback for clients that reject adaptive content.
       await sendBotActivity({
+        tenant: params.tenantId,
         serviceUrl: reference.serviceUrl,
         conversationId: params.conversationId,
         activity: {
@@ -269,8 +274,7 @@ export async function handleTeamsAuthCallback(
   });
 
   if (state.status === 'unauthenticated') {
-    const requestUrl = getRequestUrl(request);
-    return NextResponse.redirect(buildTeamsReauthUrl(requestUrl.origin, buildCallbackUrl(request)));
+    return redirectToAppPath(buildTeamsReauthPath(buildCallbackUrl(request)));
   }
 
   const availability = await getTeamsAvailability({

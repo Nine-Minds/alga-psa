@@ -1,0 +1,44 @@
+{
+  "approveRequest": {
+    "attempt_id": "att_auto_sandbox_001",
+    "request_id": "pr_sandbox_auto_003",
+    "amount": 125000,
+    "currency": "USD",
+    "revision": 1,
+    "decision": "approve",
+    "reason": "Balance reserved transactionally in PSA"
+  },
+  "approveResponse": {
+    "confirmation_id": "conf_sandbox_001",
+    "attempt_id": "att_auto_sandbox_001",
+    "request_id": "pr_sandbox_auto_003",
+    "amount": 125000,
+    "currency": "USD",
+    "revision": 1,
+    "decision": "approve",
+    "reason": "Balance reserved transactionally in PSA",
+    "status": "accepted",
+    "decided_at": "2027-01-01T12:15:00Z"
+  },
+  "deferRequest": {
+    "attempt_id": "att_auto_sandbox_002",
+    "request_id": "pr_sandbox_auto_003",
+    "amount": 125000,
+    "currency": "USD",
+    "revision": 1,
+    "decision": "defer",
+    "reason": "Local balance changed pending reconciliation"
+  },
+  "deferResponse": {
+    "confirmation_id": "conf_sandbox_002",
+    "attempt_id": "att_auto_sandbox_002",
+    "request_id": "pr_sandbox_auto_003",
+    "amount": 125000,
+    "currency": "USD",
+    "revision": 1,
+    "decision": "defer",
+    "reason": "Local balance changed pending reconciliation",
+    "status": "deferred",
+    "decided_at": "2027-01-01T12:16:00Z"
+  }
+}

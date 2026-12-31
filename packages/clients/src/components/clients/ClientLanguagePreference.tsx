@@ -108,7 +108,7 @@ export function ClientLanguagePreference({
     <div className={className}>
       <CustomSelect
         id={`client-${clientId}-language`}
-        label={t('clientLanguagePreference.label', { defaultValue: 'Default Language for Contacts' })}
+        label={t('clientLanguagePreference.label', { defaultValue: 'Default language for contacts' })}
         options={languageOptions}
         value={currentLocale || ''}
         onValueChange={handleLanguageChange}
@@ -116,28 +116,28 @@ export function ClientLanguagePreference({
         placeholder={t('clientLanguagePreference.selectPlaceholder', { defaultValue: 'Select a language' })}
         data-automation-id={`client-${clientId}-language-select`}
       />
-      <p className="mt-1 text-sm text-gray-500">
+      <p className="mt-help text-sm text-gray-500">
         {t('clientLanguagePreference.description', {
           defaultValue: 'Applies to every portal user from {{clientName}} unless they have set their own preference in their profile.',
-          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+          clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
         })}
       </p>
       {isChanging && (
-        <p className="mt-2 text-sm text-gray-500">{t('clientLanguagePreference.updating', { defaultValue: 'Updating language preference...' })}</p>
+        <p className="mt-fact text-sm text-gray-500">{t('clientLanguagePreference.updating', { defaultValue: 'Updating language preference...' })}</p>
       )}
     </div>
   );
 
   if (showCard) {
     return (
-      <div className={`bg-white rounded-lg border border-gray-200 p-6 ${className}`}>
-        <h3 className="text-lg font-medium text-gray-900 mb-2">
-          {t('clientLanguagePreference.title', { defaultValue: 'Client Language Settings' })}
+      <div className={`bg-white rounded-lg border border-gray-200 p-tile ${className}`}>
+        <h3 className="text-lg font-medium text-gray-900 mb-title">
+          {t('clientLanguagePreference.title', { defaultValue: 'Client language settings' })}
         </h3>
-        <p className="text-sm text-gray-600 mb-4">
+        <p className="text-sm text-gray-600 mb-block">
           {t('clientLanguagePreference.cardDescription', {
             defaultValue: 'Set the default language for all contacts in {{clientName}}.',
-            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'this client' })
+            clientName: clientName || t('clientLanguagePreference.thisClient', { defaultValue: 'client' })
           })}
         </p>
         {content}

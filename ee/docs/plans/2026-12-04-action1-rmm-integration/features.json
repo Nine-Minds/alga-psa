@@ -1,0 +1,704 @@
+[
+  {
+    "id": "F001",
+    "description": "Phase 0: verify on a live tenant whether the remote_session URL opens without an Action1 console login, and whether an ETP tenant requires a signature to start a session; record the answer in SCRATCHPAD.md",
+    "implemented": false,
+    "prdRefs": [
+      "Phasing",
+      "Open questions",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F002",
+    "description": "Phase 0: verify GET /endpoints/managed/all returns every organization's endpoints with organization_id, the real maximum limit, the 429 threshold, the last_seen timezone and the cost of update/vulnerability counts; record the answers in SCRATCHPAD.md",
+    "implemented": false,
+    "prdRefs": [
+      "Phasing",
+      "Open questions"
+    ]
+  },
+  {
+    "id": "F003",
+    "description": "Add 'action1' to the RmmProvider union in packages/types, server/src/interfaces and ee/server/src/interfaces, and to the provider typecheck test",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F004",
+    "description": "Register Action1 in providerRegistry.ts as an Enterprise provider with connection, scopeSync, deviceSync, events and remoteActions true",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F005",
+    "description": "Add the Action1 icon style, dynamic import and settings component entry to RmmIntegrationsSetup.tsx",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F006",
+    "description": "Add Action1 to rmmProviderDisplay, KNOWN_RMM_PROVIDERS, RESERVED_INBOUND_WEBHOOK_INTEGRATION_TYPES and ticketCreator PROVIDER_LABELS",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F007",
+    "description": "Add Community Edition stubs under packages/ee/src for the Action1 settings component, device-sync strategy and asset device actions",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist",
+      "Module layout"
+    ]
+  },
+  {
+    "id": "F008",
+    "description": "Define the five Action1 regions as a fixed enum mapped to their origins; the API client refuses any other host",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F009",
+    "description": "action1ApiClient requires HTTPS, disables redirects, bounds response size and request time, and never includes credentials, tokens or response bodies in thrown errors",
+    "implemented": true,
+    "prdRefs": [
+      "Reuse map",
+      "Non-functional"
+    ]
+  },
+  {
+    "id": "F010",
+    "description": "action1ApiClient obtains a bearer token from POST /oauth2/token with client_id and client_secret and caches it until shortly before expires_in elapses",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F011",
+    "description": "On a 401 the client drops only the token that failed, fetches a new one and retries the request once; a second 401 surfaces as an authentication error",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F012",
+    "description": "action1ApiClient throttles outgoing requests to settings.action1.requestsPerMinute, default 20, clamped to 5..30",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting"
+    ]
+  },
+  {
+    "id": "F013",
+    "description": "On HTTP 429 the client waits for retry_after from the body or the Retry-After header, falls back to exponential backoff, and retries a bounded number of times",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting"
+    ]
+  },
+  {
+    "id": "F014",
+    "description": "Interactive calls (connection test, remote session, single-asset refresh) are scheduled ahead of queued background sync requests while still counting against the throttle",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting"
+    ]
+  },
+  {
+    "id": "F015",
+    "description": "A paging helper walks from/limit pages and rejects the walk if total_items changes, an id repeats, or a page fails to parse",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F016",
+    "description": "zod contracts for organization, endpoint, installed-software row and remote session discard unknown fields at the boundary and tolerate Yes/No string booleans in either casing",
+    "implemented": true,
+    "prdRefs": [
+      "Module layout",
+      "What Action1 exposes"
+    ]
+  },
+  {
+    "id": "F017",
+    "description": "getAction1Settings returns region, active state, presence of each secret and the organization mappings, and never returns a secret value",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials",
+      "Security and permissions"
+    ]
+  },
+  {
+    "id": "F018",
+    "description": "saveAction1Configuration stores region in rmm_integrations and client id/secret as tenant secrets under an advisory lock, sends no request and leaves the integration inactive",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F019",
+    "description": "The region cannot be changed once any organization mapping exists",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F020",
+    "description": "testAction1Connection calls GET /organizations with limit 1 and marks the integration active on success",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F021",
+    "description": "disconnectAction1Integration deactivates the integration and removes the stored secrets",
+    "implemented": true,
+    "prdRefs": [
+      "Functional"
+    ]
+  },
+  {
+    "id": "F022",
+    "description": "Every Action1 settings action requires authentication, the ADVANCED_ASSETS tier and system_settings read or update permission",
+    "implemented": true,
+    "prdRefs": [
+      "Security and permissions"
+    ]
+  },
+  {
+    "id": "F023",
+    "description": "Action1IntegrationSettings renders region select, client id and secret inputs, save, test connection, disconnect, organization mapping and the shared device-sync schedule control",
+    "implemented": true,
+    "prdRefs": [
+      "Users and primary flows"
+    ]
+  },
+  {
+    "id": "F024",
+    "description": "discoverAction1Organizations pages GET /organizations into rmm_organization_mappings with auto sync and ticket creation off, preserving existing mappings on rediscovery",
+    "implemented": true,
+    "prdRefs": [
+      "Organization mapping"
+    ]
+  },
+  {
+    "id": "F025",
+    "description": "An admin can map an organization to an existing client or to a new client created through QuickAddClient pre-filled with the organization name",
+    "implemented": true,
+    "prdRefs": [
+      "Organization mapping",
+      "Users and primary flows"
+    ]
+  },
+  {
+    "id": "F026",
+    "description": "Changing a mapped organization's client goes through the shared moveRmmOrganizationAssets confirmation flow",
+    "implemented": true,
+    "prdRefs": [
+      "Organization mapping"
+    ]
+  },
+  {
+    "id": "F027",
+    "description": "mapAction1Endpoint produces a NormalizedRmmExternalDeviceSnapshot per the PRD mapping table, storing only selected fields in systemInfo",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F028",
+    "description": "Asset type is server when OS contains 'Server', workstation for other Windows and Mac endpoints, and unknown for Linux with any existing asset type preserved",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F029",
+    "description": "Connected maps to online/active; Disconnected and Pending Uninstall map to offline",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F030",
+    "description": "RAM summary strings are parsed to ramGb and left unset when unparseable; the disk summary string is kept in systemInfo rather than diskUsage",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F031",
+    "description": "Device sync lists endpoints with a single walk of /endpoints/managed/all grouped by organization_id, with a per-organization fallback",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Non-functional"
+    ]
+  },
+  {
+    "id": "F032",
+    "description": "Endpoints whose organization has no client mapping are discarded before any write",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Acceptance criteria"
+    ]
+  },
+  {
+    "id": "F033",
+    "description": "A listing walk that fails validation writes nothing and fails the sync",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F034",
+    "description": "Each organization ingests in its own transaction and re-checks under lock that the mapping's client is unchanged",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F035",
+    "description": "Sync preserves an existing serial number and location when Action1 supplies none",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F036",
+    "description": "An asset whose endpoint is missing from a listing is left unchanged; absence is never treated as deletion",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F037",
+    "description": "Incremental sync skips ingest for endpoints whose last_seen predates the cursor and whose sync hash is unchanged, and always ingests endpoints with no existing asset",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F038",
+    "description": "settings.action1.includePatchCounts, default on, controls whether the walk requests missing-update and vulnerability counts; pendingPatches is written only when counts were requested",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F039",
+    "description": "When a mapping's contact assignment mode is auto, the endpoint's logged-on user drives contact assignment through the shared guards",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Reuse map"
+    ]
+  },
+  {
+    "id": "F040",
+    "description": "syncAction1Devices server action runs a full sync on demand and reports created, updated and failed counts",
+    "implemented": true,
+    "prdRefs": [
+      "Functional"
+    ]
+  },
+  {
+    "id": "F041",
+    "description": "action1DeviceSyncStrategy is registered with the rmm-device-sync job and throws when the sync fails so the cursor does not advance",
+    "implemented": true,
+    "prdRefs": [
+      "Reuse map",
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F042",
+    "description": "Add 'action1' to RMM_DEVICE_SYNC_PROVIDERS and DEVICE_SYNC_SUPPORTED_PROVIDERS",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F043",
+    "description": "All Action1 queries include tenant in WHERE and JOIN clauses",
+    "implemented": true,
+    "prdRefs": [
+      "Non-functional"
+    ]
+  },
+  {
+    "id": "F044",
+    "description": "Refreshing a single asset pulls that endpoint's installed software into the shared software inventory",
+    "implemented": true,
+    "prdRefs": [
+      "Software inventory"
+    ]
+  },
+  {
+    "id": "F045",
+    "description": "Each scheduled run pulls software for at most settings.action1.softwarePerRun endpoints, default 50, oldest softwareSyncedAt first with never-synced assets first",
+    "implemented": true,
+    "prdRefs": [
+      "Software inventory"
+    ]
+  },
+  {
+    "id": "F046",
+    "description": "softwareSyncedAt is recorded in the asset's tenant_external_entity_mappings metadata after a successful software ingest",
+    "implemented": true,
+    "prdRefs": [
+      "Software inventory"
+    ]
+  },
+  {
+    "id": "F047",
+    "description": "A failed software call is counted and retried on a later run without failing the device sync",
+    "implemented": true,
+    "prdRefs": [
+      "Software inventory"
+    ]
+  },
+  {
+    "id": "F048",
+    "description": "action1AssetDeviceActions.refresh re-reads one endpoint, verifies it still belongs to the mapped organization and client, and updates the asset",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop",
+      "Functional"
+    ]
+  },
+  {
+    "id": "F049",
+    "description": "resolveRmmAssetDeviceActions resolves 'action1' through a guarded @enterprise import",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F050",
+    "description": "action1AssetDeviceActions.reboot throws a user-readable not-supported error",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop",
+      "Non-goals"
+    ]
+  },
+  {
+    "id": "F051",
+    "description": "remoteControlTypes returns the Remote Desktop slot only for Windows endpoints on a usable integration, using local state only",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop"
+    ]
+  },
+  {
+    "id": "F052",
+    "description": "remoteControlUrl starts a remote session, polls until connected or a 30 second timeout, and returns the remote_session URL",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop"
+    ]
+  },
+  {
+    "id": "F053",
+    "description": "A remote session URL is returned only when it is https on an action1.com host, and is never stored or logged",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop",
+      "Security and permissions"
+    ]
+  },
+  {
+    "id": "F054",
+    "description": "Launching Action1 remote desktop requires asset update plus rmm:execute_command; add 'action1' to canExecuteCommands",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop",
+      "Security and permissions"
+    ]
+  },
+  {
+    "id": "F055",
+    "description": "Add Action1 to the remote connection types offered by RemoteAccessButton, through the connection-type registry if PR #4409 has merged",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F056",
+    "description": "remoteControlUrl returns the console deep link to the endpoint's filtered list whenever a session does not come up — a refusal or a poll-budget timeout — and always when phase 0 shows the session URL is unusable",
+    "implemented": true,
+    "prdRefs": [
+      "Remote desktop",
+      "Risks"
+    ]
+  },
+  {
+    "id": "F057",
+    "description": "Alga records which user launched an Action1 remote session for which asset",
+    "implemented": true,
+    "prdRefs": [
+      "Security and permissions"
+    ]
+  },
+  {
+    "id": "F058",
+    "description": "Set remoteActions true in the provider registry when remote desktop ships",
+    "implemented": true,
+    "prdRefs": [
+      "Phasing"
+    ]
+  },
+  {
+    "id": "F059",
+    "description": "action1AlertFetcher lists endpoints of mapped organizations and builds condition observations for each enabled signal",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F060",
+    "description": "ENDPOINT_OFFLINE is failing when an endpoint has been Disconnected longer than the configured grace period, default 24 hours",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F061",
+    "description": "REBOOT_REQUIRED is failing when reboot_required has been Yes longer than the configured grace period, default 72 hours",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F062",
+    "description": "MISSING_CRITICAL_UPDATES and CRITICAL_VULNERABILITIES are failing when the respective critical count is above zero",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F063",
+    "description": "A failed or partial listing yields uncertain evidence and neither opens nor resolves any alert",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F064",
+    "description": "Each signal is off by default and enabled per integration in settings",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F065",
+    "description": "Register the fetcher behind a guarded @enterprise import, add 'action1' to RMM_ALERT_POLLING_PROVIDERS and set events true in the provider registry; CE gets an undefined stub",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)",
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F066",
+    "description": "Action1 settings expose the four signal toggles and their grace periods, saved through updateAction1AlertSettings, plus the shared alert automation rules panel",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F067",
+    "description": "docs/integrations/action1.md covers setup, the recommended Action1 role, runtime boundaries, rate-limit behaviour and verified versus assumed API behaviour",
+    "implemented": true,
+    "prdRefs": [
+      "Security and permissions",
+      "Module layout"
+    ]
+  },
+  {
+    "id": "F068",
+    "description": "Add msp/integrations keys for Action1 in en, the eight translated locales and both pseudo-locales, plus glossary entries",
+    "implemented": true,
+    "prdRefs": [
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F069",
+    "description": "ACTION1_API_BASE_URL overrides the Action1 origin for the token call, every API call and the remote-session URL check when the server environment sets it; it is never tenant input, never stored in rmm_integrations and never editable in the settings UI, and with it unset every non-region host is still refused",
+    "implemented": true,
+    "prdRefs": [
+      "Connection and credentials"
+    ]
+  },
+  {
+    "id": "F070",
+    "description": "packages/emulators/action1 serves Action1's documented v3 contract under /api/3.0 \u2014 token grant, organizations, managed endpoints with from/limit paging and the fields= gate, installed software, remote sessions, and the ETP-protected automation endpoint \u2014 registered with the suite host and the container image",
+    "implemented": true,
+    "prdRefs": [
+      "Design",
+      "Non-functional"
+    ]
+  },
+  {
+    "id": "F071",
+    "description": "The emulator boots with a usable MSP dataset and no control call: four organizations (one left for Add new client) and 25 endpoints on all four platforms, some offline, some reboot-required, some with critical updates and vulnerabilities, each with software, behind a fixed client id and secret documented in its README",
+    "implemented": true,
+    "prdRefs": [
+      "Design"
+    ]
+  },
+  {
+    "id": "F072",
+    "description": "The emulator's control surface covers the fleet drift and faults an Action1 consumer must survive: add/rename/remove organizations, add/patch/remove endpoints, offline and back, reboot flag, update and vulnerability counts, software, token revocation, a requests-per-minute ceiling, 429 bursts, 5xx, a slow listing, total_items drift, duplicate ids, a malformed page, a stuck session and an ETP refusal",
+    "implemented": true,
+    "prdRefs": [
+      "Design",
+      "Rate limiting",
+      "Remote desktop"
+    ]
+  },
+  {
+    "id": "F073",
+    "description": "Alga's real Action1 code runs against the emulator over HTTP in two integration suites plus a suite scenario yaml, covering connect, token, organizations, mapping, device sync, polling, rate limiting, software, patch data, remote desktop, alerts and sanitized errors",
+    "implemented": true,
+    "prdRefs": [
+      "Acceptance criteria"
+    ]
+  },
+  {
+    "id": "F074",
+    "description": "Saving the condition signals derives settings.alertPolling.enabled (on while any signal is enabled, off when the last one is cleared) and converges the shared schedules, so enabling a signal is the only step needed for the rmm-alert-reconciliation job to run",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F075",
+    "description": "A mapped organization deleted in Action1 answers 404 on the per-organization fallback listing; it contributes no endpoints without failing the run, so the scheduled sync keeps advancing",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F076",
+    "description": "A Check conditions now button in the Action1 settings card runs one reconciliation cycle on demand (permission- and tier-gated, refused while inactive or with every signal off) and reports how many conditions it opened and resolved",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F077",
+    "description": "The alert rule editor hides its reset-alert-when-ticket-closes switch for Action1, and stores it false, because Action1's conditions are derived and no outbound reset adapter exists — the same treatment UniFi gets",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)",
+      "Provider registration checklist"
+    ]
+  },
+  {
+    "id": "F078",
+    "description": "The organization mapping grid's Add new client opens the standard client form even on the settings routes, which mount no quick-add provider: the panel falls back to the dialog itself instead of the context's no-op, and the Action1 organization name is still pre-filled",
+    "implemented": true,
+    "prdRefs": [
+      "Organization mapping"
+    ]
+  },
+  {
+    "id": "F079",
+    "description": "A condition recorded while no alert rule matched it is not stuck: Check conditions now re-offers every outage whose alert has no ticket, so a rule added afterwards opens the ticket, and the result message separates tickets opened from conditions recorded without one and names the missing rule",
+    "implemented": true,
+    "prdRefs": [
+      "Alert tickets (phase 3)"
+    ]
+  },
+  {
+    "id": "F080",
+    "description": "The asset's Security tile shows the vulnerability counts the sync stored in system_info \u2014 the critical count toned bad when it is above zero, the other count beside it \u2014 and shows nothing for a provider that reports no counts, the way the pending and failed patch rows behave",
+    "implemented": true,
+    "prdRefs": [
+      "Endpoint field mapping",
+      "Patch data"
+    ]
+  },
+  {
+    "id": "F081",
+    "description": "A manual Sync endpoints now stays inside the request budget an admin waits on: listing and ingest run inline, and the software rotation is capped at ACTION1_INLINE_SOFTWARE_LIMIT endpoints instead of softwarePerRun (at least 150 s of software calls at the default rate), with the remainder left to the scheduled rotation, to a repeated manual sync (oldest first) or to a single asset's refresh; the result message says so",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting",
+      "Device sync"
+    ]
+  },
+  {
+    "id": "F082",
+    "description": "The listing walk advances its offset by the number of items actually received and ends on an empty page, a missing next_page or total_items reached, so an Action1 deployment that serves pages smaller than the requested limit (the real maximum is undocumented) is still read in full; the drift, duplicate-id and incomplete-listing refusals are unchanged",
+    "implemented": true,
+    "prdRefs": [
+      "Device sync",
+      "Open questions"
+    ]
+  },
+  {
+    "id": "F083",
+    "description": "One Action1 API client per tenant per process, keyed on the region, the saved configuration version and the credentials, so the cached bearer token and the request throttle are shared by the device sync, the alert poll and a technician's refresh instead of each counting from zero; a rotated secret, a changed region or a changed request ceiling builds a new client on the next call",
+    "implemented": true,
+    "prdRefs": [
+      "Rate limiting",
+      "Connection"
+    ]
+  },
+  {
+    "id": "F084",
+    "description": "The emulator can serve a page shorter than the requested limit (configure maxPageSize), the shape a consumer must survive because Action1's maximum limit is undocumented; the envelope then reports the size actually served",
+    "implemented": true,
+    "prdRefs": [
+      "Emulator",
+      "Open questions"
+    ]
+  }
+]

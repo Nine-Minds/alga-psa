@@ -1,6 +1,7 @@
 'use server';
 
 import { Knex } from 'knex';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -13,6 +14,7 @@ import {
 } from '@alga-psa/shared/lib/ticketActivity';
 import { resolveSeatViewerOperationalOnly } from '@alga-psa/shared/lib/humanWork/seatTimeScope';
 import { authorizeTicketRecordAccessConcealed } from '../lib/ticketRecordAuthorization';
+import { canReadTicketSlaRecord } from '../lib/slaRecordVisibility';
 import { ticketActionErrorFrom, type TicketActionError } from './ticketActionErrors';
 
 /**
@@ -26,7 +28,7 @@ export const getTicketTimelineEntries = withAuth(
     user,
     { tenant },
     ticketId: string,
-    opts?: { order?: 'asc' | 'desc'; includeTimeEntries?: boolean; includeAlerts?: boolean },
+    opts?: { order?: 'asc' | 'desc'; includeTimeEntries?: boolean; includeAlerts?: boolean; includeSlaEvents?: boolean },
   ): Promise<TicketTimelineEntry[] | TicketActionError> => {
     try {
     if (!tenant) {
@@ -59,12 +61,19 @@ export const getTicketTimelineEntries = withAuth(
       // A seat technician's timeline lists operational time only; asked only when time events are requested.
       const operationalTimeOnly = (opts?.includeTimeEntries ?? false)
         && await resolveSeatViewerOperationalOnly(trx, tenant, user, ticket.ticket_id);
+      // SLA alerts, recorded outcomes and corrections are the MSP's own record of its service level, and a
+      // correction carries a service manager's reason: MSP staff read them, a seat technician does not.
+      // Asked only when SLA events are requested; staff whose loaded row says so cost no statement.
+      const includeSlaEvents = (opts?.includeSlaEvents ?? false)
+        && await canReadTicketSlaRecord(trx, tenant, user);
       return buildUnifiedTicketTimeline(trx, tenant, ticket.ticket_id, {
         order: opts?.order ?? 'desc',
         includeInternalNotes: true,
         includeTimeEntries: opts?.includeTimeEntries ?? false,
         ...(operationalTimeOnly ? { operationalTimeOnly } : {}),
         includeAlerts: opts?.includeAlerts ?? false,
+        ...(includeSlaEvents ? { includeSlaEvents } : {}),
+        includeExternalLinkActivity: await canSearchTicketOrigins(trx, tenant, user),
         // Client users are refused above, so the reader is an internal user.
         internalReaderId: user,
       });
@@ -104,7 +113,10 @@ export const getTicketActivityRows = withAuth(
       const ticket = await authorizeTicketRecordAccessConcealed({
         trx, tenant, user, ticketId, action: 'read', conceal: 'all',
       });
-      return readTicketActivity(trx, tenant, ticket.ticket_id, { internalReaderId: user });
+      return readTicketActivity(trx, tenant, ticket.ticket_id, {
+        internalReaderId: user,
+        includeExternalLinkActivity: await canSearchTicketOrigins(trx, tenant, user),
+      });
     });
     } catch (error) {
       const expected = ticketActionErrorFrom(error);

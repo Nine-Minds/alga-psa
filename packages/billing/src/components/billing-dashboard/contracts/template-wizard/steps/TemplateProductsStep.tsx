@@ -2,10 +2,11 @@
 
 import React, { useMemo } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
-import { Input } from '@alga-psa/ui/components/Input';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../../ServiceCatalogPicker';
-import { Plus, X, Package } from 'lucide-react';
+import { X, Package } from 'lucide-react';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { TemplateWizardData } from '../TemplateWizard';
 import { TemplateServicePreviewSection } from '../TemplateServicePreviewSection';
@@ -57,7 +58,7 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
         id: `product-${line.service_id}`,
         name:
           line.service_name ||
-          t('templateProducts.preview.unknownProduct', { defaultValue: 'Unknown Product' }),
+          t('templateProducts.preview.unknownProduct', { defaultValue: 'Unknown product' }),
         quantity: line.quantity ?? 1,
         serviceId: line.service_id,
       }));
@@ -83,9 +84,9 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
 
   return (
     <ReflectionContainer id="template-products-step">
-      <div className="space-y-6">
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
+      <div className="space-y-field">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
             {t('templateProducts.heading', { defaultValue: 'Products' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -103,8 +104,8 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
           onRemoveService={handlePreviewRemove}
         />
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('templateProducts.fields.products', { defaultValue: 'Products' })}
           </Label>
@@ -112,10 +113,10 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
           {data.product_services.map((product, index) => (
             <div
               key={index}
-              className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
             >
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`template-product-${index}`} className="text-sm">
                     {t('templateProducts.fields.productNumber', {
                       index: index + 1,
@@ -134,21 +135,19 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`template-product-quantity-${index}`} className="text-sm">
                     {t('templateProducts.fields.quantityOptional', {
-                      defaultValue: 'Quantity (Optional)',
+                      defaultValue: 'Quantity (optional)',
                     })}
                   </Label>
-                  <Input
+                  <NumericInput
                     id={`template-product-quantity-${index}`}
-                    type="number"
-                    min="1"
-                    value={product.quantity ?? 1}
-                    onChange={(event) =>
-                      handleQuantityChange(index, Math.max(1, Number(event.target.value) || 1))
-                    }
                     className="w-24"
+                    maxDecimals={0}
+                    min={1}
+                    value={product.quantity ?? 1}
+                    onChange={(quantity) => handleQuantityChange(index, quantity || 1)}
                   />
                   <p className="text-xs text-[rgb(var(--color-text-400))]">
                     {t('templateProducts.help.quantity', {
@@ -164,23 +163,20 @@ export function TemplateProductsStep({ data, updateData }: TemplateProductsStepP
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveProduct(index)}
-                className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>
             </div>
           ))}
 
-          <Button
+          <CreateButton
             id="template-products-add"
             type="button"
             variant="secondary"
             onClick={handleAddProduct}
-            className="inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            {t('templateProducts.actions.addProduct', { defaultValue: 'Add Product' })}
-          </Button>
+            label={t('templateProducts.actions.addProduct', { defaultValue: 'Add product' })}
+          />
         </div>
       </div>
     </ReflectionContainer>

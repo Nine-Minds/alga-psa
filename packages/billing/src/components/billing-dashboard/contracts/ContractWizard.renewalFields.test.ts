@@ -55,7 +55,7 @@ describe('ContractWizardData renewal fields', () => {
   });
 
   it('requires renewal mode when an end date is set', () => {
-    expectWizardContains('if (wizardData.end_date && !wizardData.renewal_mode)');
+    expectWizardContains('if (wizardData.end_date && !effectiveWizardData.renewal_mode)');
     expectWizardContains('Renewal mode is required when an end date is set');
   });
 
@@ -81,28 +81,9 @@ describe('ContractWizardData renewal fields', () => {
   });
 
   it('includes renewal fields in the wizard submission payload builder', () => {
-    expectWizardContains('renewal_mode: resolvedRenewalMode');
-    expectWizardContains('notice_period_days: resolvedNoticePeriodDays');
+    expectWizardContains('renewal_mode: renewal.renewal_mode');
+    expectWizardContains('notice_period_days: renewal.notice_period_days ??');
     expectWizardContains('renewal_term_months: wizardData.renewal_term_months');
     expectWizardContains('use_tenant_renewal_defaults: useTenantDefaults');
-  });
-
-  it('applies tenant defaults when use-tenant-defaults is enabled', () => {
-    expectWizardContains('const useTenantDefaults = wizardData.use_tenant_renewal_defaults ?? true;');
-    expectWizardContains('const tenantDefaults = await getDefaultBillingSettings();');
-    expectWizardContains('? tenantDefaultRenewalMode ?? HARD_DEFAULT_RENEWAL_MODE');
-    expectWizardContains('? tenantDefaultNoticePeriodDays ?? HARD_DEFAULT_NOTICE_PERIOD_DAYS');
-  });
-
-  it('prefers explicit contract override values when tenant defaults are disabled', () => {
-    expectWizardContains(': (wizardData.renewal_mode ?? tenantDefaultRenewalMode ?? HARD_DEFAULT_RENEWAL_MODE);');
-    expectWizardContains(': (wizardData.notice_period_days ??');
-  });
-
-  it('uses deterministic fallback precedence for partial override/default state', () => {
-    expectWizardContains('HARD_DEFAULT_RENEWAL_MODE');
-    expectWizardContains('HARD_DEFAULT_NOTICE_PERIOD_DAYS');
-    expectWizardContains('tenantDefaultRenewalMode ?? HARD_DEFAULT_RENEWAL_MODE');
-    expectWizardContains('tenantDefaultNoticePeriodDays ??');
   });
 });

@@ -56,7 +56,10 @@
     "hint": "Najedź na klawisz, aby zobaczyć podgląd; kliknij, aby zmienić przypisanie. Przełącz warstwy modyfikatorów powyżej, aby zobaczyć skróty z prefiksem.",
     "modified": "Zmodyfikowano",
     "notSet": "Nie ustawiono",
-    "modHint": "mod odpowiada {{modKey}} na tym urządzeniu"
+    "modHint": "mod odpowiada {{modKey}} na tym urządzeniu",
+    "layers": {
+      "plain": "Bez modyfikatorów"
+    }
   },
   "help": {
     "title": "Skróty klawiaturowe",
@@ -396,6 +399,12 @@
         "label": "Pokaż podpowiedzi do odnośników w nowej karcie",
         "description": "Pokaż podpowiedzi klawiaturowe i, jeśli to możliwe, otwieraj odnośniki w nowej karcie."
       }
+    },
+    "designer": {
+      "toggleFocusMode": {
+        "label": "Przełącz tryb skupienia",
+        "description": "Rozszerz edytor układu na całe okno lub wróć do zwykłego układu."
+      }
     }
   },
   "platform": {
@@ -426,5 +435,10 @@
       "recordPrompt": "Nagraj makro: naciśnij rejestr",
       "playPrompt": "Odtwórz makro: naciśnij rejestr"
     }
+  },
+  "profiles": {
+    "default": "Domyślny",
+    "vim": "Styl Vim",
+    "emacs": "Styl Emacs"
   }
 }
