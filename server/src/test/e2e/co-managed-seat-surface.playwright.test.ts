@@ -225,7 +225,8 @@ test.describe('Co-managed seat: the operational surface resolves per principal (
 /**
  * T009 (S7, F010 / F011), seat-technician steps: a seat technician adds a contact from Add Ticket.
  *
- * STATUS: run and passing (headless Chromium, against a running app and its database; no web server is started).
+ * STATUS: run and passing at 207b780848 (headless Chromium, against a running app and its database; no web server is started).
+ * Seeding runs inside runAsCoManagedSeatLifecycle, which the managed-role ownership guard requires for the seat-role user_roles row.
  * The add-client absence check is scoped to the quick-add contact dialog (the ticket's own client picker shows
  * 'Add new client'). The server-side halves also run as database tests:
  *   server/src/test/integration/coManagedSeatContactCreate.db.test.ts           create, other client, no client,
