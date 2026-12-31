@@ -233,7 +233,7 @@
           "title": "De instellingen van de Microsoft-provider zijn niet geconfigureerd.",
           "body": "Configureer eerst de providers in Instellingen → Integraties → Providers en kom dan terug om Outlook Calendar te verbinden.",
           "openSettings": "Providerinstellingen openen",
-          "suppliedApp": "Onder Providers kunt u Microsoft instellen met de toepassing die AlgaPSA levert. Een Entra-app-registratie is niet nodig."
+          "suppliedApp": "Onder providers kunt u Microsoft instellen met de toepassing die AlgaPSA levert. Een Entra-app-registratie is niet nodig."
         },
         "setupReason": {
           "unsupported_consumer": "Niet-ondersteund Microsoft-consumententype voor Agenda.",

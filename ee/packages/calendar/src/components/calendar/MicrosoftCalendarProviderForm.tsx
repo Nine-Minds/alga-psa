@@ -469,7 +469,7 @@ export function MicrosoftCalendarProviderForm({
                     </div>
                     {platformOffered && (
                       <div id="microsoft-calendar-supplied-app-offer" className="text-sm text-muted-foreground">
-                        {t('calendar.providers.microsoft.configAlert.suppliedApp', { defaultValue: 'In Providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required.' })}
+                        {t('calendar.providers.microsoft.configAlert.suppliedApp', { defaultValue: 'In providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required.' })}
                       </div>
                     )}
                     <Button

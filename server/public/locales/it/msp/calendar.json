@@ -233,7 +233,7 @@
           "title": "Le impostazioni del provider Microsoft non sono configurate.",
           "body": "Configura prima i provider in Impostazioni → Integrazioni → Provider, poi torna qui per collegare Outlook Calendar.",
           "openSettings": "Apri impostazioni provider",
-          "suppliedApp": "In Provider puoi configurare Microsoft con l'applicazione fornita da AlgaPSA. Non è richiesta alcuna registrazione di app Entra."
+          "suppliedApp": "In provider puoi configurare Microsoft con l'applicazione fornita da AlgaPSA. Non è richiesta alcuna registrazione di app Entra."
         },
         "setupReason": {
           "unsupported_consumer": "Tipo di consumatore Microsoft non supportato per il calendario.",

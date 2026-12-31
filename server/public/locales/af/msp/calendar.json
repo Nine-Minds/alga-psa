@@ -233,7 +233,7 @@
           "title": "Microsoft is nog nie as verskaffer opgestel nie.",
           "body": "Stel eers die verskaffers onder Instellings → Integrasies → Verskaffers op. Keer dan hierheen terug om Outlook Calendar te koppel.",
           "openSettings": "Maak verskafferinstellings oop",
-          "suppliedApp": "Onder Verskaffers kan u Microsoft opstel met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie."
+          "suppliedApp": "Onder verskaffers kan u Microsoft opstel met die toepassing wat AlgaPSA verskaf. Geen Entra-toepassingsregistrasie is nodig nie."
         },
         "setupReason": {
           "unsupported_consumer": "Kalender ondersteun nie hierdie tipe Microsoft-integrasie nie.",

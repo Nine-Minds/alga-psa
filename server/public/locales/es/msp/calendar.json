@@ -233,7 +233,7 @@
           "title": "La configuración del proveedor de Microsoft no está establecida.",
           "body": "Configure primero los proveedores en Configuración → Integraciones → Proveedores y, a continuación, vuelva aquí para conectar Outlook Calendar.",
           "openSettings": "Abrir configuración de proveedores",
-          "suppliedApp": "En Proveedores puede configurar Microsoft con la aplicación que suministra AlgaPSA. No se necesita un registro de aplicación de Entra."
+          "suppliedApp": "En proveedores puede configurar Microsoft con la aplicación que suministra AlgaPSA. No se necesita un registro de aplicación de Entra."
         },
         "setupReason": {
           "unsupported_consumer": "Tipo de consumidor de Microsoft no compatible para el calendario.",

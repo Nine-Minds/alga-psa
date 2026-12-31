@@ -233,7 +233,7 @@
           "title": "Microsoft provider settings are not configured.",
           "body": "Configure Providers first in Settings → Integrations → Providers, then return here to connect Outlook Calendar.",
           "openSettings": "Open Providers settings",
-          "suppliedApp": "In Providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required."
+          "suppliedApp": "In providers you can set up Microsoft with the application AlgaPSA supplies. No Entra app registration is required."
         },
         "setupReason": {
           "unsupported_consumer": "Unsupported Microsoft consumer type for Calendar.",

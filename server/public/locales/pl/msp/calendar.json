@@ -233,7 +233,7 @@
           "title": "Ustawienia dostawcy Microsoft nie są skonfigurowane.",
           "body": "Najpierw skonfiguruj dostawców w Ustawienia → Integracje → Dostawcy, a następnie wróć tutaj, aby połączyć Outlook Calendar.",
           "openSettings": "Otwórz ustawienia dostawców",
-          "suppliedApp": "W sekcji Dostawcy możesz skonfigurować Microsoft przy użyciu aplikacji udostępnianej przez AlgaPSA. Rejestracja aplikacji Entra nie jest wymagana."
+          "suppliedApp": "W sekcji dostawcy możesz skonfigurować Microsoft przy użyciu aplikacji udostępnianej przez AlgaPSA. Rejestracja aplikacji Entra nie jest wymagana."
         },
         "setupReason": {
           "unsupported_consumer": "Nieobsługiwany typ konsumenta Microsoft dla kalendarza.",

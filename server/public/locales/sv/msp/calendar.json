@@ -233,7 +233,7 @@
           "title": "Inställningarna för Microsoft-leverantören har inte konfigurerats.",
           "body": "Konfigurera först leverantörer under Inställningar → Integrationer → Leverantörer och återvänd sedan hit för att ansluta Outlook-kalendern.",
           "openSettings": "Öppna leverantörsinställningar",
-          "suppliedApp": "Under Leverantörer kan du konfigurera Microsoft med det program som AlgaPSA tillhandahåller. Ingen Entra-appregistrering behövs."
+          "suppliedApp": "Under leverantörer kan du konfigurera Microsoft med det program som AlgaPSA tillhandahåller. Ingen Entra-appregistrering behövs."
         },
         "setupReason": {
           "unsupported_consumer": "Microsoft-konsumenttypen stöds inte för kalendern.",
