@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialDaysRemaining_many": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialExpiresIn_few": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
-    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden."
+    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
+    "trialWithWrongTenantLicense": "Pro-proefperiode actief tot {{date}}. De opgeslagen licentie is voor een andere appliance uitgegeven en neemt het daarna niet over. Activeer de juiste licentie om Pro te behouden."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1833,7 +1834,7 @@
       "documentTitle": "{{client}} autoriseren",
       "consentTitle": "Toegang autoriseren",
       "consentRequest": "<strong>{{client}}</strong> vraagt toegang tot AlgaPSA <em>namens u</em>.",
-      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Instellingen → MCP.",
+      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Profiel → API & MCP.",
       "approve": "Goedkeuren",
       "deny": "Weigeren"
     },

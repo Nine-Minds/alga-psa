@@ -92,7 +92,8 @@
     "paymentFailedEnded": "Pro ha finalizado — pago fallido. Su appliance funciona con Essentials.",
     "paymentFailedEndedEnding": "Su suscripción Pro ha finalizado — pago fallido. Pro seguirá activo hasta el {{date}}. Vuelva a suscribirse para conservar Pro.",
     "paymentFailedEndedEndingNoDate": "Su suscripción Pro ha finalizado — pago fallido. Vuelva a suscribirse para conservar Pro.",
-    "updatePaymentMethod": "Actualizar método de pago"
+    "updatePaymentMethod": "Actualizar método de pago",
+    "trialWithWrongTenantLicense": "Prueba Pro activa hasta el {{date}}. La licencia almacenada se emitió para un dispositivo diferente y no la reemplazará después. Active la licencia correcta para conservar Pro."
   },
   "nav": {
     "dashboard": "Panel",
@@ -1834,7 +1835,7 @@
       "documentTitle": "Autorizar a {{client}}",
       "consentTitle": "Autorizar acceso",
       "consentRequest": "<strong>{{client}}</strong> solicita acceso a AlgaPSA <em>en su nombre</em>.",
-      "consentScope": "La aplicación podrá usar las herramientas de MCP con los mismos permisos que usted tiene en este espacio de trabajo. Puede desconectarla en cualquier momento desde Configuración → MCP.",
+      "consentScope": "La aplicación podrá usar las herramientas de MCP con los mismos permisos que usted tiene en este espacio de trabajo. Puede desconectarla en cualquier momento desde Perfil → API y MCP.",
       "approve": "Aprobar",
       "deny": "Denegar"
     },

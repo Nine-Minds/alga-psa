@@ -6027,13 +6027,19 @@
       "empty": "Nessun client connesso.",
       "meta": "{{host}} · connesso il {{date}}",
       "disconnect": "Disconnetti",
+      "serverUrl": {
+        "label": "Indirizzo del server MCP",
+        "help": "Aggiungi questo indirizzo nella tua app IA per connetterla.",
+        "copied": "Indirizzo copiato",
+        "copyFailed": "Impossibile copiare l'indirizzo."
+      },
       "errors": {
         "load": "Impossibile caricare le connessioni.",
         "disconnect": "Impossibile disconnettere il client."
       },
       "dialog": {
         "title": "Disconnetti client",
-        "message": "Vuoi disconnettere \"{{name}}\"? Perderà immediatamente l’accesso e dovrà essere autorizzato di nuovo per riconnettersi.",
+        "message": "Disconnettere «{{name}}»? L’accesso verrà revocato immediatamente e le sottoscrizioni agli eventi del client verranno eliminate. Per riconnetterlo dovrai autorizzarlo di nuovo.",
         "confirm": "Disconnetti",
         "cancel": "Annulla"
       }

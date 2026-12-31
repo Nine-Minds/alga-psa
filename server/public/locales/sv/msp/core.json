@@ -522,6 +522,7 @@
       "importExport": "Import/export",
       "email": "E-post",
       "integrations": "Integrationer",
+      "mcpServer": "MCP-server",
       "extensions": "Tillägg",
       "experimentalFeatures": "Experimentella funktioner",
       "profile": "Profil",

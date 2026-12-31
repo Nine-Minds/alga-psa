@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialDaysRemaining_many": "Avaliação Pro ativa — {{count}} dias restantes.",
     "trialExpiresIn_few": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
-    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro."
+    "trialExpiresIn_many": "A avaliação Pro expira em {{count}} dias. Insira uma chave de licença para manter os recursos Pro.",
+    "trialWithWrongTenantLicense": "Avaliação Pro ativa até {{date}}. A licença armazenada foi emitida para outra instância e não entrará em vigor depois disso. Ative a licença correta para manter o Pro."
   },
   "nav": {
     "dashboard": "Painel",
@@ -1834,7 +1835,7 @@
       "documentTitle": "Autorizar {{client}}",
       "consentTitle": "Autorizar acesso",
       "consentRequest": "<strong>{{client}}</strong> está solicitando acesso ao AlgaPSA <em>em seu nome</em>.",
-      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Configurações → MCP.",
+      "consentScope": "O aplicativo poderá usar as ferramentas MCP com suas próprias permissões neste espaço de trabalho. Você pode desconectá-lo a qualquer momento em Perfil → API e MCP.",
       "approve": "Aprovar",
       "deny": "Negar"
     },

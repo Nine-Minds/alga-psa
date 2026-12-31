@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialDaysRemaining_many": "Pro-Testphase aktiv — noch {{count}} Tage.",
     "trialExpiresIn_few": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
-    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten."
+    "trialExpiresIn_many": "Die Pro-Testphase läuft in {{count}} Tagen ab. Geben Sie einen Lizenzschlüssel ein, um die Pro-Funktionen zu behalten.",
+    "trialWithWrongTenantLicense": "Pro-Testphase aktiv bis {{date}}. Die gespeicherte Lizenz wurde für eine andere Appliance ausgestellt und greift danach nicht. Aktivieren Sie die richtige Lizenz, um Pro zu behalten."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1833,7 +1834,7 @@
       "documentTitle": "{{client}} autorisieren",
       "consentTitle": "Zugriff autorisieren",
       "consentRequest": "<strong>{{client}}</strong> fordert Zugriff auf AlgaPSA <em>in Ihrem Namen</em> an.",
-      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Einstellungen → MCP trennen.",
+      "consentScope": "Die Anwendung kann die MCP-Tools mit Ihren eigenen Berechtigungen in diesem Arbeitsbereich verwenden. Sie können die Verbindung jederzeit unter Profil → API & MCP trennen.",
       "approve": "Genehmigen",
       "deny": "Ablehnen"
     },

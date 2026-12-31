@@ -6027,13 +6027,19 @@
       "empty": "Keine verbundenen Clients.",
       "meta": "{{host}} · verbunden am {{date}}",
       "disconnect": "Trennen",
+      "serverUrl": {
+        "label": "MCP-Serveradresse",
+        "help": "Fügen Sie diese Adresse in Ihrer KI-App hinzu, um sie zu verbinden.",
+        "copied": "Adresse kopiert",
+        "copyFailed": "Die Adresse konnte nicht kopiert werden."
+      },
       "errors": {
         "load": "Verbindungen konnten nicht geladen werden.",
         "disconnect": "Verbindung konnte nicht getrennt werden."
       },
       "dialog": {
         "title": "Client trennen",
-        "message": "\"{{name}}\" trennen? Der Client verliert sofort den Zugriff und muss erneut autorisiert werden, um die Verbindung wiederherzustellen.",
+        "message": "„{{name}}“ trennen? Der Zugriff wird sofort widerrufen und die Ereignisabonnements des Clients werden gelöscht. Für eine erneute Verbindung müssen Sie den Client wieder autorisieren.",
         "confirm": "Trennen",
         "cancel": "Abbrechen"
       }
