@@ -648,3 +648,335 @@ describe('slaTicketWorkflow integration', () => {
     }
   });
 });
+
+describe('slaTicketWorkflow history rollover', () => {
+  const longTarget = { ...target, response_time_minutes: 100, resolution_time_minutes: 200 };
+  const allThresholds = [50, 75, 90, 100];
+  const MINUTE = 60_000;
+
+  const input = (ticketId: string, overrides: Record<string, unknown> = {}) => ({
+    ticketId,
+    tenantId: 'tenant-rollover',
+    policyTargets: [longTarget],
+    businessHoursSchedule: schedule24x7,
+    ...overrides,
+  });
+
+  const sent = (notifications: Array<{ phase: string; thresholdPercent: number }>) =>
+    notifications.map((entry) => `${entry.phase}:${entry.thresholdPercent}`);
+  const every = (phase: 'response' | 'resolution') => allThresholds.map((threshold) => `${phase}:${threshold}`);
+
+  /** Status and history length of every run of a workflow, oldest first. */
+  async function runChain(env: TestWorkflowEnvironment, workflowId: string, firstRunId: string) {
+    const runs: Array<{ status: string; events: number }> = [];
+    let runId: string | undefined = firstRunId;
+    while (runId) {
+      const run = env.client.workflow.getHandle(workflowId, runId);
+      const { status } = await run.describe();
+      const events = (await run.fetchHistory()).events ?? [];
+      runs.push({ status: status.name, events: events.length });
+      runId = events.at(-1)?.workflowExecutionContinuedAsNewEventAttributes?.newExecutionRunId ?? undefined;
+    }
+    return runs;
+  }
+
+  function expectShortRuns(runs: Array<{ status: string; events: number }>) {
+    expect(runs.length).toBeGreaterThanOrEqual(4);
+    for (const run of runs.slice(0, -1)) {
+      expect(run.status).toBe('CONTINUED_AS_NEW');
+      expect(run.events).toBeGreaterThanOrEqual(400);
+      expect(run.events).toBeLessThan(440);
+    }
+  }
+
+  it('keeps the clock, pause and notifications across repeated rollovers on the default limit', async () => {
+    let startedAt: string | undefined;
+    const audits: string[] = [];
+    const { env, worker, taskQueue, notifications } = await setupWorkflowTest({
+      calculateNextWakeTime: async ({ currentTime, targetMinutes, pauseMinutes }: { currentTime: string; targetMinutes: number; pauseMinutes: number }) => {
+        startedAt ??= currentTime;
+        return new Date(new Date(currentTime).getTime() + (targetMinutes + pauseMinutes) * MINUTE).toISOString();
+      },
+      recordSlaAuditLog: async ({ eventType }: { eventType: string }) => {
+        audits.push(eventType);
+      },
+    });
+    try {
+      await worker.runUntil(async () => {
+        const workflowId = 'sla-rollover-long-pause';
+        const handle = await env.client.workflow.start(slaTicketWorkflow, {
+          args: [input('ticket-long-pause')], taskQueue, workflowId,
+        });
+        const latest = env.client.workflow.getHandle(workflowId);
+
+        await env.sleep(80 * MINUTE);
+        await latest.signal('completeResponse', { met: true });
+        await env.sleep(30 * MINUTE);
+        const beforePause = ['response:50', 'response:75', 'resolution:50'];
+        expect(sent(notifications)).toEqual(beforePause);
+
+        await latest.signal('pause', { reason: 'awaiting_client' });
+        const paused = await latest.query<any>('getState');
+        const pauseStartedAt = paused.pauseState.pauseStartedAt;
+        expect(pauseStartedAt).toBeTruthy();
+
+        await env.sleep(8 * 60 * MINUTE);
+        expect((await runChain(env, workflowId, handle.firstExecutionRunId)).length).toBeGreaterThanOrEqual(4);
+        const carried = await latest.query<any>('getState');
+        expect(carried.pauseState.pauseStartedAt).toBe(pauseStartedAt);
+        expect(carried.pauseState.totalPauseMinutes).toBe(0);
+        expect(sent(notifications)).toEqual(beforePause);
+
+        const resumedAt = await env.currentTimeMs();
+        await latest.signal('resume');
+        await handle.result();
+
+        const final = await latest.query<any>('getState');
+        const pauseMinutes = final.pauseState.totalPauseMinutes;
+        const expectedPause = Math.floor((resumedAt - new Date(pauseStartedAt).getTime()) / MINUTE);
+        expect(pauseMinutes).toBeGreaterThanOrEqual(expectedPause);
+        expect(pauseMinutes).toBeLessThanOrEqual(expectedPause + 1);
+        expect(final.resolutionDeadline)
+          .toBe(new Date(new Date(startedAt!).getTime() + (200 + pauseMinutes) * MINUTE).toISOString());
+        expectShortRuns(await runChain(env, workflowId, handle.firstExecutionRunId));
+      });
+
+      expect(sent(notifications)).toEqual(['response:50', 'response:75', ...every('resolution')]);
+      expect(audits).toEqual(['sla_response_completed']);
+    } finally {
+      await env.teardown();
+    }
+  });
+
+  it('shifts recovered deadlines once for a pause that spans several rollovers', async () => {
+    const { env, worker, taskQueue, notifications } = await setupWorkflowTest();
+    try {
+      await worker.runUntil(async () => {
+        const workflowId = 'sla-rollover-recovered';
+        const now = await env.currentTimeMs();
+        const startedAtMs = now - 60 * MINUTE;
+        const at = (minutes: number) => new Date(startedAtMs + minutes * MINUTE).toISOString();
+        const pausedAtMs = now - 10 * MINUTE;
+        const recoveryTiming = {
+          startedAt: at(0),
+          responseDeadline: at(120),
+          resolutionDeadline: at(220),
+          totalPauseMinutes: 20,
+          pausedAt: new Date(pausedAtMs).toISOString(),
+          responseCompleted: false,
+        };
+        const handle = await env.client.workflow.start(slaTicketWorkflow, {
+          args: [input('ticket-recovered', { recoveryTiming })], taskQueue, workflowId,
+        });
+
+        await env.sleep(8 * 60 * MINUTE);
+        expect(notifications).toEqual([]);
+        const resumedAt = await env.currentTimeMs();
+        await handle.signal('resume');
+        await handle.result();
+
+        const final = await env.client.workflow.getHandle(workflowId).query<any>('getState');
+        const thisPause = final.pauseState.totalPauseMinutes - 20;
+        const expectedPause = Math.floor((resumedAt - pausedAtMs) / MINUTE);
+        expect(thisPause).toBeGreaterThanOrEqual(expectedPause);
+        expect(thisPause).toBeLessThanOrEqual(expectedPause + 1);
+        expect(final.responseDeadline).toBe(at(120 + thisPause));
+        expect(final.resolutionDeadline).toBe(at(220 + thisPause));
+        expectShortRuns(await runChain(env, workflowId, handle.firstExecutionRunId));
+      });
+
+      expect(sent(notifications)).toEqual([...every('response'), ...every('resolution')]);
+    } finally {
+      await env.teardown();
+    }
+  });
+
+  // A limit of one event makes every rollover check due, so a signal sent from
+  // inside the preceding activity lands just before the decision.
+  async function signalBeforeRollover(
+    ticketId: string,
+    signal: 'cancel' | 'completeResolution' | 'completeResponse' | 'resume',
+    activityOverrides: (send: () => Promise<void>) => Record<string, any> = () => ({}),
+  ) {
+    let pauseChecks = 0;
+    const audits: string[] = [];
+    let workflowId = '';
+    let env!: TestWorkflowEnvironment;
+    const send = () => env.client.workflow.getHandle(workflowId)
+      .signal(signal, ...(signal.startsWith('complete') ? [{ met: true }] : []));
+    const setup = await setupWorkflowTest({
+      getTicketSlaPauseState: async () => {
+        pauseChecks += 1;
+        if (pauseChecks === 1) {
+          await send();
+          return { paused: true, reason: 'awaiting_client' };
+        }
+        // Lets a run that was not ended by the signal resume and finish.
+        return { paused: false, reason: null };
+      },
+      recordSlaAuditLog: async ({ eventType }: { eventType: string }) => {
+        audits.push(eventType);
+      },
+      ...activityOverrides(send),
+    });
+    env = setup.env;
+    workflowId = `sla-rollover-${ticketId}`;
+    const start = () => env.client.workflow.start(slaTicketWorkflow, {
+      args: [input(ticketId, { continueAsNewAfterEvents: 1 })], taskQueue: setup.taskQueue, workflowId,
+    });
+    return { ...setup, workflowId, start, audits, pauseChecks: () => pauseChecks };
+  }
+
+  for (const [signal, audit] of [
+    ['cancel', []],
+    ['completeResolution', ['sla_resolution_completed']],
+  ] as const) {
+    it(`finishes instead of rolling over when ${signal} arrives during a paused sweep`, async () => {
+      const test = await signalBeforeRollover(`paused-${signal}`, signal);
+      try {
+        await test.worker.runUntil(async () => {
+          const handle = await test.start();
+          await handle.signal('pause', { reason: 'awaiting_client' });
+          await handle.result();
+          expect((await runChain(test.env, test.workflowId, handle.firstExecutionRunId)).map((run) => run.status))
+            .toEqual(['COMPLETED']);
+        });
+        expect(test.pauseChecks()).toBe(1);
+        expect(test.notifications).toEqual([]);
+        expect(test.audits).toEqual(audit);
+      } finally {
+        await test.env.teardown();
+      }
+    });
+  }
+
+  it('carries a response completion that arrives during a paused sweep into the next run', async () => {
+    const test = await signalBeforeRollover('paused-completeResponse', 'completeResponse');
+    try {
+      await test.worker.runUntil(async () => {
+        const handle = await test.start();
+        await handle.signal('pause', { reason: 'awaiting_client' });
+        await handle.result();
+        const runs = await runChain(test.env, test.workflowId, handle.firstExecutionRunId);
+        expect(runs.length).toBeGreaterThan(1);
+      });
+      expect(test.audits).toEqual(['sla_response_completed']);
+      expect(sent(test.notifications)).toEqual(every('resolution'));
+    } finally {
+      await test.env.teardown();
+    }
+  });
+
+  it('keeps tracking across rollovers when resume arrives during a paused sweep', async () => {
+    const test = await signalBeforeRollover('paused-resume', 'resume');
+    try {
+      await test.worker.runUntil(async () => {
+        const handle = await test.start();
+        await handle.signal('pause', { reason: 'awaiting_client' });
+        await handle.result();
+        const runs = await runChain(test.env, test.workflowId, handle.firstExecutionRunId);
+        expect(runs.length).toBeGreaterThan(1);
+        const final = await test.env.client.workflow.getHandle(test.workflowId).query<any>('getState');
+        expect(final.pauseState.isPaused).toBe(false);
+        expect(final.pauseState.totalPauseMinutes).toBeGreaterThanOrEqual(5);
+      });
+      expect(test.pauseChecks()).toBe(1);
+      expect(sent(test.notifications)).toEqual([...every('response'), ...every('resolution')]);
+    } finally {
+      await test.env.teardown();
+    }
+  });
+
+  it('finishes instead of rolling over when cancel arrives during an active wake point', async () => {
+    const notified: number[] = [];
+    const test = await signalBeforeRollover('active-cancel', 'cancel', (send) => ({
+      sendSlaNotification: async ({ thresholdPercent }: { thresholdPercent: number }) => {
+        notified.push(thresholdPercent);
+        await send();
+      },
+    }));
+    try {
+      await test.worker.runUntil(async () => {
+        const handle = await test.start();
+        await handle.result();
+        expect((await runChain(test.env, test.workflowId, handle.firstExecutionRunId)).map((run) => run.status))
+          .toEqual(['COMPLETED']);
+      });
+      expect(notified).toEqual([50]);
+    } finally {
+      await test.env.teardown();
+    }
+  });
+
+  it('finishes when cancel arrives while the rollover is draining another handler', async () => {
+    const audits: string[] = [];
+    let ticketWorkflowId = '';
+    let env!: TestWorkflowEnvironment;
+    const workflow = () => env.client.workflow.getHandle(ticketWorkflowId);
+    // True once the workflow has run past the sweep's last activity, which
+    // leaves it waiting in the rollover for the audit handler to finish.
+    const sweepProcessed = async () => {
+      const events = (await workflow().fetchHistory()).events ?? [];
+      const scheduled = events.find((event) =>
+        event.activityTaskScheduledEventAttributes?.activityType?.name === 'getTicketSlaPauseState');
+      const completed = events.findIndex((event) =>
+        String(event.activityTaskCompletedEventAttributes?.scheduledEventId) === String(scheduled?.eventId));
+      return completed >= 0 && events.slice(completed).some((event) => event.workflowTaskCompletedEventAttributes);
+    };
+    const test = await signalBeforeRollover('draining-cancel', 'completeResponse', () => ({
+      recordSlaAuditLog: async ({ eventType }: { eventType: string }) => {
+        await expect.poll(sweepProcessed, { timeout: 15_000 }).toBe(true);
+        await workflow().signal('cancel');
+        audits.push(eventType);
+      },
+    }));
+    env = test.env;
+    ticketWorkflowId = test.workflowId;
+    try {
+      await test.worker.runUntil(async () => {
+        const handle = await test.start();
+        await handle.signal('pause', { reason: 'awaiting_client' });
+        await handle.result();
+        expect((await runChain(env, ticketWorkflowId, handle.firstExecutionRunId)).map((run) => run.status))
+          .toEqual(['COMPLETED']);
+      });
+      expect(audits).toEqual(['sla_response_completed']);
+      expect(test.notifications).toEqual([]);
+    } finally {
+      await env.teardown();
+    }
+  });
+
+  it('accepts a cancel sent by workflow ID just after a rollover', async () => {
+    let closeChecks = 0;
+    let env!: TestWorkflowEnvironment;
+    const workflowId = 'sla-rollover-signal-after';
+    const setup = await setupWorkflowTest({
+      completeIfTicketClosed: async () => {
+        closeChecks += 1;
+        // Active run: startup, first wake point, then the new run's startup.
+        if (closeChecks === 3) {
+          await env.client.workflow.getHandle(workflowId).signal('cancel');
+        }
+        return { closed: false, responseMet: null, resolutionMet: null };
+      },
+    });
+    env = setup.env;
+    try {
+      await setup.worker.runUntil(async () => {
+        const handle = await env.client.workflow.start(slaTicketWorkflow, {
+          args: [input('ticket-signal-after', { continueAsNewAfterEvents: 1 })],
+          taskQueue: setup.taskQueue,
+          workflowId,
+        });
+        await handle.result();
+        expect((await runChain(env, workflowId, handle.firstExecutionRunId)).map((run) => run.status))
+          .toEqual(['CONTINUED_AS_NEW', 'COMPLETED']);
+      });
+      expect(closeChecks).toBe(3);
+      expect(sent(setup.notifications)).toEqual(['response:50']);
+    } finally {
+      await env.teardown();
+    }
+  });
+});

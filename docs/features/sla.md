@@ -405,7 +405,7 @@ ALTER TABLE clients ADD COLUMN sla_policy_id    UUID;  -- FK to sla_policies (cl
 - Signal handlers: pause, resume, completeResponse, completeResolution, cancel
 - State query for real-time SLA status
 - **Pause self-healing**: while paused, the workflow polls `getTicketSlaPauseState` every 5 minutes to detect a missed resume signal. If a pause/resume cycle interrupts a threshold wait, the workflow re-enters the same threshold on resume rather than skipping it — threshold notifications always fire for in-progress waits.
-- **History management**: when Temporal's event history reaches 10,000 events (or the server requests a rollover), the workflow executes `continueAsNew`, carrying the SLA clock, pause state, notified thresholds, and deadlines forward. This prevents the 51,200-event hard limit from ever being reached on long-running or heavily-paused tickets.
+- **History management**: when Temporal's event history reaches 400 events (or the server requests a rollover), the workflow executes `continueAsNew`, carrying the SLA clock, pause state, notified thresholds, and deadlines forward. A paused run rolls over after about two hours. A run that has been cancelled or resolution-completed finishes instead of rolling over. Runs started before the 400-event limit was introduced keep the earlier 10,000-event limit until their next rollover.
 
 ## Integration Points
 
