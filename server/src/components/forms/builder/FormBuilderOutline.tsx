@@ -135,7 +135,7 @@ export function FormBuilderOutline({
   }
 
   return (
-    <div id="service-request-form-outline" className="space-y-3 px-2 py-3">
+    <div id="service-request-form-outline" className="space-y-block px-2 py-3">
       {groups.map((group, groupIndex) => (
         <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-0.5">
           {group.section ? (

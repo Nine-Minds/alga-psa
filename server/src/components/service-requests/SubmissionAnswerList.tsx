@@ -56,9 +56,9 @@ export function SubmissionAnswerList({
   }));
 
   return (
-    <dl className="space-y-4">
+    <dl className="space-y-block">
       {answerGroups.map((group, groupIndex) => (
-        <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-2">
+        <div key={group.section?.key ?? `group-${groupIndex}`} className="space-y-head">
           {group.section ? (
             <p className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
               {group.section.label ?? group.section.key}
@@ -82,7 +82,7 @@ export function SubmissionAnswerList({
                   {display.kind === 'missing' ? (
                     <span className="text-[rgb(var(--color-text-500))]">{labels.noResponse}</span>
                   ) : display.kind === 'attachments' ? (
-                    <ul className="space-y-1">
+                    <ul className="space-y-fact">
                       {(display.attachments ?? []).map((attachment) => (
                         <li key={`${key}-${attachment.submission_attachment_id}`}>
                           <span className="font-medium">
