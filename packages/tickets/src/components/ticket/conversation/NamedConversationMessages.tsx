@@ -81,8 +81,8 @@ function ReplyParent({ elementId, parent, onJump }: {
   const excerpt = text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')
     || (parent.files?.length ? t('navigator.messages.replyAttachmentOnly') : '');
   return (
-    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="sm"
-      className="w-full min-w-0 flex-col items-start border-s-2 border-border px-2 text-start text-xs"
+    <Button id={`${elementId}-parent`} label={label} type="button" variant="link" size="inline"
+      className="w-full min-w-0 flex-col items-start border-s-2 border-border text-start text-xs"
       onClick={() => onJump(parent.comment_id)}>
       <span className="max-w-full break-words">{label}</span>
       <span className="max-w-full truncate font-normal text-muted-foreground">{excerpt}</span>

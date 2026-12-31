@@ -307,7 +307,7 @@ export function MspSsoLoginDomainsSettings() {
               onClick={() => handleRequestClaim(newDomain)}
               disabled={!newDomain.trim() || Boolean(claimActionKey)}
             >
-              <Plus className="h-4 w-4 mr-1" />
+              <Plus className="h-4 w-4" />
               {t('integrations.sso.msp.requestClaim', { defaultValue: 'Request claim' })}
             </Button>
           </SettingsRow>
@@ -407,7 +407,7 @@ export function MspSsoLoginDomainsSettings() {
               onClick={load}
               disabled={loading || Boolean(claimActionKey)}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </SettingsRow>
@@ -475,7 +475,7 @@ export function MspSsoLoginDomainsSettings() {
               onClick={load}
               disabled={loading || saving}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.sso.msp.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
 

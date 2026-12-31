@@ -591,7 +591,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
 
   if (!invoiceId) {
     return (
-      <Card className="h-full">
+      <Card>
         <div className="p-card flex items-center justify-center h-64 text-muted-foreground">
           <div className="text-center">
             <FileText className="h-12 w-12 mx-auto mb-head text-muted-foreground" />
@@ -607,7 +607,7 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
   }
 
   return (
-    <Card className="h-full">
+    <Card>
       <div className="p-card" ref={containerRef}>
         {previewAuthenticationExpired ? (
           <Alert variant="warning" className="mb-block">

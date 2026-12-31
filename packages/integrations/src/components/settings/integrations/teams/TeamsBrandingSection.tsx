@@ -299,7 +299,7 @@ export function TeamsBrandingSection({
             }}
             trigger={
               <Button id="teams-branding-accent-color" variant="outline">
-                <span className="mr-2 h-5 w-5 rounded border border-border" style={{ backgroundColor: current.accentColor }} />
+                <span className="h-5 w-5 rounded border border-border" style={{ backgroundColor: current.accentColor }} />
                 {current.accentColor}
               </Button>
             }
@@ -353,7 +353,7 @@ export function TeamsBrandingSection({
                   onClick={() => fileInputRef.current?.click()}
                   disabled={busy !== null}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
+                  <Upload className="h-4 w-4" />
                   {t('integrations.teams.settings.branding.icon.choose', { defaultValue: 'Choose image' })}
                 </Button>
               </>
@@ -419,7 +419,7 @@ export function TeamsBrandingSection({
         </SettingsField>
 
         <Button id="teams-branding-reset" variant="outline" onClick={() => void handleReset()} disabled={busy !== null}>
-          <RotateCcw className="mr-2 h-4 w-4" />
+          <RotateCcw className="h-4 w-4" />
           {t('integrations.teams.settings.branding.reset', { defaultValue: 'Reset to tenant branding' })}
         </Button>
       </>

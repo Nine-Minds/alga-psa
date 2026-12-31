@@ -495,7 +495,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
           onClick={() => void loadPolicies()}
           disabled={loading}
         >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5" />
           {t('common:actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       )}

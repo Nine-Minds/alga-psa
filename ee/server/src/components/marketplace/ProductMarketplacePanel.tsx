@@ -559,7 +559,7 @@ export default function ProductMarketplacePanel({
               setManualNote('');
             }}
           >
-            <DollarSign className="mr-1 h-3.5 w-3.5" />
+            <DollarSign className="h-3.5 w-3.5" />
             {t('marketplace.product.offers.recordManualCost', { defaultValue: 'Manual cost' })}
           </Button>
         ),
@@ -629,7 +629,7 @@ export default function ProductMarketplacePanel({
               setLinkDialogOpen(true);
             }}
           >
-            <Link2 className="mr-1.5 h-3.5 w-3.5" />
+            <Link2 className="h-3.5 w-3.5" />
             {t('marketplace.product.actions.linkOffer', { defaultValue: 'Link supplier offer' })}
           </Button>
         </div>
@@ -796,7 +796,7 @@ export default function ProductMarketplacePanel({
             disabled={busy || !overview.activeAssignment}
             onClick={() => void handlePreviewPublication()}
           >
-            <Eye className="mr-1.5 h-3.5 w-3.5" />
+            <Eye className="h-3.5 w-3.5" />
             {t('marketplace.product.policy.previewPublish', { defaultValue: 'Preview catalogue price' })}
           </Button>
         </div>
@@ -913,7 +913,7 @@ export default function ProductMarketplacePanel({
                 (document.getElementById('product-link-offer-form') as HTMLFormElement | null)?.requestSubmit()
               }
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" />
               {t('marketplace.product.linkDialog.save', { defaultValue: 'Link offer' })}
             </Button>
           </div>

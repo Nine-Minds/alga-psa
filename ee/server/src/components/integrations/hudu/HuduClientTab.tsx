@@ -207,7 +207,7 @@ export function HuduClientTab({ clientId }: HuduClientTabProps) {
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.clientTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>

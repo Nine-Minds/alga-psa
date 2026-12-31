@@ -38,7 +38,7 @@ export function AlgaPayFeeScheduleCard({
 
   return (
     <Card id="algapay-fee-schedule-card">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex items-center justify-between gap-toolbar">
           <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
             <Receipt className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
@@ -61,7 +61,7 @@ export function AlgaPayFeeScheduleCard({
         </div>
       </CardHeader>
 
-      <CardContent className="pt-1">
+      <CardContent>
         {feeSchedule === null ? (
           <p
             id="algapay-fees-unavailable"

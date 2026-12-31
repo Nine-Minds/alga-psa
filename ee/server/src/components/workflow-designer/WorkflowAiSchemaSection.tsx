@@ -244,7 +244,7 @@ const FieldEditor: React.FC<{
           disabled={disabled}
           onClick={() => onRemove(field.id)}
         >
-          <Trash2 className="mr-1 h-3.5 w-3.5" />
+          <Trash2 className="h-3.5 w-3.5" />
           {t('aiSchemaSection.remove', { defaultValue: 'Remove' })}
         </Button>
       </div>

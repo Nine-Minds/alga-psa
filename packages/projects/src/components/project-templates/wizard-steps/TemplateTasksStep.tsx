@@ -534,7 +534,7 @@ export function TemplateTasksStep({
                                 }
                               }}
                             >
-                              <Check className="w-4 h-4 mr-1" />
+                              <Check className="w-4 h-4" />
                               {t('templates.wizard.tasks.done', 'Done')}
                             </Button>
                             <Button
@@ -555,7 +555,7 @@ export function TemplateTasksStep({
                                 }
                               }}
                             >
-                              <X className="w-4 h-4 mr-1" />
+                              <X className="w-4 h-4" />
                               {t('common:actions.cancel', 'Cancel')}
                             </Button>
                           </div>

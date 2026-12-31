@@ -1146,7 +1146,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                   <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" /><span>{t('planTier.proFeatureMobile')}</span></li>
                 </ul>
                 <Button id="upgrade-to-pro-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview} className="w-full">
-                  <Rocket className="mr-2 h-4 w-4" />
+                  <Rocket className="h-4 w-4" />
                   {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
                 </Button>
               </div>
@@ -1227,7 +1227,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               onClick={handleOpenProductUpgrade}
               disabled={loadingProductUpgradePreview || productUpgradeStatus.state === 'running'}
             >
-              <Rocket className="mr-2 h-4 w-4" />
+              <Rocket className="h-4 w-4" />
               {loadingProductUpgradePreview ? t('common.loading') : t('productUpgrade.openButton')}
             </Button>
           </div>
@@ -1372,7 +1372,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
               </p>
             </div>
             <Button id="upgrade-to-pro-licenses-btn" onClick={() => handleUpgradeClick('pro')} disabled={upgrading || loadingPreview}>
-              <Rocket className="mr-2 h-4 w-4" />
+              <Rocket className="h-4 w-4" />
               {loadingPreview ? t('common.loading') : t('planTier.upgradeToPro')}
             </Button>
           </div>
@@ -1380,7 +1380,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       ) : (
         <SettingsRow>
           <Button id="buy-more-licenses-btn" onClick={handleBuyMoreLicenses}>
-            <Rocket className="mr-2 h-4 w-4" />
+            <Rocket className="h-4 w-4" />
             {t('primaryActions.addLicenses')}
           </Button>
           <Button
@@ -1388,7 +1388,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
             variant="outline"
             onClick={handleReduceLicenses}
           >
-            <MinusCircle className="mr-2 h-4 w-4" />
+            <MinusCircle className="h-4 w-4" />
             {t('primaryActions.removeLicenses')}
           </Button>
         </SettingsRow>
@@ -1531,12 +1531,11 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                 <Button
                   id="switch-billing-interval-btn"
                   variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
+                  size="xs"
                   onClick={handleIntervalSwitchClick}
                   disabled={loadingIntervalPreview}
                 >
-                  <ArrowRightLeft className="mr-1 h-3 w-3" />
+                  <ArrowRightLeft className="h-3 w-3" />
                   {loadingIntervalPreview
                     ? t('common.loading')
                     : subscriptionInfo?.billing_interval === 'year'
@@ -1601,8 +1600,8 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
                     <Button
                       id={`view-invoice-${invoice.invoice_id}`}
                       variant="link"
-                      size="sm"
-                      className="h-auto p-0 text-xs"
+                      size="inline"
+                      className="text-xs"
                       onClick={() => window.open(invoice.invoice_pdf_url!, '_blank')}
                     >
                       {t('invoices.viewPdf')}

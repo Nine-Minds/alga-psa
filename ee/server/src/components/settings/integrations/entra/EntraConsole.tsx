@@ -907,7 +907,6 @@ export function EntraConsole({
             size="sm"
             variant="outline"
             onClick={() => setDiagnosticsOpen(true)}
-            className="gap-1"
           >
             <Stethoscope className="h-3.5 w-3.5" />
             {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}
@@ -997,9 +996,9 @@ export function EntraConsole({
                     <Button
                       id="entra-console-last-run-show-all"
                       type="button"
-                      size="sm"
+                      size="inline"
                       variant="link"
-                      className="mt-2 px-0"
+                      className="mt-2"
                       onClick={() => selectTab('history')}
                     >
                       {t('integrations.entra.console.lastRun.showAll', {
@@ -1216,7 +1215,6 @@ export function EntraConsole({
             size="sm"
             variant="outline"
             onClick={() => setDiagnosticsOpen(true)}
-            className="gap-1"
           >
             <Stethoscope className="h-3.5 w-3.5" />
             {tAdmin('integrations.entra.diagnostics.run', { defaultValue: 'Run diagnostics' })}

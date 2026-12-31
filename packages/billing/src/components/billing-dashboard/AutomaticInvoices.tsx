@@ -2646,7 +2646,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     }}
                     disabled={selectedSelectionGroups.length === 0 || isPreviewLoading}
                   >
-                    <Eye className="mr-toolbar h-4 w-4" />
+                    <Eye className="h-4 w-4" />
                     {isPreviewLoading
                       ? t('common.actions.loading', { defaultValue: 'Loading...' })
                       : t('automaticInvoices.actions.previewSelected', { defaultValue: 'Preview selected' })}
@@ -2658,7 +2658,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                     onClick={handleGenerateInvoices}
                     disabled={selectedExecutionRows.length === 0 || isGenerating}
                   >
-                    <FileText className="mr-toolbar h-4 w-4" />
+                    <FileText className="h-4 w-4" />
                     {isGenerating
                       ? t('manualInvoices.actions.processing', { defaultValue: 'Processing...' })
                       : t('automaticInvoices.actions.generateSelected', {
@@ -2847,8 +2847,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                       <Button
                         id={`toggle-group-${group.parentSummary.parentGroupKey}`}
                         variant="ghost"
-                        size="sm"
-                        className="mt-0.5 h-7 w-7 shrink-0 p-0"
+                        size="icon-xs"
+                        className="mt-0.5"
                         onClick={(event) => {
                           event.stopPropagation();
                           toggleParentGroupExpansion(group.parentSummary.parentGroupKey);
@@ -2965,8 +2965,8 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                         <Button
                           id={`month-end-close-${record.group.parentSummary.parentGroupKey}`}
                           variant="outline"
-                          size="sm"
-                          className="mt-1 h-7 text-xs font-medium"
+                          size="xs"
+                          className="mt-1 font-medium"
                           onClick={(event) => {
                             event.stopPropagation();
                             setMonthEndCloseGroup(record.group);
@@ -3164,7 +3164,7 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
                   <div className="flex justify-center">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button id={`actions-trigger-invoiced-${record.invoiceId}`} variant="ghost" className="h-control w-control p-0">
+                        <Button id={`actions-trigger-invoiced-${record.invoiceId}`} variant="ghost" size="icon-xs">
                           <span className="sr-only">
                             {t('common.actions.openMenu', { defaultValue: 'Open menu' })}
                           </span>

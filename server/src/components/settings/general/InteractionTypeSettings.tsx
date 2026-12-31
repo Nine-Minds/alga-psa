@@ -215,7 +215,7 @@ const InteractionTypesSettings: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`interaction-type-actions-menu-${record.type_id}`}
               onClick={(e) => e.stopPropagation()}
             >

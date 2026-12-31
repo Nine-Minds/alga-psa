@@ -429,7 +429,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
             onClick={() => void load()}
             disabled={loading}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.qbo.settings.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         }
@@ -742,7 +742,7 @@ export default function QboIntegrationSettings({ syncHealthSlot, onboardingSlot,
 
           {caps.exportsExecute && (
             <Button id="qbo-open-accounting-exports" asChild variant="outline">
-              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                 {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-80" />
               </Link>

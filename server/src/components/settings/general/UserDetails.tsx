@@ -769,26 +769,25 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                   <label className="text-sm font-medium mb-label block">
                     {t('userDetails.fields.newPassword')}
                   </label>
-                  <div className="relative">
-                    <Input
-                      type={showAdminNewPassword ? "text" : "password"}
-                      value={adminNewPassword}
-                      onChange={(e) => setAdminNewPassword(e.target.value)}
-                      className="w-full pr-10"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    >
-                      {showAdminNewPassword ? (
-                        <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      ) : (
-                        <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
-                      )}
-                    </button>
-                  </div>
+                  <Input
+                    type={showAdminNewPassword ? "text" : "password"}
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    className="w-full"
+                    trailingAdornment={
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
+                      >
+                        {showAdminNewPassword ? (
+                          <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
+                        ) : (
+                          <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
+                        )}
+                      </button>
+                    }
+                    required
+                  />
                 </div>
                 <Button id='set-password-btn' type="submit" variant="default">
                   {t('userDetails.actions.setPassword')}

@@ -704,7 +704,7 @@ export default function ExtensionSettings() {
                     id={`toggle-custom-setting-sensitive-${item.id}`}
                     variant="ghost"
                     onClick={() => handleCustomSettingToggleSensitive(item.id)}
-                    className="h-control w-control p-0"
+                    size="icon"
                     title={item.isSensitive ? t('settings.customConfig.markPublic') : t('settings.customConfig.markSensitive')}
                   >
                     {item.isSensitive ? <Lock className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -713,7 +713,7 @@ export default function ExtensionSettings() {
                     id={`remove-custom-setting-${item.id}`}
                     variant="ghost"
                     onClick={() => handleRemoveCustomSetting(item.id)}
-                    className="h-control w-control p-0 hover:text-destructive"
+                    size="icon" className="hover:text-destructive"
                     data-automation-id={`remove-custom-setting-${item.id}`}
                   >
                     <Trash2 className="h-4 w-4" />

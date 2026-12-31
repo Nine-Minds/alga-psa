@@ -1787,8 +1787,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         id="manual-invoice-clear-sales-order-source"
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="mt-head px-0"
+                        size="inline"
+                        className="mt-head"
                         onClick={() => setSelectedSalesOrderId('')}
                       >
                         {t('manualInvoices.actions.clearSalesOrderSource', { defaultValue: 'Clear sales order source' })}
@@ -2129,7 +2129,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                         onClick={handleAddPartialPeriodCharge}
                         disabled={isGenerating || partialPeriodPreview === null}
                       >
-                        <PlusIcon className="w-4 h-4 mr-toolbar" />
+                        <PlusIcon className="w-4 h-4" />
                         {t('manualInvoices.partialPeriod.addCharge', { defaultValue: 'Add charge' })}
                       </Button>
                     </div>

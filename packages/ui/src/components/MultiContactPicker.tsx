@@ -177,7 +177,7 @@ const MultiContactPicker = ({
             placeholder={t('multiContactPicker.fields.search.placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-md border border-gray-200 px-3 py-2 pl-9 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
+            className="w-full rounded-md border border-gray-200 pl-9 text-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
             autoComplete="off"
           />
           <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -243,7 +243,7 @@ const MultiContactPicker = ({
             id={`${id || 'multi-contact-picker'}-clear-all`}
             variant="ghost"
             onClick={() => onValuesChange([])}
-            className="w-full py-1 text-sm text-gray-600 hover:text-gray-900"
+            className="w-full text-gray-600 hover:text-gray-900"
           >
             {t('multiContactPicker.actions.clearAll')}
           </Button>
@@ -265,10 +265,10 @@ const MultiContactPicker = ({
         variant="outline"
         onClick={toggleDropdown}
         disabled={disabled}
-        className="inline-flex h-auto min-h-control w-full items-center justify-between py-[3px]"
+        className="w-full justify-between"
       >
         {renderTriggerContent()}
-        <ChevronDown className="ml-2 h-4 w-4 flex-shrink-0 text-gray-500" />
+        <ChevronDown className="h-4 w-4 flex-shrink-0 text-gray-500" />
       </Button>
       </PopoverAnchor>
       {dropdownContent}

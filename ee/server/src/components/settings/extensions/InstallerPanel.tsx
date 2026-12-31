@@ -334,7 +334,7 @@ export default function InstallerPanel() {
                   onClick={() => setShowAdvanced(!showAdvanced)}
                   disabled={installing}
                 >
-                  <ChevronDown className={`mr-1 h-4 w-4 transition-transform ${showAdvanced ? '' : '-rotate-90'}`} />
+                  <ChevronDown className={`h-4 w-4 transition-transform ${showAdvanced ? '' : '-rotate-90'}`} />
                   {t('installer.advancedOptions')}
                 </Button>
               </SettingsRow>

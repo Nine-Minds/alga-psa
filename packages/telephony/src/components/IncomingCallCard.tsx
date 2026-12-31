@@ -251,8 +251,7 @@ export function IncomingCallCard({
         <Button
           id={`${idPrefix}-collapse`}
           variant="ghost"
-          size="icon"
-          className="h-6 w-6 shrink-0"
+          size="icon-xs"
           aria-expanded={!entry.collapsed}
           aria-controls={bodyId}
           aria-label={
@@ -271,8 +270,7 @@ export function IncomingCallCard({
         <Button
           id={`${idPrefix}-dismiss`}
           variant="ghost"
-          size="icon"
-          className="h-6 w-6 shrink-0"
+          size="icon-xs"
           aria-label={t('telephony.incomingCall.dismiss', { defaultValue: 'Dismiss' })}
           onClick={requestClose}
         >

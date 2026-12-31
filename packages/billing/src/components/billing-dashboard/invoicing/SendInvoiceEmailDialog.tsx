@@ -354,7 +354,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t('sendEmail.actions.sending', {
                   count: Math.max(validRecipientCount, 1),
                   defaultValue:
@@ -365,7 +365,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-toolbar" />
+                <Mail className="h-4 w-4" />
                 {validRecipientCount > 0
                   ? t('sendEmail.actions.send', {
                       count: validRecipientCount,

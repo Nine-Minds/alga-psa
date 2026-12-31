@@ -413,8 +413,7 @@ const ConditionValueEditor: React.FC<{
               id={`${idPrefix}-item-${index}-remove`}
               type="button"
               variant="ghost"
-              size="sm"
-              className="px-2"
+              size="icon"
               onClick={() => onChange(rows.filter((_, rowIndex) => rowIndex !== index))}
               disabled={disabled}
               aria-label={t('designer.conditionBuilder.removeValue', { defaultValue: 'Remove value' })}
@@ -615,8 +614,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
                     id={`${clauseId}-remove`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="px-2"
+                    size="icon"
                     onClick={() => parsed && writeGroup({ ...parsed, clauses: parsed.clauses.filter((_, i) => i !== index) })}
                     disabled={disabled}
                     aria-label={t('designer.conditionBuilder.removeCondition', { defaultValue: 'Remove condition' })}
@@ -663,8 +661,7 @@ export const WorkflowConditionBuilder: React.FC<WorkflowConditionBuilderProps> =
                 id={`${idPrefix}-clause-new-cancel`}
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="px-2"
+                size="icon"
                 onClick={() => setPendingClause(false)}
                 aria-label={t('designer.conditionBuilder.cancelNewCondition', { defaultValue: 'Cancel new condition' })}
               >

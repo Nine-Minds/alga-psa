@@ -674,7 +674,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id="checklist-template-actions-menu" variant="ghost" className="h-8 w-8 p-0">
+            <Button id="checklist-template-actions-menu" variant="ghost" size="icon-xs">
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>

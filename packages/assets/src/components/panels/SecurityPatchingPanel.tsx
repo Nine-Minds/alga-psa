@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import type { AssetSummaryMetrics, Asset } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -25,7 +26,7 @@ export const SecurityPatchingPanel: React.FC<SecurityPatchingPanelProps> = ({
 }) => {
   const { t } = useTranslation('msp/assets');
   if (isLoading) {
-    return <Card className="h-48 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-48" />;
   }
 
   const osVersion = asset.workstation?.os_version || asset.server?.os_version || t('securityPatchingPanel.values.unknown', {

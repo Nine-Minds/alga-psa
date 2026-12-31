@@ -299,7 +299,7 @@ const DocumentTemplatesPage: React.FC<DocumentTemplatesPageProps> = ({ documentT
             <Button
               id="document-template-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templates.actions.openMenu', { defaultValue: 'Open menu' })}</span>

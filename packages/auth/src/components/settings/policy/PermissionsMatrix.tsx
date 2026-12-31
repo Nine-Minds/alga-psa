@@ -857,7 +857,7 @@ export default function PermissionsMatrix() {
                 <Button
                   id="save-changes-button"
                   disabled={true}
-                  className="flex items-center gap-2"
+                  className="flex items-center"
                 >
                   {t('common:actions.saveChanges')}
                 </Button>
@@ -868,7 +868,7 @@ export default function PermissionsMatrix() {
               id="save-changes-button"
               onClick={handleSaveChanges}
               disabled={isSaving}
-              className="flex items-center gap-2"
+              className="flex items-center"
             >
               {isSaving ? (
                 <>

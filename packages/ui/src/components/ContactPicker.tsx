@@ -297,7 +297,7 @@ export const ContactPicker = ({
                   setSearchTerm(e.target.value);
                 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                className="w-full pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                 autoComplete="off"
                 autoFocus
               />

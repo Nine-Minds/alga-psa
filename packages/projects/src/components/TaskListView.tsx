@@ -1463,7 +1463,7 @@ export default function TaskListView({
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); onReopenPhase?.(phaseGroup.phase); }}
                                 >
-                                  <RotateCcw className="h-4 w-4 mr-1" />
+                                  <RotateCcw className="h-4 w-4" />
                                   {t('phases.reopen', 'Reopen')}
                                 </Button>
                               ) : (
@@ -1473,7 +1473,7 @@ export default function TaskListView({
                                   size="sm"
                                   onClick={(e) => { e.stopPropagation(); onMarkPhaseComplete?.(phaseGroup.phase); }}
                                 >
-                                  <CheckCircle2 className="h-4 w-4 mr-1" />
+                                  <CheckCircle2 className="h-4 w-4" />
                                   {t('phases.markComplete', 'Mark complete')}
                                 </Button>
                               ))}

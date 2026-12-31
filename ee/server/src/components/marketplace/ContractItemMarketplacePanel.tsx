@@ -766,7 +766,7 @@ export default function ContractItemMarketplacePanel({
               disabled={disabled || busy}
               onClick={() => void handleSaveBinding()}
             >
-              <Save className="mr-1.5 h-3.5 w-3.5" />
+              <Save className="h-3.5 w-3.5" />
               {t('marketplaceBinding.quantitySection.save', { defaultValue: 'Save binding' })}
             </Button>
           </div>
@@ -978,7 +978,7 @@ export default function ContractItemMarketplacePanel({
             disabled={disabled || busy}
             onClick={() => void handleSavePricingControl()}
           >
-            <Save className="mr-1.5 h-3.5 w-3.5" />
+            <Save className="h-3.5 w-3.5" />
             {t('marketplaceBinding.pricingSection.save', { defaultValue: 'Save pricing rule' })}
           </Button>
         </div>
@@ -1032,7 +1032,7 @@ export default function ContractItemMarketplacePanel({
             disabled={busy}
             onClick={() => void handlePreview()}
           >
-            <Eye className="mr-1.5 h-3.5 w-3.5" />
+            <Eye className="h-3.5 w-3.5" />
             {t('marketplaceBinding.previewSection.runPreview', {
               defaultValue: 'Preview first-eligible-period impact',
             })}

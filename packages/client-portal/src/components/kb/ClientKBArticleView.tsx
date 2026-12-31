@@ -503,14 +503,14 @@ export default function ClientKBArticleView({
       <div className="max-w-4xl space-y-block">
       {/* Article Content */}
       <Card>
-        <CardContent className="!pt-card-y">
+        <CardContent>
           {renderBlockContent((article as any).block_data)}
         </CardContent>
       </Card>
 
       {/* Feedback Section */}
       <Card>
-        <CardContent className="!pt-card-y">
+        <CardContent>
           <div className="text-center">
             <h3 className="text-lg font-medium mb-head">
               {t('kb.wasHelpful', 'Was this article helpful?')}
@@ -529,9 +529,9 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsUp className="w-4 h-4 mr-toolbar" />
+                  <ThumbsUp className="w-4 h-4" />
                   {t('kb.yes', 'Yes')}
-                  <span className="ml-2 text-muted-foreground">
+                  <span className="text-muted-foreground">
                     ({article.helpful_count})
                   </span>
                 </Button>
@@ -542,9 +542,9 @@ export default function ClientKBArticleView({
                   disabled={isSubmittingFeedback}
                   className="min-w-24"
                 >
-                  <ThumbsDown className="w-4 h-4 mr-toolbar" />
+                  <ThumbsDown className="w-4 h-4" />
                   {t('kb.no', 'No')}
-                  <span className="ml-2 text-muted-foreground">
+                  <span className="text-muted-foreground">
                     ({article.not_helpful_count})
                   </span>
                 </Button>

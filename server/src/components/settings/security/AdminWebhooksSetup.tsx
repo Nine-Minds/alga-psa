@@ -816,7 +816,7 @@ function InboundWebhooksListView() {
             <Button
               id={`inbound-webhook-actions-${webhook.inboundWebhookId}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
             >
               <MoreVertical className="h-4 w-4" />
             </Button>
@@ -2563,7 +2563,7 @@ function OutboundWebhooksSetup() {
             <Button
               id={`webhook-actions-${webhook.webhookId}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
             >
               <MoreVertical className="h-4 w-4" />
             </Button>

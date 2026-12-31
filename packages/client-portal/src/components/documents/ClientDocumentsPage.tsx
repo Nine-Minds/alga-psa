@@ -151,7 +151,7 @@ interface DocumentCardProps {
 function DocumentCard({ document, onView, onDownload, isDownloading, labels }: DocumentCardProps) {
   return (
     <Card className="hover:shadow-md transition-shadow">
-      <CardContent className="pt-card-y !pt-card-y">
+      <CardContent>
         {/* Beside an expanded folder sidebar an 800px portal leaves a 224px card,
             and sharing the name's row with the actions cut the name to ~15px.
             Under 18rem of card width the actions take their own line (~126px of
@@ -371,8 +371,8 @@ export default function ClientDocumentsPage() {
       <div className="flex flex-1 gap-block min-h-0">
         {/* Folder Sidebar */}
         {folders.length > 0 && (
-          <div className={`flex-shrink-0 transition-all ${isFolderSidebarCollapsed ? 'w-10' : 'w-64'}`}>
-            <Card className="h-full">
+          <div className={`flex flex-shrink-0 transition-all ${isFolderSidebarCollapsed ? 'w-10' : 'w-64'}`}>
+            <Card className="w-full">
               <div className="p-tile h-full overflow-auto">
                 {isFolderSidebarCollapsed ? (
                   <CollapseToggleButton

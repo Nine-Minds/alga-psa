@@ -99,7 +99,7 @@ export function ServiceTierEditor({
 
   return (
     <Card className="bg-muted/40">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">
           {t('forms.tierEditor.cardTitle', { defaultValue: 'Pricing tiers' })}
         </CardTitle>

@@ -383,7 +383,7 @@ export function TimePeriodList({
             onClick={navigateToTimeSettings}
             variant="soft"
           >
-            <Settings className="mr-toolbar h-4 w-4" />
+            <Settings className="h-4 w-4" />
             {t('common.actions.manageTimePeriods', { defaultValue: 'Manage time periods' })}
           </Button>
         )}

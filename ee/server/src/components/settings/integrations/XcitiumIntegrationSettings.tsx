@@ -137,7 +137,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
         disabled={!canReadApi} onClick={() => {
           setError(null); setMessage(null); setImportMapping(mapping);
         }}>
-        <List className="h-4 w-4 mr-2" aria-hidden="true" />
+        <List className="h-4 w-4" aria-hidden="true" />
         {t('integrations.rmm.xcitium.viewDevices', { defaultValue: 'View devices' })}
       </Button>,
     },
@@ -174,13 +174,13 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
           <Button id="xcitium-save" disabled={busy || !settings || !host.trim()} onClick={() => void perform(
             () => saveXcitiumConfiguration({ instanceUrl: host, token: token || undefined }),
             () => { setToken(''); setShowToken(false); return t('integrations.rmm.xcitium.saved', { defaultValue: 'Configuration saved. No connection was made.' }); },
-          )}><Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.xcitium.save', { defaultValue: 'Save configuration' })}</Button>
+          )}><Save className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.xcitium.save', { defaultValue: 'Save configuration' })}</Button>
           <Button id="xcitium-test" variant="outline" disabled={!canReadApi} onClick={() => void perform(testXcitiumConnection,
             data => t('integrations.rmm.xcitium.tested', { defaultValue: 'Company API readable: {{count}} companies.', defaultValue_one: 'Company API readable: {{count}} company.', count: data.companies }))}>
             {t('integrations.rmm.xcitium.test', { defaultValue: 'Test connection' })}</Button>
           <Button id="xcitium-disconnect" variant="outline" disabled={busy || !settings?.hasToken} onClick={() => void perform(disconnectXcitium,
             () => { setToken(''); setShowToken(false); return t('integrations.rmm.xcitium.disconnected', { defaultValue: 'Saved token removed. Imported assets are retained.' }); })}>
-            <Unlink className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.xcitium.disconnect', { defaultValue: 'Remove saved token' })}</Button>
+            <Unlink className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.xcitium.disconnect', { defaultValue: 'Remove saved token' })}</Button>
         </SettingsRow>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.xcitium.capabilitiesHelp', { defaultValue: 'Browse each company’s devices and import your selection. The integration’s device-sync schedule refreshes only imported devices for all mapped companies. Remote Desktop opens the installed Xcitium client.' })}</p>
       </SettingsSection>
@@ -192,7 +192,7 @@ export default function XcitiumIntegrationSettings({ onConnectionChange }: { onC
         actions={(
           <Button id="xcitium-discover" type="button" variant="outline" size="sm" disabled={!canReadApi} onClick={() => void perform(syncXcitiumCompanies,
             data => t('integrations.rmm.xcitium.discovered', { defaultValue: '{{count}} companies discovered. Map a client before importing devices.', defaultValue_one: '{{count}} company discovered. Map a client before importing devices.', count: data.companies }))}>
-            <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.xcitium.discover', { defaultValue: 'Sync companies' })}
           </Button>
         )}

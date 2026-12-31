@@ -409,7 +409,7 @@ export function TenantProjectTaskStatusSettings() {
                     onClick={() => handleMoveUp(index)}
                     disabled={index === 0}
                     variant="ghost"
-                    size="icon"
+                    size="icon-bare"
                     tooltipText={t('settings.statuses.move_up', 'Move up')}
                     id={`move-up-${status.status_id}`}
                   >
@@ -419,7 +419,7 @@ export function TenantProjectTaskStatusSettings() {
                     onClick={() => handleMoveDown(index)}
                     disabled={index === statuses.length - 1}
                     variant="ghost"
-                    size="icon"
+                    size="icon-bare"
                     tooltipText={t('settings.statuses.move_down', 'Move down')}
                     id={`move-down-${status.status_id}`}
                   >
@@ -461,7 +461,7 @@ export function TenantProjectTaskStatusSettings() {
                   onClick={() => openEditDialog(status)}
                   id={`edit-status-${status.status_id}`}
                 >
-                  <Edit2 className="w-4 h-4 mr-1" />
+                  <Edit2 className="w-4 h-4" />
                   {t('common:actions.edit', 'Edit')}
                 </Button>
                 <Button
@@ -470,7 +470,7 @@ export function TenantProjectTaskStatusSettings() {
                   onClick={() => handleDelete(status)}
                   id={`delete-status-${status.status_id}`}
                 >
-                  <Trash2 className="w-4 h-4 mr-1" />
+                  <Trash2 className="w-4 h-4" />
                   {t('common:actions.delete', 'Delete')}
                 </Button>
               </div>
@@ -628,7 +628,7 @@ export function TenantProjectTaskStatusSettings() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                      size="row" className="flex items-center"
                       id="color-picker-trigger"
                     >
                       <div
@@ -656,7 +656,7 @@ export function TenantProjectTaskStatusSettings() {
                   type="button"
                   onClick={() => setShowIconPicker(true)}
                   variant="outline"
-                  className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                  size="row" className="flex items-center"
                   id="icon-picker-trigger"
                 >
                   {formData.icon && (() => {
@@ -707,10 +707,10 @@ export function TenantProjectTaskStatusSettings() {
                                 variant="ghost"
                                 size="icon"
                                 className={`
-                                  w-control h-control rounded border
-                                  hover:border-primary-500 hover:bg-primary-50
-                                  ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
-                                `}
+ rounded border
+ hover:border-primary-500 hover:bg-primary-50
+ ${isSelected ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white'}
+ `}
                                 title={iconName}
                                 id={`icon-option-${iconName}`}
                               >

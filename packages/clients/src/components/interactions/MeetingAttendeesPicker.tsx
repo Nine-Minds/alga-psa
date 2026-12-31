@@ -330,7 +330,7 @@ export function MeetingAttendeesPicker({
                       <Button
                         type="button"
                         variant="icon"
-                        size="icon"
+                        size="icon-bare"
                         id={`${id}-remove-${row.key}`}
                         aria-label={t('interactions.quickAdd.teams.attendees.remove', {
                           defaultValue: 'Remove {{name}}',

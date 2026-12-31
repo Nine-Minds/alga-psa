@@ -360,7 +360,7 @@ export function FormBuilderInspector({
             <Button
               id="service-request-form-builder-duplicate"
               variant="ghost"
-              size="icon"
+              size="icon-bare"
               tooltipText={t('formBuilder.toolbar.duplicate')}
               onClick={onDuplicate}
             >
@@ -371,7 +371,7 @@ export function FormBuilderInspector({
             <Button
               id="service-request-form-builder-delete"
               variant="ghost"
-              size="icon"
+              size="icon-bare"
               tooltipText={t('formBuilder.toolbar.delete')}
               onClick={onDelete}
             >
@@ -609,7 +609,7 @@ export function FormBuilderInspector({
                 <Button
                   id={`service-request-form-builder-option-remove-${index}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   tooltipText={t('formBuilder.inspector.removeChoice')}
                   onClick={() =>
                     onChange({

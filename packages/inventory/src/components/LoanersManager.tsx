@@ -619,8 +619,8 @@ export function LoanersManager({
                   id="loaner-loan-contact-clear"
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-auto px-1.5 py-0.5 text-xs text-[rgb(var(--color-text-500))]"
+                  size="xs"
+                  className="text-[rgb(var(--color-text-500))]"
                   onClick={() => setLoanContactId('')}
                 >
                   {t('loaners.fields.clearContact', 'Clear contact')}

@@ -243,7 +243,7 @@ export function ExternalTaxBatchImportDashboard() {
           size="sm"
           onClick={() => handleSingleImport(record.invoice_id)}
         >
-          <Download className="h-3 w-3 mr-1" />
+          <Download className="h-3 w-3" />
           {t('externalTax.actions.import', { defaultValue: 'Import' })}
         </Button>
       )
@@ -290,7 +290,7 @@ export function ExternalTaxBatchImportDashboard() {
               onClick={loadData}
               disabled={isLoading || progress.isRunning}
             >
-              <RefreshCw className={`h-4 w-4 mr-1 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
               {t('externalTax.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
             <Button
@@ -300,7 +300,7 @@ export function ExternalTaxBatchImportDashboard() {
             >
               {progress.isRunning ? (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar animate-spin" />
+                  <Download className="h-4 w-4 animate-spin" />
                   {t('externalTax.progress.importingCount', {
                     current: progress.processed,
                     total: progress.total,
@@ -309,7 +309,7 @@ export function ExternalTaxBatchImportDashboard() {
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                   {t('externalTax.actions.importAll', { defaultValue: 'Import all' })}
                 </>
               )}

@@ -715,7 +715,7 @@ export function ContactPortalTab({
                     id="send-invite-button"
                     onClick={handleSendInvitation}
                     disabled={!currentUserPermissions.canInvite || isSendingInvitation}
-                    className="flex items-center gap-toolbar"
+                    className="flex items-center"
                     >
                       <Mail className="h-4 w-4" />
                     {isSendingInvitation
@@ -982,7 +982,7 @@ export function ContactPortalTab({
                   size="sm"
                   onClick={handleRefreshInvitationHistory}
                   disabled={isRefreshingInvitationHistory}
-                  className="flex items-center gap-toolbar"
+                  className="flex items-center"
                   >
                   <RefreshCw className={`h-4 w-4 ${isRefreshingInvitationHistory ? 'animate-spin' : ''}`} />
                   {isRefreshingInvitationHistory

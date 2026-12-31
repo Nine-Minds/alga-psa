@@ -300,7 +300,6 @@ export default function RecentJobsDataTable({ title, initialData = [] }: RecentJ
         <h2 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">{title}</h2>
         <ShareActionsMenu
           id="recent-jobs-share-actions"
-          triggerSize="sm"
           tooltip={t('actions.print', { defaultValue: 'Print' })}
           actions={[
             {

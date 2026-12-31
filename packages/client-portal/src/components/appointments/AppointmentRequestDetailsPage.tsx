@@ -170,9 +170,9 @@ export function AppointmentRequestDetailsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-toolbar" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -212,7 +212,7 @@ export function AppointmentRequestDetailsPage() {
     return (
       <div className="w-full">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="flex items-center gap-toolbar text-red-600">
               <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
@@ -249,7 +249,7 @@ export function AppointmentRequestDetailsPage() {
         )}
       />
       <Card>
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="space-y-block">
             {/* Status Banner */}
             <div className={`p-tile rounded-lg ${
@@ -316,7 +316,7 @@ export function AppointmentRequestDetailsPage() {
                       onClick={() => window.open(appointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       className="mt-head"
                     >
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                     </Button>
                     {renderOnlineMeetingArtifacts()}

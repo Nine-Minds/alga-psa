@@ -373,19 +373,19 @@ export function GoogleCalendarProviderForm({
                 >
                   {oauthStatus === 'authorizing' && (
                     <>
-                      <Clock className="h-4 w-4 mr-toolbar animate-spin" />
+                      <Clock className="h-4 w-4 animate-spin" />
                       {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
                     </>
                   )}
                   {oauthStatus === 'success' && (
                     <>
-                      <CheckCircle className="h-4 w-4 mr-toolbar" />
+                      <CheckCircle className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
                     </>
                   )}
                   {(oauthStatus === 'idle' || oauthStatus === 'error') && (
                     <>
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
                     </>
                   )}

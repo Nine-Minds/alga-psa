@@ -211,7 +211,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
               variant="soft"
               onClick={handleToggleDone}
             >
-              {isDone ? <Circle className="h-4 w-4 mr-toolbar" /> : <CheckCircle2 className="h-4 w-4 mr-toolbar" />}
+              {isDone ? <Circle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
               {isDone
                 ? t('table.adHoc.markNotDone', { defaultValue: 'Mark as not done' })
                 : t('table.adHoc.markDone', { defaultValue: 'Mark as done' })}
@@ -223,7 +223,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('ticket')}
                 disabled={title.trim().length === 0}
               >
-                <Ticket className="h-4 w-4 mr-toolbar" />
+                <Ticket className="h-4 w-4" />
                 {t('table.adHoc.convertToTicket', { defaultValue: 'Convert to ticket' })}
               </Button>
             )}
@@ -234,7 +234,7 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
                 onClick={() => setConvertTarget('task')}
                 disabled={title.trim().length === 0}
               >
-                <ListChecks className="h-4 w-4 mr-toolbar" />
+                <ListChecks className="h-4 w-4" />
                 {t('table.adHoc.convertToTask', { defaultValue: 'Convert to project task' })}
               </Button>
             )}

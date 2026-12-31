@@ -941,7 +941,7 @@ export default function ServiceRequestDefinitionEditorPage() {
               className="text-[rgb(var(--color-destructive))]"
               onClick={() => setIsDeleteDialogOpen(true)}
             >
-              <Trash2 className="mr-toolbar h-4 w-4" />
+              <Trash2 className="h-4 w-4" />
               {t('editor.delete')}
             </Button>
             <Button
@@ -1049,7 +1049,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                 id="service-request-basics-description"
                 label={t('editor.basics.description')}
                 wrapperClassName="mb-0"
-                className="min-h-[96px]"
+                minLines="few"
                 value={basicsInput.description}
                 onChange={(event) =>
                   setBasicsInput((previous) => ({
@@ -1521,7 +1521,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                   id="service-request-workflow-input-mapping"
                   label={t('editor.execution.workflow.inputMapping')}
                   wrapperClassName="mb-0"
-                  className="min-h-[140px] font-code"
+                  minLines="many" className="font-code"
                   value={workflowInputMappingText}
                   onChange={(event) => setWorkflowInputMappingText(event.target.value)}
                 />
@@ -1585,7 +1585,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                     id="service-request-form-behavior-config"
                     label={t('editor.execution.advanced.config')}
                     wrapperClassName="mb-0"
-                    className="min-h-[140px] font-code"
+                    minLines="many" className="font-code"
                     value={formBehaviorConfigDraft ?? savedFormBehaviorConfigText}
                     onChange={(event) => setFormBehaviorConfigDraft(event.target.value)}
                   />
@@ -1811,7 +1811,7 @@ export default function ServiceRequestDefinitionEditorPage() {
                       id={`service-request-submission-ticket-${selectedSubmissionDetail.submission_id}`}
                       type="button"
                       variant="ghost"
-                      className="h-auto p-0 text-[rgb(var(--color-primary-600))] hover:bg-transparent hover:underline"
+                      size="inline" className="text-[rgb(var(--color-primary-600))] hover:bg-transparent hover:underline"
                       onClick={() => openTicketDrawer(selectedSubmissionDetail.created_ticket_id)}
                     >
                       {selectedSubmissionDetail.created_ticket_display ?? selectedSubmissionDetail.created_ticket_id}
@@ -1918,7 +1918,7 @@ export default function ServiceRequestDefinitionEditorPage() {
           <aside className="space-y-block lg:sticky lg:top-page-top lg:self-start lg:max-h-[calc(100dvh-var(--ui-topbar-height)-var(--ui-space-page-top)-var(--ui-space-page-edge))] lg:overflow-y-auto">
             <Card
               id="service-request-editor-preview"
-              className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] p-0 overflow-hidden"
+              className="border-dashed border-2 border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-50))] overflow-hidden"
             >
               <div className="flex items-center justify-between border-b border-dashed border-[rgb(var(--color-border-300))] bg-[rgb(var(--color-border-100))] px-tile-x py-2">
                 <div className="flex items-center gap-toolbar">

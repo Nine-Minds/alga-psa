@@ -66,22 +66,20 @@ const TechnicianSidebar = ({
           <Button
             id="select-all-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onSelectAll}
-            className="text-xs px-2 py-1 h-7"
           >
-            <Layers className="h-4 w-4 mr-1" />
+            <Layers className="h-4 w-4" />
             {t('schedule.compareAll', { defaultValue: 'Compare all' })}
           </Button>
           <Button
             id="reset-selections-button"
             variant="outline"
-            size="sm"
+            size="xs"
             onClick={onResetSelections}
-            className="text-xs px-2 py-1 h-7"
             disabled={!primaryTechnicianId && comparisonTechnicianIds.length === 0}
           >
-            <XCircle className="h-4 w-4 mr-1" />
+            <XCircle className="h-4 w-4" />
             {t('schedule.clearAll', { defaultValue: 'Clear all' })}
           </Button>
         </div>

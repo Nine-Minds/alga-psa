@@ -428,7 +428,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-toolbar"></div>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
               {t('gmailForm.buttons.settingUp')}
             </>
           ) : (

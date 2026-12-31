@@ -153,7 +153,7 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
     return (
       <div className="mt-block">
         <Button id={`${idPrefix}-setup`} type="button" variant="outline" size="sm" onClick={() => startEdit(false)}>
-          <Plus className="mr-1 h-3 w-3" />
+          <Plus className="h-3 w-3" />
           {t('templateDetail.prepaidBlock.setup', { defaultValue: 'Sell as a prepaid block' })}
         </Button>
       </div>
@@ -169,11 +169,11 @@ export const TemplatePrepaidBlockPanel: React.FC<TemplatePrepaidBlockPanelProps>
         {!isReadOnly && !editing && config && (
           <div className="flex gap-toolbar">
             <Button id={`${idPrefix}-edit`} type="button" variant="outline" size="sm" disabled={busy} onClick={() => startEdit(true)}>
-              <Pencil className="mr-1 h-3 w-3" />
+              <Pencil className="h-3 w-3" />
               {t('prepaidBlock.actions.edit', { defaultValue: 'Edit' })}
             </Button>
             <Button id={`${idPrefix}-remove`} type="button" variant="outline" size="sm" disabled={busy} onClick={remove}>
-              <Trash2 className="mr-1 h-3 w-3" />
+              <Trash2 className="h-3 w-3" />
               {t('prepaidBlock.actions.remove', { defaultValue: 'Remove block config' })}
             </Button>
           </div>

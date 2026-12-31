@@ -145,7 +145,7 @@ export function IntegrationHealthBanner({ initialAlerts }: {
                 <Button
                   id={`integration-health-dismiss-${alert.id}`}
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => handleDismiss(alert.id)}
                   aria-label={t('banners.integrationHealth.dismiss', {
                     defaultValue: 'Dismiss integration alert',

@@ -24,7 +24,7 @@ export default function OnboardingTestPage() {
     <div className="container mx-auto p-8">
       <h1 className="text-2xl font-bold mb-6">Onboarding Wizard Test Harness</h1>
       
-      <Card className="p-6 mb-6">
+      <Card className="p-card mb-6">
         <h2 className="text-lg font-semibold mb-4">Test Controls</h2>
         <div className="space-y-4">
           <div className="space-x-4">
@@ -62,7 +62,7 @@ export default function OnboardingTestPage() {
       </Card>
 
       {completedData && (
-        <Card className="p-6">
+        <Card className="p-card">
           <h2 className="text-lg font-semibold mb-4">Completed Data</h2>
           <CodeBlock className="max-h-96 text-sm">
             {JSON.stringify(completedData, null, 2)}

@@ -194,13 +194,12 @@ export const ExpressionEditorField: React.FC<ExpressionEditorFieldProps> = ({
               id={`${idPrefix}-expand`}
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={() => setIsExpanded(true)}
               disabled={disabled}
               title={t('expressionEditor.field.expand', { defaultValue: 'Open a larger editor' })}
             >
-              <Maximize2 className="mr-1 h-3.5 w-3.5" />
+              <Maximize2 className="h-3.5 w-3.5" />
               {t('expressionEditor.field.expandShort', { defaultValue: 'Expand' })}
             </Button>
           )}

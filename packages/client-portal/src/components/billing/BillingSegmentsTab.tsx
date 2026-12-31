@@ -272,7 +272,7 @@ export function BillingSegmentsTab({
               disabled={visibleRows.length === 0 || chargesLoading}
               onClick={handleExportCsv}
             >
-              <Download className="h-4 w-4 mr-toolbar" />
+              <Download className="h-4 w-4" />
               {t('billing.export.csv', { defaultValue: 'Export CSV' })}
             </Button>
             <PrintButton id="print-segments-button" variant="outline" disabled={chargesLoading} />

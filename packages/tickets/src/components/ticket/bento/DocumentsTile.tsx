@@ -134,8 +134,7 @@ export function DocumentsTile({
           <Button
             id={`${id}-manage-btn`}
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon-xs"
             aria-label={t('bento.tiles.addOrManageDocuments', 'Add or manage documents')}
             onClick={() => setIsManagerOpen(true)}
           >

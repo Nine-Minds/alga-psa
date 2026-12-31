@@ -252,7 +252,7 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
               variant="ghost"
               size="sm"
               onClick={() => setShowUnlikely((v) => !v)}
-              className="flex items-center gap-1 px-1"
+              className="flex items-center"
             >
               {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               <span className="text-sm font-semibold text-[rgb(var(--color-text-700))]">{labels[bucket]}</span>
@@ -298,24 +298,24 @@ export function SmartSearchResults<TScope, TRow extends object, TMetadata>({
           {isRunning && <Spinner size="xs" />}
           <div className="ml-auto flex items-center gap-1.5">
             {scopeStale && !isRunning && (
-              <Button id={`${id}-smart-search-rerun`} variant="soft" size="sm" onClick={onRerun} className="flex items-center gap-1">
+              <Button id={`${id}-smart-search-rerun`} variant="soft" size="sm" onClick={onRerun} className="flex items-center">
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t('smartSearch.rerun', 'Filters changed. Run again')}
               </Button>
             )}
             {state.status === 'error' && (
-              <Button id={`${id}-smart-search-retry`} variant="soft" size="sm" onClick={onRerun} className="flex items-center gap-1">
+              <Button id={`${id}-smart-search-retry`} variant="soft" size="sm" onClick={onRerun} className="flex items-center">
                 <RefreshCw className="h-3.5 w-3.5" />
                 {t('smartSearch.retry', 'Retry')}
               </Button>
             )}
             {isRunning ? (
-              <Button id={`${id}-smart-search-cancel`} variant="outline" size="sm" onClick={cancel} className="flex items-center gap-1">
+              <Button id={`${id}-smart-search-cancel`} variant="outline" size="sm" onClick={cancel} className="flex items-center">
                 <X className="h-3.5 w-3.5" />
                 {t('smartSearch.cancel', 'Cancel')}
               </Button>
             ) : (
-              <Button id={`${id}-smart-search-exit`} variant="outline" size="sm" onClick={onExit} className="flex items-center gap-1">
+              <Button id={`${id}-smart-search-exit`} variant="outline" size="sm" onClick={onExit} className="flex items-center">
                 <X className="h-3.5 w-3.5" />
                 {t('smartSearch.exit', 'Back to list')}
               </Button>

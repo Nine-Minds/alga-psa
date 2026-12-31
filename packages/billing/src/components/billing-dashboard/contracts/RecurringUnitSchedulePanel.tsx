@@ -818,7 +818,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             catalogPriceMissing || (pricePolicy === 'override' && (rateInput === '' || !Number.isFinite(proposedRateCents) || (proposedRateCents ?? -1) < 0))}
           onClick={() => void previewImpact()}>
           {t('contractLines.recurringSchedule.previewImpact', { defaultValue: 'Preview invoice impact' })}
-          {previewing && <Loader2 className="ml-1 h-4 w-4 animate-spin" />}
+          {previewing && <Loader2 className="h-4 w-4 animate-spin" />}
         </Button>
         {impact?.success === false && <Alert variant="destructive" className="mt-2"><AlertDescription>{impact.error}</AlertDescription></Alert>}
         {impact?.success && <div className="mt-2 text-sm">
@@ -885,7 +885,7 @@ export const RecurringUnitSchedulePanel: React.FC<RecurringUnitSchedulePanelProp
             catalogPriceMissing
           }
         >
-          {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
           {stale
             ? t('contractLines.recurringSchedule.replace', { defaultValue: 'Replace scheduled change' })
             : t('contractLines.recurringSchedule.schedule', { defaultValue: 'Schedule change' })}

@@ -1203,7 +1203,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                   <Button
                     id="template-actions-button"
                     variant="outline"
-                    className="flex items-center gap-toolbar"
+                    className="flex items-center"
                   >
                     <MoreVertical className="h-4 w-4" />
                     {t('projectList.columns.actions', 'Actions')}
@@ -1245,7 +1245,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                 </div>
               ) : (
                 <Button id="use-template" onClick={() => setShowApplyDialog(true)}>
-                  <Rocket className="h-4 w-4 mr-toolbar" />
+                  <Rocket className="h-4 w-4" />
                   {t('templates.editor.useTemplate', 'Use template')}
                 </Button>
               )}
@@ -1531,8 +1531,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <Button
                                   id={`edit-phase-${phase.template_phase_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto w-auto"
+                                  size="icon-xs"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleEditPhase(phase);
@@ -1543,8 +1542,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 <Button
                                   id={`delete-phase-${phase.template_phase_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto w-auto text-destructive hover:text-destructive hover:bg-destructive/10"
+                                  size="icon-xs"
+                                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDeletePhaseClick(phase);
@@ -1592,22 +1591,21 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                         {/* Search */}
                         {showSearchBar ? (
                           <div className="flex items-center gap-1">
-                            <div className="relative">
-                              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                              <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder={t('templates.editor.searchTasksPlaceholder', 'Search tasks...')}
-                                className="pl-7 pr-2 h-control text-sm border border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-md w-48 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500"
-                                autoFocus
-                              />
-                            </div>
+                            <Input
+                              id="template-task-search"
+                              type="text"
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              placeholder={t('templates.editor.searchTasksPlaceholder', 'Search tasks...')}
+                              containerClassName="w-48"
+                              leadingAdornment={<Search className="h-4 w-4" />}
+                              autoFocus
+                            />
                             <Button
                               id="close-search-bar"
                               variant="ghost"
-                              size="sm"
-                              className="p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
+                              size="icon-xs"
+                              className="text-gray-400 hover:text-gray-600"
                               onClick={() => { setShowSearchBar(false); setSearchQuery(''); }}
                             >
                               <X className="h-4 w-4" />
@@ -1618,8 +1616,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                             <Button
                               id="open-search-bar"
                               variant="ghost"
-                              size="sm"
-                              className="p-1.5 h-auto w-auto text-gray-400 hover:text-gray-600"
+                              size="icon-xs"
+                              className="text-gray-400 hover:text-gray-600"
                               onClick={() => setShowSearchBar(true)}
                             >
                               <Search className="h-4 w-4" />
@@ -1638,8 +1636,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           <Button
                             id="sticky-status-names-toggle"
                             variant="ghost"
-                            size="sm"
-                            className={`p-1.5 h-auto w-auto transition-colors ${
+                            size="icon-xs"
+                            className={` transition-colors ${
                               showStickyStatusNames
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -1659,8 +1657,8 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                           <Button
                             id="pin-header-toggle"
                             variant="ghost"
-                            size="sm"
-                            className={`p-1.5 h-auto w-auto transition-colors ${
+                            size="icon-xs"
+                            className={` transition-colors ${
                               isHeaderPinned
                                 ? 'bg-primary-100 text-primary-600'
                                 : 'text-gray-400 hover:text-gray-600'
@@ -1713,7 +1711,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                                 collapse="always"
                                 onClick={() => handleAddTask(statusMapping.template_status_mapping_id)}
                                 disabled={!selectedPhase}
-                                className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                                size="icon-xs" className="[&_svg]:h-3 [&_svg]:w-3"
                                 label={t('projectPhases.addTask', 'Add task')}
                               />
                               <span className={styles.kanbanStatusStripCount} style={countStyle}>
@@ -1993,7 +1991,8 @@ function TemplateStatusColumn({
                 id={`add-task-${statusMapping.template_status_mapping_id}`}
                 collapse="always"
                 onClick={() => onAddTask(statusMapping.template_status_mapping_id)}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 [&_svg]:h-3 [&_svg]:w-3' : '!w-6 !h-6 !min-h-0'}
+                size="xs"
+                className={zoomLevel <= 30 ? '[&_svg]:h-3 [&_svg]:w-3' : undefined}
                 label={t('projectPhases.addTask', 'Add task')}
               />
               <span
@@ -2166,8 +2165,7 @@ function TaskCard({
             <Button
               id={`task-actions-${task.template_task_id}`}
               variant="ghost"
-              size="sm"
-              className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}
+              size="icon-xs"
             >
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
               <span className="sr-only">{t('templates.editor.taskActions', 'Task actions')}</span>
@@ -2219,8 +2217,8 @@ function TaskCard({
           <Button
             id={`toggle-title-${task.template_task_id}`}
             variant="ghost"
-            size="sm"
-            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+            size="inline"
+            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-1'}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsTitleExpanded(!isTitleExpanded);
@@ -2246,8 +2244,8 @@ function TaskCard({
             <Button
               id={`toggle-desc-${task.template_task_id}`}
               variant="ghost"
-              size="sm"
-              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+              size="inline"
+              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-1'}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsDescriptionExpanded(!isDescriptionExpanded);

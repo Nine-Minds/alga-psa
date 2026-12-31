@@ -25,7 +25,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
         {[...Array(4)].map((_, i) => (
           <Card key={i}>
-            <CardContent className="pt-card-y">
+            <CardContent>
               <div className="animate-pulse">
                 <div className="h-4 bg-muted rounded w-1/2 mb-2"></div>
                 <div className="h-8 bg-muted rounded w-3/4"></div>
@@ -95,7 +95,7 @@ export const SlaMetricsCards: React.FC<SlaMetricsCardsProps> = ({ data, loading 
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-block">
       {metrics.map((metric, index) => (
         <Card key={index}>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>

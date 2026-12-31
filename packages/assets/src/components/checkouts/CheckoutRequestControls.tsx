@@ -121,24 +121,22 @@ export function RequestedCheckoutControls({
           id={`${idPrefix}-approve-button`}
           type="button"
           variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           disabled={busy !== null}
           onClick={() => void handleApprove()}
         >
-          <Check className="h-3 w-3 mr-1" aria-hidden="true" />
+          <Check className="h-3 w-3" aria-hidden="true" />
           {t('assetCheckouts.requests.approve', { defaultValue: 'Approve' })}
         </Button>
         <Button
           id={`${idPrefix}-reject-button`}
           type="button"
           variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
+          size="xs"
           disabled={busy !== null}
           onClick={() => setRejectOpen(true)}
         >
-          <X className="h-3 w-3 mr-1" aria-hidden="true" />
+          <X className="h-3 w-3" aria-hidden="true" />
           {t('assetCheckouts.requests.reject', { defaultValue: 'Reject' })}
         </Button>
       </div>
@@ -235,12 +233,12 @@ export function RequestCheckinButton({ idPrefix, assetId, checkoutId }: RequestC
       id={`${idPrefix}-request-checkin-button`}
       type="button"
       variant="outline"
-      size="sm"
-      className="h-6 px-2 text-xs flex-shrink-0"
+      size="xs"
+      className="flex-shrink-0"
       disabled={busy}
       onClick={() => void handleClick()}
     >
-      <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+      <LogIn className="h-3 w-3" aria-hidden="true" />
       {t('assetCheckouts.requests.requestCheckin', { defaultValue: 'Request check-in' })}
     </Button>
   );

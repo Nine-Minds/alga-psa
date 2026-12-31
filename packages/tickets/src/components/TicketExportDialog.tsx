@@ -162,7 +162,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             id="export-tickets-btn"
             onClick={() => void handleExport()}
             disabled={exportCount === 0 || noneSelected}
-            className="flex items-center gap-toolbar"
+            className="flex items-center"
           >
             <Download className="h-4 w-4" />
             {t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}

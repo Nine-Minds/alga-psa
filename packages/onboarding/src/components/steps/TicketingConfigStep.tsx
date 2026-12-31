@@ -1559,7 +1559,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('boards')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.boards.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -1990,9 +1990,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-board-id={board.board_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => setDefaultBoard(board.board_id)}
-                              className="p-0.5 h-5 w-5"
                               title={board.is_default
                                 ? t('ticketingConfigStep.boards.current.defaultTitle', {
                                     defaultValue: 'Default board'
@@ -2022,9 +2021,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-board-id={board.board_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => openBoardDeleteDialog(board.board_id)}
-                              className="p-1 h-6 w-6"
                               title={t('ticketingConfigStep.boards.current.removeTitle', {
                                 defaultValue: 'Remove board'
                               })}
@@ -2118,7 +2116,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('categories')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.categories.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -2604,9 +2602,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                   data-category-id={category.category_id}
                                   type="button"
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon-xs"
                                   onClick={() => openCategoryDeleteDialog(category.category_id)}
-                                  className="p-1 h-6 w-6"
                                   title={t('ticketingConfigStep.categories.current.removeTitle', {
                                     defaultValue: 'Remove category'
                                   })}
@@ -2723,7 +2720,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 className="flex-1"
                 disabled={!effectiveStatusBoardId}
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.statuses.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -3164,9 +3161,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-status-id={status.status_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => setDefaultStatus(status.status_id)}
-                              className="p-0.5 h-5 w-5"
                               title={status.is_default
                                 ? t('ticketingConfigStep.statuses.current.defaultTitle', {
                                     defaultValue: 'Default status'
@@ -3186,9 +3182,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                               data-status-id={status.status_id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => openStatusDeleteDialog(status.status_id)}
-                              className="p-1 h-6 w-6"
                               title={t('ticketingConfigStep.statuses.current.removeTitle', {
                                 defaultValue: 'Remove status'
                               })}
@@ -3277,7 +3272,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                 onClick={() => toggleImportDialog('priorities')}
                 className="flex-1"
               >
-                <Package className="w-4 h-4 mr-toolbar" />
+                <Package className="w-4 h-4" />
                 {t('ticketingConfigStep.priorities.actions.import', {
                   defaultValue: 'Import from standard'
                 })}
@@ -3367,7 +3362,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="flex items-center gap-toolbar">
+                            className="flex items-center">
                             <Palette className="h-4 w-4" />
                             <span>
                               {t('ticketingConfigStep.priorities.addForm.fields.color.choose', {
@@ -3624,9 +3619,8 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
                                   data-priority-id={priorityId}
                                   type="button"
                                   variant="ghost"
-                                  size="sm"
+                                  size="icon-xs"
                                   onClick={() => openPriorityDeleteDialog(priorityId)}
-                                  className="p-1 h-6 w-6"
                                   title={t('ticketingConfigStep.priorities.current.removeTitle', {
                                     defaultValue: 'Remove priority'
                                   })}

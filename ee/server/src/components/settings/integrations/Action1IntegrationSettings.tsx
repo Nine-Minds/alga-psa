@@ -238,13 +238,13 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           <Button id="action1-save" disabled={busy || !settings} onClick={() => void perform(
             () => saveAction1Configuration({ region, clientId: clientIdValue || undefined, clientSecret: clientSecret || undefined }),
             () => { setClientIdValue(''); setClientSecret(''); setShowSecret(false); return t('integrations.rmm.action1.saved', { defaultValue: 'Configuration saved. No connection was made.' }); },
-          )}><Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.save', { defaultValue: 'Save configuration' })}</Button>
+          )}><Save className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.action1.save', { defaultValue: 'Save configuration' })}</Button>
           <Button id="action1-test" variant="outline" disabled={!canReadApi} onClick={() => void perform(testAction1Connection,
             () => t('integrations.rmm.action1.tested', { defaultValue: 'Action1 is reachable. The integration is active.' }))}>
             {t('integrations.rmm.action1.test', { defaultValue: 'Test connection' })}</Button>
           <Button id="action1-disconnect" variant="outline" disabled={busy || !credentialsSaved} onClick={() => void perform(disconnectAction1,
             () => { setClientIdValue(''); setClientSecret(''); setShowSecret(false); return t('integrations.rmm.action1.disconnected', { defaultValue: 'Saved credentials removed. Synced assets are retained.' }); })}>
-            <Unlink className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.disconnect', { defaultValue: 'Remove saved credentials' })}</Button>
+            <Unlink className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.action1.disconnect', { defaultValue: 'Remove saved credentials' })}</Button>
         </SettingsRow>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.capabilitiesHelp', { defaultValue: 'Endpoints of mapped organizations are synced with their installed software, a batch of endpoints per run. Remote Desktop opens an Action1 browser session for Windows endpoints.' })}</p>
       </SettingsSection>
@@ -257,7 +257,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
         <SettingsRow>
           <Button id="action1-discover" type="button" variant="outline" disabled={!canReadApi || !settings?.isActive} onClick={() => void perform(syncAction1Organizations,
             data => t('integrations.rmm.action1.discovered', { defaultValue: '{{count}} organizations discovered. Map a client before syncing endpoints.', defaultValue_one: '{{count}} organization discovered. Map a client before syncing endpoints.', count: data.organizations }))}>
-            <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             {t('integrations.rmm.action1.discover', { defaultValue: 'Sync organizations' })}
           </Button>
           <Button id="action1-sync-devices" type="button" variant="outline"
@@ -326,7 +326,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
           <Button id="action1-save-alerts" disabled={busy || !alertDraft || !settings?.isActive}
             onClick={() => void perform(() => updateAction1AlertSettings({ signals: alertDraft ?? {} }),
               () => t('integrations.rmm.action1.alertsSaved', { defaultValue: 'Alert signals saved.' }))}>
-            <Save className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.saveAlerts', { defaultValue: 'Save alert signals' })}
+            <Save className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.action1.saveAlerts', { defaultValue: 'Save alert signals' })}
           </Button>
           {/* The schedule is fifteen minutes; this is how an admin sees a
               signal work the moment they save it. */}
@@ -346,7 +346,7 @@ export default function Action1IntegrationSettings({ onConnectionChange }: { onC
                   recorded: data.recorded,
                 }) : '',
               ].filter(Boolean).join(' '))}>
-            <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />{t('integrations.rmm.action1.checkAlerts', { defaultValue: 'Check conditions now' })}
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />{t('integrations.rmm.action1.checkAlerts', { defaultValue: 'Check conditions now' })}
           </Button>
         </SettingsRow>
         <p className="text-sm text-muted-foreground">{t('integrations.rmm.action1.alertsHelp', { defaultValue: 'Update and vulnerability signals need Action1 to report their counts, which the endpoint listing only collects when patch counts are enabled.' })}</p>

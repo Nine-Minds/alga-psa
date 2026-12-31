@@ -199,7 +199,6 @@ export function XeroCsvClientSyncPanel() {
           onClick={handleExportClients}
           disabled={isExporting || !canExecuteExports}
           variant="outline"
-          className="gap-2"
         >
           {isExporting ? (
             <LoadingIndicator spinnerProps={{ size: 'sm' }} />
@@ -280,7 +279,6 @@ export function XeroCsvClientSyncPanel() {
                 id="xero-csv-client-sync-select-file-button"
                 onClick={() => fileInputRef.current?.click()}
                 variant="outline"
-                className="gap-2"
                 disabled={!canExecuteExports}
               >
                 <Upload className="h-4 w-4" />

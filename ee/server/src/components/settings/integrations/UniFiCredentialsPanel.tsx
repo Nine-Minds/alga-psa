@@ -254,7 +254,7 @@ export default function UniFiCredentialsPanel({ items, unreachableConsoles, disa
             <Button
               id={`unifi-key-actions-${item.credentialId}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               disabled={disabled || isWorking}
             >
               <span className="sr-only">

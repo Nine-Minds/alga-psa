@@ -339,12 +339,12 @@ const HuduCompanyMappingManager: React.FC = () => {
         >
           {isSyncing ? (
             <>
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              <RefreshCw className="h-4 w-4 animate-spin" />
               {t('integrations.hudu.mapping.buttons.refreshing', { defaultValue: 'Refreshing...' })}
             </>
           ) : (
             <>
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.hudu.mapping.buttons.refresh', { defaultValue: 'Refresh companies' })}
             </>
           )}
@@ -554,12 +554,12 @@ const HuduCompanyMappingManager: React.FC = () => {
             <Button id="hudu-mapping-save-btn" size="sm" onClick={() => void handleSaveAll()} disabled={isSaving}>
               {isSaving ? (
                 <>
-                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                  <RefreshCw className="h-4 w-4 animate-spin" />
                   {t('common:actions.saving')}
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {t('integrations.hudu.mapping.buttons.save', { defaultValue: 'Save mappings' })}
                 </>
               )}

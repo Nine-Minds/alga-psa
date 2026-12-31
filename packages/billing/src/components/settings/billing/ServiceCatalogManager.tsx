@@ -948,8 +948,7 @@ const ServiceCatalogManager: React.FC = () => {
               id={`service-contract-usage-${index}`}
               data-service-id={serviceId}
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={(event) => {
                 event.stopPropagation();
                 setReviewingService(record);
@@ -982,7 +981,7 @@ const ServiceCatalogManager: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`service-actions-menu-${record.service_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -1409,7 +1408,7 @@ const ServiceCatalogManager: React.FC = () => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
                         onClick={() => {
                           const newPrices = editingPrices.filter((_, i) => i !== index);
                           setEditingPrices(newPrices);

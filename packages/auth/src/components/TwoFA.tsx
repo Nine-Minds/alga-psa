@@ -94,7 +94,7 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
       id="2fa-dialog"
       hideCloseButton={true}
     >
-      <DialogContent className="p-0">
+      <DialogContent>
         <div>
             <div className="flex justify-center mb-head">
               <div className="bg-[rgb(var(--color-primary-100))] p-3 rounded-full">
@@ -118,9 +118,9 @@ const TwoFactorInput: React.FC<TwoFactorInputProps> = ({ isOpen, onClose, onComp
                   inputMode="numeric"
                   pattern="\d*"
                   maxLength={1}
-                  className={`w-10 h-12 border-2 rounded-md text-center text-xl 
-                    ${index === 0 ? 'border-[rgb(var(--color-primary-500))]' : 'border-[rgb(var(--color-border-300))]'}
-                    focus:border-[rgb(var(--color-primary-500))] focus:outline-none`}
+                  className={`w-10 border-2 rounded-md text-center text-xl 
+ ${index === 0 ? 'border-[rgb(var(--color-primary-500))]' : 'border-[rgb(var(--color-border-300))]'}
+ focus:border-[rgb(var(--color-primary-500))] focus:outline-none`}
                   value={digit}
                   onChange={e => handleChange(index, e.target.value)}
                   onKeyDown={e => handleKeyDown(index, e)}

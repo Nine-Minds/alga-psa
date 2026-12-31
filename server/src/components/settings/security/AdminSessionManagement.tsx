@@ -314,7 +314,7 @@ export default function AdminSessionManagement() {
                   onClick={() => revokeSession(session.session_id, session.is_current)}
                   disabled={revoking === session.session_id}
                 >
-                  <LogOut className="h-4 w-4 mr-2" />
+                  <LogOut className="h-4 w-4" />
                   {revoking === session.session_id
                     ? t('security.sessions.session.revoking')
                     : session.is_current

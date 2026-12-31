@@ -516,7 +516,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     id="download-failed-records"
                     variant="outline"
                     onClick={handleDownloadFailedRecords}
-                    className="flex items-center gap-toolbar"
+                    className="flex items-center"
                   >
                     <Download size={16} />
                     {t('contactsImportDialog.results.downloadFailedRecords', { defaultValue: 'Download failed records' })}

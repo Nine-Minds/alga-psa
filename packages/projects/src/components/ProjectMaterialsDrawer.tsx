@@ -532,7 +532,7 @@ export default function ProjectMaterialsDrawer({
                 onClick={openInvoiceReview}
                 disabled={isLoadingInvoiceReview}
               >
-                {isLoadingInvoiceReview && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                {isLoadingInvoiceReview && <Loader2 className="w-4 h-4 animate-spin" />}
                 {materialsT('createProductInvoices', 'Create product invoices')}
               </Button>
             )}
@@ -735,7 +735,7 @@ export default function ProjectMaterialsDrawer({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     {materialsT('adding', 'Adding...')}
                   </>
                 ) : (
@@ -819,9 +819,8 @@ export default function ProjectMaterialsDrawer({
                             <Button
                               {...withDataAutomationId({ id: `${id}-edit-${material.project_material_id}` })}
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => beginEditingMaterial(material)}
-                              className="p-1 h-auto"
                               aria-label={materialsT('editProduct', 'Edit product')}
                             >
                               <Pencil className="w-4 h-4" />
@@ -829,10 +828,10 @@ export default function ProjectMaterialsDrawer({
                             <Button
                               {...withDataAutomationId({ id: `${id}-delete-${material.project_material_id}` })}
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => handleDeleteMaterial(material.project_material_id)}
                               disabled={deletingId === material.project_material_id}
-                              className="text-destructive hover:text-destructive hover:bg-destructive/10 p-1 h-auto"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
                               aria-label={materialsT('removeProduct', 'Remove product')}
                             >
                               {deletingId === material.project_material_id ? (
@@ -948,7 +947,7 @@ export default function ProjectMaterialsDrawer({
                     onClick={handleCreateProductInvoices}
                     disabled={isCreatingProductInvoices || selectedInvoiceRows.size === 0}
                   >
-                    {isCreatingProductInvoices && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                    {isCreatingProductInvoices && <Loader2 className="w-4 h-4 animate-spin" />}
                     {materialsT('createDrafts', 'Create drafts')}
                   </Button>
                 </>

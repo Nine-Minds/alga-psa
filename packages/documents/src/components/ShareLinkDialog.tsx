@@ -251,8 +251,7 @@ export default function ShareLinkDialog({
                           <Button
                             id={`share-copy-${link.share_id}`}
                             variant="ghost"
-                            size="sm"
-                            className="h-control w-control p-0"
+                            size="icon"
                             onClick={() => handleCopy(link.token, link.share_id)}
                           >
                             {copiedId === link.share_id ? (
@@ -264,8 +263,7 @@ export default function ShareLinkDialog({
                           <Button
                             id={`share-open-${link.share_id}`}
                             variant="ghost"
-                            size="sm"
-                            className="h-control w-control p-0"
+                            size="icon"
                             onClick={() => window.open(getShareUrl(link.token), '_blank')}
                           >
                             <ExternalLink className="w-4 h-4" />
@@ -273,8 +271,8 @@ export default function ShareLinkDialog({
                           <Button
                             id={`share-revoke-${link.share_id}`}
                             variant="ghost"
-                            size="sm"
-                            className="h-control w-control p-0 text-destructive hover:text-destructive"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
                             onClick={() => handleRevoke(link.share_id)}
                           >
                             <Trash2 className="w-4 h-4" />

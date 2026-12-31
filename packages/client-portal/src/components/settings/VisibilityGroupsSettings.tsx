@@ -355,7 +355,7 @@ export function VisibilityGroupsSettings() {
               onChange={(event) => setDescription(event.target.value)}
               disabled={isSaving || isLoading}
               rows={2}
-              wrapperClassName="mb-0 px-0"
+              wrapperClassName="mb-0"
             />
           </SettingsField>
           <SettingsPart title={t('clientSettings.visibilityGroups.portalSection', 'Portal visibility')}>

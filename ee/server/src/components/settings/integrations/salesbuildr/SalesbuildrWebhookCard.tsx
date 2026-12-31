@@ -101,7 +101,7 @@ export function SalesbuildrWebhookCard({ webhook, describeError, formatTime, onC
                     aria-label={t('integrations.salesbuildr.webhook.copyField', { field: label })}
                     onClick={() => void copy(field, value)}
                   >
-                    <Copy className="mr-2 h-4 w-4" />
+                    <Copy className="h-4 w-4" />
                     {t(copied === field ? 'integrations.salesbuildr.webhook.copied' : 'integrations.salesbuildr.webhook.copy')}
                   </Button>
                 </div>

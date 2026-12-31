@@ -188,7 +188,7 @@ export default function ExtensionDetails() {
               </Button>
               <Button id="extension-settings-link" variant="outline" asChild>
                 <Link href={settingsPath}>
-                  <SettingsIcon className="h-4 w-4 mr-1.5" />
+                  <SettingsIcon className="h-4 w-4" />
                   {t('details.settings')}
                 </Link>
               </Button>
@@ -199,12 +199,12 @@ export default function ExtensionDetails() {
               >
                 {extension.is_enabled ? (
                   <>
-                    <XCircleIcon className="h-4 w-4 mr-1.5" />
+                    <XCircleIcon className="h-4 w-4" />
                     {t('details.disable')}
                   </>
                 ) : (
                   <>
-                    <CheckCircleIcon className="h-4 w-4 mr-1.5" />
+                    <CheckCircleIcon className="h-4 w-4" />
                     {t('details.enable')}
                   </>
                 )}
@@ -376,7 +376,7 @@ export default function ExtensionDetails() {
                   <SettingsRow>
                     <Button id="go-to-settings-button" variant="outline" asChild>
                       <Link href={settingsPath}>
-                        <SettingsIcon className="h-4 w-4 mr-1.5" />
+                        <SettingsIcon className="h-4 w-4" />
                         {t('details.manageSettings')}
                       </Link>
                     </Button>

@@ -840,7 +840,7 @@ export const ManagedEmailSettings: React.FC<EmailSettingsProps> = () => {
             disabled={outboundBusy || smtpDirty}
             aria-describedby="outbound-diagnostics-save-help"
           >
-            <Send className="h-4 w-4 mr-2" />
+            <Send className="h-4 w-4" />
             {t('managed.outbound.diagnosticsButton', 'Run outbound diagnostics')}
           </Button>
           {smtpDirty && (

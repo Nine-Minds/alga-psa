@@ -732,7 +732,7 @@ export function FormBuilder({
       <Button
         id="service-request-form-builder-undo"
         variant="ghost"
-        size="icon"
+        size="icon-bare"
         tooltipText={t('formBuilder.toolbar.undo')}
         disabled={!canUndo(state)}
         onClick={() => setState(undo)}
@@ -742,7 +742,7 @@ export function FormBuilder({
       <Button
         id="service-request-form-builder-redo"
         variant="ghost"
-        size="icon"
+        size="icon-bare"
         tooltipText={t('formBuilder.toolbar.redo')}
         disabled={!canRedo(state)}
         onClick={() => setState(redo)}
@@ -763,7 +763,7 @@ export function FormBuilder({
       <Button
         id="service-request-form-builder-preview-desktop"
         variant={previewWidth === 'desktop' ? 'soft' : 'ghost'}
-        size="icon"
+        size="icon-bare"
         tooltipText={t('formBuilder.toolbar.desktopWidth')}
         onClick={() => setPreviewWidth('desktop')}
       >
@@ -772,7 +772,7 @@ export function FormBuilder({
       <Button
         id="service-request-form-builder-preview-mobile"
         variant={previewWidth === 'mobile' ? 'soft' : 'ghost'}
-        size="icon"
+        size="icon-bare"
         tooltipText={t('formBuilder.toolbar.phoneWidth')}
         onClick={() => setPreviewWidth('mobile')}
       >
@@ -781,7 +781,7 @@ export function FormBuilder({
       <Button
         id="service-request-form-builder-settings"
         variant={showFormSettings ? 'soft' : 'ghost'}
-        size="icon"
+        size="icon-bare"
         tooltipText={t('formBuilder.toolbar.formSettings')}
         onClick={() => setShowFormSettings((previous) => !previous)}
       >
@@ -1002,7 +1002,7 @@ export function FormBuilder({
                 <Button
                   id="service-request-form-builder-notice-dismiss"
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   aria-label={t('common:actions.close', { defaultValue: 'Close' })}
                   onClick={() => setNotice(null)}
                 >

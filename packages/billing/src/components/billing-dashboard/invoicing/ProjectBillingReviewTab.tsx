@@ -403,7 +403,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
               <Button
                 id={`project-billing-row-actions-${record.entry.schedule_entry_id}`}
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 disabled={isBusy}
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >

@@ -97,7 +97,7 @@ export function AlgaPayAccessDenied(): React.JSX.Element {
 
   return (
     <Card id="algapay-payments-access-denied" role="alert">
-      <CardHeader className="p-card">
+      <CardHeader>
         <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
           {t('payments.states.accessDeniedTitle', { defaultValue: 'Access denied' })}
         </CardTitle>
@@ -990,7 +990,7 @@ export default function AlgaPayPaymentsTab({
       {connection?.status === 'disconnected' && (
         <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-card pb-head">
+            <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-block">
                 <div className="min-w-0 space-y-label">
                   <div className="flex flex-wrap items-center gap-toolbar">
@@ -1016,7 +1016,7 @@ export default function AlgaPayPaymentsTab({
               </div>
             </CardHeader>
 
-            <CardContent className="p-card pt-0 space-y-head">
+            <CardContent className="space-y-head">
               <div className="flex flex-wrap items-center gap-x-toolbar gap-y-label text-xs text-[rgb(var(--color-text-500))]">
                 {formattedRevokedAt && (
                   <span id="algapay-revoked-at">
@@ -1133,7 +1133,7 @@ export default function AlgaPayPaymentsTab({
       {connection?.status === 'pending_authorization' && (
         <div className="space-y-block">
           <Card id="algapay-connection-status-card">
-            <CardHeader className="p-card pb-head">
+            <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-block">
                 <div className="min-w-0 space-y-label">
                   <div className="flex flex-wrap items-center gap-toolbar">
@@ -1184,7 +1184,7 @@ export default function AlgaPayPaymentsTab({
               </div>
             </CardHeader>
 
-            <CardContent className="p-card pt-0">
+            <CardContent>
               {connection.flow.state === 'expired' ? (
                 <Alert id="algapay-flow-expired-alert" variant="warning">
                   <AlertTitle>
@@ -1246,7 +1246,7 @@ export default function AlgaPayPaymentsTab({
         connection.status !== 'pending_authorization' && (
           <div className="space-y-block">
             <Card id="algapay-connection-status-card">
-              <CardHeader className="p-card pb-head">
+              <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-block">
                   <div className="min-w-0 space-y-label">
                     <div className="flex flex-wrap items-center gap-toolbar">
@@ -1325,7 +1325,7 @@ export default function AlgaPayPaymentsTab({
                 </div>
               </CardHeader>
 
-              <CardContent className="p-card pt-0 space-y-head">
+              <CardContent className="space-y-head">
                 {/* Pending requirements alert */}
                 {connection.status === 'pending_requirements' && (
                   <Alert id="algapay-pending-requirements-alert" variant="warning">
@@ -1562,7 +1562,7 @@ export default function AlgaPayPaymentsTab({
             {/* Details grid: Capabilities + Terms & Fee schedule */}
             <div className="grid grid-cols-1 gap-block md:grid-cols-2">
               <Card id="algapay-capabilities-card">
-                <CardHeader className="p-card pb-head">
+                <CardHeader>
                   <div className="flex items-center justify-between gap-toolbar">
                     <CardTitle className="flex items-center gap-toolbar text-sm font-semibold text-[rgb(var(--color-text-800))] min-w-0">
                       <ShieldCheck className="h-4 w-4 flex-shrink-0 text-[rgb(var(--color-primary-500))]" />
@@ -1578,7 +1578,7 @@ export default function AlgaPayPaymentsTab({
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-card pt-label space-y-head">
+                <CardContent className="space-y-head">
                   <div className="space-y-label text-sm">
                     {CAPABILITY_KEYS.map((key) => {
                       const enabled = Boolean(connection.enabledCapabilities[key]);

@@ -894,8 +894,8 @@ const updateBillableDuration = useCallback((updatedEntry: typeof entry, newDurat
           placeholder={t('timeEntryForm.placeholders.addNotes', { defaultValue: 'Add notes' })}
           disabled={!isEditable}
           ref={lastNoteInputRef}
-          wrapperClassName="mb-0 px-0"
-          className="min-h-[7.5rem] text-sm"
+          wrapperClassName="mb-0"
+          minLines="many" className="text-sm"
         />
       </div>
 

@@ -60,8 +60,8 @@ export function PipelineList({
       <Button
         id={`opportunity-pipeline-value-${record.opportunity_id}`}
         variant="ghost"
-        size="xs"
-        className={`h-auto w-full justify-end px-1 py-0.5 font-normal ${NUM_CELL}`}
+        size="row"
+        className={` justify-end font-normal ${NUM_CELL}`}
         title={t('opportunities.list.editValues', 'Edit value')}
         onClick={(event) => {
           event.stopPropagation();
@@ -86,8 +86,8 @@ export function PipelineList({
               <Button
                 id={`opportunity-pipeline-client-${record.opportunity_id}`}
                 variant="link"
-                size="xs"
-                className="h-auto px-0 py-0 text-xs font-normal"
+                size="inline"
+                className="text-xs font-normal"
                 onClick={(event) => {
                   event.stopPropagation();
                   clientDrawer.openClientDrawer(record.client_id);

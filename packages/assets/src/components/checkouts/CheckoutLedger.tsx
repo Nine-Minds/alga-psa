@@ -332,7 +332,7 @@ export function CheckoutLedger() {
             disabled={isExporting || isLoading || Boolean(error)}
             label={exportLabel}
           >
-            <Download className="mr-toolbar h-4 w-4" />
+            <Download className="h-4 w-4" />
             {exportLabel}
           </Button>
         }

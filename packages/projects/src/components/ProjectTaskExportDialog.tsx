@@ -183,7 +183,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
           id="export-tasks-btn"
           onClick={() => void handleExport()}
           disabled={(!isSelectionMode && noPhasesSelected) || noFieldsSelected}
-          className="flex items-center gap-toolbar"
+          className="flex items-center"
         >
           <Download className="h-4 w-4" />
           {exportT('exportTasks', 'Export tasks')}

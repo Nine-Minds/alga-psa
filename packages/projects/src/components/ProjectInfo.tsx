@@ -262,7 +262,7 @@ export default function ProjectInfo({
             ]}
             primary={(
               <Button id="edit-project-button" onClick={handleEditClick}>
-                <Edit2 className="mr-toolbar h-4 w-4" />
+                <Edit2 className="h-4 w-4" />
                 {t('common:actions.edit', 'Edit')}
               </Button>
             )}

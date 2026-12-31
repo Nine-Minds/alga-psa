@@ -295,7 +295,7 @@ export default function DocumentTemplatesSettings() {
               onClick={handleLoadSuggested}
               disabled={isLoadingSuggested}
             >
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4" />
               {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
                 defaultValue: 'Load suggested defaults',
               })}
@@ -444,7 +444,7 @@ export default function DocumentTemplatesSettings() {
               onClick={handleLoadSuggested}
               disabled={isLoadingSuggested}
             >
-              <Download className="w-4 h-4 mr-2" />
+              <Download className="w-4 h-4" />
               {isLoadingSuggested ? tCommon('status.loading', { defaultValue: 'Loading...' }) : t('templatesSettings.loadSuggested', {
                 defaultValue: 'Load suggested defaults',
               })}

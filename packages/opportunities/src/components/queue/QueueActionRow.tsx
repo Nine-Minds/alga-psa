@@ -46,10 +46,10 @@ export function QueueActionRow({ item, onComplete, onOpen, onSnooze, onMarkLost,
       <Button
         id={`${idBase}-complete-control`}
         variant="ghost"
-        size="xs"
+        size="icon-xs"
         aria-label={t('opportunities.queue.completeActionFor', 'Complete action for {{title}}', { title: item.title })}
         onClick={() => onComplete(item.opportunity_id, item.stage)}
-        className={`group mt-0.5 h-5 w-5 flex-none rounded-full border-2 p-0 ${
+        className={`group mt-0.5 flex-none rounded-full border-2 ${
           overdue ? 'border-[rgb(var(--color-accent-400))]' : 'border-[rgb(var(--color-border-400))]'
         } hover:border-[rgb(var(--color-primary-500))] hover:bg-[rgb(var(--color-primary-50))]`}
       >

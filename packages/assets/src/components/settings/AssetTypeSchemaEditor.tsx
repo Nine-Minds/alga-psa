@@ -215,7 +215,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-move-up`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon"
                   onClick={() => moveField(index, -1)}
                   disabled={index === 0}
                   type="button"
@@ -226,7 +226,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-move-down`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon"
                   onClick={() => moveField(index, 1)}
                   disabled={index === fields.length - 1}
                   type="button"
@@ -237,7 +237,7 @@ const AssetTypeSchemaEditor: React.FC<AssetTypeSchemaEditorProps> = ({ fields, o
                 <Button
                   id={`asset-type-field-${index}-remove`}
                   variant="ghost"
-                  className="h-control w-control p-0 text-destructive"
+                  size="icon" className="text-destructive"
                   onClick={() => removeField(index)}
                   type="button"
                   aria-label={t('settings.assetTypes.editor.removeField', { defaultValue: 'Remove field' })}

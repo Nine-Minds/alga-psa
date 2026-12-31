@@ -226,7 +226,6 @@ function CategorySubSections({ category, renderIntegration }: { category: Integr
               variant={isActive ? 'soft' : 'ghost'}
               aria-pressed={isActive}
               onClick={() => setActiveSubSection(subSection.id)}
-              className="gap-2"
             >
               <subSection.icon className="h-4 w-4" />
               {subSection.label}

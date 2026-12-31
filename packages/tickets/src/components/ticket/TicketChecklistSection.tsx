@@ -441,12 +441,12 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                 className="flex-shrink-0 ml-auto"
               >
                 {applyingTemplateId ? (
-                  <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <ClipboardList className="w-3.5 h-3.5 mr-1" />
+                  <ClipboardList className="w-3.5 h-3.5" />
                 )}
                 {t('checklist.applyTemplate', 'Apply template')}
-                <ChevronDown className="w-3 h-3 ml-1" />
+                <ChevronDown className="w-3 h-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="max-w-xs">
@@ -543,7 +543,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                             cancelEditing();
                           }
                         }}
-                        className="h-7 text-sm"
+                        size="sm" className="text-sm"
                         containerClassName="mb-0"
                       />
                     ) : (
@@ -592,7 +592,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                       id={`${id}-item-${itemKey}-move-up-btn`}
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-bare"
                       disabled={disabled || isReordering || index === 0}
                       onClick={() => void handleMoveItem(index, -1)}
                       aria-label={t('checklist.moveUp', 'Move up')}
@@ -605,7 +605,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                       id={`${id}-item-${itemKey}-move-down-btn`}
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-bare"
                       disabled={disabled || isReordering || index === items.length - 1}
                       onClick={() => void handleMoveItem(index, 1)}
                       aria-label={t('checklist.moveDown', 'Move down')}
@@ -620,7 +620,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
                           id={`${id}-item-${itemKey}-menu-btn`}
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="icon-bare"
                           disabled={disabled}
                           aria-label={t('checklist.itemMenu', 'Checklist item menu')}
                           title={t('checklist.itemMenu', 'Checklist item menu')}

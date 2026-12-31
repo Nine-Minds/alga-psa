@@ -531,12 +531,12 @@ export default function TaskDocumentUpload({ taskId, compact = false }: TaskDocu
             >
               {uploading ? (
                 <>
-                  <Spinner size="xs" className="mr-1" />
+                  <Spinner size="xs" />
                   {tCommon('common.uploading', 'Uploading...')}
                 </>
               ) : (
                 <>
-                  <Upload className="w-4 h-4 mr-1" />
+                  <Upload className="w-4 h-4" />
                   {t('upload', 'Upload document')}
                 </>
               )}

@@ -234,12 +234,12 @@ export function CSVExportPanel({ onExportComplete }: CSVExportPanelProps) {
           >
             {isLoading ? (
               <>
-                <span className="animate-spin mr-toolbar">⏳</span>
+                <span className="animate-spin">⏳</span>
                 {t('integrations.csv.export.actions.generating', { defaultValue: 'Generating...' })}
               </>
             ) : (
               <>
-                <Download className="h-4 w-4 mr-toolbar" />
+                <Download className="h-4 w-4" />
                 {t('integrations.csv.export.actions.exportCsv', { defaultValue: 'Export CSV' })}
               </>
             )}

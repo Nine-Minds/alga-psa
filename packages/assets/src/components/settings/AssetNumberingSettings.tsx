@@ -110,7 +110,7 @@ export default function AssetNumberingSettings() {
       sortable: false,
       render: (_: string, row: ClientPrefix) => <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button id={`asset-prefix-actions-${row.client_id}`} variant="ghost" className="h-8 w-8 p-0">
+          <Button id={`asset-prefix-actions-${row.client_id}`} variant="ghost" size="icon-xs">
             <span className="sr-only">{t('assets.numbering.openMenu', { defaultValue: 'Open menu' })}</span>
             <MoreVertical className="h-4 w-4" />
           </Button>

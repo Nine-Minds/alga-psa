@@ -1087,7 +1087,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
           <div className="mt-block flex flex-wrap items-center justify-end gap-toolbar border-t border-[rgb(var(--color-border-200))] pt-block">
             {canCancel && (
               <Button id="workflow-run-cancel" variant="outline" size="sm" onClick={() => setConfirmAction('cancel')}>
-                <StopCircle className="h-4 w-4 mr-toolbar" />
+                <StopCircle className="h-4 w-4" />
                 {t('runDetails.actions.cancel', { defaultValue: 'Cancel' })}
               </Button>
             )}
@@ -1098,7 +1098,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
             )}
             {canReplay && (
               <Button id="workflow-run-replay" variant="outline" size="sm" onClick={() => setConfirmAction('replay')}>
-                <Repeat className="h-4 w-4 mr-toolbar" />
+                <Repeat className="h-4 w-4" />
                 {t('runDetails.actions.replay', { defaultValue: 'Replay' })}
               </Button>
             )}

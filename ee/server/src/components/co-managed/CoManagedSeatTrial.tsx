@@ -138,7 +138,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
       {(setupClientId || hasSetupActions || pilot) && <div className="flex flex-wrap items-center gap-toolbar border-t border-border pt-block">
         {setupClientId && <Button id={prefix + '-setup'} variant="outline" asChild>
           <Link href={'/msp/clients/' + encodeURIComponent(setupClientId) + '?tab=co-managed'}>
-            {t('coManaged.trial.openSetup')}<ArrowRight className="ml-toolbar h-4 w-4" aria-hidden />
+            {t('coManaged.trial.openSetup')}<ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </Button>}
         {hasSetupActions && <>
@@ -183,7 +183,7 @@ export default function CoManagedSeatTrial({ offer, onReload, clientId, onChange
           </Button>}
         </>}
         {pilot && <Button id={prefix + '-refresh'} variant="outline" disabled={busy} onClick={() => void run(async () => {})}>
-          <RefreshCw className={'mr-toolbar h-4 w-4' + (busy ? ' animate-spin' : '')} aria-hidden />{t('coManaged.trial.refresh')}
+          <RefreshCw className={'h-4 w-4' + (busy ? ' animate-spin' : '')} aria-hidden />{t('coManaged.trial.refresh')}
         </Button>}
       </div>}
       {hasPurchaseActions &&

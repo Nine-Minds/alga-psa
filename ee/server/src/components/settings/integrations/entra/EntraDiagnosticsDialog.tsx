@@ -470,13 +470,13 @@ export function EntraDiagnosticsDialog({
             defaultValue: 'Include identifiers in export',
           })} />
         <Button id="entra-diag-copy-bundle" type="button" size="sm" variant="outline" onClick={copySupportBundle}>
-          <Copy className="mr-2 h-4 w-4" />
+          <Copy className="h-4 w-4" />
           {copied
             ? t('integrations.entra.diagnostics.actions.copied', { defaultValue: 'Copied' })
             : t('integrations.entra.diagnostics.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}
         </Button>
         <Button id="entra-diag-download-json" type="button" size="sm" variant="outline" onClick={downloadJson}>
-          <Download className="mr-2 h-4 w-4" />
+          <Download className="h-4 w-4" />
           {t('integrations.entra.diagnostics.actions.downloadJson', { defaultValue: 'Download JSON' })}
         </Button>
       </div>
@@ -605,7 +605,6 @@ export function EntraDiagnosticsDialog({
                               window.open(rec.action!.payload, '_blank', 'noopener,noreferrer');
                             else onNavigate?.(rec.action!.payload);
                           }}
-                          className="gap-1"
                         >
                           {rec.action.kind === 'copy' ? (
                             <Copy className="h-3.5 w-3.5" />
@@ -753,7 +752,6 @@ export function EntraDiagnosticsDialog({
                   size="sm"
                   onClick={handleStartClients}
                   disabled={clientsRunning || selectedClients.length === 0}
-                  className="gap-1"
                 >
                   <Play className="h-3.5 w-3.5" />
                   {clientsRunning

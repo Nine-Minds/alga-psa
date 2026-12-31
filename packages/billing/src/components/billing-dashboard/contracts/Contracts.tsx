@@ -362,7 +362,7 @@ const Contracts: React.FC = () => {
             <Button
               id="contract-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(event) => event.stopPropagation()}
             >
               <span className="sr-only">
@@ -468,7 +468,7 @@ const Contracts: React.FC = () => {
               <Button
                 id="contract-actions-menu"
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">
@@ -656,7 +656,7 @@ const Contracts: React.FC = () => {
               <Button
                 id="quick-add-contract-button"
                 variant="outline"
-                className="inline-flex items-center gap-toolbar"
+                className="inline-flex items-center"
               >
                 <Plus className="h-4 w-4" />
                 {t('contractsList.actions.quickAdd', { defaultValue: 'Quick add' })}
@@ -792,7 +792,7 @@ const Contracts: React.FC = () => {
                     <Button
                       id="draft-actions-menu"
                       variant="ghost"
-                      className="h-control w-control p-0"
+                      size="icon-xs"
                       onClick={(event) => event.stopPropagation()}
                     >
                       <span className="sr-only">

@@ -123,7 +123,7 @@ export const TagInputInline: React.FC<TagInputInlineProps> = ({
           }}
         className={`text-gray-500 hover:text-gray-700 ${sizeConfig.buttonClass}`}
         variant="icon"
-        size="icon"
+        size="icon-bare"
       >
         <Plus size={sizeConfig.iconSize} />
       </Button>

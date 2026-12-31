@@ -538,7 +538,7 @@ export default function AppointmentRequestsPanel({
                     className="cursor-pointer transition-all hover:shadow-md"
                     onClick={() => handleSelectRequest(request)}
                   >
-                    <CardContent className="pt-card-y">
+                    <CardContent>
                       <div className="flex justify-between items-start mb-head">
                         <div className="flex-1">
                           <div className="font-semibold text-lg">
@@ -720,7 +720,7 @@ export default function AppointmentRequestsPanel({
                         variant="outline"
                         onClick={() => window.open(selectedRequest.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                       >
-                        <ExternalLink className="h-4 w-4 mr-toolbar" />
+                        <ExternalLink className="h-4 w-4" />
                         {t('requests.detail.actions.joinTeamsMeeting', { defaultValue: 'Join Teams meeting' })}
                       </Button>
                       <a
@@ -782,7 +782,7 @@ export default function AppointmentRequestsPanel({
                         variant="outline"
                         onClick={handleOpenReschedule}
                       >
-                        <Clock className="h-4 w-4 mr-toolbar" />
+                        <Clock className="h-4 w-4" />
                         {t('requests.reschedule.actions.open', { defaultValue: 'Reschedule appointment' })}
                       </Button>
                       {selectedRequest.online_meeting_url && (
@@ -810,7 +810,7 @@ export default function AppointmentRequestsPanel({
                           disabled={isRescheduling}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-toolbar" />
+                          <Check className="h-4 w-4" />
                           {t('requests.reschedule.actions.confirm', { defaultValue: 'Confirm reschedule' })}
                         </Button>
                         <Button
@@ -941,7 +941,7 @@ export default function AppointmentRequestsPanel({
                           disabled={isApproving}
                           className="flex-1"
                         >
-                          <Check className="h-4 w-4 mr-toolbar" />
+                          <Check className="h-4 w-4" />
                           {t('requests.approval.actions.approve', { defaultValue: 'Approve' })}
                         </Button>
                         <Button
@@ -950,7 +950,7 @@ export default function AppointmentRequestsPanel({
                           onClick={() => setShowDeclineForm(true)}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-toolbar" />
+                          <X className="h-4 w-4" />
                           {t('requests.approval.actions.decline', { defaultValue: 'Decline' })}
                         </Button>
                       </div>
@@ -977,7 +977,7 @@ export default function AppointmentRequestsPanel({
                           onClick={handleDecline}
                           className="flex-1"
                         >
-                          <X className="h-4 w-4 mr-toolbar" />
+                          <X className="h-4 w-4" />
                           {t('requests.decline.actions.confirm', { defaultValue: 'Confirm decline' })}
                         </Button>
                         <Button

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { RefreshCw, WifiOff } from 'lucide-react';
@@ -51,7 +52,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
   };
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const extensionData = asset.workstation ?? asset.server;
@@ -118,7 +119,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>
             {t('rmmVitalsPanel.title', { defaultValue: 'RMM vitals & connectivity' })}
@@ -127,7 +128,7 @@ export const RmmVitalsPanel: React.FC<RmmVitalsPanelProps> = ({
             id="refresh-rmm-vitals-btn"
             variant="ghost" 
             size="sm" 
-            className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+            className="text-primary-600 hover:text-primary-700 hover:bg-primary-50"
             onClick={onRefresh}
             disabled={isRefreshing}
           >

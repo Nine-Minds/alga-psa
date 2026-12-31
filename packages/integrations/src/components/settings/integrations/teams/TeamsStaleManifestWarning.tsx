@@ -41,7 +41,7 @@ export function TeamsStaleManifestWarning({
           onClick={onRegenerate}
           disabled={regenerating || !canRegenerate}
         >
-          <Package className="mr-2 h-4 w-4" />
+          <Package className="h-4 w-4" />
           {regenerating
             ? t('integrations.teams.settings.staleManifest.regenerating', { defaultValue: 'Regenerating...' })
             : t('integrations.teams.settings.staleManifest.regenerate', { defaultValue: 'Regenerate package' })}

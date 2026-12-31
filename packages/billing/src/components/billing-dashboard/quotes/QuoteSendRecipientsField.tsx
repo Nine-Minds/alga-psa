@@ -300,7 +300,7 @@ export function QuoteSendRecipientsField({
           placeholder={t('quoteRecipients.searchPlaceholder', {
             defaultValue: 'Search by name or email...',
           })}
-          className="border-0 bg-transparent px-0 focus-visible:ring-0"
+          className="border-0 bg-transparent focus-visible:ring-0"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.stopPropagation();
@@ -372,7 +372,7 @@ export function QuoteSendRecipientsField({
         className="w-full justify-between"
       >
         <span className="truncate text-muted-foreground">{triggerLabel}</span>
-        <ChevronsUpDown className="ml-toolbar h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
       </Button>
 
       {dropdownContent && portalContainer && createPortal(dropdownContent, portalContainer)}

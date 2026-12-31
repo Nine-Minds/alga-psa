@@ -656,7 +656,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               size="xs"
               onClick={() => handleClientChange(m.mapping_id, m.suggested_client_id)}
             >
-              <Lightbulb className="h-3 w-3 mr-1" />
+              <Lightbulb className="h-3 w-3" />
               {t('integrations.rmm.datto.client.suggested', {
                 defaultValue: 'Suggested: {{client}}',
                 client: m.suggested_client_name || m.suggested_client_id,
@@ -673,7 +673,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               disabled={creatingClientsFor !== null || busy}
               onClick={() => void handleCreateClients([m.mapping_id])}
             >
-              <Plus className="h-3 w-3 mr-1" />
+              <Plus className="h-3 w-3" />
               {creatingClientsFor === m.mapping_id
                 ? t('integrations.rmm.datto.client.creating', { defaultValue: 'Creating…' })
                 : t('integrations.rmm.datto.client.create', {
@@ -852,7 +852,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             }}
             disabled={busy}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}
@@ -988,7 +988,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSave}
             disabled={!canSave || busy}
           >
-            <Save className="h-4 w-4 mr-2" />
+            <Save className="h-4 w-4" />
             {saving
               ? t('common:actions.saving')
               : t('common:actions.saveChanges')}
@@ -1001,7 +1001,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleTestConnection}
             disabled={busy || !hasStoredCredentials}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${testing ? 'animate-spin' : ''}`} />
             {testing
               ? t('integrations.rmm.datto.actions.testing', { defaultValue: 'Testing...' })
               : t('integrations.rmm.datto.actions.testConnection', { defaultValue: 'Test connection' })}
@@ -1014,7 +1014,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={() => setConfirmDisconnectOpen(true)}
             disabled={disconnecting || loading}
           >
-            <Unlink className="h-4 w-4 mr-2" />
+            <Unlink className="h-4 w-4" />
             {disconnecting
               ? t('integrations.rmm.datto.actions.disconnecting', { defaultValue: 'Disconnecting...' })
               : t('integrations.rmm.datto.actions.disconnect', { defaultValue: 'Disconnect' })}
@@ -1040,7 +1040,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSyncSites}
             disabled={syncingSites || busy || syncingDevices}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingSites ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingSites ? 'animate-spin' : ''}`} />
             {syncingSites
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncSites', { defaultValue: 'Sync sites' })}
@@ -1079,7 +1079,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={() => setConfirmCreateAllOpen(true)}
               disabled={!provisionableSites.length || creatingClientsFor !== null || busy || syncingSites || syncingDevices}
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.createClientsForUnmapped', {
                 defaultValue: 'Create clients for unmapped ({{count}})',
                 count: provisionableSites.length,
@@ -1093,7 +1093,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={loadSiteMappings}
               disabled={busy || syncingSites || syncingDevices}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </>
@@ -1154,7 +1154,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleSyncDevices}
             disabled={syncingDevices || busy || backfillingAlerts || ingestingSoftware}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingDevices ? 'animate-spin' : ''}`} />
             {syncingDevices
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncDevices', { defaultValue: 'Sync devices' })}
@@ -1166,7 +1166,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleIngestSoftware}
             disabled={ingestingSoftware || busy || syncingSites || syncingDevices || backfillingAlerts}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${ingestingSoftware ? 'animate-spin' : ''}`} />
             {ingestingSoftware
               ? t('integrations.rmm.datto.actions.ingesting', { defaultValue: 'Ingesting...' })
               : t('integrations.rmm.datto.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
@@ -1203,7 +1203,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
             onClick={handleBackfillAlerts}
             disabled={backfillingAlerts || busy || syncingSites || syncingDevices || ingestingSoftware}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${backfillingAlerts ? 'animate-spin' : ''}`} />
             {backfillingAlerts
               ? t('integrations.rmm.datto.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.datto.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
@@ -1240,7 +1240,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={() => setConfirmRegenerateSecretOpen(true)}
               disabled={busy || regeneratingSecret || !webhookInfo}
             >
-              <KeyRound className="h-4 w-4 mr-2" />
+              <KeyRound className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.regenerateSecret', { defaultValue: 'Regenerate secret' })}
             </Button>
             <Button
@@ -1251,7 +1251,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               onClick={loadWebhookInfo}
               disabled={busy}
             >
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.datto.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </SettingsRow>
@@ -1413,7 +1413,7 @@ export function DattoRmmIntegrationSettings({ onConnectionChange }: { onConnecti
               )}
               disabled={optionsLocked || savingOptions || busy || rebootComponentUid.trim() === savedRebootComponentUid}
             >
-              <Save className="h-4 w-4 mr-2" />
+              <Save className="h-4 w-4" />
               {t('common:actions.save')}
             </Button>
           </SettingsRow>

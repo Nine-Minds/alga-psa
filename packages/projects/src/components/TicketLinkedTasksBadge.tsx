@@ -235,7 +235,7 @@ export default function TicketLinkedTasksBadge({
           variant="soft"
           className="flex items-center"
         >
-          <ClipboardList className="h-4 w-4 mr-1" />
+          <ClipboardList className="h-4 w-4" />
           {linkedTasks.length} {linkedTasks.length === 1 ? t('dialogs.ticketLinkedTasks.task', 'Task') : t('dialogs.ticketLinkedTasks.tasks', 'Tasks')}
         </Button>
       </PopoverTrigger>

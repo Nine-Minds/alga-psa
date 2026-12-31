@@ -272,12 +272,12 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                 onClick={() => setPrintOpen({ open: true, boxIds: null })}
                 disabled={boxes.length === 0 && !lines.some((l) => l.status === 'staged')}
               >
-                <Printer className="w-4 h-4 mr-1" />
+                <Printer className="w-4 h-4" />
                 {st('printLabels', 'Print labels')}
               </Button>
               {canUpdate && (
                 <Button id="staging-reserve-btn" onClick={() => setReserveOpen(true)}>
-                  <Plus className="w-4 h-4 mr-1" />
+                  <Plus className="w-4 h-4" />
                   {st('reserveStock', 'Reserve stock')}
                 </Button>
               )}
@@ -333,7 +333,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                       disabled={installable.length === 0 || busy !== null}
                       onClick={() => install(installable.map((l) => l.staging_line_id))}
                     >
-                      {busy === 'install' && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+                      {busy === 'install' && <Loader2 className="w-4 h-4 animate-spin" />}
                       {st('install', 'Install')}
                     </Button>
                     <Button
@@ -420,8 +420,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   <Button
                                     id={`staging-edit-qty-${line.staging_line_id}`}
                                     variant="ghost"
-                                    size="sm"
-                                    className="p-1 h-auto"
+                                    size="icon-xs"
                                     onClick={() => setEditLine({ line, quantity: line.quantity })}
                                     aria-label={st('changeQuantity', 'Change quantity')}
                                   >
@@ -432,8 +431,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                   <Button
                                     id={`staging-undo-${line.staging_line_id}`}
                                     variant="ghost"
-                                    size="sm"
-                                    className="p-1 h-auto"
+                                    size="icon-xs"
                                     disabled={busy !== null}
                                     onClick={() => run('undo', () => undoProjectStagingInstall(projectId, line.staging_line_id), st('undoneToast', 'Install undone. The item is staged again.'))}
                                     aria-label={st('undoInstall', 'Undo install')}
@@ -507,8 +505,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                 <Button
                                   id={`staging-unpack-${member.member_id}`}
                                   variant="ghost"
-                                  size="sm"
-                                  className="p-1 h-auto text-xs"
+                                  size="xs"
                                   disabled={busy !== null}
                                   onClick={() => run('unpack', () => unpackProjectStagingBox(projectId, box.container_id, member.staging_line_id))}
                                 >
@@ -523,12 +520,12 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                       <div className="flex flex-wrap gap-1 pt-1">
                         {canUpdate && !sealed && (
                           <Button id={`staging-pack-${box.container_id}`} size="sm" variant="outline" onClick={() => setPackBox(box)}>
-                            <Plus className="w-3 h-3 mr-1" />
+                            <Plus className="w-3 h-3" />
                             {st('packAction', 'Pack')}
                           </Button>
                         )}
                         <Button id={`staging-label-${box.container_id}`} size="sm" variant="outline" onClick={() => setLabelBox(box.container_id)}>
-                          <Printer className="w-3 h-3 mr-1" />
+                          <Printer className="w-3 h-3" />
                           {st('boxLabel', 'Label')}
                         </Button>
                         <Button
@@ -537,7 +534,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           variant="outline"
                           onClick={() => setPrintOpen({ open: true, boxIds: [box.container_id] })}
                         >
-                          <Printer className="w-3 h-3 mr-1" />
+                          <Printer className="w-3 h-3" />
                           {st('boxAllLabels', 'All labels')}
                         </Button>
                         <Button
@@ -546,7 +543,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                           variant="outline"
                           onClick={() => window.open(`/api/projects/staging/containers/${box.container_id}/manifest`, '_blank', 'noopener')}
                         >
-                          <FileText className="w-3 h-3 mr-1" />
+                          <FileText className="w-3 h-3" />
                           {st('manifest', 'Manifest')}
                         </Button>
                         {canUpdate && (
@@ -558,14 +555,13 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                               disabled={busy !== null}
                               onClick={() => run('seal', () => setProjectStagingBoxSealed(projectId, box.container_id, !sealed))}
                             >
-                              {sealed ? <LockOpen className="w-3 h-3 mr-1" /> : <Lock className="w-3 h-3 mr-1" />}
+                              {sealed ? <LockOpen className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                               {sealed ? st('reopen', 'Reopen') : st('seal', 'Seal')}
                             </Button>
                             <Button
                               id={`staging-edit-box-${box.container_id}`}
-                              size="sm"
+                              size="icon-xs"
                               variant="ghost"
-                              className="p-1 h-auto"
                               onClick={() => setBoxForm({ open: true, box })}
                               aria-label={st('editBox', 'Edit box')}
                             >
@@ -574,9 +570,8 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                             {box.members.length === 0 && (
                               <Button
                                 id={`staging-delete-box-${box.container_id}`}
-                                size="sm"
+                                size="icon-xs"
                                 variant="ghost"
-                                className="p-1 h-auto"
                                 disabled={busy !== null}
                                 onClick={() => run('delete', () => deleteProjectStagingBox(projectId, box.container_id), st('boxDeleted', 'Box deleted.'))}
                                 aria-label={st('deleteBox', 'Delete box')}

@@ -158,7 +158,7 @@ export function TicketTemplatesPage({ isAlgaDeskMode = false }: { isAlgaDeskMode
                 <Button
                   id={`ticket-template-actions-menu-${record.template_id}`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <span className="sr-only">{t('actions.openMenu', 'Open menu')}</span>

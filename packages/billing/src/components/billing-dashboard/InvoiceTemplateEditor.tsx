@@ -374,7 +374,7 @@ const InvoiceTemplateEditor: React.FC<InvoiceTemplateEditorProps> = ({ templateI
            </Alert>
          )}
        </CardHeader>
-       <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+       <CardContent className={` ${fillHeight}`.trim()}>
            <Tabs
              value={editorTab}
              onValueChange={(value) => setEditorTab(value as 'visual' | 'code')}

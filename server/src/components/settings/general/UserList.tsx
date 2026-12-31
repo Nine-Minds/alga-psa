@@ -326,7 +326,7 @@ const UserList: React.FC<UserListProps> = ({ users, onDeleteSuccess, onUpdate, s
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`user-actions-menu-${record.user_id}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >

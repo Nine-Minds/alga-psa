@@ -1387,8 +1387,7 @@ const TransformsWorkspace: React.FC<Props> = ({
 	                        <Button
 	                          id={`transform-move-up-${operation.id}`}
 	                          variant="outline"
-	                          size="icon"
-	                          className="h-7 w-7"
+	                          size="icon-xs"
                           disabled={index === 0}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -1404,8 +1403,7 @@ const TransformsWorkspace: React.FC<Props> = ({
 	                        <Button
 	                          id={`transform-move-down-${operation.id}`}
 	                          variant="outline"
-	                          size="icon"
-	                          className="h-7 w-7"
+	                          size="icon-xs"
                           disabled={index === transforms.operations.length - 1}
                           onClick={(event) => {
                             event.stopPropagation();
@@ -1421,8 +1419,7 @@ const TransformsWorkspace: React.FC<Props> = ({
 	                        <Button
 	                          id={`transform-duplicate-${operation.id}`}
 	                          variant="outline"
-	                          size="icon"
-	                          className="h-7 w-7"
+	                          size="icon-xs"
                           onClick={(event) => {
                             event.stopPropagation();
                             duplicateOperation(operation.id);
@@ -1437,8 +1434,7 @@ const TransformsWorkspace: React.FC<Props> = ({
 	                        <Button
 	                          id={`transform-delete-${operation.id}`}
 	                          variant="outline"
-	                          size="icon"
-	                          className="h-7 w-7"
+	                          size="icon-xs"
                           onClick={(event) => {
                             event.stopPropagation();
                             removeOperation(operation.id);

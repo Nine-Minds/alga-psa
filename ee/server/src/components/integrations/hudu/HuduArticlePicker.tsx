@@ -72,7 +72,7 @@ export function HuduArticlePicker({ id, disabled = false, onPick }: HuduArticleP
   return (
     <>
       <Button id={`${id}-open`} type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setOpen(true)}>
-        <BookOpen className="mr-1 h-4 w-4" />
+        <BookOpen className="h-4 w-4" />
         {t('templates.links.pickFromHudu', 'Pick from Hudu')}
       </Button>
       <Dialog

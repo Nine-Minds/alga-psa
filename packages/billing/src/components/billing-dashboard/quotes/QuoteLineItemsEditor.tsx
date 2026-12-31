@@ -461,7 +461,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         disabled={!canRefresh}
         onClick={() => updateItem(item.local_id, withEditedCatalogDescription(item, currentText ?? null))}
       >
-        <RotateCcw className="mr-1 h-3 w-3" />
+        <RotateCcw className="h-3 w-3" />
         {t('quoteLineItems.productDescription.useCurrent', { defaultValue: 'Use current product description' })}
       </Button>
     );

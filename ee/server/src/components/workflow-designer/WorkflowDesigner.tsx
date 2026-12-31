@@ -4730,9 +4730,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                           <Button
                                             id="workflow-designer-trigger-event-view-catalog-schema"
                                             variant="ghost"
-                                            size="sm"
+                                            size="xs"
                                             type="button"
-                                            className="h-auto px-2 py-1 text-xs text-gray-600 hover:text-gray-800"
+                                            className="text-gray-600 hover:text-gray-800"
                                             onClick={() => {
                                               if (!selectedOption.payload_schema_ref) return;
                                               openSchemaModalForRef({ schemaRef: selectedOption.payload_schema_ref, title: t('designer.trigger.eventSchemaTitle', { defaultValue: 'Trigger event schema' }) });
@@ -4745,9 +4745,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                             <Button
                                               id="workflow-designer-trigger-event-view-effective-schema"
                                               variant="ghost"
-                                              size="sm"
+                                              size="xs"
                                               type="button"
-                                              className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                                              className="text-gray-500 hover:text-gray-700"
                                               onClick={() => {
                                                 openSchemaModalForRef({ schemaRef: triggerSourceSchemaRef, title: t('designer.trigger.effectiveSourceSchemaTitle', { defaultValue: 'Effective trigger source schema' }) });
                                               }}
@@ -4934,9 +4934,8 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   <Button
                                     id="workflow-designer-trigger-use-event-schema"
                                     variant="outline"
-                                    size="sm"
+                                    size="xs"
                                     type="button"
-                                    className="h-auto px-2 py-1 text-xs"
                                     onClick={handleUseEventSchemaForWorkflowInput}
                                   >
                                     {t('designer.trigger.useEventSchema', { defaultValue: 'Use event schema' })}
@@ -4945,9 +4944,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 <Button
                                   id="workflow-designer-trigger-mapping-jump-to-contract"
                                   variant="ghost"
-                                  size="sm"
+                                  size="xs"
                                   type="button"
-                                  className="h-auto px-2 py-1 text-xs text-destructive hover:opacity-80"
+                                  className="text-destructive hover:opacity-80"
                                   onClick={() => {
                                     setShowTriggerMapping(true);
                                   }}
@@ -5004,9 +5003,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                   <Button
                                     id="workflow-designer-trigger-mapping-toggle"
                                     variant="ghost"
-                                    size="sm"
+                                    size="xs"
                                     type="button"
-                                    className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                                    className="text-gray-500 hover:text-gray-700"
                                     onClick={() => setShowTriggerMapping((prev) => !prev)}
                                     disabled={!canManage}
                                   >
@@ -5127,9 +5126,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             <Button
                               id="workflow-designer-contract-use-event-schema"
                               variant="ghost"
-                              size="sm"
+                              size="xs"
                               type="button"
-                              className="h-auto px-2 py-1 text-xs text-warning-foreground hover:opacity-80"
+                              className="text-warning-foreground hover:opacity-80"
                               onClick={handleUseEventSchemaForWorkflowInput}
                             >
                               {t('designer.eventSchemaDialog.confirm', { defaultValue: 'Use event schema' })}
@@ -5218,9 +5217,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         <Button
                           id="workflow-designer-contract-advanced-toggle"
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           type="button"
-                          className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                          className="text-gray-500 hover:text-gray-700"
                           onClick={() => setContractSettingsExpanded(true)}
                         >
                           {t('designer.form.advancedSchemaSettings', { defaultValue: 'Advanced schema settings' })}
@@ -5340,9 +5339,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                                 <Button
                                   id="workflow-designer-schema-advanced"
                                   variant="ghost"
-                                  size="sm"
+                                  size="xs"
                                   type="button"
-                                  className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                                  className="text-gray-500 hover:text-gray-700"
                                   onClick={() => setSchemaRefAdvanced((prev) => !prev)}
                                 >
                                   {schemaRefAdvanced ? t('designer.schemaSettings.hide', { defaultValue: 'Hide' }) : t('designer.schemaSettings.edit', { defaultValue: 'Edit' })}
@@ -5394,9 +5393,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                           <Button
                             id="workflow-designer-schema-clear"
                             variant="ghost"
-                            size="sm"
+                            size="xs"
                             type="button"
-                            className="h-auto px-2 py-1 text-xs text-destructive hover:text-destructive"
+                            className="text-destructive hover:text-destructive"
                             onClick={() => {
                               if (isTimeTrigger(activeDefinition?.trigger)) return;
                               if (payloadSchemaModeDraft === 'pinned') {
@@ -5419,9 +5418,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             <Button
                               id="workflow-designer-schema-preview-toggle"
                               variant="ghost"
-                              size="sm"
+                              size="xs"
                               type="button"
-                              className="h-auto px-2 py-1 text-xs text-gray-600 hover:text-gray-800"
+                              className="text-gray-600 hover:text-gray-800"
                               onClick={() => setSchemaPreviewExpanded((prev) => !prev)}
                             >
                               {schemaPreviewExpanded ? t('designer.schemaSettings.hideFields', { defaultValue: 'Hide fields' }) : t('designer.schemaSettings.previewFields', { defaultValue: 'Preview fields' })}
@@ -5429,9 +5428,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                             <Button
                               id="workflow-designer-schema-view"
                               variant="ghost"
-                              size="sm"
+                              size="xs"
                               type="button"
-                              className="h-auto px-2 py-1 text-xs text-gray-600 hover:text-gray-800"
+                              className="text-gray-600 hover:text-gray-800"
                               onClick={() => {
                                 setShowSchemaModal(true);
                               }}
@@ -5448,9 +5447,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                               <Button
                                 id="workflow-designer-schema-view-published"
                                 variant="ghost"
-                                size="sm"
+                                size="xs"
                                 type="button"
-                                className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                                className="text-gray-500 hover:text-gray-700"
                                 onClick={() => void openPublishedContractModal()}
                               >
                                 {t('designer.schemaSettings.viewPublished', { defaultValue: 'View published' })}
@@ -5497,9 +5496,9 @@ const WorkflowDesigner: React.FC<WorkflowDesignerProps> = ({
                         <Button
                           id="workflow-designer-contract-advanced-toggle"
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           type="button"
-                          className="h-auto px-2 py-1 text-xs text-gray-500 hover:text-gray-700"
+                          className="text-gray-500 hover:text-gray-700"
                           onClick={() => setContractSettingsExpanded(false)}
                         >
                           {t('designer.schemaSettings.hideAdvanced', { defaultValue: 'Hide advanced schema settings' })}
@@ -6493,9 +6492,9 @@ const StepCard: React.FC<{
               <Button
                 id={`workflow-step-duplicate-${step.id}`}
                 variant="ghost"
-                size="sm"
+                size="icon-xs"
                 onClick={() => onDuplicateStep(step.id)}
-                className="text-gray-400 hover:text-primary-600 p-1 h-auto"
+                className="text-gray-400 hover:text-primary-600"
                 data-testid={`step-duplicate-${step.id}`}
                 title={t('designer.stepCard.actions.duplicate', { defaultValue: 'Duplicate step' })}
                 aria-label={t('designer.stepCard.actions.duplicateAriaLabel', {
@@ -6508,9 +6507,9 @@ const StepCard: React.FC<{
               <Button
                 id={`workflow-step-delete-${step.id}`}
                 variant="ghost"
-                size="sm"
+                size="icon-xs"
                 onClick={() => onDeleteStep(step.id)}
-                className="text-gray-400 hover:text-destructive p-1 h-auto"
+                className="text-gray-400 hover:text-destructive"
                 data-testid={`step-delete-${step.id}`}
                 title={t('designer.stepCard.actions.delete', { defaultValue: 'Delete step' })}
               >

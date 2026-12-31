@@ -117,14 +117,14 @@ export function HolderEquipmentSection({
     <Button
       id={`${id}-print-sheet`}
       variant={variant === 'card' ? 'outline' : 'ghost'}
-      size={variant === 'card' ? 'default' : 'sm'}
+      size={variant === 'card' ? 'default' : 'xs'}
       asChild
       className={variant === 'card'
         ? undefined
-        : 'h-7 px-2 text-xs text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
+        : 'text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))]'}
     >
       <Link href={sheetHref} id={`${id}-print-sheet-link`}>
-        <Printer className="h-3.5 w-3.5 mr-1.5" />
+        <Printer className="h-3.5 w-3.5" />
         {t('holderEquipment.actions.printSheet', { defaultValue: 'Print equipment sheet' })}
       </Link>
     </Button>

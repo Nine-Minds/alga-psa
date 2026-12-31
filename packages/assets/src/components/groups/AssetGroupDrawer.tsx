@@ -353,7 +353,7 @@ export function AssetGroupDrawer({
           disabled={saving}
           onClick={() => setConfirmDelete(true)}
         >
-          <Trash2 className="mr-toolbar h-4 w-4" />
+          <Trash2 className="h-4 w-4" />
           {t('assetGroups.actions.delete', { defaultValue: 'Delete group' })}
         </Button>
         <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">

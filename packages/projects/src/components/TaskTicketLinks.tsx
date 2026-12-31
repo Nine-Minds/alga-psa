@@ -667,7 +667,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
             }}
             className="flex items-center"
           >
-            <Link className="h-4 w-4 mr-1" />
+            <Link className="h-4 w-4" />
             {linkT('linkTicket', 'Link ticket')}
           </Button>
           <CreateButton
@@ -734,7 +734,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                   onClick={() => onViewTicket(link.ticket_id)}
                   className="flex items-center text-sm"
                 >
-                  <ExternalLink className="h-4 w-4 mr-1" />
+                  <ExternalLink className="h-4 w-4" />
                 </Button>
               )}
               <Button

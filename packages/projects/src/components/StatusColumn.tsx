@@ -399,7 +399,8 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 collapse="always"
                 onClick={() => onAddCard(status)}
                 disabled={isAddingTask || !selectedPhase}
-                className={zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0 [&_svg]:h-3 [&_svg]:w-3' : '!w-6 !h-6 !min-h-0'}
+                size="xs"
+                className={zoomLevel <= 30 ? '[&_svg]:h-3 [&_svg]:w-3' : undefined}
                 data-project-tree-data={JSON.stringify(projectTreeData)}
                 label={t('projectDetail.addTask', 'Add task')}
               />}
@@ -416,13 +417,13 @@ export const StatusColumn: React.FC<StatusColumnProps> = ({
                 <Button
                   id={`hide-column-button-${status.status_id}`}
                   variant="ghost"
-                  size="sm"
+                  size="icon-xs"
                   onClick={() => onHideColumn(status)}
                   tooltipText={isRevealedHidden
                     ? t('projectDetail.showColumn', 'Show column')
                     : t('projectDetail.hideColumn', 'Hide column')}
                   tooltip={true}
-                  className={`${zoomLevel <= 30 ? '!w-5 !h-5 !min-h-0' : '!w-6 !h-6 !min-h-0'} !p-0 !min-w-0 text-gray-400 hover:text-gray-600`}
+                  className="text-gray-400 hover:text-gray-600"
                 >
                   {isRevealedHidden
                     ? <Eye className={zoomLevel <= 30 ? 'w-3 h-3' : 'w-3.5 h-3.5'} />

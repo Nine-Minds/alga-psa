@@ -592,7 +592,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
         >
           {isBusy('patches') ? (
             <>
-              <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+              <RefreshCw className="h-3 w-3 animate-spin" />
               {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
             </>
           ) : (
@@ -607,7 +607,7 @@ const NinjaOneComplianceDashboard: React.FC<NinjaOneComplianceDashboardProps> = 
         >
           {isBusy('software') ? (
             <>
-              <RefreshCw className="mr-1 h-3 w-3 animate-spin" />
+              <RefreshCw className="h-3 w-3 animate-spin" />
               {t('integrations.rmm.ninjaOne.compliance.actions.syncing')}
             </>
           ) : (

@@ -383,8 +383,8 @@ export function TemplateStatusColumnsStep({
                           <Button
                             id={`color-picker-trigger-${index}`}
                             variant="ghost"
-                            size="sm"
-                            className="p-0 hover:opacity-80 transition-opacity"
+                            size="icon-xs"
+                            className="hover:opacity-80 transition-opacity"
                             title={t('settings.statuses.color')}
                             disabled={!editableMappings}
                           >

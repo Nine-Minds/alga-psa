@@ -140,8 +140,7 @@ export function AssetSignedInUserRow({
               <Button
                 id="asset-rmm-user-assign"
                 variant="ghost"
-                size="sm"
-                className="h-6 px-1.5 text-xs"
+                size="xs"
                 disabled={saving}
                 onClick={() => void acceptSuggestion()}
               >
@@ -152,8 +151,7 @@ export function AssetSignedInUserRow({
             <Button
               id="asset-rmm-user-map"
               variant="ghost"
-              size="sm"
-              className="h-6 px-1.5 text-xs"
+              size="xs"
               disabled={saving}
               onClick={() => void openPicker()}
             >

@@ -82,8 +82,8 @@ export function WhitespaceGridView({
                       <Button
                         id={`whitespace-cell-${client.client_id}-${cat.category_id}`}
                         variant="ghost"
-                        size="xs"
-                        className="mx-auto flex h-5 w-5 items-center justify-center rounded p-0 text-[rgb(var(--color-text-400))] hover:bg-[rgb(var(--color-primary-500)/0.15)] hover:text-[rgb(var(--color-primary-500))]"
+                        size="icon-xs"
+                        className="mx-auto flex items-center justify-center rounded text-[rgb(var(--color-text-400))] hover:bg-[rgb(var(--color-primary-500)/0.15)] hover:text-[rgb(var(--color-primary-500))]"
                         aria-label={t('opportunities.whitespace.sell', 'Start {{category}} for {{client}}', {
                           category: cat.category_name,
                           client: client.client_name,

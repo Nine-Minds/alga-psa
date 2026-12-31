@@ -682,7 +682,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
           onClick={() => setDiagnosticsOpen(true)}
           disabled={!settings}
         >
-          <Send className="h-4 w-4 mr-2" />
+          <Send className="h-4 w-4" />
           {t('email.test.run', { defaultValue: 'Test connection' })}
         </Button>
       </SettingsSection>

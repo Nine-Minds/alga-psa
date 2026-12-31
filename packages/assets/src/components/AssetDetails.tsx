@@ -744,7 +744,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         <div {...withDataAutomationId({ id: 'asset-actions' })} className="flex gap-toolbar">
           <CreateTicketFromAssetButton asset={asset} />
           <Link href={`/msp/assets/${asset.asset_id}/edit`}>
-            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center gap-toolbar">
+            <Button {...withDataAutomationId({ id: 'edit-asset-button' })} variant="outline" className="flex items-center">
               <Edit className="h-4 w-4" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </Button>

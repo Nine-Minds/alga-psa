@@ -445,7 +445,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id={`invoice-${record.invoice_number}-actions-menu`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -646,7 +646,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                           disabled={approvingInvoices.has(selectedInvoice.invoice_id)}
                           onClick={() => void handleApproveAlgaPayInvoice(selectedInvoice.invoice_id)}
                         >
-                          <CheckCircle2 className="mr-toolbar h-4 w-4" />
+                          <CheckCircle2 className="h-4 w-4" />
                           {approvalLabel(selectedInvoice.invoice_id)}
                         </Button>
                       )}
@@ -663,7 +663,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={sendingEmails.has(selectedInvoice.invoice_id)}
                 onClick={() => handleSendEmail(selectedInvoice.invoice_id)}
               >
-                <Mail className="mr-toolbar h-4 w-4" />
+                <Mail className="h-4 w-4" />
                 {sendingEmails.has(selectedInvoice.invoice_id)
                   ? t('invoice.sending', { defaultValue: 'Sending...' })
                   : t('invoice.sendEmail', { defaultValue: 'Send as email' })}
@@ -674,7 +674,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                 disabled={downloadingInvoices.has(selectedInvoice.invoice_id)}
                 onClick={() => handleDownloadPdf(selectedInvoice.invoice_id)}
               >
-                <Download className="mr-toolbar h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {downloadingInvoices.has(selectedInvoice.invoice_id)
                   ? t('invoice.preparing', { defaultValue: 'Preparing...' })
                   : t('invoice.download', { defaultValue: 'Download PDF' })}
@@ -689,7 +689,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
                   disabled={!canPayInvoice(selectedInvoice)}
                   onClick={() => handlePayInvoice(selectedInvoice.invoice_id)}
                 >
-                  <CreditCard className="mr-toolbar h-4 w-4" />
+                  <CreditCard className="h-4 w-4" />
                   {t('invoice.pay', { defaultValue: 'Pay now' })}
                 </Button>
               )}

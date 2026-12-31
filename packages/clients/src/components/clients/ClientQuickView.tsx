@@ -1050,7 +1050,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 variant="soft"
                 size="sm"
               >
-                <ExternalLink className="h-4 w-4 mr-toolbar" />
+                <ExternalLink className="h-4 w-4" />
                 {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
               </Button>
             )}
@@ -1066,9 +1066,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                     disabled={isSyncingEntra}
                   >
                     {isSyncingEntra ? (
-                      <RefreshCw className="h-4 w-4 mr-toolbar animate-spin" />
+                      <RefreshCw className="h-4 w-4 animate-spin" />
                     ) : (
-                      <RefreshCw className="h-4 w-4 mr-toolbar" />
+                      <RefreshCw className="h-4 w-4" />
                     )}
                     {t('clientDetails.syncEntraNow', { defaultValue: 'Sync Entra now' })}
                   </Button>
@@ -1091,7 +1091,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 size="sm"
                 className="flex items-center"
               >
-                <Trash2 className="h-4 w-4 mr-toolbar" />
+                <Trash2 className="h-4 w-4" />
                 {t('common.actions.delete', { defaultValue: 'Delete' })}
               </Button>
             </div>

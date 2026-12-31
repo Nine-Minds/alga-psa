@@ -531,7 +531,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                 onClick={() => void handleImportAll()}
                 disabled={isBusy || unmatchedCount === 0}
               >
-                <Download className="mr-toolbar h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {isImportingAll
                   ? t('integrations.hudu.assets.buttons.importingAll', { defaultValue: 'Importing...' })
                   : t('integrations.hudu.assets.buttons.importAll', { defaultValue: 'Import all unmatched' })}
@@ -545,7 +545,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                 onClick={handleSync}
                 disabled={isBusy}
               >
-                <RefreshCw className={`mr-toolbar h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
                 {isSyncing
                   ? t('integrations.hudu.assets.buttons.syncing', { defaultValue: 'Syncing...' })
                   : t('integrations.hudu.assets.buttons.sync', { defaultValue: 'Sync from Hudu' })}
@@ -826,7 +826,7 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
                               disabled={isBusy}
                               onClick={() => void handleImportRow(row)}
                             >
-                              <Download className="mr-toolbar h-4 w-4" />
+                              <Download className="h-4 w-4" />
                               {importingRowId === row.hudu_asset_id
                                 ? t('integrations.hudu.assets.buttons.importing', { defaultValue: 'Importing...' })
                                 : t('integrations.hudu.assets.buttons.import', { defaultValue: 'Import' })}
@@ -869,12 +869,12 @@ const HuduAssetMappingManager: React.FC<HuduAssetMappingManagerProps> = ({ clien
             >
               {isSaving ? (
                 <>
-                  <RefreshCw className="mr-toolbar h-4 w-4 animate-spin" />
+                  <RefreshCw className="h-4 w-4 animate-spin" />
                   {t('common:actions.saving')}
                 </>
               ) : (
                 <>
-                  <Save className="mr-toolbar h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {t('integrations.hudu.assets.buttons.save', { defaultValue: 'Save mappings' })}
                 </>
               )}

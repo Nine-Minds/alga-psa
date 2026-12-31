@@ -527,7 +527,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
               size="sm"
               onClick={onToggleExpanded}
               disabled={disabled}
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center"
               aria-label={t('contactEmailAddressesEditor.row.edit', { number: index + 1, defaultValue: `Edit additional email ${index + 1}` })}
             >
               <Pencil className="h-4 w-4" />
@@ -611,7 +611,7 @@ const ContactAdditionalEmailRow: React.FC<ContactEmailRowProps> = ({
               size="sm"
               onClick={onToggleExpanded}
               disabled={disabled}
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center"
               aria-label={t('contactEmailAddressesEditor.row.done', { number: index + 1, defaultValue: `Done editing additional email ${index + 1}` })}
             >
               <Check className="h-4 w-4" />

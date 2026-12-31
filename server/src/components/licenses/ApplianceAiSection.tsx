@@ -267,7 +267,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     variant="outline"
                     onClick={() => setShowRevokeDialog(true)}
                     disabled={mutating}
-                    className="gap-toolbar"
                   >
                     <ShieldOff className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.revoke", { defaultValue: "Revoke consent" })}
@@ -277,7 +276,6 @@ export default function ApplianceAiSection(): React.JSX.Element {
                     id="appliance-ai-consent-accept"
                     onClick={() => setShowAcceptDialog(true)}
                     disabled={mutating}
-                    className="gap-toolbar"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     {t("aiConsent.accept", { defaultValue: "Accept and enable AI" })}
@@ -446,7 +444,7 @@ function BalanceCard({
                   id="appliance-ai-portal-link"
                   asChild
                 >
-                  <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
+                  <a href={portalUrl} target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="h-4 w-4" aria-hidden="true" />
                     {t("aiBalance.upsell.subscribe", {
                       defaultValue: "Subscribe in the store",
@@ -551,7 +549,7 @@ function BalanceCard({
                     variant="outline"
                     asChild
                   >
-                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="gap-2">
+                    <a href={portalUrl} target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       {t("aiBalance.manage.openStore", {
                         defaultValue: "Open the store",

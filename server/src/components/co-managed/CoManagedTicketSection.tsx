@@ -81,7 +81,7 @@ function Section({ target, onChanged, layout }: { target: CoManagedTicketScreenT
   const canAct = screen.canWrite && revision !== null;
 
   return <BentoTile id={tileId} title={title} icon={<Handshake className="h-4 w-4" />}
-    action={<Button id="co-ticket-history-open" type="button" variant="ghost" size="xs" className="h-6 w-6 p-0"
+    action={<Button id="co-ticket-history-open" type="button" variant="ghost" size="icon-xs"
       aria-label={t('coManaged.section.viewHistory')} title={t('coManaged.section.viewHistory')} onClick={() => setHistoryOpen(true)}>
       <History className="h-4 w-4" /></Button>}>
     <div className="space-y-field">

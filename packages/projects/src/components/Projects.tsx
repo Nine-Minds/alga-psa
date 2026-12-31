@@ -769,8 +769,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
             <Button
               id={`project-actions-${record.project_id}`}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>
@@ -888,7 +887,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               onClick={() => runSmartSearch(list.search?.draft ?? '')}
               disabled={(list.search?.draft ?? '').trim().length === 0}
               title={t('smartSearch.runTitle', 'Score the filtered projects against this query')}
-              className="shrink-0 flex items-center gap-1"
+              className="shrink-0 flex items-center"
             >
               <Sparkles className="h-4 w-4" />
               {t('smartSearch.run', 'Smart search')}

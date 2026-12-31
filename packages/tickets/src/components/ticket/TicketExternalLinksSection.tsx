@@ -447,7 +447,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         onClick={() => void handleSave()}
         disabled={saving}
       >
-        {saving ? <Loader2 className="mr-toolbar h-4 w-4 animate-spin" /> : null}
+        {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {editingLink
           ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
@@ -553,7 +553,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         <Button
                           id={`${id}-actions-${link.link_id}`}
                           variant="ghost"
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100"
+                          size="icon-xs" className="opacity-0 group-hover:opacity-100"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <span className="sr-only">

@@ -516,7 +516,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                 <AlertDescription className="space-y-head">
                   <p>{detailError}</p>
                   <Button id="kits-detail-retry-button" variant="outline" size="sm" onClick={() => selectedKitId && loadDetail(selectedKitId)}>
-                    <RefreshCw className="mr-toolbar h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" />
                     {t('common.retry', { defaultValue: 'Retry' })}
                   </Button>
                 </AlertDescription>
@@ -556,7 +556,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   )}
                   <Button id="kit-product-settings-link" variant="outline" size="sm" asChild>
                     <Link href="/msp/billing?tab=products">
-                      <ExternalLink className="mr-toolbar h-4 w-4" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('kits.actions.productSettings', { defaultValue: 'Open product settings' })}
                     </Link>
                   </Button>

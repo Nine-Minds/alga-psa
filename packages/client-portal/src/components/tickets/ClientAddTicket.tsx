@@ -550,7 +550,7 @@ export function ClientAddTicket({
                           id={`client-add-ticket-attachment-remove-${index}`}
                           type="button"
                           variant="icon"
-                          size="icon"
+                          size="icon-bare"
                           aria-label={t('quickAdd.attachments.remove', { defaultValue: 'Remove {{name}}', name: file.name })}
                           onClick={() => setAttachments((current) => current.filter((_, candidate) => candidate !== index))}
                           disabled={isSubmitting}

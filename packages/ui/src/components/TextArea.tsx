@@ -16,6 +16,12 @@ const textAreaSizeClasses: Record<TextAreaSize, string> = {
   lg: 'py-3 px-4 text-base',
 };
 
+/** How tall an empty area opens: 4 or 6 lines of 24px. */
+const textAreaMinLines = {
+  few: 'min-h-24',
+  many: 'min-h-36',
+} as const;
+
 interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> {
   label?: string;
   /** Unique identifier for UI reflection system */
@@ -28,6 +34,8 @@ interface TextAreaProps extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaEl
   wrapperClassName?: string;
   /** Size variant */
   size?: TextAreaSize;
+  /** An area for longer text opens at 4 (`few`) or 6 (`many`) lines. Every area grows with its text. */
+  minLines?: keyof typeof textAreaMinLines;
 }
 
 export function TextArea(allProps: TextAreaProps & AutomationProps) {
@@ -41,6 +49,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
     disabled,
     required: ownRequired,
     size = 'md',
+    minLines,
     ref: forwardedRef,
     wrapperClassName,
     "data-automation-id": dataAutomationId,
@@ -160,6 +169,7 @@ export function TextArea(allProps: TextAreaProps & AutomationProps) {
         className={`
           w-full ${field.inField ? '' : 'max-w-4xl'}
           ${textAreaSizeClasses[size]}
+          ${minLines ? textAreaMinLines[minLines] : ''}
           border
           border-border
           rounded-lg

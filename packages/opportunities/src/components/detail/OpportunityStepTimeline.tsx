@@ -157,7 +157,7 @@ export function OpportunityStepTimeline({
               variant="ghost"
               onClick={() => onApplyTemplate(unplannedRemaining)}
             >
-              <ListChecks className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
               {t('opportunities.steps.planRemaining', 'Add the suggested steps for all {{count}} remaining stages', {
                 count: unplannedRemaining.length,
               })}
@@ -238,8 +238,8 @@ function StageSegment({
     <Button
       id={`${idBase}-dot`}
       variant="ghost"
-      size="icon"
-      className="h-7 w-7 flex-none rounded-full p-0 hover:bg-transparent hover:opacity-80"
+      size="icon-xs"
+      className="flex-none rounded-full hover:bg-transparent hover:opacity-80"
       label={setStageLabel}
       aria-label={setStageLabel}
       onClick={() => onStageSelect?.(stage)}
@@ -323,7 +323,7 @@ function StageSegment({
                 variant="ghost"
                 onClick={() => onApplyTemplate([stage])}
               >
-                <ListChecks className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('opportunities.steps.applyTemplate', 'Add the {{count}} suggested steps', {
                   count: templateCount,
                 })}
@@ -497,23 +497,23 @@ function StepRow({
       {isOpen && !done ? (
         <div className="mt-head flex flex-wrap items-center gap-1.5">
           <Button id={`${idBase}-schedule`} size="xs" variant="ghost" onClick={() => onEdit(step, 'schedule')}>
-            <CalendarClock className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.schedule', 'Schedule')}
           </Button>
           <Button id={`${idBase}-link-ticket`} size="xs" variant="ghost" onClick={() => onEdit(step, 'ticket')}>
-            <Ticket className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.linkTicket', 'Link ticket')}
           </Button>
           <Button id={`${idBase}-link-task`} size="xs" variant="ghost" onClick={() => onEdit(step, 'task')}>
-            <LifeBuoy className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.linkTask', 'Link task')}
           </Button>
           <Button id={`${idBase}-assign`} size="xs" variant="ghost" onClick={() => onEdit(step, 'title')}>
-            <User className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
             {t('opportunities.steps.assign', 'Assign')}
           </Button>
           <Button id={`${idBase}-delete`} size="xs" variant="ghost" onClick={() => onDelete(step)}>
-            <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             {t('common.delete', 'Delete')}
           </Button>
           <Button

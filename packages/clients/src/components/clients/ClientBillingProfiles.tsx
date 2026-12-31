@@ -420,7 +420,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
             variant="outline"
             onClick={() => setIsMergeOpen(true)}
           >
-            <Merge className="mr-1 h-4 w-4" />
+            <Merge className="h-4 w-4" />
             {t('clientBillingProfiles.mergeButton', { defaultValue: 'Merge a client in' })}
           </Button>
         </div>

@@ -998,7 +998,7 @@ export function TeamsIntegrationSettings() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-profile" variant="secondary" onClick={() => void handleValidateProfile()} disabled={profileValidating}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {profileValidating
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.profile', { defaultValue: 'Validate Microsoft profile' })}
@@ -1022,7 +1022,7 @@ export function TeamsIntegrationSettings() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-probe-permissions" variant="secondary" onClick={() => void handleProbePermissions()} disabled={permissionsProbing}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {permissionsProbing
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.permissions', { defaultValue: 'Probe Graph permissions' })}
@@ -1095,7 +1095,7 @@ export function TeamsIntegrationSettings() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-toolbar">
               <Button id="teams-validate-bot" variant="secondary" onClick={() => void handleValidateBot()} disabled={botValidating}>
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {botValidating
                   ? t('integrations.teams.settings.wizard.validate.validating', { defaultValue: 'Validating...' })
                   : t('integrations.teams.settings.wizard.validate.bot', { defaultValue: 'Validate Bot Framework connector' })}
@@ -1123,7 +1123,7 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleSave('active')}
                 disabled={saving || !canPersist || !profileValidated}
               >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" />
                 {t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
               </Button>
               <RunbookLink id="teams-wizard-runbook-activate" section="activate" label={viewGuideLabel} />
@@ -1479,7 +1479,7 @@ export function TeamsIntegrationSettings() {
 
         <SettingsRow>
           <Button id="teams-save-draft" onClick={() => void handleSave()} disabled={saving || !canPersist}>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {saving
               ? t('common:actions.saving')
               : isActive
@@ -1492,7 +1492,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleSave('active')}
             disabled={saving || !canActivate}
           >
-            <CheckCircle2 className="mr-2 h-4 w-4" />
+            <CheckCircle2 className="h-4 w-4" />
             {isActive
               ? t('integrations.teams.settings.actions.teamsActive', { defaultValue: 'Teams active' })
               : t('integrations.teams.settings.actions.activate', { defaultValue: 'Activate Teams' })}
@@ -1506,7 +1506,7 @@ export function TeamsIntegrationSettings() {
             {t('integrations.teams.settings.actions.deactivate', { defaultValue: 'Deactivate' })}
           </Button>
           <Button id="teams-reload" variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.teams.settings.actions.reload', { defaultValue: 'Reload' })}
           </Button>
         </SettingsRow>
@@ -1534,7 +1534,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handlePackageRefresh()}
             disabled={packageLoading || !hasSavedPackageContext}
           >
-            <Package className="mr-2 h-4 w-4" />
+            <Package className="h-4 w-4" />
             {packageLoading
               ? t('integrations.teams.settings.package.generating', { defaultValue: 'Generating...' })
               : t('integrations.teams.settings.package.generate', { defaultValue: 'Generate package' })}
@@ -1580,26 +1580,26 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleZipDownload()}
                 disabled={downloadLoading}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="h-4 w-4" />
                 {downloadLoading
                   ? t('integrations.teams.settings.package.downloading', { defaultValue: 'Downloading...' })
                   : t('integrations.teams.settings.package.downloadZip', { defaultValue: 'Download app package (.zip)' })}
               </Button>
               <Button id="teams-download-manifest" asChild variant="secondary">
                 <a href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(packageStatus.manifest, null, 2))}`} download={`${packageStatus.fileName.replace(/\.zip$/, '')}.json`}>
-                  <Download className="mr-2 h-4 w-4" />
+                  <Download className="h-4 w-4" />
                   {t('integrations.teams.settings.package.downloadManifest', { defaultValue: 'Download manifest JSON' })}
                 </a>
               </Button>
               <Button id="teams-open-deeplink" asChild variant="outline">
                 <a href={packageStatus.deepLinks.myWork} target="_blank" rel="noreferrer">
-                  <MessageSquareShare className="mr-2 h-4 w-4" />
+                  <MessageSquareShare className="h-4 w-4" />
                   {t('integrations.teams.settings.package.openDeeplink', { defaultValue: 'Open Teams deep link' })}
                 </a>
               </Button>
               <Button id="teams-open-base-url" asChild variant="outline">
                 <a href={packageStatus.baseUrl} target="_blank" rel="noreferrer">
-                  <ArrowUpRight className="mr-2 h-4 w-4" />
+                  <ArrowUpRight className="h-4 w-4" />
                   {t('integrations.teams.settings.package.openBaseUrl', { defaultValue: 'Open PSA base URL' })}
                 </a>
               </Button>
@@ -1626,7 +1626,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleRunDiagnostics()}
             disabled={diagnosticsLoading || diagnosticsDisabled}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {diagnosticsLoading
               ? t('integrations.teams.settings.diagnostics.running', { defaultValue: 'Running...' })
               : t('integrations.teams.settings.diagnostics.run', { defaultValue: 'Run diagnostics' })}
@@ -1636,7 +1636,7 @@ export function TeamsIntegrationSettings() {
             onClick={() => void handleSendTestMessage()}
             disabled={testMessageLoading || diagnosticsDisabled}
           >
-            <Send className="mr-2 h-4 w-4" />
+            <Send className="h-4 w-4" />
             {testMessageLoading
               ? t('integrations.teams.settings.diagnostics.sending', { defaultValue: 'Sending...' })
               : t('integrations.teams.settings.diagnostics.sendTest', { defaultValue: 'Send test message' })}
@@ -1726,7 +1726,7 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleCheckChannelReadiness()}
                 disabled={channelReadinessLoading || diagnosticsDisabled}
               >
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" />
                 {channelReadinessLoading
                   ? t('integrations.teams.settings.diagnostics.channelReadiness.checking', { defaultValue: 'Checking...' })
                   : t('integrations.teams.settings.diagnostics.channelReadiness.check', { defaultValue: 'Check channel readiness' })}
@@ -1737,7 +1737,7 @@ export function TeamsIntegrationSettings() {
                 onClick={() => void handleLoadDiagnosticChannels()}
                 disabled={channelsLoading || diagnosticsDisabled}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {channelsLoading
                   ? t('integrations.teams.settings.diagnostics.channelTest.loadingChannels', { defaultValue: 'Loading channels...' })
                   : channelDiscoveryResult
@@ -1902,7 +1902,7 @@ export function TeamsIntegrationSettings() {
                   onClick={() => void handleSendTestChannelCard(selectedTestChannel)}
                   disabled={diagnosticsDisabled || testChannelCardLoading || !selectedTestChannel}
                 >
-                  <Send className="mr-2 h-4 w-4 shrink-0" />
+                  <Send className="h-4 w-4 shrink-0" />
                   {testChannelCardLoading
                     ? t('integrations.teams.settings.diagnostics.channelTest.sending', { defaultValue: 'Sending...' })
                     : t('integrations.teams.settings.diagnostics.channelTest.sendButton', { defaultValue: 'Send test ticket card' })}

@@ -240,12 +240,12 @@ export const WorkflowTextTemplateEditor: React.FC<{
           id={`${idPrefix}-text-template-expand`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 shrink-0 px-2 text-xs"
+          size="xs"
+          className="shrink-0"
           onClick={() => setIsExpanded(true)}
           disabled={disabled}
         >
-          <Maximize2 className="mr-1 h-3.5 w-3.5" />
+          <Maximize2 className="h-3.5 w-3.5" />
           {t('textTemplateEditor.expand', { defaultValue: 'Expand' })}
         </Button>
       </div>

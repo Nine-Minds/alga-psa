@@ -170,7 +170,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
             </details>
             <SettingsRow>
               <Button id="google-settings-refresh" type="button" variant="outline" onClick={load} disabled={loading}>
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4" />
                 {t('integrations.google.settings.actions.refresh', { defaultValue: 'Refresh' })}
               </Button>
               <Button
@@ -179,7 +179,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 variant="outline"
                 onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <ExternalLink className="h-4 w-4" />
                 {t('integrations.google.settings.consoleLink', { defaultValue: 'Google Cloud Console' })}
               </Button>
               <Button
@@ -188,7 +188,7 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 variant="outline"
                 onClick={() => window.open('https://www.nineminds.com/documentation/google-cloud-connector-settings', '_blank')}
               >
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <ExternalLink className="h-4 w-4" />
                 {t('integrations.google.settings.setupGuide', { defaultValue: 'Setup guide' })}
               </Button>
             </SettingsRow>

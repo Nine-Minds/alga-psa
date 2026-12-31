@@ -342,7 +342,7 @@ function renderOverviewTab({ asset, typeLabel, maintenanceReport, history, route
           )}
         </div>
         <div className="flex flex-wrap gap-toolbar">
-          <Button id="asset-drawer-open-record" variant="default" size="sm" className="gap-toolbar" onClick={() => router.push(`/msp/assets/${asset.asset_id}`)}>
+          <Button id="asset-drawer-open-record" variant="default" size="sm" onClick={() => router.push(`/msp/assets/${asset.asset_id}`)}>
             <FileText className="h-4 w-4" />
             {t('assetDetailDrawer.actions.openAssetRecord', { defaultValue: 'Open asset record' })}
           </Button>
@@ -538,7 +538,7 @@ function renderTicketsTab({ tickets, t }: TicketsTabProps) {
                 )}
               </div>
             </div>
-            <Button id={`asset-ticket-open-${ticket.ticket_id}`} variant="ghost" size="sm" className="gap-toolbar self-start flex-shrink-0 whitespace-nowrap" onClick={() => window.open(`/msp/tickets/${ticket.ticket_id}`, '_blank', 'noopener,noreferrer')}>
+            <Button id={`asset-ticket-open-${ticket.ticket_id}`} variant="ghost" size="sm" className="self-start flex-shrink-0 whitespace-nowrap" onClick={() => window.open(`/msp/tickets/${ticket.ticket_id}`, '_blank', 'noopener,noreferrer')}>
               <LinkIcon className="h-4 w-4" />
               {t('assetDetailDrawer.tickets.openTicket', { defaultValue: 'Open ticket' })}
             </Button>

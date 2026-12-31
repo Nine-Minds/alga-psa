@@ -516,7 +516,7 @@ const QuickCreateMenu: React.FC<{
             id="global-quick-create-trigger"
             variant="ghost"
             size="sm"
-            className="flex items-center gap-2"
+            className="flex items-center"
             aria-label={t('header.quickCreate.ariaLabel', { defaultValue: 'Open quick create' })}
           >
             <PlusCircle className="h-5 w-5" />
@@ -586,7 +586,6 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
             variant="ghost"
             size="icon"
             aria-label={t('header.resources.ariaLabel', { defaultValue: 'Resources and help' })}
-            className="h-control w-control"
           >
             <HelpCircle className="h-5 w-5" />
           </Button>
@@ -679,7 +678,7 @@ const JobActivityIndicator: React.FC<{
           variant="ghost"
           size="icon"
           aria-label={t('header.jobs.ariaLabel', { defaultValue: 'View background job activity' })}
-          className="relative h-control w-control"
+          className="relative"
         >
           <Activity className={`h-5 w-5 ${hasAttention ? 'text-amber-600' : 'text-gray-600'}`} />
           {(activeJobs > 0 || failedJobs > 0) && (
@@ -865,7 +864,7 @@ export default function Header({
               variant="ghost"
               size="icon"
               aria-label={t('header.openUserMenu')}
-              className="relative h-control w-control rounded-full"
+              className="relative rounded-full"
             >
               {userData?.user_type === 'client' ? (
                 <ContactAvatar

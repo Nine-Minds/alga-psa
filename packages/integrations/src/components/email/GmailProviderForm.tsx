@@ -413,7 +413,7 @@ export function GmailProviderForm({
               variant="link"
               onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
             >
-              <ExternalLink className="h-3 w-3 mr-1" />
+              <ExternalLink className="h-3 w-3" />
               {t('forms.gmail.oauth.setupLabel', { defaultValue: 'Google Cloud Console' })}
             </Button>
           </SettingsRow>
@@ -465,7 +465,7 @@ export function GmailProviderForm({
         >
           {loading ? (
             <>
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
               {t('forms.gmail.messages.settingUp', { defaultValue: 'Setting up Gmail notifications...' })}
             </>
           ) : (

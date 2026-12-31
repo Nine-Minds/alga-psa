@@ -289,7 +289,6 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             id="survey-template-refresh-button"
             variant="outline"
             onClick={handleRefresh}
-            className="gap-toolbar"
             disabled={isRefreshing}
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -390,8 +389,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
                         <Button
                           id={`survey-template-actions-${template.templateId}`}
                           variant="ghost"
-                          size="icon"
-                          className="h-control w-control"
+                          size="icon-xs"
                           aria-label={t('settings.templateList.actionsMenuAria', {
                             defaultValue: 'Open actions for {{name}}',
                             name: template.templateName,

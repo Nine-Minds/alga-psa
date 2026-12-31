@@ -811,7 +811,7 @@ const MigrationPreflightRecordsSection = ({
                   key={outcome}
                   id={`amp-preflight-tab-${outcome}`}
                   value={outcome}
-                  className="flex items-center gap-2 text-sm"
+                  className="flex items-center text-sm"
                 >
                   <span>{migrationOutcomeLabel(outcome, t)}</span>
                   <Badge

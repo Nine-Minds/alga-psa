@@ -656,17 +656,15 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
 
   if (loading && !queue) {
     return (
-      <Card id="marketplace-billing-issues-loading">
-        <CardContent className="p-empty">
-          <div className="flex flex-col items-center justify-center gap-2">
-            <Spinner size="md" />
-            <span className="text-sm text-muted-foreground">
-              {t('marketplaceIssues.loading', {
-                defaultValue: 'Loading billing issue queue...',
-              })}
-            </span>
-          </div>
-        </CardContent>
+      <Card id="marketplace-billing-issues-loading" className="p-empty">
+        <div className="flex flex-col items-center justify-center gap-2">
+          <Spinner size="md" />
+          <span className="text-sm text-muted-foreground">
+            {t('marketplaceIssues.loading', {
+              defaultValue: 'Loading billing issue queue...',
+            })}
+          </span>
+        </div>
       </Card>
     );
   }
@@ -686,7 +684,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
           onClick={() => void loadQueue()}
           disabled={loading}
         >
-          <RefreshCw className="mr-toolbar h-4 w-4" />
+          <RefreshCw className="h-4 w-4" />
           {t('marketplaceIssues.actions.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </PageHeaderActions>
@@ -1018,7 +1016,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                       variant="ghost"
                       onClick={() => void loadIssueDetail(issue.issueId)}
                     >
-                      <History className="mr-1.5 h-3.5 w-3.5" />
+                      <History className="h-3.5 w-3.5" />
                       {t('marketplaceIssues.actions.history', {
                         defaultValue: 'History ({{entries}})',
                         entries: issue.historyCount,
@@ -1050,7 +1048,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                           disabled={retryingIssueId === issue.issueId}
                           onClick={() => void handleRetryIssue(issue)}
                         >
-                          <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                          <RefreshCw className="h-3.5 w-3.5" />
                           {t('marketplaceIssues.actions.retry', { defaultValue: 'Retry' })}
                         </Button>
                         {issue.status === 'open' && (
@@ -1076,7 +1074,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
                             setReasonDialog({ mode: 'resolve', issue });
                           }}
                         >
-                          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                          <CheckCircle2 className="h-3.5 w-3.5" />
                           {t('marketplaceIssues.actions.resolve', { defaultValue: 'Resolve' })}
                         </Button>
                       </div>

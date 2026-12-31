@@ -180,8 +180,8 @@ export function DeclareStageDialog({
                   <Button
                     id={`opportunity-declare-remove-${keyOf(source)}`}
                     variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 flex-none"
+                    size="icon-xs"
+                    className="flex-none"
                     label={t('opportunities.declare.removeSource', 'Remove source')}
                     aria-label={t('opportunities.declare.removeSource', 'Remove source')}
                     onClick={() => removeSource(source)}

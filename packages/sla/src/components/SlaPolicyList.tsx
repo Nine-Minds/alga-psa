@@ -185,7 +185,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
             <Button
               id={`sla-policy-actions-menu-${record.sla_policy_id}`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('sla.policyList.actions.openMenu', { defaultValue: 'Open menu' })}</span>

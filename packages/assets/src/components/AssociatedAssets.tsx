@@ -491,10 +491,10 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         <Button
                                             id={`asset-name-${association.asset_id}`}
                                             variant="link"
-                                            size="sm"
+                                            size="inline"
                                             onClick={() => openDrawerForAsset(asset)}
                                             title={asset.name}
-                                            className="h-auto min-w-0 flex-1 max-w-full p-0 text-sm font-medium truncate text-left justify-start"
+                                            className="min-w-0 flex-1 max-w-full text-sm font-medium truncate text-left justify-start"
                                         >
                                             {asset.name}
                                         </Button>
@@ -577,7 +577,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                 id="expand-assets-button"
                                 variant="outline"
                                 onClick={() => setIsExpanded(!isExpanded)}
-                                className="flex items-center gap-1 px-tile-x py-list-row w-full text-left text-primary-600 hover:text-primary-700 justify-start"
+                                size="row" className="flex items-center text-primary-600 hover:text-primary-700"
                             >
                                 <span className="text-lg">+</span>
                                 <span className="underline">
@@ -589,7 +589,7 @@ export default function AssociatedAssets({ id, entityId, entityType, clientId, d
                                         })}
                                 </span>
                                 <svg
-                                    className={`w-4 h-4 ml-1 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                                    className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"

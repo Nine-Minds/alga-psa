@@ -746,7 +746,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
   const footer = (
     <div className="flex justify-end space-x-toolbar">
       <Button id="close-invoice-dialog-button" variant="outline" onClick={onClose}>
-        <X className="mr-toolbar h-4 w-4" />
+        <X className="h-4 w-4" />
         {tCommon('actions.close', { defaultValue: 'Close' })}
       </Button>
       <Button
@@ -755,7 +755,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         disabled={!invoice || isSendingEmail}
         onClick={handleSendEmail}
       >
-        <Mail className="mr-toolbar h-4 w-4" />
+        <Mail className="h-4 w-4" />
         {isSendingEmail ? t('invoice.sending', { defaultValue: 'Sending...' }) : t('invoice.sendEmailShort', { defaultValue: 'Send email' })}
       </Button>
       <Button
@@ -763,7 +763,7 @@ const InvoiceDetailsDialog: React.FC<InvoiceDetailsDialogProps> = React.memo(({
         disabled={!invoice || isDownloading}
         onClick={handleDownloadPdf}
       >
-        <Download className="mr-toolbar h-4 w-4" />
+        <Download className="h-4 w-4" />
         {isDownloading ? t('invoice.preparing', { defaultValue: 'Preparing...' }) : tCommon('actions.download', { defaultValue: 'Download' })}
       </Button>
     </div>

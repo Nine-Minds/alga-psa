@@ -844,7 +844,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
             onClick={() => void loadOverview()}
             disabled={loading}
           >
-            <RefreshCw className="mr-1.5 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.marketplace.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           {canUpdate && providers.length > 0 && (
@@ -1112,7 +1112,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                       )
                                     }
                                   >
-                                    <Eye className="mr-1 h-3.5 w-3.5" />
+                                    <Eye className="h-3.5 w-3.5" />
                                     {t('integrations.marketplace.actions.inspect', {
                                       defaultValue: 'Inspect',
                                     })}
@@ -1128,7 +1128,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                         void handleRetrySource(conn.connectionId, src.sourceId)
                                       }
                                     >
-                                      <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                                      <RefreshCw className="h-3.5 w-3.5" />
                                       {t('integrations.marketplace.actions.retry', {
                                         defaultValue: 'Retry',
                                       })}
@@ -1261,7 +1261,8 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                               run.runId
                             )
                           }
-                          className={`block h-auto px-3 py-2 text-left text-xs ${
+                          size="row"
+                          className={`block w-auto text-xs ${
                             selected
                               ? 'border-primary bg-[rgb(var(--color-primary-50))] text-[rgb(var(--color-primary-900))] dark:bg-primary/20 dark:text-foreground'
                               : 'border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] hover:bg-muted'
@@ -1410,7 +1411,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
                                       )
                                     }
                                   >
-                                    <RefreshCw className="mr-1 h-3 w-3" />
+                                    <RefreshCw className="h-3 w-3" />
                                     {t('integrations.marketplace.inspection.pages.retry', {
                                       defaultValue: 'Retry page',
                                     })}

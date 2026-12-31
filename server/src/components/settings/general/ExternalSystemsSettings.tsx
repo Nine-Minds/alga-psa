@@ -189,7 +189,7 @@ const ExternalSystemsSettings: React.FC = () => {
               id={`external-system-actions-${record.key.replace(':', '-')}`}
               variant="ghost"
               aria-label={t('ticketing.externalSystems.table.actions')}
-              className="h-8 w-8 p-0"
+              size="icon-xs"
             >
               <MoreVertical className="h-4 w-4" />
             </Button>

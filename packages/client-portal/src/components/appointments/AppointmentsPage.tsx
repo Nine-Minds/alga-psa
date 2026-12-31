@@ -161,9 +161,9 @@ export default function AppointmentsPage() {
             >
               <a href={href} target="_blank" rel="noopener noreferrer">
                 {artifact.artifact_type === 'transcript' ? (
-                  <FileText className="h-4 w-4 mr-toolbar" />
+                  <FileText className="h-4 w-4" />
                 ) : (
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                 )}
                 {label}
               </a>
@@ -245,8 +245,7 @@ export default function AppointmentsPage() {
             <Button
               id={`appointment-row-actions-${value}`}
               variant="ghost"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
               aria-label={t('table.rowActionsLabel', 'Row actions')}
             >
@@ -522,7 +521,7 @@ export default function AppointmentsPage() {
                         onClick={() => window.open(selectedAppointment.online_meeting_url!, '_blank', 'noopener,noreferrer')}
                         className="mt-head"
                       >
-                        <ExternalLink className="h-4 w-4 mr-toolbar" />
+                        <ExternalLink className="h-4 w-4" />
                         {t('details.joinTeamsMeeting', 'Join Teams meeting')}
                       </Button>
                       {renderOnlineMeetingArtifacts(

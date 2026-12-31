@@ -348,7 +348,7 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isValidating ? (
               <>
-                <span className="animate-spin mr-toolbar">⏳</span>
+                <span className="animate-spin">⏳</span>
                 {t('integrations.csv.taxImport.actions.validating', { defaultValue: 'Validating...' })}
               </>
             ) : (
@@ -362,12 +362,12 @@ export function XeroCsvTaxImportPanel({ onImportComplete }: XeroCsvTaxImportPane
           >
             {isImporting ? (
               <>
-                <span className="animate-spin mr-toolbar">⏳</span>
+                <span className="animate-spin">⏳</span>
                 {t('integrations.csv.taxImport.actions.importing', { defaultValue: 'Importing...' })}
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4 mr-toolbar" />
+                <Upload className="h-4 w-4" />
                 {t('integrations.csv.taxImport.actions.importTaxData', { defaultValue: 'Import tax data' })}
               </>
             )}

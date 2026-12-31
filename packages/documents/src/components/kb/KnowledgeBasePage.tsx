@@ -273,11 +273,11 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList className="mb-head">
           <TabsTrigger value="articles">
-            <BookOpen className="w-4 h-4 mr-toolbar" />
+            <BookOpen className="w-4 h-4" />
             {t('page.tabs.articles', { defaultValue: 'Articles' })}
           </TabsTrigger>
           <TabsTrigger value="review">
-            <Clock className="w-4 h-4 mr-toolbar" />
+            <Clock className="w-4 h-4" />
             {t('page.tabs.reviewDashboard', { defaultValue: 'Review dashboard' })}
           </TabsTrigger>
         </TabsList>

@@ -563,7 +563,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={load}
             disabled={loading || saving || testing || disconnecting}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {t('integrations.rmm.tactical.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}
@@ -734,7 +734,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleSave}
             disabled={!canSave || saving || loading || disconnecting}
           >
-            <Save className="h-4 w-4 mr-2" />
+            <Save className="h-4 w-4" />
             {saving
               ? t('common:actions.saving')
               : t('common:actions.saveChanges')}
@@ -747,7 +747,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleTestConnection}
             disabled={testing || loading || disconnecting || (totpRequired && !totpCode.trim())}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${testing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${testing ? 'animate-spin' : ''}`} />
             {testing
               ? t('integrations.rmm.tactical.actions.testing', { defaultValue: 'Testing...' })
               : t('integrations.rmm.tactical.actions.testConnection', { defaultValue: 'Test connection' })}
@@ -760,7 +760,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleDisconnect}
             disabled={disconnecting || loading}
           >
-            <Unlink className="h-4 w-4 mr-2" />
+            <Unlink className="h-4 w-4" />
             {disconnecting
               ? t('integrations.rmm.tactical.actions.disconnecting', { defaultValue: 'Disconnecting...' })
               : t('integrations.rmm.tactical.actions.disconnect', { defaultValue: 'Disconnect' })}
@@ -794,7 +794,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleSyncOrganizations}
             disabled={syncingOrgs || loading || saving || testing || disconnecting}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingOrgs ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingOrgs ? 'animate-spin' : ''}`} />
             {syncingOrgs
               ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.tactical.actions.syncClients', { defaultValue: 'Sync clients' })}
@@ -815,7 +815,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={loadOrgMappings}
             disabled={loading || syncingOrgs || syncingDevices || saving || testing || disconnecting}
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.rmm.tactical.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}
@@ -859,7 +859,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleSyncDevices}
             disabled={syncingDevices || loading || saving || testing || disconnecting || backfillingAlerts}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${syncingDevices ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${syncingDevices ? 'animate-spin' : ''}`} />
             {syncingDevices
               ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.tactical.actions.syncDevices', { defaultValue: 'Sync devices' })}
@@ -879,7 +879,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleBackfillAlerts}
             disabled={backfillingAlerts || loading || saving || testing || disconnecting || syncingOrgs || syncingDevices}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${backfillingAlerts ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${backfillingAlerts ? 'animate-spin' : ''}`} />
             {backfillingAlerts
               ? t('integrations.rmm.tactical.actions.syncing', { defaultValue: 'Syncing...' })
               : t('integrations.rmm.tactical.actions.syncAlerts', { defaultValue: 'Sync alerts' })}
@@ -899,7 +899,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={handleIngestSoftware}
             disabled={ingestingSoftware || loading || saving || testing || disconnecting || syncingOrgs || syncingDevices || backfillingAlerts}
           >
-            <RefreshCw className={`h-4 w-4 mr-2 ${ingestingSoftware ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${ingestingSoftware ? 'animate-spin' : ''}`} />
             {ingestingSoftware
               ? t('integrations.rmm.tactical.actions.ingesting', { defaultValue: 'Ingesting...' })
               : t('integrations.rmm.tactical.actions.ingestSoftware', { defaultValue: 'Ingest software' })}
@@ -919,7 +919,7 @@ export function TacticalRmmIntegrationSettings({ onConnectionChange }: {
             onClick={loadWebhookInfo}
             disabled={loading || saving || testing || disconnecting}
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.rmm.tactical.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}

@@ -790,7 +790,8 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
   return (
     // Fixed height so loading/tab/content swaps scroll internally instead of
     // resizing and re-centering the dialog under in-flight clicks.
-    <Dialog isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })} className="max-w-4xl h-[85vh]">
+    <Dialog isOpen={isOpen} onClose={onClose} id="availability-settings" title={t('availabilitySettings.dialog.title', { defaultValue: 'Availability settings' })} tall
+      className="max-w-4xl">
       {isLoading ? (
         <div>
           <div className="text-center">{t('availabilitySettings.loading', { defaultValue: 'Loading settings...' })}</div>
@@ -916,7 +917,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
             </div>
 
             {canManageSystemSettings && <Button id="save-general-settings" onClick={() => handleSaveGeneralSettings()}>
-              <Save className="h-4 w-4 mr-toolbar" />
+              <Save className="h-4 w-4" />
               {t('availabilitySettings.general.actions.save', { defaultValue: 'Save general settings' })}
             </Button>}
           </TabsContent>
@@ -1130,7 +1131,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   </Table>
                 </div>
                 <Button id="save-user-hours" onClick={handleSaveUserHours} disabled={isSavingUserHours || !canManageUserHours}>
-                  <Save className="h-4 w-4 mr-toolbar" />
+                  <Save className="h-4 w-4" />
                   {isSavingUserHours
                     ? t('common:actions.saving')
                     : t('availabilitySettings.userHours.actions.save', { defaultValue: 'Save user hours' })}
@@ -1254,7 +1255,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                   </div>
 
                   {canManageSystemSettings && <Button id="save-service-rules" onClick={handleSaveServiceRules} className="mt-block">
-                    <Save className="h-4 w-4 mr-toolbar" />
+                    <Save className="h-4 w-4" />
                     {t('availabilitySettings.serviceRules.actions.save', { defaultValue: 'Save service rules' })}
                   </Button>}
                 </div>
@@ -1345,7 +1346,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 id="save-portal-booking"
                 onClick={() => handleSaveGeneralSettings(t('availabilitySettings.serviceRules.feedback.portalBookingSaveSuccess', { defaultValue: 'Client portal booking settings saved' }))}
               >
-                <Save className="h-4 w-4 mr-toolbar" />
+                <Save className="h-4 w-4" />
                 {t('availabilitySettings.serviceRules.actions.savePortalBooking', { defaultValue: 'Save portal booking settings' })}
               </Button>}
             </div>

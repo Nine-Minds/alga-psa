@@ -136,8 +136,7 @@ function VariableRow({
           id={`${rowId}-copy`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 w-7 shrink-0 p-0"
+          size="icon-xs"
           onClick={copy}
           aria-label={t('notifications.templateVariables.actions.copy', { path: variable.path })}
         >
@@ -205,7 +204,7 @@ export function TemplateVariablePanel({
             onChange={(event) => setSearch(event.target.value)}
             onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.search.placeholder')}
-            className="w-full h-9 text-sm"
+            className="w-full text-sm"
           />
         </div>
       </div>

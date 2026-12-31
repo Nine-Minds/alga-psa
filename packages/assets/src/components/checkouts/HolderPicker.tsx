@@ -537,7 +537,7 @@ export function HolderPicker({
                       id={`${id}-locked-client-select`}
                       type="button"
                       variant="outline"
-                      className="w-full justify-start gap-toolbar"
+                      className="w-full justify-start"
                       disabled={saving || !clientId}
                       onClick={() => setHolderId(clientId)}
                     >

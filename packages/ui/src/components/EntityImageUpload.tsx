@@ -575,11 +575,10 @@ const EntityImageUpload = ({
                       ? t('profile.imageUpload.uploadingLogo', 'Uploading logo...')
                       : t('profile.imageUpload.uploadingAvatar', 'Uploading avatar...')
                     }
-                    className="mr-2"
                   />
                 ) : (
                   <>
-                    <Upload className="mr-2 h-4 w-4" />
+                    <Upload className="h-4 w-4" />
                     {(entityType === 'client' || entityType === 'tenant')
                       ? t('profile.imageUpload.uploadLogo', 'Upload logo')
                       : t('profile.imageUpload.uploadAvatar', 'Upload avatar')
@@ -604,11 +603,10 @@ const EntityImageUpload = ({
                     <LoadingIndicator
                       spinnerProps={{ size: "sm" }}
                       text={t('profile.imageUpload.linking', 'Linking...')}
-                      className="mr-2"
                     />
                   ) : (
                     <>
-                      <Link className="mr-2 h-4 w-4" />
+                      <Link className="h-4 w-4" />
                       {t('profile.imageUpload.linkDocument', 'Link document')}
                     </>
                   )}
@@ -627,7 +625,7 @@ const EntityImageUpload = ({
                   className="w-fit"
                   data-automation-id={`recrop-${entityType}-image-button`}
                 >
-                  <Crop className="mr-2 h-4 w-4" />
+                  <Crop className="h-4 w-4" />
                   {currentImageUrl
                     ? t('profile.imageUpload.adjustMark', 'Adjust mark')
                     : t('profile.imageUpload.cropFromWide', 'Crop from wide logo')}
@@ -660,10 +658,9 @@ const EntityImageUpload = ({
                     <LoadingIndicator
                       spinnerProps={{ size: "sm" }}
                       text={t('profile.imageUpload.deleting', 'Deleting...')}
-                      className="mr-2"
                     />
                   ) : (
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                   )}
                   {t('profile.imageUpload.delete', 'Delete')}
                 </Button>

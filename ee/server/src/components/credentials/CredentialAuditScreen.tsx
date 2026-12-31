@@ -88,7 +88,7 @@ interface AuditMetricProps {
 function AuditMetric({ label, value, icon, accentClassName, iconClassName }: AuditMetricProps) {
   return (
     <Card className={`overflow-hidden border-2 ${accentClassName}`}>
-      <CardContent className="!p-tile">
+      <CardContent>
         <div className="flex items-center justify-between gap-block">
           <div>
             <div className="text-3xl font-semibold tabular-nums tracking-tight text-[rgb(var(--color-text-900))]">
@@ -268,7 +268,7 @@ export function CredentialAuditScreen() {
             onClick={() => void refresh()}
             disabled={isLoading}
           >
-            <RefreshCw className={`mr-toolbar h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             {t('credentials.screen.refresh')}
           </Button>
         }

@@ -227,8 +227,8 @@ export function OpportunityDetailView({
                 <Button
                   id={`opportunity-detail-quote-${q.quote_id}`}
                   variant="link"
-                  size="xs"
-                  className="h-auto px-0 py-0 align-baseline text-sm font-medium"
+                  size="inline"
+                  className="align-baseline text-sm font-medium"
                   onClick={() => onOpenQuote(q.quote_id)}
                 >
                   {q.quote_number}
@@ -348,8 +348,8 @@ export function OpportunityDetailView({
         <Button
           id="opportunity-detail-client"
           variant="link"
-          size="xs"
-          className="h-auto px-0 py-0 align-baseline text-sm font-medium"
+          size="inline"
+          className="align-baseline text-sm font-medium"
           onClick={() => clientDrawer.openClientDrawer(detail.client_id)}
         >
           {detail.client_name}

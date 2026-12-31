@@ -348,7 +348,7 @@ export function TaxThresholdEditor({ taxRateId, currency, isReadOnly = false }: 
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 id={`tax-threshold-actions-menu-${threshold.tax_rate_threshold_id}`}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
                 disabled={isSubmitting}

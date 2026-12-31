@@ -423,11 +423,11 @@ export const UpdatePatchSection: React.FC<UpdatePatchSharedProps & {
                         <Button
                           id={`${idPrefix}-remove-${name}`}
                           variant="ghost"
-                          size="sm"
+                          size="icon-xs"
                           type="button"
                           disabled={disabled}
                           onClick={() => handleRemoveChange(name)}
-                          className="h-7 px-2 text-gray-500 hover:text-destructive"
+                          className="text-gray-500 hover:text-destructive"
                           title={t('inputMappingEditor.updatePatch.removeChange', {
                             defaultValue: 'Stop changing this field (it keeps its current value)',
                           })}

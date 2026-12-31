@@ -465,7 +465,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
             id="toggle-filters-btn"
             variant="ghost"
             onClick={() => setIsFiltersExpanded(!isFiltersExpanded)}
-            className="flex items-center gap-toolbar bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
+            className="flex items-center bg-[rgb(var(--color-primary-100))] hover:bg-[rgb(var(--color-primary-100))]"
           >
             <Filter className="h-4 w-4" />
             {t('workItemPicker.filters.filters', { defaultValue: 'Filters' })}
@@ -520,7 +520,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
                     setCurrentPage(1);
                     loadWorkItems('', 1);
                   }}
-                  className="whitespace-nowrap flex items-center gap-toolbar"
+                  className="whitespace-nowrap flex items-center"
                   id="reset-filters"
                 >
                   <XCircle className="h-4 w-4" />

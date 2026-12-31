@@ -399,11 +399,10 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   <Button
                     id="ninjaone-open-api-settings"
                     variant="link"
-                    size="sm"
-                    className="h-auto p-0"
+                    size="inline"
                     onClick={() => window.open('https://www.ninjaone.com/login/', '_blank')}
                   >
-                    <ExternalLink className="mr-1 h-3 w-3" />
+                    <ExternalLink className="h-3 w-3" />
                     {t('integrations.rmm.ninjaOne.setup.openApiSettings', { defaultValue: 'Open NinjaOne API Settings' })}
                   </Button>
                 </SettingsPart>
@@ -441,28 +440,26 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     label={t('integrations.rmm.ninjaOne.credentials.clientSecretLabel', { defaultValue: 'Client secret' })}
                     htmlFor="ninjaone-client-secret"
                   >
-                    <div className="relative">
-                      <Input
-                        id="ninjaone-client-secret"
-                        type={showSecret ? 'text' : 'password'}
-                        placeholder={credentialsStatus.hasCredentials
-                          ? t('integrations.rmm.ninjaOne.credentials.clientSecretUpdatePlaceholder', { defaultValue: 'Enter new secret to update' })
-                          : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne client secret' })}
-                        value={clientSecret}
-                        onChange={(e) => setClientSecret(e.target.value)}
-                        className="pr-10"
-                      />
-                      <Button
-                        id="ninjaone-toggle-secret-visibility"
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 p-0"
-                        onClick={() => setShowSecret(!showSecret)}
-                      >
-                        {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </Button>
-                    </div>
+                    <Input
+                      id="ninjaone-client-secret"
+                      type={showSecret ? 'text' : 'password'}
+                      placeholder={credentialsStatus.hasCredentials
+                        ? t('integrations.rmm.ninjaOne.credentials.clientSecretUpdatePlaceholder', { defaultValue: 'Enter new secret to update' })
+                        : t('integrations.rmm.ninjaOne.credentials.clientSecretPlaceholder', { defaultValue: 'Enter your NinjaOne client secret' })}
+                      value={clientSecret}
+                      onChange={(e) => setClientSecret(e.target.value)}
+                      trailingAdornment={
+                        <Button
+                          id="ninjaone-toggle-secret-visibility"
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setShowSecret(!showSecret)}
+                        >
+                          {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </Button>
+                      }
+                    />
                   </SettingsField>
                   <SettingsRow>
                     <Button
@@ -473,12 +470,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                     >
                       {isSavingCredentials ? (
                         <>
-                          <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                          <RefreshCw className="h-4 w-4 animate-spin" />
                           {t('common:actions.saving')}
                         </>
                       ) : (
                         <>
-                          <Save className="mr-2 h-4 w-4" />
+                          <Save className="h-4 w-4" />
                           {t('integrations.rmm.ninjaOne.credentials.save', { defaultValue: 'Save credentials' })}
                         </>
                       )}
@@ -524,12 +521,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   >
                     {isSyncing ? (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                         {t('integrations.rmm.ninjaOne.actions.syncing', { defaultValue: 'Syncing...' })}
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="mr-2 h-4 w-4" />
+                        <RefreshCw className="h-4 w-4" />
                         {t('integrations.rmm.ninjaOne.actions.syncOrganizations', { defaultValue: 'Sync organizations' })}
                       </>
                     )}
@@ -542,12 +539,12 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   >
                     {isSyncingDevices ? (
                       <>
-                        <Monitor className="mr-2 h-4 w-4 animate-spin" />
+                        <Monitor className="h-4 w-4 animate-spin" />
                         {t('integrations.rmm.ninjaOne.actions.syncingDevices', { defaultValue: 'Syncing devices...' })}
                       </>
                     ) : (
                       <>
-                        <Monitor className="mr-2 h-4 w-4" />
+                        <Monitor className="h-4 w-4" />
                         {t('integrations.rmm.ninjaOne.actions.syncDevices', { defaultValue: 'Sync devices' })}
                       </>
                     )}
@@ -562,7 +559,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                       <LoadingIndicator spinnerProps={{ size: 'sm' }} text={t('integrations.rmm.ninjaOne.actions.disconnecting', { defaultValue: 'Disconnecting...' })} />
                     ) : (
                       <>
-                        <Unlink className="mr-2 h-4 w-4" /> {t('integrations.rmm.ninjaOne.actions.disconnect', { defaultValue: 'Disconnect' })}
+                        <Unlink className="h-4 w-4" /> {t('integrations.rmm.ninjaOne.actions.disconnect', { defaultValue: 'Disconnect' })}
                       </>
                     )}
                   </Button>
@@ -573,7 +570,7 @@ const NinjaOneIntegrationSettings: React.FC<{ onConnectionChange?: () => void }>
                   onClick={handleConnect}
                   disabled={!credentialsStatus.hasCredentials || isLoadingCredentials}
                 >
-                  <Link className="mr-2 h-4 w-4" />
+                  <Link className="h-4 w-4" />
                   {t('integrations.rmm.ninjaOne.actions.connect', { defaultValue: 'Connect to NinjaOne' })}
                 </Button>
               )}

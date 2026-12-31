@@ -511,32 +511,30 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
               defaultValue: 'New password'
             })} <span className="text-red-500">*</span>
           </Label>
-          <div className="relative">
-            <Input
-              id="newPassword"
-              type={showNewPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => updateData({ newPassword: e.target.value })}
-              placeholder={t('clientInfoStep.password.fields.newPassword.placeholder', {
-                defaultValue: 'Create a strong password'
-              })}
-              required
-              autoComplete="new-password"
-              className="pr-10"
-              aria-describedby="password-requirements"
-            />
-            <button
-              type="button"
-              onClick={() => setShowNewPassword(!showNewPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
-            >
-              {showNewPassword ? (
-                <EyeOff className="h-4 w-4 text-gray-400" />
-              ) : (
-                <Eye className="h-4 w-4 text-gray-400" />
-              )}
-            </button>
-          </div>
+          <Input
+            id="newPassword"
+            type={showNewPassword ? "text" : "password"}
+            value={password}
+            onChange={(e) => updateData({ newPassword: e.target.value })}
+            placeholder={t('clientInfoStep.password.fields.newPassword.placeholder', {
+              defaultValue: 'Create a strong password'
+            })}
+            required
+            autoComplete="new-password"
+            trailingAdornment={
+              <button
+                type="button"
+                onClick={() => setShowNewPassword(!showNewPassword)}
+              >
+                {showNewPassword ? (
+                  <EyeOff className="h-4 w-4 text-gray-400" />
+                ) : (
+                  <Eye className="h-4 w-4 text-gray-400" />
+                )}
+              </button>
+            }
+            aria-describedby="password-requirements"
+          />
 
           <div id="password-requirements" className="text-sm mt-1">
             <p className="text-gray-500">
@@ -597,34 +595,33 @@ export function ClientInfoStep({ data, updateData, isRevisit = false }: ClientIn
               defaultValue: 'Confirm password'
             })} <span className="text-red-500">*</span>
           </Label>
-          <div className="relative">
-            <Input
-              id="confirmPassword"
-              type={showConfirmPassword ? "text" : "password"}
-              value={confirmPassword}
-              onChange={(e) => updateData({ confirmPassword: e.target.value })}
-              placeholder={t('clientInfoStep.password.fields.confirmPassword.placeholder', {
-                defaultValue: 'Re-enter your password'
-              })}
-              required
-              autoComplete="new-password"
-              className={`pr-10 ${
-                confirmPassword && password &&
-                confirmPassword !== password ? 'border-red-500' : ''
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center"
-            >
-              {showConfirmPassword ? (
-                <EyeOff className="h-4 w-4 text-gray-400" />
-              ) : (
-                <Eye className="h-4 w-4 text-gray-400" />
-              )}
-            </button>
-          </div>
+          <Input
+            id="confirmPassword"
+            type={showConfirmPassword ? "text" : "password"}
+            value={confirmPassword}
+            onChange={(e) => updateData({ confirmPassword: e.target.value })}
+            placeholder={t('clientInfoStep.password.fields.confirmPassword.placeholder', {
+              defaultValue: 'Re-enter your password'
+            })}
+            required
+            autoComplete="new-password"
+            className={`pr-10 ${
+              confirmPassword && password &&
+              confirmPassword !== password ? 'border-red-500' : ''
+            }`}
+            trailingAdornment={
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4 text-gray-400" />
+                ) : (
+                  <Eye className="h-4 w-4 text-gray-400" />
+                )}
+              </button>
+            }
+          />
           {confirmPassword && password && (
             <p className={`text-sm ${
               confirmPassword === password ? 'text-green-500' : 'text-red-500'

@@ -610,7 +610,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
               <div className="flex items-center gap-2">
                 <Input id="levelio-webhook-url" value={webhook.url} readOnly containerClassName="flex-1" className="font-identifier text-xs" />
                 <Button id="levelio-copy-webhook-url" type="button" variant="outline" size="sm" onClick={() => handleCopy('url', webhook.url)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('url')}
                 </Button>
               </div>
@@ -641,7 +641,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   {showSigningSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
                 <Button id="levelio-copy-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('signingSecret', webhook.signingSecret)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('signingSecret')}
                 </Button>
                 <Button id="levelio-regenerate-webhook-signing-secret" type="button" variant="outline" size="sm" onClick={() => setConfirmRegenerateOpen(true)} disabled={isRegenerating}>
@@ -704,7 +704,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
                   {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </Button>
                 <Button id="levelio-copy-webhook-secret" type="button" variant="outline" size="sm" onClick={() => handleCopy('secret', webhook.secret)}>
-                  <Copy className="mr-1 h-4 w-4" />
+                  <Copy className="h-4 w-4" />
                   {copyLabel('secret')}
                 </Button>
               </div>
@@ -719,7 +719,7 @@ export default function LevelIoIntegrationSettings({ onConnectionChange }: { onC
             </SettingsField>
             <SettingsRow>
               <Button id="levelio-copy-webhook-payload" type="button" variant="outline" size="sm" onClick={() => handleCopy('payload', webhook.payloadTemplate)}>
-                <Copy className="mr-1 h-4 w-4" />
+                <Copy className="h-4 w-4" />
                 {copyLabel('payload')}
               </Button>
             </SettingsRow>

@@ -458,7 +458,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
               {canManageConnections ? (
                 <SettingsRow>
                   <Button id="xero-replace-credentials" type="button" variant="outline" onClick={() => setEditingCredentials(true)}>
-                    <KeyRound className="mr-2 h-4 w-4" />
+                    <KeyRound className="h-4 w-4" />
                     {t('integrations.xero.settings.actions.replaceCredentials', { defaultValue: 'Replace credentials' })}
                   </Button>
                 </SettingsRow>
@@ -816,7 +816,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
             ) : null}
             {caps.exportsExecute && !reconnectRequired ? (
               <Button id="xero-open-accounting-exports" asChild>
-                <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+                <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                   {t('integrations.csv.settings.exports.openButton', {
                     defaultValue: 'Open Accounting exports'
                   })}

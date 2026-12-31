@@ -1052,7 +1052,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
                 }}
                 className="w-full"
               >
-                <Download className="h-4 w-4 mr-toolbar" />
+                <Download className="h-4 w-4" />
                 {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV template' })}
               </Button>
               <PreviousRecordsImportButton idPrefix="tickets" run={run} />

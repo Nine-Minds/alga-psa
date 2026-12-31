@@ -453,7 +453,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 <Button
                   id={`cancel-edit-dep-${dep.dependency_id}`}
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => setEditingId(null)}
                   title={depsT('cancelEdit', 'Cancel edit')}
                 >
@@ -474,7 +474,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`edit-dep-${dep.dependency_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => startEditing(dep.dependency_id, effectiveType)}
                     title={depsT('editDependency', 'Edit dependency')}
                     disabled={isLoading}
@@ -484,7 +484,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`remove-dep-${dep.dependency_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => handleRemove(dep.dependency_id)}
                     className="text-destructive hover:text-destructive"
                     title={depsT('removeDependency', 'Remove dependency')}
@@ -527,7 +527,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 <Button
                   id={`cancel-edit-dep-${dep.dependency_id}`}
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => setEditingId(null)}
                   title={depsT('cancelEdit', 'Cancel edit')}
                 >
@@ -548,7 +548,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`edit-dep-${dep.dependency_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => startEditing(dep.dependency_id, effectiveType)}
                     title={depsT('editDependency', 'Edit dependency')}
                     disabled={isLoading}
@@ -558,7 +558,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`remove-dep-${dep.dependency_id}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => handleRemove(dep.dependency_id)}
                     className="text-destructive hover:text-destructive"
                     title={depsT('removeDependency', 'Remove dependency')}
@@ -613,7 +613,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                 <Button
                   id={`cancel-edit-pending-dep-${dep.tempId}`}
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => setEditingId(null)}
                   title={depsT('cancelEdit', 'Cancel edit')}
                 >
@@ -643,7 +643,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`edit-pending-dep-${index}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => startEditing(dep.tempId, dep.dependencyType)}
                     title={depsT('editDependency', 'Edit dependency')}
                   >
@@ -652,7 +652,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
                   <Button
                     id={`remove-pending-dependency-${index}`}
                     variant="icon"
-                    size="icon"
+                    size="icon-bare"
                     onClick={() => handleRemovePending(dep.tempId)}
                     className="text-destructive hover:text-destructive"
                     title={depsT('removeDependency', 'Remove dependency')}

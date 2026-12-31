@@ -249,7 +249,7 @@ export const EscalationManagerSettings: React.FC = () => {
           onClick={fetchData}
           disabled={loading || saving}
         >
-          <RefreshCw className="h-4 w-4 mr-toolbar" />
+          <RefreshCw className="h-4 w-4" />
           {t('escalationManager.refresh', { defaultValue: 'Refresh' })}
         </Button>
       )}

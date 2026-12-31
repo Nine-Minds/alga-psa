@@ -27,9 +27,9 @@ function ZoomQrButton({ id, ariaLabel, onZoom }: ZoomQrButtonProps) {
     <Button
       id={id}
       variant="ghost"
-      size="xs"
+      size="icon-xs"
       onClick={onZoom}
-      className="absolute right-1.5 top-1.5 w-7 px-0"
+      className="absolute right-1.5 top-1.5"
       aria-label={ariaLabel}
     >
       <ZoomIn className="h-4 w-4" />
@@ -141,7 +141,7 @@ export default function MobileAppCard({ onDismiss, isDismissing = false, selfHos
         size="xs"
         onClick={onDismiss}
         disabled={isDismissing}
-        className="absolute right-4 top-4 z-10 gap-1"
+        className="absolute right-4 top-4 z-10"
         aria-label={t('mobileApp.dismissAria', { defaultValue: 'Hide mobile app card' })}
       >
         <EyeOff className="h-3.5 w-3.5" />

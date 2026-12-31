@@ -669,13 +669,13 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`designer-move-column-up-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.moveUp', {
                     defaultValue: 'Move {{column}} up',
                     column: column.header || column.id,
                   })}
                   disabled={index === 0}
-                  className="h-6 w-6 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   onClick={() => handleMoveColumn(column.id, -1)}
                 >
                   ↑
@@ -683,13 +683,13 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`designer-move-column-down-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.moveDown', {
                     defaultValue: 'Move {{column}} down',
                     column: column.header || column.id,
                   })}
                   disabled={index === columns.length - 1}
-                  className="h-6 w-6 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   onClick={() => handleMoveColumn(column.id, 1)}
                 >
                   ↓
@@ -697,12 +697,12 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`designer-remove-column-${column.id}`}
                   variant="outline"
-                  size="icon"
+                  size="icon-xs"
                   aria-label={t('invoiceDesigner.tableEditor.columns.remove', {
                     defaultValue: 'Remove {{column}}',
                     column: column.header || column.id,
                   })}
-                  className="h-6 w-6 text-slate-400 hover:text-destructive hover:bg-destructive/10"
+                  className="text-slate-400 hover:text-destructive hover:bg-destructive/10"
                   onClick={() => handleRemoveColumn(column.id)}
                 >
                   ×
@@ -782,7 +782,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                         type="button"
                         variant="outline"
                         size="xs"
-                        className="min-h-0 gap-1 rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 [&_svg]:h-3 [&_svg]:w-3"
+                        className="rounded border border-slate-200 dark:border-[rgb(var(--color-border-200))] bg-slate-50 dark:bg-[rgb(var(--color-background))] text-[10px] text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 [&_svg]:h-3 [&_svg]:w-3"
                         onClick={() => handleAddColumnLine(column.id)}
                         label={t('invoiceDesigner.tableEditor.columns.addLine', { defaultValue: 'Add line' })}
                       />

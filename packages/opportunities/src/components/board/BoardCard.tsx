@@ -44,8 +44,8 @@ export function BoardCard({
         <Button
           id={`opportunity-board-open-${item.opportunity_id}`}
           variant="link"
-          size="xs"
-          className="h-auto justify-start whitespace-normal px-0 py-0 text-left text-[13px] font-semibold leading-snug text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-primary-600))]"
+          size="inline"
+          className="justify-start whitespace-normal text-left text-[13px] font-semibold leading-snug text-[rgb(var(--color-text-900))] hover:text-[rgb(var(--color-primary-600))]"
           onClick={() => onOpen(item.opportunity_id)}
         >
           {item.title}
@@ -61,8 +61,8 @@ export function BoardCard({
           <Button
             id={`opportunity-board-client-${item.opportunity_id}`}
             variant="link"
-            size="xs"
-            className="h-auto px-0 py-0 text-xs font-normal"
+            size="inline"
+            className="text-xs font-normal"
             onClick={() => clientDrawer.openClientDrawer(item.client_id)}
           >
             {item.client_name}

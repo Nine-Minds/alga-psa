@@ -314,7 +314,7 @@ const InteractionStatusSettings = (): React.JSX.Element => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`interaction-status-actions-menu-${item.status_id}`}
               onClick={(e) => e.stopPropagation()}
             >

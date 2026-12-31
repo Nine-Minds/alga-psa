@@ -331,7 +331,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
   if (!isSegmented) {
     if (!hosted) return null;
     return (
-      <Card className="border-0 p-0 shadow-none">
+      <Card className="border-0 shadow-none">
         {profilesError ? (
           // A read that failed is not a client with one profile, and must not be reported as one.
           <Alert variant="destructive">
@@ -346,7 +346,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
                 size="sm"
                 onClick={() => void refreshProfiles()}
               >
-                <RefreshCw className="mr-1 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {t('common.refresh', { defaultValue: 'Refresh' })}
               </Button>
             </AlertDescription>
@@ -373,7 +373,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
   // changes the answer — and the red alert is kept for failures a reader can actually act on.
   if (noAccess) {
     return (
-      <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-card'}>
+      <Card className={hosted ? 'border-0 shadow-none' : 'p-card'}>
         {hosted ? null : (
           <h3 className="mb-title text-lg font-semibold">
             {t('spendByProfile.title', { defaultValue: 'Spend by billing profile' })}
@@ -387,7 +387,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
   }
 
   return (
-    <Card className={hosted ? 'border-0 p-0 shadow-none' : 'p-card'}>
+    <Card className={hosted ? 'border-0 shadow-none' : 'p-card'}>
       <div className="mb-head flex flex-wrap items-end justify-between gap-field">
         {hosted ? null : (
         <div>
@@ -438,7 +438,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
             onCheckedChange={(value) => { setCompare(value); onCompareChange?.(value); }}
           />
           <Button id="refresh-spend-by-profile" variant="outline" onClick={() => void load()}>
-            <RefreshCw className="mr-1 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('common.refresh', { defaultValue: 'Refresh' })}
           </Button>
           {hosted ? null : (
@@ -448,7 +448,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange, initialComp
               disabled={!result || result.rows.length === 0}
               onClick={handleExport}
             >
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="h-4 w-4" />
               {t('common.export', { defaultValue: 'Export' })}
             </Button>
           )}

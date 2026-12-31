@@ -442,7 +442,7 @@ const TimeEntryRow: React.FC<TimeEntryRowProps> = ({
           id={`${id}-comment-link`}
           variant="link"
           onClick={() => onOpenSourceComment(entry.source_comment_id!)}
-          className="h-auto p-0 text-xs font-medium text-[rgb(var(--color-primary-600))]"
+          size="inline" className="text-xs font-medium text-[rgb(var(--color-primary-600))]"
         >
           {t('timeEntries.fromComment', 'From comment')}
         </Button>

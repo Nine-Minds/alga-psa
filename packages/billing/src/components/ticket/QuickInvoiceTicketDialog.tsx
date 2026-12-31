@@ -203,7 +203,7 @@ export default function QuickInvoiceTicketDialog({
       <Link href={`/msp/invoices/${createdInvoiceId}`}>
         <Button id={`${id}-quick-invoice-view-button`} type="button">
           {t('quickInvoice.viewInvoice', { defaultValue: 'View invoice' })}
-          <ExternalLink className="ml-toolbar h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
         </Button>
       </Link>
     </div>

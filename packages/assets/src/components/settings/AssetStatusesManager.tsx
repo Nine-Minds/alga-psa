@@ -345,7 +345,7 @@ export default function AssetStatusesManager() {
         <div className="flex items-center gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`asset-status-actions-menu-${row.status_id}`} variant="ghost" className="h-8 w-8 p-0">
+              <Button id={`asset-status-actions-menu-${row.status_id}`} variant="ghost" size="icon-xs">
                 <span className="sr-only">{t('assetStatusSettings.actions.openMenu', { defaultValue: 'Open menu' })}</span>
                 <MoreVertical className="h-4 w-4" />
               </Button>

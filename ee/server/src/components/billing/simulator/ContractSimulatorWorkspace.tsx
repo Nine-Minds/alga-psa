@@ -725,7 +725,6 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               id="simulate-scenario-button"
               onClick={() => void handleSimulate()}
               disabled={isSimulating}
-              className="gap-toolbar"
             >
               {isSimulating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

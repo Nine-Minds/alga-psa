@@ -785,8 +785,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             <Button
               id={`ticket-activity-entry-toggle-${record.key}`}
               variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
+              size="xs"
               onClick={(e) => {
                 e.stopPropagation();
                 setExpandedKey(isOpen ? null : record.key);
@@ -794,12 +793,12 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             >
               {isOpen ? (
                 <>
-                  <ChevronDown className="mr-1 h-3 w-3" />
+                  <ChevronDown className="h-3 w-3" />
                   {tTickets('activityTimeline.actions.hide', { defaultValue: 'Hide' })}
                 </>
               ) : (
                 <>
-                  <ChevronRight className="mr-1 h-3 w-3" />
+                  <ChevronRight className="h-3 w-3" />
                   {tTickets('activityTimeline.actions.details', { defaultValue: 'Details' })}
                 </>
               )}
@@ -883,8 +882,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
               <Button
                 id="ticket-activity-entry-details-close"
                 variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs"
+                size="xs"
                 onClick={() => setExpandedKey(null)}
               >
                 {tCommon('actions.close', { defaultValue: 'Close' })}

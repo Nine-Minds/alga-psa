@@ -468,7 +468,7 @@ export function BusinessHoursSettings() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               id={`schedule-actions-${record.schedule_id}`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -551,7 +551,7 @@ export function BusinessHoursSettings() {
       render: (_: unknown, record: IHoliday) => (
         <Button
           variant="ghost"
-          className="h-control w-control p-0 text-red-600 hover:text-red-700"
+          size="icon-xs" className="text-red-600 hover:text-red-700"
           id={`delete-holiday-${record.holiday_id}`}
           onClick={(e) => {
             e.stopPropagation();
@@ -605,7 +605,7 @@ export function BusinessHoursSettings() {
                 id="create-default-schedule"
                 onClick={handleCreateDefaultSchedule}
               >
-                <Star className="h-4 w-4 mr-toolbar" />
+                <Star className="h-4 w-4" />
                 {t('sla.businessHours.actions.createDefault', { defaultValue: 'Create default schedule' })}
               </Button>
               <CreateButton

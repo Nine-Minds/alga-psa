@@ -509,7 +509,7 @@ function NotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`category-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`category-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -556,7 +556,7 @@ function NotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`subtype-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`subtype-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>

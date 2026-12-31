@@ -142,7 +142,7 @@ export const IconPicker = ({
               onClick={() => onValueChange(iconOption.value)}
               disabled={disabled}
               className={cn(
-                "flex flex-col items-center gap-1 h-16 p-2",
+                "flex-col",
                 isSelected && "ring-2 ring-primary-500"
               )}
               title={iconOption.label}

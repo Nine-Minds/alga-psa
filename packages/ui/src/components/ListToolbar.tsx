@@ -197,7 +197,7 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
         <>
           <div className={crowded ? 'hidden @7xl:contents' : 'hidden @3xl:contents'}>
             {secondary.map(({ id: actionId, label, icon: Icon, onSelect, href, disabled, destructive: isDestructive, title }) => {
-              const content = <>{Icon ? <Icon className="mr-2 h-4 w-4" /> : null}{label}</>;
+              const content = <>{Icon ? <Icon className="h-4 w-4" /> : null}{label}</>;
               return (
                 <Button key={actionId} id={actionId} variant={isDestructive ? 'destructive' : 'outline'} onClick={onSelect} disabled={disabled} title={title} asChild={!!href}>
                   {href ? <Link href={href}>{content}</Link> : content}
@@ -208,7 +208,7 @@ export function ListPageActions({ id, controls, secondary: actions = [], primary
           <div className={crowded ? '@7xl:hidden' : '@3xl:hidden'}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button id={`${id}-more`} variant="outline" className="w-control px-0" aria-label={moreLabel} title={moreLabel}>
+                <Button id={`${id}-more`} variant="outline" size="icon" aria-label={moreLabel} title={moreLabel}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -310,13 +310,13 @@ export function ListToolbarFiltersToggle({ id, open, activeCount, label, onToggl
       id={id}
       variant={open ? 'soft' : 'outline'}
       onClick={onToggle}
-      className="shrink-0 flex items-center gap-1.5"
+      className="shrink-0 flex items-center"
       {...rest}
     >
       <Filter className="h-4 w-4" />
       {label}
       {activeCount > 0 && (
-        <span className="chip-primary ml-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
+        <span className="chip-primary inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold">
           {activeCount}
         </span>
       )}
@@ -336,7 +336,7 @@ export function ListToolbarResetButton({ id, active, label, onClick }: {
       variant="ghost"
       size="sm"
       onClick={onClick}
-      className={`shrink-0 flex items-center gap-1 ${active ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
+      className={`shrink-0 flex items-center ${active ? 'text-gray-500 hover:text-gray-700' : 'invisible'}`}
       id={id}
       disabled={!active}
     >

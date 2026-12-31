@@ -100,7 +100,7 @@ const CSVIntegrationSettings: React.FC = () => {
         {caps.exportsExecute && (
           <SettingsRow>
             <Button id="qbcsv-open-accounting-exports" asChild>
-              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center gap-2">
+              <Link href="/msp/billing?tab=accounting-exports" className="inline-flex items-center">
                 {t('integrations.csv.settings.exports.openButton', { defaultValue: 'Open Accounting exports' })}
                 <ExternalLink className="h-4 w-4 opacity-90" />
               </Link>

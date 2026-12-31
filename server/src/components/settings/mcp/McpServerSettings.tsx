@@ -61,7 +61,7 @@ function DisclosureButton({ id, open, onToggle, children }: { id: string; open: 
   return (
     <SettingsRow>
       <Button id={id} variant="ghost" className="-ml-control-x" aria-expanded={open} onClick={onToggle}>
-        <ChevronDown className={`mr-1 h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`} />
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`} />
         {children}
       </Button>
     </SettingsRow>
@@ -492,7 +492,7 @@ export default function McpServerSettings() {
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`mcp-agent-actions-${a.agent_id}`} variant="ghost" className="h-control w-control p-0" onClick={(e) => e.stopPropagation()}>
+              <Button id={`mcp-agent-actions-${a.agent_id}`} variant="ghost" size="icon-xs" onClick={(e) => e.stopPropagation()}>
                 <span className="sr-only">{t('mcpServer.agents.actions.openMenu', { defaultValue: 'Open agent actions' })}</span>
                 <MoreVertical className="h-4 w-4" />
               </Button>

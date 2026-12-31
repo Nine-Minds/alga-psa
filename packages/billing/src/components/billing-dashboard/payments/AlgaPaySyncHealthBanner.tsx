@@ -114,7 +114,7 @@ export function AlgaPaySyncHealthBanner({
       ) : null}
 
       <Card id="algapay-sync-health-card">
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-toolbar pb-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-toolbar">
           <div className="flex flex-wrap items-center gap-toolbar">
             <Activity className="h-4 w-4 text-[rgb(var(--color-text-600))]" />
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
@@ -149,14 +149,14 @@ export function AlgaPaySyncHealthBanner({
               disabled={refreshing}
               onClick={onRefresh}
             >
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing
                 ? t('payments.syncHealth.refreshing', { defaultValue: 'Refreshing...' })
                 : t('payments.syncHealth.refresh', { defaultValue: 'Refresh' })}
             </Button>
           ) : null}
         </CardHeader>
-        <CardContent className="pt-2">
+        <CardContent>
           <div className="grid gap-block sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-2.5">
               <div className="text-[11px] font-medium text-[rgb(var(--color-text-500))]">

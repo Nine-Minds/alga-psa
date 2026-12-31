@@ -290,7 +290,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
             onClick={() => void handleDownloadPdf()}
             disabled={isDownloadingPdf}
           >
-            <Download className="mr-toolbar h-4 w-4" />
+            <Download className="h-4 w-4" />
             {isDownloadingPdf
               ? t('quotes.detail.downloading', { defaultValue: 'Downloading...' })
               : t('quotes.detail.downloadPdf', { defaultValue: 'Download PDF' })}
@@ -349,7 +349,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
                   onChange={(event) => setRejectionReason(event.target.value)}
                   placeholder={t('quotes.detail.rejectPlaceholder', { defaultValue: 'Tell the MSP what needs to change' })}
                   disabled={isSubmittingDecision}
-                  className="min-h-24"
+                  minLines="few"
                 />
                 <div className="flex justify-end">
                   <Button

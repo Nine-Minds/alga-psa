@@ -999,35 +999,33 @@ const UserManagement = (): React.JSX.Element => {
             <Label htmlFor="password">
               {t('users.form.fields.password')} <span className="text-sm text-gray-500">{t('users.form.fields.passwordOptional')}</span>
             </Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={newUser.password}
-                onChange={(e) => {
-                  setNewUser({ ...newUser, password: e.target.value });
-                  // Clear validation error when password is entered
-                  if (e.target.value && contactValidationError) {
-                    setContactValidationError(null);
-                  }
-                }}
-                className="pr-10"
-                placeholder={t('users.form.fields.passwordPlaceholder.client')}
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              value={newUser.password}
+              onChange={(e) => {
+                setNewUser({ ...newUser, password: e.target.value });
+                // Clear validation error when password is entered
+                if (e.target.value && contactValidationError) {
+                  setContactValidationError(null);
+                }
+              }}
+              trailingAdornment={
+                <button
+                  type="button"
+                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+              placeholder={t('users.form.fields.passwordPlaceholder.client')}
+              autoComplete="new-password"
+            />
             <Alert variant={newUser.password ? 'info' : 'warning'} className="mt-2">
               <AlertDescription>
                 {newUser.password

@@ -203,7 +203,7 @@ const TextDetailItem: React.FC<{
           }
         }}
         onBlur={handleBlur}
-        className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
+        className={`w-full text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
             : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
@@ -2232,7 +2232,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             secondary={secondary}
             primary={canUpdateClient ? (
               <Button id={`${id}-edit-details-button`} type="button" onClick={handleOpenDetails}>
-                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
+                <Pencil className="h-4 w-4" aria-hidden="true" />
                 {t('clientDetails.editDetails', { defaultValue: 'Edit details' })}
               </Button>
             ) : null}
@@ -2258,7 +2258,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               onClick={() => window.open(`/msp/clients/${editedClient.client_id}`, '_blank')}
               variant="soft"
               size="sm"
-              className="gap-1.5 whitespace-nowrap shrink-0"
+              className="whitespace-nowrap shrink-0"
             >
               <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
               {t('clientDetails.openInNewTab', { defaultValue: 'Open in new tab' })}
@@ -2294,7 +2294,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={handleOpenDetails}
                   variant="default"
                   size="sm"
-                  className="shrink-0 whitespace-nowrap gap-1.5"
+                  className="shrink-0 whitespace-nowrap"
                   data-print-hide
                 >
                   <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -2315,7 +2315,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={handleSyncEntraNow}
                   variant="outline"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] text-[rgb(var(--badge-info-text))] hover:bg-[rgb(var(--badge-info-bg))] hover:text-[rgb(var(--badge-info-text))] hover:brightness-95 dark:hover:brightness-110"
+                  className="whitespace-nowrap border-[rgb(var(--badge-info-border))] bg-[rgb(var(--badge-info-bg))] text-[rgb(var(--badge-info-text))] hover:bg-[rgb(var(--badge-info-bg))] hover:text-[rgb(var(--badge-info-text))] hover:brightness-95 dark:hover:brightness-110"
                   disabled={isSyncingEntra}
                 >
                   <RefreshCw
@@ -2331,7 +2331,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   onClick={() => router.push(submitServiceRequestHref)}
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap"
+                  className="whitespace-nowrap"
                 >
                   <ClipboardPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('clientDetails.submitServiceRequest', { defaultValue: 'Submit service request' })}
@@ -2348,7 +2348,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 onClick={() => setIsMergeDialogOpen(true)}
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 whitespace-nowrap"
+                className="whitespace-nowrap"
                 title={t('clientDetails.mergeClientHelp', {
                   defaultValue: 'Absorb another client into this one as a billing profile',
                 })}
@@ -2365,7 +2365,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 onClick={handleDeleteClient}
                 variant="destructive"
                 size="sm"
-                className="gap-1.5 whitespace-nowrap"
+                className="whitespace-nowrap"
               >
                 <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {t('common.actions.delete', { defaultValue: 'Delete' })}

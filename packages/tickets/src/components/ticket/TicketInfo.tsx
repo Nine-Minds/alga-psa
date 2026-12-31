@@ -1291,7 +1291,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     onBlur={() => onLiveEditingFieldChange?.(null)}
                     autoFocus
                     disabled={isFieldFrozen('title')}
-                    className="text-2xl font-bold flex-1 px-2 py-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+                    className="text-2xl font-bold flex-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
                     containerClassName="mb-0 flex-1"
                     style={{ minWidth: '300px', width: '100%' }}
                   />
@@ -2117,7 +2117,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 disabled={workflowLocked || isFieldFrozen('status_id') || resolveAndCloseDisabled}
                 className="flex items-center"
               >
-                <CheckCircle className="mr-1 h-4 w-4" />
+                <CheckCircle className="h-4 w-4" />
                 {t('info.resolveAndClose', 'Resolve and close')}
               </Button>
             ) : null}
@@ -2130,7 +2130,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenEmailNotificationLogs}
                   aria-label={t('info.openEmailNotificationLogs', 'View email notification logs')}
-                  className="h-control w-control"
                 >
                   <Mail className="w-4 h-4" />
                 </Button>
@@ -2145,7 +2144,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                   size="icon"
                   onClick={onOpenActivityLog}
                   aria-label={t('info.openActivityLog', 'View activity log')}
-                  className="h-control w-control"
                 >
                   <History className="w-4 h-4" />
                 </Button>
@@ -2184,7 +2182,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
+              {!isSaving && <Save className="h-4 w-4" />}
             </Button>
             </>)}
           </div>

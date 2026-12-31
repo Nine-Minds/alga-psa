@@ -531,8 +531,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             <Button
               variant="ghost"
               id="client-contacts-actions-menu"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">

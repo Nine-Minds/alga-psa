@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { ExternalLink, Copy, Check } from 'lucide-react';
@@ -69,9 +70,9 @@ const InfoRow = ({
                 <Button
                   id={`copy-${copyId ?? 'value'}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-xs"
                   className={cn(
-                    "h-5 w-5 p-0",
+                    "",
                     copied ? "text-emerald-500" : "text-gray-400 hover:text-gray-600"
                   )}
                   onClick={handleCopy}
@@ -97,7 +98,7 @@ export const AssetInfoPanel: React.FC<AssetInfoPanelProps> = ({
   const clientDrawer = useClientDrawer();
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const handleOpenClientDrawer = () => {

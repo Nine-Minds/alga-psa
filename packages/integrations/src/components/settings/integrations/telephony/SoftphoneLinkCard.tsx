@@ -59,7 +59,7 @@ export function SoftphoneLinkCard() {
           onClick={() => void copy()}
         >
           {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-          <span className="ml-1">
+          <span>
             {copied
               ? t('integrations.telephony.softphoneLink.copied', { defaultValue: 'Copied' })
               : t('integrations.telephony.softphoneLink.copy', { defaultValue: 'Copy' })}

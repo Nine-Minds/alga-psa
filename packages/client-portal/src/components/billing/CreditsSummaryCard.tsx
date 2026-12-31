@@ -193,7 +193,7 @@ export default function CreditsSummaryCard({ formatCurrency, formatDate }: Credi
                 variant="outline"
                 onClick={() => setIsHistoryOpen(true)}
               >
-                <History className="mr-toolbar h-4 w-4" />
+                <History className="h-4 w-4" />
                 {t('credits.history.viewHistory', 'View history')}
               </Button>
             </>

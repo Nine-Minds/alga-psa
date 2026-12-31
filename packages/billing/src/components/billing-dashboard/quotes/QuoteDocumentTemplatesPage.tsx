@@ -212,7 +212,7 @@ const QuoteDocumentTemplatesPage: React.FC = () => {
             <Button
               id="quote-template-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('templatesPage.actions.openMenu', { defaultValue: 'Open menu' })}</span>

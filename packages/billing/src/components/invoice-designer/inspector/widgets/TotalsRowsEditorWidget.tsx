@@ -358,8 +358,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`${domBaseId}-move-up`}
                   variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
+                  size="icon-xs"
                   disabled={index === 0}
                   aria-label={t('invoiceDesigner.totalsRowsEditor.moveUp', { defaultValue: 'Move {{row}} up', row: label })}
                   onClick={() => moveRow(rowId, -1)}
@@ -369,8 +368,7 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`${domBaseId}-move-down`}
                   variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
+                  size="icon-xs"
                   disabled={index === rows.length - 1}
                   aria-label={t('invoiceDesigner.totalsRowsEditor.moveDown', { defaultValue: 'Move {{row}} down', row: label })}
                   onClick={() => moveRow(rowId, 1)}
@@ -380,8 +378,8 @@ export const TotalsRowsEditorWidget: React.FC<Props> = ({ node }) => {
                 <Button
                   id={`${domBaseId}-remove`}
                   variant="outline"
-                  size="icon"
-                  className="h-6 w-6 hover:text-destructive"
+                  size="icon-xs"
+                  className="hover:text-destructive"
                   aria-label={t('invoiceDesigner.totalsRowsEditor.remove', { defaultValue: 'Remove {{row}}', row: label })}
                   onClick={() => removeRow(rowId)}
                 >

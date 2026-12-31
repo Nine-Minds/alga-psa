@@ -376,7 +376,7 @@ export function TimeSheetListView({
                                         disabled={!isEditable}
                                     >
                                         {t('common.actions.getStarted', { defaultValue: 'Get started' })}
-                                        <ArrowRight className="w-4 h-4 ml-1" />
+                                        <ArrowRight className="w-4 h-4" />
                                     </Button>
                                 </div>
                             </div>

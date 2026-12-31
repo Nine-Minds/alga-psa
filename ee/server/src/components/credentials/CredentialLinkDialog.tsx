@@ -155,7 +155,7 @@ export function CredentialLinkDialog({
                   onClick={() => handleSelect(item)}
                   disabled={linkingId === item.id}
                 >
-                  <Link2 className="mr-1 h-3.5 w-3.5" />
+                  <Link2 className="h-3.5 w-3.5" />
                   {t('credentials.link.attach')}
                 </Button>
               </li>

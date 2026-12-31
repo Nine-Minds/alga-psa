@@ -499,7 +499,7 @@ const UserAndTeamPicker = ({
               placeholder={t('pickers.searchUsersOrTeams', 'Search users or teams...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+              className="w-full pl-9 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
               autoComplete="off"
             />
             <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -626,13 +626,10 @@ const UserAndTeamPicker = ({
         disabled={disabled}
         variant="outline"
         data-automation-type={dataAutomationType}
-        className={`inline-flex align-top items-center justify-between rounded-lg font-medium ${
-          size === 'xs'
-            ? 'p-1 h-control-xs text-xs min-w-0 gap-1'
-            : size === 'sm'
-              // Matches CustomSelect's trigger so a row of mixed pickers reads as one control family.
-              ? 'px-3 py-0 h-control-sm text-sm !font-normal !border-border'
-              : 'px-3 py-0 h-control text-sm'
+        size={size === 'xs' || size === 'sm' ? size : 'default'}
+        className={`align-top justify-between rounded-lg ${
+          // Matches CustomSelect's trigger so a row of mixed pickers reads as one control family.
+          size === 'sm' ? '!font-normal !border-border' : ''
         } ${
           buttonWidth === 'full' ? 'w-full' : size === 'xs' ? 'w-fit' : 'w-fit min-w-[min(150px,100%)] max-w-full'
         }`}

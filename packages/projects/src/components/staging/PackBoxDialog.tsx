@@ -151,7 +151,7 @@ export default function PackBoxDialog({ isOpen, onClose, onPacked, projectId, bo
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-pack-submit" onClick={handlePack} disabled={isSaving || candidates.length === 0}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Pack')}
         </Button>
       </DialogFooter>

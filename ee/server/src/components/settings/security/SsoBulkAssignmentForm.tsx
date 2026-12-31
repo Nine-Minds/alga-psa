@@ -116,7 +116,7 @@ function ActionButtons({
         >
           {isPending && lastMode === "preview" ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
+              <Loader2 className="h-4 w-4 animate-spin" /> {t("ssoBulk.form.actions.preparingPreview")}
             </>
           ) : (
             previewLabel
@@ -130,7 +130,7 @@ function ActionButtons({
         >
           {isPending && lastMode === "execute" ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               {mode === "unlink"
                 ? t("ssoBulk.form.actions.unlinking")
                 : t("ssoBulk.form.actions.linking")}
@@ -460,7 +460,7 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
                 >
                   {option.name}
                   {!option.configured && (
-                    <Badge className="ml-2" variant="secondary">
+                    <Badge variant="secondary">
                       {t("ssoBulk.form.notConfigured")}
                     </Badge>
                   )}

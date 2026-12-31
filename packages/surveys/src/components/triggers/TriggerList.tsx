@@ -309,7 +309,6 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
             id="survey-trigger-refresh-button"
             variant="outline"
             onClick={handleRefresh}
-            className="gap-toolbar"
             disabled={isRefreshing}
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -401,8 +400,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
                           <Button
                             id={`survey-trigger-actions-${trigger.triggerId}`}
                             variant="ghost"
-                            size="icon"
-                            className="h-control w-control"
+                            size="icon-xs"
                             aria-label={t('settings.triggerList.actionsMenuAria', {
                               defaultValue: 'Open actions for trigger targeting {{target}}',
                               target: targetName,

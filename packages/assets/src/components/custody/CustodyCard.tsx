@@ -167,30 +167,30 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
               {open.state === 'in_office' ? (
                 <>
                   <Button id={`${id}-move`} size="xs" variant="outline" onClick={() => setDialog('move')}>
-                    <ArrowRightLeft className="mr-1 h-3.5 w-3.5" />
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
                     {t('custody.actions.move', { defaultValue: 'Move' })}
                   </Button>
                   <Button id={`${id}-hand-off`} size="xs" variant="outline" onClick={() => setDialog('handOff')}>
-                    <HandHelping className="mr-1 h-3.5 w-3.5" />
+                    <HandHelping className="h-3.5 w-3.5" />
                     {t('custody.actions.handOff', { defaultValue: 'Hand off' })}
                   </Button>
                   <Button id={`${id}-ship`} size="xs" variant="outline" onClick={() => setDialog('ship')}>
-                    <Truck className="mr-1 h-3.5 w-3.5" />
+                    <Truck className="h-3.5 w-3.5" />
                     {t('custody.actions.ship', { defaultValue: 'Ship to vendor' })}
                   </Button>
                 </>
               ) : (
                 <Button id={`${id}-receive-back`} size="xs" variant="outline" onClick={() => setDialog('receiveBack')}>
-                  <PackageCheck className="mr-1 h-3.5 w-3.5" />
+                  <PackageCheck className="h-3.5 w-3.5" />
                   {t('custody.actions.receiveBack', { defaultValue: 'Receive back' })}
                 </Button>
               )}
               <Button id={`${id}-return`} size="xs" variant="outline" onClick={() => setDialog('return')}>
-                <Undo2 className="mr-1 h-3.5 w-3.5" />
+                <Undo2 className="h-3.5 w-3.5" />
                 {t('custody.actions.returnToClient', { defaultValue: 'Return to client' })}
               </Button>
               <Button id={`${id}-edit`} size="xs" variant="ghost" onClick={() => setDialog('edit')}>
-                <Pencil className="mr-1 h-3.5 w-3.5" />
+                <Pencil className="h-3.5 w-3.5" />
                 {t('custody.actions.edit', { defaultValue: 'Edit details' })}
               </Button>
             </div>
@@ -203,7 +203,7 @@ export function CustodyCard({ id, assetId }: { id: string; assetId: string }) {
           </BentoTileEmpty>
           {canUpdate ? (
             <Button id={`${id}-open`} size="xs" variant="outline" onClick={() => setOpening(true)}>
-              <PackageOpen className="mr-1 h-3.5 w-3.5" />
+              <PackageOpen className="h-3.5 w-3.5" />
               {t('custody.actions.receiveIntoCustody', { defaultValue: 'Receive into custody' })}
             </Button>
           ) : null}

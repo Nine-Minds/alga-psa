@@ -421,7 +421,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
             <Button
               id={`fixed-plan-service-actions-${value}`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('common.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -615,7 +615,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
                         disabled={selectedServicesToAdd.length === 0}
                         className="w-full sm:w-auto" // Adjust width
                     >
-                        <Plus className="h-4 w-4 mr-toolbar" />
+                        <Plus className="h-4 w-4" />
                         {selectedServicesToAdd.length > 0
                           ? t('contractLineServices.actions.addSelectedServicesWithCount', {
                               defaultValue: 'Add selected services ({{count}})',

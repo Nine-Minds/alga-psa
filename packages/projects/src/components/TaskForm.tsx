@@ -2146,7 +2146,7 @@ export default function TaskForm({
                 clearErrorIfSubmitted();
               }}
               placeholder={taskFormT('taskNamePlaceholder', 'Enter task name...')}
-              className={`w-full text-2xl font-bold p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
+              className={`w-full text-2xl font-bold border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
                 hasAttemptedSubmit && !taskName.trim() ? 'border-destructive' : 'border-gray-300'
               }`}
               rows={1}
@@ -2589,7 +2589,7 @@ export default function TaskForm({
                               onChange={(e) => updateChecklistItem(index, 'item_name', e.target.value)}
                               placeholder={taskFormT('checklistItemPlaceholder', 'Checklist item')}
                               className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
+                              wrapperClassName="!mb-0"
                               onBlur={() => setEditingChecklistItemId(null)} // Stop editing when focus is lost
                               autoFocus={editingChecklistItemId === item.checklist_item_id}
                               onKeyDown={(e) => handleChecklistItemKeyDown(e, index)}
@@ -2610,7 +2610,7 @@ export default function TaskForm({
                                 id={`edit-checklist-${item.checklist_item_id}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 onClick={() => setEditingChecklistItemId(item.checklist_item_id)}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -2622,7 +2622,7 @@ export default function TaskForm({
                               id={`remove-checklist-${item.checklist_item_id}`}
                               type="button"
                               variant="icon"
-                              size="icon"
+                              size="icon-bare"
                               // Fire on mousedown (with preventDefault) so the textarea's
                               // blur handler doesn't unmount this button before click fires.
                               onMouseDown={(e) => {

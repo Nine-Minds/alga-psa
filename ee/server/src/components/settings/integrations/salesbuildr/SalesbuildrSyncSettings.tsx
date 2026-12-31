@@ -282,7 +282,7 @@ export function SalesbuildrSyncSettings({ status, describeError, onSaved }: Prop
 
       <SettingsRow>
         <Button id="salesbuildr-save-settings" disabled={busy} onClick={() => void save()}>
-          <Save className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.settings.save')}
+          <Save className="h-4 w-4" />{t('integrations.salesbuildr.settings.save')}
         </Button>
       </SettingsRow>
     </SettingsSection>

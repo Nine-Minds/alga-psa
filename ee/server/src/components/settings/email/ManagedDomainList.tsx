@@ -129,7 +129,7 @@ export default function ManagedDomainList({
                   data-automation-id="managed-domain-refresh"
                   data-domain={domain.domain}
                 >
-                  <RefreshCw className="h-4 w-4 mr-2" />
+                  <RefreshCw className="h-4 w-4" />
                   {t('managed.domainList.recheckButton')}
                 </Button>
               ) : null}
@@ -141,7 +141,7 @@ export default function ManagedDomainList({
                 data-automation-id="managed-domain-remove"
                 data-domain={domain.domain}
               >
-                <Trash2 className="h-4 w-4 mr-2" />
+                <Trash2 className="h-4 w-4" />
                 {t('managed.domainList.removeButton')}
               </Button>
             </SettingsRow>

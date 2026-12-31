@@ -180,7 +180,7 @@ export function ExternalTaxImportPanel({
             size="sm"
             onClick={() => setShowHistory(!showHistory)}
           >
-            <History className="h-4 w-4 mr-1" />
+            <History className="h-4 w-4" />
             {showHistory
               ? t('externalTax.actions.hideHistory', { defaultValue: 'Hide history' })
               : t('externalTax.actions.showHistory', { defaultValue: 'Show history' })}
@@ -214,12 +214,12 @@ export function ExternalTaxImportPanel({
             >
               {isImporting ? (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar animate-spin" />
+                  <Download className="h-4 w-4 animate-spin" />
                   {t('externalTax.actions.importing', { defaultValue: 'Importing...' })}
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                   {t('externalTax.actions.importFromAdapter', {
                     adapter: adapterName,
                     defaultValue: `Import tax from ${adapterName}`,

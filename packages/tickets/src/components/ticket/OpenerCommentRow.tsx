@@ -67,8 +67,8 @@ export const OpenerCommentRow: React.FC<OpenerCommentRowProps> = ({
         id={`${id}-opener-toggle`}
         type="button"
         variant="link"
-        size="sm"
-        className="h-auto p-0 text-sm font-medium"
+        size="inline"
+        className="text-sm font-medium"
         aria-expanded={false}
         onClick={onExpand}
       >

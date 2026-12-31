@@ -489,7 +489,7 @@ const TeamDetails: React.FC<TeamDetailsProps> = ({ teamId, onUpdate }): React.JS
                   maxLength={1000}
                   size="sm"
                   placeholder={t('teams.details.placeholders.description')}
-                  wrapperClassName="mb-0 px-0 flex-1 min-w-0"
+                  wrapperClassName="mb-0 flex-1 min-w-0"
                 />
                 <Button
                   id="save-team-description-btn"

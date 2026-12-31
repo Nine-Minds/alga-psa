@@ -142,12 +142,12 @@ export default function ClientPortalTenantDiscovery({ requestLoginLinks, callbac
             >
               {isSubmitting ? (
                 <>
-                  <Mail className="w-4 h-4 mr-toolbar animate-pulse" />
+                  <Mail className="w-4 h-4 animate-pulse" />
                   {t('auth.tenantDiscovery.submitting', 'Sending...')}
                 </>
               ) : (
                 <>
-                  <Mail className="w-4 h-4 mr-toolbar" />
+                  <Mail className="w-4 h-4" />
                   {t('auth.tenantDiscovery.submit', 'Send login links')}
                 </>
               )}

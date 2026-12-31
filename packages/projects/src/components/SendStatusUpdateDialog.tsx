@@ -147,12 +147,12 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
           >
             {sending ? (
               <>
-                <Loader2 className="h-4 w-4 mr-toolbar animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 {t('statusUpdate.sending', 'Sending status update...')}
               </>
             ) : (
               <>
-                <Mail className="h-4 w-4 mr-toolbar" />
+                <Mail className="h-4 w-4" />
                 {t('statusUpdate.send', 'Send update')}
               </>
             )}

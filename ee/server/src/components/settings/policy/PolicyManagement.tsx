@@ -1019,7 +1019,7 @@ export default function PolicyManagement() {
               <Button
                 id={`authorization-bundle-actions-${entry.bundleId}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
                 onClick={(event) => event.stopPropagation()}
               >
                 <span className="sr-only">

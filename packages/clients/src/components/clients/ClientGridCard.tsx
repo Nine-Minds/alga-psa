@@ -164,8 +164,8 @@ const ClientGridCard = ({
                             <Button
                                 id={`client-actions-trigger-${client.client_id}`}
                                 variant="ghost"
-                                size="sm"
-                                className="h-6 w-6 p-0 text-[rgb(var(--color-text-500))]"
+                                size="icon-xs"
+                                className="text-[rgb(var(--color-text-500))]"
                                 onClick={(e) => e.stopPropagation()}
                             >
                                 <MoreVertical className="h-4 w-4" />

@@ -250,7 +250,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                       type={showPassword ? "text" : "password"}
                       required
                       placeholder="••••••••"
-                      className="w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
+                      className="w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
                       value={formData.password}
                       onChange={handleInputChange}
                     />
@@ -286,7 +286,7 @@ const SetNewPasswordClient: React.FC<SetNewPasswordClientProps> = ({ branding, p
                       type={showConfirmPassword ? "text" : "password"}
                       required
                       placeholder={t('passwordReset.setNew.confirmPasswordPlaceholder', 'Confirm your new password')}
-                      className="w-full px-3 py-2 border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
+                      className="w-full border border-[rgb(var(--color-border-300))] rounded-md shadow-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[rgb(var(--color-primary-500))] focus:border-[rgb(var(--color-primary-500))]"
                       value={formData.confirmPassword}
                       onChange={handleInputChange}
                     />

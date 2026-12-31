@@ -59,7 +59,7 @@ export function WorkflowTasksSection({ limit = 5, onViewAll, filters, targetUser
 
   return (
     <Card id="workflow-tasks-activities-card" className="col-span-1 md:col-span-2">
-      <CardHeader className="flex flex-row items-center justify-between pb-2">
+      <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{t('sections.workflowTasks.title', { defaultValue: 'Workflow tasks' })}</CardTitle>
         <div className="flex items-center gap-toolbar">
           <Button

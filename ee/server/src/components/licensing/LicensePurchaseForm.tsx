@@ -330,7 +330,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
               {t('subscriptionForm.solo.upgradeCta', {
                 defaultValue: 'Upgrade to Pro',
               })}
-              <ArrowRight className="ml-toolbar h-4 w-4" />
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>
         </Card>

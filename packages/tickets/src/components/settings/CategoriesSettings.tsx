@@ -464,7 +464,7 @@ const CategoriesSettings = (): React.JSX.Element => {
       render: (value: string, record: ITicketCategory) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id={`category-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+            <Button id={`category-${value}-actions-button`} variant="ghost" size="icon-xs">
               <MoreVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>

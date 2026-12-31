@@ -577,7 +577,7 @@ export default function TicketMaterialsCard({
               >
                 {isAdding ? (
                   <>
-                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     {t('materials.adding', 'Adding...')}
                   </>
                 ) : (
@@ -608,8 +608,7 @@ export default function TicketMaterialsCard({
               actions: !material.is_billed && !readOnly ? <>
                         {updateTicketMaterial && (
                           <Button {...withDataAutomationId({ id: `ticket-material-${material.ticket_material_id}-edit-button` })}
-                            variant="ghost" size="sm"
-                            className="h-control w-control shrink-0 p-0" disabled={deletingId === material.ticket_material_id}
+                            variant="ghost" size="icon" disabled={deletingId === material.ticket_material_id}
                             data-material-id={material.ticket_material_id} aria-label={t('chargeEdit.edit')}
                             onClick={() => setEditingMaterial(material)}><Pencil className="h-4 w-4" /></Button>
                         )}
@@ -618,10 +617,10 @@ export default function TicketMaterialsCard({
                             data-material-id={material.ticket_material_id}
                             aria-label={t('common:actions.remove', 'Remove')}
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDeleteMaterial(material.ticket_material_id)}
                             disabled={deletingId === material.ticket_material_id}
-                            className="h-control w-control shrink-0 p-0 text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
+                            className="text-[rgb(var(--badge-error-text))] hover:bg-[rgb(var(--badge-error-bg))] hover:text-[rgb(var(--badge-error-text))]"
                           >
                             {deletingId === material.ticket_material_id ? (
                               <Loader2 className="w-4 h-4 animate-spin" />

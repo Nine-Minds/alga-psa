@@ -784,8 +784,7 @@ const Contacts: React.FC<ContactsProps> = ({ initialContacts, initialPage: initi
             <Button
               variant="ghost"
               id="contacts-actions-menu"
-              size="sm"
-              className="h-control w-control p-0"
+              size="icon-xs"
             >
               <span className="sr-only">
                 {t('contactsPage.actionsMenuSrOnly', { defaultValue: 'Open menu' })}

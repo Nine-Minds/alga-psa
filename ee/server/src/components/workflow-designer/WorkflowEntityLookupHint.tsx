@@ -63,7 +63,7 @@ export const WorkflowEntityLookupHint: React.FC<{
                 onClick={() => onAdd(suggestion)}
                 disabled={disabled}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" />
                 {t('designer.entityLookup.addButton', { defaultValue: 'Add “{{action}}”', action: actionLabel })}
               </Button>
             </div>

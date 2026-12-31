@@ -2511,7 +2511,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
                   ? t('runDialog.draft.restored', { defaultValue: 'Your last test payload for this workflow is back. It stays here until you start over.' })
                   : t('runDialog.draft.kept', { defaultValue: 'This payload is kept if you close the dialog.' })}
               </span>
-              <Button id="run-dialog-start-over" type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handleStartOver}>
+              <Button id="run-dialog-start-over" type="button" variant="ghost" size="xs" onClick={handleStartOver}>
                 {t('runDialog.draft.startOver', { defaultValue: 'Start over' })}
               </Button>
             </div>

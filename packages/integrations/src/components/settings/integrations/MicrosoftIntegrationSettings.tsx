@@ -888,7 +888,7 @@ export function MicrosoftIntegrationSettings({
                     variant="outline"
                     onClick={() => openEditDialog(profile)}
                   >
-                    <Pencil className="mr-2 h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                     {t('integrations.microsoft.settings.profileCard.edit', { defaultValue: 'Edit' })}
                   </Button>
                   {!profile.isDefault && !profile.isArchived && (
@@ -899,7 +899,7 @@ export function MicrosoftIntegrationSettings({
                       onClick={() => void handleSetDefault(profile)}
                       disabled={settingDefaultId === profile.profileId}
                     >
-                      <ShieldCheck className="mr-2 h-4 w-4" />
+                      <ShieldCheck className="h-4 w-4" />
                       {settingDefaultId === profile.profileId
                         ? t('integrations.microsoft.settings.profileCard.updating', { defaultValue: 'Updating…' })
                         : t('integrations.microsoft.settings.profileCard.setDefault', { defaultValue: 'Set default' })}
@@ -912,7 +912,7 @@ export function MicrosoftIntegrationSettings({
                       variant="destructive"
                       onClick={() => setArchiveTarget(profile)}
                     >
-                      <Archive className="mr-2 h-4 w-4" />
+                      <Archive className="h-4 w-4" />
                       {t('integrations.microsoft.settings.profileCard.archive', { defaultValue: 'Archive' })}
                     </Button>
                   )}
@@ -936,7 +936,7 @@ export function MicrosoftIntegrationSettings({
           variant="outline"
           onClick={() => window.open('https://entra.microsoft.com/', '_blank')}
         >
-          <ExternalLink className="mr-2 h-4 w-4" />
+          <ExternalLink className="h-4 w-4" />
           {t('integrations.microsoft.settings.actions.entraLink', { defaultValue: 'Microsoft Entra' })}
         </Button>
       </SettingsRow>
@@ -1094,7 +1094,7 @@ export function MicrosoftIntegrationSettings({
                     variant="outline"
                     onClick={() => void approvePendingEmailSetup()}
                   >
-                    <ExternalLink className="mr-toolbar h-4 w-4" />
+                    <ExternalLink className="h-4 w-4" />
                     {t('integrations.microsoft.settings.platform.approveCalendarAction', { defaultValue: 'Approve calendar access' })}
                   </Button>
                 )}
@@ -1144,7 +1144,7 @@ export function MicrosoftIntegrationSettings({
                   type="button"
                   onClick={() => void approvePendingEmailSetup()}
                 >
-                  <ExternalLink className="mr-2 h-4 w-4" />
+                  <ExternalLink className="h-4 w-4" />
                   {t('integrations.microsoft.emailSetup.actions.approve', { defaultValue: 'Approve in Microsoft' })}
                 </Button>
                 <Button
@@ -1168,7 +1168,7 @@ export function MicrosoftIntegrationSettings({
             onClick={() => void load()}
             disabled={loading}
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.microsoft.settings.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
           {emailSetup?.state !== 'ready' && emailSetup?.state !== 'pending_admin_consent' && (
@@ -1178,7 +1178,7 @@ export function MicrosoftIntegrationSettings({
               onClick={() => setEmailSetupOpen(true)}
               disabled={loading}
             >
-              <WandSparkles className="mr-2 h-4 w-4" />
+              <WandSparkles className="h-4 w-4" />
               {t('integrations.microsoft.emailSetup.action', { defaultValue: 'Set up Microsoft' })}
             </Button>
           )}

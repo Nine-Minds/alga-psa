@@ -142,7 +142,7 @@ const TimePeriodList: React.FC<TimePeriodListProps> = ({ permissions }) => {
             <Button
               id={`time-period-actions-menu-${record.period_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('timeEntry.periods.openMenu')}</span>

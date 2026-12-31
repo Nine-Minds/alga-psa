@@ -195,7 +195,7 @@ export function ConnectionMethodChooser({
             : value
               ? t(CONTINUE_LABEL_KEYS[value])
               : t('integrations.entra.setup.chooser.continue')}
-          <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
         {directNeedsAppRegistration ? (
           <span className="text-sm font-medium" id="entra-connection-method-blocked">

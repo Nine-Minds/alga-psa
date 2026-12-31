@@ -174,7 +174,7 @@ function DismissSectionButton({ t, pending, onClick }: { t: DashboardTranslator;
   });
   return (
     <Button {...automationIdProps} id="hide-completed-onboarding-section" variant="ghost" size="sm" onClick={onClick} disabled={pending}>
-      <EyeOff className="mr-1.5 h-4 w-4" />
+      <EyeOff className="h-4 w-4" />
       {pending ? t('msp/dashboard:onboarding.cta.hidingSection', { defaultValue: 'Hiding section…' }) : t('onboarding.cta.hideSection', { defaultValue: 'Hide section' })}
     </Button>
   );
@@ -630,7 +630,6 @@ function HiddenStepsPanel({
             id={`restore-dashboard-extra-${extra.id}`}
             variant="outline"
             size="xs"
-            className="gap-1.5"
             onClick={() => extra.onRestore()}
             disabled={extra.isRestoring}
           >

@@ -195,7 +195,7 @@ export function Microsoft365DiagnosticsDialog({
                 )}
               </div>
               <Button id="m365-diag-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                <Copy className="h-4 w-4 mr-toolbar" />
+                <Copy className="h-4 w-4" />
                 {copied
                   ? t('microsoft365.actions.copied', { defaultValue: 'Copied' })
                   : t('microsoft365.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}

@@ -281,12 +281,12 @@ const HuduAssetLayoutMapManager: React.FC = () => {
             <Button id="hudu-layout-map-save-btn" size="sm" onClick={() => void handleSave()} disabled={isSaving}>
               {isSaving ? (
                 <>
-                  <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                  <RefreshCw className="h-4 w-4 animate-spin" />
                   {t('common:actions.saving')}
                 </>
               ) : (
                 <>
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="h-4 w-4" />
                   {t('integrations.hudu.layoutMap.buttons.save', { defaultValue: 'Save layout map' })}
                 </>
               )}

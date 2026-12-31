@@ -144,8 +144,8 @@ export function UnitHistoryDialog({
                   <Button
                     id="unit-detail-print-suggested"
                     variant="link"
-                    size="sm"
-                    className="ml-2 h-auto p-0"
+                    size="inline"
+                    className="ml-2"
                     onClick={() => printLabel(printError.suggestedTemplateCode)}
                   >
                     {t('stockUnits.printWithTemplate', 'Print with {{code}}', { code: printError.suggestedTemplateCode })}
@@ -200,8 +200,7 @@ export function UnitHistoryDialog({
                   <Button
                     id="unit-detail-view-asset"
                     variant="link"
-                    size="sm"
-                    className="h-auto p-0"
+                    size="inline"
                     onClick={() => router.push(`/msp/assets/${detail.unit.asset_id}`)}
                   >
                     {t('stockUnits.viewAsset', 'View asset')}

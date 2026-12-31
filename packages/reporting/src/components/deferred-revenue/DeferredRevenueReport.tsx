@@ -647,7 +647,7 @@ export default function DeferredRevenueReport({ month: hostedMonth }: { month?: 
               label={t('deferredRevenue.month', { defaultValue: 'Month' })}
             />
             <Button id="deferred-revenue-csv" size="sm" variant="outline" onClick={handleCsvDownload} disabled={!buildCsv}>
-              <Download className="mr-toolbar h-4 w-4" />
+              <Download className="h-4 w-4" />
               {t('deferredRevenue.actions.csv', { defaultValue: 'Download CSV' })}
             </Button>
             <PrintButton id="deferred-revenue-print" size="sm" variant="outline" />

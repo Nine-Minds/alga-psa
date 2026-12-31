@@ -224,7 +224,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
             onClick={() => !disabled && setIsEditing(true)}
             className="text-gray-500 hover:text-gray-700"
             variant="icon"
-            size="icon"
+            size="icon-bare"
             disabled={disabled}
             label={t('tags.actions.addTag', { defaultValue: 'Add tag' })}
           />
@@ -239,7 +239,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyPress}
                 onBlur={handleBlur}
-                className="rounded-l-md px-2 py-1 text-sm w-32 border-0"
+                className="rounded-l-md text-sm w-32 border-0"
                 placeholder={placeholder === undefined ? t('tags.fields.tags.placeholder') : placeholder}
                 autoComplete="off"
                 containerClassName="m-0"
@@ -250,7 +250,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
                 type="button"
                 onClick={() => handleAddTag()}
                 disabled={disabled || !inputValue.trim()}
-                className="rounded-r-md px-3 py-1 text-sm font-medium border-0"
+                className="rounded-r-md text-sm font-medium border-0"
                 variant={!inputValue.trim() ? "outline" : "default"}
                 size="sm"
               >

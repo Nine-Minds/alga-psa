@@ -424,7 +424,7 @@ export function EmailProviderCard({
                 disabled={interactionBusy}
                 className="shrink-0"
               >
-                <RefreshCw className="h-4 w-4 mr-toolbar" />
+                <RefreshCw className="h-4 w-4" />
                 {t('providerCard.authFailure.action')}
               </Button>
             </div>
@@ -479,7 +479,7 @@ export function EmailProviderCard({
                 disabled={interactionBusy}
                 className="shrink-0"
               >
-                <Repeat className="h-4 w-4 mr-toolbar" />
+                <Repeat className="h-4 w-4" />
                 {t('providerCard.actions.refreshWatch', { defaultValue: 'Refresh Pub/Sub & watch' })}
               </Button>
             </div>

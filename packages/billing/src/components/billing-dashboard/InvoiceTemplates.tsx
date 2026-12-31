@@ -290,7 +290,7 @@ const InvoiceTemplates: React.FC = () => {
             <Button
               id="invoice-template-actions-menu"
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">

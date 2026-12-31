@@ -225,7 +225,7 @@ export function AlgaPayReviewQueuePanel({
           <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
 
-        <CardContent className="space-y-block pt-0">
+        <CardContent className="space-y-block">
           {list.rows.length === 0 ? (
             <div
               id="algapay-review-queue-empty"

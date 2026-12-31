@@ -118,7 +118,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
         className="w-full"
         onClick={() => setIsPickerOpen(true)}
       >
-        <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+        <ImageIcon className="h-3.5 w-3.5" />
         {t('invoiceDesigner.imagePicker.browse', { defaultValue: 'Browse documents' })}
       </Button>
 
@@ -143,7 +143,7 @@ export default function DocumentImagePickerWidget({ currentSrc, onSourceChange }
             disabled={isTogglingVisibility}
             onClick={handleMakeVisible}
           >
-            <Eye className="mr-1.5 h-3.5 w-3.5" />
+            <Eye className="h-3.5 w-3.5" />
             {isTogglingVisibility
               ? t('invoiceDesigner.imagePicker.updating', { defaultValue: 'Updating...' })
               : t('invoiceDesigner.imagePicker.markVisible', { defaultValue: 'Mark as visible to clients' })}

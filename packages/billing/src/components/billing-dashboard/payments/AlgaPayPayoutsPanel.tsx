@@ -81,14 +81,14 @@ export function AlgaPayPayoutsPanel({
               disabled={refreshing}
               onClick={onRefreshPayouts}
             >
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               {refreshing
                 ? t('payments.payouts.refreshing', { defaultValue: 'Refreshing...' })
                 : t('payments.payouts.refresh', { defaultValue: 'Refresh payouts' })}
             </Button>
           ) : null}
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent>
           {payouts.length === 0 ? (
             <div
               id="algapay-payouts-empty"

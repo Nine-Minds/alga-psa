@@ -174,7 +174,7 @@ export function GmailDiagnosticsDialog({
                 </span>
               </div>
               <Button id="gmail-diag-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                <Copy className="h-4 w-4 mr-toolbar" />
+                <Copy className="h-4 w-4" />
                 {copied
                   ? t('gmailDiagnostics.actions.copied', { defaultValue: 'Copied' })
                   : t('gmailDiagnostics.actions.copySupportBundle', { defaultValue: 'Copy support bundle' })}

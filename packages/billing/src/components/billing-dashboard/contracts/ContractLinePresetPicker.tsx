@@ -135,7 +135,7 @@ export const ContractLinePresetPicker: React.FC<ContractLinePresetPickerProps> =
             size="sm"
             onClick={resetFilters}
           >
-            <XCircle className="h-4 w-4 mr-1" />
+            <XCircle className="h-4 w-4" />
             {t('addLines.filters.reset', { defaultValue: 'Reset' })}
           </Button>
         )}

@@ -184,14 +184,14 @@ export function AssetHolderRow({
                       id="asset-transfer-button"
                       type="button"
                       variant="outline"
-                      size="sm"
-                      className="h-6 px-2 text-xs flex-shrink-0"
+                      size="xs"
+                      className="flex-shrink-0"
                       onClick={() => {
                         setCheckOutTransfer(true);
                         setCheckOutOpen(true);
                       }}
                     >
-                      <ArrowLeftRight className="h-3 w-3 mr-1" aria-hidden="true" />
+                      <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
                       {t('assetCheckouts.actions.transfer', { defaultValue: 'Transfer' })}
                     </Button>
                     ) : null}
@@ -200,11 +200,11 @@ export function AssetHolderRow({
                       id="asset-checkin-button"
                       type="button"
                       variant="outline"
-                      size="sm"
-                      className="h-6 px-2 text-xs flex-shrink-0"
+                      size="xs"
+                      className="flex-shrink-0"
                       onClick={() => setCheckInOpen(true)}
                     >
-                      <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                      <LogIn className="h-3 w-3" aria-hidden="true" />
                       {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
                     </Button>
                     ) : null}
@@ -214,14 +214,14 @@ export function AssetHolderRow({
                     id="asset-checkout-button"
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="h-6 px-2 text-xs flex-shrink-0"
+                    size="xs"
+                    className="flex-shrink-0"
                     onClick={() => {
                       setCheckOutTransfer(false);
                       setCheckOutOpen(true);
                     }}
                   >
-                    <LogOut className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <LogOut className="h-3 w-3" aria-hidden="true" />
                     {t('assetCheckouts.actions.checkOut', { defaultValue: 'Check out' })}
                   </Button>
                 )
@@ -291,11 +291,11 @@ export function AssetHolderRow({
                     id="asset-holder-checkin-requested-checkin-button"
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="h-6 px-2 text-xs flex-shrink-0"
+                    size="xs"
+                    className="flex-shrink-0"
                     onClick={() => setCheckInOpen(true)}
                   >
-                    <LogIn className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <LogIn className="h-3 w-3" aria-hidden="true" />
                     {t('assetCheckouts.actions.checkIn', { defaultValue: 'Check in' })}
                   </Button>
                 ) : null}
@@ -325,12 +325,11 @@ export function AssetHolderRow({
                     id="asset-edit-expected-checkin-button"
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-5 px-1.5 text-xs"
+                    size="xs"
                     aria-label={t('assetCheckouts.holderRow.editDueDate', { defaultValue: 'Edit expected check-in date' })}
                     onClick={() => setEditDueOpen(true)}
                   >
-                    <Pencil className="h-3 w-3 mr-1" aria-hidden="true" />
+                    <Pencil className="h-3 w-3" aria-hidden="true" />
                     {formattedDueDate
                       ? t('assetCheckouts.holderRow.editDueDateShort', { defaultValue: 'Edit' })
                       : t('assetCheckouts.holderRow.setDueDate', { defaultValue: 'Set due date' })}
@@ -355,8 +354,7 @@ export function AssetHolderRow({
                       id="asset-holder-acceptance-resend-button"
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="h-5 px-1.5 text-xs"
+                      size="xs"
                       disabled={resending}
                       onClick={() => void handleResend()}
                     >
@@ -366,8 +364,7 @@ export function AssetHolderRow({
                       id="asset-holder-acceptance-mark-button"
                       type="button"
                       variant="ghost"
-                      size="sm"
-                      className="h-5 px-1.5 text-xs"
+                      size="xs"
                       onClick={() => setMarkAcceptedOpen(true)}
                     >
                       {t('assetCheckouts.acceptanceControls.markAccepted', { defaultValue: 'Mark accepted' })}

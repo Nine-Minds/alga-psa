@@ -185,7 +185,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
             placeholder={t('teams.list.descriptionPlaceholder')}
             rows={2}
             maxLength={1000}
-            wrapperClassName="mb-0 px-0"
+            wrapperClassName="mb-0"
           />
           <UserPicker
             value={selectedManagerId}

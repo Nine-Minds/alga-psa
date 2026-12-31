@@ -216,7 +216,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
             onClick={() => void handleExport()}
             disabled={exporting || !data || data.total === 0}
           >
-            <Download className="w-4 h-4 mr-1.5" aria-hidden="true" />
+            <Download className="w-4 h-4" aria-hidden="true" />
             {t('clientSoftware.exportCsv', { defaultValue: 'Export CSV' })}
           </Button>
         }

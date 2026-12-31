@@ -784,7 +784,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       id={chipId}
                       variant="link"
                       title={chipProps.title}
-                      className={`${chipProps.className} h-auto`}
+                      size="inline" className={`${chipProps.className} `}
                       onClick={() => onOpenTimeEntry(entry.entry_id)}
                     >
                       {label}
@@ -798,8 +798,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     id={`${commentId}-opener-toggle`}
                     type="button"
                     variant="link"
-                    size="sm"
-                    className="h-auto gap-1 p-0 text-sm font-medium"
+                    size="inline"
+                    className="text-sm font-medium"
                     aria-expanded={true}
                     onClick={() => setOpenerExpanded(false)}
                   >
@@ -842,8 +842,8 @@ const CommentItem: React.FC<CommentItemProps> = ({
                         id={`${commentId}-metadata-debug-trigger`}
                         type="button"
                         variant="ghost"
-                        size="sm"
-                        className="h-7 w-7 p-0 text-gray-400 hover:text-gray-600 dark:text-[rgb(var(--color-text-400))] dark:hover:text-[rgb(var(--color-text-200))]"
+                        size="icon-xs"
+                        className="text-gray-400 hover:text-gray-600 dark:text-[rgb(var(--color-text-400))] dark:hover:text-[rgb(var(--color-text-200))]"
                         aria-label={t('conversation.metadataDebug', 'View metadata (debug)')}
                         onClick={() => setMetadataDebugOpen(true)}
                       >

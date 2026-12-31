@@ -90,10 +90,10 @@ export function InvoiceEmailCopies({
       <Button
         id={`invoice-email-copy-remove-${id}`}
         variant="ghost"
-        size="sm"
+        size="icon-bare"
         aria-label={t('sendEmail.copies.remove', { name: label, defaultValue: 'Do not send a copy to {{name}}' })}
         onClick={onRemove}
-        className="h-4 w-4 rounded-full p-0"
+        className="rounded-full"
       >
         <X className="h-3 w-3" />
       </Button>

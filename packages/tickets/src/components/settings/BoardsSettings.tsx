@@ -2008,7 +2008,7 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         <div className="text-right">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id={`board-actions-menu-${board.board_id}`} variant="ghost" className="h-8 w-8 p-0">
+              <Button id={`board-actions-menu-${board.board_id}`} variant="ghost" size="icon-xs">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

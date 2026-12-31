@@ -71,7 +71,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
   
   return (
     <Card className={`mb-block ${getUrgencyColor()}`}>
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex justify-between items-center">
           <div className="flex items-center">
             {getUrgencyIcon()}
@@ -81,9 +81,8 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
             <Button 
               id="dismiss-notification" 
               variant="ghost" 
-              size="sm" 
+              size="icon" 
               onClick={() => onDismiss(notificationId)}
-              className="h-control w-control p-0"
             >
               <span className="sr-only">{t('actions.dismiss', { defaultValue: 'Dismiss' })}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
@@ -119,7 +118,7 @@ const CreditExpirationNotification: React.FC<CreditExpirationNotificationProps> 
           )}
         </div>
       </CardContent>
-      <CardFooter className="pt-0">
+      <CardFooter>
         <Link href={`/msp/billing/credits?client=${clientId}`} passHref>
           <Button id="view-credits-button" variant="soft" className="w-full">
             {t('credits.viewCredits', { defaultValue: 'View credits' })}

@@ -473,7 +473,7 @@ const TicketWatchListCard: React.FC<TicketWatchListCardProps> = ({
                 <Button
                   id={`${id}-remove-btn-${entry.email}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   disabled={isWatchListSaving}
                   onClick={() => void handleRemoveWatcher(entry.email)}
                   aria-label={t('watchList.removeWatcher', 'Remove watcher')}

@@ -223,7 +223,7 @@ export default function KBPublishingControls({
 
   return (
     <Card>
-      <CardHeader className="pb-2">
+      <CardHeader>
         <CardTitle className="text-sm font-medium">{t('publishing.title', { defaultValue: 'Publishing' })}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-block">

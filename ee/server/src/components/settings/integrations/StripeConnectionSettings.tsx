@@ -248,7 +248,7 @@ export const StripeConnectionSettings: React.FC = () => {
                 onClick={() => setShowDisconnectDialog(true)}
                 id="disconnect-stripe"
               >
-                <Unplug className="h-4 w-4 mr-1" />
+                <Unplug className="h-4 w-4" />
                 {t('integrations.stripe.actions.disconnect', { defaultValue: 'Disconnect' })}
               </Button>
             </SettingsRow>
@@ -296,12 +296,12 @@ export const StripeConnectionSettings: React.FC = () => {
                   >
                     {retryingWebhook ? (
                       <>
-                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                         {t('integrations.stripe.webhook.configuring', { defaultValue: 'Configuring...' })}
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="h-4 w-4 mr-2" />
+                        <RefreshCw className="h-4 w-4" />
                         {t('integrations.stripe.webhook.retry', { defaultValue: 'Retry configuration' })}
                       </>
                     )}
@@ -357,7 +357,7 @@ export const StripeConnectionSettings: React.FC = () => {
               <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
                 {connecting ? (
                   <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                     {t('integrations.stripe.actions.connecting', { defaultValue: 'Connecting...' })}
                   </>
                 ) : (
@@ -381,7 +381,7 @@ export const StripeConnectionSettings: React.FC = () => {
             </p>
             <SettingsRow>
               <Button id="connect-stripe-button" onClick={() => setShowConnectForm(true)}>
-                <CreditCard className="h-4 w-4 mr-2" />
+                <CreditCard className="h-4 w-4" />
                 {t('integrations.stripe.actions.connect', { defaultValue: 'Connect Stripe' })}
               </Button>
             </SettingsRow>

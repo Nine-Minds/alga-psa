@@ -417,7 +417,7 @@ export function NotificationDetailView({ notification, onClose, onNavigateToDocu
           <Button
             id="view-related-entity-button"
             onClick={handleNavigateToEntity}
-            className="gap-toolbar bg-primary-600 hover:bg-primary-700 text-white"
+            className="bg-primary-600 hover:bg-primary-700 text-white"
           >
             {notification.link.includes('/msp/documents') ? t('notifications.detail.actions.openDocument') :
              notification.link.includes('/msp/tickets/') || notification.link.includes('/client-portal/tickets/') ? t('notifications.detail.actions.viewTicket') :

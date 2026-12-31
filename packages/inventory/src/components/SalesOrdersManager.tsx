@@ -720,7 +720,6 @@ export function SalesOrdersManager({
                 variant="outline"
                 size="sm"
                 disabled={rec.status === 'cancelled'}
-                className="gap-1"
               >
                 {t('salesOrders.actions.orderPdfs', 'Order PDFs')}
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -952,14 +951,14 @@ export function SalesOrdersManager({
                             <Button
                               id={`sales-order-line-price-reset-${idx}`}
                               variant="ghost"
-                              size="sm"
-                              className="h-auto shrink-0 px-1 py-0 text-xs"
+                              size="xs"
+                              className="shrink-0"
                               onClick={() => setLine(idx, {
                                 unit_price: line.resolved_unit_price ?? '',
                                 price_overridden: false,
                               })}
                             >
-                              <RotateCcw className="mr-1 h-3 w-3" />
+                              <RotateCcw className="h-3 w-3" />
                               {t('salesOrders.kitPrice.reset', 'Reset to kit price')}
                             </Button>
                           )}

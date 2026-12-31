@@ -223,7 +223,7 @@ export default function CoManagedArchive() {
         {opening ? t('archive.loadingMore', { defaultValue: 'Loading…' }) : t('archive.more', { defaultValue: 'Load more' })}</Button>}
       {moreFailed && <Alert variant="destructive"><AlertDescription id="co-managed-archive-more-error">
         {t('archive.loadError', { defaultValue: 'The archive could not be loaded. Reload the page to try again.' })}</AlertDescription></Alert>}
-      {open.files.length > 0 && <Card id="co-managed-archive-files"><CardContent className="space-y-fact pt-card-y">
+      {open.files.length > 0 && <Card id="co-managed-archive-files"><CardContent className="space-y-fact">
         <h2 className="font-medium">{t('archive.filesHeading', { defaultValue: 'Files' })}</h2>
         {open.files.map(file => <p key={file.archiveFileId}>
           <a className="text-[rgb(var(--color-primary-500))] underline" href={`/api/co-management/archive-files/${file.archiveFileId}`}>

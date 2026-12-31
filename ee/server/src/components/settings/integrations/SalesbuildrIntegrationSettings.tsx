@@ -201,7 +201,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
         </SettingsField>
         <SettingsRow>
           <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
-            <Save className="mr-2 h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
+            <Save className="h-4 w-4" />{t('common:actions.save', { defaultValue: 'Save' })}
           </Button>
           <Button
             id="salesbuildr-test-connection"
@@ -213,7 +213,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
           </Button>
           {status.configured && (status.isActive || status.hasApiKey) && (
             <Button id="salesbuildr-disconnect" variant="outline" disabled={busy} onClick={() => setConfirm('disconnect')}>
-              <Unlink className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
+              <Unlink className="h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
             </Button>
           )}
         </SettingsRow>
@@ -290,7 +290,7 @@ export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
                 disabled={busy || polling}
                 onClick={() => void perform(() => syncSalesbuildrNow(), t('integrations.salesbuildr.status.queued'), true)}
               >
-                <RefreshCw className={`mr-2 h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
+                <RefreshCw className={`h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
               </Button>
             </SettingsRow>
           </SettingsPart>

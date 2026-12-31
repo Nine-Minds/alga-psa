@@ -323,7 +323,7 @@ export function ProjectStatusSettings(): React.JSX.Element {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`status-actions-menu-${item.status_id}`}
               onClick={(e) => e.stopPropagation()}
               aria-label={t('common:actions.openMenu', 'Open menu')}

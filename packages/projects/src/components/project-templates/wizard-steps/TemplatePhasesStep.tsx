@@ -240,7 +240,7 @@ export function TemplatePhasesStep({
                               }
                             }}
                           >
-                            <Check className="w-4 h-4 mr-1" />
+                            <Check className="w-4 h-4" />
                             {t('templates.wizard.tasks.done', 'Done')}
                           </Button>
                           <Button
@@ -260,7 +260,7 @@ export function TemplatePhasesStep({
                               }
                             }}
                           >
-                            <X className="w-4 h-4 mr-1" />
+                            <X className="w-4 h-4" />
                             {t('common:actions.cancel', 'Cancel')}
                           </Button>
                         </div>
@@ -353,7 +353,7 @@ export function TemplatePhasesStep({
               variant="outline"
               onClick={handleRecalculateOffsets}
             >
-              <Calculator className="w-4 h-4 mr-1" />
+              <Calculator className="w-4 h-4" />
               {t('templates.wizard.phases.recalculate', 'Recalculate')}
             </Button>
             <Button
@@ -378,7 +378,7 @@ export function TemplatePhasesStep({
             onClick={handleRecalculateOffsets}
             className="text-gray-600"
           >
-            <Calculator className="w-4 h-4 mr-1" />
+            <Calculator className="w-4 h-4" />
             {t('templates.wizard.phases.recalculateOffsets', 'Recalculate offsets')}
           </Button>
         </div>

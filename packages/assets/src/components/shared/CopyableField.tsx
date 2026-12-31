@@ -61,9 +61,9 @@ export const CopyableField: React.FC<CopyableFieldProps> = ({
             <Button
               id={`copy-${copyId ?? label.toLowerCase().replace(/\s+/g, '-')}`}
               variant="ghost"
-              size="icon"
+              size="icon-xs"
               className={cn(
-                "h-5 w-5 p-0",
+                "",
                 copied ? "text-emerald-500" : "text-gray-400 hover:text-gray-600"
               )}
               onClick={handleCopy}

@@ -977,7 +977,7 @@ export function BentoHero({
                 size="sm"
                 onClick={onResolveAndClose}
                 disabled={workflowLocked || isFrozen('status_id') || resolveAndCloseDisabled}
-                className="flex items-center gap-1.5"
+                className="flex items-center"
               >
                 <CheckCircle className="h-3.5 w-3.5" />
                 {t('info.resolveAndClose', 'Resolve and close')}
@@ -988,7 +988,7 @@ export function BentoHero({
               variant="outline"
               size="sm"
               onClick={onOpenAllFields}
-              className="flex items-center gap-1.5"
+              className="flex items-center"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               {t('bento.hero.allFields', 'All fields')}
@@ -1344,7 +1344,7 @@ export function BentoHero({
                   ? t('common:actions.saving')
                   : `${t('common:actions.saveChanges')} *`}
               </span>
-              {!isSaving ? <Save className="ml-toolbar h-4 w-4" /> : null}
+              {!isSaving ? <Save className="h-4 w-4" /> : null}
             </Button>
           </div>
         ) : null}

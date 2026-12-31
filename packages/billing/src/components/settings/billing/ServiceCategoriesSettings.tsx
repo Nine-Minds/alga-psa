@@ -276,7 +276,7 @@ const ServiceCategoriesSettings: React.FC = () => {
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button id="service-category-actions" variant="ghost" className="h-8 w-8 p-0">
+              <Button id="service-category-actions" variant="ghost" size="icon-xs">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

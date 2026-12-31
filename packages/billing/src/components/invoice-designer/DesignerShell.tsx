@@ -1917,7 +1917,7 @@ export const DesignerShell: React.FC<DesignerShellProps> = ({ fillParent = false
                 <Button
                   id={`designer-attachment-remove-${item.id}`}
                   variant="ghost"
-                  size="icon"
+                  size="icon-bare"
                   onClick={() => removeItem(item.id)}
                 >
                   ✕

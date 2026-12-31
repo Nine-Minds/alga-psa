@@ -89,80 +89,74 @@ export default function ClientPasswordChangeForm({ onSuccess, className }: Clien
             <Label htmlFor="client-current-password">{t('profile.changePassword.current', {
               defaultValue: 'Current password',
             })}</Label>
-            <div className="relative">
-              <Input
-                id="client-current-password"
-                type={showCurrentPassword ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
-              <button
-                type="button"
-                id="toggle-current-password-visibility"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showCurrentPassword ? (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="client-current-password"
+              type={showCurrentPassword ? "text" : "password"}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              trailingAdornment={
+                <button
+                  type="button"
+                  id="toggle-current-password-visibility"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                >
+                  {showCurrentPassword ? (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+              required
+            />
           </div>
           <div>
             <Label htmlFor="client-new-password">{t('profile.changePassword.new', { defaultValue: 'New password' })}</Label>
-            <div className="relative">
-              <Input
-                id="client-new-password"
-                type={showNewPassword ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
-              <button
-                type="button"
-                id="toggle-new-password-visibility"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showNewPassword ? (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="client-new-password"
+              type={showNewPassword ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              trailingAdornment={
+                <button
+                  type="button"
+                  id="toggle-new-password-visibility"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                >
+                  {showNewPassword ? (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+              required
+            />
           </div>
           <div>
             <Label htmlFor="client-confirm-password">{t('profile.changePassword.confirm', {
               defaultValue: 'Confirm new password',
             })}</Label>
-            <div className="relative">
-              <Input
-                id="client-confirm-password"
-                type={showConfirmPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="pr-10"
-                required
-              />
-              <button
-                type="button"
-                id="toggle-confirm-password-visibility"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showConfirmPassword ? (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="client-confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              trailingAdornment={
+                <button
+                  type="button"
+                  id="toggle-confirm-password-visibility"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                >
+                  {showConfirmPassword ? (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+              required
+            />
           </div>
           {passwordError && (
             <div className="text-red-500 text-sm">{passwordError}</div>

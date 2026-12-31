@@ -1,6 +1,7 @@
 import { useAssetSurfaceControls } from '../../context/AssetSurfaceAccessContext';
 import React, { useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useAssetNotes } from '@alga-psa/assets/hooks/useAssetNotes';
 import { DEFAULT_BLOCK, TextEditor } from '@alga-psa/ui/editor';
@@ -57,7 +58,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       );
     }
 
-    return <Card className="h-64 animate-pulse skeleton-fill" />;
+    return <Skeleton className="h-64" />;
   }
 
   const saveAction = (
@@ -65,7 +66,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
       id="save-asset-note-btn"
       variant="ghost"
       size="sm"
-      className="gap-toolbar text-primary-600 hover:text-primary-700 hover:bg-primary-50"
+      className="text-primary-600 hover:text-primary-700 hover:bg-primary-50"
       onClick={handleSave}
       disabled={isSaving || !!error}
     >
@@ -153,7 +154,7 @@ const AssetNotesPanelEditor: React.FC<AssetNotesPanelProps> = ({
 
   return (
     <Card className="bg-white">
-      <CardHeader className="pb-2">
+      <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>{t('assetNotesPanel.title', { defaultValue: 'Notes' })}</CardTitle>
           {saveAction}

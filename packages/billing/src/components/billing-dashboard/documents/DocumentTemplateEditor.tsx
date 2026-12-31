@@ -651,7 +651,7 @@ const DocumentTemplateEditor: React.FC<DocumentTemplateEditorProps> = ({
           </Alert>
         ) : null}
       </CardHeader>
-      <CardContent className={`pt-0 ${fillHeight}`.trim()}>
+      <CardContent className={` ${fillHeight}`.trim()}>
       <Tabs
         value={editorTab}
         onValueChange={(value) => setEditorTab(value as EditorTab)}

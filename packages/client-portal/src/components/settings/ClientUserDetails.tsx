@@ -426,9 +426,9 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
                           handleRemoveRole(role.role_id);
                         }}
                         variant="ghost"
-                        size="sm"
+                        size="icon-xs"
                         aria-disabled={isOnlyRole || undefined}
-                        className={`h-6 w-6 p-0${isOnlyRole ? ' cursor-not-allowed opacity-50' : ''}`}
+                        className={` ${isOnlyRole ? 'cursor-not-allowed opacity-50' : ''}`}
                       >
                         <X className="h-4 w-4" />
                       </Button>
@@ -498,33 +498,32 @@ const ClientUserDetails: React.FC<ClientUserDetailsProps> = ({ userId, onUpdate 
               </button>
             </div>
             {isAdminPasswordExpanded && (
-              <CardContent className="pt-0">
+              <CardContent>
                 <form onSubmit={handleAdminResetPassword} className="space-y-field">
                   <div>
                     <label className="text-sm font-medium mb-label block">
                       {tProfile('profile.changePassword.new')}
                     </label>
-                    <div className="relative">
-                      <Input
-                        id="admin-new-password"
-                        type={showAdminNewPassword ? "text" : "password"}
-                        value={adminNewPassword}
-                        onChange={(e) => setAdminNewPassword(e.target.value)}
-                        className="w-full pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                      >
-                        {showAdminNewPassword ? (
-                          <Eye className="h-5 w-5 text-gray-400" />
-                        ) : (
-                          <EyeOff className="h-5 w-5 text-gray-400" />
-                        )}
-                      </button>
-                    </div>
+                    <Input
+                      id="admin-new-password"
+                      type={showAdminNewPassword ? "text" : "password"}
+                      value={adminNewPassword}
+                      onChange={(e) => setAdminNewPassword(e.target.value)}
+                      className="w-full"
+                      trailingAdornment={
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminNewPassword(!showAdminNewPassword)}
+                        >
+                          {showAdminNewPassword ? (
+                            <Eye className="h-5 w-5 text-gray-400" />
+                          ) : (
+                            <EyeOff className="h-5 w-5 text-gray-400" />
+                          )}
+                        </button>
+                      }
+                      required
+                    />
                   </div>
                   <Button id='reset-password-btn' type="submit" variant="default">
                     {tProfile('clientSettings.users.resetPassword', 'Reset user password')}

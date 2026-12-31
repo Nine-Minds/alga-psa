@@ -507,7 +507,7 @@ export default function HuduContactSyncManager() {
             onClick={handleSuggest}
             disabled={busy}
           >
-            <Wand2 className="mr-2 h-4 w-4" />
+            <Wand2 className="h-4 w-4" />
             {isSuggesting
               ? t('integrations.hudu.contactSync.buttons.suggesting', { defaultValue: 'Suggesting...' })
               : t('integrations.hudu.contactSync.buttons.suggest', { defaultValue: 'Suggest from layout' })}
@@ -544,13 +544,13 @@ export default function HuduContactSyncManager() {
           onClick={handleRun}
           disabled={busy}
         >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
           {isRunning
             ? t('integrations.hudu.contactSync.buttons.running', { defaultValue: 'Syncing...' })
             : t('integrations.hudu.contactSync.buttons.run', { defaultValue: 'Sync contacts now' })}
         </Button>
         <Button id="hudu-contact-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-          <Save className="mr-2 h-4 w-4" />
+          <Save className="h-4 w-4" />
           {isSaving
             ? t('common:actions.saving')
             : t('integrations.hudu.contactSync.buttons.save', { defaultValue: 'Save contact sync' })}

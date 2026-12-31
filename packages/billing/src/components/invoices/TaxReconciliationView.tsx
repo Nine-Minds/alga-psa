@@ -71,7 +71,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (isLoading) {
     return (
       <Card id="tax-reconciliation-view-loading">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.loading', {
               defaultValue: 'Loading reconciliation data...',
@@ -85,7 +85,7 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
   if (!data) {
     return (
       <Card id="tax-reconciliation-view-no-data">
-        <CardContent className="pt-card-y">
+        <CardContent>
           <div className="text-center text-muted-foreground">
             {t('externalTax.reconciliationView.states.noData', {
               defaultValue: 'No reconciliation data available.',

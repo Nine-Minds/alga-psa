@@ -85,7 +85,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
           ? t('conversation.timeLog.unavailableScheduled', 'Time cannot be logged with a scheduled comment')
           : undefined}
       >
-        <Clock className="mr-1 h-4 w-4" aria-hidden="true" />
+        <Clock className="h-4 w-4" aria-hidden="true" />
         {t('conversation.timeLog.logTime', 'Log time')}
       </Button>
     );

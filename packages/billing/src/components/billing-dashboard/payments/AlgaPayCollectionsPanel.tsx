@@ -206,7 +206,7 @@ export function AlgaPayCollectionsPanel({
 
       {feeSummary.length > 0 ? (
         <Card id="algapay-fee-ledger-summary-card">
-          <CardHeader className="pb-2">
+          <CardHeader>
             <CardTitle className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('payments.feeLedger.title', { defaultValue: 'Separate AlgaPay fee totals' })}
             </CardTitle>
@@ -217,7 +217,7 @@ export function AlgaPayCollectionsPanel({
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-2">
+          <CardContent>
             <div className="grid gap-block md:grid-cols-2 lg:grid-cols-3">
               {feeSummary.map((summary) => (
                 <div
@@ -271,7 +271,7 @@ export function AlgaPayCollectionsPanel({
           </div>
           <ListFilterToolbar controller={list} className="mt-block" />
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent>
           {list.rows.length === 0 ? (
             <div
               id="algapay-collections-empty"

@@ -132,7 +132,7 @@ export function KeycloakSsoSettings({ onStatusChange }: KeycloakSsoSettingsProps
         description={t('integrations.sso.keycloak.description', { defaultValue: 'Let staff sign in through your own Keycloak realm. Users are matched by email to existing AlgaPSA accounts; Keycloak never creates users here.' })}
         actions={(
           <Button id="keycloak-sso-refresh" type="button" variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className="mr-2 h-4 w-4" />
+            <RefreshCw className="h-4 w-4" />
             {t('integrations.sso.keycloak.actions.refresh', { defaultValue: 'Refresh' })}
           </Button>
         )}

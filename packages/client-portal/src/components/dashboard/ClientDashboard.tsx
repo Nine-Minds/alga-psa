@@ -332,12 +332,10 @@ export function ClientDashboard({
   if (error) {
     return (
       <div className="space-y-block">
-        <Card>
-          <CardContent className="p-empty">
-            <div className="text-center text-[rgb(var(--color-text-700))]">
-              <p>{errorMessage || t('dashboard.error')}</p>
-            </div>
-          </CardContent>
+        <Card className="p-empty">
+          <div className="text-center text-[rgb(var(--color-text-700))]">
+            <p>{errorMessage || t('dashboard.error')}</p>
+          </div>
         </Card>
       </div>
     );
@@ -346,12 +344,10 @@ export function ClientDashboard({
   if (!metrics) {
     return (
       <div className="space-y-block">
-        <Card>
-          <CardContent className="p-empty">
-            <div className="text-center text-[rgb(var(--color-text-700))]">
-              <p>{t('dashboard.loading')}</p>
-            </div>
-          </CardContent>
+        <Card className="p-empty">
+          <div className="text-center text-[rgb(var(--color-text-700))]">
+            <p>{t('dashboard.loading')}</p>
+          </div>
         </Card>
       </div>
     );
@@ -537,7 +533,7 @@ export function ClientDashboard({
                       className="w-full"
                       onClick={card.action.onClick}
                     >
-                      <PlusCircle className="mr-toolbar h-4 w-4" />
+                      <PlusCircle className="h-4 w-4" />
                       {card.action.label}
                     </Button>
                   )}

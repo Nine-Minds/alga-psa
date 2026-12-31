@@ -297,18 +297,15 @@ export default function ReportsHub({
       />
       <div className="space-y-block">
         <div className="grid gap-block lg:grid-cols-[280px_minmax(0,1fr)]">
-          <Card className="h-fit lg:sticky lg:top-4">
+          <Card className="self-start lg:sticky lg:top-4">
             <CardHeader>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--color-text-400))]" />
-                <Input
-                  id="reports-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t('reportsPage.search.placeholder', { defaultValue: 'Search reports' })}
-                  className="pl-8"
-                />
-              </div>
+              <Input
+                id="reports-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('reportsPage.search.placeholder', { defaultValue: 'Search reports' })}
+                leadingAdornment={<Search className="h-4 w-4" />}
+              />
             </CardHeader>
             <CardContent className="space-y-block">
               {grouped.length === 0 ? (

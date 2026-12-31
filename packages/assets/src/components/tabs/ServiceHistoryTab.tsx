@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { getAssetLinkedTickets } from '../../actions/assetActions';
@@ -35,7 +36,7 @@ export const ServiceHistoryTab: React.FC<ServiceHistoryTabProps> = ({ asset }) =
   }, [openTicketDetailsDrawer]);
 
   if (isLoading) {
-    return <Card className="h-64 animate-pulse bg-[rgb(var(--color-border-50))]" />;
+    return <Skeleton className="h-64" />;
   }
 
   return (

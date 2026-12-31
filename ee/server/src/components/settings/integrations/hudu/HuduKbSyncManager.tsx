@@ -434,13 +434,13 @@ export default function HuduKbSyncManager() {
 
       <SettingsRow>
         <Button id="hudu-kb-sync-run-btn" size="sm" variant="outline" onClick={handleRun} disabled={busy}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRunning ? 'animate-spin' : ''}`} />
           {isRunning
             ? t('integrations.hudu.kbSync.buttons.running', { defaultValue: 'Syncing...' })
             : t('integrations.hudu.kbSync.buttons.run', { defaultValue: 'Sync knowledge base now' })}
         </Button>
         <Button id="hudu-kb-sync-save-btn" size="sm" onClick={handleSave} disabled={busy}>
-          <Save className="mr-2 h-4 w-4" />
+          <Save className="h-4 w-4" />
           {isSaving
             ? t('common:actions.saving')
             : t('integrations.hudu.kbSync.buttons.save', { defaultValue: 'Save knowledge base sync' })}

@@ -119,7 +119,7 @@ export function ClientAssetMultiSelect({ clientId, value, onChange, id = 'client
                   id={`${id}-remove-${assetId}`}
                   type="button"
                   variant="icon"
-                  size="icon"
+                  size="icon-bare"
                   disabled={disabled}
                   aria-label={t('clientAssetMultiSelect.remove', { defaultValue: 'Remove asset' })}
                   onClick={() => remove(assetId)}

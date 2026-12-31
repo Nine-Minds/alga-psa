@@ -718,7 +718,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
               onClick={() => fetchRuns(0, false)}
               disabled={isLoading}
             >
-              <RefreshCw className="h-4 w-4 mr-toolbar" />
+              <RefreshCw className="h-4 w-4" />
               {t('runList.actions.refresh', { defaultValue: 'Refresh' })}
             </Button>
           </div>
@@ -747,7 +747,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
           />
         )}
 
-        <Card className="p-0 overflow-hidden">
+        <Card className="overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
@@ -982,7 +982,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     onClick={() => handleSelectAdjacentRun(-1)}
                     disabled={!canSelectPreviousRun}
                   >
-                    <ChevronLeft className="mr-1 h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" />
                     {t('runList.preview.previous', { defaultValue: 'Previous' })}
                   </Button>
                   <Button
@@ -993,7 +993,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     disabled={!canSelectNextRun}
                   >
                     {t('runList.preview.next', { defaultValue: 'Next' })}
-                    <ChevronRight className="ml-1 h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" />
                   </Button>
                   <Button
                     id="workflow-run-preview-open-full-page"
@@ -1001,7 +1001,7 @@ const WorkflowRunList: React.FC<WorkflowRunListProps> = ({
                     size="sm"
                     onClick={() => window.location.assign(`/msp/workflows/runs/${selectedRunId}`)}
                   >
-                    <ExternalLink className="mr-1 h-4 w-4" />
+                    <ExternalLink className="h-4 w-4" />
                     {t('runList.preview.openFullPage', { defaultValue: 'Open full page' })}
                   </Button>
                 </>

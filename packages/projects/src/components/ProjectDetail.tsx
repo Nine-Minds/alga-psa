@@ -3821,7 +3821,7 @@ export default function ProjectDetail({
               size="sm"
               onClick={showAllKanbanStatuses}
             >
-              <Eye className="mr-1.5 h-4 w-4" />
+              <Eye className="h-4 w-4" />
               {t('projectDetail.showAllColumns', 'Show all columns')}
             </Button>
           </div>
@@ -4036,7 +4036,7 @@ export default function ProjectDetail({
                             collapse="always"
                             onClick={() => handleAddCard(status)}
                             disabled={isAddingTask || !selectedPhase}
-                            className="!w-5 !h-5 !min-h-0 flex-shrink-0 [&_svg]:h-3 [&_svg]:w-3"
+                            size="icon-xs" className="[&_svg]:h-3 [&_svg]:w-3"
                             label={t('projectDetail.addTask', 'Add task')}
                           />
                           )}

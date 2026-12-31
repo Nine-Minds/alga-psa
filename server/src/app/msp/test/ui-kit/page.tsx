@@ -243,7 +243,7 @@ function SizesSample() {
       <CardColumns>
         {[2, 5, 1, 3, 2, 1].map((lines, index) => (
           <Card key={index}>
-            <CardContent className="pt-card-y text-sm">
+            <CardContent className="text-sm">
               {Array.from({ length: lines }, (_, line) => <p key={line}>Card {index + 1}</p>)}
             </CardContent>
           </Card>
@@ -435,7 +435,7 @@ const kindColumns: ColumnDefinition<KindRow>[] = [
   },
   {
     title: 'Actions', dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
-    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" className="h-8 w-8 p-0" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
+    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" size="icon-xs" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
   },
 ];
 
@@ -568,7 +568,7 @@ export default function ComponentShowcasePage() {
               size="sm"
               onClick={() => setTheme('light')}
             >
-              <Sun className="h-4 w-4 mr-1" /> Light
+              <Sun className="h-4 w-4" /> Light
             </Button>
             <Button
               id="theme-dark"
@@ -576,7 +576,7 @@ export default function ComponentShowcasePage() {
               size="sm"
               onClick={() => setTheme('dark')}
             >
-              <Moon className="h-4 w-4 mr-1" /> Dark
+              <Moon className="h-4 w-4" /> Dark
             </Button>
             <Button
               id="theme-system"
@@ -584,7 +584,7 @@ export default function ComponentShowcasePage() {
               size="sm"
               onClick={() => setTheme('system')}
             >
-              <Monitor className="h-4 w-4 mr-1" /> System
+              <Monitor className="h-4 w-4" /> System
             </Button>
           </div>
         </div>
@@ -787,16 +787,16 @@ export default function ComponentShowcasePage() {
               <Button id="btn-sm" size="sm">Small</Button>
               <Button id="btn-md" size="default">Default</Button>
               <Button id="btn-lg" size="lg">Large</Button>
-              <Button id="btn-icon" size="icon" variant="icon"><Settings className="h-4 w-4" /></Button>
+              <Button id="btn-icon" size="icon-bare" variant="icon"><Settings className="h-4 w-4" /></Button>
             </div>
           </SubSection>
 
           <SubSection label="With icons">
             <div className="flex flex-wrap items-center gap-3">
               <CreateButton id="btn-icon-left" label="New ticket" />
-              <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4 mr-2" /> Delete</Button>
-              <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4 mr-2" /> Edit</Button>
-              <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4 mr-2" /> Save</Button>
+              <Button id="btn-icon-del" variant="destructive"><Trash2 className="h-4 w-4" /> Delete</Button>
+              <Button id="btn-icon-edit" variant="outline"><Edit className="h-4 w-4" /> Edit</Button>
+              <Button id="btn-icon-save" variant="soft"><Check className="h-4 w-4" /> Save</Button>
             </div>
           </SubSection>
 
@@ -1179,7 +1179,7 @@ export default function ComponentShowcasePage() {
             </TabsList>
             <TabsContent value="tab1">
               <Card>
-                <CardContent className="pt-4">
+                <CardContent>
                   <p className="text-sm text-[rgb(var(--color-text-700))]">
                     This is the overview tab content. Tabs help organize content into separate views.
                   </p>
@@ -1188,7 +1188,7 @@ export default function ComponentShowcasePage() {
             </TabsContent>
             <TabsContent value="tab2">
               <Card>
-                <CardContent className="pt-4">
+                <CardContent>
                   <p className="text-sm text-[rgb(var(--color-text-700))]">
                     Details tab content with more specific information.
                   </p>
@@ -1197,7 +1197,7 @@ export default function ComponentShowcasePage() {
             </TabsContent>
             <TabsContent value="tab3">
               <Card>
-                <CardContent className="pt-4">
+                <CardContent>
                   <p className="text-sm text-[rgb(var(--color-text-700))]">
                     Settings tab for configuration options.
                   </p>
@@ -1226,7 +1226,7 @@ export default function ComponentShowcasePage() {
             <Popover>
               <PopoverTrigger asChild>
                 <Button id="popover-btn" variant="outline">
-                  Open Popover <ChevronDown className="h-4 w-4 ml-1" />
+                  Open Popover <ChevronDown className="h-4 w-4" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-80">
@@ -1248,7 +1248,7 @@ export default function ComponentShowcasePage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button id="dropdown-btn" variant="outline">
-                  <MoreVertical className="h-4 w-4 mr-1" /> Actions
+                  <MoreVertical className="h-4 w-4" /> Actions
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
@@ -1541,11 +1541,11 @@ export default function ComponentShowcasePage() {
             </div>
             {/* The real component — Card carries .card-elevated itself, so this is
                 what ships, not a copy of its class string. */}
-            <Card className="p-4">
+            <Card className="p-card">
               <div className="font-medium text-[rgb(var(--color-text-900))]">&lt;Card&gt;</div>
               <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">real component, resting lift</div>
             </Card>
-            <Card className="p-4 card-elevated-hover transition-shadow">
+            <Card className="p-card card-elevated-hover transition-shadow">
               <div className="font-medium text-[rgb(var(--color-text-900))]">&lt;Card&gt; + hover</div>
               <div className="text-xs text-[rgb(var(--color-text-500))] mt-1">hover me</div>
             </Card>
@@ -1621,7 +1621,7 @@ export default function ComponentShowcasePage() {
             <Code>.editor-paper</Code> — a shallow well pressed into the card. The tint comes from the
             running pair&apos;s own primary/secondary, so every theme tints itself.
           </p>
-          <Card className="p-4">
+          <Card className="p-card">
             <div className="text-xs text-[rgb(var(--color-text-500))] mb-1">Write a reply</div>
             {/* The real editor. Its own wrapper carries .editor-paper, so what you
                 see here is exactly what a ticket comment box renders. */}

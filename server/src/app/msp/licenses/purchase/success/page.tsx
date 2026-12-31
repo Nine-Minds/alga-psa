@@ -55,7 +55,7 @@ export default function LicensePurchaseSuccessPage() {
     <div className="max-w-2xl pb-page-edge">
       <SeatTrialReturn afterPurchase />
       <Card className="mt-block">
-        <CardContent className="pt-card-y space-y-block">
+        <CardContent className="space-y-block">
           {/* Success Icon and Title */}
           <div className="text-center space-y-block">
             <div className="flex justify-center">
@@ -222,13 +222,13 @@ export default function LicensePurchaseSuccessPage() {
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-toolbar pt-2">
             <Link href="/msp/settings/users" className="flex-1">
-              <Button id="go-to-users-btn" variant="default" className="w-full gap-toolbar">
+              <Button id="go-to-users-btn" variant="default" className="w-full">
                 {t('purchaseSuccess.backToUsers', { defaultValue: 'Back to Users' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
             <Link href="/msp/account" className="flex-1">
-              <Button id="go-to-account-btn" variant="outline" className="w-full gap-toolbar">
+              <Button id="go-to-account-btn" variant="outline" className="w-full">
                 {t('purchaseSuccess.goToAccountManagement', { defaultValue: 'Go to Account management' })}
                 <ArrowRight className="h-4 w-4" />
               </Button>

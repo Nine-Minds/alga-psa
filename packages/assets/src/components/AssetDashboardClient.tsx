@@ -1362,8 +1362,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
             <Button
               id={`asset-${record.asset_id}-actions-menu`}
               variant="ghost"
-              size="icon"
-              className="h-control w-control"
+              size="icon-xs"
               aria-label={t('assetDashboardClient.actions.openActionsForAsset', {
                 defaultValue: 'Open actions for asset {{name}}',
                 name: record.name

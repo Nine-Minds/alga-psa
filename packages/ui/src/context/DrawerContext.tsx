@@ -399,7 +399,7 @@ export const DrawerOutlet: React.FC<{
           id="drawer-forward-button"
           variant="ghost"
           onClick={() => guardActiveDismiss(goForward)}
-          className="w-control px-0"
+          size="icon"
           aria-label={t('drawer.actions.goForward', { defaultValue: 'Go forward' })}
         >
           <ChevronRight className="h-4 w-4" />

@@ -451,7 +451,7 @@ export default function KBArticleEditor({
                 onClick={() => setDeleteDialogOpen(true)}
                 disabled={isSaving || isDeleting}
               >
-                <Trash2 className="w-4 h-4 mr-toolbar" />
+                <Trash2 className="w-4 h-4" />
                 {t('editor.actions.delete', { defaultValue: 'Delete permanently' })}
               </Button>
             )}
@@ -462,7 +462,7 @@ export default function KBArticleEditor({
                 onClick={() => void saveContent()}
                 disabled={isSavingContent}
               >
-                <Save className="w-4 h-4 mr-toolbar" />
+                <Save className="w-4 h-4" />
                 {isSavingContent
                   ? t('common:actions.saving')
                   : t('common:actions.saveChanges')}
@@ -476,7 +476,7 @@ export default function KBArticleEditor({
                   onClick={() => handleStatusChange('review')}
                   disabled={isSaving}
                 >
-                  <Send className="w-4 h-4 mr-toolbar" />
+                  <Send className="w-4 h-4" />
                   {t('editor.actions.submitForReview', { defaultValue: 'Submit for review' })}
                 </Button>
                 <Button
@@ -484,7 +484,7 @@ export default function KBArticleEditor({
                   onClick={() => handleStatusChange('published')}
                   disabled={isSaving}
                 >
-                  <CheckCircle className="w-4 h-4 mr-toolbar" />
+                  <CheckCircle className="w-4 h-4" />
                   {t('editor.actions.publish', { defaultValue: 'Publish' })}
                 </Button>
               </>
@@ -495,7 +495,7 @@ export default function KBArticleEditor({
                 onClick={() => handleStatusChange('published')}
                 disabled={isSaving}
               >
-                <CheckCircle className="w-4 h-4 mr-toolbar" />
+                <CheckCircle className="w-4 h-4" />
                 {t('editor.actions.publish', { defaultValue: 'Publish' })}
               </Button>
             )}
@@ -506,7 +506,7 @@ export default function KBArticleEditor({
                 onClick={() => setArchiveDialogOpen(true)}
                 disabled={isSaving}
               >
-                <Archive className="w-4 h-4 mr-toolbar" />
+                <Archive className="w-4 h-4" />
                 {t('editor.actions.archive', { defaultValue: 'Archive' })}
               </Button>
             )}
@@ -548,7 +548,7 @@ export default function KBArticleEditor({
         <div className="w-full lg:w-80 space-y-block">
           {/* Article Stats */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.stats.title', { defaultValue: 'Statistics' })}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -587,7 +587,7 @@ export default function KBArticleEditor({
 
           {/* Metadata Form */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium">{t('editor.metadata.title', { defaultValue: 'Metadata' })}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-field">
@@ -748,7 +748,7 @@ export default function KBArticleEditor({
                 disabled={!hasUnsavedMetadata || isSaving}
                 className="w-full"
               >
-                <Save className="w-4 h-4 mr-toolbar" />
+                <Save className="w-4 h-4" />
                 {isSaving
                   ? t('common:actions.saving')
                   : t('editor.actions.saveMetadata', { defaultValue: 'Save metadata' })}
@@ -758,7 +758,7 @@ export default function KBArticleEditor({
 
           {/* Tags */}
           <Card>
-            <CardHeader className="pb-2">
+            <CardHeader>
               <CardTitle className="text-sm font-medium flex items-center gap-toolbar">
                 <Tags className="w-4 h-4" />
                 {t('editor.tags.title', { defaultValue: 'Tags' })}

@@ -180,8 +180,8 @@ export default function ManagerApprovalDashboard({ currentUser }: ManagerApprova
   if (!isManager) {
     return (
       <ListPage className="items-center justify-center">
-        <Card className="max-w-xl w-full p-card">
-          <CardHeader className="flex flex-row items-center gap-block p-0 mb-block">
+        <Card className="max-w-xl w-full">
+          <CardHeader className="flex flex-row items-center gap-toolbar space-y-0">
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">
               {t('managerDashboard.access.title', { defaultValue: 'Team lead access required' })}

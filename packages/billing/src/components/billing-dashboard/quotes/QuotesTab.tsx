@@ -179,7 +179,7 @@ const QuoteSubTabContent: React.FC<QuoteSubTabContentProps> = ({
                 <Button
                   id={`quote-row-actions-${record.quote_id}`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   aria-label={t('quotesTab.actions.quoteActions', { defaultValue: 'Quote actions' })}
                 >
                   <MoreVertical className="h-4 w-4" />

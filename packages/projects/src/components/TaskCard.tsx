@@ -349,7 +349,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       <div className={`absolute ${zoomLevel <= 15 ? 'top-0.5 right-0.5' : 'top-1 right-1'} z-10`}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-            <Button id={`task-actions-${task.task_id}`} variant="ghost" size="sm" className={zoomLevel <= 15 ? 'h-5 w-5 p-0' : 'h-6 w-6 p-0'}>
+            <Button id={`task-actions-${task.task_id}`} variant="ghost" size="icon-xs">
               <MoreVertical className={zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} />
               <span className="sr-only">{t('projectDetail.taskActions', 'Task actions')}</span>
             </Button>
@@ -402,8 +402,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           <Button
             id={`toggle-title-${task.task_id}`}
             variant="ghost"
-            size="sm"
-            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+            size="inline"
+            className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-1'}`}
             onClick={(e) => {
               e.stopPropagation();
               setIsTitleExpanded(!isTitleExpanded);
@@ -427,8 +427,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
             <Button
               id={`toggle-desc-${task.task_id}`}
               variant="ghost"
-              size="sm"
-              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium p-0 h-auto w-auto ${isCompact ? '' : 'mt-1'}`}
+              size="inline"
+              className={`${zoomScales.metaSize} text-[rgb(var(--color-primary-600))] hover:text-[rgb(var(--color-primary-700))] font-medium w-auto ${isCompact ? '' : 'mt-1'}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setIsDescriptionExpanded(!isDescriptionExpanded);
@@ -647,8 +647,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                 <Button
                   id={`show-tags-${task.task_id}`}
                   variant="ghost"
-                  size="sm"
-                  className={`flex items-center gap-1 text-gray-500 hover:text-gray-700 transition-colors p-0 h-auto w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
+                  size="inline"
+                  className={`flex items-center text-gray-500 hover:text-gray-700 transition-colors w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsTagsExpanded(true);
@@ -662,8 +662,8 @@ export const TaskCard: React.FC<TaskCardProps> = ({
                   <Button
                     id={`hide-tags-${task.task_id}`}
                     variant="ghost"
-                    size="sm"
-                    className={`text-gray-400 hover:text-gray-600 transition-colors p-0 h-auto w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
+                    size="inline"
+                    className={`text-gray-400 hover:text-gray-600 transition-colors w-auto ${isCompact ? 'text-[10px]' : 'text-xs'}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       setIsTagsExpanded(false);

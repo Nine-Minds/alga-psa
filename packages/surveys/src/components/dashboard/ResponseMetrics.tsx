@@ -73,7 +73,7 @@ export default function ResponseMetrics({ metrics }: ResponseMetricsProps) {
   return (
     <div className="grid grid-cols-1 gap-block sm:grid-cols-2 2xl:grid-cols-4">
       {cards.map(({ key, label, value, icon: Icon, tone, background }) => (
-        <Card key={key} className="h-full border-border-200 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
+        <Card key={key} className="border-border-200 transition-all duration-200 hover:scale-[1.02] hover:shadow-lg">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-sm font-medium text-text-600">{label}</CardTitle>
             <span className={`rounded-lg p-2.5 ${background} shadow-sm`}>

@@ -336,8 +336,8 @@ export function EmailBrandingPanel({
               <Button
                 id="use-suggested-email-colors"
                 variant="ghost"
-                size="sm"
-                className="flex items-center gap-2 px-0"
+                size="inline"
+                className="flex items-center"
                 disabled={!status.canEdit}
                 onClick={() => update({
                   primary: status.suggestion.primary,
@@ -434,8 +434,8 @@ export function EmailBrandingPanel({
               <Button
                 id="email-branding-adjust-tokens"
                 variant="ghost"
-                size="sm"
-                className="flex items-center gap-2 px-0"
+                size="inline"
+                className="flex items-center"
                 onClick={() => setShowAdjust((open) => !open)}
               >
                 {showAdjust ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}

@@ -392,7 +392,7 @@ export function TimeSheetTable({
                                             onClick={() => onAddWorkItem()}
                                         >
                                             {t('timeSheetTable.empty.getStarted', { defaultValue: 'Get started' })}
-                                            <ArrowRight className="w-4 h-4 ml-1" />
+                                            <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </div>
                                 </div>
@@ -460,8 +460,8 @@ export function TimeSheetTable({
                                             <Button
                                                 id={`delete-workitem-${workItem.work_item_id}`}
                                                 variant="icon"
-                                                size="sm"
-                                                className="absolute right-1 top-1/2 -translate-y-1/2 p-1 opacity-0 group-hover:opacity-100 hover:opacity-100"
+                                                size="icon-xs"
+                                                className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 hover:opacity-100"
                                                 title={t('timeSheetTable.deleteWorkItem.title', { defaultValue: 'Delete work item' })}
                                                 onClick={(e) => {
                                                     e.stopPropagation();

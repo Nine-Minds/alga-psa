@@ -35,7 +35,6 @@ const Alert: React.FC<AlertProps> = ({ type, title, message, isOpen, onClose }) 
           onClose={onClose ?? (() => {})}
           hideCloseButton={true}
           draggable={false}
-          contentClassName="!p-0"
           className="max-w-80"
           id="alert-dialog"
         >

@@ -152,7 +152,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       footer={
         <div className="flex justify-end space-x-toolbar">
           <Button id="close-contract-line-dialog-button" variant="outline" onClick={onClose}>
-            <X className="mr-toolbar h-4 w-4" />
+            <X className="h-4 w-4" />
             {tCommon('common.close')}
           </Button>
         </div>

@@ -502,7 +502,7 @@ export function UserManagementSettings() {
               <Button
                 id={`user-actions-menu-${record.user_id}`}
                 variant="ghost"
-                className="h-8 w-8 p-0"
+                size="icon-xs"
               >
                 <span className="sr-only">{tCommon('actions.openMenu', 'Open menu')}</span>
                 <MoreVertical className="h-4 w-4" />
@@ -598,26 +598,24 @@ export function UserManagementSettings() {
             />
           </SettingsField>
           <SettingsField label={tProfile('auth.password')} htmlFor="password">
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={newUser.password}
-                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                className="pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-              >
-                {showPassword ? (
-                  <Eye className="h-5 w-5 text-gray-400" />
-                ) : (
-                  <EyeOff className="h-5 w-5 text-gray-400" />
-                )}
-              </button>
-            </div>
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              value={newUser.password}
+              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              trailingAdornment={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? (
+                    <Eye className="h-5 w-5 text-gray-400" />
+                  ) : (
+                    <EyeOff className="h-5 w-5 text-gray-400" />
+                  )}
+                </button>
+              }
+            />
           </SettingsField>
           <SettingsField label={tProfile('clientSettings.users.roles')} htmlFor="role">
             <CustomSelect

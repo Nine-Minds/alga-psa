@@ -544,7 +544,7 @@ export function ContactBentoLayout({
             }] : []}
             primary={canUpdateContact ? (
               <Button id={`${id}-edit-contact`} type="button" onClick={openEditDrawer}>
-                <Pencil className="mr-toolbar h-4 w-4" aria-hidden="true" />
+                <Pencil className="h-4 w-4" aria-hidden="true" />
                 {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
               </Button>
             ) : null}

@@ -333,7 +333,7 @@ export const TagEditForm: React.FC<TagEditFormProps> = ({
                   onClick={() => setShowDeleteConfirm(true)}
                   className="flex-1 text-destructive hover:text-destructive hover:bg-[rgb(var(--color-destructive)/0.1)]"
                 >
-                  <Trash2 size={14} className="mr-1" />
+                  <Trash2 size={14} />
                   {t('tags.deleteAll', 'Delete all')}
                 </Button>
               )}

@@ -132,7 +132,7 @@ export const RelatedAssetsTab: React.FC<RelatedAssetsTabProps> = ({ asset }) => 
             count: relsToRender.length
           })}
         </CardTitle>
-        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center gap-toolbar" onClick={openLinkDialog}>
+        <Button id="link-asset-btn" variant="outline" size="xs" className="flex items-center" onClick={openLinkDialog}>
           <LinkIcon size={14} />
           {t('relatedAssetsTab.actions.linkAsset', { defaultValue: 'Link asset' })}
         </Button>

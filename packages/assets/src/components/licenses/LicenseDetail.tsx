@@ -214,7 +214,7 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
         subtitle={license.client_name || t('licenses.mspInternal', { defaultValue: 'MSP-internal' })}
         actions={canUpdate ? (
           <Button id="license-detail-edit" variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="mr-toolbar h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             {t('licenses.actions.edit', { defaultValue: 'Edit' })}
           </Button>
         ) : null}

@@ -721,17 +721,17 @@ export const MappingFieldEditor: React.FC<{
                 <Button
                   id={`${idPrefix}-browse-sources-toggle`}
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   type="button"
                   disabled={disabled}
                   aria-expanded={showBrowseSources}
                   onClick={() => setShowBrowseSources((current) => !current)}
-                  className="h-7 px-2 text-xs text-gray-600 hover:text-gray-900"
+                  className="text-gray-600 hover:text-gray-900"
                 >
                   {showBrowseSources ? (
-                    <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   ) : (
-                    <ChevronRight className="mr-1 h-3.5 w-3.5" />
+                    <ChevronRight className="h-3.5 w-3.5" />
                   )}
                   {t('inputMappingEditor.browseSources', { defaultValue: 'Browse step by step' })}
                 </Button>
@@ -916,10 +916,10 @@ const ExplicitChoiceOptions: React.FC<{
           id={`${id}-${String(option)}`}
           type="button"
           variant="outline"
-          size="sm"
+          size="row"
           disabled={disabled}
           onClick={() => onChoose(option as MappingValue)}
-          className="h-auto whitespace-normal py-1 text-left text-xs"
+          className="whitespace-normal text-xs"
         >
           {field.optionLabels?.[String(option)] ?? String(option)}
         </Button>
@@ -1158,7 +1158,6 @@ const FixedValueEditorShell: React.FC<{
             size="sm"
             onClick={openDialog}
             disabled={disabled}
-            className="gap-1"
           >
             <Expand className="h-3.5 w-3.5" />
             {t('inputMappingEditor.fixedValueDialog.openEditor', { defaultValue: 'Open editor' })}
@@ -1398,8 +1397,8 @@ const LiteralValueEditor: React.FC<{
           id={`${idPrefix}-${customEditorComponent}-edit-fields`}
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs text-[rgb(var(--color-text-600))]"
+          size="xs"
+          className="text-[rgb(var(--color-text-600))]"
           onClick={() => setShowCustomEditorFields(true)}
         >
           {t('inputMappingEditor.ticketAssignment.editFields', { defaultValue: 'Edit as individual fields' })}
@@ -1601,11 +1600,11 @@ const LiteralValueEditor: React.FC<{
             <Button
               id={`${idPrefix}-literal-object-reset`}
               variant="ghost"
-              size="sm"
+              size="xs"
               type="button"
               onClick={() => onChange(buildDefaultWorkflowActionInputLiteralValue(field, { chosen: true }))}
               disabled={disabled}
-              className="h-7 px-2 text-gray-500 hover:text-gray-900"
+              className="text-gray-500 hover:text-gray-900"
             >
               {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
             </Button>
@@ -1662,7 +1661,7 @@ const LiteralValueEditor: React.FC<{
                       ),
                     })}
                   >
-                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" />
                     {t('inputMappingEditor.setOptionalField', { defaultValue: 'Set' })}
                   </Button>
                 </div>
@@ -1696,11 +1695,11 @@ const LiteralValueEditor: React.FC<{
                   <Button
                     id={`${idPrefix}-literal-object-unset-button-${child.name}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     disabled={disabled}
                     onClick={removeChild}
-                    className="h-6 px-2 text-xs text-[rgb(var(--color-text-500))]"
+                    className="text-[rgb(var(--color-text-500))]"
                   >
                     {t('inputMappingEditor.unsetOptionalField', { defaultValue: 'Leave {{name}} unset', name: child.name })}
                   </Button>
@@ -1745,7 +1744,7 @@ const LiteralValueEditor: React.FC<{
                   <Button
                     id={`${idPrefix}-literal-row-reset-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     onClick={() => {
                       const nextRows = [...rows];
@@ -1753,18 +1752,18 @@ const LiteralValueEditor: React.FC<{
                       onChange(nextRows);
                     }}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-gray-900"
+                    className="text-gray-500 hover:text-gray-900"
                   >
                     {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
                   </Button>
                   <Button
                     id={`${idPrefix}-literal-row-remove-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     type="button"
                     onClick={() => onChange(rows.filter((_, idx) => idx !== rowIndex))}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-destructive"
+                    className="text-gray-500 hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -1881,7 +1880,7 @@ const LiteralValueEditor: React.FC<{
                   <Button
                     id={`${idPrefix}-literal-dynamic-row-reset-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     type="button"
                     onClick={() => {
                       const nextRows = [...rows];
@@ -1893,18 +1892,18 @@ const LiteralValueEditor: React.FC<{
                       onChange(nextRows);
                     }}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-gray-900"
+                    className="text-gray-500 hover:text-gray-900"
                   >
                     {t('inputMappingEditor.reset', { defaultValue: 'Reset' })}
                   </Button>
                   <Button
                     id={`${idPrefix}-literal-dynamic-row-remove-${rowIndex}`}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     type="button"
                     onClick={() => onChange(rows.filter((_, idx) => idx !== rowIndex))}
                     disabled={disabled}
-                    className="h-7 px-2 text-gray-500 hover:text-destructive"
+                    className="text-gray-500 hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -2251,7 +2250,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               className="text-xs text-primary-600 hover:text-primary-700"
               title={applicableSuggestions.map((s) => `${s.targetField} ← ${s.sourcePath}`).join('\n')}
             >
-              <Wand2 className="w-3.5 h-3.5 mr-1" />
+              <Wand2 className="w-3.5 h-3.5" />
               {t('inputMappingEditor.applySuggestions', {
                 defaultValue: 'Apply suggestions ({{count}})',
                 count: applicableSuggestions.length,
@@ -2267,7 +2266,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
               disabled={disabled}
               className="text-xs text-gray-500 hover:text-destructive"
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
+              <RotateCcw className="w-3.5 h-3.5" />
               {t('inputMappingEditor.clearValues', { defaultValue: 'Clear values' })}
             </Button>
           )}
@@ -2462,7 +2461,7 @@ export const InputMappingEditor: React.FC<InputMappingEditorProps> = ({
                     onClick={() => handleAddMapping(field.name)}
                     disabled={disabled}
                   >
-                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    <Plus className="w-3.5 h-3.5" />
                     {t('inputMappingEditor.fill', { defaultValue: 'Fill' })}
                   </Button>
                   )}

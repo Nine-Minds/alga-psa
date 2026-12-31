@@ -451,7 +451,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                   onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank')}
                   variant="soft"
                   size="sm"
-                  className="gap-1.5 whitespace-nowrap"
+                  className="whitespace-nowrap"
                 >
                   <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('contactDetailsView.actions.goToContact', { defaultValue: 'Go to contact' })}
@@ -463,7 +463,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                   variant="default"
                   size="sm"
                   onClick={handleEditContact}
-                  className="gap-1.5 whitespace-nowrap"
+                  className="whitespace-nowrap"
                 >
                   <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
                   {t('common.actions.edit', { defaultValue: 'Edit' })}
@@ -561,9 +561,9 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                       <Button
                         id="edit-client-btn"
                         variant="ghost"
-                        size="sm"
+                        size="icon-xs"
                         onClick={() => setIsEditingClient(true)}
-                        className="p-1 ml-2"
+                        className="ml-2"
                       >
                         <Pen className="h-3 w-3 text-[rgb(var(--color-text-600))]" />
                       </Button>

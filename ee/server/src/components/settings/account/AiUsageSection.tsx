@@ -421,12 +421,12 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
           >
             {subscribing ? (
               <>
-                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                <RefreshCw className="h-4 w-4 animate-spin" />
                 {t('aiUsage.upsell.subscribing', { defaultValue: 'Redirecting…' })}
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4 mr-2" />
+                <Sparkles className="h-4 w-4" />
                 {t('aiUsage.upsell.subscribe', { defaultValue: 'Subscribe to AI add-on' })}
               </>
             )}
@@ -583,9 +583,9 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                   disabled={topupPendingPriceId !== null}
                 >
                   {topupPendingPriceId === pack.priceId ? (
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Zap className="h-4 w-4 mr-2" />
+                    <Zap className="h-4 w-4" />
                   )}
                   {pack.credits != null
                     ? t('aiUsage.topup.packWithCredits', {
@@ -659,7 +659,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
                 >
                   {savingAuto ? (
                     <>
-                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      <RefreshCw className="h-4 w-4 animate-spin" />
                       {t('common:actions.saving')}
                     </>
                   ) : (
@@ -728,7 +728,7 @@ export default function AiUsageSection({ packs: propPacks }: AiUsageSectionProps
               >
                 {loadingUsage ? (
                   <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                     {t('aiUsage.history.loading', { defaultValue: 'Loading…' })}
                   </>
                 ) : (

@@ -240,7 +240,7 @@ const PricingSchedules: React.FC<PricingSchedulesProps> = ({ contractId, currenc
             <Button
               id={`pricing-schedule-actions-${value}`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
               disabled={isReadOnly}
             >

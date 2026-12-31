@@ -204,10 +204,10 @@ function ChipListInput({
                 id={`${idPrefix}-remove-${idx}`}
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-bare"
                 aria-label={removeLabel(value)}
                 onClick={() => onRemove(value)}
-                className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
+                className="ml-0.5 opacity-75 hover:opacity-100"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
               </Button>
@@ -641,7 +641,6 @@ export function EntraSharedDirectoryEditorDialog({
           size="sm"
           onClick={() => void handlePreview()}
           disabled={saving || previewing || reloading || rows.length === 0}
-          className="gap-1.5"
         >
           {previewing ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -832,7 +831,7 @@ export function EntraSharedDirectoryEditorDialog({
                         disabled={
                           saving || previewing || reloading || (rows.length === 1 && !row.mappingId)
                         }
-                        className="gap-1 text-destructive"
+                        className="text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {row.mappingId
@@ -873,7 +872,7 @@ export function EntraSharedDirectoryEditorDialog({
                           onFilterStateChange={() => {}}
                           clientTypeFilter="all"
                           onClientTypeFilterChange={() => {}}
-                          triggerButtonClassName="h-9 w-full bg-[rgb(var(--color-background))] font-normal"
+                          triggerButtonClassName="w-full bg-[rgb(var(--color-background))] font-normal"
                           placeholder={t('integrations.entra.tenantMapping.picker.placeholder')}
                           modal={true}
                           fitContent={false}
@@ -963,7 +962,7 @@ export function EntraSharedDirectoryEditorDialog({
                                     id={`entra-shared-row-group-remove-${row.rowKey}-${groupIdx}`}
                                     type="button"
                                     variant="ghost"
-                                    size="icon"
+                                    size="icon-bare"
                                     aria-label={t(
                                       'integrations.entra.sharedDirectory.actions.removeValue',
                                       { value: label }
@@ -974,7 +973,7 @@ export function EntraSharedDirectoryEditorDialog({
                                         groupIds: current.groupIds.filter((id) => id !== groupId),
                                       }))
                                     }
-                                    className="ml-0.5 h-4 w-4 p-0 opacity-75 hover:opacity-100"
+                                    className="ml-0.5 opacity-75 hover:opacity-100"
                                   >
                                     <X className="h-3 w-3" aria-hidden="true" />
                                   </Button>

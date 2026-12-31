@@ -172,7 +172,7 @@ export function ProjectTaskStatusSelector({
             onClick={handleExpandCustomize}
             id="customize-statuses-button"
           >
-            <ChevronRight className="w-4 h-4 mr-1" />
+            <ChevronRight className="w-4 h-4" />
             {t('settings.statuses.customize', 'Customize')}
           </Button>
         )}

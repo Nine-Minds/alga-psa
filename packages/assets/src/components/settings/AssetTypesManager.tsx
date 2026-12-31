@@ -377,7 +377,7 @@ const AssetTypesManager: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`assets-types-actions-menu-${record.slug}`}
               onClick={(e) => e.stopPropagation()}
             >

@@ -57,12 +57,15 @@ export function CardHeader({
   );
 }
 
+/** The body of a card. `flush` is for a table that goes from edge to edge. */
 export function CardContent({
   className,
+  flush = false,
   ref,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }) {
-  return <div ref={ref} className={cn('p-card pt-0', className)} {...props} />;
+}: React.HTMLAttributes<HTMLDivElement> & { flush?: boolean; ref?: React.Ref<HTMLDivElement> }) {
+  // The heading brings the distance to the body. A card without one starts with the card's own padding.
+  return <div ref={ref} className={cn(!flush && 'p-card pt-0 first:pt-card-y', className)} {...props} />;
 }
 
 export function CardTitle({
@@ -101,7 +104,7 @@ export function CardFooter({
   return (
     <div
       ref={ref}
-      className={`flex items-center gap-2 p-card pt-0 ${className ?? ''}`}
+      className={`flex items-center gap-toolbar p-card pt-0 ${className ?? ''}`}
       {...props}
     />
   );

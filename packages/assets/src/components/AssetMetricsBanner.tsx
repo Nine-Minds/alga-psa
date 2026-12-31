@@ -131,7 +131,7 @@ export const AssetMetricsBanner: React.FC<AssetMetricsBannerProps> = ({
   const warranty = getWarrantyConfig(metrics.warranty_status, metrics.warranty_days_remaining);
 
   return (
-    <Card className="mb-block bg-white overflow-hidden p-0">
+    <Card className="mb-block bg-white overflow-hidden">
       <div className="flex flex-col lg:flex-row justify-between lg:items-center divide-y lg:divide-y-0 lg:divide-x divide-gray-200">
         <MetricItem 
           label={t('assetMetricsBanner.labels.healthStatus', { defaultValue: 'Health status' })}

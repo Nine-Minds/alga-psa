@@ -381,7 +381,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                           <Button
                             id={`preset-service-actions-${service.service_id}`}
                             variant="ghost"
-                            className="h-control w-control p-0"
+                            size="icon"
                           >
                             <span className="sr-only">
                               {t('common.actions.openMenu', { defaultValue: 'Open menu' })}
@@ -520,7 +520,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-toolbar" />
+                  <Plus className="h-4 w-4" />
                   {t('services.usagePreset.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,
@@ -552,7 +552,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                     ? `${t('common:actions.saveChanges')} *`
                     : t('common:actions.saveChanges')}
               </span>
-              {!isSaving && <Save className="ml-toolbar h-4 w-4" />}
+              {!isSaving && <Save className="h-4 w-4" />}
             </Button>
           </div>
         </>

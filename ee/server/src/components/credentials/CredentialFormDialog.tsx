@@ -401,7 +401,7 @@ export function CredentialFormDialog({
                 size="sm"
                 onClick={() => setGeneratorOpen((open) => !open)}
               >
-                <Dice5 className="mr-1 h-3.5 w-3.5" />
+                <Dice5 className="h-3.5 w-3.5" />
                 {t('credentials.form.passwordGenerate')}
               </Button>
             </div>
@@ -432,7 +432,7 @@ export function CredentialFormDialog({
                   disabled={!Object.values(genSets).some(Boolean) || genLength < Object.values(genSets).filter(Boolean).length}
                   onClick={() => { const selected = (Object.keys(genSets) as Array<keyof typeof PASSWORD_SETS>).filter((key) => genSets[key]); setPassword(generatePassword(genLength, selected)); setPasswordVisible(true); }}
                 >
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                  <RefreshCw className="h-3.5 w-3.5" />
                   {t('credentials.form.passwordGeneratorGenerate')}
                 </Button>
               </div>

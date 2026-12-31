@@ -9,6 +9,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import type { StepProps } from '@alga-psa/types';
 import { ChevronDown, ChevronUp, Trash2, Settings } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -21,7 +22,6 @@ import {
   getTenantServiceTypes,
   createTenantServiceType,
 } from '@alga-psa/onboarding/actions';
-import { getCurrencySymbol } from '@alga-psa/core';
 import { deleteReferenceDataItem } from '@alga-psa/reference-data/actions';
 import { useSession } from 'next-auth/react';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -272,7 +272,7 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               type="button"
               variant="outline"
               onClick={() => setShowServiceTypes(!showServiceTypes)}
-              className="flex items-center gap-toolbar"
+              className="flex items-center"
             >
               <Settings className="w-4 h-4" />
               <span>
@@ -661,9 +661,8 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
                               data-type-id={type.id}
                               type="button"
                               variant="ghost"
-                              size="sm"
+                              size="icon-xs"
                               onClick={() => removeServiceType(type.id)}
-                              className="p-1 h-6 w-6"
                               title={t('billingSetupStep.serviceTypes.current.removeTitle', {
                                 defaultValue: 'Remove service type'
                               })}
@@ -739,20 +738,16 @@ export function BillingSetupStep({ data, updateData, attemptedToProceed = false 
               defaultValue: 'Default rate'
             })}
           </Label>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none">
-              {getCurrencySymbol(data.currencyCode || 'USD')}
-            </span>
-            <Input
-              id="servicePrice"
-              value={data.servicePrice}
-              onChange={(e) => updateData({ servicePrice: e.target.value })}
-              placeholder={t('billingSetupStep.fields.defaultRate.placeholder', {
-                defaultValue: '150'
-              })}
-              style={{ paddingLeft: `${getCurrencySymbol(data.currencyCode || 'USD').length * 0.6 + 0.75}rem` }}
-            />
-          </div>
+          <CurrencyInput
+            id="servicePrice"
+            value={data.servicePrice === '' ? undefined : Number(data.servicePrice)}
+            onChange={(value) => updateData({ servicePrice: value === undefined ? '' : String(value) })}
+            currencyCode={data.currencyCode || 'USD'}
+            min={0}
+            placeholder={t('billingSetupStep.fields.defaultRate.placeholder', {
+              defaultValue: '150'
+            })}
+          />
         </div>
       </div>
 

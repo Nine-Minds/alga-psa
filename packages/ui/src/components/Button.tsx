@@ -12,7 +12,7 @@ import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndR
 import { CommonActions } from '../ui-reflection/actionBuilders'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background relative',
+  'inline-flex items-center justify-center gap-toolbar rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 ring-offset-background relative',
   {
     variants: {
       variant: {
@@ -33,7 +33,14 @@ const buttonVariants = cva(
       // `h-fit` and not `h-auto`, which a flex row would stretch to its tallest item.
       size: {
         default: 'h-fit min-h-control py-1 px-control-x',
-        icon: 'h-4 w-4 p-0',
+        /** An icon alone: a square as tall as a control, the small square, or the bare 16px icon. */
+        icon: 'h-control w-control shrink-0 p-0',
+        'icon-xs': 'h-control-xs w-control-xs shrink-0 p-0',
+        'icon-bare': 'h-4 w-4 shrink-0 p-0',
+        /** A link inside a sentence, in the text size around it. */
+        inline: 'h-auto min-h-0 p-0 text-[length:inherit]',
+        /** A button that is a whole row: as tall as its content, text at the left. */
+        row: 'w-full h-fit justify-start text-left px-tile-x py-list-row',
         xs: 'h-fit min-h-control-xs py-0.5 px-2 text-xs',
         sm: 'h-fit min-h-control-sm py-1 px-control-x-sm rounded-md',
         lg: 'h-fit min-h-control-lg py-1 px-[calc(var(--ui-space-control-x)*2)] rounded-md',

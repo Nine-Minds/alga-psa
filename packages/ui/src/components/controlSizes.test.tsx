@@ -60,6 +60,37 @@ describe('shared control sizes', () => {
     }
   });
 
+  it('gives an icon button, a link in a sentence and a row button their named shapes', () => {
+    const padding = (id: string) =>
+      document.getElementById(id)!.className.split(/\s+/).filter((name) => /^(p[xy]?|min-h|h|w|gap)-/.test(name)).sort();
+    render(
+      <>
+        <Button id="icon" size="icon">x</Button>
+        <Button id="icon-xs" size="icon-xs">x</Button>
+        <Button id="icon-bare" size="icon-bare">x</Button>
+        <Button id="inline" size="inline">more</Button>
+        <Button id="row" size="row">A row</Button>
+      </>,
+    );
+    expect(padding('icon')).toEqual(['gap-toolbar', 'h-control', 'p-0', 'w-control']);
+    expect(padding('icon-xs')).toEqual(['gap-toolbar', 'h-control-xs', 'p-0', 'w-control-xs']);
+    expect(padding('icon-bare')).toEqual(['gap-toolbar', 'h-4', 'p-0', 'w-4']);
+    expect(padding('inline')).toEqual(['gap-toolbar', 'h-auto', 'min-h-0', 'p-0']);
+    expect(padding('row')).toEqual(['gap-toolbar', 'h-fit', 'px-tile-x', 'py-list-row', 'w-full']);
+  });
+
+  it('keeps room for what stands at the right end of a field, and nothing without it', () => {
+    render(
+      <>
+        <Input id="plain" aria-label="plain" />
+        <Input id="secret" aria-label="secret" trailingAdornment={<button type="button">Show</button>} />
+      </>,
+    );
+    expect(document.getElementById('plain')!.className).not.toContain('pr-');
+    expect(document.getElementById('secret')!.className.split(/\s+/)).toContain('pr-10');
+    expect(screen.getByRole('button', { name: 'Show' }).closest('[aria-hidden]')).toBeNull();
+  });
+
   it('gives a view switch one look at every size, and size only the height', () => {
     const options = [{ value: 'grid', label: 'Grid' }, { value: 'list', label: 'List' }];
     const lookAt = (size: 'default' | 'sm') => {

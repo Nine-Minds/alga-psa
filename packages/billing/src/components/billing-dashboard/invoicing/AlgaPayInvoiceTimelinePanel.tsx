@@ -232,7 +232,7 @@ export const AlgaPayInvoiceTimelinePanel: React.FC<AlgaPayInvoiceTimelinePanelPr
                 setRefundDialogOpen(true);
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="h-3.5 w-3.5" />
               {t('invoicePreview.algapay.issueRefund', { defaultValue: 'Issue refund' })}
             </Button>
           ) : null}

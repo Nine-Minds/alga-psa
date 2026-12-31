@@ -123,7 +123,7 @@ function ArticleCard({ article, onClick }: ArticleCardProps) {
       className="hover:shadow-md transition-shadow cursor-pointer"
       onClick={onClick}
     >
-      <CardContent className="pt-card-y !pt-card-y">
+      <CardContent>
         <div className="flex items-start gap-block">
           <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
             {TYPE_ICONS[article.article_type] || <FileText className="w-5 h-5" />}
@@ -274,11 +274,11 @@ export default function ClientKBPage({ onArticleClick }: ClientKBPageProps) {
         {/* Category Sidebar */}
         {categories.length > 0 && (
           <div
-            className={`flex-shrink-0 transition-all ${
+            className={`flex flex-shrink-0 transition-all ${
               isCategorySidebarCollapsed ? 'w-10' : 'w-64'
             }`}
           >
-            <Card className="h-full">
+            <Card className="w-full">
               <div className="p-tile h-full overflow-auto">
                 {isCategorySidebarCollapsed ? (
                   <CollapseToggleButton

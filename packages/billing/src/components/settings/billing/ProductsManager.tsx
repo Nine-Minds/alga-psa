@@ -448,7 +448,7 @@ const ProductsManager: React.FC = () => {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               id={`products-actions-menu-${record.service_id}`}
               onClick={(e) => e.stopPropagation()}
             >

@@ -563,29 +563,27 @@ export function TeamMembersStep({ data, updateData }: StepProps) {
                   defaultValue: 'Temporary password'
                 })}
               </Label>
-              <div className="relative">
-                <Input
-                  type={showPasswords[index] ? "text" : "password"}
-                  value={member.password || ''}
-                  onChange={(e) => updateTeamMember(index, 'password', e.target.value)}
-                  placeholder={t('teamMembersStep.fields.password.placeholder', {
-                    defaultValue: 'Set temporary password'
-                  })}
-                  className="pr-10"
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPasswords(prev => ({ ...prev, [index]: !prev[index] }))}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPasswords[index] ? (
-                    <Eye className="h-4 w-4 text-gray-400" />
-                  ) : (
-                    <EyeOff className="h-4 w-4 text-gray-400" />
-                  )}
-                </button>
-              </div>
+              <Input
+                type={showPasswords[index] ? "text" : "password"}
+                value={member.password || ''}
+                onChange={(e) => updateTeamMember(index, 'password', e.target.value)}
+                placeholder={t('teamMembersStep.fields.password.placeholder', {
+                  defaultValue: 'Set temporary password'
+                })}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPasswords(prev => ({ ...prev, [index]: !prev[index] }))}
+                  >
+                    {showPasswords[index] ? (
+                      <Eye className="h-4 w-4 text-gray-400" />
+                    ) : (
+                      <EyeOff className="h-4 w-4 text-gray-400" />
+                    )}
+                  </button>
+                }
+                autoComplete="new-password"
+              />
               <p className="text-xs text-gray-500">
                 {t('teamMembersStep.fields.password.help', {
                   defaultValue: 'The user will need to change this password on first login'

@@ -2577,7 +2577,7 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   variant={smartSearch.active ? 'soft' : 'outline'}
                   onClick={() => runSmartSearch(searchDraft)}
                   disabled={searchDraft.trim().length === 0}
-                  className="shrink-0 flex items-center gap-1.5"
+                  className="shrink-0 flex items-center"
                   title={t('smartSearch.runTitle', 'Score the filtered tickets against this query')}
                 >
                   <Sparkles className="h-4 w-4" />

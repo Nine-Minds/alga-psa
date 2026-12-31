@@ -473,12 +473,12 @@ function RuleEditorDialog({
       >
         {saving ? (
           <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            <RefreshCw className="h-4 w-4 animate-spin" />
             {t("common:actions.saving")}
           </>
         ) : (
           <>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {t("integrations.rmm.alertAutomation.actions.saveRule")}
           </>
         )}
@@ -868,12 +868,12 @@ function WindowEditorDialog({
       >
         {saving ? (
           <>
-            <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+            <RefreshCw className="h-4 w-4 animate-spin" />
             {t("common:actions.saving")}
           </>
         ) : (
           <>
-            <Save className="mr-2 h-4 w-4" />
+            <Save className="h-4 w-4" />
             {t("integrations.rmm.alertAutomation.actions.saveWindow")}
           </>
         )}
@@ -1538,8 +1538,7 @@ export function RmmAlertAutomationSettings({
                     id={`rule-move-up-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0"
+                    size="icon-xs"
                     onClick={() => handleMoveRule(rule.rule_id, "up")}
                     disabled={idx === 0 || loading}
                     aria-label={t(
@@ -1552,8 +1551,7 @@ export function RmmAlertAutomationSettings({
                     id={`rule-move-down-${rule.rule_id}`}
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-6 w-6 p-0"
+                    size="icon-xs"
                     onClick={() => handleMoveRule(rule.rule_id, "down")}
                     disabled={idx === rules.length - 1 || loading}
                     aria-label={t(
@@ -1836,12 +1834,12 @@ export function RmmAlertAutomationSettings({
           >
             {savingPolling ? (
               <>
-                <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                <RefreshCw className="h-4 w-4 animate-spin" />
                 {t("common:actions.saving")}
               </>
             ) : (
               <>
-                <Save className="mr-2 h-4 w-4" />
+                <Save className="h-4 w-4" />
                 {t("integrations.rmm.alertAutomation.actions.savePolling")}
               </>
             )}

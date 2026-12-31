@@ -585,7 +585,7 @@ const UsageTracking: React.FC<UsageTrackingProps> = ({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               id={`usage-actions-menu-${record.usage_id}`}
               onClick={(e) => e.stopPropagation()}
             >

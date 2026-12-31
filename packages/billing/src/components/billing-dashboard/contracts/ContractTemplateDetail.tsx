@@ -975,7 +975,7 @@ const ContractTemplateDetail: React.FC = () => {
               variant={showSimulator ? "default" : "outline"}
               onClick={() => setShowSimulator((value) => !value)}
             >
-              <Play className="mr-toolbar h-4 w-4" />
+              <Play className="h-4 w-4" />
               {showSimulator
                 ? t("common.actions.close", { defaultValue: "Close" })
                 : t("templateDetail.simulation.open", {
@@ -994,7 +994,7 @@ const ContractTemplateDetail: React.FC = () => {
                 }
               }}
             >
-              <Pencil className="mr-toolbar h-4 w-4" />
+              <Pencil className="h-4 w-4" />
               {isEditingBasics
                 ? t("common.actions.close", { defaultValue: "Close" })
                 : t("common.actions.edit", { defaultValue: "Edit" })}
@@ -1135,7 +1135,7 @@ const ContractTemplateDetail: React.FC = () => {
                           "Describe where this template applies, onboarding tips, or approval requirements.",
                       },
                     )}
-                    className="min-h-[96px]"
+                    minLines="few"
                   />
                 </div>
 
@@ -1227,7 +1227,7 @@ const ContractTemplateDetail: React.FC = () => {
                           "Add guidance to help others understand how to use this template.",
                       },
                     )}
-                    className="min-h-[96px]"
+                    minLines="few"
                   />
                 </div>
 
@@ -1475,7 +1475,7 @@ const ContractTemplateDetail: React.FC = () => {
                     setIsEditingGuidance(true);
                   }
                 }}
-                className="px-2 text-xs gap-1.5"
+                className="text-xs"
               >
                 <StickyNote className="h-3.5 w-3.5" />
                 {isEditingGuidance
@@ -1792,7 +1792,7 @@ const ContractTemplateDetail: React.FC = () => {
             size="sm"
             variant={showServicesEditor ? "default" : "ghost"}
             onClick={() => setShowServicesEditor((prev) => !prev)}
-            className="px-2 text-xs gap-1.5"
+            className="text-xs"
           >
             <Layers3 className="h-3.5 w-3.5" />
             {showServicesEditor

@@ -376,8 +376,7 @@ export function TaxRegionsAndRates() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8"
+              size="icon-xs"
               id={`tax-region-actions-menu-${region.region_code}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
               disabled={isToggling}
@@ -511,8 +510,7 @@ export function TaxRegionsAndRates() {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              className="h-8 w-8"
+              size="icon-xs"
               id={`tax-rate-actions-menu-${rate.tax_rate_id}`}
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >

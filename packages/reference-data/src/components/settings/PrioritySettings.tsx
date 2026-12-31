@@ -322,7 +322,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="h-8 w-8 p-0"
+                      size="icon-xs"
                       id={`priority-actions-menu-${item.priority_id}`}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -548,7 +548,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="flex items-center gap-toolbar">
+                        className="flex items-center">
                         <Palette className="h-4 w-4" />
                         <span>{t('ticketing.priorities.fields.color.chooseButton')}</span>
                       </Button>

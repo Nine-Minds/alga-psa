@@ -109,8 +109,8 @@ export function ActivityGroupControl({ id, activityId, activityType, assignmentK
             id={`${id}-my-group-chip`}
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 rounded-full border border-[rgb(var(--color-border-200))] px-2.5 text-xs font-medium"
+            size="xs"
+            className="rounded-full border border-[rgb(var(--color-border-200))] font-medium"
           >
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="max-w-[16rem] truncate">{chipLabel}</span>

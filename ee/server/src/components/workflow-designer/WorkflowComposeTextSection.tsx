@@ -466,7 +466,7 @@ export const WorkflowComposeTextSection: React.FC<WorkflowComposeTextSectionProp
                   disabled={disabled || !buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)}
                   onClick={() => void handleCopyReferencePath(selectedOutput.stableKey)}
                 >
-                  <Copy className="mr-1 h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5" />
                   {copyFeedback === buildComposeTextReferencePath(saveAs, selectedOutput.stableKey)
                     ? t('composeText.copied', { defaultValue: 'Copied' })
                     : t('composeText.copyPath', { defaultValue: 'Copy path' })}

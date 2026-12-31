@@ -142,7 +142,7 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName,
   </>;
 
   return <><Card className="mt-block border-border">
-    <CardHeader className="pb-2"><CardTitle className="text-base">{t('clientAutopay.title', { profile: profileName, defaultValue: 'Auto-pay · {{profile}}' })}</CardTitle></CardHeader>
+    <CardHeader><CardTitle className="text-base">{t('clientAutopay.title', { profile: profileName, defaultValue: 'Auto-pay · {{profile}}' })}</CardTitle></CardHeader>
     <CardContent className="space-y-field">
       {enrolled ? <>
         {enrolledMethod?.status === 'requires_update'

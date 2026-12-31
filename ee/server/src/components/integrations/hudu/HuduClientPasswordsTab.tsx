@@ -179,7 +179,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
           onClick={handleRefresh}
           disabled={isLoading || isRefreshing}
         >
-          <RefreshCw className={`mr-toolbar h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {t('integrations.hudu.passwordsTab.refresh', { defaultValue: 'Refresh' })}
         </Button>
       </div>
@@ -299,7 +299,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                               size="sm"
                               onClick={() => handleCopy(item.id)}
                             >
-                              <Copy className="mr-1 h-3.5 w-3.5" />
+                              <Copy className="h-3.5 w-3.5" />
                               {t('integrations.hudu.passwordsTab.copy', { defaultValue: 'Copy' })}
                             </Button>
                           </div>
@@ -337,7 +337,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                             onClick={() => handleReveal(item.id)}
                             disabled={revealingIds[key] === true}
                           >
-                            <Eye className="mr-1 h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5" />
                             {t('integrations.hudu.passwordsTab.reveal', { defaultValue: 'Reveal' })}
                           </Button>
                         ) : (
@@ -347,7 +347,7 @@ export function HuduClientPasswordsTab({ clientId }: HuduClientPasswordsTabProps
                             size="sm"
                             onClick={() => handleHide(item.id)}
                           >
-                            <EyeOff className="mr-1 h-3.5 w-3.5" />
+                            <EyeOff className="h-3.5 w-3.5" />
                             {t('integrations.hudu.passwordsTab.hide', { defaultValue: 'Hide' })}
                           </Button>
                         )}

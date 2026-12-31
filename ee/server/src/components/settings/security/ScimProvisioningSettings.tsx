@@ -145,7 +145,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   setOneTimeToken(result.token);
                 })}
               >
-                <KeyRound className="mr-2 h-4 w-4" />
+                <KeyRound className="h-4 w-4" />
                 {t('security.scim.setup.create', { defaultValue: 'Generate connection' })}
               </Button>
             </SettingsRow>
@@ -234,7 +234,7 @@ export default function ScimProvisioningSettings(): React.JSX.Element {
                   setOneTimeToken(result.token);
                 })}
               >
-                <RefreshCw className="mr-2 h-4 w-4" />
+                <RefreshCw className="h-4 w-4" />
                 {t('security.scim.connection.rotate', { defaultValue: 'Rotate token' })}
               </Button>
               {connection.hasPreviousToken && (

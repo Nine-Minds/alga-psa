@@ -164,7 +164,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
       label={locationLabel}
     >
       <Card className="relative">
-        <CardHeader className="pb-2">
+        <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="text-base flex items-center gap-toolbar">
               <MapPin className="h-4 w-4" />
@@ -219,7 +219,7 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
           </div>
         </CardHeader>
         
-        <CardContent className="pt-0">
+        <CardContent>
           <div className="text-sm text-gray-600">
             <LocationDetailField
               id={`address-display-${location.location_name ? sanitizeIdString(location.location_name) : location.location_id}`}
@@ -348,13 +348,13 @@ const ReadOnlyLocationSummarySkeleton: React.FC = () => {
     <div className="space-y-block" aria-hidden="true">
       {Array.from({ length: 2 }).map((_, index) => (
         <Card key={`location-skeleton-${index}`} className="relative">
-          <CardHeader className="pb-2">
+          <CardHeader>
             <div className="flex items-center gap-toolbar">
               <Skeleton className="h-4 w-4 rounded-full" />
               <Skeleton className="h-5 w-40" />
             </div>
           </CardHeader>
-          <CardContent className="pt-0 space-y-block">
+          <CardContent className="space-y-block">
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-4/5" />
             <div className="flex gap-toolbar">

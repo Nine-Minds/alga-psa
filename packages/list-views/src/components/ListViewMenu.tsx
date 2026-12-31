@@ -85,7 +85,7 @@ export function ListViewMenu<F>({ id, controller, defaults, ...look }: ListViewM
             id={`${id}-trigger`}
             type="button"
             variant="outline"
-            className="flex max-w-[16rem] shrink-0 items-center gap-1.5"
+            className="flex max-w-[16rem] shrink-0 items-center"
             title={isChanged ? changedText : undefined}
           >
             <Settings2 className="h-4 w-4 shrink-0" />

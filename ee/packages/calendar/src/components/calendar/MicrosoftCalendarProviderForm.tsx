@@ -432,7 +432,7 @@ export function MicrosoftCalendarProviderForm({
                         size="sm"
                         onClick={() => void openPlatformAdminConsent()}
                       >
-                        <ExternalLink className="h-4 w-4 mr-toolbar" />
+                        <ExternalLink className="h-4 w-4" />
                         {t('calendar.providers.microsoft.adminConsentPending.approve', { defaultValue: 'Approve calendar access' })}
                       </Button>
                     )}
@@ -536,8 +536,7 @@ export function MicrosoftCalendarProviderForm({
                 id="microsoft-calendar-setup-providers-link"
                 type="button"
                 variant="link"
-                size="sm"
-                className="h-auto p-0"
+                size="inline"
                 onClick={() => window.location.assign(MICROSOFT_PROVIDERS_SETTINGS_URL)}
               >
                 {t('calendar.providers.microsoft.setup.openProviders', { defaultValue: 'Open Microsoft provider settings' })}
@@ -572,19 +571,19 @@ export function MicrosoftCalendarProviderForm({
                 >
                   {oauthStatus === 'authorizing' && (
                     <>
-                      <Clock className="h-4 w-4 mr-toolbar animate-spin" />
+                      <Clock className="h-4 w-4 animate-spin" />
                       {t('calendar.providers.common.oauth.connecting', { defaultValue: 'Connecting...' })}
                     </>
                   )}
                   {oauthStatus === 'success' && (
                     <>
-                      <CheckCircle className="h-4 w-4 mr-toolbar" />
+                      <CheckCircle className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connected', { defaultValue: 'Connected' })}
                     </>
                   )}
                   {(oauthStatus === 'idle' || oauthStatus === 'error') && (
                     <>
-                      <ExternalLink className="h-4 w-4 mr-toolbar" />
+                      <ExternalLink className="h-4 w-4" />
                       {t('calendar.providers.common.oauth.connect', { defaultValue: 'Connect' })}
                     </>
                   )}

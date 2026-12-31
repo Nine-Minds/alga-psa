@@ -271,7 +271,7 @@ export const BoardPicker: React.FC<BoardPickerProps & AutomationProps> = ({
                     type="button"
                   >
                     {board.board_name || ''}
-                    {board.is_inactive && <span className="ml-2 text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
+                    {board.is_inactive && <span className="text-gray-500">{t('pickers.inactiveSuffix', { defaultValue: '(Inactive)' })}</span>}
                   </Button>
                 ))
               )}

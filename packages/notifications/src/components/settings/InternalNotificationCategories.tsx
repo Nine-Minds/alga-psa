@@ -531,7 +531,7 @@ function InternalNotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`internal-category-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`internal-category-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -578,7 +578,7 @@ function InternalNotificationCategoriesContent({
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`internal-subtype-${value}-actions-button`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`internal-subtype-${value}-actions-button`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -647,8 +647,7 @@ function InternalNotificationCategoriesContent({
             <Button
               id={`reset-internal-subtype-priority-${record.id}`}
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
+              size="icon-xs"
               title={t('notifications.internalCategoriesUi.actions.resetToDefault', 'Reset to default')}
               aria-label={t('notifications.internalCategoriesUi.actions.resetToDefault', 'Reset to default')}
               onClick={() => handleChangeSubtypePriority(subtype, record.categoryId!, null)}

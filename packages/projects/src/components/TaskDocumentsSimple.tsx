@@ -526,7 +526,7 @@ export default function TaskDocumentsSimple({
               }}
               title={docT('uploadFile', 'Upload file')}
             >
-              <Plus className="h-4 w-4 mr-1" />
+              <Plus className="h-4 w-4" />
               <span className="text-xs">{docT('uploadButton', 'Upload')}</span>
             </Button>
             <Button
@@ -542,7 +542,7 @@ export default function TaskDocumentsSimple({
               }}
               title={docT('linkExisting', 'Link existing document')}
             >
-              <Link className="h-4 w-4 mr-1" />
+              <Link className="h-4 w-4" />
               <span className="text-xs">{docT('linkButton', 'Link')}</span>
             </Button>
           </div>
@@ -735,7 +735,7 @@ export default function TaskDocumentsSimple({
                     variant="outline"
                     size="sm"
                   >
-                    <Download className="h-4 w-4 mr-1" />
+                    <Download className="h-4 w-4" />
                     {docT('pdfLabel', 'PDF')}
                   </Button>
                   {!isEditMode && (
@@ -793,7 +793,7 @@ export default function TaskDocumentsSimple({
                   }}
                   variant="default"
                 >
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                   {docT('downloadFile', 'Download file')}
                 </Button>
               </div>

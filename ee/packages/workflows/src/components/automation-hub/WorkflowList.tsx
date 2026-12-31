@@ -833,7 +833,7 @@ export default function WorkflowList({
                 variant="outline"
                 onClick={handleOpenEventCatalog}
               >
-                <Zap className="w-4 h-4 mr-toolbar" />
+                <Zap className="w-4 h-4" />
                 {t('automation.workflowList.actions.eventCatalog', { defaultValue: 'Event catalog' })}
               </Button>
               <CreateButton
@@ -912,7 +912,7 @@ export default function WorkflowList({
                     size="sm"
                     onClick={handleBulkPause}
                   >
-                    <Pause className="w-3.5 h-3.5 mr-1.5" />
+                    <Pause className="w-3.5 h-3.5" />
                     {t('automation.workflowList.bulk.pause', { defaultValue: 'Pause' })}
                   </Button>
                   <Button
@@ -921,7 +921,7 @@ export default function WorkflowList({
                     size="sm"
                     onClick={handleBulkResume}
                   >
-                    <Play className="w-3.5 h-3.5 mr-1.5" />
+                    <Play className="w-3.5 h-3.5" />
                     {t('automation.workflowList.bulk.resume', { defaultValue: 'Resume' })}
                   </Button>
                   <Button
@@ -931,7 +931,7 @@ export default function WorkflowList({
                     onClick={handleBulkDelete}
                     className="text-[rgb(var(--color-destructive))] border-destructive/30 hover:bg-destructive/10"
                   >
-                    <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     {t('automation.workflowList.bulk.delete', { defaultValue: 'Delete' })}
                   </Button>
                   <button

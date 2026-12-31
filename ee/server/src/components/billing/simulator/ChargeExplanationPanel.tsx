@@ -63,8 +63,7 @@ const ChargeExplanationPanel: React.FC<ChargeExplanationPanelProps> = ({
         <Button
           id="close-explanation-panel-button"
           variant="icon"
-          size="icon"
-          className="h-6 w-6 flex-shrink-0"
+          size="icon-xs"
           onClick={onClose}
           aria-label={t('contractSimulator.explanation.close', { defaultValue: 'Close' })}
         >

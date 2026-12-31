@@ -1106,7 +1106,7 @@ export function TemplateTaskForm({
                               onChange={(e) => updateChecklistItem(item.id, 'item_name', e.target.value)}
                               placeholder={t('templates.taskForm.checklistItemPlaceholder', 'Checklist item')}
                               className="w-full"
-                              wrapperClassName="!mb-0 !px-0"
+                              wrapperClassName="!mb-0"
                               rows={1}
                               onBlur={() => setEditingChecklistItemId(null)}
                               autoFocus={editingChecklistItemId === item.id || (item.isNew && !item.item_name)}
@@ -1128,7 +1128,7 @@ export function TemplateTaskForm({
                                 id={`edit-checklist-${item.id}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 onClick={() => setEditingChecklistItemId(item.id)}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
@@ -1140,7 +1140,7 @@ export function TemplateTaskForm({
                               id={`remove-checklist-${item.id}`}
                               type="button"
                               variant="icon"
-                              size="icon"
+                              size="icon-bare"
                               onMouseDown={(e) => {
                                 e.preventDefault();
                                 removeChecklistItem(item.id);

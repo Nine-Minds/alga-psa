@@ -2057,7 +2057,7 @@ export function QuickAddTicket({
                             id={`${id}-priority-matrix-toggle`}
                             type="button"
                             variant="icon"
-                            size="icon"
+                            size="icon-bare"
                             aria-label={t('quickAdd.showPriorityMatrix', 'Show ITIL priority matrix')}
                             aria-expanded={showPriorityMatrix}
                             onClick={() => setShowPriorityMatrix(!showPriorityMatrix)}
@@ -2290,7 +2290,7 @@ export function QuickAddTicket({
                                 id={`${id}-attachment-remove-${index}`}
                                 type="button"
                                 variant="icon"
-                                size="icon"
+                                size="icon-bare"
                                 aria-label={t('quickAdd.attachments.remove', { defaultValue: 'Remove {{name}}', name: file.name })}
                                 onClick={() => setAttachments((current) => current.filter((_, candidate) => candidate !== index))}
                                 disabled={isSubmitting}

@@ -348,8 +348,7 @@ const ClientsList = ({
                             <Button
                                 variant="ghost"
                                 id="clients-actions-menu"
-                                size="sm"
-                                className="h-control w-control p-0"
+                                size="icon-xs"
                             >
                                 <span className="sr-only">{t('clientsList.openMenu', { defaultValue: 'Open menu' })}</span>
                                 <MoreVertical className="h-4 w-4" />

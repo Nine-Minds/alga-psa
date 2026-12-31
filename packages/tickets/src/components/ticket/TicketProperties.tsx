@@ -667,9 +667,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   <Button
                     {...withDataAutomationId({ id: `${id}-toggle-contact-picker-btn` })}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     onClick={() => setShowContactPicker(!showContactPicker)}
-                    className="p-1 h-auto"
                     disabled={isFieldFrozen('contact_name_id')}
                   >
                     <Edit2 className="h-3 w-3" />
@@ -679,9 +678,9 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   <Button
                     {...withDataAutomationId({ id: `${id}-remove-contact-btn` })}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     onClick={() => onChangeContact(null)}
-                    className="p-1 h-auto text-red-500 hover:text-red-700"
+                    className="text-red-500 hover:text-red-700"
                     disabled={isFieldFrozen('contact_name_id')}
                   >
                     <X className="h-3 w-3" />
@@ -822,9 +821,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                 <Button
                   {...withDataAutomationId({ id: `${id}-show-client-picker-btn` })}
                   variant="ghost"
-                  size="sm"
+                  size="icon-xs"
                   onClick={() => setShowClientPicker(!showClientPicker)}
-                  className="p-1 h-auto"
                   disabled={isFieldFrozen('client_id')}
                 >
                   <Edit2 className="h-3 w-3" />
@@ -923,9 +921,8 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
                   <Button
                     {...withDataAutomationId({ id: `${id}-show-location-picker-btn` })}
                     variant="ghost"
-                    size="sm"
+                    size="icon-xs"
                     onClick={() => setShowLocationPicker(!showLocationPicker)}
-                    className="p-1 h-auto"
                     disabled={isFieldFrozen('location_id') || !dataSource.capabilities.locationEdit}
                   >
                     <Edit2 className="h-3 w-3" />

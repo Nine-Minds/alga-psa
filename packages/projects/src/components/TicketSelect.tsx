@@ -87,17 +87,15 @@ const TicketSelect: React.FC<TicketSelectProps> = ({
           >
             {onSearchChange && (
               <div className="sticky top-0 bg-white border-b border-gray-200 p-2 z-10">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" />
-                  <Input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder={t('ticketSelect.searchPlaceholder', 'Search tickets...')}
-                    className="pl-9 w-full"
-                    value={searchValue}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                  />
-                </div>
+                <Input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder={t('ticketSelect.searchPlaceholder', 'Search tickets...')}
+                  className="w-full"
+                  leadingAdornment={<Search className="h-4 w-4" />}
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                />
               </div>
             )}
             <RadixSelect.Viewport className="max-h-[300px] overflow-auto p-1">

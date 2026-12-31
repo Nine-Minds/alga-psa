@@ -450,7 +450,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         actions={
           <>
             <Button id={`${id}-export-button`} variant="outline" onClick={exportCsv}>
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="h-4 w-4" />
               {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
             </Button>
             {maySharePortal ? (

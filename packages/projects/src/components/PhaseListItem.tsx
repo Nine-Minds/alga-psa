@@ -334,7 +334,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
                 ref={nameInputRef}
                 value={editingName}
                 onChange={(e) => onNameChange(e.target.value)}
-                className="w-full px-3 py-1 border border-gray-200 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent resize-none"
+                className="w-full border border-gray-200 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent resize-none"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
@@ -344,7 +344,7 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
               <TextArea
                 value={editingDescription ?? ''}
                 onChange={(e) => onDescriptionChange(e.target.value || null)}
-                className="w-full px-3 py-1 border border-gray-200 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent resize-none"
+                className="w-full border border-gray-200 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent resize-none"
                 placeholder={t('phases.descriptionPlaceholder')}
                 onClick={(e) => e.stopPropagation()}
                 rows={2}

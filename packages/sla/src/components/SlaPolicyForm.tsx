@@ -249,17 +249,15 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
       <div className="bg-white dark:bg-[rgb(var(--color-card))] rounded-md shadow-lg border border-gray-200 dark:border-[rgb(var(--color-border-200))] overflow-hidden">
         {/* Search */}
         <div className="p-2 border-b border-gray-200 dark:border-[rgb(var(--color-border-200))]">
-          <div className="relative">
-            <Input
-              ref={searchInputRef}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={searchPlaceholder || t('sla.policyForm.multiSelect.searchPlaceholder', { defaultValue: 'Search...' })}
-              className="pl-8 text-sm"
-              autoComplete="off"
-            />
-            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          </div>
+          <Input
+            ref={searchInputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={searchPlaceholder || t('sla.policyForm.multiSelect.searchPlaceholder', { defaultValue: 'Search...' })}
+            className="text-sm"
+            leadingAdornment={<Search className="h-4 w-4" />}
+            autoComplete="off"
+          />
         </div>
 
         {/* Select all / Deselect all */}
@@ -338,12 +336,12 @@ function MultiSelectPanel({ id, placeholder, searchPlaceholder, items, selectedI
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => { setIsOpen(!isOpen); setSearch(''); }}
-        className="justify-between min-h-control h-auto"
+        size="row" className="justify-between"
       >
         <span className={selectedItems.length === 0 ? 'text-gray-500' : ''}>
           {triggerLabel}
         </span>
-        <ChevronDown className={`h-4 w-4 text-gray-500 ml-toolbar shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 text-gray-500 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
       </Button>
       {isOpen && typeof document !== 'undefined' && createPortal(dropdownContent, document.body)}
     </div>
@@ -816,7 +814,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
           onChange={(e) => setDescription(e.target.value)}
           placeholder={t('sla.policyForm.basics.descriptionPlaceholder', { defaultValue: 'Optional description of this SLA policy' })}
           className="max-w-none"
-          wrapperClassName="mb-0 px-0"
+          wrapperClassName="mb-0"
         />
 
         <CustomSelect
@@ -1172,7 +1170,7 @@ export function SlaPolicyForm({ policyId, boards, onSave, onCancel }: SlaPolicyF
                           onClick={() => removeThreshold(threshold.id)}
                           className="text-destructive hover:text-destructive"
                         >
-                          <Trash2 className="w-4 h-4 mr-1" />
+                          <Trash2 className="w-4 h-4" />
                           {t('sla.policyForm.thresholds.remove', { defaultValue: 'Remove' })}
                         </Button>
                       </SettingsRow>

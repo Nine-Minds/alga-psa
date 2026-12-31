@@ -411,7 +411,7 @@ export const PaymentSettings: React.FC = () => {
                       onClick={() => setShowDisconnectDialog(true)}
                       id="disconnect-stripe"
                     >
-                      <Unplug className="h-4 w-4 mr-1" />
+                      <Unplug className="h-4 w-4" />
                       {t('payment.stripe.disconnect')}
                     </Button>
                   </div>
@@ -455,12 +455,12 @@ export const PaymentSettings: React.FC = () => {
                   >
                     {retryingWebhook ? (
                       <>
-                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        <RefreshCw className="h-4 w-4 animate-spin" />
                         {t('payment.stripe.webhook.configuring')}
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="h-4 w-4 mr-2" />
+                        <RefreshCw className="h-4 w-4" />
                         {t('payment.stripe.webhook.retry')}
                       </>
                     )}
@@ -513,7 +513,7 @@ export const PaymentSettings: React.FC = () => {
               <Button id="connect-stripe-submit" type="submit" disabled={connecting}>
                 {connecting ? (
                   <>
-                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                    <RefreshCw className="h-4 w-4 animate-spin" />
                     {t('payment.stripe.connectForm.connecting')}
                   </>
                 ) : (
@@ -537,7 +537,7 @@ export const PaymentSettings: React.FC = () => {
             description={t('payment.stripe.empty.description')}
             action={(
               <Button id="connect-stripe-button" onClick={() => setShowConnectForm(true)}>
-                <CreditCard className="h-4 w-4 mr-2" />
+                <CreditCard className="h-4 w-4" />
                 {t('payment.stripe.empty.connectButton')}
               </Button>
             )}

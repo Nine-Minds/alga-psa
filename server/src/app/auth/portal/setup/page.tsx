@@ -237,7 +237,7 @@ function PortalSetupContent() {
     return (
       <PublicPage className="bg-[rgb(var(--color-border-50))]">
         <Card>
-          <CardContent className="pt-card-y">
+          <CardContent>
             <div className="animate-pulse space-y-block">
               <div className="h-8 bg-[rgb(var(--color-border-200))] rounded"></div>
               <div className="h-4 bg-[rgb(var(--color-border-200))] rounded w-3/4"></div>
@@ -322,58 +322,54 @@ function PortalSetupContent() {
           <form onSubmit={handleSubmit} className="space-y-field">
             <div className="space-y-label">
               <Label htmlFor="password">{t('auth.portalSetup.password', 'Password')}</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  placeholder={t('auth.portalSetup.passwordPlaceholder', 'Enter your password')}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showPassword ? 'hide-password-button' : 'show-password-button'}
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={handleInputChange}
+                placeholder={t('auth.portalSetup.passwordPlaceholder', 'Enter your password')}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showPassword ? 'hide-password-button' : 'show-password-button'}
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
             <div className="space-y-label">
               <Label htmlFor="confirmPassword">{t('auth.portalSetup.confirmPassword', 'Confirm password')}</Label>
-              <div className="relative">
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={formData.confirmPassword}
-                  onChange={handleInputChange}
-                  placeholder={t('auth.portalSetup.confirmPasswordPlaceholder', 'Confirm your password')}
-                  className="pr-10"
-                  required
-                />
-                <button
-                  type="button"
-                  id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3"
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirmPassword ? 'text' : 'password'}
+                value={formData.confirmPassword}
+                onChange={handleInputChange}
+                placeholder={t('auth.portalSetup.confirmPasswordPlaceholder', 'Confirm your password')}
+                trailingAdornment={
+                  <button
+                    type="button"
+                    id={showConfirmPassword ? 'hide-confirm-password-button' : 'show-confirm-password-button'}
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? (
+                      <EyeOff className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    ) : (
+                      <Eye className="h-4 w-4 text-[rgb(var(--color-text-400))]" />
+                    )}
+                  </button>
+                }
+                required
+              />
             </div>
 
             {/* Password Requirements */}

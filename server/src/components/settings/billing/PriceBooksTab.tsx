@@ -180,7 +180,7 @@ export default function PriceBooksTab({
       render: (_: string, book: PriceBookSummary) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button id={`price-book-actions-${book.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} variant="ghost" className="h-8 w-8 p-0" aria-label={t('priceBooks.actions.menu', { defaultValue: 'Price book actions' })}><MoreVertical className="h-4 w-4" /></Button>
+            <Button id={`price-book-actions-${book.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} variant="ghost" size="icon-xs" aria-label={t('priceBooks.actions.menu', { defaultValue: 'Price book actions' })}><MoreVertical className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {book.displayStatus !== 'draft' && <DropdownMenuItem id="price-book-download" onClick={() => download(book)}>{t('priceBooks.actions.download', { defaultValue: 'Download' })}</DropdownMenuItem>}

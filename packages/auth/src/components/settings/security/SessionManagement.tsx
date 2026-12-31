@@ -181,7 +181,7 @@ export default function SessionManagement() {
           onClick={revokeAllOtherSessions}
           disabled={revokingAll}
         >
-          <LogOut className="h-4 w-4 mr-2" />
+          <LogOut className="h-4 w-4" />
           {revokingAll
             ? t('sessionManagement.actions.loggingOut', 'Logging out...')
             : t('sessionManagement.actions.logoutFromOther', 'Logout from {{count}} other devices', { count: otherSessionsCount })
@@ -269,7 +269,7 @@ export default function SessionManagement() {
                   onClick={() => revokeSession(session.session_id, session.is_current)}
                   disabled={revoking === session.session_id}
                 >
-                  <LogOut className="h-4 w-4 mr-2" />
+                  <LogOut className="h-4 w-4" />
                   {revoking === session.session_id
                     ? t('sessionManagement.actions.revoking', 'Revoking...')
                     : session.is_current

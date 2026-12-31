@@ -518,7 +518,7 @@ export function PricingScheduleDialog({
               placeholder={t('pricingSchedules.dialog.fields.notesPlaceholder', {
                 defaultValue: "Add notes about this pricing change (e.g., 'Annual rate increase')",
               })}
-              className="min-h-[80px]"
+              minLines="few"
             />
           </div>
 

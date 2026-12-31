@@ -1933,7 +1933,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/clients/${fullClient.client_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openClient', 'Open client')} <ExternalLink className="ml-toolbar h-4 w-4" />
+                                {t('info.openClient', 'Open client')} <ExternalLink className="h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -1982,7 +1982,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 variant="outline"
                                 onClick={() => window.open(`/msp/contacts/${contact.contact_name_id}`, '_blank', 'noopener,noreferrer')}
                             >
-                                {t('info.openContact', 'Open contact')} <ExternalLink className="ml-toolbar h-4 w-4" />
+                                {t('info.openContact', 'Open contact')} <ExternalLink className="h-4 w-4" />
                             </Button>
                         </div>
                     ),
@@ -4486,7 +4486,7 @@ const handleClose = () => {
                     variant="default"
                     size="sm"
                     onClick={openTicketInNewWindow}
-                    className="flex shrink-0 items-center gap-toolbar whitespace-nowrap"
+                    className="flex shrink-0 items-center whitespace-nowrap"
                     aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
                 >
                     <ExternalLink className="h-4 w-4" />

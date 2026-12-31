@@ -155,10 +155,9 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
       <Button
         id="ticket-nav-prev"
         variant="outline"
-        size="xs"
+        size="icon-xs"
         disabled={!adjacentData.prevTicketId}
         onClick={() => adjacentData.prevTicketId && navigateToTicket(adjacentData.prevTicketId)}
-        className="h-5 w-5 p-0"
         aria-label={t('navigation.previousTicket', 'Previous ticket')}
       >
         <ChevronLeft className="h-3 w-3" />
@@ -171,10 +170,9 @@ export default function TicketNavigation({ currentTicketId, initialAdjacent }: T
       <Button
         id="ticket-nav-next"
         variant="outline"
-        size="xs"
+        size="icon-xs"
         disabled={!adjacentData.nextTicketId}
         onClick={() => adjacentData.nextTicketId && navigateToTicket(adjacentData.nextTicketId)}
-        className="h-5 w-5 p-0"
         aria-label={t('navigation.nextTicket', 'Next ticket')}
       >
         <ChevronRight className="h-3 w-3" />

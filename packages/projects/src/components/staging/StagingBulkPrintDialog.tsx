@@ -180,7 +180,7 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-print-submit" onClick={() => void handlePrint()} disabled={isPrinting || plan.labels.length === 0 || plan.overCap}>
-          {isPrinting && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isPrinting && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Print')}
         </Button>
       </DialogFooter>

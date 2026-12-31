@@ -724,7 +724,7 @@ export function ContractBasicsStep({
           placeholder={t('wizardBasics.additionalDescription.placeholder', {
             defaultValue: 'Add any additional notes about this contract...',
           })}
-          className="min-h-[100px] w-full"
+          minLines="few" className="w-full"
         />
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('wizardBasics.additionalDescription.hint', { defaultValue: 'Internal notes or contract details.' })}

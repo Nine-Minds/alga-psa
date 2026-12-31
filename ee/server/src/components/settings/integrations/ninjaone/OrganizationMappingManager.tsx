@@ -464,12 +464,12 @@ const OrganizationMappingManager: React.FC<OrganizationMappingManagerProps> = ({
         >
           {isSyncing ? (
             <>
-              <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+              <RefreshCw className="h-4 w-4 animate-spin" />
               {t('integrations.rmm.ninjaone.syncing', { defaultValue: 'Syncing...' })}
             </>
           ) : (
             <>
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
               {t('integrations.rmm.ninjaone.refreshButton', { defaultValue: 'Refresh organizations' })}
             </>
           )}

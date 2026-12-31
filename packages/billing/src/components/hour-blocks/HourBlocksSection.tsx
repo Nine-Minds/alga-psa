@@ -257,7 +257,7 @@ export default function HourBlocksSection({ clientId, currencyCode = 'USD' }: Ho
                 <Button
                   id={`hb-row-actions-${value}`}
                   variant="ghost"
-                  className="h-control w-control p-0"
+                  size="icon-xs"
                   aria-label={t('actions.openMenu', { defaultValue: 'Open menu' })}
                 >
                   <MoreVertical className="h-4 w-4" />

@@ -821,7 +821,7 @@ const SchemaForm: React.FC<{
             // ignore parse errors
           }
         }}
-        className="font-code text-xs min-h-[220px]"
+        minLines="many" className="font-code text-xs"
       />
     );
   }
@@ -939,11 +939,11 @@ const EventCard: React.FC<{
 
       <div className="mt-block flex items-center gap-toolbar" onClick={(e) => e.stopPropagation()}>
         <Button id={`workflow-event-card-${entry.event_id}-simulate`} variant="outline" size="sm" onClick={onSimulate} disabled={!canManage}>
-          <Bell className="h-4 w-4 mr-toolbar" />
+          <Bell className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.simulate', { defaultValue: 'Simulate' })}
         </Button>
         <Button id={`workflow-event-card-${entry.event_id}-metrics`} variant="outline" size="sm" onClick={onMetrics}>
-          <BarChart3 className="h-4 w-4 mr-toolbar" />
+          <BarChart3 className="h-4 w-4" />
           {t('automation.eventsCatalog.card.actions.metrics', { defaultValue: 'Metrics' })}
         </Button>
         <Button id={`workflow-event-card-${entry.event_id}-attach`} size="sm" className="ml-auto" onClick={onAttach} disabled={!canManage} title={t('automation.eventsCatalog.card.actions.attachTitle', { defaultValue: 'Attach (new workflow)' })}>
@@ -1211,7 +1211,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
             disabled={!permissions.canManage}
             title={!permissions.canManage ? t('automation.eventsCatalog.header.managePermissionTitle', { defaultValue: 'Requires workflow:manage permission' }) : undefined}
           >
-            <Plus className="h-4 w-4 mr-toolbar" />
+            <Plus className="h-4 w-4" />
             {t('automation.eventsCatalog.header.defineCustomEvent', { defaultValue: 'Define custom event' })}
           </Button>
         </div>
@@ -1447,7 +1447,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                         <div className="flex items-center gap-toolbar shrink-0">
                           <Button id={`workflow-event-details-open-workflow-${wf.workflow_id}`} asChild variant="outline" size="sm">
                             <Link href={`/msp/workflow-editor/${encodeURIComponent(wf.workflow_id)}`}>
-                              <ExternalLink className="h-4 w-4 mr-toolbar" />
+                              <ExternalLink className="h-4 w-4" />
                               {t('automation.eventsCatalog.details.attached.open', { defaultValue: 'Open' })}
                             </Link>
                           </Button>
@@ -1508,7 +1508,7 @@ export default function EventsCatalogV2({ pickerActions }: { pickerActions: Work
                     }
                   }}
                 >
-                  <Copy className="h-4 w-4 mr-toolbar" />
+                  <Copy className="h-4 w-4" />
                   {t('automation.eventsCatalog.schemaModal.copy', { defaultValue: 'Copy' })}
                 </Button>
               </div>
@@ -1623,7 +1623,7 @@ const MetricsDialog: React.FC<{ open: boolean; eventType: string | null; onClose
               />
             </div>
             <Button id="workflow-event-metrics-refresh" variant="outline" onClick={() => void load()} disabled={loading}>
-              <RefreshCw className="h-4 w-4 mr-toolbar" />
+              <RefreshCw className="h-4 w-4" />
               {t('automation.eventsCatalog.metricsDialog.refresh', { defaultValue: 'Refresh' })}
             </Button>
             {eventType && (
@@ -1963,7 +1963,7 @@ const SimulateDialog: React.FC<{
               label={t('automation.eventsCatalog.simulateDialog.fields.payloadJson', { defaultValue: 'Payload (JSON)' })}
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
-              className="font-code text-xs min-h-[220px]"
+              minLines="many" className="font-code text-xs"
             />
           )}
 
@@ -2156,7 +2156,7 @@ const DefineCustomEventDialog: React.FC<{ open: boolean; schemaRefs: string[]; o
               label={t('automation.eventsCatalog.defineEventDialog.fields.payloadSchemaJson', { defaultValue: 'Payload schema (JSON)' })}
               value={schemaJson}
               onChange={(e) => setSchemaJson(e.target.value)}
-              className="font-code text-xs min-h-[220px]"
+              minLines="many" className="font-code text-xs"
             />
           )}
 

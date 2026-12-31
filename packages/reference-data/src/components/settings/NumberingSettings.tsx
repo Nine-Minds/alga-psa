@@ -201,7 +201,7 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
             <Button
               id={`edit-${entityId}-settings-button`}
               variant="ghost"
-              className="w-control p-0"
+              size="icon"
               onClick={() => setIsEditing(true)}
             >
               <Edit2 className="h-4 w-4" />

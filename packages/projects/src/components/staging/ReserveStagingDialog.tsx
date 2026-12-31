@@ -341,7 +341,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           {t('common:actions.cancel', 'Cancel')}
         </Button>
         <Button id="staging-reserve-submit" onClick={handleReserve} disabled={isSaving || !productId}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
+          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           {st('submit', 'Reserve')}
         </Button>
       </DialogFooter>

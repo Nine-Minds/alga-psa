@@ -467,7 +467,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
             <Button
               id={`generic-plan-service-actions-${value}`}
               variant="ghost"
-              className="h-control w-control p-0"
+              size="icon-xs"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -695,7 +695,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
                   disabled={selectedServicesToAdd.length === 0}
                   className="w-full sm:w-auto"
                 >
-                  <Plus className="h-4 w-4 mr-toolbar" />
+                  <Plus className="h-4 w-4" />
                   {t('services.generic.addSelectedServices', {
                     defaultValue: 'Add selected ({{count}}) services',
                     count: selectedServicesToAdd.length,

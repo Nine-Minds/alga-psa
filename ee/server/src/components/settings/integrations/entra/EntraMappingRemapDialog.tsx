@@ -285,7 +285,7 @@ export function EntraMappingRemapDialog({
               onFilterStateChange={() => {}}
               clientTypeFilter="all"
               onClientTypeFilterChange={() => {}}
-              triggerButtonClassName="h-9 w-full bg-[rgb(var(--color-background))] font-normal"
+              triggerButtonClassName="w-full bg-[rgb(var(--color-background))] font-normal"
               placeholder={t('integrations.entra.tenantMapping.picker.placeholder')}
               modal={true}
               fitContent={false}

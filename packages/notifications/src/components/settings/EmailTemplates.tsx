@@ -408,7 +408,7 @@ function EmailTemplatesContent() {
             <div onClick={(e) => e.stopPropagation()}>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button id={`category-${value}-actions`} variant="ghost" className="h-8 w-8 p-0">
+                  <Button id={`category-${value}-actions`} variant="ghost" size="icon-xs">
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -492,7 +492,7 @@ function EmailTemplatesContent() {
           <Button
             id="open-email-template-variable-reference"
             variant="outline"
-            className="flex items-center gap-2 whitespace-nowrap"
+            className="flex items-center whitespace-nowrap"
             onClick={() => setIsVariableReferenceOpen(true)}
           >
             <BookOpen className="h-4 w-4" />
@@ -625,7 +625,7 @@ function ViewTemplateDialog({
         variant="outline"
         onClick={handleSendTest}
         disabled={sendingTest}
-        className="mr-auto flex items-center gap-2"
+        className="mr-auto flex items-center"
       >
         <Send className="h-4 w-4" />
         {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}
@@ -976,7 +976,7 @@ function EditTemplateDialog({
         variant="outline"
         onClick={handleSendTest}
         disabled={sendingTest}
-        className="mr-auto flex items-center gap-2"
+        className="mr-auto flex items-center"
       >
         <Send className="h-4 w-4" />
         {sendingTest ? t('notifications.emailTemplatesUi.actions.sending', 'Sending...') : t('notifications.emailTemplatesUi.actions.sendTest', 'Send test email')}

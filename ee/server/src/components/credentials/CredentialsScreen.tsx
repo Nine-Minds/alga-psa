@@ -459,7 +459,7 @@ export function CredentialsScreen({
                           onClick={() => handleReveal(id)}
                           disabled={revealingIds[id] === true}
                         >
-                          <Eye className="mr-1 h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5" />
                           {t('credentials.table.reveal')}
                         </Button>
                       ) : (
@@ -469,7 +469,7 @@ export function CredentialsScreen({
                           size="sm"
                           onClick={() => handleHide(id)}
                         >
-                          <EyeOff className="mr-1 h-3.5 w-3.5" />
+                          <EyeOff className="h-3.5 w-3.5" />
                           {t('credentials.table.hide')}
                         </Button>
                       )}
@@ -566,7 +566,7 @@ export function CredentialsScreen({
               size="sm"
               onClick={() => setEntityView('attach')}
             >
-              <Link2 className="mr-toolbar h-4 w-4" />
+              <Link2 className="h-4 w-4" />
               {t('credentials.screen.linkExisting')}
             </Button>
           )}

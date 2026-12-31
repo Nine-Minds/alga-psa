@@ -203,7 +203,7 @@ export function FormBuilderVisibilityRules({
               <Button
                 id={`${idBase}-remove`}
                 variant="ghost"
-                size="icon"
+                size="icon-bare"
                 tooltipText={t('editor.form.visibility.removeRule')}
                 onClick={() => onChange(rules.filter((_rule, ruleIndex) => ruleIndex !== index))}
               >

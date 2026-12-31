@@ -176,7 +176,6 @@ export function EditContractLineServiceQuantityDialog({
                 <LoadingIndicator
                   spinnerProps={{ size: "sm" }}
                   text={t('common:actions.saving')}
-                  className="mr-toolbar"
                 />
               </>
             ) : (

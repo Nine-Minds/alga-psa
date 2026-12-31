@@ -237,7 +237,7 @@ export function HuduDocumentsTab() {
           onClick={() => setPage(Math.max(1, page - 1))}
           disabled={isLoading || page <= 1}
         >
-          <ChevronLeft className="mr-1 h-4 w-4" />
+          <ChevronLeft className="h-4 w-4" />
           {t('integrations.hudu.documentsTab.previous', { defaultValue: 'Previous' })}
         </Button>
         <span id="hudu-docs-page" className="text-sm text-gray-500">
@@ -251,7 +251,7 @@ export function HuduDocumentsTab() {
           disabled={isLoading || !hasMore}
         >
           {t('integrations.hudu.documentsTab.next', { defaultValue: 'Next' })}
-          <ChevronRight className="ml-1 h-4 w-4" />
+          <ChevronRight className="h-4 w-4" />
         </Button>
       </div>
     </div>

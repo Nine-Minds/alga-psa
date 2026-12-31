@@ -413,7 +413,7 @@ export default function DocumentUpload({
                                 variant="outline"
                                 className="mt-head inline-flex items-center"
                             >
-                                <FileUp className="w-4 h-4 mr-toolbar" />
+                                <FileUp className="w-4 h-4" />
                                 {isUploading
                                     ? t('documents.uploadSection.uploading', 'Uploading...')
                                     : t('documents.uploadSection.browse', 'Browse files')}
@@ -577,7 +577,7 @@ export default function DocumentUpload({
                                                                 disabled={isBusy}
                                                                 onClick={() => retryFile(index)}
                                                             >
-                                                                <RotateCcw className="w-3 h-3 mr-1" aria-hidden="true" />
+                                                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
                                                                 {t('documents.uploadSection.tryAgain', 'Try again')}
                                                             </Button>
                                                         </div>
@@ -606,7 +606,7 @@ export default function DocumentUpload({
                         disabled={isBusy}
                         className="inline-flex items-center"
                     >
-                        <X className="w-4 h-4 mr-toolbar" />
+                        <X className="w-4 h-4" />
                         {t('common.cancel', 'Cancel')}
                     </Button>
                 </div>

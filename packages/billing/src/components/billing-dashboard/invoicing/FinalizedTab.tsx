@@ -530,7 +530,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
               <Button
                 id={`finalized-row-actions-${record.invoice_id}`}
                 variant="ghost"
-                className="h-control w-control p-0"
+                size="icon-xs"
                 aria-label={t('common.actions.openMenu', { defaultValue: 'Open menu' })}
               >
                 <MoreVertical className="h-4 w-4" />
@@ -652,7 +652,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
             {error}
             {explainBlockUsage && (
               <div className="mt-2">
-                <Button id="explain-used-hour-block-unfinalize" variant="link" className="h-auto p-0" aria-expanded={showBlockExplanation} aria-controls="used-hour-block-explanation" onClick={() => setShowBlockExplanation(!showBlockExplanation)}>
+                <Button id="explain-used-hour-block-unfinalize" variant="link" size="inline" aria-expanded={showBlockExplanation} aria-controls="used-hour-block-explanation" onClick={() => setShowBlockExplanation(!showBlockExplanation)}>
                   {t('finalizedTab.errors.explainThis', { defaultValue: 'Explain this' })}
                 </Button>
                 {showBlockExplanation && (
@@ -689,7 +689,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
                 defaultValue: "Finalize draft invoices to see them here.",
               })}
             </p>
-            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center gap-toolbar">
+            <Button id="finalized-empty-view-drafts" onClick={() => router.push('/msp/billing?tab=invoicing&subtab=drafts')} className="flex items-center">
               {t('finalizedTab.empty.viewDrafts', { defaultValue: 'View drafts' })}
               <ArrowRight className="h-4 w-4" />
             </Button>

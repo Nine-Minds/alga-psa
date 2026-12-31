@@ -355,12 +355,12 @@ export default function ConnectSsoClient({
             <Button id="verify-credentials" type="submit" disabled={isPending}>
               {isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   {t("connectSso.verify.verifying")}
                 </>
               ) : (
                 <>
-                  <KeyRound className="mr-2 h-4 w-4" />
+                  <KeyRound className="h-4 w-4" />
                   {t("connectSso.verify.verifyCredentials")}
                 </>
               )}
@@ -453,7 +453,7 @@ export default function ConnectSsoClient({
                             id={`provider-${provider.id}-setup`}
                             type="button"
                             variant="link"
-                            className="h-auto p-0 text-xs"
+                            size="inline" className="text-xs"
                             onClick={(event) => {
                               event.stopPropagation();
                               window.location.assign(providerSetupPath(provider.id));

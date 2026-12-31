@@ -1034,7 +1034,7 @@ function GroupSection({
                 if (e.key === 'Escape') onCancelRename();
               }}
               autoFocus
-              className="max-w-[240px] h-7"
+              size="sm" className="max-w-[240px]"
             />
             <Button id={`save-rename-${group.groupId}`} size="sm" onClick={onSaveRename}>
               <Check className="h-3.5 w-3.5" />
@@ -1069,9 +1069,8 @@ function GroupSection({
                   <DropdownMenuTrigger asChild>
                     <Button
                       id={`group-menu-${group.groupId}`}
-                      size="sm"
+                      size="icon-xs"
                       variant="ghost"
-                      className="h-7 w-7 p-0"
                       aria-label={t('groupedView.ariaLabels.groupMenu', { defaultValue: 'Group actions' })}
                     >
                       <MoreHorizontal className="h-3.5 w-3.5" />
@@ -1097,9 +1096,8 @@ function GroupSection({
                 </DropdownMenu>
                 <Button
                   id={`rename-group-${group.groupId}`}
-                  size="sm"
+                  size="icon-xs"
                   variant="ghost"
-                  className="h-7 w-7 p-0"
                   onClick={() => onStartRename(group)}
                   aria-label={t('groupedView.ariaLabels.renameGroup', { defaultValue: 'Rename group' })}
                 >
@@ -1107,9 +1105,9 @@ function GroupSection({
                 </Button>
                 <Button
                   id={`delete-group-${group.groupId}`}
-                  size="sm"
+                  size="icon-xs"
                   variant="ghost"
-                  className="h-7 w-7 p-0 text-destructive hover:text-destructive"
+                  className="text-destructive hover:text-destructive"
                   onClick={() => onDeleteGroup(group.groupId)}
                   aria-label={t('groupedView.ariaLabels.deleteGroup', { defaultValue: 'Delete group' })}
                 >

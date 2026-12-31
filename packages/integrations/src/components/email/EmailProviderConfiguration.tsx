@@ -574,7 +574,7 @@ function EmailProviderConfigurationContent({
                   id="open-microsoft-providers-settings-button"
                   type="button"
                   variant="link"
-                  className="h-auto p-0"
+                  size="inline"
                   onClick={() => window.location.assign(PROVIDER_SETUP_ENTRY_PATH)}
                 >
                   {t('configuration.setup.microsoft.openProviders', { defaultValue: 'Open Providers' })}

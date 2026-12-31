@@ -958,7 +958,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-toolbar mb-head flex-shrink-0">
         <div className="flex items-center gap-toolbar">
           <Button id="gantt-today-button" variant="outline" size="sm" onClick={scrollToToday} disabled={todayX === null}>
-            <CalendarClock className="h-4 w-4 mr-toolbar" />
+            <CalendarClock className="h-4 w-4" />
             {ganttT('today', 'Today')}
           </Button>
           {editable && (
@@ -975,8 +975,8 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 <Button
                   id="gantt-legend"
                   variant="ghost"
-                  size="sm"
-                  className="p-1.5 h-auto w-auto text-gray-400 hover:text-gray-600"
+                  size="icon-xs"
+                  className="text-gray-400 hover:text-gray-600"
                   aria-label={ganttT('legend', 'Legend')}
                 >
                   <HelpCircle className="h-4 w-4" />
@@ -1007,7 +1007,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           </Popover>
 
           <Button id="gantt-export-button" variant="outline" size="sm" onClick={handleExport} disabled={isExporting}>
-            <Download className="h-4 w-4 mr-toolbar" />
+            <Download className="h-4 w-4" />
             {ganttT('export', 'Export image')}
           </Button>
         </div>
@@ -1037,8 +1037,8 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                 <Button
                   id="gantt-toggle-all-phases"
                   variant="ghost"
-                  size="sm"
-                  className="p-1 h-auto w-auto text-gray-400 hover:text-gray-600"
+                  size="icon-xs"
+                  className="text-gray-400 hover:text-gray-600"
                   aria-label={allCollapsed ? ganttT('expandAll', 'Expand all phases') : ganttT('collapseAll', 'Collapse all phases')}
                   onClick={() =>
                     setCollapsedPhaseIds(allCollapsed ? new Set() : new Set(phases.map((phase) => phase.phase_id)))
@@ -1117,7 +1117,8 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                           id={`gantt-add-task-${row.phase.phase_id}`}
                           variant="ghost"
                           collapse="always"
-                          className="h-auto min-h-0 w-auto p-1 text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity [&_svg]:h-3.5 [&_svg]:w-3.5"
+                          size="xs"
+                          className="text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity [&_svg]:h-3.5 [&_svg]:w-3.5"
                           onClick={() => onAddTask(row.phase.phase_id)}
                           label={ganttT('addTask', 'Add task')}
                         />
@@ -1705,7 +1706,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                             void onRemoveDependency(dependencyId);
                           }}
                         >
-                          <Unlink className="h-4 w-4 mr-toolbar" />
+                          <Unlink className="h-4 w-4" />
                           {ganttT('removeDependency', 'Remove dependency')}
                         </Button>
                       </div>

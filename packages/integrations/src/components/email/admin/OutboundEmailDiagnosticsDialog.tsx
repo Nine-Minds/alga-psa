@@ -250,7 +250,7 @@ export function OutboundEmailDiagnosticsDialog({
               onClick={() => void runDiagnostics(false)}
               disabled={loading}
             >
-              <RefreshCw className="h-4 w-4 mr-toolbar" />
+              <RefreshCw className="h-4 w-4" />
               {t('outboundDiagnostics.actions.retry', { defaultValue: 'Retry' })}
             </Button>
           </div>
@@ -286,7 +286,7 @@ export function OutboundEmailDiagnosticsDialog({
                 </>}
               </dl>
               <Button id="outbound-diagnostics-rerun" variant="outline" size="sm" onClick={() => void runDiagnostics(false)}>
-                <RefreshCw className="h-4 w-4 mr-toolbar" />
+                <RefreshCw className="h-4 w-4" />
                 {t('outboundDiagnostics.checkAgain', { defaultValue: 'Check again' })}
               </Button>
             </div>
@@ -379,7 +379,7 @@ export function OutboundEmailDiagnosticsDialog({
                     onClick={handleLiveSend}
                     disabled={loading}
                   >
-                    <Send className="h-4 w-4 mr-toolbar" />
+                    <Send className="h-4 w-4" />
                     {t('outboundDiagnostics.liveSend.sendTest', { defaultValue: 'Send test email' })}
                   </Button>
                 </div>
@@ -388,7 +388,7 @@ export function OutboundEmailDiagnosticsDialog({
             <div className="border-t pt-field space-y-block">
               <div className="flex flex-wrap items-center gap-toolbar">
                 <Button id="outbound-diagnostics-copy-bundle" variant="outline" size="sm" onClick={copySupportBundle}>
-                  <Copy className="h-4 w-4 mr-toolbar" />
+                  <Copy className="h-4 w-4" />
                   {copied
                     ? t('outboundDiagnostics.actions.copied', { defaultValue: 'Copied' })
                     : t('outboundDiagnostics.copyReport', { defaultValue: 'Copy report' })}
@@ -399,7 +399,7 @@ export function OutboundEmailDiagnosticsDialog({
                   size="sm"
                   onClick={downloadSupportBundle}
                 >
-                  <Download className="h-4 w-4 mr-toolbar" />
+                  <Download className="h-4 w-4" />
                   {t('outboundDiagnostics.downloadReport', { defaultValue: 'Download report' })}
                 </Button>
                 <span className="text-xs text-muted-foreground">
