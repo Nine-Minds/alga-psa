@@ -2731,6 +2731,90 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await recordRecoveryEvidence(f, scenario, 'after authoritative wire correction');
   }, 30_000);
 
+  it.each(['same watermark', 'historical duplicates', 'higher watermark'] as const)(
+    'T019 retires equivalent deferred refund snapshots (%s)', async scenario => {
+      const f = await adjustmentFixture(50000, 10000, 'refund', true);
+      const refund = await beginRefundRecovery(f, true);
+      const { snapshot, apply } = failedRefundSnapshot(f, refund);
+      const corrected = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'repeated_reversal' };
+      const incomplete = {
+        ...corrected, transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation',
+        request_id: null, external_reference: null,
+      };
+      const sequence = ++syntheticSequence;
+      const higherSequence = ++syntheticSequence;
+      const firstAt = new Date(Date.parse(snapshot.generated_at) + 60_000).toISOString();
+      const reissuedAt = new Date(Date.parse(firstAt) + 1000).toISOString();
+      const higherAt = new Date(Date.parse(firstAt) + 2000).toISOString();
+      const correctionAt = new Date(Date.parse(firstAt) + 3000).toISOString();
+      const finalAt = new Date(Date.parse(firstAt) + 4000).toISOString();
+      const deliver = (row: typeof incomplete | typeof corrected, generatedAt: string, watermark: number) =>
+        apply({
+          ...snapshot, snapshot_id: randomUUID(), generated_at: generatedAt,
+          high_water_sequence: watermark, reversals: [row],
+        }, () => undefined);
+      const observation = () => db('algapay_transaction_identities').where({
+        tenant: f.tenant, connection_id: f.connectionId, transaction_id: incomplete.transaction_id,
+      });
+      const reviews = refundIdentityReviews(f);
+      await deliver(incomplete, firstAt, sequence);
+      await deliver(incomplete, reissuedAt, sequence);
+      if (scenario === 'historical duplicates') {
+        // Recreate the persisted shape from before deferred storage deduplicated reissued cuts.
+        const { metadata } = await observation().first();
+        const { evidence, eventId, occurredAt, snapshotPosition } = metadata.deferred_refund;
+        const first = { evidence, eventId, occurredAt, snapshotPosition };
+        await observation().update({ metadata: {
+          ...metadata, deferred_refund: {
+            ...first, primaryObservations: [{
+              ...first, snapshotPosition: { ...first.snapshotPosition, generatedAt: reissuedAt },
+            }],
+          },
+        } });
+      }
+      if (scenario === 'higher watermark') await deliver(incomplete, higherAt, higherSequence);
+
+      await replayRefundAcknowledgment(f);
+      const [open] = await reviews();
+      expect(open.status).toBe('open');
+      expect(open.history.map((entry: { metadata: { snapshot_high_water_sequence: number } }) =>
+        entry.metadata.snapshot_high_water_sequence)).toEqual(scenario === 'higher watermark' ? [sequence, higherSequence] : [sequence]);
+      await expectRefundRecoveryHeld(f);
+      expect(await f.payments()).toEqual([f.source]);
+      await recordRecoveryEvidence(f, scenario, 'after repeated delivery and acknowledgment replay');
+
+      await deliver(corrected, correctionAt, sequence);
+      if (scenario === 'higher watermark') {
+        const held = await observation().first();
+        expect(held.metadata.deferred_refund).toMatchObject({
+          snapshotPosition: { generatedAt: higherAt, highWaterSequence: higherSequence },
+          primaryObservations: [],
+        });
+        expect((await reviews())[0].status).toBe('open');
+        await expectRefundRecoveryHeld(f);
+        await expectBalances(f, 40000, 10000, 0);
+        expect(await f.payments()).toHaveLength(2);
+        await recordRecoveryEvidence(f, scenario, 'older proof leaves newer evidence held');
+        await deliver(corrected, finalAt, higherSequence);
+      }
+      const resolved = await reviews();
+      expect(resolved).toMatchObject([{ discrepancy_id: open.discrepancy_id, status: 'resolved',
+        history: expect.arrayContaining(open.history),
+      }]);
+      const settled = await observation().first();
+      const archivedTimes = (settled.metadata.archived_deferred_refunds ?? []).map(
+        (row: { snapshotPosition: { generatedAt: string } }) => row.snapshotPosition.generatedAt,
+      );
+      await recordRecoveryEvidence(f, scenario, 'after verification');
+      expect.soft(settled.metadata).not.toHaveProperty('deferred_refund');
+      expect.soft(archivedTimes).toEqual(
+        scenario === 'historical duplicates' ? [firstAt, reissuedAt] :
+          scenario === 'higher watermark' ? [firstAt, higherAt] : [firstAt],
+      );
+      await expectReconciledOrdinaryRefund(f, 3);
+    }, 30_000,
+  );
+
   it.each(['A', 'B', 'C'] as const)('T019 stable reversal repair case %s', async scenario => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const queued = scenario === 'C' ? await f.submitAdjustment() : undefined;

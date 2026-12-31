@@ -614,7 +614,12 @@ async function resolveVerifiedRefundIdentity(
       if (collectLinks && typeof metadata.refund_observation_id === 'string') {
         accounted.add(metadata.refund_observation_id);
         observations.push(metadata.refund_observation_id);
-        if (metadata.refund_snapshot_reversal_identity) supersededSnapshotObservations.add(metadata.refund_observation_id);
+        if (metadata.refund_snapshot_reversal_identity) {
+          const fingerprint = metadata.snapshot_observation;
+          const sequence = metadata.snapshot_high_water_sequence;
+          supersededSnapshotObservations.add(typeof fingerprint === 'string' && typeof sequence === 'number'
+            ? refundSnapshotObservationKey(fingerprint, sequence) : metadata.refund_observation_id);
+        }
       }
     }
     if (!indexes.length && !candidateIndexes.length) return;
@@ -713,7 +718,11 @@ async function resolveVerifiedRefundIdentity(
       const active = deferredRefundObservations(deferred);
       const superseded = active.filter(observation => {
         const context = refundObservationContext(ctx, observation);
-        return supersededSnapshotObservations.has(refundObservationIdentity(context, observation.evidence).observationId);
+        const { snapshotObservation, observationId } = refundObservationIdentity(context, observation.evidence);
+        return supersededSnapshotObservations.has(observationId) || Boolean(snapshotObservation &&
+          supersededSnapshotObservations.has(refundSnapshotObservationKey(
+            snapshotObservation.fingerprint, snapshotObservation.highWaterSequence,
+          )));
       });
       await archiveRefundObservations(ctx, row, active.filter(item => !superseded.includes(item)),
         superseded.map(item => ({ ...item, reconcileBySnapshotReversal: true })));
@@ -2487,6 +2496,12 @@ function deferredSuccessObservations(pending: DeferredRefundSuccessEvidence): De
 
 function sameDeferredSuccessObservation(a: DeferredRefundSuccessObservation, b: DeferredRefundSuccessObservation) {
   if (a.eventId || b.eventId) return Boolean(a.eventId && a.eventId === b.eventId);
+  const left = refundSnapshotObservation(a.evidence, a.occurredAt, a.snapshotPosition);
+  const right = refundSnapshotObservation(b.evidence, b.occurredAt, b.snapshotPosition);
+  if (left && right) {
+    return refundSnapshotObservationKey(left.fingerprint, left.highWaterSequence) ===
+      refundSnapshotObservationKey(right.fingerprint, right.highWaterSequence);
+  }
   return Boolean(a.snapshotPosition && b.snapshotPosition &&
     a.snapshotPosition.highWaterSequence === b.snapshotPosition.highWaterSequence &&
     a.snapshotPosition.generatedAt === b.snapshotPosition.generatedAt &&
@@ -2650,18 +2665,31 @@ async function recordRefundPayoutReview(
   }, ctx.clock());
 }
 
-function refundObservationIdentity(ctx: MoneyExecutionContext, incoming: RefundEvidence, fallbackEventId?: string | null) {
-  const { refundSnapshot: snapshot, occurredAt, eventId: incomingEventId } = ctx;
-  const snapshotObservation = snapshot && incoming.snapshotReversalId ? {
+// A reissued snapshot can advance generatedAt without changing the evidence at this watermark.
+function refundSnapshotObservationKey(fingerprint: string, highWaterSequence: number) {
+  return `${fingerprint}:${highWaterSequence}`;
+}
+
+function refundSnapshotObservation(
+  evidence: RefundEvidence, occurredAt: string, snapshot?: RefundSnapshotPosition,
+): RefundSnapshotObservation | undefined {
+  if (!snapshot || !evidence.snapshotReversalId) return;
+  return {
     generatedAt: snapshot.generatedAt,
     highWaterSequence: snapshot.highWaterSequence,
     // Identify the reversal before diagnostics redact IDs.
     fingerprint: createHash('sha256').update(JSON.stringify([
-      incoming.snapshotReversalId, occurredAt.toISOString(), incoming.status,
-      incoming.transactionId, incoming.originalTransactionId, incoming.allocationId,
-      incoming.paymentId, incoming.requestId, incoming.externalReference, incoming.amount, incoming.currency,
+      evidence.snapshotReversalId, occurredAt, evidence.status,
+      evidence.transactionId, evidence.originalTransactionId, evidence.allocationId,
+      evidence.paymentId, evidence.requestId, evidence.externalReference, evidence.amount, evidence.currency,
     ])).digest('hex'),
-  } : undefined;
+  };
+}
+
+function refundObservationIdentity(ctx: MoneyExecutionContext, incoming: RefundEvidence, fallbackEventId?: string | null) {
+  const { refundSnapshot: snapshot, occurredAt, eventId: incomingEventId } = ctx;
+  const snapshotObservation = refundSnapshotObservation(incoming, occurredAt.toISOString(), snapshot);
+  // Preserve the exact audit ID for old journal links and acknowledgment replay.
   const observationId = createHash('sha256').update(JSON.stringify(
     snapshotObservation ? [snapshotObservation.fingerprint, snapshotObservation.highWaterSequence, snapshotObservation.generatedAt]
       : [incomingEventId ?? fallbackEventId, incoming.status, refundFinancialAnchors(incoming)],
