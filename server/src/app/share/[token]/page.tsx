@@ -159,7 +159,7 @@ function ShareLandingContent() {
     return (
       <PublicPage className="bg-gray-50">
         <Card>
-          <CardContent className="text-center">
+          <CardContent className="p-empty text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
             <p className="mt-block text-muted-foreground">{t('status.loading', 'Loading...')}</p>
           </CardContent>
@@ -172,7 +172,7 @@ function ShareLandingContent() {
     return (
       <PublicPage className="bg-gray-50">
         <Card>
-          <CardContent className="text-center">
+          <CardContent className="p-empty text-center">
             <AlertCircle className="w-12 h-12 text-destructive mx-auto mb-head" />
             <h2 className="text-xl font-semibold mb-title">{t('share.errors.linkNotAvailable', 'Link not available')}</h2>
             <p className="text-muted-foreground">{error}</p>

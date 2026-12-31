@@ -27,7 +27,7 @@ export default async function TimeSheetApprovalsPage() {
             <Users className="h-6 w-6 text-[rgb(var(--color-primary-500))]" />
             <CardTitle className="text-xl">{t('pages.errors.teamLeadAccessRequired')}</CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent>
             <p className="text-[rgb(var(--color-text-700))] mb-block">
               {t('pages.errors.teamLeadAccessDetail', { defaultValue: 'To approve time sheets for your team members, you need to be a team lead.' })}
             </p>

@@ -313,7 +313,7 @@ export function ClientDevicesPage() {
   if (error && !response) {
     return (
       <Card>
-        <CardContent className="text-center text-[rgb(var(--color-text-700))]">
+        <CardContent className="p-empty text-center text-[rgb(var(--color-text-700))]">
           {error}
         </CardContent>
       </Card>
