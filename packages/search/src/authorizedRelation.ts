@@ -598,7 +598,7 @@ function buildTicketSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('tickets as auth_t', function joinTicket() {
         this.on('auth_t.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_t.ticket_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_t.ticket_id::text = s.object_id'));
       })
       .where('auth_t.tenant', tenant)
       .where('s.object_type', 'ticket');
@@ -619,7 +619,7 @@ function buildTicketSqlBranches(
       const q = buildBranchFromBase(knex, base)
         .join('comments as auth_c', function joinComment() {
           this.on('auth_c.tenant', '=', 's.tenant')
-            .andOn(knex.raw(`auth_c.comment_id = ${INDEX_OBJECT_UUID}`));
+            .andOn(knex.raw('auth_c.comment_id::text = s.object_id'));
         })
         .join('tickets as auth_t', function joinCommentTicket() {
           this.on('auth_t.tenant', '=', 'auth_c.tenant')
@@ -978,7 +978,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('projects as auth_p', function joinProject() {
         this.on('auth_p.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_p.project_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_p.project_id::text = s.object_id'));
       })
       .where('auth_p.tenant', tenant)
       .where('s.object_type', 'project');
@@ -990,7 +990,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_phases as auth_ph', function joinPhase() {
         this.on('auth_ph.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_ph.phase_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_ph.phase_id::text = s.object_id'));
       })
       .join('projects as auth_p', function joinPhaseProject() {
         this.on('auth_p.tenant', '=', 'auth_ph.tenant')
@@ -1007,7 +1007,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_tasks as auth_pt', function joinTask() {
         this.on('auth_pt.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_pt.task_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_pt.task_id::text = s.object_id'));
       })
       .join('project_phases as auth_ph', function joinTaskPhase() {
         this.on('auth_ph.tenant', '=', 'auth_pt.tenant')
@@ -1029,7 +1029,7 @@ function buildProjectSqlBranches(
     const q = buildBranchFromBase(knex, base)
       .join('project_task_comments as auth_ptc', function joinTaskComment() {
         this.on('auth_ptc.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_ptc.task_comment_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_ptc.task_comment_id::text = s.object_id'));
       })
       .join('project_tasks as auth_pt', function joinCommentTask() {
         this.on('auth_pt.tenant', '=', 'auth_ptc.tenant')
@@ -1483,7 +1483,7 @@ function buildAssetSqlBranch(
   const q = buildBranchFromBase(knex, base)
     .join('assets as auth_a', function joinAsset() {
       this.on('auth_a.tenant', '=', 's.tenant')
-        .andOn(knex.raw(`auth_a.asset_id = ${INDEX_OBJECT_UUID}`));
+        .andOn(knex.raw('auth_a.asset_id::text = s.object_id'));
     })
     .where('auth_a.tenant', tenant)
     .where('s.object_type', 'asset');
@@ -1937,7 +1937,7 @@ async function planScheduleFamily(
     const q = buildBranchFromBase(knex, base)
       .join('schedule_entries as auth_se', function joinSchedule() {
         this.on('auth_se.tenant', '=', 's.tenant')
-          .andOn(knex.raw(`auth_se.entry_id = ${INDEX_OBJECT_UUID}`));
+          .andOn(knex.raw('auth_se.entry_id::text = s.object_id'));
       })
       .where('auth_se.tenant', tenant)
       .where('s.object_type', 'schedule_entry');
