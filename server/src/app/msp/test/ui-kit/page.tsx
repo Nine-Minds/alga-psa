@@ -71,7 +71,7 @@ import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Alert, AlertTitle, AlertDescription } from '@alga-psa/ui/components/Alert';
 // Icons
 import { ContentCard } from '@alga-psa/ui/components';
-import { Code } from '@alga-psa/ui/components/Code'; 
+import { Code } from '@alga-psa/ui/components/Code';
 import {
 
   Sun, Moon, Monitor, ChevronDown, Settings,

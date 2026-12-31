@@ -170,7 +170,7 @@ export function ConditionalFormExample() {
           <li>The <strong>Update Frequency</strong> field is only shown when "Send me updates" is checked</li>
         </ul>
         <p className="mt-2">
-          This is implemented using the <Code>ui:displayIf</Code> property in the UI schema, which is processed by 
+          This is implemented using the <Code>ui:displayIf</Code> property in the UI schema, which is processed by
           the <Code>applyConditionalLogic</Code> function.
         </p>
       </div>

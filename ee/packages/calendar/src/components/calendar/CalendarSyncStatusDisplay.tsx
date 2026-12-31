@@ -209,8 +209,8 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 {status.entrySyncStatus?.externalEventId && (
                   <div className="flex items-center gap-1 text-[rgb(var(--color-text-600))]">
                     <span className="font-medium text-[rgb(var(--color-text-900))] flex-shrink-0">{t('calendar.sync.fields.externalId', { defaultValue: 'External ID:' })}</span>
-                    <Code boxed 
-                      className="bg-[rgb(var(--color-secondary-50))] text-[rgb(var(--color-secondary-900))] text-[10px] truncate max-w-[180px] inline-block align-middle border border-[rgb(var(--color-secondary-200))]" 
+                    <Code boxed
+                      className="bg-[rgb(var(--color-secondary-50))] text-[rgb(var(--color-secondary-900))] text-[10px] truncate max-w-[180px] inline-block align-middle border border-[rgb(var(--color-secondary-200))]"
                       title={status.entrySyncStatus.externalEventId}
                     >
                       {status.entrySyncStatus.externalEventId}
