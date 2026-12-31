@@ -612,6 +612,91 @@ it.each([
 });
 
 describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
+  it.each([
+    ['definitive rejection', 'network'], ['definitive rejection', 'typed'],
+    ['uncertain submission', 'network'], ['uncertain submission', 'typed'],
+  ] as const)('recovers a %s after a %s receipt lookup failure', async (outcome, failure) => {
+    const uncertain = outcome === 'uncertain submission';
+    const fixture = await mount({ surface, behavior: uncertain ? ['timeout'] : [], trackPaymentRefresh: true });
+    const { page, calls, acceptedSubmissions } = fixture;
+    const submissions = () => calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+    const isReceiptRead = (request: { url(): string }) => request.url().endsWith('/action/read');
+    try {
+      const dialog = await open(page);
+      const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+      await fillCustom(page, 'refund', 100);
+      await button('Preview adjustment').click();
+      await browserExpect(button('Confirm adjustment')).toBeEnabled();
+      fixture.restrictToCredit();
+      fixture.failReceiptRefresh(failure === 'typed' ? 'typed' : true);
+      const failedLookup = failure === 'typed'
+        ? page.waitForResponse(response => isReceiptRead(response.request())).then(response => response.json())
+        : page.waitForEvent('requestfailed', { predicate: isReceiptRead }).then(request => request.failure());
+      await button('Confirm adjustment').click();
+      expect(await failedLookup).toMatchObject(failure === 'typed'
+        ? { kind: 'rejected', code: 'source_unavailable' }
+        : { errorText: expect.any(String) });
+      await browserExpect(dialog.getByRole('alert')).toContainText(uncertain ? 'No confirmation' : 'You do not have permission');
+      const [refund] = submissions();
+      expect(refund).toMatchObject({ mode: 'refund', cash: 10000, futureCredit: 0 });
+      expect(submissions()).toEqual([refund]);
+      expect(acceptedSubmissions).toHaveLength(0);
+
+      const retryRead = page.waitForResponse(response => isReceiptRead(response.request()));
+      await button('Refresh receipt').click();
+      const retried = await retryRead;
+      expect(retried.request().postDataJSON()).toMatchObject({ submissionKey: refund.submissionKey });
+      expect(await retried.json()).toEqual({ kind: 'rejected', code: 'permission_denied' });
+      await browserExpect(button('Refresh receipt')).toBeEnabled();
+      expect(submissions()).toEqual([refund]);
+
+      await page.reload();
+      await open(page);
+      await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+      await browserExpect(button('Retry same submission')).toHaveCount(0);
+      expect(calls.filter(call => call.action === 'read').at(-1)?.input)
+        .toMatchObject({ submissionKey: refund.submissionKey });
+      await button('Re-enter adjustment details').click();
+      await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+      await fillCustom(page, 'credit', 25);
+      await button('Preview adjustment').click();
+      await browserExpect(button('Confirm adjustment')).toBeEnabled();
+      expect(submissions()).toEqual([refund]);
+      fixture.resolveLegs('succeeded', 'succeeded');
+      await button('Confirm adjustment').click();
+
+      if (uncertain) {
+        await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+        expect(submissions()).toEqual([refund]);
+        expect(acceptedSubmissions).toHaveLength(0);
+        fixture.restoreRefundPermission();
+        fixture.acceptSubmission();
+        await page.reload();
+        await open(page, 'Adjustment receipt');
+        await browserExpect(page.getByRole('dialog', { name: 'Adjustment receipt' }).getByRole('status'))
+          .toContainText('Refund to original payment method · USD 100.00');
+        expect(acceptedSubmissions).toMatchObject([refund]);
+        expect(submissions()).toEqual([refund]);
+      } else {
+        await browserExpect(dialog.getByRole('status').filter({ hasText: 'Issue account credit · USD 25.00' }))
+          .toBeVisible();
+        await browserExpect(dialog.getByText(/^Complete ·/)).toBeVisible();
+        await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
+        const [, credit] = submissions();
+        expect(credit).toMatchObject({ mode: 'credit', cash: 0, futureCredit: 2500 });
+        expect(credit.submissionKey).not.toBe(refund.submissionKey);
+        expect(acceptedSubmissions).toMatchObject([credit]);
+
+        await page.reload();
+        const receipt = await open(page, 'Adjustment receipt');
+        await browserExpect(receipt.getByRole('status')).toContainText('Issue account credit · USD 25.00');
+        await browserExpect(receipt.getByText(/^Complete ·/)).toBeVisible();
+        expect(submissions()).toEqual([refund, credit]);
+        expect(acceptedSubmissions).toMatchObject([credit]);
+      }
+    } finally { await fixture.close(); }
+  });
+
   it.each(['confirmation', 'later lookup', 'dismissed confirmation'] as const)(
     'retires a completed refund before a credit after permission loss (%s)',
     async completion => {

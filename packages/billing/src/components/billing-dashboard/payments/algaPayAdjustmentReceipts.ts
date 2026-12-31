@@ -12,6 +12,12 @@ type ReceiptRead =
   | { kind: 'authorized'; receipt: AdjustmentReceipt }
   | { kind: 'unavailable' | 'denied' | 'mismatched' | 'superseded' };
 
+const definitiveRejections = new Set([
+  'permissionDenied', 'invalidSubmission', 'openDispute', 'mappingRequired', 'staleQuote',
+  'pendingAch', 'achServiceConfirmation', 'unsupportedCashMethod', 'refundConnectionUnavailable',
+  'refundsDisabled', 'missingRefundGrant', 'refundWriterUnavailable', 'invalidRefundPayload',
+].map(code => `msp/billing:payments.adjustments.${code}`));
+
 function sameSettlement(left: AdjustmentReceipt['source'], right: AdjustmentReceipt['source']) {
   return left.invoiceId === right.invoiceId && left.paymentId === right.paymentId
     && left.allocationId === right.allocationId && left.transactionId === right.transactionId
@@ -210,22 +216,16 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       }
 
       const errorKey = getActionErrorMessageKey(result);
+      // Persist the submission decision before the independent receipt read.
+      // The locator only records it if this attempt still owns the key.
+      if (canRecordRejection && !ids.has(key) && errorKey && definitiveRejections.has(errorKey)) {
+        recordRejectedAdjustment(attempt);
+      }
       if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
-        if (canRecordRejection) recordRejectedAdjustment(attempt);
         return { kind: 'stale', result } as const;
       }
 
-      // The store can finish recovery after the dialog closes. A denied read
-      // alone is ambiguous, so keep the key active for uncertain outcomes.
-      const recovery = read(key, matches).then(receipt => {
-        if (inScope() && canRecordRejection && receipt.kind === 'denied' && !ids.has(key) && errorKey
-          && !['disabled', 'submissionFailed', 'submissionConflict', 'sourceUnavailable']
-            .some(code => errorKey.endsWith(`.${code}`))) {
-          recordRejectedAdjustment(attempt);
-        }
-        return receipt;
-      });
-      return { kind: 'rejected', result, recovery } as const;
+      return { kind: 'rejected', result, recovery: read(key, matches) } as const;
     },
   };
 }
