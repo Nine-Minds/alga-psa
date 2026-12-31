@@ -1082,11 +1082,11 @@ export function BentoTimelineTile({
     };
 
     return (
-      <div id={itemIdPrefix} className="space-y-1">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[rgb(var(--color-text-500))]">
+      <div id={itemIdPrefix} className="space-y-fact">
+        <div className="flex flex-wrap items-center gap-x-line gap-y-fact text-xs text-[rgb(var(--color-text-500))]">
           <span
             id={`${itemIdPrefix}-badge`}
-            className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-2 py-0.5 text-[11px] font-medium text-[rgb(var(--color-text-600))]"
+            className="inline-flex shrink-0 items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-toolbar py-title text-[11px] font-medium text-[rgb(var(--color-text-600))]"
           >
             {t('conversation.inboundChildReplies', 'Inbound replies on child tickets (view-only)')}
           </span>
@@ -1719,7 +1719,7 @@ function TimelineNodeView({ id, node, t }: { id: string; node: TimelineNode; t: 
       (iso) => formatDate(new Date(iso), { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
     );
     return (
-      <div id={`${id}-${node.sortId}`} className="flex gap-2.5 items-baseline pt-1.5">
+      <div id={`${id}-${node.sortId}`} className="flex gap-toolbar items-baseline pt-line">
         <div className="min-w-0 text-xs text-[rgb(var(--color-text-500))]">
           <p className={sla.isCorrection ? 'font-semibold text-[rgb(var(--color-text-800))]' : undefined}>
             {sla.title}
