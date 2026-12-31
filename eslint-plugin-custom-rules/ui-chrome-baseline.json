@@ -2511,12 +2511,10 @@
     "ui-settings-spacing": 1
   },
   "packages/integrations/src/components/email/admin/GmailDiagnosticsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 4
   },
   "packages/integrations/src/components/email/admin/Microsoft365DiagnosticsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-error-text": 1,
     "ui-overlay-spacing": 4
   },

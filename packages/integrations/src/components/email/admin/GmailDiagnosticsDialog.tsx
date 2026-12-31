@@ -112,21 +112,12 @@ export function GmailDiagnosticsDialog({
       report.summary.expectedWebhookUrl !== report.summary.actualAudience
   );
 
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="gmail-diag-close" variant="outline" onClick={onClose}>
-        {t('common.actions.close', { defaultValue: 'Close' })}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
       title={t('gmailDiagnostics.title', { defaultValue: 'Gmail delivery diagnostics' })}
       id="gmail-diagnostics"
-      footer={footer}
     >
       <DialogContent className="max-w-4xl">
         <DialogHeader>

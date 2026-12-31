@@ -110,16 +110,8 @@ export function Microsoft365DiagnosticsDialog({
 
   const overallStatusKey = `microsoft365.statuses.${report?.summary.overallStatus ?? 'skip'}`;
 
-  const footer = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button id="m365-diag-close" variant="outline" onClick={onClose}>
-        {t('common.actions.close', { defaultValue: 'Close' })}
-      </Button>
-    </div>
-  );
-
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title={title} id="microsoft-365-diagnostics" footer={footer}>
+    <Dialog isOpen={isOpen} onClose={onClose} title={title} id="microsoft-365-diagnostics">
       <DialogContent className="max-w-4xl">
         <DialogHeader>
           <DialogDescription>
