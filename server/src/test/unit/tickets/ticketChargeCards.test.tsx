@@ -204,7 +204,7 @@ describe('ticket fixed-fee service card', () => {
     ]);
     render(<TicketFixedFeeServicesCard ticketId="ticket-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
-    fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' }), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised' } });
     fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.fixedFees.updateTicketFixedFeeService).toHaveBeenCalledWith('fee-1', { quantity: 3, description: 'Revised' }));
@@ -259,7 +259,7 @@ describe('shared fixed-fee/material edit dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'fixedFeeServices.increaseQuantity' }));
     fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('The entry was already billed');
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('3');
+    expect(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' })).toHaveValue('3');
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -267,14 +267,19 @@ describe('shared fixed-fee/material edit dialog', () => {
     const onSave = vi.fn();
     render(<TicketChargeEditDialog id="charge-edit" quantity={1} description="" onClose={vi.fn()} onSave={onSave} />);
     for (const value of ['', '0', '2147483648']) {
-      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
-      expect(screen.getByRole('button', { name: 'actions.saveChanges' })).toBeDisabled();
+      fireEvent.change(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' }), { target: { value } });
+      const save = screen.getByRole('button', { name: 'actions.saveChanges' });
+      expect(save).toBeEnabled();
+      fireEvent.click(save);
+      expect(screen.getByRole('alert')).toHaveTextContent('fixedFeeServices.quantity');
+      expect(screen.getByText('common:form.missing.enterQuantity')).toBeInTheDocument();
+      expect(onSave).not.toHaveBeenCalled();
     }
     for (const value of ['1', '1.', '1.5']) {
-      fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value } });
+      fireEvent.change(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' }), { target: { value } });
     }
-    fireEvent.blur(screen.getByLabelText('fixedFeeServices.quantity'));
-    expect(screen.getByLabelText('fixedFeeServices.quantity')).toHaveValue('1');
+    fireEvent.blur(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' }));
+    expect(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' })).toHaveValue('1');
     expect(onSave).not.toHaveBeenCalled();
   });
 });
@@ -314,7 +319,7 @@ describe('ticket material editing controls', () => {
     ]);
     render(<TicketMaterialsCard ticketId="ticket-1" clientId="client-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'chargeEdit.edit' }));
-    fireEvent.change(screen.getByLabelText('fixedFeeServices.quantity'), { target: { value: '3' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'fixedFeeServices.quantity' }), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText('fixedFeeServices.description'), { target: { value: 'Revised widget' } });
     fireEvent.click(screen.getByRole('button', { name: 'actions.saveChanges' }));
     await waitFor(() => expect(state.materials.updateTicketMaterial).toHaveBeenCalledWith(

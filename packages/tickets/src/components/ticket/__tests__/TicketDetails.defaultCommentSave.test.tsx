@@ -121,7 +121,8 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children }: { isOpen?: boolean; children?: React.ReactNode }) => (isOpen ? <div>{children}</div> : null),
+  Dialog: ({ isOpen, children, footer }: { isOpen?: boolean; children?: React.ReactNode; footer?: React.ReactNode }) =>
+    isOpen ? <div>{children}{footer}</div> : null,
   DialogContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   DialogFooter: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));

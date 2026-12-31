@@ -3,7 +3,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
@@ -115,11 +115,12 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
 // The real dialog and select pull in Radix measurement APIs jsdom lacks; these
 // stand-ins keep the spec on the prompt's wiring.
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ id, isOpen, title, children }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode }) =>
+  Dialog: ({ id, isOpen, title, children, footer }: { id?: string; isOpen?: boolean; title?: string; children?: React.ReactNode; footer?: React.ReactNode }) =>
     isOpen ? (
       <div id={id}>
         <div>{title}</div>
         {children}
+        {footer}
       </div>
     ) : null,
   DialogContent: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -420,7 +421,7 @@ describe('TicketDetails edit-to-resolution close prompt', () => {
       expect(document.getElementById('ticket-details-resolution-close-prompt')).not.toBeNull();
     });
     // The board has exactly one closed status, so it is preselected.
-    expect(screen.getByLabelText('Close status')).toHaveValue('status-closed');
+    expect(within(screen.getByRole('group', { name: 'Close status' })).getByRole('combobox')).toHaveValue('status-closed');
   });
 
   it('does not offer the close for an edit that leaves is_resolution alone', async () => {
@@ -498,12 +499,12 @@ describe('TicketDetails edit-to-resolution close prompt', () => {
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
-  it('opens the blocked-close dialog when close rules are unmet and the customer is silenced', async () => {
+  it.each([true, false])('respects canOverride=%s when close is blocked and the customer is silenced', async (canOverride) => {
     checkTicketClosureMock.mockResolvedValue({
       wouldClose: true,
       allowed: false,
       failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
-      canOverride: true,
+      canOverride,
     });
     renderDetails();
     await flagCommentAsResolution();
@@ -517,6 +518,7 @@ describe('TicketDetails edit-to-resolution close prompt', () => {
     await waitFor(() => {
       expect(document.getElementById('ticket-details-close-blocked-dialog')).not.toBeNull();
     });
+    expect(Boolean(document.getElementById('ticket-details-close-blocked-close-anyway'))).toBe(canOverride);
     expect(updateTicketMock).not.toHaveBeenCalled();
   });
 });

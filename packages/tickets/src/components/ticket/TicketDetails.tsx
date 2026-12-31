@@ -732,7 +732,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     );
 
     const submitCloseOverride = async () => {
-        if (!closeBlockedDialog.statusId || !ticket.ticket_id) return;
+        if (!closeBlockedDialog.canOverride || !closeBlockedDialog.statusId || !ticket.ticket_id) return;
         setIsSubmittingCloseOverride(true);
         try {
             // Close rules were already overridden, so only the propagation
@@ -4775,15 +4775,17 @@ const handleClose = () => {
                       >
                         {t('actions.cancel', 'Cancel')}
                       </Button>
-                      <Button
-                        id={`${id}-close-blocked-close-anyway`}
-                        variant="destructive"
-                        type="submit"
-                        form={`${id}-close-blocked-form`}
-                        disabled={isSubmittingCloseOverride}
-                      >
-                        {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
-                      </Button>
+                      {closeBlockedDialog.canOverride && (
+                        <Button
+                          id={`${id}-close-blocked-close-anyway`}
+                          variant="destructive"
+                          type="submit"
+                          form={`${id}-close-blocked-form`}
+                          disabled={isSubmittingCloseOverride}
+                        >
+                          {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
+                        </Button>
+                      )}
                     </>
                   }
                 >
