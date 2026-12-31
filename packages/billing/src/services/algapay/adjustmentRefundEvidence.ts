@@ -157,7 +157,6 @@ export async function findConflictingRefundScopes(
     // settlement. They cannot cancel a surviving anchor on another settlement.
     const possible = (anchored.some(candidate => !candidate.neverDispatched) ? anchored : inScope)
       .filter(candidate => !candidate.neverDispatched);
-    const replay = possible.filter(candidate => candidate.mayReplayAcknowledgment);
     const bound = owner?.settlement.transaction_id === scope.settlement.transaction_id ? owner : undefined;
     return {
       ...scope,
@@ -168,7 +167,8 @@ export async function findConflictingRefundScopes(
       // explicitly proves no effect for every financially possible command.
       possibleCommandIds: possible.map(candidate => candidate.commandId),
       neverDispatchedCommandIds: inScope.filter(candidate => candidate.neverDispatched).map(candidate => candidate.commandId),
-      acknowledgmentReplayCommandId: replay.length === 1 ? replay[0].commandId : undefined,
+      acknowledgmentReplayCommandIds: possible.filter(candidate => candidate.mayReplayAcknowledgment)
+        .map(candidate => candidate.commandId),
       failureTransactionIds: possible.flatMap(candidate => candidate.failure?.transaction_id ?? []),
       hasUnresolvedAttempt: inScope.some(candidate => candidate.unresolved),
     };

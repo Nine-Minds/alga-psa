@@ -41,6 +41,22 @@ export function activeRefundIdentityDetections(history: AlgapayDiscrepancyHistor
     index > lastResolution && entry.action === 'detected' && !verified.has(index) ? [{ entry, index }] : []);
 }
 
+export function refundAcknowledgmentReplayCandidates(metadata: Record<string, unknown> = {}): string[] {
+  const replay = metadata.acknowledgment_replay_commands;
+  if (Array.isArray(replay)) return replay.filter(id => typeof id === 'string');
+  if (typeof metadata.acknowledgment_replay_command === 'string') return [metadata.acknowledgment_replay_command];
+
+  const scope = metadata.refund_scope_commands;
+  if (!Array.isArray(scope)) return [];
+  // Earlier rows omitted the replay marker when several scoped commands
+  // could have moved money. The worker still requires a current dispatch
+  // with no acknowledgment before it can use this historical association.
+  const historicalMulti = Boolean(metadata.refund_observation_id) && Array.isArray(metadata.refund_unsent_commands) &&
+    metadata.bound_to_failed_refund === false && scope.length > 1;
+  return historicalMulti || (!metadata.refund_observation_id && scope.length === 1)
+    ? scope.filter(id => typeof id === 'string') : [];
+}
+
 /** Staff acknowledgment cannot overturn quarantined financial evidence. */
 export async function hasUnresolvedRefundIdentity(
   trx: Knex.Transaction, tenant: string, connectionId: string, sourceTransactionId: string,
@@ -56,15 +72,8 @@ export async function hasUnresolvedRefundIdentity(
   return (await unresolved.select('history')).some(({ history }) => {
     if (!Array.isArray(history)) return true;
     const active = activeRefundIdentityDetections(history);
-    return !active.length || active.some(({ entry: { metadata } }) => {
-      if (metadata?.acknowledgment_replay_command === acknowledgmentReplayCommandId) return false;
-      // Older single-observation reviews retained the possible command list
-      // but omitted its replay marker. A singleton still identifies the
-      // same dispatch. The worker checks that it remains unacknowledged.
-      const candidates = metadata?.refund_scope_commands;
-      return Boolean(metadata?.refund_observation_id || !Array.isArray(candidates) ||
-        candidates.length !== 1 || candidates[0] !== acknowledgmentReplayCommandId);
-    });
+    return !active.length || active.some(({ entry }) =>
+      !refundAcknowledgmentReplayCandidates(entry.metadata).includes(acknowledgmentReplayCommandId));
   });
 }
 

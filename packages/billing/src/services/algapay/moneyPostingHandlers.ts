@@ -59,7 +59,7 @@ import { ALGAPAY_PROVIDER } from './types';
 import {
   CONTRADICTORY_REFUND, DEFERRED_REFUND_SUCCESS, REFUND_ENTITLEMENT_ALREADY_PAID,
   REFUND_IDENTITY_PREFIX, REFUND_IDENTITY_VERIFIED, REFUND_OBSERVATION_VERIFIED, activeRefundIdentityDetections,
-  refundIdentityDedupeKey, refundIdentityDiscrepancies, refundScopeDedupeKey,
+  refundAcknowledgmentReplayCandidates, refundIdentityDedupeKey, refundIdentityDiscrepancies, refundScopeDedupeKey,
 } from './adjustmentRefundConflict';
 import { correlateAdjustmentRefund, findConflictingRefundScopes, type MatchedRefund, type RefundEvidence } from './adjustmentRefundEvidence';
 import { postConsumedRefundCorrection } from './consumedRefundCorrection';
@@ -435,8 +435,8 @@ async function resolveVerifiedRefundIdentity(
 ) {
   const snapshot = ctx.refundSnapshot;
   if (evidence.status === 'failed' && (!snapshot || !hasCompleteRefundSnapshotRoute(ctx, evidence, delegation))) return;
+  if (!match.attempt.command_id) return;
   const commandId = match.attempt.command_id;
-  if (!commandId) return;
   const settlementId = match.adjustment.source_transaction_id;
   const refundKey = refundIdentityDedupeKey(evidence.transactionId, settlementId);
   if (snapshot?.deferVerification) {
@@ -482,22 +482,54 @@ async function resolveVerifiedRefundIdentity(
   };
   async function verify(
     discrepancy: AlgapayReconciliationDiscrepancyRow,
-    covers: (metadata: Record<string, unknown>) => boolean,
+    covers: (metadata: Record<string, unknown>) => boolean | { candidates: string[]; accountsObservation: boolean },
     collectLinks: boolean,
   ) {
-    const detections = activeRefundIdentityDetections(normalizeHistory(discrepancy.history));
+    const history = normalizeHistory(discrepancy.history);
+    const detections = activeRefundIdentityDetections(history);
     const indexes: number[] = [];
     const observations: string[] = [];
+    const candidateIndexes: number[] = [];
+    const accountedCandidateIndexes: number[] = [];
     for (const detection of detections) {
       const metadata = detection.entry.metadata ?? {};
-      if (!covers(metadata) || !await refundEvidenceCoversDetection(ctx, discrepancy, detection)) continue;
+      const coverage = covers(metadata);
+      if (!coverage || !await refundEvidenceCoversDetection(ctx, discrepancy, detection)) continue;
+      if (typeof coverage === 'object') {
+        // Persist each command's proof against this detection. Evidence for
+        // one refund can identify the observation without resolving the
+        // financial uncertainty about the other commands in its scope.
+        const proofs = new Map<string, { status: unknown; accountsObservation: boolean }>();
+        for (const entry of history) {
+          const prior = entry.metadata;
+          if (entry.action !== REFUND_OBSERVATION_VERIFIED || typeof prior?.command_id !== 'string' ||
+            !Array.isArray(prior.candidate_detection_indexes) || !prior.candidate_detection_indexes.includes(detection.index)) continue;
+          proofs.set(prior.command_id, {
+            status: prior.status,
+            accountsObservation: Array.isArray(prior.accounted_candidate_detection_indexes) &&
+              prior.accounted_candidate_detection_indexes.includes(detection.index),
+          });
+        }
+        const prior = proofs.get(commandId);
+        proofs.set(commandId, { status: evidence.status, accountsObservation: coverage.accountsObservation });
+        const complete = coverage.candidates.every(id => proofs.has(id));
+        const accountedFor = coverage.candidates.some(id => proofs.get(id)?.accountsObservation) ||
+          coverage.candidates.every(id => proofs.get(id)?.status === 'failed');
+        if (!complete || !accountedFor) {
+          if (prior?.status !== evidence.status || prior.accountsObservation !== coverage.accountsObservation) {
+            candidateIndexes.push(detection.index);
+            if (coverage.accountsObservation) accountedCandidateIndexes.push(detection.index);
+          }
+          continue;
+        }
+      }
       indexes.push(detection.index);
       if (collectLinks && typeof metadata.refund_observation_id === 'string') {
         accounted.add(metadata.refund_observation_id);
         observations.push(metadata.refund_observation_id);
       }
     }
-    if (!indexes.length) return;
+    if (!indexes.length && !candidateIndexes.length) return;
     const proof = { ...verification, refund_observations: observations };
     const note = 'Matched authoritative refund evidence to the original command and settlement.';
     if (indexes.length === detections.length) {
@@ -507,12 +539,16 @@ async function resolveVerifiedRefundIdentity(
     } else {
       const entry: AlgapayDiscrepancyHistoryEntry = {
         action: REFUND_OBSERVATION_VERIFIED, note, at: ctx.clock().toISOString(), actor_id: null,
-        metadata: { ...proof, detection_indexes: indexes },
+        metadata: {
+          ...proof, detection_indexes: indexes,
+          candidate_detection_indexes: candidateIndexes,
+          accounted_candidate_detection_indexes: accountedCandidateIndexes,
+        },
       };
       await algapayTables(ctx.trx, ctx.tenant).reconciliationDiscrepancies()
         .where({ connection_id: ctx.connectionId, discrepancy_id: discrepancy.discrepancy_id })
         .update({
-          history: ctx.trx.raw('?::jsonb', [JSON.stringify([...normalizeHistory(discrepancy.history), entry])]),
+          history: ctx.trx.raw('?::jsonb', [JSON.stringify([...history, entry])]),
           updated_at: ctx.clock(),
         });
     }
@@ -528,17 +564,19 @@ async function resolveVerifiedRefundIdentity(
           (!metadata.refund_bound_command || metadata.refund_bound_command === commandId);
       }
       if (!commandIds.includes(commandId)) return false;
-      // A command replay associates only an observation whose financial
-      // identity agrees after acknowledgment. Keep other candidates in history.
-      const exact = discrepancy.dedupe_key === refundKey && metadata.acknowledgment_replay_command === commandId;
+      const replay = refundAcknowledgmentReplayCandidates(metadata);
+      const exact = discrepancy.dedupe_key === refundKey && replay.length === 1 && replay[0] === commandId;
+      const observed = metadata.refund_financial_anchors;
+      const matchesObservedAnchor = Array.isArray(observed) ? observed.some(anchor => anchors.includes(anchor)) :
+        [[metadata.observed_transaction_id, evidence.transactionId], [metadata.observed_allocation_id, evidence.allocationId],
+          [metadata.observed_refund_id, match.refundId]].some(([observedId, verifiedId]) =>
+          observedId === verifiedId && observedId !== '[REDACTED]');
+      const accountedElsewhere = typeof metadata.refund_observation_id === 'string' &&
+        previouslyAccounted.has(metadata.refund_observation_id);
+      if (replay.length > 1) {
+        return { candidates: commandIds, accountsObservation: matchesObservedAnchor || accountedElsewhere };
+      }
       if (evidence.status === 'succeeded') {
-        const observed = metadata.refund_financial_anchors;
-        const matchesObservedAnchor = Array.isArray(observed) ? observed.some(anchor => anchors.includes(anchor)) :
-          [[metadata.observed_transaction_id, evidence.transactionId], [metadata.observed_allocation_id, evidence.allocationId],
-            [metadata.observed_refund_id, match.refundId]].some(([observedId, verifiedId]) =>
-            observedId === verifiedId && observedId !== '[REDACTED]');
-        const accountedElsewhere = typeof metadata.refund_observation_id === 'string' &&
-          previouslyAccounted.has(metadata.refund_observation_id);
         // If another settlement already accounted for the observation, proof
         // of this candidate's outcome establishes that no uncertainty remains here.
         return exact || (commandIds.length === 1 && (accountedElsewhere || matchesObservedAnchor)) ||
@@ -2488,8 +2526,8 @@ async function recordRefundConflict(
     const refundScope = Boolean(scope && !scope.failure);
     // Keep the observed transaction in the dedupe key until verification
     // can promote it to a financial identifier on this same review.
-    const replayCommandId = scope?.acknowledgmentReplayCommandId;
-    const refundSpecific = replayCommandId ||
+    const replayCommandIds = scope?.acknowledgmentReplayCommandIds ?? [];
+    const refundSpecific = replayCommandIds.length > 0 ||
       (options.deferredRefund && originalTransactionId === incoming.originalTransactionId);
     const dedupeKey = refundScope && !refundSpecific ? refundScopeDedupeKey(originalTransactionId)
       : refundIdentityDedupeKey(transactionId, originalTransactionId);
@@ -2530,8 +2568,8 @@ async function recordRefundConflict(
         ...(scope && !scope.failure && {
           refund_scope_commands: scope.possibleCommandIds,
           refund_unsent_commands: scope.neverDispatchedCommandIds,
+          acknowledgment_replay_commands: replayCommandIds,
         }),
-        ...(replayCommandId && { acknowledgment_replay_command: replayCommandId }),
         observed_status: incoming.status,
         observed_refund_id: incoming.refundId && sanitizeSyncDetail(incoming.refundId, 128),
         observed_transaction_id: sanitizeSyncDetail(incoming.transactionId, 128),
