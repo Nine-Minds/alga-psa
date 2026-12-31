@@ -2,6 +2,7 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
+import { useFormFieldControl } from '@alga-psa/ui/components/FormFieldContext';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,7 +21,8 @@ const actionMocks = vi.hoisted(() => ({
 }));
 
 const i18nMocks = vi.hoisted(() => ({
-  t: vi.fn((key: string, options?: { defaultValue?: string; [key: string]: unknown }) => {
+  t: vi.fn((key: string, options?: string | { defaultValue?: string; [key: string]: unknown }) => {
+    if (typeof options === 'string') return options;
     const template = options?.defaultValue ?? key;
     return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options?.[name] ?? `{{${name}}}`));
   }),
@@ -175,15 +177,17 @@ vi.mock('@alga-psa/ui/components/Button', () => ({
     onClick,
     disabled,
     id,
+    form,
     type = 'button'
   }: {
     children: React.ReactNode;
     onClick?: () => void;
     disabled?: boolean;
     id?: string;
+    form?: string;
     type?: 'button' | 'submit' | 'reset';
   }) => (
-    <button type={type} onClick={onClick} disabled={disabled} id={id}>
+    <button type={type} form={form} onClick={onClick} disabled={disabled} id={id}>
       {children}
     </button>
   )
@@ -194,7 +198,7 @@ vi.mock('@alga-psa/ui/components/Badge', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
-  default: ({
+  default: function MockSelect({
     value,
     onValueChange,
     options,
@@ -206,25 +210,29 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
     onValueChange: (value: string) => void;
     options: Array<{ value: string; label: React.ReactNode; textValue?: string; disabled?: boolean }>;
     label?: string;
-    id?: string;
+    id: string;
     disabled?: boolean;
-  }) => (
-    <label>
-      {label ?? id}
-      <select
-        aria-label={label ?? id ?? 'select'}
-        value={value ?? ''}
-        disabled={disabled}
-        onChange={(event) => onValueChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value} disabled={option.disabled}>
-            {typeof option.label === 'string' ? option.label : (option.textValue ?? option.value)}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
+  }) {
+    const field = useFormFieldControl(id);
+    return (
+      <label>
+        {label ?? id}
+        <select
+          id={id}
+          aria-label={field.labelText || label || id || 'select'}
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(event) => onValueChange(event.target.value)}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value} disabled={option.disabled}>
+              {typeof option.label === 'string' ? option.label : (option.textValue ?? option.value)}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  },
 }));
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -309,7 +317,7 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
     value,
     onChange
   }: {
-    id?: string;
+    id: string;
     label?: string;
     value?: string;
     onChange?: (value: string) => void;
@@ -318,7 +326,7 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
       {label ?? id}
       <input
         id={id}
-        aria-label={label ?? id ?? 'time'}
+        aria-label={useFormFieldControl(id).labelText || label || id || 'time'}
         type="time"
         value={value ?? ''}
         onChange={(event) => onChange?.(event.target.value)}
@@ -334,7 +342,7 @@ vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
     value,
     onChange
   }: {
-    id?: string;
+    id: string;
     label?: string;
     value?: Date;
     onChange?: (value: Date | undefined) => void;
@@ -343,7 +351,7 @@ vi.mock('@alga-psa/ui/components/DateTimePicker', () => ({
       {label ?? id}
       <input
         id={id}
-        aria-label={label ?? id ?? 'datetime'}
+        aria-label={useFormFieldControl(id).labelText || label || id || 'datetime'}
         type="datetime-local"
         value={value ? value.toISOString().slice(0, 16) : ''}
         onChange={(event) => onChange?.(event.target.value ? new Date(event.target.value) : undefined)}
@@ -363,25 +371,28 @@ vi.mock('@alga-psa/ui/components/Input', () => ({
     ...props
   }: {
     label?: string;
-    id?: string;
+    id: string;
     value?: string;
     onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
     type?: string;
     disabled?: boolean;
     [key: string]: unknown;
-  }) => (
-    <label>
-      {label ?? id}
-      <input
-        aria-label={(props['aria-label'] as string | undefined) ?? label ?? id ?? 'input'}
-        id={id}
-        type={type}
-        value={value ?? ''}
-        onChange={onChange}
-        disabled={disabled}
-      />
-    </label>
-  )
+  }) => {
+    const field = useFormFieldControl(id);
+    return (
+      <label>
+        {label ?? id}
+        <input
+          aria-label={(props['aria-label'] as string | undefined) ?? label ?? field.labelText ?? id ?? 'input'}
+          id={id}
+          type={type}
+          value={value ?? ''}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      </label>
+    );
+  }
 }));
 
 vi.mock('@alga-psa/ui/components/TextArea', () => ({
@@ -527,6 +538,16 @@ describe('Schedules', () => {
     } catch {}
     vi.useRealTimers();
   });
+
+  const tryInvalidSchedule = (...fields: string[]) => {
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    expect(actionMocks.createWorkflowScheduleAction).not.toHaveBeenCalled();
+    for (const name of fields) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('data-field-link');
+    }
+  };
 
   const renderSchedules = async () => {
     render(<Schedules />);
@@ -683,7 +704,7 @@ describe('Schedules', () => {
     fireEvent.click(screen.getByText('New schedule'));
     await screen.findByRole('dialog', { name: 'Create schedule' });
     expect(await screen.findByLabelText('Run at')).toBeInTheDocument();
-    expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
+    tryInvalidSchedule('Workflow', 'Schedule name');
   });
 
   it('shows the runAt input for one-time schedules', async () => {
@@ -756,14 +777,14 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Filtered schedule without default' } });
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-510' } });
 
-    expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
+    tryInvalidSchedule('Run on');
 
     fireEvent.change(calendarSource, { target: { value: 'specific' } });
     const scheduleSelect = screen.getByLabelText('Business-hours schedule');
     fireEvent.change(scheduleSelect, { target: { value: 'bh-night' } });
 
     await waitFor(() => {
-      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     });
   });
 
@@ -817,7 +838,7 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-300' } });
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:45' } });
     fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: 'America/Chicago' } });
-    fireEvent.click(screen.getByText('Create schedule', { selector: 'button' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(actionMocks.createWorkflowScheduleAction).toHaveBeenCalledWith(expect.objectContaining({
@@ -850,9 +871,9 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Frequency'), { target: { value: 'weekly' } });
     fireEvent.click(screen.getByRole('button', { name: 'Mon' }));
 
+    tryInvalidSchedule('Frequency');
     await waitFor(() => {
       expect(screen.getByText('Choose at least one weekday.')).toBeInTheDocument();
-      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
@@ -896,9 +917,9 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Daily sync' } });
     fireEvent.change(screen.getByLabelText('Run at'), { target: { value: '2026-03-10T09:00' } });
 
+    tryInvalidSchedule('Payload');
     await waitFor(() => {
       expect(screen.getAllByText('Required field missing.').length).toBeGreaterThan(0);
-      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
@@ -919,9 +940,9 @@ describe('Schedules', () => {
       target: { value: JSON.stringify({ notify: true }, null, 2) }
     });
 
+    tryInvalidSchedule('Payload');
     await waitFor(() => {
       expect(screen.getByText(/customerId: Required field missing\./)).toBeInTheDocument();
-      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
@@ -934,9 +955,9 @@ describe('Schedules', () => {
       target: { value: workflowFixtures[2].workflow_id }
     });
 
+    tryInvalidSchedule('Workflow');
     await waitFor(() => {
       expect(screen.getByText('Schedules are only supported for workflows with a pinned payload schema.')).toBeInTheDocument();
-      expect(screen.getByText('Create schedule', { selector: 'button' })).toBeDisabled();
     });
   });
 
@@ -958,7 +979,7 @@ describe('Schedules', () => {
     fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Filtered schedule' } });
     fireEvent.change(screen.getByLabelText('Run on'), { target: { value: 'business' } });
     fireEvent.change(screen.getByLabelText('customerId'), { target: { value: 'C-500' } });
-    fireEvent.click(screen.getByText('Create schedule', { selector: 'button' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(screen.getByText('Business/non-business day filters require a default business-hours schedule or a specific override.')).toBeInTheDocument();
