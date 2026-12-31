@@ -1736,9 +1736,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await f.payments()).toHaveLength(2);
   }, 30_000);
 
-  async function closeContradictoryRefundReview(f: AdjustmentFixture, attemptId = f.attempt.attempt_id) {
+  function closeContradictoryRefundReview(f: AdjustmentFixture, attemptId = f.attempt.attempt_id) {
+    return closeRefundReview(f, `refund_contradictory_success:${attemptId}`);
+  }
+
+  async function closeRefundReview(f: AdjustmentFixture, dedupeKey: string) {
     const result = await db.transaction(trx => resolveReconciliationDiscrepancyByDedupeKeyInTx(
-      trx, f.tenant, f.connectionId, `refund_contradictory_success:${attemptId}`,
+      trx, f.tenant, f.connectionId, dedupeKey,
       { action: 'staff_resolved', actorId: f.user.user_id, note: 'Reviewed the reversal' },
       host.clock.now(),
     ));
@@ -2453,6 +2457,12 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await recordRecoveryEvidence(f, `two failures ${path} ${retryFailure}`, 'after closure and replay');
   }, 30_000);
 
+  function refundPayoutReviews(f: AdjustmentFixture) {
+    return db('algapay_reconciliation_discrepancies').where({
+      tenant: f.tenant, connection_id: f.connectionId, conflict_kind: 'reversal_mismatch',
+    }).orderBy('discrepancy_id');
+  }
+
   it('T019 records both verified cash movements when an in-flight retry also succeeds', async () => {
     const f = await adjustmentFixture(50000, 10000, 'refund', true);
     const original = await failCash(f);
@@ -2461,7 +2471,7 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     await expectOrdinaryLateRefund(f);
     expect(await f.deliver(successor.refund)).toMatchObject({ status: 'applied' });
     expect(await f.deliver(successor.refund)).toMatchObject({ status: 'applied' });
-    await closeContradictoryRefundReview(f);
+    for (const review of await refundPayoutReviews(f)) await closeRefundReview(f, review.dedupe_key);
     await expectBalances(f, 30000, 10000, 0, 10000);
     expect((await f.payments()).map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, -10000, 50000]);
     const effects = await f.effects();
@@ -2475,6 +2485,147 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       maximumGross: 30000, invoice: { reversed: 20000, reserved: 0, issuedCredit: 0 },
     });
     expect(refundRequests).toHaveLength(1);
+  }, 30_000);
+
+  it('T019 repair acceptance reclaims an acknowledged retry after original late success', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const original = await failCash(f);
+    expect(await retry(f)).toMatchObject({ kind: 'retry_accepted', attemptNumber: 2 });
+    await control('algapay/faults/lost-response/arm', { operation: 'POST /refunds', mode: 'destroy' });
+    expect(await f.engine.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ retried: 1 });
+    const successor = (await f.ledger.attempts().latest(f.adjustment.adjustment_id, f.leg.leg_id))!;
+    const command = () => f.cashCommands().where({ command_id: successor.command_id });
+    const acknowledgment = await f.providerRefund({
+      idempotencyKey: successor.attempt_id, initiatorReference: successor.attempt_id,
+    });
+    expect(await f.deliver(acknowledgment)).toMatchObject({ status: 'ignored' });
+    expect(await f.payments()).toEqual([f.source]);
+
+    // Persist the response as the interrupted worker would, before local replay.
+    const { payload } = await command().first();
+    const savedAcknowledgment = {
+      ...payload, remote_refund_id: acknowledgment.refund_id, remote_transaction_id: acknowledgment.transaction_id,
+      remote_allocation_id: acknowledgment.allocation_id, remote_request_id: acknowledgment.request_id,
+      remote_external_reference: acknowledgment.external_reference,
+    };
+    await command().update({ status: 'in_flight', updated_at: host.clock.now(), payload: savedAcknowledgment });
+    expect(await f.deliver(original)).toMatchObject({ status: 'applied' });
+    await expectOrdinaryLateRefund(f);
+    await command().update({ updated_at: new Date(0) });
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayRefundHandlers(registry);
+    const restarted = makeMoneyEngine({ registry });
+    for (const invalid of [
+      { ...payload, remote_refund_id: acknowledgment.refund_id, remote_transaction_id: acknowledgment.transaction_id },
+      { ...savedAcknowledgment, remote_request_id: 'another_request' },
+    ]) {
+      await command().update({ payload: invalid });
+      expect(await restarted.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 0, deferred: 0 });
+      expect(refundRequests).toHaveLength(2);
+    }
+    await command().update({ payload: savedAcknowledgment });
+    const dispatch = await restarted.dispatchOutbox(f.tenant, f.connectionId);
+    await recordRecoveryEvidence(f, 'acknowledged retry restart', 'after expired lease recovery', dispatch);
+    expect(dispatch).toMatchObject({ succeeded: 1 });
+    const payments = await f.payments();
+    const effects = await f.effects();
+    expect(payments.map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, -10000, 50000]);
+    expect(effects.map(effect => effect.effect_kind).sort()).toEqual(['cash_reversal', 'consumed_adjustment']);
+    await expectBalances(f, 30000, 10000, 0, 10000);
+    expect(await f.ledger.attempts().findOne({ attempt_id: successor.attempt_id })).toMatchObject({ state: 'succeeded' });
+    expect(await command().first()).toMatchObject({ status: 'succeeded' });
+    for (const review of await refundPayoutReviews(f)) await closeRefundReview(f, review.dedupe_key);
+    const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+    expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({ invoice: { reversed: 20000, reserved: 0 } });
+    expect(await restarted.dispatchOutbox(f.tenant, f.connectionId)).toMatchObject({ succeeded: 0 });
+    expect(new Set(await f.payments())).toEqual(new Set(payments));
+    expect(new Set(await f.effects())).toEqual(new Set(effects));
+    expect(refundRequests).toEqual([refundRequests[0], refundRequests[0]]);
+  }, 30_000);
+
+  it.each(['event', 'snapshot'] as const)('T019 repair acceptance opens a new Finance review after early closure (%s)', async path => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const original = await failCash(f);
+    const successor = await dispatchCashRetry(f, original);
+    expect(await f.deliver(original)).toMatchObject({ status: 'applied' });
+    await closeContradictoryRefundReview(f);
+    const reviews = () => refundPayoutReviews(f);
+    const [closed] = await reviews();
+    const deliver = definitiveRefund(f, successor.refund, path);
+    await deliver();
+    const payments = await f.payments();
+    const effects = await f.effects();
+    await expectBalances(f, 30000, 10000, 0, 10000);
+    expect(payments.map(row => Number(row.amount)).sort((a, b) => a - b)).toEqual([-10000, -10000, 50000]);
+    expect(effects.map(effect => effect.effect_kind).sort()).toEqual(['cash_reversal', 'consumed_adjustment']);
+    expect(await f.ledger.attempts().findOne({ attempt_id: successor.attempt.attempt_id })).toMatchObject({ state: 'succeeded' });
+    const after = await reviews();
+    await recordRecoveryEvidence(f, 'early Finance closure', path);
+    expect(after).toHaveLength(2);
+    expect(after).toContainEqual(closed);
+    expect(after.filter(row => row.status === 'open')).toHaveLength(1);
+    expect(await retry(f, successor.attempt)).toMatchObject({ code: 'source_unavailable' });
+    expect(await convert(f)).toMatchObject({ code: 'source_unavailable' });
+    expect(await release(f)).toMatchObject({ code: 'source_unavailable' });
+    await expect(db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId)))
+      .rejects.toThrow('Resolve the outstanding AlgaPay financial discrepancy');
+    await deliver();
+    await f.deliver(successor.refund);
+    await f.engine.dispatchOutbox(f.tenant, f.connectionId);
+    expect(await reviews()).toEqual(after);
+    expect(new Set(await f.payments())).toEqual(new Set(payments));
+    expect(new Set(await f.effects())).toEqual(new Set(effects));
+    await closeRefundReview(f, after.find(row => row.status === 'open')!.dedupe_key);
+    const [{ state }] = await db.transaction(trx => inspectAlgaPayAdjustmentSettlements(trx, f.tenant, f.invoiceId));
+    expect(calculateSettlementCapacity(state, 'credit')).toMatchObject({ invoice: { reversed: 20000, reserved: 0, issuedCredit: 0 } });
+    expect(await retry(f, successor.attempt)).toMatchObject({ kind: 'rejected' });
+    expect(refundRequests).toHaveLength(1);
+  }, 30_000);
+
+  it('T019 repair acceptance reconciles both incorrect IDs on a pre-ack snapshot reversal', async () => {
+    const f = await adjustmentFixture(50000, 10000, 'refund', true);
+    const refund = await beginRefundRecovery(f, true);
+    const { snapshot, apply } = failedRefundSnapshot(f, refund);
+    const corrected = { ...snapshot.reversals[0], status: 'succeeded', reversal_id: 'dual_identifier_reversal' };
+    const incompatible = { ...corrected, transaction_id: 'wrong_transaction', allocation_id: 'wrong_allocation' };
+    const incompatibleSnapshot = { ...snapshot, reversals: [incompatible] };
+    await apply(incompatibleSnapshot);
+    await replayRefundAcknowledgment(f);
+    const reviews = refundIdentityReviews(f);
+    const before = await reviews();
+    await recordRecoveryEvidence(f, 'dual identifier snapshot', 'after exact POST replay');
+    expect(before).toMatchObject([{ status: 'open' }]);
+    await expectRefundRecoveryHeld(f);
+    expect(await f.payments()).toEqual([f.source]);
+    expect(await f.effects()).toEqual([]);
+
+    const independent = await adjustmentFixture(50000, 10000, 'refund', true, f);
+    const failure = await failCash(independent);
+    await independent.deliver({ ...failure, allocation_id: 'independent_wrong_allocation' });
+    const independentHistory = await refundIdentityReviews(independent)();
+    expect(independentHistory).toMatchObject([{ status: 'open' }]);
+
+    host.clock.advance(1000);
+    const authoritative = { ...snapshot, snapshot_id: 'corrected_snapshot',
+      generated_at: host.clock.now().toISOString(), reversals: [corrected] };
+    await apply(authoritative);
+    const after = await reviews();
+    expect(after).toMatchObject([{ status: 'resolved', history: expect.arrayContaining(before[0].history) }]);
+    const observation = await db('algapay_transaction_identities').where({
+      tenant: f.tenant, connection_id: f.connectionId, transaction_id: incompatible.transaction_id,
+    }).first();
+    expect(observation.metadata.archived_deferred_refunds).toMatchObject([{
+      evidence: { transactionId: incompatible.transaction_id, allocationId: incompatible.allocation_id,
+        snapshotReversalId: incompatible.reversal_id },
+    }]);
+    expect(observation.metadata).not.toHaveProperty('deferred_refund');
+    await apply(incompatibleSnapshot);
+    await apply(authoritative);
+    expect(await reviews()).toEqual(after);
+    expect(await refundIdentityReviews(independent)()).toEqual(independentHistory);
+    expect(await convert(independent)).toMatchObject({ code: 'source_unavailable' });
+    await expectReconciledOrdinaryRefund(f, 3);
+    await recordRecoveryEvidence(f, 'dual identifier snapshot', 'after authoritative verification and replay');
   }, 30_000);
 
   it('T019 resolves deferred original success after the retry succeeded', async () => {

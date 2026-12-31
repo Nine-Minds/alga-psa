@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
 import {
   ALGAPAY_ADJUSTMENT_TABLES, algapayAdjustmentTables, algapayTables, tenantDb,
@@ -56,6 +57,15 @@ export function acknowledgedRefundIdentity(payload: RefundCreateCommandPayload, 
     externalReference: payload.remote_external_reference,
     refundId: payload.remote_refund_id,
   };
+}
+
+/** Stable observation identity across revisions of a snapshot reversal. */
+export function refundSnapshotReversalIdentity(evidence: RefundEvidence) {
+  if (!evidence.snapshotReversalId || !evidence.requestId) return;
+  return createHash('sha256').update(JSON.stringify([
+    evidence.snapshotReversalId, evidence.originalTransactionId, evidence.paymentId,
+    evidence.requestId, evidence.amount, evidence.currency,
+  ])).digest('hex');
 }
 
 export interface MatchedRefund {

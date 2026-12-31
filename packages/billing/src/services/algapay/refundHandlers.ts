@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import type { Knex } from 'knex';
 import {
   algapayAdjustmentTables, algapayTables,
   type AlgapayAdjustmentAttemptRow,
@@ -143,6 +144,50 @@ export function isRefundCommandAwaitingIngestion(
   return true;
 }
 
+const REFUND_ACKNOWLEDGMENT_FIELDS = [
+  'remote_refund_id', 'remote_transaction_id', 'remote_allocation_id', 'remote_request_id', 'remote_external_reference',
+] as const;
+
+function hasRefundAcknowledgmentFields(payload: RefundCreateCommandPayload) {
+  return REFUND_ACKNOWLEDGMENT_FIELDS.some(field => payload[field] !== undefined);
+}
+
+/** An adjustment acknowledgment authorizes local replay of independently received evidence. */
+export async function readRefundAcknowledgment(
+  trx: Knex.Transaction, tenant: string, command: AlgapayCommandOutboxRow,
+  attempt: AlgapayAdjustmentAttemptRow,
+) {
+  const parsed = RefundCreateCommandPayloadSchema.safeParse(command.payload);
+  if (!parsed.success || !REFUND_ACKNOWLEDGMENT_FIELDS.every(field => parsed.data[field]) ||
+    parsed.data.remote_transaction_id === parsed.data.original_transaction_id ||
+    command.operation !== ALGAPAY_OPERATION_REFUND_CREATE || !command.delegation_id ||
+    command.connection_id !== attempt.connection_id || command.command_id !== attempt.command_id ||
+    command.idempotency_key !== adjustmentRefundCommandKey(attempt) ||
+    parsed.data.initiator_reference !== command.idempotency_key ||
+    (attempt.remote_ref && parsed.data.remote_refund_id !== attempt.remote_ref)) return;
+  const payload = parsed.data;
+  const ledger = algapayAdjustmentTables(trx, tenant);
+  const pay = algapayTables(trx, tenant);
+  const [adjustment, leg, delegation, settlement] = await Promise.all([
+    ledger.adjustments().findOne({ adjustment_id: attempt.adjustment_id, connection_id: command.connection_id }),
+    ledger.legs().findOne({ adjustment_id: attempt.adjustment_id, leg_id: attempt.leg_id, connection_id: command.connection_id, kind: 'cash' }),
+    pay.invoiceDelegations().where({ connection_id: command.connection_id, delegation_id: command.delegation_id }).first(),
+    pay.transactionIdentities().where({
+      connection_id: command.connection_id, transaction_id: payload.original_transaction_id, transaction_kind: 'payment',
+    }).whereNotNull('applied_at').first(),
+  ]);
+  if (!adjustment || !leg || !delegation || !settlement ||
+    adjustment.source_invoice_id !== payload.invoice_id || delegation.invoice_id !== payload.invoice_id ||
+    (delegation.remote_request_id && delegation.remote_request_id !== payload.remote_request_id) ||
+    settlement.delegation_id !== delegation.delegation_id ||
+    adjustment.source_transaction_id !== payload.original_transaction_id ||
+    settlement.metadata?.payment_id !== payload.payment_id ||
+    settlement.metadata?.alga_payment_id !== adjustment.source_payment_id ||
+    adjustment.source_allocation_id === payload.remote_allocation_id ||
+    Number(leg.reserved_minor) !== payload.amount || adjustment.currency_code !== payload.currency) return;
+  return payload;
+}
+
 export function hasUnacknowledgedRefundDispatch(
   attempt: AlgapayAdjustmentAttemptRow,
   command: AlgapayCommandOutboxRow,
@@ -152,8 +197,7 @@ export function hasUnacknowledgedRefundDispatch(
   return attempt.state === 'unknown' && !attempt.remote_ref && !attempt.outcome_evidence &&
     command.idempotency_key === adjustmentRefundCommandKey(attempt) &&
     payload.initiator_reference === command.idempotency_key &&
-    !payload.remote_refund_id && !payload.remote_transaction_id && !payload.remote_allocation_id &&
-    !payload.remote_request_id && !payload.remote_external_reference;
+    !hasRefundAcknowledgmentFields(payload);
 }
 
 /**
@@ -197,7 +241,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
       // There is no refund lookup or echoed correlation key in v1. An
       // unacknowledged refund can recover by replaying its exact POST identity
       // or by a snapshot whose financial identity can be independently bound.
-      const preparation = claimedPayload.initiator_reference && await ctx.store.connectionTransaction(
+      const preparation = await ctx.store.connectionTransaction(
         ctx.tenant, ctx.connectionId, async tx => {
           if (!tx.knexTx) return null;
           const ledger = algapayAdjustmentTables(tx.knexTx, ctx.tenant);
@@ -213,13 +257,12 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
             connection_id: ctx.connectionId, command_id: ctx.command.command_id,
           }).first();
           const pinned = RefundCreateCommandPayloadSchema.safeParse(current?.payload);
-          if (!pinned.success) return 'identity_conflict' as const;
-          if (pinned.data.remote_transaction_id && pinned.data.remote_refund_id) return pinned.data;
-          // A partial remote identity cannot authorize transport. An ordinary
-          // lost acknowledgment leaves all remote fields unset and can still
-          // replay the original command under its idempotency key.
-          if (pinned.data.remote_refund_id || pinned.data.remote_transaction_id || pinned.data.remote_allocation_id ||
-              pinned.data.remote_request_id || pinned.data.remote_external_reference) return 'blocked' as const;
+          if (!current || !pinned.success) return 'identity_conflict' as const;
+          if (hasRefundAcknowledgmentFields(pinned.data)) {
+            const acknowledgment = await readRefundAcknowledgment(tx.knexTx, ctx.tenant, current, attempt);
+            return acknowledgment ? { kind: 'replay' as const, payload: acknowledgment } : 'blocked' as const;
+          }
+          if (pinned.data.initiator_reference !== current.idempotency_key) return 'identity_conflict' as const;
 
           const adjustment = await ledger.adjustments().findOne({
             adjustment_id: attempt.adjustment_id, connection_id: ctx.connectionId,
@@ -233,7 +276,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           }
           if (await hasUnresolvedRefundIdentity(
             tx.knexTx, ctx.tenant, adjustment.connection_id, adjustment.source_transaction_id,
-            current && hasUnacknowledgedRefundDispatch(attempt, current, pinned.data) ? current.command_id : undefined,
+            hasUnacknowledgedRefundDispatch(attempt, current, pinned.data) ? current.command_id : undefined,
           )) return 'blocked' as const;
 
           // Commit before the network call so a crash at any point during
@@ -242,7 +285,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           const unknown = { state: 'unknown' as const, updated_at: ctx.clock() };
           await ledger.legs().update(ids, unknown);
           await ledger.attempts().update({ ...ids, attempt_id: attempt.attempt_id }, unknown);
-          return pinned.data;
+          return { kind: 'dispatch' as const, payload: pinned.data };
         },
       );
       if (preparation === 'identity_conflict') {
@@ -252,8 +295,8 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
       if (preparation === 'already_paid') return { outcome: 'park', errorCode: REFUND_ENTITLEMENT_ALREADY_PAID };
       if (preparation === 'blocked') return { outcome: 'defer', errorCode: 'refund_reconciliation_required' };
       const adjustmentCommand = Boolean(preparation);
-      const payload = preparation || claimedPayload;
-      if (!adjustmentCommand || !payload.remote_transaction_id || !payload.remote_refund_id) {
+      const payload = preparation?.payload ?? claimedPayload;
+      if (preparation?.kind !== 'replay') {
         const requestBody: CreateRefundRequest = CreateRefundRequestSchema.parse({
           payment_id: payload.payment_id,
           amount: payload.amount,
