@@ -1,5 +1,5 @@
 const { resolve } = require('node:path');
-const { ensureTenantDistribution, hasConstraint } = require(require.resolve('./utils/citusDistribution.cjs', {
+const { ensureCompositeFk, ensureTenantDistribution } = require(require.resolve('./utils/citusDistribution.cjs', {
   paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
 }));
 
@@ -40,11 +40,12 @@ exports.up = async function up(knex) {
       'email_providers', ['id', 'tenant']],
   ];
   for (const [name, columns, parent, parentColumns] of foreignKeys) {
-    if (!(await hasConstraint(knex, TABLE, name))) {
-      await knex.schema.alterTable(TABLE, (table) => {
-        table.foreign(columns, name).references(parentColumns).inTable(parent).onDelete('CASCADE');
-      });
-    }
+    // A distributed receipt cannot reference a coordinator-local provider.
+    // The matcher enforces the tenant/provider binding at publication.
+    await ensureCompositeFk(knex, {
+      table: TABLE, constraint: name, columns,
+      referencedTable: parent, referencedColumns: parentColumns, onDelete: 'CASCADE',
+    });
   }
 };
 
