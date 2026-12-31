@@ -2762,7 +2762,7 @@ These are source counts. A row can cover a form, an import step, a table or a pr
 | Other | 190 | 20 | 142 | 5 | 23 | 125 of 153 |
 | Total | 453 | 75 | 323 | 22 | 33 | 338 of 383 |
 
-The scan found 453 shared dialog tags in 358 application files, including
+The scan found 453 shared dialog tags in 359 application files, including
 the additional rows below. It excludes tests, UI kit examples, the shared implementations
 and the separate agreement dialog component. Each scanned tag supplies a title.
 The table counts Entra remap and unmap at their initial small width. Both expand
@@ -2770,7 +2770,7 @@ to ordinary width for affected contacts. The shared New status dialog used by si
 project and template callers is tracked separately below.
 The count includes the two alternatives in pricing schedules. A new schedule with no
 eligible line shows a notice alone. The other path renders the editor.
-286 contain a `Form` directly. 38 contain an input with no direct `Form`.
+287 contain a `Form` directly. 38 contain an input with no direct `Form`.
 The remaining raw labels and body headings include group labels, list entries, previews
 and import steps. A field that depends on a choice still mounts only when applicable.
 The table reports source structure. It does not certify that every error, button state
@@ -2793,8 +2793,8 @@ or dismiss guard works in a running app.
 | Repository ceiling | Before | Current |
 |---|---:|---:|
 | `ui-raw-label` | 703 | 436 |
-| `ui-error-text` | 432 | 356 |
-| `ui-dialog-footer` | 367 | 110 |
+| `ui-error-text` | 432 | 355 |
+| `ui-dialog-footer` | 367 | 109 |
 | `ui-dialog-heading` | 160 | 85 |
 | `ui-required-mark` | 63 | 42 |
 | `ui-native-date` | 25 | 16 |
@@ -2827,7 +2827,7 @@ appearance, pinned summaries and dismiss guards.
 | Contact client change | The list of affected contact groups uses ordinary width, including when rendered by a child component. |
 | Invoice email | During refresh there is no form to submit. Only the latest selection can be sent or scheduled. The two actions share a pending request guard. |
 | Hour blocks, services, products and project statuses | Repeating a keyboard shortcut while saving does not repeat the write. |
-| Group calendars | Only managers with loaded memberships can save edits, including on archived calendars. Access, missing calendar and membership errors use the selected language. |
+| Group calendars | Only managers with loaded memberships can save edits, including on archived calendars. Access, missing calendar and membership errors use the selected language. Removing the last manager from an active calendar links the refusal to Members. |
 | Opportunity creation and estimated values | Repeated submission during a save sends one request. Currency and amounts share the same labelled fields in both forms. The hint lists missing fields while Save stays available. |
 | New project and project status updates | The title reads “New project”. Submitting again while a status update is sending sends no second email. |
 | New client | A Canadian postal code entered with the US selected becomes valid as soon as the country changes to Canada. |
@@ -2836,6 +2836,13 @@ appearance, pinned summaries and dismiss guards.
 | Email template and asset creation | Empty HTML and malformed custom URLs link to their fields. The MSP client error appears once. |
 | Pricing policies and conversation drafts | Invalid rates and a missing destination appear in the summary. Changing pricing mode removes hidden fields from the summary. |
 | Close ticket | An open email conversation produces one warning. |
+| Standard category and board imports | With nothing selected, Import links to the list and makes no request. With no available records, only the notice and X remain. |
+| Ticket export | Zero selected tickets cannot start a CSV export, even when every export column is checked. |
+| Tickets from assets | Title, board, status and priority report errors on blur and link from the summary. A second submission during creation is ignored. |
+| Client-provided project items | Only the visible asset or description and quantity fields appear in the summary. Repeated submissions add the item once. |
+| Campaigns | Repeating the keyboard shortcut while saving sends one request. |
+| Apply credit | Invalid amounts link to the amount field. The pinned action respects credit availability and invoice eligibility. Changing pages never applies credit. |
+| Price removal | Preserved price books appear in a scrolling list at ordinary width. The counts remain visible above the list. |
 | Phone types and Xero | Confirmations list affected records at ordinary width and scroll long lists inside the dialog. |
 
 #### Project status and confirmation checks
@@ -3024,7 +3031,7 @@ Dialogs with fields, one row for each file.
 | `billing: hour-blocks/VoidHourBlockDialog` | Void hour block | 768 | 0/1/0 | 0/0/0 | box 1; Save | delete, body | – | – | foot 1 | Changed<br>ordinary · form |
 | `billing: invoicing/AlgaPayDelegationStatusBanner` | Withdraw invoice from AlgaPay; Mark AlgaPay discrepancy reconciled | 448 (2) | 2/0/0 | 0/0/0 | box 1; server + Save off | delete, sticky; Save, sticky | – | – | foot 2 | Changed<br>small · form<br>small · form · actions |
 | `billing: invoicing/InvoicePaymentsDialog` † | Payments — … / Payments | 672 | 2/0/0 | 0/0/0 | box 1; server + Save off | Close only, sticky | – | – | foot 1 | Changed<br>ordinary |
-| `billing: invoicing/InvoicePreviewPanel` † | Apply credit; Use accounting system tax; Void invoice | 768 (3) | 1/0/1 | 0/0/0 | box 5; server + Save off | none here; named, body; delete, body | – | – | foot 2, label 1 | Changed<br>ordinary<br>ordinary · form · actions<br>ordinary · form |
+| `billing: invoicing/InvoicePreviewPanel` † | Apply credit; Use accounting system tax; Void invoice | 768 (3) | 1/0/1 | 0/0/0 | box 5; server + Save off | none here; named, body; delete, body | – | – | foot 2, label 1 | Changed<br>Apply credit moved to `CreditApplicationUI`<br>ordinary · form · actions<br>ordinary · form |
 | `billing: invoicing/ProjectBillingReviewTab` † | Hold … entries / Hold entry | 768 | 0/0/0 | 0/0/0 | box 1, toast; server + Save off | named, sticky | – | – | foot 1 | Changed<br>ordinary · form · actions |
 | `billing: invoicing/RecordPaymentDialog` | Record payment — … / Record payment | 512 | 4/0/2 | 1/0/0 | box 1; Save | named, sticky | – | DatePicker, CurrencyInput | foot 1, label 2 | Changed<br>ordinary · form · actions |
 | `billing: invoicing/SendInvoiceEmailDialog` | Send invoice email | 672 | 0/0/4 | 0/0/0 | red border, box 1, toast; server | named, sticky | h3 | – | foot 1, label 4, head 1, err 1 | Changed<br>ordinary · form · actions |
@@ -3258,7 +3265,7 @@ Dialogs with fields, one row for each file.
 | `billing: contracts/template-wizard/steps/TemplateHourlyServicesStep` | `TemplateWizard` | 1/4/0 | 0/0/0 | – | h3, h4 | NumericInput ×2 | 0 | Changed · fields |
 | `billing: contracts/template-wizard/steps/TemplateProductsStep` | `TemplateWizard` | 0/3/0 | 0/0/0 | – | h3 | NumericInput | 0 | Changed · fields |
 | `billing: contracts/template-wizard/steps/TemplateUsageBasedServicesStep` | `TemplateWizard` | 1/3/0 | 0/0/0 | – | h3 | – | 0 | Changed · fields |
-| `billing: CreditApplicationUI` | `InvoicePreviewPanel` | 0/2/0 | 0/0/0 | box 1; server + Save off | CardTitle | NumericInput | err 1 | Changed · fields |
+| `billing: CreditApplicationUI` | `InvoicePreviewPanel` | 0/2/0 | 0/0/0 | box 1; server + Save off | CardTitle | NumericInput | err 1 | Changed · ordinary · form · fields · actions · guard |
 | `billing: service-configurations/FixedServiceConfigPanel` | `TemplateLineServiceForm` | 0/4/0 | 0/0/0 | – | h3 | CurrencyInput | 0 | Changed · fields |
 | `billing: service-configurations/ServiceConfigurationPanel` | `ContractLineServiceForm` | 1/0/0 | 0/0/0 | box 1; server | – | – | 0 | Changed · fields |
 | `billing: TaxCapFields` | `TaxRateDialog` | 0/2/0 | 0/0/0 | field 1; parent | – | CurrencyInput, NumericInput | err 1 | Changed · fields |
