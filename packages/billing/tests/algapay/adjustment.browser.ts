@@ -415,6 +415,7 @@ async function mount(options: {
     close: () => context.close(),
     offerOnlyFirstSettlement() { onlyFirstSettlement = true; },
     closeAdmission() { admission = 'closed'; },
+    reopenAdmission() { admission = undefined; },
     denyDiscovery() { admission = 'denied'; },
     restrictToCredit() { modes = ['credit']; },
     restoreRefundPermission() { modes = ['refund', 'repayment', 'credit', 'split']; },
@@ -1173,6 +1174,128 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       expect(calls.filter(call => call.action === 'submit')).toEqual(submissions);
     } finally { await page.close(); }
   });
+
+  it.each(['initial confirmation', 'uncertain retry'] as const)(
+    'recovers safely after disabled %s',
+    async phase => {
+      const retry = phase === 'uncertain retry';
+      const fixture = await mount({ surface, behavior: retry ? ['timeout'] : [] });
+      const { page, calls, acceptedSubmissions } = fixture;
+      const submissions = () => calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+      const read = () => page.waitForResponse(response => response.url().endsWith('/action/read'));
+      const button = (name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true });
+      try {
+        let dialog = await open(page);
+        await fillCustom(page, 'refund', 100);
+        await button('Preview adjustment').click();
+        await browserExpect(button('Confirm adjustment')).toBeEnabled();
+        if (retry) {
+          await button('Confirm adjustment').click();
+          await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+          expect(submissions()).toHaveLength(1);
+          expect(acceptedSubmissions).toHaveLength(0);
+          await page.reload();
+          dialog = await open(page);
+          await browserExpect(button('Retry same submission')).toBeEnabled();
+        }
+
+        const disabled = page.waitForResponse(response => response.url().endsWith('/action/submit'));
+        const releaseSubmit = fixture.holdSubmit();
+        const priorReads = calls.filter(call => call.action === 'read').length;
+        let releaseRead: (() => void) | undefined;
+        try {
+          if (!retry) fixture.closeAdmission();
+          await button(retry ? 'Retry same submission' : 'Confirm adjustment').click();
+          await expect.poll(() => submissions().length).toBe(retry ? 2 : 1);
+          // For a retry, close admission only after the preflight reaches submit.
+          if (retry) fixture.closeAdmission();
+          releaseRead = fixture.holdRead();
+          fixture.failReceiptRefresh('typed');
+          const firstRead = read();
+          releaseSubmit();
+          expect(await (await disabled).json()).toMatchObject({
+            messageKey: 'msp/billing:payments.adjustments.disabled',
+          });
+          await browserExpect(dialog.getByRole('alert')).toHaveText('AlgaPay adjustments are disabled for this account.');
+          await expect.poll(() => calls.filter(call => call.action === 'read').length).toBe(priorReads + (retry ? 2 : 1));
+          await browserExpect(button('Refresh receipt')).toBeDisabled();
+
+          const [refund] = submissions();
+          const key = refund.submissionKey;
+          expect(refund).toMatchObject({ mode: 'refund', gross: 10000, cash: 10000, futureCredit: 0 });
+          expect(submissions()).toEqual(retry ? [refund, refund] : [refund]);
+          expect(acceptedSubmissions).toHaveLength(0);
+          expect(calls.filter(call => call.action === 'legacy')).toHaveLength(0);
+          const locator = () => page.evaluate(key => Object.entries(localStorage)
+            .filter(([location]) => location.endsWith(`:${key}`))
+            .map(([, value]) => value), key);
+          // Check before releasing recovery, and continue on baseline to exercise replacement.
+          const expectedLocator = retry ? expect.stringMatching(/^attempt:/) : `rejected:${key}`;
+          expect.soft(await locator(), 'locator while the first receipt recovery is pending').toEqual([expectedLocator]);
+          await capture(page, surface, retry ? 'disabled-retry-pending-read' : 'disabled-initial-pending-read');
+
+          releaseRead();
+          expect(await (await firstRead).json()).toEqual({ kind: 'rejected', code: 'source_unavailable' });
+          const refresh = read();
+          await button('Refresh receipt').click();
+          expect((await refresh).request().postDataJSON()).toMatchObject({ submissionKey: key });
+          expect(await (await refresh).json()).toEqual({ kind: 'rejected', code: 'permission_denied' });
+          expect.soft(await locator(), 'locator after failed recovery and refresh').toEqual([expectedLocator]);
+        } finally {
+          releaseSubmit();
+          releaseRead?.();
+        }
+
+        const [refund] = submissions();
+        fixture.reopenAdmission();
+        fixture.restrictToCredit();
+        await page.reload();
+        dialog = await open(page);
+        await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+        await browserExpect(button('Retry same submission')).toHaveCount(0);
+        expect(calls.filter(call => call.action === 'read').at(-1)?.input)
+          .toMatchObject({ submissionKey: refund.submissionKey });
+        await button('Re-enter adjustment details').click();
+        await browserExpect(dialog.getByRole('radio', { name: modeLabel.refund, exact: true })).toBeDisabled();
+        await fillCustom(page, 'credit', 25);
+        await button('Preview adjustment').click();
+        await browserExpect(button('Confirm adjustment')).toBeEnabled();
+        expect(submissions()).toEqual(retry ? [refund, refund] : [refund]);
+        fixture.resolveLegs('succeeded', 'succeeded');
+        await button('Confirm adjustment').click();
+
+        if (retry) {
+          await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+          expect(submissions()).toEqual([refund, refund]);
+          expect(acceptedSubmissions).toHaveLength(0);
+          await capture(page, surface, 'disabled-retry-credit-blocked');
+          fixture.restoreRefundPermission();
+          fixture.acceptSubmission();
+        } else {
+          const creditReceipt = dialog.getByRole('status').filter({ hasText: 'Issue account credit · USD 25.00' });
+          await browserExpect(creditReceipt.or(dialog.getByRole('alert'))).toBeVisible();
+          await capture(page, surface, 'disabled-initial-credit-confirmed');
+          await browserExpect(creditReceipt).toBeVisible();
+          const [, credit] = submissions();
+          expect(credit).toMatchObject({ mode: 'credit', gross: 2500, cash: 0, futureCredit: 2500 });
+          expect(credit.submissionKey).not.toBe(refund.submissionKey);
+          expect(submissions()).toEqual([refund, credit]);
+          expect(acceptedSubmissions).toMatchObject([credit]);
+        }
+
+        await page.reload();
+        const receipt = await open(page, 'Adjustment receipt');
+        await browserExpect(receipt.getByRole('status')).toContainText(
+          retry ? 'Refund to original payment method · USD 100.00' : 'Issue account credit · USD 25.00',
+        );
+        await browserExpect(receipt.getByText(/^Complete ·/)).toBeVisible();
+        await capture(page, surface, retry ? 'disabled-retry-original-recovered' : 'disabled-initial-credit-recovered');
+        expect(submissions()).toHaveLength(2);
+        expect(acceptedSubmissions).toMatchObject([retry ? refund : submissions()[1]]);
+        expect(calls.filter(call => call.action === 'legacy')).toHaveLength(0);
+      } finally { await fixture.close(); }
+    },
+  );
 
   it('closes on same-key retry before a delayed authorized receipt resolves', async () => {
     const fixture = await mount({ surface, behavior: ['timeout'], trackPaymentRefresh: true });

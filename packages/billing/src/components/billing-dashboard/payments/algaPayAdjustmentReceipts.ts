@@ -190,6 +190,9 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       // An uncertain request may already have been accepted. A rejection of a
       // later retry cannot make that original request safe to replace.
       const canRecordRejection = !retry || locator.rejected;
+      // A pristine locator still stores the bare key. A dispatched attempt
+      // leaves a token in storage even across reloads and missing receipts.
+      const initialSubmission = !retry && locator.value === key;
       let attempt: ReturnType<typeof startAdjustmentAttempt>;
       try {
         attempt = startAdjustmentAttempt(locator);
@@ -216,9 +219,12 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       }
 
       const errorKey = getActionErrorMessageKey(result);
+      const definitivelyRejected = errorKey === 'msp/billing:payments.adjustments.disabled'
+        ? initialSubmission
+        : errorKey && definitiveRejections.has(errorKey);
       // Persist the submission decision before the independent receipt read.
       // The locator only records it if this attempt still owns the key.
-      if (canRecordRejection && !ids.has(key) && errorKey && definitiveRejections.has(errorKey)) {
+      if (canRecordRejection && !ids.has(key) && definitivelyRejected) {
         recordRejectedAdjustment(attempt);
       }
       if (errorKey === 'msp/billing:payments.adjustments.staleQuote') {
