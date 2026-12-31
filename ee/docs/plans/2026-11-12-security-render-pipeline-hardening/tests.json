@@ -357,5 +357,53 @@
     "featureIds": [
       "F001"
     ]
+  },
+  {
+    "id": "T041",
+    "description": "Interrupt Redis after claiming an immediate PDF dispatch. Settle acceptance and refusal in PostgreSQL, restart the worker, and check attempt-scoped cleanup and the edited attachment on the next distinct send. Exercise cleanup of an older Redis attempt while a newer attempt owns the same generation key.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T042",
+    "description": "Refuse an email while Redis cannot store the verdict and PostgreSQL cannot release the reservation. Verify the reconciliation reference and scheduled recovery, restore access, and check settlement without provider dispatch. When neither store can retain the verdict, preserve the reservation until provider-confirmed reconciliation.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T043",
+    "description": "Pause a scheduled provider call past the queue callback timeout, restart the worker, and run reconciliation before allowing the provider to accept. Verify exactly one dispatch, a persisted Sent result, exact attachment publication, and removal of stale Redis coordination.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T044",
+    "description": "Attach a separate persisted AlgaPay resend job to an immediate or background queued attempt. Settle once with acceptance or refusal, restart the worker, and reopen all linked job summaries and details.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T045",
+    "description": "Replay accepted and queued scheduled operations, including an operation found on the second lookup. Verify completed step details, one render and one original dispatch. Remove the Redis payload for a queued attempt and verify recovery uses its PostgreSQL identity and the original verified attachment.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
+  },
+  {
+    "id": "T046",
+    "description": "Apply the PDF delivery journal migration twice, verify tenant-scoped uniqueness and Citus distribution, then roll back both journal tables.",
+    "implemented": true,
+    "featureIds": [
+      "F001"
+    ]
   }
 ]

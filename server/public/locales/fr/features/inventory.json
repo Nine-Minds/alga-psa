@@ -1653,6 +1653,7 @@
       "emailConfirmationFailed": "Impossible d'envoyer la confirmation par e-mail",
       "emailPermissionDenied": "Autorisation refusée : impossible d'envoyer les documents de commande client par e-mail",
       "emailDeliveryUnconfirmed": "Impossible de vérifier la remise de la confirmation. Vérifiez la remise avant tout nouvel envoi.",
+      "emailReconcileRefusal": "Vérifiez la référence de livraison {{reference}} auprès du fournisseur de messagerie avant de réessayer.",
       "emailRateLimited": "L’envoi d’e-mails est temporairement limité. Réessayez dans quelques minutes.",
       "emailPreviousDeliveryPending": "Vérifiez l’issue de l’envoi précédent avant d’envoyer un PDF actualisé.",
       "emailManualReconciliation": "La livraison a été acceptée. Effectuez le rapprochement manuel avec la référence d’envoi {{reference}}.",

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { DelayedEmailQueue, type RedisClientLike } from '../../../../packages/email/src/DelayedEmailQueue';
 
 function makeRedis(overrides: Partial<RedisClientLike>): RedisClientLike {
@@ -57,5 +59,38 @@ describe('DelayedEmailQueue Redis recovery', () => {
     expect(hangingRedis.zRangeByScore).toHaveBeenCalledTimes(1);
     expect(workingRedis.zRangeByScore).toHaveBeenCalledTimes(1);
   });
+
+  it.runIf(Boolean(process.env.RENDER_PROVENANCE_REDIS_URL))(
+    'clears a settled attempt without removing a newer claim for the same PDF',
+    async () => {
+      const { createClient } = createRequire(import.meta.url)('redis') as typeof import('redis');
+      const redis = createClient({ url: process.env.RENDER_PROVENANCE_REDIS_URL });
+      await redis.connect();
+      const queue = DelayedEmailQueue.getInstance({ checkIntervalMs: 60_000 });
+      const first = {
+        tenant: randomUUID(), invoiceId: randomUUID(), documentId: randomUUID(), fileId: randomUUID(),
+        generationKey: randomUUID(), attemptId: randomUUID(), sha256: 'digest',
+      };
+      const second = { ...first, attemptId: randomUUID() };
+      try {
+        await queue.initialize(async () => redis, vi.fn());
+        const claim = await queue.beginImmediatePdfDelivery(first, 'shared-operation');
+        if (claim.existing) throw new Error('The first attempt did not acquire its claim');
+        await claim.finish('failed');
+        const next = await queue.beginImmediatePdfDelivery(second, 'shared-operation');
+        expect(next.existing).toBeUndefined();
+
+        await queue.clearSettledPdf(first, 'shared-operation');
+        await expect(queue.readPdfOperation(first.tenant, 'shared-operation')).resolves.toMatchObject({
+          attemptId: second.attemptId,
+        });
+        await expect(queue.beginImmediatePdfDelivery({ ...second, attemptId: randomUUID() }))
+          .resolves.toMatchObject({ existing: 'unconfirmed' });
+      } finally {
+        await queue.clearSettledPdf(second, 'shared-operation');
+        await redis.quit();
+      }
+    },
+  );
 });
 

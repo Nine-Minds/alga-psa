@@ -174,6 +174,7 @@ import {
 } from '@alga-psa/billing/services/algapay';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { sendDelayedEmail } from '@alga-psa/billing/services/sendDelayedInvoiceEmail';
+import { pdfDeliveryRecovery } from '@alga-psa/billing/services/pdfDeliverySettlement';
 import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
 import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -442,7 +443,7 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
   async function freshDeliveryWorker() {
     await worker?.shutdown();
     worker = DelayedEmailQueue.getInstance({ baseDelayMs: 0, checkIntervalMs: 60_000 });
-    await worker.initialize(async () => redis, sendDelayedEmail);
+    await worker.initialize(async () => redis, sendDelayedEmail, pdfDeliveryRecovery);
   }
 
   beforeAll(async () => {
@@ -982,6 +983,65 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       expect(testRuntime.sentEmails).toHaveLength(1);
     }, 60_000,
   );
+
+  it.each([
+    ['immediate', true], ['background', true], ['immediate', false], ['background', false],
+  ] as const)('settles an intervening resend job observing a queued %s send (accepted=%s)', async (origin, accepted) => {
+    const tenant = await createTenant(db, `Observer ${origin} ${accepted}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant);
+    const { invoiceId, invoiceNumber } = await seedDraftInvoice(tenant, {
+      billingEmail: 'observer@example.test', totalAmount: 4500,
+    });
+    await finalizeAndPublish(tenant, connectionId, invoiceId);
+    const original = buildJobData(tenant, userId, [invoiceId]);
+    const observer = buildJobData(tenant, userId, [invoiceId], { isResend: true });
+    for (const job of origin === 'immediate' ? [observer] : [original, observer]) {
+      await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    }
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+    const jobModule = await import('server/src/services/job.service');
+    const create = vi.mocked(jobModule.JobService.create);
+    create.mockResolvedValueOnce(service);
+    if (origin === 'background') create.mockResolvedValueOnce(service);
+
+    testRuntime.sendEmailBehavior.mockImplementationOnce(async (params: BaseEmailParams) => {
+      await worker.enqueue(tenant, params);
+      return { success: true, queued: true, providerMessageId: '' };
+    });
+    await expect(origin === 'immediate'
+      ? sendInvoiceEmailAction([invoiceId])
+      : InvoiceEmailHandler.handle('observer-origin', original)).resolves.toMatchObject({ pendingCount: 1 });
+    const reservation = testRuntime.sentEmails[0].invoicePdfReservation;
+    await expect(InvoiceEmailHandler.handle('observer-resend', observer)).resolves.toMatchObject({ pendingCount: 1 });
+
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: accepted, queued: false, providerMessageId: 'observer-provider-result',
+      ...(!accepted ? { metadata: { definitelyNotSent: true } } : {}),
+    });
+    await freshDeliveryWorker();
+    await worker.processReady();
+    await freshDeliveryWorker();
+    expect(await worker.processReady()).toBe(0);
+    expect(testRuntime.sentEmails).toHaveLength(2);
+    expect(await isInvoiceDocumentClientVisible(tenant, invoiceId)).toBe(accepted);
+    for (const job of origin === 'immediate' ? [observer] : [original, observer]) {
+      const jobRow = await db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+      expect(jobRow.metadata.deliverySummary).toMatchObject({
+        pendingCount: 0, results: [{
+          invoiceId, invoiceNumber, deliveryAttemptId: reservation.attemptId, status: accepted ? 'sent' : 'failed',
+        }],
+      });
+      const details = (await service.getJobDetails(job.jobServiceId, db))
+        .sort((first, second) => first.stepName.localeCompare(second.stepName));
+      expect(details.map(({ status }) => status)).toEqual([accepted ? 'completed' : 'failed', 'completed']);
+      expect(details[0].metadata).toMatchObject({ deliveryAttemptId: reservation.attemptId, deliveryOutcome: accepted ? 'sent' : 'failed' });
+    }
+  }, 60_000);
 
   it.each([
     ['algapay', 'detail'], ['algapay', 'progress'], ['psa', 'detail'], ['psa', 'progress'],

@@ -1,16 +1,22 @@
 import logger from '@alga-psa/core/logger';
 import { algapayTables, createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import {
-  DelayedEmailQueue, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult,
+  DelayedEmailQueue, type EmailSendResult, type PdfDeliveryIdentity, type PdfDeliveryReceipt, type PdfProviderResult, type PdfDeliveryRecovery,
 } from '@alga-psa/email';
 import {
-  GeneratedPdfIntegrityError, isDefinitivelyUnsent, publishPdfAttachment, releasePdfAttempt,
+  GeneratedPdfIntegrityError, isDefinitivelyUnsent, publishPdfAttachment, readGeneratedPdfForDelivery, releasePdfAttempt,
 } from './pdfGenerationService';
 import { recordInvoiceDeliverySettlement } from '@alga-psa/jobs/lib/invoiceEmailDeliveryProgress';
 import { createKnexAlgaPaySyncStore } from './algapay/syncStore';
 import { finalizeLocalInvoiceDeliveryOutcome, settleDelayedLocalInvoiceDelivery } from './algapay/invoiceDeliveryService';
 
-export async function settlePdfDelivery(
+import {
+  beginPdfAttempt, claimPdfRecovery, clearSettledPdfClaim, clearSettledPdfClaims, duePdfAttempts, getPdfAttempt, getPdfOperation, nextPdfRecovery,
+  pdfAttempts, queuePdfAttempt, retainPdfOutcome, retainQueuedPdf, terminalPdfAttempt,
+  withPdfJournal, type PdfDeliveryAttempt, type PdfDeliveryJob,
+} from './pdfDeliveryJournal';
+
+async function settlePdfReservation(
   reservation: PdfDeliveryIdentity,
   outcome: 'failed' | PdfDeliveryReceipt,
   immediate: boolean,
@@ -76,24 +82,179 @@ export type PreparedPdfSendResult = EmailSendResult & {
   deliveryAttemptId?: string;
 };
 
-export async function recordScheduledPdfOutcome(
+type ScheduledOutcome = 'accepted' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual';
+
+function scheduledOutcome(attempt: PdfDeliveryAttempt): ScheduledOutcome | 'queued' {
+  switch (attempt.state) {
+    case 'accepted': return 'accepted';
+    case 'refused': return attempt.failure_reason === 'preflight' ? 'exhausted' : 'refused';
+    case 'queued': return 'queued';
+    case 'accepting': return 'queued';
+    default: return 'unconfirmed';
+  }
+}
+
+async function recordAttemptJobs(
+  attempt: PdfDeliveryAttempt,
+  outcome: ScheduledOutcome | 'queued',
+  transaction: import('knex').Knex.Transaction,
+  jobs = Object.values(attempt.jobs),
+) {
+  const identity = attempt.reservation;
+  if (!('invoiceId' in identity)) return;
+  for (const job of jobs.toSorted((first, second) => first.id.localeCompare(second.id))) {
+    await recordInvoiceDeliverySettlement(identity.tenant, job.id, {
+      invoiceId: identity.invoiceId,
+      invoiceNumber: job.invoiceNumber,
+      deliveryAttemptId: identity.attemptId,
+      status: outcome === 'queued' ? 'pending' : outcome === 'unconfirmed' ? 'uncertain'
+        : outcome === 'refused' || outcome === 'exhausted' ? 'failed' : 'sent',
+      ...(outcome === 'accepted' ? { guidance: 'deliveryRecorded' } :
+        outcome === 'refused' ? { guidance: 'providerRefused' } :
+        outcome === 'exhausted' ? { guidance: 'preflightExhausted' } :
+        outcome === 'unconfirmed' ? { guidance: 'reconcileDelivery', manualReconciliationReference: identity.attemptId } :
+        outcome === 'manual' ? { manualReconciliationReference: identity.attemptId } : {}),
+    }, job, transaction);
+  }
+}
+
+export async function recordScheduledPdfOutcome(identity: PdfDeliveryIdentity, outcome: ScheduledOutcome): Promise<void> {
+  if (!('invoiceId' in identity)) return;
+  await withPdfJournal(identity.tenant, (knex) => knex.transaction(async (trx) => {
+    const row = await pdfAttempts(trx, identity.tenant).where({ attempt_id: identity.attemptId }).forUpdate().first();
+    if (row) {
+      if (!terminalPdfAttempt(row.state)) await recordAttemptJobs(row, outcome, trx);
+      return;
+    }
+    // Queue entries created before migration only carried the originating job.
+    if (identity.job) {
+      await recordAttemptJobs({ reservation: identity, jobs: { [identity.job.id]: identity.job } } as PdfDeliveryAttempt,
+        outcome, trx);
+    }
+  }));
+}
+
+export async function settlePdfDelivery(
   identity: PdfDeliveryIdentity,
-  outcome: 'accepted' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual',
+  outcome: 'failed' | PdfDeliveryReceipt,
+  immediate: boolean,
+  exhausted = false,
 ): Promise<void> {
-  if (!('invoiceId' in identity) || !identity.job) return;
-  const status = outcome === 'unconfirmed' ? 'uncertain'
-    : outcome === 'exhausted' || outcome === 'refused' ? 'failed' : 'sent';
-  await recordInvoiceDeliverySettlement(identity.tenant, identity.job.id, {
-    invoiceId: identity.invoiceId,
-    invoiceNumber: identity.job.invoiceNumber,
-    deliveryAttemptId: identity.attemptId,
-    status,
-    ...(outcome === 'accepted' ? { guidance: 'deliveryRecorded' } :
-      outcome === 'refused' ? { guidance: 'providerRefused' } :
-      outcome === 'exhausted' ? { guidance: 'preflightExhausted' } :
-      outcome === 'unconfirmed' ? { guidance: 'reconcileDelivery' } :
-      { manualReconciliationReference: identity.attemptId }),
-  });
+  // Commit the provider verdict separately from filing. A filing failure must
+  // leave a recoverable verdict, and competing callbacks must agree with it.
+  await retainPdfOutcome(identity, outcome, immediate, exhausted);
+  const current = await getPdfAttempt(identity.tenant, identity.attemptId);
+  if (current && terminalPdfAttempt(current.state)) return;
+  if (current && ((current.state === 'accepting' && outcome === 'failed') ||
+      (current.state === 'refusing' && outcome !== 'failed'))) throw new GeneratedPdfIntegrityError();
+  // Use the original reservation throughout recovery, even if the queue entry
+  // was rewritten or no longer carries the message payload.
+  if (current?.state === 'accepting' && current.receipt) outcome = current.receipt;
+  if (current?.state === 'refusing') exhausted = current.failure_reason === 'preflight';
+  await settlePdfReservation(current?.reservation ?? identity, outcome, current?.immediate ?? immediate);
+  await withPdfJournal(identity.tenant, (knex) => knex.transaction(async (trx) => {
+    const attempt = pdfAttempts(trx, identity.tenant).where({ attempt_id: identity.attemptId });
+    const row = await attempt.clone().forUpdate().first();
+    if (!row || terminalPdfAttempt(row.state)) return;
+    const settled = outcome === 'failed' ? (exhausted ? 'exhausted' : 'refused') : 'accepted';
+    await attempt.update({
+      state: outcome === 'failed' ? 'refused' : 'accepted',
+      receipt: outcome === 'failed' ? null : outcome,
+      failure_reason: outcome === 'failed' ? (exhausted ? 'preflight' : 'refused') : null,
+      lease_until: null, queued_entry: null, next_recovery_at: new Date(),
+    });
+    await recordAttemptJobs(row, settled, trx);
+  }));
+}
+
+function replayAttempt(row: PdfDeliveryAttempt): PreparedPdfSendResult {
+  const identity = { deliveryAttemptId: row.attempt_id };
+  switch (row.state) {
+    case 'queued': return { success: false, queued: true, ...identity };
+    case 'accepting': return { success: true, finalizationPending: true, ...identity };
+    case 'accepted': return { success: true, ...identity };
+    case 'refused': return { success: false, metadata: { definitelyNotSent: true }, ...identity };
+    case 'refusing':
+    case 'uncertain':
+      return { success: false, manualReconciliationReference: row.attempt_id, ...identity };
+    default: return { success: false, ...identity };
+  }
+}
+
+export async function observePreparedPdfDelivery(
+  tenant: string,
+  attemptId: string,
+  operationId: string,
+  job: PdfDeliveryJob,
+): Promise<PreparedPdfSendResult | undefined> {
+  return withPdfJournal(tenant, (knex) => knex.transaction(async (trx) => {
+    const attempt = pdfAttempts(trx, tenant).where({ attempt_id: attemptId });
+    const row = await attempt.clone().forUpdate().first();
+    if (!row) return undefined;
+    const bindings = tenantDb(trx, tenant).table('pdf_delivery_job_operations');
+    await bindings.clone().insert({
+      tenant, operation_id: operationId, attempt_id: attemptId,
+    }).onConflict(['tenant', 'operation_id']).ignore();
+    const binding = await bindings.where({ operation_id: operationId }).first('attempt_id');
+    if (binding?.attempt_id !== attemptId) return undefined;
+    await attempt.update({ jobs: { ...row.jobs, [job.id]: job } });
+    await recordAttemptJobs(row, scheduledOutcome(row), trx, [job]);
+    return replayAttempt(row);
+  }));
+}
+
+export const pdfDeliveryRecovery: PdfDeliveryRecovery = {
+  recordQueued: retainQueuedPdf,
+  async reconcile(queue) {
+    for (const attempt of await duePdfAttempts()) {
+      try {
+        if (!await claimPdfRecovery(attempt)) continue;
+        if (terminalPdfAttempt(attempt.state)) {
+          await clearSettledPdfClaim(queue, attempt);
+        } else if (attempt.state === 'queued' && attempt.queued_entry) {
+          const entry = attempt.queued_entry;
+          if (!await queue.hasQueuedPdf(entry.id)) {
+            const [attachment] = entry.params.attachments ?? [];
+            if (!attachment) throw new GeneratedPdfIntegrityError();
+            const content = await runWithTenant(attempt.tenant, () => readGeneratedPdfForDelivery({
+              document_id: attempt.reservation.documentId, file_id: attempt.reservation.fileId,
+              mime_type: 'application/pdf', generation_sha256: attempt.reservation.sha256,
+            }));
+            await queue.restoreQueuedPdf({
+              ...entry,
+              params: { ...entry.params, attachments: [{ ...attachment, content }] },
+            });
+          }
+        } else if (attempt.state === 'accepting' || attempt.state === 'refusing') {
+          await settlePdfDelivery(attempt.reservation, attempt.receipt ?? 'failed', attempt.immediate,
+            attempt.failure_reason === 'preflight');
+          const settled = await getPdfAttempt(attempt.tenant, attempt.attempt_id);
+          if (settled) await clearSettledPdfClaim(queue, settled);
+        } else {
+          const transitioned = await withPdfJournal(attempt.tenant, async (knex) =>
+            pdfAttempts(knex, attempt.tenant).where({ attempt_id: attempt.attempt_id, state: attempt.state })
+              .update({ state: 'uncertain', next_recovery_at: nextPdfRecovery(), lease_until: null })
+              .returning('attempt_id'));
+          if (transitioned.length) await recordScheduledPdfOutcome(attempt.reservation, 'unconfirmed');
+        }
+      } catch (error) {
+        logger.warn('PDF delivery recovery will retry', { attemptId: attempt.attempt_id, error });
+      }
+    }
+  },
+};
+
+/** Apply a provider-confirmed result after an interruption with no retained receipt. */
+export async function reconcilePdfDelivery(
+  tenant: string,
+  attemptId: string,
+  outcome: 'failed' | PdfDeliveryReceipt,
+): Promise<void> {
+  const attempt = await getPdfAttempt(tenant, attemptId);
+  if (!attempt || !['uncertain', 'dispatching'].includes(attempt.state)) throw new GeneratedPdfIntegrityError();
+  if (attempt.lease_until && attempt.lease_until > new Date()) throw new GeneratedPdfIntegrityError();
+  if (!await retainPdfOutcome(attempt.reservation, outcome, attempt.immediate)) throw new GeneratedPdfIntegrityError();
+  await settlePdfDelivery(attempt.reservation, outcome, attempt.immediate);
 }
 
 function replayPdfOutcome(
@@ -114,6 +275,8 @@ function replayPdfOutcome(
 }
 
 export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId: string) {
+  const attempt = await getPdfOperation(tenant, operationId);
+  if (attempt) return replayAttempt(attempt);
   const operation = await DelayedEmailQueue.getInstance().readPdfOperation(tenant, operationId);
   return operation && replayPdfOutcome(operation.status, operation.attemptId);
 }
@@ -133,26 +296,40 @@ export async function sendPreparedPdfAttachment(
   };
   let claim: Awaited<ReturnType<typeof queue.beginImmediatePdfDelivery>>;
   try {
+    await clearSettledPdfClaims(queue, reservation.tenant, reservation.generationKey).catch(() => undefined);
+    const existing = await beginPdfAttempt(reservation, operationId, cleanupOnly);
+    if (existing) {
+      if (existing.attempt_id !== reservation.attemptId && !cleanupOnly) {
+        await sendPreparedPdfAttachment(reservation, async () => ({
+          success: false, metadata: { definitelyNotSent: true },
+        }), undefined, true);
+      }
+      return replayAttempt(existing);
+    }
     claim = await queue.beginImmediatePdfDelivery(reservation, operationId, cleanupOnly);
   } catch (error) {
-    await releaseUnsent();
+    try {
+      if (await retainPdfOutcome(reservation, 'failed', true)) await settlePdfDelivery(reservation, 'failed', true);
+      else await releaseUnsent();
+    } catch {
+      await releaseUnsent();
+    }
     logger.error('PDF delivery journal unavailable before dispatch', { attemptId: reservation.attemptId, error });
     return { success: false, metadata: { definitelyNotSent: true }, error: 'The delivery queue is unavailable.' };
   }
   if (claim.existing) {
-    // This execution never dispatched. Journal cleanup for its own reservation,
-    // without touching the other execution's claim or pinned bytes.
-    if (!cleanupOnly) {
-      await sendPreparedPdfAttachment(
-        reservation, async () => ({ success: false, metadata: { definitelyNotSent: true } }), undefined, true,
-      );
-    }
+    // A pre-migration Redis claim can still veto a new PostgreSQL claim.
+    await retainPdfOutcome(reservation, 'failed', true);
+    await settlePdfDelivery(reservation, 'failed', true);
+    await withPdfJournal(reservation.tenant, (knex) => pdfAttempts(knex, reservation.tenant)
+      .where({ attempt_id: reservation.attemptId }).update({ operation_id: null }));
     return replayPdfOutcome(claim.existing === 'refusal-cleanup' ? 'failed' : claim.existing, claim.existingAttemptId);
   }
 
   let terminal: 'failed' | PdfDeliveryReceipt | undefined;
   let observed: EmailSendResult | undefined;
   let retained = false;
+  let retainedInDb = false;
   const observe: PdfProviderResult = async (result, audit) => {
     if (!terminal) {
       if (result.queued) return;
@@ -160,6 +337,13 @@ export async function sendPreparedPdfAttachment(
       else if (isDefinitivelyUnsent(result.metadata)) terminal = 'failed';
       else return;
       observed = result;
+    }
+    if (!retainedInDb) {
+      try {
+        retainedInDb = await retainPdfOutcome(reservation, terminal, true);
+      } catch (error) {
+        logger.warn('Could not persist PDF delivery receipt in PostgreSQL', { attemptId: reservation.attemptId, error });
+      }
     }
     if (!retained) {
       try {
@@ -206,9 +390,12 @@ export async function sendPreparedPdfAttachment(
 
   await observe(result);
   if (!terminal) {
-    if (result.queued) await claim.finish('queued').catch((error: unknown) => {
-      logger.error('Could not mark PDF dispatch as queued', { attemptId: reservation.attemptId, error });
-    });
+    if (result.queued) {
+      await queuePdfAttempt(reservation);
+      await claim.finish('queued').catch((error: unknown) => {
+        logger.error('Could not mark PDF dispatch as queued', { attemptId: reservation.attemptId, error });
+      });
+    }
     return { ...result, deliveryAttemptId: reservation.attemptId };
   }
   try {
@@ -219,7 +406,7 @@ export async function sendPreparedPdfAttachment(
     });
     logger.warn('PDF delivery settlement pending', { attemptId: reservation.attemptId, retained, error });
     if (terminal !== 'failed') {
-      if (!retained) {
+      if (!retained && !retainedInDb) {
         await claim.finish('manual').catch((recordError: unknown) => {
           logger.error('Could not mark the accepted PDF delivery for manual reconciliation', {
             attemptId: reservation.attemptId, error: recordError,
@@ -228,10 +415,14 @@ export async function sendPreparedPdfAttachment(
       }
       return {
         ...observed!, deliveryAttemptId: reservation.attemptId,
-        ...(retained ? { finalizationPending: true } : { manualReconciliationReference: reservation.attemptId }),
+        ...(retained || retainedInDb ? { finalizationPending: true } : { manualReconciliationReference: reservation.attemptId }),
       };
     }
-    return observed!;
+    return retained ? observed! : {
+      success: false, deliveryAttemptId: reservation.attemptId,
+      manualReconciliationReference: reservation.attemptId,
+      error: 'The provider refused the message. Reservation reconciliation is pending.',
+    };
   }
   await claim.finish(terminal === 'failed' ? 'failed' : 'accepted').catch((error: unknown) => {
     logger.warn('Could not close the PDF delivery journal', { attemptId: reservation.attemptId, retained, error });

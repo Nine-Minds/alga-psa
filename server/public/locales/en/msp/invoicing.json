@@ -1357,6 +1357,7 @@
       "preflightExhausted": "The email was never sent. Resolve the delivery setup or attachment issue before retrying.",
       "reconcileDelivery": "Reconcile the delivery with the email provider.",
       "deliveryRecorded": "The email provider accepted delivery and the PDF was filed.",
+      "reconciliationPending": "Reconcile delivery reference {{reference}} with the email provider before retrying.",
       "manualReconciliation": "Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.",
       "progressRecordingFailed": "Some job details could not be recorded. The delivery outcome above still applies.",
       "finishing": "Delivery was accepted. The system will finish recording it automatically.",

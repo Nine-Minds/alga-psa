@@ -18,6 +18,7 @@ export type {
   DelayedEmailEntry,
   DelayedEmailQueueConfig,
   DelayedEmailDispatch,
+  PdfDeliveryRecovery,
   PdfDeliveryIdentity,
   PdfDeliveryReceipt,
   PdfProviderResult,

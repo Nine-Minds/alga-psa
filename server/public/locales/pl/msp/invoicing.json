@@ -1407,6 +1407,7 @@
       "preflightExhausted": "Wiadomość nie została wysłana. Przed ponowieniem próby rozwiąż problem z konfiguracją wysyłki lub załącznikiem.",
       "reconcileDelivery": "Wyjaśnij status wysyłki z dostawcą poczty.",
       "deliveryRecorded": "Dostawca poczty zaakceptował wysyłkę, a PDF został zapisany.",
+      "reconciliationPending": "Przed ponowną próbą wyjaśnij u dostawcy poczty stan dostarczenia dla numeru referencyjnego {{reference}}.",
       "manualReconciliation": "Wysyłka została zaakceptowana. Uzgodnij ją ręcznie, używając numeru referencyjnego {{reference}}.",
       "progressRecordingFailed": "Nie udało się zapisać części szczegółów zadania. Wynik wysyłki widoczny powyżej jest aktualny.",
       "finishing": "Wysyłka została przyjęta. System automatycznie dokończy jej rejestrację.",

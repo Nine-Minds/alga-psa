@@ -1,4 +1,5 @@
 import { getAdminConnection, tenantDb } from '@alga-psa/db';
+import type { Knex } from 'knex';
 import type { InvoiceEmailDeliverySummary, InvoiceEmailDeliveryResult } from './jobService';
 
 export function summarizeInvoiceDelivery(results: InvoiceEmailDeliveryResult[]): InvoiceEmailDeliverySummary {
@@ -12,6 +13,11 @@ export function summarizeInvoiceDelivery(results: InvoiceEmailDeliveryResult[]):
   };
 }
 
+function isTerminalDelivery(result: InvoiceEmailDeliveryResult) {
+  return (result.status === 'sent' || result.status === 'failed') &&
+    !result.manualReconciliationReference && !result.finalizationPending;
+}
+
 /** A worker may finish before the handler writes its initial batch summary. */
 export function mergeInvoiceDeliverySummary(
   current: InvoiceEmailDeliverySummary | undefined,
@@ -19,24 +25,30 @@ export function mergeInvoiceDeliverySummary(
 ): InvoiceEmailDeliverySummary {
   if (!current) return initial;
   const recorded = new Map(current.results.map((row) => [row.invoiceId, row]));
-  return summarizeInvoiceDelivery(initial.results.map((row) => {
+  const merged = initial.results.map((row) => {
     const latest = recorded.get(row.invoiceId);
-    if (!latest?.deliveryAttemptId || latest.deliveryAttemptId !== row.deliveryAttemptId) return row;
+    recorded.delete(row.invoiceId);
+    if (!latest?.deliveryAttemptId || (row.deliveryAttemptId && latest.deliveryAttemptId !== row.deliveryAttemptId)) return row;
+    if (latest.settledByWorker && isTerminalDelivery(latest)) return latest;
     // The original handler may have recorded known acceptance even if the
     // queue couldn't store the receipt and only remembers the dispatch claim.
-    return latest.settledByWorker || (latest.status === 'sent' && row.status !== 'sent') ? latest : row;
-  }));
+    if (latest.status === 'sent' && row.status !== 'sent') return latest;
+    if (latest.settledByWorker && latest.status === 'uncertain' && row.status === 'pending') return latest;
+    return row;
+  });
+  return summarizeInvoiceDelivery([...merged, ...recorded.values()]);
 }
 
 export async function recordInvoiceDeliverySettlement(
   tenant: string,
   jobId: string,
   result: InvoiceEmailDeliveryResult & { deliveryAttemptId: string },
+  steps?: { pdfStep?: string; emailStep?: string },
+  transaction?: Knex.Transaction,
 ): Promise<void> {
-  const knex = await getAdminConnection();
-  await knex.transaction(async (trx) => {
-    await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
-    const table = tenantDb(trx, tenant).table('jobs');
+  const record = async (trx: Knex.Transaction) => {
+    const db = tenantDb(trx, tenant);
+    const table = db.table('jobs');
     const job = await table.clone().where({ job_id: jobId }).forUpdate().first('metadata');
     // The completed job may have expired while the message was queued.
     if (!job) return;
@@ -44,21 +56,54 @@ export async function recordInvoiceDeliverySettlement(
     const results: InvoiceEmailDeliveryResult[] = metadata.deliverySummary?.results ?? [];
     const index = results.findIndex(({ invoiceId }) => invoiceId === result.invoiceId);
     const existing = results[index];
-    if (existing && existing.deliveryAttemptId !== result.deliveryAttemptId) return;
-    // A terminal settled outcome takes precedence over the dispatch watchdog.
-    // Confirmed settlement can supersede a recorded manual reconciliation.
-    const alreadySettled = existing?.settledByWorker && existing.status !== 'uncertain';
-    const resolvedManualReconciliation = existing?.manualReconciliationReference &&
-      result.status === 'sent' && !result.manualReconciliationReference;
-    if (alreadySettled && !resolvedManualReconciliation) return;
-    if (existing?.status === 'sent' && result.status !== 'sent') return;
-    const next = { ...result, settledByWorker: true as const };
+    if (existing?.deliveryAttemptId && existing.deliveryAttemptId !== result.deliveryAttemptId) return;
+    if (existing && ((existing.settledByWorker && isTerminalDelivery(existing) && !isTerminalDelivery(result)) ||
+      (existing.status === 'sent' && result.status !== 'sent'))) return;
+    const next = { ...result, ...(result.status !== 'pending' ? { settledByWorker: true as const } : {}) };
     const updated = [...results];
     if (index < 0) updated.push(next);
     else updated[index] = next;
+    const stepResults = metadata.stepResults?.map((step: Record<string, unknown>) =>
+      step.invoiceId === result.invoiceId && 'deliveryOutcome' in step
+        ? { ...step, status: result.status === 'failed' ? 'failed' : 'completed',
+          deliveryOutcome: result.status, deliveryStatus: result.status }
+        : step);
     await table.where({ job_id: jobId }).update({
-      metadata: JSON.stringify({ ...metadata, deliverySummary: summarizeInvoiceDelivery(updated) }),
+      metadata: JSON.stringify({ ...metadata, ...(stepResults ? { stepResults } : {}), deliverySummary: summarizeInvoiceDelivery(updated) }),
       updated_at: new Date(),
     });
-  });
+    for (const [step, isEmail] of [[steps?.pdfStep, false], [steps?.emailStep, true]] as const) {
+      if (!step) continue;
+      const details = db.table('job_details').where({ job_id: jobId, step_name: step })
+        .whereRaw("metadata->>'invoiceId' = ?", [result.invoiceId]);
+      const detailMetadata = {
+        invoiceId: result.invoiceId,
+        deliveryAttemptId: result.deliveryAttemptId,
+        deliverySettled: isTerminalDelivery(result),
+        ...(isEmail ? {
+          deliveryOutcome: result.status,
+          deliveryStatus: result.status,
+          guidance: result.guidance ?? null,
+          manualReconciliationReference: result.manualReconciliationReference ?? null,
+        } : {}),
+      };
+      const detailData = JSON.stringify(detailMetadata);
+      const values = {
+        status: isEmail && result.status === 'failed' ? 'failed' : 'completed',
+        metadata: detailData,
+        result: detailData,
+        processed_at: new Date(),
+      };
+      if (!await details.update({
+        ...values,
+        metadata: trx.raw("coalesce(metadata::jsonb, '{}'::jsonb) || ?::jsonb", [detailData]),
+        result: trx.raw("coalesce(result::jsonb, '{}'::jsonb) || ?::jsonb", [detailData]),
+      })) {
+        await db.table('job_details').insert({ tenant, job_id: jobId, step_name: step, ...values });
+      }
+    }
+  };
+  if (transaction) return record(transaction);
+  const knex = await getAdminConnection();
+  await knex.transaction(record);
 }

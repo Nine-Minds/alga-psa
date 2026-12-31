@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   resolveInvoiceDeliveryPlan: vi.fn(),
   executeDelegatedInvoiceDelivery: vi.fn(),
   prepareAlgaPayDeliveryRecord: vi.fn(),
+  readPreparedPdfDeliveryOutcome: vi.fn(),
+  observePreparedPdfDelivery: vi.fn(),
   // Email
   sendInvoiceEmail: vi.fn(),
   // PDF generation
@@ -80,7 +82,8 @@ vi.mock('@alga-psa/billing/services', async () => ({
   publishGeneratedDocumentsToClient: mocks.publishGeneratedDocumentsToClient,
   PDFGenerationService: class {},
   PendingPdfDeliveryError: class extends Error {},
-  readPreparedPdfDeliveryOutcome: async () => undefined,
+  readPreparedPdfDeliveryOutcome: mocks.readPreparedPdfDeliveryOutcome,
+  observePreparedPdfDelivery: mocks.observePreparedPdfDelivery,
   resolveInvoiceBillingRecipient: mocks.resolveInvoiceBillingRecipient,
 }));
 
@@ -229,6 +232,8 @@ describe('InvoiceEmailHandler', () => {
     mocks.updateJobStatus.mockReset().mockResolvedValue(undefined);
 
     mocks.resolveInvoiceDeliveryPlan.mockResolvedValue({ active: false });
+    mocks.readPreparedPdfDeliveryOutcome.mockReset().mockResolvedValue(undefined);
+    mocks.observePreparedPdfDelivery.mockReset().mockResolvedValue(undefined);
     mocks.sendInvoiceEmail.mockResolvedValue({ success: true, messageId: 'invoice-message-1' });
 
     mocks.createPDFGenerationService.mockReturnValue({ generateAndStore: mocks.generateAndStore });
@@ -266,6 +271,23 @@ describe('InvoiceEmailHandler', () => {
       phone: null,
       logo_url: null,
     });
+  });
+
+  it.each(['sent', 'pending'] as const)('replays a %s attempt before creating work', async (status) => {
+    const attempt = { success: status === 'sent', queued: status === 'pending', deliveryAttemptId: 'attempt-1' };
+    mocks.readPreparedPdfDeliveryOutcome.mockResolvedValueOnce(attempt);
+    mocks.observePreparedPdfDelivery.mockResolvedValueOnce(attempt);
+    const job = buildJobData();
+
+    await expect(InvoiceEmailHandler.handle('pg-replay', job)).resolves.toMatchObject({
+      results: [{ invoiceId: 'invoice-1', status, deliveryAttemptId: 'attempt-1' }],
+    });
+    expect(mocks.observePreparedPdfDelivery).toHaveBeenCalledWith(TENANT, 'attempt-1', 'job:pg-replay:invoice-1',
+      expect.objectContaining({ id: job.jobServiceId }));
+    expect(mocks.createJobDetail).not.toHaveBeenCalled();
+    expect(mocks.updateJobDetailRecord).not.toHaveBeenCalled();
+    expect(mocks.generateAndStore).not.toHaveBeenCalled();
+    expect(mocks.sendInvoiceEmail).not.toHaveBeenCalled();
   });
 
   it.each([

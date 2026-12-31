@@ -1653,6 +1653,7 @@
       "emailConfirmationFailed": "Nie udało się wysłać potwierdzenia e-mailem",
       "emailPermissionDenied": "Odmowa uprawnień: nie można wysłać e-mailem dokumentów zamówienia sprzedaży",
       "emailDeliveryUnconfirmed": "Nie udało się zweryfikować dostarczenia potwierdzenia. Sprawdź dostarczenie przed ponowną wysyłką.",
+      "emailReconcileRefusal": "Przed ponowną próbą wyjaśnij u dostawcy poczty stan dostarczenia dla numeru referencyjnego {{reference}}.",
       "emailRateLimited": "Wysyłanie wiadomości e-mail jest tymczasowo ograniczone. Spróbuj ponownie za kilka minut.",
       "emailPreviousDeliveryPending": "Wyjaśnij status poprzedniej wysyłki przed wysłaniem zaktualizowanego PDF-u.",
       "emailManualReconciliation": "Wysyłka została zaakceptowana. Uzgodnij ją ręcznie, używając numeru referencyjnego {{reference}}.",

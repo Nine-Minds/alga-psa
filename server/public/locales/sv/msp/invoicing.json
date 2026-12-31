@@ -1357,6 +1357,7 @@
       "preflightExhausted": "E-postmeddelandet skickades aldrig. Åtgärda problemet med utskicksinställningarna eller bilagan innan du försöker igen.",
       "reconcileDelivery": "Stäm av leveransen med e-postleverantören.",
       "deliveryRecorded": "E-postleverantören accepterade leveransen och PDF-filen sparades.",
+      "reconciliationPending": "Stäm av leveransreferensen {{reference}} med e-postleverantören innan du försöker igen.",
       "manualReconciliation": "Leveransen accepterades. Stäm av den manuellt med leveransreferens {{reference}}.",
       "progressRecordingFailed": "Vissa jobbdetaljer kunde inte sparas. Leveransresultatet ovan gäller fortfarande.",
       "finishing": "Utskicket har accepterats. Systemet slutför registreringen automatiskt.",

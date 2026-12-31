@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { DelayedEmailQueue } from '@alga-psa/email';
-import { sendDelayedEmail } from '@alga-psa/billing/services';
+import { sendDelayedEmail, pdfDeliveryRecovery } from '@alga-psa/billing/services';
 import { createHash } from 'node:crypto';
 /**
  * Journey: invoice email payment links (direct MSP send) against the
@@ -217,7 +217,7 @@ vi.mock('@alga-psa/email', async (importOriginal) => {
 // (a mock of the @alga-psa/billing/services barrel does not intercept it).
 const journeyPdf = Buffer.from('%PDF-1.4 journey-invoice-payment-links');
 const filedJourneyPdf = () => ({
-  file_id: `file-${uuidv4()}`, document_id: `document-${uuidv4()}`, mime_type: 'application/pdf',
+  file_id: uuidv4(), document_id: uuidv4(), mime_type: 'application/pdf',
   generation_sha256: createHash('sha256').update(journeyPdf).digest('hex'),
 });
 
@@ -229,7 +229,10 @@ vi.mock('@alga-psa/billing/services/pdfGenerationService', async (original) => (
   PDFGenerationService: class {},
   prepareInvoicePdfAttachment: async (tenant: string, invoiceId: string, stored: import('@alga-psa/billing/services').StoredPdfResult) => ({
     buffer: await (await original<typeof import('@alga-psa/billing/services/pdfGenerationService')>()).readGeneratedPdfForDelivery(stored),
-    identity: { tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id, sha256: stored.generation_sha256 },
+    identity: {
+      tenant, invoiceId, documentId: stored.document_id, fileId: stored.file_id,
+      sha256: stored.generation_sha256, generationKey: `invoice:${tenant}:${invoiceId}`,
+    },
     attemptId: uuidv4(),
     release: async () => {},
   }),
@@ -319,7 +322,7 @@ describe('journey: invoice email payment links against the Stripe emulator', () 
     });
     await redis.connect();
     deliveryQueue = DelayedEmailQueue.getInstance();
-    await deliveryQueue.initialize(async () => redis, sendDelayedEmail);
+    await deliveryQueue.initialize(async () => redis, sendDelayedEmail, pdfDeliveryRecovery);
     process.env.APP_ENV = process.env.APP_ENV || 'test';
     process.env.NODE_ENV = 'test';
     process.env.EDITION = 'ee';

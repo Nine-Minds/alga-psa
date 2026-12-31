@@ -46,6 +46,10 @@ export function InvoiceDeliveryOutcomes({
   };
   const guidanceFor = (outcome: Outcome) => {
     if (outcome.manualReconciliationReference) {
+      if (outcome.status !== 'sent') return t('sendEmail.outcomes.reconciliationPending', {
+        defaultValue: 'Reconcile delivery reference {{reference}} with the email provider before retrying.',
+        reference: outcome.manualReconciliationReference,
+      });
       return t('sendEmail.outcomes.manualReconciliation', {
         defaultValue: 'Delivery was accepted. Reconcile it manually using delivery reference {{reference}}.',
         reference: outcome.manualReconciliationReference,

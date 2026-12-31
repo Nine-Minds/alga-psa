@@ -328,8 +328,8 @@ export async function initializeApp() {
 
     // Start the delayed transport and PDF delivery settlement worker.
     try {
-      const { sendDelayedEmail } = await import('@alga-psa/billing/services');
-      await DelayedEmailQueue.getInstance().initialize(getRedisClient, sendDelayedEmail);
+      const { sendDelayedEmail, pdfDeliveryRecovery } = await import('@alga-psa/billing/services');
+      await DelayedEmailQueue.getInstance().initialize(getRedisClient, sendDelayedEmail, pdfDeliveryRecovery);
       logger.info('Delayed email queue initialized');
     } catch (error) {
       logger.error('Failed to initialize delayed email queue:', error);

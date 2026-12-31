@@ -91,7 +91,7 @@ export interface BaseEmailParams {
   invoicePdfReservation?: import('@alga-psa/db').InvoiceDeliveryAttachmentIdentity & {
     attemptId: string;
     operationId?: string;
-    job?: { id: string; invoiceNumber: string };
+    job?: { id: string; invoiceNumber: string; pdfStep?: string; emailStep?: string; operationId?: string };
     localDelivery?: { sendReference: string; reportToAlgaPay: boolean };
   };
   replyTo?: string | EmailAddress;

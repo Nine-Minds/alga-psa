@@ -401,6 +401,7 @@ export class JobService {
 
     await tenantDb(knex, detail.tenant).table('job_details')
       .where('detail_id', detailId)
+      .whereRaw("(metadata->>'deliverySettled') IS DISTINCT FROM 'true'")
       .update({
         status,
         processed_at: new Date(),
@@ -438,7 +439,14 @@ export class JobService {
         ...(updates.deliverySummary ? {
           deliverySummary: mergeInvoiceDeliverySummary(currentMetadata.deliverySummary, updates.deliverySummary),
         } : {}),
-        stepResults: [...(currentMetadata.stepResults || []), ...(updates.stepResults || [])],
+        stepResults: [
+          ...(currentMetadata.stepResults || []),
+          ...(updates.stepResults || []).filter((step) => !currentMetadata.deliverySummary?.results.some(
+            (result: InvoiceEmailDeliverySummary['results'][number]) =>
+              result.invoiceId === step.invoiceId && result.settledByWorker &&
+              (result.status === 'sent' || result.status === 'failed') && 'deliveryOutcome' in step,
+          )),
+        ],
       };
       const updateData: Record<string, any> = {
         updated_at: new Date(),

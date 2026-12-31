@@ -1357,6 +1357,7 @@
       "preflightExhausted": "De e-mail is niet verzonden. Los het probleem met de verzendinstellingen of de bijlage op voordat je het opnieuw probeert.",
       "reconcileDelivery": "Controleer de bezorging bij de e-mailprovider.",
       "deliveryRecorded": "De e-mailprovider heeft de bezorging geaccepteerd en de pdf is opgeslagen.",
+      "reconciliationPending": "Controleer afleverreferentie {{reference}} bij de e-mailprovider voordat je het opnieuw probeert.",
       "manualReconciliation": "De bezorging is geaccepteerd. Stem deze handmatig af met bezorgreferentie {{reference}}.",
       "progressRecordingFailed": "Sommige taakdetails zijn niet vastgelegd. De bezorgstatus hierboven blijft geldig.",
       "finishing": "De verzending is geaccepteerd. Het systeem rondt de registratie automatisch af.",

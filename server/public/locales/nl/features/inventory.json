@@ -1653,6 +1653,7 @@
       "emailConfirmationFailed": "Kon de bevestiging niet e-mailen",
       "emailPermissionDenied": "Toegang geweigerd: verkooporderdocumenten kunnen niet per e-mail worden verzonden",
       "emailDeliveryUnconfirmed": "De bezorging van de bevestiging kon niet worden gecontroleerd. Controleer de bezorging voordat je opnieuw verzendt.",
+      "emailReconcileRefusal": "Controleer afleverreferentie {{reference}} bij de e-mailprovider voordat je het opnieuw probeert.",
       "emailRateLimited": "Het verzenden van e-mail is tijdelijk beperkt. Probeer het over een paar minuten opnieuw.",
       "emailPreviousDeliveryPending": "Controleer de vorige bezorging voordat je een bijgewerkte pdf verzendt.",
       "emailManualReconciliation": "De bezorging is geaccepteerd. Stem deze handmatig af met bezorgreferentie {{reference}}.",

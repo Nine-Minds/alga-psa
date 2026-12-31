@@ -1357,6 +1357,7 @@
       "preflightExhausted": "Die E-Mail wurde nicht gesendet. Beheben Sie das Problem mit der Versandkonfiguration oder dem Anhang vor einem erneuten Versuch.",
       "reconcileDelivery": "Klären Sie die Zustellung mit dem E-Mail-Anbieter.",
       "deliveryRecorded": "Der E-Mail-Anbieter hat die Zustellung angenommen und die PDF-Datei wurde abgelegt.",
+      "reconciliationPending": "Klären Sie die Zustellung mit der Referenz {{reference}} beim E-Mail-Anbieter, bevor Sie es erneut versuchen.",
       "manualReconciliation": "Die Zustellung wurde angenommen. Gleichen Sie sie anhand der Zustellreferenz {{reference}} manuell ab.",
       "progressRecordingFailed": "Einige Auftragsdetails konnten nicht gespeichert werden. Das oben angezeigte Zustellergebnis gilt weiterhin.",
       "finishing": "Die Zustellung wurde angenommen. Das System schließt die Erfassung automatisch ab.",

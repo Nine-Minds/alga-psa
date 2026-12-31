@@ -1,3 +1,4 @@
+import { clearSettledPdfClaims, withPdfJournal, pdfAttempts } from './pdfDeliveryJournal';
 import { DelayedEmailQueue } from '@alga-psa/email';
 import { createHash, randomUUID } from 'node:crypto';
 import { StorageService } from '@alga-psa/storage/StorageService';
@@ -321,7 +322,9 @@ function verifyPdfDigest(bytes: Buffer, digest: string | null | undefined): void
 }
 
 /** Verify the bytes that will be attached or returned, using the digest from filing. */
-export async function readGeneratedPdfForDelivery(stored: StoredPdfResult): Promise<Buffer> {
+export async function readGeneratedPdfForDelivery(
+  stored: Pick<StoredPdfResult, 'document_id' | 'file_id' | 'mime_type' | 'generation_sha256'>,
+): Promise<Buffer> {
   if (!stored.document_id || stored.mime_type !== PDF_MIME_TYPE || !stored.generation_sha256) {
     throw new GeneratedPdfIntegrityError();
   }
@@ -647,9 +650,14 @@ export class PDFGenerationService {
     return runWithTenant(this.tenant, async () => {
       const { knex } = await createTenantKnex();
       const target = await this.resolveFilingTarget(knex, options);
-      if (options.forEmailDelivery && target &&
-          await DelayedEmailQueue.getInstance().hasPendingPdfRefusal(target.generationKey)) {
-        throw new Error('The previous email was refused. Try again after reservation cleanup finishes.');
+      if (options.forEmailDelivery && target) {
+        const queue = DelayedEmailQueue.getInstance();
+        await clearSettledPdfClaims(queue, this.tenant, target.generationKey).catch(() => undefined);
+        const pending = await withPdfJournal(this.tenant, (db) =>
+          pdfAttempts(db, this.tenant).where({ generation_key: target.generationKey, state: 'refusing' }).first('attempt_id'));
+        if (pending || await queue.hasPendingPdfRefusal(target.generationKey)) {
+          throw new Error('The previous email was refused. Try again after reservation cleanup finishes.');
+        }
       }
 
       let fileName: string;

@@ -1037,12 +1037,16 @@ export const sendInvoiceEmailAction = withAuth(async (
 
       if (!result.success && !result.queued && !isDefinitivelyUnsent(result.metadata)) {
         logger.warn('[sendInvoiceEmailAction] Invoice email delivery is uncertain', { invoiceId, attemptId: attachment.attemptId });
-        results.push({ success: false, uncertain: true, invoiceNumber: invoice.invoice_number, recipientEmail });
+        results.push({
+          success: false, uncertain: true, invoiceNumber: invoice.invoice_number, recipientEmail,
+          manualReconciliationReference: result.manualReconciliationReference,
+        });
         continue;
       }
 
       if (!result.success || result.queued) {
-        if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
+        const ownsReservation = !result.deliveryAttemptId || result.deliveryAttemptId === reservation.attemptId;
+        if (ownsReservation && localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
           await finalizeLocalInvoiceDeliveryOutcome({
             knex,
             tenant,

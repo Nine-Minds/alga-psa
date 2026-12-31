@@ -1394,6 +1394,7 @@
       "preflightExhausted": "El correo no se envió. Resuelve el problema de configuración del envío o del archivo adjunto antes de volver a intentarlo.",
       "reconcileDelivery": "Verifica la entrega con el proveedor de correo.",
       "deliveryRecorded": "El proveedor de correo aceptó la entrega y el PDF quedó archivado.",
+      "reconciliationPending": "Verifica la referencia de entrega {{reference}} con el proveedor de correo antes de volver a intentarlo.",
       "manualReconciliation": "La entrega fue aceptada. Concilia el envío manualmente con la referencia {{reference}}.",
       "progressRecordingFailed": "No se pudieron registrar algunos detalles de la tarea. El resultado de la entrega indicado arriba sigue siendo válido.",
       "finishing": "El envío se aceptó. El sistema terminará de registrarlo automáticamente.",

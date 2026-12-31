@@ -1653,6 +1653,7 @@
       "emailConfirmationFailed": "Det gick inte att skicka bekräftelsen via e-post",
       "emailPermissionDenied": "Åtkomst nekad: kan inte skicka försäljningsorderdokument via e-post",
       "emailDeliveryUnconfirmed": "Det gick inte att verifiera att bekräftelsen levererades. Kontrollera leveransen innan du skickar igen.",
+      "emailReconcileRefusal": "Stäm av leveransreferensen {{reference}} med e-postleverantören innan du försöker igen.",
       "emailRateLimited": "E-postutskick är tillfälligt begränsade. Försök igen om några minuter.",
       "emailPreviousDeliveryPending": "Red ut det tidigare utskicket innan du skickar en uppdaterad PDF.",
       "emailManualReconciliation": "Leveransen accepterades. Stäm av den manuellt med leveransreferens {{reference}}.",

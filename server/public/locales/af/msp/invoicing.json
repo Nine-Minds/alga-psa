@@ -1357,6 +1357,7 @@
       "preflightExhausted": "Die e-pos is nie gestuur nie. Los die probleem met die afleweringsinstellings of aanhegsel op voordat jy weer probeer.",
       "reconcileDelivery": "Klaar die aflewering met die e-posverskaffer uit.",
       "deliveryRecorded": "Die e-posverskaffer het die aflewering aanvaar en die PDF is geliasseer.",
+      "reconciliationPending": "Rekonsilieer afleweringsverwysing {{reference}} met die e-posverskaffer voordat jy weer probeer.",
       "manualReconciliation": "Die aflewering is aanvaar. Rekonsilieer dit handmatig met afleweringsverwysing {{reference}}.",
       "progressRecordingFailed": "Sommige taakbesonderhede kon nie aangeteken word nie. Die afleweringsuitkoms hier bo geld steeds.",
       "finishing": "Die aflewering is aanvaar. Die stelsel sal dit outomaties aanmeld.",

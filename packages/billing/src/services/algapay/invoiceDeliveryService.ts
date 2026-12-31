@@ -1,4 +1,5 @@
 import { DelayedEmailQueue } from '@alga-psa/email';
+import { hasUnsettledPdfOperation } from '../pdfDeliveryJournal';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import {
@@ -495,8 +496,9 @@ export async function prepareAlgaPayDeliveryRecordInTx(
     if (input.isResend && input.sendReference?.trim() !== existing.send_reference) {
       // This read runs under the same connection lock as any reference change
       // and after an immediate dispatcher has acquired its journal claim.
-      if (existing.owner === 'psa' && await DelayedEmailQueue.getInstance()
-        .hasUnsettledPdfOperation(input.tenant, `algapay:${existing.send_reference}`)) {
+      const operationId = `algapay:${existing.send_reference}`;
+      if (existing.owner === 'psa' && (await hasUnsettledPdfOperation(input.tenant, operationId) ??
+        await DelayedEmailQueue.getInstance().hasUnsettledPdfOperation(input.tenant, operationId))) {
         return { record: existing, created: false, resent: false, resendDeferred: true };
       }
       const nextResendCount = existing.resend_count + 1;

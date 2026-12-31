@@ -1357,6 +1357,7 @@
       "preflightExhausted": "Le courriel n’a pas été envoyé. Corrigez le problème de configuration de l’envoi ou de pièce jointe avant de réessayer.",
       "reconcileDelivery": "Vérifiez la livraison auprès du fournisseur de messagerie.",
       "deliveryRecorded": "Le fournisseur de messagerie a accepté la livraison et le PDF a été archivé.",
+      "reconciliationPending": "Vérifiez la référence de livraison {{reference}} auprès du fournisseur de messagerie avant de réessayer.",
       "manualReconciliation": "La livraison a été acceptée. Effectuez le rapprochement manuel avec la référence d’envoi {{reference}}.",
       "progressRecordingFailed": "Certains détails de la tâche n’ont pas pu être enregistrés. Le résultat de l’envoi affiché ci-dessus reste valable.",
       "finishing": "L’envoi a été accepté. Le système terminera automatiquement son enregistrement.",

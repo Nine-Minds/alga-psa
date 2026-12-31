@@ -239,7 +239,12 @@ export const emailSalesOrderConfirmation = withAuth(
       if (result.queued || !isDefinitivelyUnsent(result.metadata)) {
         return {
           success: false, recipients, retryable: false,
-          error: t('salesOrders.errors.emailDeliveryUnconfirmed',
+          error: result.manualReconciliationReference
+            ? t('salesOrders.errors.emailReconcileRefusal',
+              'Delivery needs reconciliation before retrying. Use delivery reference {{reference}}.', {
+                reference: result.manualReconciliationReference,
+              })
+            : t('salesOrders.errors.emailDeliveryUnconfirmed',
             'Confirmation delivery could not be verified. Check delivery before sending again.'),
         };
       }

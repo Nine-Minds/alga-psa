@@ -37,6 +37,7 @@ import { BaseEmailService } from '../../email/src/BaseEmailService';
 import { TenantEmailService as RealTenantEmailService } from '../../email/src/TenantEmailService';
 import * as databaseAccess from '@alga-psa/db';
 import { sendDelayedEmail } from '../src/services/sendDelayedInvoiceEmail';
+import { pdfDeliveryRecovery, reconcilePdfDelivery } from '../src/services/pdfDeliverySettlement';
 import { downloadSalesOrderPDF, emailSalesOrderConfirmation } from '../src/actions/salesOrderDocumentActions';
 import * as pdfGeneration from '../src/services/pdfGenerationService';
 import { createPDFGenerationService, PDFGenerationService, prepareInvoicePdfAttachment, prepareSalesOrderConfirmationAttachment, publishGeneratedDocumentsToClient, publishInvoicePdfAttachment, readGeneratedPdfForDelivery } from '../src/services/pdfGenerationService';
@@ -68,6 +69,7 @@ const migration = require('../../../server/migrations/20261227214212_add_documen
 const deliveryMigration = require('../../../server/migrations/20261230190000_reserve_invoice_delivery_pdf.cjs');
 const deliveryAttemptsMigration = require('../../../server/migrations/20261230234000_track_invoice_pdf_delivery_attempts.cjs');
 const issuedMigration = require('../../../server/migrations/20261231035500_track_issued_invoice_pdf_and_delivery_audit.cjs');
+const attemptJournalMigration = require('../../../server/migrations/20261231100000_create_pdf_delivery_attempts.cjs');
 const indexName = 'documents_tenant_generation_key_unique';
 const legacy = {
   tenant: TENANT,
@@ -398,16 +400,18 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await redis.connect();
     }
   });
-  async function freshDeliveryWorker(maxRetries?: number, productionDelay = false) {
+  async function freshDeliveryWorker(maxRetries?: number, productionDelay = false, sendTimeoutMs?: number) {
     await queue?.shutdown();
-    queue = DelayedEmailQueue.getInstance({ ...(productionDelay ? {} : { baseDelayMs: 0 }), checkIntervalMs: 60_000, maxRetries: maxRetries ?? 5 });
-    await queue.initialize(async () => redis, sendDelayedEmail);
+    queue = DelayedEmailQueue.getInstance({ ...(productionDelay ? {} : { baseDelayMs: 0 }), checkIntervalMs: 60_000, ...(sendTimeoutMs ? { sendTimeoutMs } : {}), maxRetries: maxRetries ?? 5 });
+    await queue.initialize(async () => redis, sendDelayedEmail, pdfDeliveryRecovery);
     return queue;
   }
   beforeEach(async () => {
     if (redisUrl) await freshDeliveryWorker();
   });
   afterEach(async () => {
+    await db?.('pdf_delivery_job_operations').where({ tenant: TENANT }).delete();
+    await db?.('pdf_delivery_attempts').where({ tenant: TENANT }).delete();
     if (!redis) return;
     const queueKey = 'alga-psa:email-ratelimit:queue';
     const dataPrefix = 'alga-psa:email-ratelimit:data:';
@@ -499,8 +503,9 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       CREATE TABLE sales_orders (tenant uuid, so_id uuid, so_number text, client_id uuid, total_amount bigint);
       CREATE TABLE jobs (tenant uuid NOT NULL, job_id uuid NOT NULL, type text, status text,
         created_at timestamptz DEFAULT now(), updated_at timestamptz, metadata jsonb, PRIMARY KEY (tenant, job_id));
-      CREATE TABLE job_details (tenant uuid NOT NULL, job_id uuid NOT NULL, detail_id uuid NOT NULL,
-        step_name text, status text, processed_at timestamptz, retry_count int, result jsonb);
+      CREATE TABLE job_details (tenant uuid NOT NULL, job_id uuid NOT NULL, detail_id uuid NOT NULL DEFAULT gen_random_uuid(),
+        step_name text, status text, processed_at timestamptz, retry_count int, result jsonb,
+        metadata jsonb, created_at timestamptz DEFAULT now());
       CREATE TABLE external_files (tenant uuid, file_id uuid, storage_path text,
         is_deleted boolean DEFAULT false, mime_type text, file_size integer, file_name text, original_name text,
         content_sha256 text, uploaded_by_id uuid, metadata jsonb, deleted_at timestamptz, deleted_by_id uuid);
@@ -512,6 +517,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     `);
     if (distributed) {
       await db.raw('CREATE EXTENSION IF NOT EXISTS citus');
+      await db.raw("SELECT create_distributed_table('tenants', 'tenant')");
       await db.raw("SELECT create_distributed_table('documents', 'tenant', shard_count => 4)");
       await db.raw("SELECT create_distributed_table('document_associations', 'tenant', colocate_with => 'documents')");
       await db.raw("SELECT create_distributed_table('algapay_delivery_records', 'tenant', colocate_with => 'documents')");
@@ -537,6 +543,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
     await deliveryMigration.up(db);
     await deliveryAttemptsMigration.up(db);
     await issuedMigration.up(db);
+    await attemptJournalMigration.up(db);
   });
 
   it('replays and rolls back issued identity and audit deduplication on tenant-scoped tables', async () => {
@@ -568,6 +575,34 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await db('documents').where({ issued_invoice_key: key }).delete();
     }
     await expectLegacyIntact();
+  });
+
+  it('reapplies and rolls back the delivery journal migration with tenant-scoped keys', async () => {
+    const attemptId = randomUUID();
+    const operationId = 'migration-reapply';
+    const row = {
+      attempt_id: attemptId, operation_id: operationId, generation_key: 'fixture',
+      reservation: '{}', state: 'dispatching',
+    };
+    try {
+      await attemptJournalMigration.up(db);
+      const firstTenant = randomUUID();
+      const secondTenant = randomUUID();
+      await db('pdf_delivery_attempts').insert([{ ...row, tenant: firstTenant }, { ...row, tenant: secondTenant }]);
+      expect(await db('pdf_delivery_attempts').where({ tenant: firstTenant, attempt_id: attemptId })).toHaveLength(1);
+      await expect(db('pdf_delivery_attempts').insert({ ...row, tenant: firstTenant, attempt_id: randomUUID() }))
+        .rejects.toMatchObject({ code: '23505' });
+      if (distributed) {
+        const { rows } = await db.raw("SELECT table_name FROM citus_tables WHERE table_name = 'pdf_delivery_attempts'::regclass");
+        expect(rows).toHaveLength(1);
+      }
+      await attemptJournalMigration.down(db);
+      await attemptJournalMigration.down(db);
+      expect(await db.schema.hasTable('pdf_delivery_attempts')).toBe(false);
+      expect(await db.schema.hasTable('pdf_delivery_job_operations')).toBe(false);
+    } finally {
+      await attemptJournalMigration.up(db);
+    }
   });
 
   it('replays and rolls back the invoice delivery migration without changing historical documents', async () => {
@@ -884,6 +919,7 @@ describe.skipIf(!url)('generated document DB provenance', () => {
         templateAst: ast, templateId: null, templateVersion: null };
     });
     onTestFinished(() => { render.mockRestore(); });
+    return render;
   }
 
   async function expectFailedInvoiceDelivery(
@@ -1098,6 +1134,198 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       await expect(deliver(path, blockedExecutionId)).resolves.toMatchObject({ successCount: 1 });
       expect(await pdfText(sendEmail.mock.calls.at(-1)?.[0].attachments[0].content)).toContain('Total 20000');
       expect(await storage.download(original.storage_path)).toEqual(bytes);
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl)).each(['accepted', 'refused', 'release-outage', 'dual-outage'] as const)(
+    'recovers an immediate dispatch claim after Redis interruption (%s)',
+    async (outcome) => {
+      const { options, doc, deliver } = await invoiceDeliveryFixture(`INTERRUPTED-${outcome}`);
+      const invoice = () => db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId });
+      mockInvoiceDeliveryRender(async () => `Total ${(await invoice().first()).total_amount}`);
+      const dbAccess = vi.spyOn(databaseAccess, 'createTenantKnex');
+      const release = vi.spyOn(pdfGeneration, 'releasePdfAttempt');
+      sendEmail.mockImplementationOnce(async () => {
+        await redis.disconnect();
+        if (outcome === 'release-outage') release.mockRejectedValue(new Error('PostgreSQL reservation release unavailable'));
+        if (outcome === 'dual-outage') dbAccess.mockRejectedValue(new Error('Database unavailable during refusal'));
+        return outcome === 'accepted' ? { success: true }
+          : { success: false, error: 'Provider refused', metadata: { definitelyNotSent: true } };
+      });
+      let result;
+      try {
+        result = await deliver('immediate');
+      } finally {
+        dbAccess.mockRestore();
+        release.mockRestore();
+        await redis.connect();
+      }
+      const before = await doc();
+      const reservation = sendEmail.mock.calls[0][0].invoicePdfReservation!;
+      const worker = await freshDeliveryWorker();
+      if (outcome === 'release-outage') {
+        const [attemptId] = before.invoice_delivery_attempts;
+        expect(result).toMatchObject({ uncertainCount: 1, results: [{
+          manualReconciliationReference: attemptId,
+        }] });
+        const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: attemptId });
+        expect(await attempt().first()).toMatchObject({ state: 'refusing', next_recovery_at: expect.any(Date) });
+        await attempt().update({ next_recovery_at: new Date(0) });
+        await worker.processReady();
+        expect(await attempt().first()).toMatchObject({ state: 'refused', failure_reason: 'refused' });
+        expect(sendEmail).toHaveBeenCalledOnce();
+      }
+      await worker.processReady();
+      if (outcome === 'dual-outage') {
+        expect(result).toMatchObject({ uncertainCount: 1, results: [{
+          manualReconciliationReference: before.invoice_delivery_attempts[0],
+        }] });
+        const [attemptId] = before.invoice_delivery_attempts;
+        const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: attemptId });
+        expect(await attempt().first()).toMatchObject({
+          state: 'dispatching', lease_until: expect.any(Date), next_recovery_at: expect.any(Date),
+          reservation: { documentId: before.document_id, fileId: before.file_id, sha256: before.generation_sha256 },
+        });
+        await attempt().update({ next_recovery_at: new Date(0), lease_until: new Date(0) });
+        await worker.processReady();
+        expect(await attempt().first()).toMatchObject({ state: 'uncertain', next_recovery_at: expect.any(Date) });
+        await expect(reconcilePdfDelivery(randomUUID(), attemptId, 'failed')).rejects.toThrow();
+        await reconcilePdfDelivery(TENANT, attemptId, 'failed');
+        await worker.processReady();
+        expect(await attempt().first()).toMatchObject({ state: 'refused', lease_until: null, next_recovery_at: null });
+      }
+      expect((await doc()).invoice_delivery_attempts).toEqual([]);
+      expect(before.is_client_visible).toBe(outcome === 'accepted');
+      const dispatchKey = `alga-psa:email-ratelimit:dispatch:${reservation.generationKey}`;
+      expect(await redis.get(dispatchKey)).toBeNull();
+      expect(await db('pdf_delivery_attempts').where({
+        tenant: TENANT, attempt_id: reservation.attemptId,
+      }).first()).toMatchObject({
+        state: outcome === 'accepted' ? 'accepted' : 'refused',
+        reservation: { documentId: before.document_id, fileId: before.file_id, sha256: before.generation_sha256 },
+      });
+      await invoice().update({ total_amount: 20000, subtotal: 20000 });
+      sendEmail.mockResolvedValueOnce({ success: true });
+      await expect(deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
+      expect(sendEmail).toHaveBeenCalledTimes(2);
+      expect(await pdfText(sendEmail.mock.calls[1][0].attachments[0].content)).toContain('20000');
+    }, 45_000,
+  );
+
+  it.runIf(Boolean(redisUrl))('settles a provider acknowledgement after the callback timeout and restart', async () => {
+    const { options, jobId, doc, deliver } = await invoiceDeliveryFixture('LATE-ACKNOWLEDGEMENT');
+    await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice_email', status: 'pending' });
+    mockInvoiceDeliveryRender(() => 'Late acknowledgement attachment');
+    let worker = await freshDeliveryWorker(5, false, 100);
+    let unblock!: () => void;
+    const barrier = new Promise<void>((resolve) => { unblock = resolve; });
+    let started!: () => void;
+    const dispatched = new Promise<void>((resolve) => { started = resolve; });
+    sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+      await worker.enqueue(TENANT, params);
+      return { success: true, queued: true };
+    }).mockImplementation(async (_params, claim, observe) => {
+      expect(await claim()).toBe(true);
+      started();
+      await barrier;
+      const result = { success: true, providerMessageId: 'late-ack' };
+      await observe(result);
+      return result;
+    });
+    await deliver('background');
+    const processing = worker.processReady();
+    await Promise.race([dispatched, delay(3000).then(() => { throw new Error('Provider did not dispatch'); })]);
+    await processing;
+    // Simulate Redis state surviving the timed out worker's lease transition
+    // while another queue instance is initialized.
+    worker = await freshDeliveryWorker();
+    const original = await doc();
+    const attempt = () => db('pdf_delivery_attempts').where({
+      tenant: TENANT, attempt_id: original.invoice_delivery_attempts[0],
+    });
+    await attempt().update({ next_recovery_at: new Date(0), lease_until: new Date(0) });
+    await worker.processReady();
+    expect(await attempt().first()).toMatchObject({ state: 'uncertain' });
+    unblock();
+    // The original callback is still in process after its caller's timeout.
+    await vi.waitFor(async () => {
+      expect(await attempt().first()).toMatchObject({ state: 'accepted' });
+    }, { timeout: 5000 });
+    expect(await doc()).toMatchObject({ is_client_visible: true, invoice_delivery_attempts: [] });
+    await worker.processReady();
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    const journal = await attempt().first();
+    expect(journal).toMatchObject({
+      state: 'accepted', lease_until: null, next_recovery_at: null, receipt: { providerMessageId: 'late-ack' },
+      reservation: { documentId: original.document_id, fileId: original.file_id, sha256: original.generation_sha256 },
+    });
+    expect(await storage.download(original.storage_path)).toEqual(sendEmail.mock.calls[1][0].attachments[0].content);
+    await expect(getJobProgressAction(jobId)).resolves.toMatchObject({
+      deliverySummary: { successCount: 1, pendingCount: 0, results: [{ status: 'sent', deliveryAttemptId: journal.attempt_id }] },
+    });
+    await db('invoices').where({ tenant: TENANT, invoice_id: options.invoiceId }).update({ total_amount: 20000 });
+    sendEmail.mockResolvedValueOnce({ success: true });
+    await expect(deliver('immediate')).resolves.toMatchObject({ successCount: 1 });
+  }, 45_000);
+
+  it.runIf(Boolean(redisUrl)).each(['accepted', 'queued'] as const)(
+    'replays a scheduled %s operation without abandoned steps',
+    async (outcome) => {
+      const { options, jobId, deliver } = await invoiceDeliveryFixture(`SCHEDULED-REPLAY-${outcome}`);
+      await db('jobs').insert({ tenant: TENANT, job_id: jobId, type: 'invoice_email', status: 'pending' });
+      const render = mockInvoiceDeliveryRender(() => 'Scheduled attachment');
+      const worker = await freshDeliveryWorker();
+      sendEmail.mockImplementationOnce(async (params: BaseEmailParams) => {
+        if (outcome === 'queued') await worker.enqueue(TENANT, params);
+        return { success: true, queued: outcome === 'queued' };
+      });
+      const executionId = randomUUID();
+      await deliver('background', executionId);
+      // Real job details for the replay expose work created before the short circuit.
+      const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+      const service = await JobService.create();
+      const jobModule = await import('server/src/services/job.service');
+      const create = vi.spyOn(jobModule.JobService, 'create').mockResolvedValue(service);
+      onTestFinished(() => create.mockRestore());
+      await expect(deliver('background', executionId)).resolves.toMatchObject({
+        results: [{ invoiceId: options.invoiceId, status: outcome === 'accepted' ? 'sent' : 'pending' }],
+      });
+      const billing = await import('@alga-psa/billing/services');
+      const lookup = vi.spyOn(billing, 'readPreparedPdfDeliveryOutcome').mockResolvedValueOnce(undefined);
+      try {
+        await expect(deliver('background', executionId)).resolves.toMatchObject({
+          results: [{ invoiceId: options.invoiceId, status: outcome === 'accepted' ? 'sent' : 'pending' }],
+        });
+      } finally {
+        lookup.mockRestore();
+      }
+      const details = await db('job_details').where({ tenant: TENANT, job_id: jobId });
+      expect(details.map(({ status }) => status)).toEqual(['completed', 'completed']);
+      expect(render).toHaveBeenCalledOnce();
+      expect(sendEmail).toHaveBeenCalledOnce();
+      if (outcome === 'queued') {
+        const reservation = sendEmail.mock.calls[0][0].invoicePdfReservation;
+        const attempt = () => db('pdf_delivery_attempts').where({ tenant: TENANT, attempt_id: reservation.attemptId });
+        const row = await attempt().first();
+        expect(row).toMatchObject({ state: 'queued', next_recovery_at: expect.any(Date) });
+        const id = row.queued_entry.id;
+        await redis.multi().zRem('alga-psa:email-ratelimit:queue', id).del(`alga-psa:email-ratelimit:data:${id}`).exec();
+        await attempt().update({ next_recovery_at: new Date(0) });
+        sendEmail.mockImplementationOnce(async (_params, begin, observe) => {
+          expect(await begin()).toBe(true);
+          const result = { success: true, providerMessageId: 'restored-replay' };
+          await observe(result);
+          return result;
+        });
+        const restarted = await freshDeliveryWorker();
+        expect(await restarted.processReady()).toBe(1);
+        expect((await attempt().first()).state).toBe('accepted');
+        expect(sendEmail).toHaveBeenCalledTimes(2);
+        expect(sendEmail.mock.calls[1][0].attachments[0].content).toEqual(sendEmail.mock.calls[0][0].attachments[0].content);
+        await expect(getJobProgressAction(jobId)).resolves.toMatchObject({
+          deliverySummary: { successCount: 1, pendingCount: 0, results: [{ status: 'sent', deliveryAttemptId: reservation.attemptId }] },
+        });
+      }
     }, 45_000,
   );
 
@@ -1527,11 +1755,11 @@ describe.skipIf(!url)('generated document DB provenance', () => {
       client_id: CLIENT, status: 'sent', currency_code: 'USD', total_amount: 10000,
     })));
     mockInvoiceDeliveryRender(() => 'Mixed invoice batch');
-    const reservationDb = vi.spyOn(databaseAccess, 'createTenantKnex');
-    onTestFinished(() => { reservationDb.mockRestore(); });
+    const publish = vi.spyOn(pdfGeneration, 'publishPdfAttachment');
+    onTestFinished(() => { publish.mockRestore(); });
     let owningJobId: string | undefined;
     sendEmail.mockImplementationOnce(async () => {
-      reservationDb.mockRejectedValueOnce(new Error('Publication temporarily unavailable'));
+      publish.mockRejectedValueOnce(new Error('Publication temporarily unavailable'));
       return { success: true };
     })
       .mockResolvedValueOnce({ success: true, queued: true })

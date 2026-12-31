@@ -1653,6 +1653,7 @@
       "emailConfirmationFailed": "No se pudo enviar la confirmación por correo",
       "emailPermissionDenied": "Permiso denegado: no se pueden enviar por correo documentos de órdenes de venta",
       "emailDeliveryUnconfirmed": "No se pudo verificar la entrega de la confirmación. Comprueba la entrega antes de volver a enviarla.",
+      "emailReconcileRefusal": "Verifica la referencia de entrega {{reference}} con el proveedor de correo antes de volver a intentarlo.",
       "emailRateLimited": "El envío de correos está limitado temporalmente. Vuelve a intentarlo en unos minutos.",
       "emailPreviousDeliveryPending": "Resuelve el envío anterior antes de enviar un PDF actualizado.",
       "emailManualReconciliation": "La entrega fue aceptada. Concilia el envío manualmente con la referencia {{reference}}.",
