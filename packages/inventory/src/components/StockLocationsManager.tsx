@@ -223,14 +223,7 @@ export function StockLocationsManager({
   };
 
   const save = async () => {
-    if (!form.name.trim()) {
-      toast.error(t('locations.nameRequired', 'Location name is required'));
-      return;
-    }
-    if (form.location_type === 'client_site' && !form.client_id) {
-      toast.error(t('locations.clientRequired', 'Select a client for a client-site location'));
-      return;
-    }
+    if (saving) return;
     const payload = {
       ...form,
       client_id: form.location_type === 'client_site' ? form.client_id : null,
@@ -262,7 +255,7 @@ export function StockLocationsManager({
     }
   };
   useDialogSubmitShortcut(
-    () => { void save(); },
+    () => document.querySelector<HTMLFormElement>('#stock-locations-manager-form')?.requestSubmit(),
     { active: dialogOpen, enabled: dialogOpen && !saving },
   );
 
@@ -548,13 +541,17 @@ export function StockLocationsManager({
           />
         }
       >
-        <Form id="stock-locations-manager-form" onSubmit={() => void (save)()}>
-          <FormField label={t('common.name', 'Name')} required error={String((form.name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
+        <Form id="stock-locations-manager-form" onSubmit={save}>
+          <FormField
+            label={t('common.name', 'Name')}
+            required
+            error={!form.name.trim() ? t('locations.nameRequired', 'Location name is required') : null}
+          >
             <Input
-            id="stock-location-name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
+              id="stock-location-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+            />
           </FormField>
           <FormField label={t('locations.columns.type', 'Type')}>
             <CustomSelect
@@ -574,7 +571,11 @@ export function StockLocationsManager({
           />
           </FormField>
           {form.location_type === 'client_site' && (
-            <FormField label={t('locations.columns.client', 'Client')}>
+            <FormField
+              label={t('locations.columns.client', 'Client')}
+              required
+              error={!form.client_id ? t('locations.clientRequired', 'Select a client for a client-site location') : null}
+            >
               <ClientPicker
                 id="stock-location-client"
                 selectedClientId={form.client_id}

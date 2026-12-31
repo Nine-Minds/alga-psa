@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IStockLocation } from '@alga-psa/types';
 
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   getStockAtLocation: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  useDialogSubmitShortcut: vi.fn<(submit: () => void) => void>(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -38,7 +39,7 @@ vi.mock('react-hot-toast', () => ({
 
 vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   usePageCreateShortcut: vi.fn(),
-  useDialogSubmitShortcut: vi.fn(),
+  useDialogSubmitShortcut: mocks.useDialogSubmitShortcut,
 }));
 
 const stableT = (
@@ -80,10 +81,11 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ isOpen, children, id, title }: any) =>
+  Dialog: ({ isOpen, children, footer, id, title }: any) =>
     isOpen ? (
       <div id={id} role="dialog" aria-label={title}>
         {children}
+        {footer}
       </div>
     ) : null,
 }));
@@ -241,6 +243,24 @@ describe('StockLocationsManager client_site UI (F054)', () => {
     expect(document.getElementById('stock-locations-table')).toHaveTextContent('Acme Spare Closet');
   });
 
+  it('checks the active fields on the save shortcut and clears errors for hidden fields', () => {
+    render(<StockLocationsManager initialLocations={[WAREHOUSE_LOCATION]} />);
+    fireEvent.click(document.getElementById('add-stock-location-button')!);
+    const type = document.getElementById('stock-location-type')!;
+    fireEvent.change(type, { target: { value: 'client_site' } });
+
+    const [submit] = mocks.useDialogSubmitShortcut.mock.lastCall!;
+    act(() => submit());
+    expect(screen.getByRole('alert')).toHaveTextContent('Name');
+    expect(screen.getByRole('alert')).toHaveTextContent('Client');
+    expect(screen.getByText('Location name is required')).toBeInTheDocument();
+
+    fireEvent.change(type, { target: { value: 'warehouse' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Name');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Client');
+    expect(mocks.createStockLocation).not.toHaveBeenCalled();
+  });
+
   it('creates a client_site location with ClientPicker, requires a client, and hides default checkbox', async () => {
     render(<StockLocationsManager initialLocations={[WAREHOUSE_LOCATION]} />);
 
@@ -260,7 +280,9 @@ describe('StockLocationsManager client_site UI (F054)', () => {
 
     // Attempt save without choosing a client
     fireEvent.click(document.getElementById('stock-location-save')!);
-    expect(mocks.toastError).toHaveBeenCalledWith('Select a client for a client-site location');
+    expect(screen.getByRole('alert')).toHaveTextContent('Client');
+    expect(screen.getByText('Select a client for a client-site location')).toBeInTheDocument();
+    expect(mocks.toastError).not.toHaveBeenCalled();
     expect(mocks.createStockLocation).not.toHaveBeenCalled();
 
     // Pick client and save
