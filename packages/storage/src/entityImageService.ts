@@ -2,7 +2,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { getEntityImageUrl, type EntityLogoVariant, type EntityType } from '@alga-psa/formatting/avatarUtils';
-import { visibilityAudienceColumns } from '@alga-psa/shared/lib/documentCreationAudience';
+import { visibilityAudienceColumns } from '@alga-psa/types';
 import { StorageService } from './StorageService';
 import type { LogoCropRect } from './imageCrop';
 

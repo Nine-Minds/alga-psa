@@ -3,7 +3,7 @@ import { TenantEntity } from ".";
 /** Who may read a document or folder; see shared/lib/contentAudience.ts (same three values). */
 export type DocumentContentAudience = 'requester' | 'shared_it' | 'organization_private';
 
-/** Type-only brand: only `audienceColumns()` (shared/lib/documentCreationAudience.ts) produces this. */
+/** Type-only brand: only `audienceColumns()` (below) produces this. */
 export declare const audienceColumnsBrand: unique symbol;
 
 /**
@@ -15,6 +15,29 @@ export interface AudienceColumns {
     readonly audience: DocumentContentAudience;
     readonly is_client_visible: boolean;
     readonly [audienceColumnsBrand]: true;
+}
+
+/**
+ * The one place the two stored columns are paired: `is_client_visible === (audience === 'requester')`.
+ * Every document and folder writer (inserts and updates alike) spreads this instead of writing either
+ * column; `DocumentInsert`, `DocumentUpdate` and `DocumentFolderInsert` omit both columns from the row
+ * shape, so a hand-written `is_client_visible` does not compile. When `is_client_visible` becomes derived
+ * in the database (S5), deleting the second line is the whole change.
+ *
+ * Lives in `@alga-psa/types` (with the brand) so that low-level packages such as storage can mint the pair
+ * without depending on `@alga-psa/shared`; `shared/lib/documentCreationAudience` re-exports it.
+ */
+export function audienceColumns(audience: DocumentContentAudience): AudienceColumns {
+    return { audience, is_client_visible: audience === 'requester' } as AudienceColumns;
+}
+
+/**
+ * Audience columns for a writer with no human author (email, telephony, meeting artifacts, invoices, asset
+ * custody, KB sync) that today decides only "client-visible or not". `true` is `requester`, `false` is
+ * `organization_private`; such a writer never produces `shared_it`.
+ */
+export function visibilityAudienceColumns(clientVisible: boolean): AudienceColumns {
+    return audienceColumns(clientVisible ? 'requester' : 'organization_private');
 }
 
 export interface IDocument extends TenantEntity {

@@ -166,7 +166,7 @@ describe('online meeting artifact capture', () => {
     expect(source).not.toContain('uploadDocument');
     expect(source).toContain("tenantDb(trx, input.tenantId).table('documents').insert");
     expect(source).toContain("tenantDb(trx, input.tenantId).table('document_associations').insert");
-    expect(source).toContain('is_client_visible: input.isClientVisible');
+    expect(source).toContain('...visibilityAudienceColumns(Boolean(input.isClientVisible))');
   });
 
   it('T057/T058 stores recording content_url and only downloads a file when download_recordings is enabled', async () => {

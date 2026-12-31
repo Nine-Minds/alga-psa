@@ -1,4 +1,3 @@
-import type { AudienceColumns } from '@alga-psa/types';
 import { CONTENT_AUDIENCES, isContentAudience, type ContentAudience } from './contentAudience';
 
 /**
@@ -100,22 +99,6 @@ export function resolveDocumentCreationAudience(input: DocumentCreationAudienceI
   return { ok: true, audience };
 }
 
-/**
- * The one place the two stored columns are paired: `is_client_visible === (audience === 'requester')`.
- * Every document and folder writer (inserts and updates alike) spreads this instead of writing either
- * column; `DocumentInsert`, `DocumentUpdate` and `DocumentFolderInsert` omit both columns from the row
- * shape, so a hand-written `is_client_visible` does not compile. When `is_client_visible` becomes derived
- * in the database (S5), deleting the second line is the whole change.
- */
-export function audienceColumns(audience: ContentAudience): AudienceColumns {
-  return { audience, is_client_visible: audience === 'requester' } as AudienceColumns;
-}
-
-/**
- * Audience columns for a writer with no human author (email, telephony, meeting artifacts, invoices, asset
- * custody, KB sync) that today decides only "client-visible or not". `true` is `requester`, `false` is
- * `organization_private`; such a writer never produces `shared_it`.
- */
-export function visibilityAudienceColumns(clientVisible: boolean): AudienceColumns {
-  return audienceColumns(clientVisible ? 'requester' : 'organization_private');
-}
+// The one place the audience pair is built lives in `@alga-psa/types` (so storage can use it without
+// depending on shared). Re-exported here so existing importers keep working; no second implementation.
+export { audienceColumns, visibilityAudienceColumns } from '@alga-psa/types';
