@@ -1754,7 +1754,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'service-summary',
       label: t('clientDetails.serviceSummary', { defaultValue: 'Service summary' }),
       content: (
-        <div className="bg-white p-card rounded-lg shadow-sm">
+        <div>
           {renderClientServiceSummary({ clientId: client.client_id, clientName: client.client_name })}
         </div>
       ),
@@ -1770,7 +1770,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'opportunities',
       label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           {renderClientOpportunities({ clientId: client.client_id, clientName: client.client_name, clientLifecycleStatus: client.lifecycle_status ?? null })}
         </div>
       ),
@@ -1784,7 +1784,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing',
       label: t('clientDetails.billing', { defaultValue: 'Billing' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <RequestOnMount onMount={requestContacts} />
           {contactsLoaded ? (
             <BillingConfiguration
@@ -1834,7 +1834,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'contact-groups',
       label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientContactGroupsTab
             clientId={client.client_id}
             revision={contactGroupsRevision}
@@ -1848,7 +1848,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.documents', { defaultValue: 'Documents' }),
       content: (
         shouldRenderPsaOnlyClientSurfaces ? (
-          <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+          <div>
             <RequestOnMount onMount={requestDocuments} />
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
@@ -1878,7 +1878,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tax-settings',
       label: t('clientDetails.taxSettings', { defaultValue: 'Tax settings' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
             <TaxSettingsForm clientId={client.client_id} />
           </Suspense>
@@ -1889,7 +1889,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'additional-info',
       label: t('clientDetails.additionalInfo', { defaultValue: 'Additional info' }),
       content: (
-        <div className="space-y-block bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div className="space-y-block">
           <div className="grid grid-cols-2 gap-field">
             <FieldContainer
               label={t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
@@ -2019,7 +2019,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'notes',
       label: t('clientDetails.notes', { defaultValue: 'Notes' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientNotesPanel
             clientId={editedClient.client_id}
             legacyNotes={editedClient.notes}
@@ -2031,7 +2031,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'interactions',
       label: t('clientDetails.interactions', { defaultValue: 'Interactions' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <InteractionsFeed
             entityId={client.client_id}
             entityType="client"
@@ -2050,7 +2050,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu',
       label: t('clientDetails.huduTab', { defaultValue: 'Hudu' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <HuduClientTab clientId={client.client_id} />
         </div>
       )
@@ -2059,7 +2059,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'credentials',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <ClientCredentialsTab clientId={client.client_id} />
         </div>
       )
@@ -2067,7 +2067,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu-passwords',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+        <div>
           <HuduClientPasswordsTab clientId={client.client_id} />
         </div>
       )

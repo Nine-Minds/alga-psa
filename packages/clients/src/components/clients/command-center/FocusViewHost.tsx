@@ -83,7 +83,8 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
       {activeTab && (
         <div className="flex flex-col h-full min-w-0">
           <DrawerHeader title={activeTab.label} />
-          <div className="flex flex-1 min-h-0 min-w-0">
+          {/* Reaches the panel's right and bottom edge; the scroller below brings the padding back. */}
+          <div className="-mr-dialog-x -mb-dialog-y flex flex-1 min-h-0 min-w-0">
             <nav
               id={`${idPrefix}-focus-rail`}
               className="w-44 shrink-0 border-r border-[rgb(var(--color-border-200))] overflow-y-auto py-tile-y pr-2"
@@ -119,7 +120,7 @@ export default function FocusViewHost({ idPrefix, tabs, activeTabId, onSelectTab
                 bubble inputs, hidden native selects). Without it they resolve
                 against the fixed panel, escape this clip and grow the panel's
                 own scroll height — a second scrollbar over the first. */}
-            <div className="relative flex-1 overflow-y-auto min-w-0 pl-4 pr-1 pt-block">
+            <div className="relative flex-1 overflow-y-auto min-w-0 px-dialog-x pt-block pb-dialog-y">
               <FocusViewNavigationContext.Provider value={navigation}>
                 {activeTab.content}
               </FocusViewNavigationContext.Provider>

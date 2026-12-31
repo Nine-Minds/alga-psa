@@ -54,8 +54,10 @@ export interface DrawerProps {
   hasUnsavedChanges?: boolean;
 }
 
-/** Where a `DrawerHeader` in the content puts itself. `undefined`: not in a drawer. */
-const DrawerBarContext = React.createContext<{ outlet: HTMLElement | null; register: () => () => void } | undefined>(undefined);
+/** Where a `DrawerHeader` or a `DrawerBack` in the content puts itself. `undefined`: not in a drawer. */
+const DrawerBarContext = React.createContext<
+  { outlet: HTMLElement | null; backOutlet: HTMLElement | null; register: () => () => void } | undefined
+>(undefined);
 
 type DrawerComponentProps = DrawerProps & AutomationProps;
 
@@ -79,16 +81,18 @@ const Drawer = ({
   const { t } = useTranslation('common');
   const contentRef = React.useRef<HTMLDivElement | null>(null);
   const [barOutlet, setBarOutlet] = React.useState<HTMLElement | null>(null);
+  const [backOutlet, setBackOutlet] = React.useState<HTMLElement | null>(null);
   const [headers, setHeaders] = React.useState(0);
   const bar = React.useMemo(
     () => ({
       outlet: barOutlet,
+      backOutlet,
       register: () => {
         setHeaders((count) => count + 1);
         return () => setHeaders((count) => count - 1);
       },
     }),
-    [barOutlet],
+    [barOutlet, backOutlet],
   );
   const hasBar = Boolean(title || barStart || barEnd) || headers > 0;
 
@@ -189,6 +193,7 @@ const Drawer = ({
           </Dialog.Title>
           <div className={hasBar ? `${OVERLAY_TITLE_BOX} flex shrink-0 items-center gap-toolbar border-b ${OVERLAY_LINE}` : 'hidden'}>
             {barStart}
+            <div ref={setBackOutlet} className="contents" />
             {/* A header in the content knows more than the caller, so it takes the place of the title. */}
             {title && headers === 0 ? <h2 className={`${OVERLAY_TITLE} min-w-0 flex-1`}>{title}</h2> : null}
             <div ref={setBarOutlet} className={title && headers === 0 ? 'hidden' : 'min-w-0 flex-1'} />
@@ -268,6 +273,16 @@ export const DrawerHeader = ({ back, media, title, badges, actions, id }: Drawer
   return bar.outlet ? createPortal(row, bar.outlet) : null;
 };
 
+/**
+ * The way back for a panel that brings its own `DrawerHeader`, such as a ticket opened from a
+ * notification: the step that opened it puts its `BackNav` into the title bar, before the title.
+ */
+export const DrawerBack = ({ children }: { children: React.ReactNode }): React.ReactElement | null => {
+  const bar = React.useContext(DrawerBarContext);
+  if (!bar) return <>{children}</>;
+  return bar.backOutlet ? createPortal(children, bar.backOutlet) : null;
+};
+
 export interface DrawerFooterProps {
   children: React.ReactNode;
   className?: string;
@@ -277,13 +292,17 @@ export interface DrawerFooterProps {
  * Trailing action row for drawer content. Inside a drawer it is the drawer's pinned button row:
  * as wide as the panel, at its bottom edge, so Save stays reachable without scrolling. Anywhere
  * else (e.g. the same form rendered in a wizard) it renders as a plain trailing row.
+ *
+ * The scroll area carries the padding, and a sticky box stops at that padding, so the row is offset
+ * by it (`-bottom-dialog-y`): content must not show under the row. A scroll area inside a panel that
+ * holds this row needs the same padding. The margin is important because a `space-y-*` parent resets it.
  */
 export const DrawerFooter = ({ children, className }: DrawerFooterProps): React.ReactElement => {
   const insideDrawer = useInsideDrawer();
 
   return (
     <div
-      className={`mt-block flex flex-wrap justify-end gap-toolbar ${insideDrawer ? `sticky bottom-0 z-10 -mx-dialog-x -mb-dialog-y border-t ${OVERLAY_LINE} bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y` : ''} ${className || ''}`}
+      className={`mt-block flex flex-wrap justify-end gap-toolbar ${insideDrawer ? `sticky -bottom-dialog-y z-10 -mx-dialog-x !-mb-dialog-y border-t ${OVERLAY_LINE} bg-[rgb(var(--color-card))] px-dialog-x py-dialog-y` : ''} ${className || ''}`}
     >
       {children}
     </div>

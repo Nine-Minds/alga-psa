@@ -3,7 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { Dialog } from './Dialog';
-import Drawer, { DrawerFooter, DrawerHeader } from './Drawer';
+import Drawer, { DrawerBack, DrawerFooter, DrawerHeader } from './Drawer';
 
 vi.mock('../lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key }),
@@ -37,6 +37,31 @@ describe('overlay frame', () => {
     expect(screen.getByText('Body').parentElement!.contains(heading)).toBe(false);
     expect(heading.closest('.border-b')!.contains(screen.getByRole('button', { name: 'Edit' }))).toBe(true);
     expect(screen.queryByRole('heading', { name: 'From the caller', level: 2 })?.className ?? 'sr-only').toContain('sr-only');
+  });
+
+  it('puts a way back into the title bar, before the title the content brings', () => {
+    render(
+      <Drawer isOpen onClose={() => {}}>
+        <DrawerBack><button type="button">Back to notification</button></DrawerBack>
+        <DrawerHeader title="#1024" />
+      </Drawer>,
+    );
+    const back = screen.getByRole('button', { name: 'Back to notification' });
+    const heading = screen.getByRole('heading', { name: '#1024' });
+    expect(heading.closest('.border-b')!.contains(back)).toBe(true);
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('sets the row of buttons over the bottom padding of the scroll area', () => {
+    // A sticky box stops at the padding of its scroll area; without the offset content shows under it.
+    render(
+      <Drawer isOpen onClose={() => {}} title="Edit contact">
+        <form className="space-y-field"><DrawerFooter><button type="button">Save</button></DrawerFooter></form>
+      </Drawer>,
+    );
+    expect(classesOf(screen.getByRole('button', { name: 'Save' }).parentElement)).toEqual(
+      expect.arrayContaining(['sticky', '-bottom-dialog-y', '!-mb-dialog-y']),
+    );
   });
 
   it('is a plain heading and a plain row of buttons outside a drawer', () => {

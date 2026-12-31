@@ -230,12 +230,17 @@ draw it from `packages/ui/src/components/overlayFrame.ts`. A screen inside adds 
   drawer's title bar, and is a plain heading row anywhere else.
 - Buttons go in the `footer` prop, or in a `DialogFooter` or `DrawerFooter` when they must stand inside
   the `<form>`. None of them needs a wrapper or a margin.
+- In a drawer the row is always pinned, also in a form that opens nowhere else: `DrawerFooter`, never a
+  plain row of buttons at the end. It stands flush on the edge of the scroll area. A panel with a scroll
+  area of its own, such as the client views, gives it the same `px-dialog-x pb-dialog-y`.
 - Field to field is `field`, a label to its field `label`, a field to its help `help`, one group of
   fields to the next `block`.
 - A plain dialog is 768 px wide, one with two columns of fields 1,024 px (`max-w-3xl`, `max-w-5xl`).
 - A **wizard** is a dialog with one row on top: `WizardProgress`, one `block` above the step. It has no
   measures of its own.
-- A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it.
+- A panel in a drawer that can open another shows `BackNav` in the title bar. The drawer adds it. The panel
+  passes `back` only for a step inside itself, such as from a document to its notification. When the
+  step opens a panel with a `DrawerHeader` of its own, it wraps its `BackNav` in `DrawerBack`.
 
 **Tiles in a row** start on one line, and so do their titles. Give the row `items-stretch` (the default
 of a grid), the same padding on every tile, and no margin on a single tile. An icon or a button in one

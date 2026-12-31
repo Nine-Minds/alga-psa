@@ -266,7 +266,7 @@ export function ClientDetailsTabContent({
   const { t } = useTranslation('msp/clients');
 
   return (
-    <div className="space-y-field bg-[rgb(var(--color-card))] p-card rounded-lg shadow-sm">
+    <div className="space-y-field">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-field">
         <div className="space-y-field">
           <TextDetailItem
