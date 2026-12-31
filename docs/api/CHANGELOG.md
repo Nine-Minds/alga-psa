@@ -2,6 +2,19 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — A custom rate stored only on a bundled service is refused
+
+**Affected endpoints:** `POST /api/v1/contract-lines/{id}/services`, `PUT /api/v1/contract-lines/{id}/services/{serviceId}`, `POST /api/v1/contract-lines/bulk/add-services`, `POST /api/v1/contract-lines/{id}/copy`, `POST /api/v1/client-contract-lines`
+
+Billing prices a fixed-fee bundle from the line rate, the contract assignment rate, the members' `base_rate`, or the catalog. It never reads a bundled member's own `custom_rate`, so a price stored only there was silently ignored.
+
+**Changes:**
+
+- **Refusal.** A write that would leave such a rate returns `400` with code `BUNDLED_SERVICE_RATE_NOT_ALLOWED`. The check runs inside the same transaction, so nothing from the refused request is saved. Set the bundle price on the contract line instead.
+- **Still accepted:** a line rate with member shares, a member `base_rate`, per-unit pricing, products, hourly and usage services, clearing a rate, and resending an unchanged stored rate.
+- **Assigning a line to a client.** On `POST /client-contract-lines`, member rates that only repeat a catalog price are cleared on the copied line, and no price is stored in their place, so the contract keeps following the catalog. A member rate that is a chosen price refuses the whole request.
+- **Copies.** Copying a line that already carries an ignored member rate is refused.
+
 ## 2026-12-30 — Invoice and service reads carry empty tax provider fields
 
 **Affected endpoints:** REST reads that return whole invoice or service rows
