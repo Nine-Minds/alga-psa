@@ -823,3 +823,13 @@ Executable `86398809971779bd9600b7ddd04bb8d6374abd36` passed all 85 provenance c
 All 44 migrated journeys passed, including the AlgaPay progress-write fault cases and delayed receipt recovery. The email package passed 657 tests and the staff components passed 18 tests. Email and jobs typechecks and translation validation also passed. The Seattle application and its source timer remained stopped throughout this follow-up.
 
 Both offline Turbopack builds generated 78 static pages and passed the edition-output and compiled PDF journal and processor round-trip guards. Build and guard logs are in `/tmp/delivery-round5/build`.
+
+## Publication before the initial issued lookup
+
+Email delivery renders before it can reuse an issued PDF. The comparison runs under the filing lock even when the earlier delivery settled before rendering began. Ordinary downloads retain the pre-render lookup. Scheduled and local AlgaPay operations check the journal for an existing outcome before filing, and the dispatch claim still protects against concurrent replay.
+
+The initial-lookup fixtures complete the original delivery inside the refusal check. The separate blocked-send fixtures retry after the original delivery succeeds. Both sets cover immediate invoices, scheduled invoices and sales confirmations. The scheduled fixture also replays the original operation after acknowledgement and verifies that it keeps the issued file and never uploads or sends again. All six distinct-delivery cases attached the old total of 10000 at `4ea54397e8648286db832d5f6e938319ccf3469c`. Evidence is under `/tmp/delivery-round6/baseline.log`. The reviewer’s original invoice cases and log are under `/tmp/lead5143-r5-HWvGHf`.
+
+Executable `992a927fd69508135e38011251e3e64f723734ab` passed all 88 provenance cases on PostgreSQL and on distributed Citus with real Redis. Each of the six regressions attached 20000. The during-render overlaps, delayed settlement, receipt recovery and progress fault cases remain covered. All 44 migrated journeys, 103 focused tests, 90 rendering tests, 657 email tests and 18 dialog tests passed. Billing and its tooling, server, jobs and email typechecks passed. Translation validation passed for 11 locales with no errors or warnings. Logs are under `/tmp/delivery-round6`. The Seattle application and source timer stayed stopped throughout this follow-up.
+
+Both offline Turbopack editions generated 78 static pages and passed their edition-output and compiled PDF journal and processor round-trip guards. The build and guard logs are under `/tmp/delivery-round6/build`.
