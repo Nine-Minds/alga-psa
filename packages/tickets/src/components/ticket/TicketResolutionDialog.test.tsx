@@ -181,6 +181,7 @@ describe("TicketResolutionDialog", () => {
     render(
       <TicketResolutionDialog
         id="ticket-resolution-close"
+        warning="Open email conversation"
         isOpen
         ticketId="ticket-1"
         statusOptions={[
@@ -191,6 +192,7 @@ describe("TicketResolutionDialog", () => {
         onConfirm={onConfirm}
       />,
     );
+    expect(screen.getAllByText("Open email conversation")).toHaveLength(1);
     uploadSessionMock.resetDraftTracking.mockClear();
 
     expect(

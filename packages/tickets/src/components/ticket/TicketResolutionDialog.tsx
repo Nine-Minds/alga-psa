@@ -225,23 +225,18 @@ export default function TicketResolutionDialog({
           />
         }
       >
-        {warning && (
-          <Alert id={`${id}-open-email-warning`} variant="warning">
-            <AlertDescription>{warning}</AlertDescription>
-          </Alert>
-        )}
         <Form
-                id={formId}
-                onSubmit={() => void handleSubmit()}
-                error={recipientsRefused && emailRecipientsBlockSubmit
-                  ? t("conversation.ccBccInvalid", "Fix the highlighted addresses before sending.")
-                  : null}
-              >
-                {warning && (
-                  <Alert id={`${id}-open-email-warning`} variant="warning">
-                    <AlertDescription>{warning}</AlertDescription>
-                  </Alert>
-                )}
+          id={formId}
+          onSubmit={() => void handleSubmit()}
+          error={recipientsRefused && emailRecipientsBlockSubmit
+            ? t("conversation.ccBccInvalid", "Fix the highlighted addresses before sending.")
+            : null}
+        >
+          {warning && (
+            <Alert id={`${id}-open-email-warning`} variant="warning">
+              <AlertDescription>{warning}</AlertDescription>
+            </Alert>
+          )}
           <p className="text-sm text-[rgb(var(--color-text-600))]">
             {t(
               "info.closeTicketResolutionPrompt",
