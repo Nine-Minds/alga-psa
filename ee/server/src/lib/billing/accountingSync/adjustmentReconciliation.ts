@@ -486,7 +486,7 @@ function stepMappings(conn: Knex, request: AdjustmentAccountingStepRequest) {
 
 async function persistRecord(
   trx: Knex.Transaction, op: AccountingSyncOperation, request: AdjustmentAccountingStepRequest,
-  record: AdjustmentAccountingRemoteRecord,
+  record: AdjustmentAccountingRemoteRecord, recoveryLookupStartedAt?: Date,
 ) {
   const ctx = context(trx, op);
   const mapType = adjustmentStepMappings[record.step];
@@ -517,7 +517,7 @@ async function persistRecord(
     await ctx.db.table('accounting_sync_operations').where({ op_id: op.op_id })
       .update({ status: 'done', processed_at: trx.fn.now(), last_error: null });
   }
-  await ctx.journal('remote_record_verified', record);
+  await ctx.journal('remote_record_verified', { ...record, recoveryLookupStartedAt });
   return true;
 }
 
@@ -642,6 +642,11 @@ async function readStepLookup(
   knex: Knex, op: AccountingSyncOperation, token: string, provider: AdjustmentAccountingProvider,
   request: AdjustmentAccountingStepRequest,
 ) {
+  // Order claims against the start of the provider read. An observation
+  // filed while the lookup is in flight is outside that read's proof.
+  const { rows: [{ started_at: startedAt }] } = await knex.raw<{ rows: { started_at: Date }[] }>(
+    'SELECT clock_timestamp() AS started_at',
+  );
   const raw = await safelyLookup(provider, request);
   const result = raw.kind === 'absent' && !identityMatches(raw, request) ? { kind: 'conflict' } as const : raw;
   const recorded = await owned(knex, op, token, async trx => {
@@ -652,12 +657,13 @@ async function readStepLookup(
     });
     return true;
   });
-  return recorded ? result : undefined;
+  return recorded ? { result, startedAt } : undefined;
 }
 
 async function persistVerifiedStep(
   knex: Knex, op: AccountingSyncOperation, token: string, request: AdjustmentAccountingStepRequest,
   record: AdjustmentAccountingRemoteRecord, prepareRecheck: PrepareRecheck, linkedCreditNoteId?: string,
+  recoveryLookupStartedAt?: Date,
 ) {
   const recheck = await prepareRecheck();
   return knex.transaction(async trx => {
@@ -669,7 +675,7 @@ async function persistVerifiedStep(
         failure = 'accounting_scope_changed_before_mapping';
         return false;
       }
-      return matchesLinkedCreditNote(record, linkedCreditNoteId) && await persistRecord(trx, op, request, record);
+      return matchesLinkedCreditNote(record, linkedCreditNoteId) && await persistRecord(trx, op, request, record, recoveryLookupStartedAt);
     });
     if (result === 'stale') return;
     return result === 'rejected' ? failure : true;
@@ -687,8 +693,9 @@ async function deliverStep(
     return { state: 'review', reason: 'accounting_attempt_prerequisite_changed' };
   }
   const lookup = () => readStepLookup(knex, op, token, provider, request);
-  let result = await lookup();
-  if (!result) return;
+  const initialLookup = await lookup();
+  if (!initialLookup) return;
+  let result = initialLookup.result;
   if (result.kind === 'absent') {
     if (linkedCreditNoteId || await stepMappings(knex, request).first()) {
       return { state: 'review', reason: 'mapped_remote_record_missing' };
@@ -739,13 +746,15 @@ async function deliverStep(
       await context(trx, op).journal('write_returned', { attemptId, outcome });
       return true;
     })) return;
-    result = await lookup();
+    const readBack = await lookup();
+    if (!readBack) return;
+    result = readBack.result;
   }
-  if (!result) return;
   if (result.kind !== 'found') return { state: 'review', reason: `accounting_lookup_${result.kind}` };
   const record = result.record;
   if (!recordMatches(record, request)) return { state: 'review', reason: 'provider_record_identity_conflict' };
-  const saved = await persistVerifiedStep(knex, op, token, request, record, prepareRecheck, linkedCreditNoteId);
+  const saved = await persistVerifiedStep(knex, op, token, request, record, prepareRecheck, linkedCreditNoteId,
+    initialLookup.result.kind === 'found' ? initialLookup.startedAt : undefined);
   if (saved === undefined) return;
   return saved === true ? 'delivered' : { state: 'review', reason: saved };
 }
@@ -919,14 +928,15 @@ async function recoverDisputedSteps(
       if (!await previousAttemptMatches(scope.knex, op, request)) continue;
       const lookup = await readStepLookup(scope.knex, op, token, provider, request);
       if (!lookup) return;
-      if (lookup.kind !== 'found' || !recordMatches(lookup.record, request)) continue;
-      const record = lookup.record;
+      if (lookup.result.kind !== 'found' || !recordMatches(lookup.result.record, request)) continue;
+      const record = lookup.result.record;
       const completed = [...records, record];
       const evidence = await verify(scope.knex, op, provider, binding, work, completed, outstandingSteps(work, completed));
       if (!evidence?.observed.records.some(observed =>
         observed.reference === record.reference && observed.step === record.step && observed.version === record.version)) continue;
       await persistVerifiedStep(scope.knex, op, token, request, record,
-        () => prepareDeliveryRecheck(workScope, op, reader, provider, binding, work, records), next.linkedCreditNoteId);
+        () => prepareDeliveryRecheck(workScope, op, reader, provider, binding, work, records),
+        next.linkedCreditNoteId, lookup.startedAt);
     }
   } finally {
     await context(scope.knex, op).row().where({ lease_token: token }).update({ lease_token: null, lease_until: null });
@@ -1090,6 +1100,17 @@ async function resolveOwnershipDisputes(
   const lastVerifiedVersion = mapped.mappings[0]?.metadata?.syncToken ?? mapped.saved?.version;
   const initialCorrectionPending = mapped.saved?.version === corrected.version &&
     mappedRow.pending_inbound.some(pending => pending.previouslyVerifiedVersion === null && isCorrection(pending));
+  // The first mapping can already contain the corrected token, so its
+  // subsequent poll may be suppressed as a verified echo.
+  const { binding, effectId, remoteId, entityType, version } = corrected;
+  const recoveredIdentity = { binding, effectId, remoteId, entityType, version, ...stepKey(corrected) };
+  const recovery = mapped.saved?.version === version && version === lastVerifiedVersion
+    ? await context(scope.knex, mappedOwner).db.table(JOURNAL)
+      .where({ op_id: mappedOwner.op_id, kind: 'remote_record_verified' })
+      .whereRaw("evidence @> ?::jsonb AND evidence->>'recoveryLookupStartedAt' IS NOT NULL", [JSON.stringify(recoveredIdentity)])
+      .first('evidence')
+    : undefined;
+  const recoveryStartedAt = recovery ? new Date(recovery.evidence.recoveryLookupStartedAt) : undefined;
   const proofs = await Promise.all(groups.map(async ({ referenceOwner, issues }) => {
     const sameOperation = mappedOwner.op_id === referenceOwner.op_id;
     const sameClaim = sameOperation && corrected.reference === issues[0].reference;
@@ -1107,17 +1128,23 @@ async function resolveOwnershipDisputes(
       })
       .orderBy('created_at').select('kind', 'evidence', 'created_at');
     const correctionFirstSeen = history.find(entry => entry.kind === 'inbound_review' && isCorrection(entry.evidence.remote));
+    const firstClaim = (disputed: InboundIssue) => history.find(entry =>
+      entry.kind === 'inbound_review' && sameProviderChange(entry.evidence.remote, disputed));
     const precedesCorrection = (disputed: InboundIssue) => {
-      const claim = history.find(entry => entry.kind === 'inbound_review' && sameProviderChange(entry.evidence.remote, disputed));
+      const claim = firstClaim(disputed);
       return Boolean(claim && correctionFirstSeen && claim.created_at < correctionFirstSeen.created_at);
     };
     const settledObservation = (disputed: InboundIssue) => history
       .filter(entry => entry.kind === 'inbound_ownership_verified')
       .flatMap(entry => entry.evidence.inbound as InboundIssue[])
       .find(pending => pending.ownershipConflict && sameProviderChange(pending, disputed));
-    const recoveredWithCorrection = (disputed: InboundIssue) => initialCorrectionPending && precedesCorrection(disputed) &&
-      history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
+    const recoveredWithCorrection = (disputed: InboundIssue) => {
+      const claim = firstClaim(disputed);
+      const observedAfterClaim = (recoveryStartedAt && claim && claim.created_at < recoveryStartedAt) ||
+        (initialCorrectionPending && precedesCorrection(disputed));
+      return observedAfterClaim && history.some(entry => entry.kind === 'inbound_ownership_disputed' &&
         (entry.evidence.inbound as InboundIssue[]).some(pending => isDeepStrictEqual(pending, disputed)));
+    };
     const candidates = issues.filter(disputed => {
       const { mappedOperationIds, mappedClaims } = disputed.ownershipConflict!;
       const replay = settledObservation(disputed);
