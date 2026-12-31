@@ -495,7 +495,7 @@ export function AlgaPayCollectionsPanel({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-field">
+          <div className="space-y-field">
             {withdrawTarget ? (
               <p className="text-xs font-medium text-[rgb(var(--color-text-800))]">
                 {withdrawTarget.invoiceNumber} · {withdrawTarget.clientName}

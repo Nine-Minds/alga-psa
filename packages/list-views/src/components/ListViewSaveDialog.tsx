@@ -132,7 +132,7 @@ export function ListViewSaveDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-field">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           <div>
             <Input
               id={`${id}-name-input`}

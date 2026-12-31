@@ -122,7 +122,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
             </Alert>
           )}
           <form id="phase-quick-add-form" onSubmit={handleSubmit} className="flex flex-col">
-            <div className="space-y-field mb-field mt-2">
+            <div className="space-y-field mb-field">
               <TextArea
                 value={phaseName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPhaseName(e.target.value)}

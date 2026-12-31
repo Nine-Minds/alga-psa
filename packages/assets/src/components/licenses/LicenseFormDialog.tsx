@@ -229,7 +229,7 @@ export function LicenseFormDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 grid grid-cols-1 gap-field md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-field md:grid-cols-2">
           <div className="md:col-span-2">
             <Input
               id={`${id}-name`}

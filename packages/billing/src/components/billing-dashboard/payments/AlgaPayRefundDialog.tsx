@@ -196,7 +196,7 @@ export function AlgaPayRefundDialog({
       }
     >
       <DialogContent>
-        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="mt-2 space-y-field">
+        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="space-y-field">
           <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] p-tile text-xs text-[rgb(var(--color-text-600))]">
             <div className="flex flex-wrap items-center justify-between gap-toolbar">
               <span className="font-semibold text-[rgb(var(--color-text-900))]">

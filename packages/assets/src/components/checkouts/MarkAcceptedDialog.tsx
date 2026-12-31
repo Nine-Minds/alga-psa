@@ -112,7 +112,7 @@ export function MarkAcceptedDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-field">
+        <div className="space-y-field">
           <p id={`${id}-description`} className="text-sm text-[rgb(var(--color-text-700))]">
             {t('assetCheckouts.acceptanceControls.markAcceptedDescription', {
               defaultValue:

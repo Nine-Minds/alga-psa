@@ -1513,7 +1513,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="mt-2 space-y-field">
+          <form id="marketplace-reason-form" onSubmit={handleSubmitReason} className="space-y-field">
             {reasonDialog?.mode === 'acknowledge' && (
               <Alert id="marketplace-acknowledge-hold-warning">
                 <AlertDescription>
@@ -1601,7 +1601,7 @@ const MarketplaceBillingIssueQueueTab: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="mt-2 space-y-field">
+          <form id="marketplace-map-form" onSubmit={handleSubmitMap} className="space-y-field">
             {(mapDialog?.review ||
               (!mapDialog?.issue?.supplierOfferId &&
                 mapDialog?.issue?.subjectFamily === 'subscription_term')) && (

@@ -81,7 +81,7 @@ export function LicenseSeatCheckInDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-field">
+        <div className="space-y-field">
           <p id={`${id}-summary`} className="text-sm text-[rgb(var(--color-text-700))]">
             {holderName
               ? t('licenses.checkIn.summaryWithHolder', {

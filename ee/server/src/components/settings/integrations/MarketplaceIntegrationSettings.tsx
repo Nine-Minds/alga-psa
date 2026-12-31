@@ -1679,7 +1679,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="mt-2 space-y-field">
+          <form id="marketplace-setup-form" onSubmit={handleCreateConnection} className="space-y-field">
             <div className="space-y-label">
               <Label htmlFor="marketplace-provider-select">
                 {t('integrations.marketplace.setupDialog.provider', { defaultValue: 'Provider' })}
@@ -1859,7 +1859,7 @@ const MarketplaceIntegrationSettings: React.FC = () => {
         }
       >
         <DialogContent>
-          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="mt-2 space-y-field">
+          <form id="marketplace-add-source-form" onSubmit={handleAddSource} className="space-y-field">
             <div className="space-y-label">
               <Label htmlFor="marketplace-source-stream-select">
                 {t('integrations.marketplace.sourceFields.stream', { defaultValue: 'Stream' })}

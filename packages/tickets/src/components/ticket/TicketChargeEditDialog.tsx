@@ -62,7 +62,7 @@ export default function TicketChargeEditDialog({
         }}
       />}>
       <DialogContent>
-        <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="mt-2 space-y-field">
+        <form id={`${id}-form`} onSubmit={(event) => void save(event)} className="space-y-field">
           <Label htmlFor={`${id}-quantity-input`}>{t('fixedFeeServices.quantity')}</Label>
           <div className="flex items-center gap-toolbar">
             <Button id={`${id}-decrease-button`} type="button" variant="outline" disabled={saving || quantityLocked || !valid || value <= 1}

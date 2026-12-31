@@ -378,7 +378,7 @@ export function AlgaPayReviewQueuePanel({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-field">
+          <div className="space-y-field">
             {resolveTarget ? (
               <p className="text-xs text-[rgb(var(--color-text-700))]">
                 <strong>{conflictKindLabel(resolveTarget.conflictKind, t)}</strong>

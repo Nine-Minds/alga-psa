@@ -517,7 +517,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-field">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.withdrawDialogBody', {
                 defaultValue:
@@ -573,7 +573,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-field">
+          <div className="space-y-field">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('invoicePreview.algapay.reconcileDialogBody', {
                 defaultValue:

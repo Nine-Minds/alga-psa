@@ -547,7 +547,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         footer={dialogFooter}
       >
         <DialogContent>
-          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="mt-2 space-y-field">
+          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
             {validationError && (
               <Alert id="marketplace-policy-form-error" variant="destructive">
                 <AlertDescription>{validationError}</AlertDescription>

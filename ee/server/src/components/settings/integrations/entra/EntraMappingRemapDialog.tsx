@@ -254,7 +254,7 @@ export function EntraMappingRemapDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-field">
+        <div className="space-y-field">
           <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm">
             <p className="font-medium text-[rgb(var(--color-text-700))]">{clientDisplay}</p>
             <p className="text-xs text-muted-foreground">{directoryDisplay}</p>

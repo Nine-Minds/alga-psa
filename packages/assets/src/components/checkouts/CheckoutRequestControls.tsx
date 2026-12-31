@@ -172,7 +172,7 @@ export function RequestedCheckoutControls({
         }
       >
         <DialogContent>
-          <div className="mt-2 space-y-field">
+          <div className="space-y-field">
             <TextArea
               id={`${idPrefix}-reject-note`}
               label={t('assetCheckouts.requests.rejectNoteLabel', { defaultValue: 'Reason for rejection' })}

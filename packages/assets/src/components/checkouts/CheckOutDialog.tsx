@@ -334,7 +334,7 @@ export function CheckOutDialog({
       footer={footer}
     >
       <DialogContent className="max-h-[65vh] overflow-y-auto">
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-field">
+        <form id={formId} onSubmit={handleSubmit} className="space-y-field">
           {itemSummary ? (
             <div
               id={`${id}-item-summary`}

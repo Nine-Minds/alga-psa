@@ -917,7 +917,7 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="mt-2 space-y-field">
+          <form id="product-link-offer-form" onSubmit={handleLinkOfferSubmit} className="space-y-field">
             {overview.unmappedOffers.length > 0 && (
               <div>
                 <Label htmlFor="product-link-existing-offer">
@@ -1074,7 +1074,7 @@ export default function ProductMarketplacePanel({
         }
       >
         <DialogContent>
-          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="mt-2 space-y-field">
+          <form id="product-manual-cost-form" onSubmit={handleManualCostSubmit} className="space-y-field">
             <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="product-manual-cost-amount">

@@ -679,7 +679,7 @@ export function EntraSharedDirectoryEditorDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="mt-2 space-y-block">
+        <div className="space-y-block">
           <div className="flex flex-wrap items-center justify-between gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-tile text-sm">
             <div className="min-w-0">
               <p className="font-semibold text-[rgb(var(--color-text-700))]">{directoryDisplay}</p>
