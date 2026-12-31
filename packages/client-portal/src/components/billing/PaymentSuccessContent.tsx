@@ -155,7 +155,7 @@ export default function PaymentSuccessContent({ invoiceId, sessionId }: PaymentS
             </>
           )}
 
-          <div className="mt-block flex flex-col gap-field">
+          <div className="mt-block flex flex-col gap-toolbar">
             <Button id="back-to-billing-button" variant="soft" asChild>
               <Link href="/client-portal/billing" id="back-to-billing-button">
                 <ArrowLeft className="h-4 w-4 mr-toolbar" />

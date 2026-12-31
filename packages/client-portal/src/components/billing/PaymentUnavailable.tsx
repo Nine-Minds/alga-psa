@@ -96,7 +96,7 @@ export function PaymentUnavailable({ code, invoiceId, retryable }: PaymentUnavai
           </p>
           {retryMessage ? <p className="text-sm text-gray-500 mb-block">{retryMessage}</p> : null}
 
-          <div className="mt-block flex flex-col gap-field">
+          <div className="mt-block flex flex-col gap-toolbar">
             {retryable && (
               <Button id="try-again-button" variant="default" onClick={handleTryAgain} disabled={retrying}>
                 <RefreshCw className="h-4 w-4 mr-toolbar" />

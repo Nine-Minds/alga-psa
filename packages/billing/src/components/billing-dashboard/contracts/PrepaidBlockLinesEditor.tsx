@@ -125,7 +125,7 @@ export function PrepaidBlockLinesEditor({
             id={`${linePrefix}-card`}
             className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile"
           >
-            <div className="flex items-start justify-between gap-field">
+            <div className="flex items-start justify-between gap-toolbar">
               <div className="flex-1 space-y-label">
                 <Label htmlFor={`${linePrefix}-name`}>
                   {t('wizardPrepaidBlock.lineName', { defaultValue: 'Line name (optional)' })}

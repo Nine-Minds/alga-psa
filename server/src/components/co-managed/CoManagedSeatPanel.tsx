@@ -108,7 +108,7 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
             {t('coManaged.seat.panel.usage', { defaultValue: '{{used}} of {{count}} seats used', used: panel.usedSeats, count: panel.seats })}
           </p>
           {canManage && (
-            <form className="flex flex-wrap items-end gap-field" onSubmit={(event) => {
+            <form className="flex flex-wrap items-end gap-toolbar" onSubmit={(event) => {
               event.preventDefault();
               if (seats === undefined) return;
               void run(async () => {

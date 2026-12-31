@@ -362,7 +362,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit draw-down settings' })}
         </div>
         <div className="space-y-field">
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default-credit-drawdown"
               checked={useDefault}
@@ -377,7 +377,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="flex items-center space-x-field mb-field">
+            <div className="flex items-center space-x-toolbar mb-field">
               <Switch
                 id="client-credit-auto-apply-enabled"
                 checked={effectiveAutoApply}

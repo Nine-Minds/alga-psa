@@ -2136,7 +2136,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                   </div>
                 )}
                 <div className="flex justify-between items-center">
-                <div className="flex gap-field">
+                <div className="flex gap-toolbar">
                   <CreateButton
                     id='add-line-item-button'
                     type="button"

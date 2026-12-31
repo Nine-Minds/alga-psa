@@ -654,7 +654,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
     <div className="mt-field">
       <div className="flex items-center justify-between mb-head">
         <h3 className="font-semibold">{linkT('title', 'Associated tickets')}</h3>
-        <div className="flex space-x-field">
+        <div className="flex space-x-toolbar">
           <Button
             id="show-link-dialog-button"
             type="button"

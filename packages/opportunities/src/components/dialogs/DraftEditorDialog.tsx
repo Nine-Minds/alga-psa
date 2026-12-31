@@ -126,7 +126,7 @@ export function DraftEditorDialog({
               rows={9}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setBody(e.target.value)}
             />
-            <div className="flex items-end gap-field">
+            <div className="flex items-end gap-toolbar">
               <div className="flex-1">
                 <Input
                   id="opportunity-draft-instructions"

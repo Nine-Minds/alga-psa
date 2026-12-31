@@ -481,7 +481,7 @@ export function ApplyEmailBrandingDialog({
                             : entry.category;
 
                         return (
-                        <li key={entry.name} className="flex items-center justify-between gap-field px-tile-x py-list-row">
+                        <li key={entry.name} className="flex items-center justify-between gap-toolbar px-tile-x py-list-row">
                           <Checkbox
                             id={`apply-branding-template-${entry.name}`}
                             label={entry.name}

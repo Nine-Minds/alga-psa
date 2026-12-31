@@ -927,7 +927,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
                   </div>
                 ))}
 
-                <div className="flex items-end gap-field">
+                <div className="flex items-end gap-toolbar">
                   <div className="flex-1">
                     <Label htmlFor="new-checklist-template-item-name">{t('ticketing.checklistTemplates.fields.items.newItemLabel')}</Label>
                     <Input
@@ -972,7 +972,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
 
                 {applyRules.map((rule, index) => (
                   <div key={rule.apply_rule_id} className="space-y-field rounded-md border border-gray-200 p-tile">
-                  <div className="flex items-center justify-between gap-field">
+                  <div className="flex items-center justify-between gap-toolbar">
                     <Switch id={`checklist-rule-enabled-${index}`} checked={rule.is_enabled}
                       label={t('ticketing.checklistTemplates.predicate.enabled')}
                       onCheckedChange={(is_enabled) => void persistRule(rule, { ...rule, is_enabled })} />

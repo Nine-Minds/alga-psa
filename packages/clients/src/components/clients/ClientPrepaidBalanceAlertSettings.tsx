@@ -428,7 +428,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           </p>
 
           {/* Credit alert controls */}
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="enable-prepaid-credit-alert"
               checked={creditEnabled}
@@ -491,7 +491,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {/* Bucket alert controls */}
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="enable-prepaid-bucket-alert"
               checked={bucketEnabled}
@@ -664,7 +664,7 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
           )}
 
           {/* Client routing opt-in */}
-          <div className={anyAlertEnabled ? 'flex items-center space-x-field' : 'flex items-center space-x-field opacity-50 pointer-events-none'}>
+          <div className={anyAlertEnabled ? 'flex items-center space-x-toolbar' : 'flex items-center space-x-toolbar opacity-50 pointer-events-none'}>
             <Switch
               id="prepaid-alert-notify-client"
               checked={notifyClient && anyAlertEnabled}

@@ -305,7 +305,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-5 gap-block">
               <section className="xl:col-span-3 space-y-field" aria-labelledby="staging-lines-heading">
-                <div className="flex flex-wrap items-center justify-between gap-field">
+                <div className="flex flex-wrap items-center justify-between gap-toolbar">
                   <h2 id="staging-lines-heading" className="text-lg font-semibold">{st('linesHeading', 'Items')}</h2>
                   <Checkbox
                     id="staging-show-released"

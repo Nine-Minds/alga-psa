@@ -378,7 +378,7 @@ export function InvoiceCopyRecipientsField({
           })}
         </p>
       ) : (
-        <div className="flex flex-wrap gap-field">
+        <div className="flex flex-wrap gap-toolbar">
           <CreateButton
             id={`${id}-add-contact`}
             size="sm"

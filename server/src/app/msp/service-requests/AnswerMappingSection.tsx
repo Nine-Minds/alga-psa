@@ -497,12 +497,12 @@ export function AnswerMappingSection({
 
   return (
     <Card id="service-request-editor-answer-mapping" className="p-card space-y-field">
-      <div className="flex flex-wrap items-start justify-between gap-field">
+      <div className="flex flex-wrap items-start justify-between gap-toolbar">
         <div>
           <h2 className="text-lg font-semibold">{t('editor.answerMapping.title')}</h2>
           <p className="text-sm text-[rgb(var(--color-text-600))]">{t('editor.answerMapping.description')}</p>
         </div>
-        <div className="flex items-center gap-field">
+        <div className="flex items-center gap-toolbar">
           <CreateButton
             id="service-request-answer-mapping-add-rule"
             variant="outline"

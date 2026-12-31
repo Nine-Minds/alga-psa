@@ -55,7 +55,7 @@ export function ListColumnChooser({ id, namespace, catalog, columns, onChange }:
             const label = translateColumn(column.labelKey, { defaultValue: column.label });
             const shown = columnVisibility[key];
             return (
-              <li key={key} className="flex min-h-8 items-center justify-between gap-field">
+              <li key={key} className="flex min-h-8 items-center justify-between gap-toolbar">
                 <Checkbox
                   id={controlId}
                   label={label}

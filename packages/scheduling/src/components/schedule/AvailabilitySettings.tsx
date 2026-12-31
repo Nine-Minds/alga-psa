@@ -808,7 +808,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
           <TabsContent value="general" className="space-y-field mt-block">
             <Alert variant="info">
               <div className="space-y-field">
-                <div className="flex items-start space-x-field">
+                <div className="flex items-start space-x-toolbar">
                   <Switch
                     id="auto-approval-enabled"
                     checked={autoApprovalEnabled}
@@ -1047,7 +1047,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                       placeholder={t('availabilitySettings.common.defaultApprover.placeholder', { defaultValue: 'Select approvers' })}
                     />
                   </div>
-                  <div className="flex items-center space-x-field">
+                  <div className="flex items-center space-x-toolbar">
                     <Switch
                       id="user-allow-client-preference"
                       checked={userAllowClientPreference}
@@ -1292,7 +1292,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
               <h3 className="text-lg font-semibold">{t('availabilitySettings.serviceRules.portalBooking.title', { defaultValue: 'Client portal booking' })}</h3>
               <p className="text-sm text-gray-600 -mt-2">{t('availabilitySettings.serviceRules.portalBooking.description', { defaultValue: 'What clients see when they request an appointment from the portal.' })}</p>
 
-              <div className="flex items-start space-x-field">
+              <div className="flex items-start space-x-toolbar">
                 <Switch
                   id="portal-hide-contract-services"
                   checked={hideContractServices}
@@ -1323,7 +1323,7 @@ export default function AvailabilitySettings({ isOpen, onClose }: AvailabilitySe
                 </p>
               </div>
 
-              <div className="flex items-start space-x-field">
+              <div className="flex items-start space-x-toolbar">
                 <Switch
                   id="portal-show-service-rates"
                   checked={showServiceRates}

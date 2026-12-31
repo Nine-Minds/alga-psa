@@ -225,7 +225,7 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
           </div>
         )}
         {canEdit && (
-          <div className="flex items-end gap-field">
+          <div className="flex items-end gap-toolbar">
             <div className="w-48">
               <CurrencyPicker
                 id="template-pricing-add-currency"

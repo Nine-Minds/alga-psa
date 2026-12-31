@@ -13,7 +13,6 @@ import { useDrawer, useClientDrawer } from "@alga-psa/ui";
 import { useSchedulingCallbacks } from '@alga-psa/ui/context';
 import ContactDetailsView from '@alga-psa/clients/components/contacts/ContactDetailsView';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
-import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
@@ -683,7 +682,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         </div>
       </div>
 
-      <div className="flex justify-end items-center mt-field gap-field">
+      <div className="flex justify-end items-center mt-field gap-toolbar">
         {!isInDrawer && (
           <CreateButton
             {...addTimeEntryButtonProps}

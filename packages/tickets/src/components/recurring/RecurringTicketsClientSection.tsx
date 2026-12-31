@@ -208,7 +208,7 @@ export function RecurringTicketsClientSection({ clientId }: RecurringTicketsClie
       {error && <Alert id="recurring-client-tab-error" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
       {!error && permissions.update && (
-        <div className="flex flex-wrap items-end gap-block">
+        <div className="flex flex-wrap items-end gap-toolbar">
           <div className="w-72">
             <CustomSelect
               id="recurring-client-tab-add-definition"

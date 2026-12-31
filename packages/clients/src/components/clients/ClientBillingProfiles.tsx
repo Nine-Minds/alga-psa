@@ -383,7 +383,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           </div>
         )}
 
-        <div className="flex items-end gap-field">
+        <div className="flex items-end gap-toolbar">
           <Input
             id="new-billing-profile-name"
             label={t('clientBillingProfiles.addLabel', { defaultValue: 'Add a billing profile' })}

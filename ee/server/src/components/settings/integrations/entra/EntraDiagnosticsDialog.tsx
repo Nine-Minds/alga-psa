@@ -459,7 +459,7 @@ export function EntraDiagnosticsDialog({
   ];
 
   const footer = (
-    <div className="flex w-full flex-wrap items-center justify-between gap-field">
+    <div className="flex w-full flex-wrap items-center justify-between gap-toolbar">
       <div className="flex flex-wrap items-center gap-toolbar">
           <Checkbox
             id="entra-diag-export-identifiers"

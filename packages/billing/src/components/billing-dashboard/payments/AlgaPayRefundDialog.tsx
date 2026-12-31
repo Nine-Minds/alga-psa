@@ -273,7 +273,7 @@ export function AlgaPayRefundDialog({
 
           {selectedPayment ? (
             <div className="space-y-fact">
-              <div className="flex items-end gap-field">
+              <div className="flex items-end gap-toolbar">
                 <div className="flex-1">
                   <CurrencyInput
                     id={`${idPrefix}-amount-input`}

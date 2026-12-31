@@ -497,7 +497,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
               )}
             </div>
             
-            <div className="flex flex-wrap gap-field mt-field justify-end">
+            <div className="flex flex-wrap gap-toolbar mt-field justify-end">
               <Button
                 id="quick-add-contract-button"
                 variant="outline"

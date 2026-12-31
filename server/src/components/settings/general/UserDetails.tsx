@@ -699,7 +699,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               );
             })}
           </div>
-          <div className="mt-2 flex gap-field">
+          <div className="mt-2 flex gap-toolbar">
             <CustomSelect
               options={availableRoleOptions}
               value={selectedRole}

@@ -179,7 +179,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
           {t('clientCreditExpirationSettings.title', { defaultValue: 'Credit expiration settings' })}
         </div>
         <div className="space-y-field">
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default-credit-expiration"
               checked={useDefault}
@@ -194,7 +194,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
           </div>
 
           <div className={useDefault ? 'opacity-50 pointer-events-none' : ''}>
-            <div className="flex items-center space-x-field mb-field">
+            <div className="flex items-center space-x-toolbar mb-field">
               <Switch
                 id="enable-credit-expiration"
                 checked={settings?.enableCreditExpiration ?? true}

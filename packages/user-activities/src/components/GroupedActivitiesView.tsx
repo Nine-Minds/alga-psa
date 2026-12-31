@@ -800,7 +800,7 @@ export function GroupedActivitiesView({
       <div className="space-y-field" ref={containerRef}>
         {/* Toolbar — group management is hidden when viewing another user's groups */}
         {!readOnly && (
-        <div className="flex items-center gap-field">
+        <div className="flex items-center gap-toolbar">
           {showNewGroupInput ? (
             <div className="flex items-center gap-toolbar">
               <Input

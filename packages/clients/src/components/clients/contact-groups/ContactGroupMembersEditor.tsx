@@ -110,7 +110,7 @@ export default function ContactGroupMembersEditor({ group, contacts, canManage, 
       )}
 
       {canManage && (
-        <div className="flex items-end gap-field">
+        <div className="flex items-end gap-toolbar">
           <div className="flex-1 min-w-0">
             <SearchableSelect
               id={`client-contact-groups-add-member-select-${group.group_id}`}

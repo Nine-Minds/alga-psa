@@ -293,7 +293,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
+      <CardHeader className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div>
           <CardTitle>
             {t('settings.triggerList.title', { defaultValue: 'Survey triggers' })}
@@ -304,7 +304,7 @@ export function TriggerList({ templates, triggers, isLoading, onTriggersChange, 
             })}
           </CardDescription>
         </div>
-        <div className="flex gap-field">
+        <div className="flex gap-toolbar">
           <Button
             id="survey-trigger-refresh-button"
             variant="outline"

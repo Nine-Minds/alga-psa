@@ -85,7 +85,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
           {t('clientExternalCreditSettings.title', { defaultValue: 'External credit on file' })}
         </div>
         <div className="space-y-field">
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="client-has-external-credit"
               checked={hasExternalCredit}

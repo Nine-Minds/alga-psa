@@ -656,7 +656,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             )}
 
             {/* Action buttons */}
-            <div className="p-card border-t bg-gray-50 flex justify-end space-x-block">
+            <div className="p-card border-t bg-gray-50 flex justify-end space-x-toolbar">
               <Button
                 id={`send-email-invoice-${selectedInvoice.invoice_number}`}
                 variant="outline"

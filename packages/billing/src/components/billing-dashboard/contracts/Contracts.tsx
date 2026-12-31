@@ -649,7 +649,7 @@ const Contracts: React.FC = () => {
             aria-label={t('contractsList.search.clientContractsAriaLabel', { defaultValue: 'Search client contracts' })}
           />
         </div>
-        <div className="flex flex-wrap gap-field">
+        <div className="flex flex-wrap gap-toolbar">
           <ContractDialog
             onContractSaved={fetchContracts}
             triggerButton={

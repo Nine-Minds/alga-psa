@@ -26,7 +26,7 @@ export default function CoManagedSeatBoardPicker({ idPrefix, boards, value, onCh
       {boards.map((board) => {
         const entry = value[board.boardId];
         return (
-          <li key={board.boardId} className="flex flex-wrap items-center justify-between gap-field">
+          <li key={board.boardId} className="flex flex-wrap items-center justify-between gap-toolbar">
             <Checkbox id={`${idPrefix}-board-${board.boardId}`} label={board.name} checked={Boolean(entry)} disabled={disabled}
               onChange={(event) => {
                 const next = { ...value };

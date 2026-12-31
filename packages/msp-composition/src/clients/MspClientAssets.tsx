@@ -494,7 +494,7 @@ const ClientAssets: React.FC<ClientAssetsProps> = ({ clientId }) => {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-[rgb(var(--color-text-900))]">{t('clientTabs.assets.inventory.title', { defaultValue: 'Assets' })}</h2>
           {/* F074: Assets | Groups. Groups are a different unit of the same
               inventory, not a filter over it, so they get their own view. */}
-          <div id="client-assets-view-toggle" className="flex items-center gap-field">
+          <div id="client-assets-view-toggle" className="flex items-center gap-toolbar">
             <ViewSwitcher
               currentView={view}
               onChange={setView}

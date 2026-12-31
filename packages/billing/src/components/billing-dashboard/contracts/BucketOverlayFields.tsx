@@ -149,7 +149,7 @@ export function BucketOverlayFields({
         />
       </div>
 
-      <div className="flex items-start gap-field pt-1">
+      <div className="flex items-start gap-toolbar pt-1">
         <Checkbox
           id={automationId ? `${automationId}-rollover` : 'allow-rollover'}
           checked={value.allow_rollover ?? false}

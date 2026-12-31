@@ -273,7 +273,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-field md:flex-row md:items-center md:justify-between">
+      <CardHeader className="flex flex-col gap-toolbar md:flex-row md:items-center md:justify-between">
         <div>
           <CardTitle>
             {t('settings.templateList.title', { defaultValue: 'Survey templates' })}
@@ -284,7 +284,7 @@ export function TemplateList({ templates, isLoading, onTemplatesChange, onRefres
             })}
           </CardDescription>
         </div>
-        <div className="flex gap-field">
+        <div className="flex gap-toolbar">
           <Button
             id="survey-template-refresh-button"
             variant="outline"

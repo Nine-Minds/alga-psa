@@ -73,7 +73,7 @@ export default function CoManagedClientView({ view, clientId, clientName, idPref
               </p>
             )}
           </div>
-          <div className="flex items-end gap-field">
+          <div className="flex items-end gap-toolbar">
             {(hasLiveRelationship || hasRetainedRelationship) && (view.selectionRequired ? view.relationships.length > 0 : view.relationships.length > 1) && (
               <div className="min-w-64">
                 <CustomSelect

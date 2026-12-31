@@ -431,7 +431,7 @@ export function TemplateStatusColumnsStep({
               }}
             />
 
-            <div className="flex flex-wrap items-center gap-field pt-2">
+            <div className="flex flex-wrap items-center gap-toolbar pt-2">
               <CreateButton
                 id="add-existing-status"
                 variant="outline"

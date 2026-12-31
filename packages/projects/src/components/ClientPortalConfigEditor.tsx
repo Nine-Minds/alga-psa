@@ -163,7 +163,7 @@ export default function ClientPortalConfigEditor({
           {/* Show Phase Completion (nested under Show Phases) */}
           {config.show_phases && (
             <div className="ml-6 border-l-2 border-gray-200 pl-4">
-              <div className="flex items-center gap-field">
+              <div className="flex items-center gap-toolbar">
                 <Checkbox
                   id="show-phase-completion"
                   checked={config.show_phase_completion}

@@ -357,7 +357,7 @@ export function OutboundEmailDiagnosticsDialog({
                 })}</p>
               )}
               {liveSendEnabled && (
-                <div className="flex flex-wrap items-end gap-field">
+                <div className="flex flex-wrap items-end gap-toolbar">
                   <div className="flex-1">
                     <Label htmlFor="outbound-diagnostics-recipient">
                       {t('outboundDiagnostics.liveSend.sendTo', { defaultValue: 'Send to' })}

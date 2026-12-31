@@ -1345,7 +1345,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
                   <div className={styles.phasesPanel}>
                     <div className={styles.phasesPanelHeader}>
                       <h2 className="text-xl font-bold mb-head">{t('templates.editor.projectPhases', 'Project phases')}</h2>
-                      <div className="flex gap-field flex-wrap">
+                      <div className="flex gap-toolbar flex-wrap">
                         <CreateButton
                           id="add-task-from-phases-panel"
                           onClick={() => handleAddTask()}
@@ -1975,7 +1975,7 @@ function TemplateStatusColumn({
       {/* Status Column Header */}
       {!hideHeader && (
         <div className={`font-bold ${zoomLevel <= 30 ? 'text-xs p-2' : 'text-sm p-3'} rounded-t-lg`}>
-          <div className="flex items-center justify-between gap-field">
+          <div className="flex items-center justify-between gap-toolbar">
             <div
               className={`${zoomLevel <= 30 ? 'rounded-xl border px-2 py-1.5' : 'rounded-2xl border-2 ps-3 py-tile-y pe-4'} flex items-center min-w-0 flex-1 shadow-sm`}
               style={{

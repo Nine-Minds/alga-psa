@@ -166,7 +166,7 @@ export function CommentTimeLogFields({ idPrefix, ticketId, onChange, disabled, s
       )}
       <div className="flex flex-wrap items-center gap-field">
         {!spansDays && timeFields.map(({ type, at, label }) => (
-          <div key={type} className="flex items-center gap-field">
+          <div key={type} className="flex items-center gap-toolbar">
             <Label htmlFor={`${idPrefix}-${type}-time`}>{label}</Label>
             <TimePicker
               id={`${idPrefix}-${type}-time`}

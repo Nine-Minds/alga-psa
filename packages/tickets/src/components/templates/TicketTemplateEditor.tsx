@@ -557,7 +557,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
               <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">{t('templates.fields.notesHelp', 'For your team only. Not copied to tickets.')}</p>
             </div>
           </div>
-          <div className="flex items-start gap-field">
+          <div className="flex items-start gap-toolbar">
             <Switch
               id={`${ID}-offer-manual`}
               checked={form.offer_for_manual_use}
@@ -788,7 +788,7 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
             </div>
           ))}
           {!readOnly && (
-            <div className="flex flex-wrap items-center gap-field">
+            <div className="flex flex-wrap items-center gap-toolbar">
               <CreateButton
                 id={`${ID}-links-add`}
                 type="button"

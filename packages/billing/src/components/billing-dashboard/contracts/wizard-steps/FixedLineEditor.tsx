@@ -392,7 +392,7 @@ export function FixedLineEditor({ line, index, contract, clientSchedule, updateL
 
       {line.services.length > 0 && (
         <div className="space-y-help">
-          <div className="flex items-center gap-field">
+          <div className="flex items-center gap-toolbar">
             <SwitchWithLabel
               label={t('wizardFixed.proration.label', { defaultValue: 'Adjust for partial periods' })}
               checked={line.enable_proration}

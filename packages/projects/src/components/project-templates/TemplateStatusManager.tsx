@@ -424,7 +424,7 @@ export function TemplateStatusManager({
             {editableMappings && (
               <div className="border-t pt-field">
                 <h4 className="text-sm font-medium mb-head">{t('templates.statuses.add_title')}</h4>
-                <div className="flex gap-field">
+                <div className="flex gap-toolbar">
                   {unusedStatuses.length > 0 ? (
                     <>
                       <CustomSelect

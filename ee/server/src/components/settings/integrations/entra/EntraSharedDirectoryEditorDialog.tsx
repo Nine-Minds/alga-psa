@@ -600,7 +600,7 @@ export function EntraSharedDirectoryEditorDialog({
   );
 
   const footer = (
-    <div className="flex flex-wrap items-center justify-between gap-field">
+    <div className="flex flex-wrap items-center justify-between gap-toolbar">
       <CreateButton
         id="entra-shared-editor-add-client"
         type="button"

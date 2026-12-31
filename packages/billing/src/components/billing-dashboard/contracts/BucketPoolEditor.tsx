@@ -360,7 +360,7 @@ function PoolCard({
 
   return (
     <div className="p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))] space-y-field">
-      <div className="flex items-start justify-between gap-field">
+      <div className="flex items-start justify-between gap-toolbar">
         <div className="space-y-label flex-1">
           <Label className="text-sm font-semibold">
             {pool.bucket_name || (pool.covers_all_services

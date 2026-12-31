@@ -317,7 +317,7 @@ export const TaskCommentThread: React.FC<TaskCommentThreadProps> = ({
             {t('comments.internalOnly', 'Internal only')}
           </Badge>
         </div>
-        <div className="flex items-center gap-field">
+        <div className="flex items-center gap-toolbar">
           <button
             {...withDataAutomationId({ id: 'task-comments-sort-toggle' })}
             onClick={toggleCommentOrder}

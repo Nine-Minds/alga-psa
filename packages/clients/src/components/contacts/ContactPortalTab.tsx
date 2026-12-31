@@ -789,7 +789,7 @@ export function ContactPortalTab({
                   </div>
 
                   {/* Add new role */}
-                  <div className="flex gap-field">
+                  <div className="flex gap-toolbar">
                     <CustomSelect
                       id="add-role"
                       value={selectedRoleId}

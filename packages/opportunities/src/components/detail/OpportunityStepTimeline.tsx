@@ -148,7 +148,7 @@ export function OpportunityStepTimeline({
       ) : null}
 
       {isOpen ? (
-        <div className="flex flex-wrap items-center gap-field">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <CreateButton id="opportunity-step-add" size="xs" variant="soft" onClick={() => onAddStep(currentStage)} label={t('opportunities.steps.add', 'Add step')} />
           {unplannedRemaining.length > 0 ? (
             <Button
@@ -270,7 +270,7 @@ function StageSegment({
   );
 
   return (
-    <li id={idBase} className="flex gap-field">
+    <li id={idBase} className="flex gap-toolbar">
       <div className="flex flex-none flex-col items-center">
         {evidence?.evidence?.detail ? (
           <Tooltip content={evidence.evidence.detail}>{dot}</Tooltip>

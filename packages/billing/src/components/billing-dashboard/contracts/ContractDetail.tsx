@@ -2564,7 +2564,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 icon={<Package className="h-4 w-4" />}
                 title={t('contractDetail.quickActions.title', { defaultValue: 'Quick actions' })}
               >
-                <div className="flex flex-wrap gap-block">
+                <div className="flex flex-wrap gap-toolbar">
                   <Button
                     id="edit-manage-lines"
                     variant="outline"
@@ -2610,7 +2610,7 @@ const ContractDetail: React.FC<ContractDetailProps> = ({
                 </div>
               </BentoTile>
 
-              <div className="flex justify-end gap-block">
+              <div className="flex justify-end gap-toolbar">
                 <Button
                   id="cancel-edit-contract-btn"
                   type="button"

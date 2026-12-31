@@ -489,7 +489,7 @@ export default function BatchDuplicateTicketDialog({
                 isContactEligible={() => true}
                 disabled={!interactive || atCap}
               />
-              <div className="mt-field flex items-center justify-between gap-field">
+              <div className="mt-field flex items-center justify-between gap-toolbar">
                 <CreateButton
                   id={`${idPrefix}-add-blank-row`}
                   type="button"

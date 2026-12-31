@@ -126,7 +126,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
           {t('clientZeroDollarInvoiceSettings.title', { defaultValue: 'Zero-dollar invoice settings' })}
         </div>
         <div className="space-y-field">
-          <div className="flex items-center space-x-field">
+          <div className="flex items-center space-x-toolbar">
             <Switch
               id="use-default"
               checked={useDefault}
@@ -156,7 +156,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
               </p>
             </div>
 
-            <div className="flex items-center space-x-field mt-field">
+            <div className="flex items-center space-x-toolbar mt-field">
               <Switch
                 id="suppress"
                 checked={settings?.suppressZeroDollarInvoices || false}

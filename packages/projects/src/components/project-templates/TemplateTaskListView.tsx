@@ -551,7 +551,7 @@ export default function TemplateTaskListView({
                     onClick={() => togglePhase(phaseGroup.phase.template_phase_id)}
                   >
                     <td className="py-list-row" colSpan={visibleColumnCount}>
-                      <div className="flex items-start gap-field px-3">
+                      <div className="flex items-start gap-toolbar px-3">
                         <div className="pt-1 text-gray-400">
                           {isPhaseExpanded ? (
                             <ChevronDown className="h-5 w-5" />

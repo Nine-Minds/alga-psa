@@ -1551,7 +1551,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             </Alert>
 
             {/* Action Buttons - Moved to top */}
-            <div className="flex gap-field">
+            <div className="flex gap-toolbar">
               <Button
                 id="import-boards-button"
                 type="button"
@@ -2110,7 +2110,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             </Alert>
 
             {/* Action Buttons - Moved to top */}
-            <div className="flex gap-field">
+            <div className="flex gap-toolbar">
               <Button
                 id="import-categories-button"
                 type="button"
@@ -2714,7 +2714,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             )}
 
             {/* Action Buttons - Moved to top */}
-            <div className="flex gap-field">
+            <div className="flex gap-toolbar">
               <Button
                 id="import-statuses-button"
                 type="button"
@@ -3269,7 +3269,7 @@ export function TicketingConfigStep({ data, updateData }: StepProps) {
             </Alert>
 
             {/* Action Buttons - Moved to top */}
-            <div className="flex gap-field">
+            <div className="flex gap-toolbar">
               <Button
                 id="import-priorities-button"
                 type="button"

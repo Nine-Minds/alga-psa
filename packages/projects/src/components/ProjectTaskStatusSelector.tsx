@@ -214,7 +214,7 @@ export function ProjectTaskStatusSelector({
                 ? t('settings.statuses.customize_phase', 'Customize task statuses for this phase')
                 : t('settings.statuses.customize_project', 'Customize task statuses for this project')}
             </span>
-            <div className="flex gap-field">
+            <div className="flex gap-toolbar">
               {unselectedStatuses.length > 0 && (
                 <CreateButton
                   type="button"

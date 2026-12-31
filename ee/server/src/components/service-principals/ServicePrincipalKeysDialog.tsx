@@ -182,7 +182,7 @@ export function ServicePrincipalKeysDialog({ principal, canIssue, onClose, onCha
         <DialogContent>
           <div className="space-y-field">
             {canIssue && (
-              <div className="flex items-end gap-field">
+              <div className="flex items-end gap-toolbar">
                 <div className="flex-1">
                   <Input
                     id="service-principal-key-description"

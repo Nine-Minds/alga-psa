@@ -70,7 +70,7 @@ export function ScheduleSection({ limit = 5, onViewAll, noCard = false, filters,
   };
 
   const quickAddRow = readOnly ? null : (
-    <div className="mb-field flex items-center gap-field">
+    <div className="mb-field flex items-center gap-toolbar">
       <Input
         id="schedule-add-adhoc-input"
         value={adHocTitle}

@@ -27,7 +27,7 @@ export default function CoManagedUpgradeBilling({ seatsRequired, paidSeats, canC
     {error && <p role="alert" className="text-destructive">{t('coManaged.upgrade.billingError')}</p>}
     <Button id="co-upgrade-payment-method" variant="outline" disabled={busy} onClick={() => void open('payment_method')}>
       {t('coManaged.upgrade.paymentMethod')}</Button>
-    {canChangeSeats && <div className="flex flex-wrap items-end gap-field">
+    {canChangeSeats && <div className="flex flex-wrap items-end gap-toolbar">
       <div className="space-y-label"><Label htmlFor="co-upgrade-paid-seats">{t('coManaged.upgrade.paidSeats')}</Label>
         <NumericInput id="co-upgrade-paid-seats" maxDecimals={0} min={seatsRequired} max={100000} value={quantity}
           disabled={busy} onChange={setQuantity} /></div>

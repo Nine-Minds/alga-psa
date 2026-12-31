@@ -725,7 +725,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
 
   const renderOptions = () => (
     <div className="space-y-field">
-      <div className="flex items-start gap-field rounded-md border border-gray-200 p-tile">
+      <div className="flex items-start gap-toolbar rounded-md border border-gray-200 p-tile">
         <Checkbox
           id="merge-pin-portal-grants"
           checked={pinPortalGrants}

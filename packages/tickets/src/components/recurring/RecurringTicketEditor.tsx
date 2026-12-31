@@ -523,7 +523,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                   {t('recurring.template.sharedNotice', 'Used by {{count}} schedules. Editing the template changes all of them.', { count: template.schedule_count })}
                 </p>
               )}
-              <div className="flex gap-field pt-1">
+              <div className="flex gap-toolbar pt-1">
                 {templatePermissions.update && (
                   <Link id={`${ID}-template-edit`} href={`/msp/tickets/templates/${template.template_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
                     {t('recurring.template.edit', 'Edit template')}
@@ -686,7 +686,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
             <p className="text-sm text-[rgb(var(--color-text-500))]">
               {t('recurring.assetRule.intro', 'Each client\'s own asset list is always linked. A rule adds the devices matching it, worked out for that client when the ticket is created — for example the devices with updates waiting, for a monthly patch-review ticket. Devices that are inactive or retired are never matched.')}
             </p>
-            <div className="flex items-start gap-field">
+            <div className="flex items-start gap-toolbar">
               <Switch
                 id={`${ID}-asset-rule-enabled`}
                 checked={form.asset_rule !== null}
@@ -720,7 +720,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                     {t('recurring.assetRule.preview.everyClientNote', 'Counted across every client, not only the clients on this schedule. The Clients section gives the count for each client the schedule runs for.')}
                   </p>
                 </div>
-                <div className="flex items-start gap-field">
+                <div className="flex items-start gap-toolbar">
                   <Switch
                     id={`${ID}-skip-no-assets`}
                     checked={form.skip_when_no_matching_assets}
@@ -755,7 +755,7 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
               }))}
             />
           </div>
-          <div className="flex items-start gap-field">
+          <div className="flex items-start gap-toolbar">
             <Switch
               id={`${ID}-notify-client`}
               checked={form.notify_client_on_create}

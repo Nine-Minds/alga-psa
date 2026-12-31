@@ -657,7 +657,7 @@ const TicketChecklistSection: React.FC<TicketChecklistSectionProps> = ({
         )}
 
         {/* Add item row */}
-        <div className="flex items-center gap-field">
+        <div className="flex items-center gap-toolbar">
           <Input
             id={`${id}-add-item-input`}
             value={newItemName}

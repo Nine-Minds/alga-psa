@@ -531,7 +531,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
                     pagination={false}
                   />
                 </div>
-                <div className="flex space-x-field mt-field">
+                <div className="flex space-x-toolbar mt-field">
                   <CustomSelect
                     options={availableServices.map((s): { value: string; label: string } => ({
                       value: s.service_id!,

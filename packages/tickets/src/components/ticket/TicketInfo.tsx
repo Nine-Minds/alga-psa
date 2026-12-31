@@ -1940,7 +1940,7 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 };
 
                 return (
-                  <div className={`flex items-center gap-field ${containerClass}`}>
+                  <div className={`flex items-center gap-toolbar ${containerClass}`}>
                     <div className="w-72">
                       <DateTimePicker
                         id={`${id}-due-date-picker`}

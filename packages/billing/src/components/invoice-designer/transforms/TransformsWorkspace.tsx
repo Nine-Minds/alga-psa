@@ -1313,7 +1313,7 @@ const TransformsWorkspace: React.FC<Props> = ({
               </p>
             </div>
           </div>
-	          <div className="flex flex-wrap gap-field">
+	          <div className="flex flex-wrap gap-toolbar">
 	            <CreateButton
 	              id="transform-add-filter"
 	              size="sm"

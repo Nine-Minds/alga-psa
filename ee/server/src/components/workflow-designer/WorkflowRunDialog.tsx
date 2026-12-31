@@ -1604,7 +1604,7 @@ const WorkflowRunDialog: React.FC<WorkflowRunDialogProps> = ({
               ))}
               {hasAdditionalProperties && (
                 <div className="rounded border border-gray-100 bg-gray-50 p-2 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-field">
+                  <div className="flex flex-wrap items-center justify-between gap-toolbar">
                     <div className="text-xs font-medium text-gray-700">
                       {t('runDialog.form.mapEntriesTitle', { defaultValue: 'Map entries' })}
                     </div>

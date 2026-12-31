@@ -159,7 +159,7 @@ function DocumentCard({ document, onView, onDownload, isDownloading, labels }: D
           <div className="flex-shrink-0 p-2 bg-muted rounded-lg">
             {getDocumentIcon(document.mime_type)}
           </div>
-          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-block">
+          <div className="flex flex-1 min-w-0 flex-col gap-1 @[18rem]:flex-row @[18rem]:items-start @[18rem]:gap-toolbar">
             <div className="flex-1 min-w-0">
               <button type="button" id={`client-docs-title-view-${document.document_id}`} className="block w-full text-sm font-medium truncate text-left" title={document.document_name} onClick={() => onView(document)}>{document.document_name}</button>
               <div className="flex flex-wrap items-center gap-toolbar mt-help text-xs text-muted-foreground">

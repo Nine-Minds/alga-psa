@@ -66,7 +66,7 @@ export function AddStatusColumnControls({
   return (
     <div className="space-y-field">
       {!isPickerOpen ? (
-        <div className="flex gap-field">
+        <div className="flex gap-toolbar">
           <CreateButton
             id={`${idPrefix}-add-existing-button`}
             size="sm"

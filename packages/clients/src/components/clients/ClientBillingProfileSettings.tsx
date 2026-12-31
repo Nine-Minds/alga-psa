@@ -486,7 +486,7 @@ export function ClientBillingProfileSettings({
               })}
             />
           )}
-          <div className="flex items-start gap-field">
+          <div className="flex items-start gap-toolbar">
             <Switch
               id="profile-no-invoice-copies"
               checked={noCopies}
