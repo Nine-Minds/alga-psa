@@ -597,6 +597,32 @@ describe('AccountingMappingModuleView bulk grid after a failed save request', ()
     expect(el(`${P}-ignore-svc-basic`).checked).toBe(true);
   });
 
+  it('shows rows as mapped, not failed, once a refresh or a second save finds their mapping', async () => {
+    await openBulk();
+    await showAllRows();
+    loadMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    fireEvent.click(saveAll());
+    expect(await screen.findByTestId(`${P}-error-svc-basic`)).toHaveTextContent(LOST);
+
+    // The server had saved one row, and another user mapped svc-host elsewhere.
+    loadMock.mockResolvedValue(reloaded([['svc-basic', 'M365-BASIC', 'item'], ['svc-host', 'MISC', 'item']]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-basic`)).toHaveTextContent(/^Mapped$/));
+    expect(screen.getByTestId(`${P}-error-svc-host`)).toHaveTextContent(LOST);
+    expect(screen.getByTestId(`${P}-error-svc-std`)).toHaveTextContent(LOST);
+
+    // The server finished svc-std in the meantime, so the second save is refused.
+    createManyMock.mockResolvedValue([
+      { algaEntityId: 'svc-std', ok: false, error: 'A mapping already exists for this entity.' }
+    ]);
+    loadMock.mockResolvedValue(
+      reloaded([['svc-basic', 'M365-BASIC', 'item'], ['svc-host', 'MISC', 'item'], ['svc-std', 'M365-STD', 'item']])
+    );
+    fireEvent.click(saveAll());
+    await waitFor(() => expect(createManyMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByTestId(`${P}-status-svc-std`)).toHaveTextContent(/^Mapped$/));
+  });
+
   it('does not report a row now mapped to a different target as Saved', async () => {
     await openBulk();
     await showAllRows();
