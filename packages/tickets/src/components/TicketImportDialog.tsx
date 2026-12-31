@@ -25,6 +25,7 @@ import { PreviousRecordsImportButton, RecordsImportFooter, RecordsImportProgress
 import { useRecordsImport } from '@alga-psa/ui/components/recordsImport/useRecordsImport';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { serializeRecordsImportFile } from '@alga-psa/shared/lib/recordsImport/file';
 import {
   generateTicketCSVTemplate,
@@ -884,12 +885,11 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
     <Alert variant="warning" className="mt-block">
       <AlertDescription>
         <label className="flex items-start gap-toolbar cursor-pointer">
-          <input
+          <Checkbox
             id="ticket-import-repeat-confirm"
-            type="checkbox"
             checked={repeatConfirmed}
             onChange={(e) => setRepeatConfirmed(e.target.checked)}
-            className="mt-1 text-primary-500"
+            className="mt-0.5"
           />
           <div>
             <span className="font-medium">
@@ -1335,11 +1335,11 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   <label className="flex items-start gap-toolbar cursor-pointer">
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      id="ticket-import-large-confirm"
                       checked={importConfirmed}
                       onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-1 text-primary-500"
+                      className="mt-0.5"
                     />
                     <div>
                       <span className="font-medium">
@@ -1764,7 +1764,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
               <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   <label className="flex items-start gap-toolbar cursor-pointer">
-                    <input type="checkbox" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-1 text-primary-500" />
+                    <Checkbox id="ticket-import-large-confirm" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-0.5" />
                     <div>
                       <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
                       <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>

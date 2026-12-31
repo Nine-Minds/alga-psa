@@ -20,6 +20,7 @@ import uiPaddingName, { PADDING_NAMES } from './ui-padding-name.js';
 import uiPageHeading from './ui-page-heading.js';
 import uiPageSpacing from './ui-page-spacing.js';
 import uiRawButton from './ui-raw-button.js';
+import uiRawChoice from './ui-raw-choice.js';
 import uiRawLabel from './ui-raw-label.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiRecordSpacing from './ui-record-spacing.js';
@@ -29,6 +30,7 @@ import uiSettingsSpacing from './ui-settings-spacing.js';
 import uiTableColumnFixedWidth from './ui-table-column-fixed-width.js';
 import uiTableColumnKind from './ui-table-column-kind.js';
 import uiTableColumnPercent from './ui-table-column-percent.js';
+import uiTypeface from './ui-typeface.js';
 import uiViewSwitcherClass from './ui-view-switcher-class.js';
 
 RuleTester.describe = describe;
@@ -67,6 +69,7 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-settings-group by SettingsPart', rule: uiSettingsGroup, fixture: 'uses-settings-part', count: 1, occurrence: '<h4>Extra</h4>', dir: 'elsewhere' },
   { name: 'ui-settings-spacing', rule: uiSettingsSpacing, fixture: 'settings-spacing', count: 7, occurrence: '<SettingsSection><p className="mt-1" /></SettingsSection>' },
   { name: 'ui-table-column-fixed-width', rule: uiTableColumnFixedWidth, fixture: 'table-column', count: 6, occurrence: "{ title: 'Extra', dataIndex: 'x', width: '90px' }" },
+  { name: 'ui-typeface', rule: uiTypeface, fixture: 'typeface', count: 14, occurrence: '<i className="font-mono" />' },
   { name: 'ui-view-switcher-class', rule: uiViewSwitcherClass, fixture: 'view-switcher-class', count: 10, occurrence: '<ViewSwitcher className="bg-white" />' },
 ]) {
   const filename = path.join(FIXTURES, dir, `${fixture}.fixture.tsx`);
@@ -128,6 +131,17 @@ ruleTester.run('ui-raw-number-field has no baseline', uiRawNumberField, {
       errors: [
         5, 9, 9, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
       ].map((line) => ({ messageId: 'found', line })),
+    },
+  ],
+});
+
+ruleTester.run('ui-raw-choice has no baseline', uiRawChoice, {
+  valid: [{ name: 'shared controls and look-alikes', ...fixtureCase('clean') }],
+  invalid: [
+    {
+      name: 'reports every occurrence',
+      ...fixtureCase('raw-choice'),
+      errors: [5, 6, 7, 8, 9, 10, 11, 12, 13].map((line) => ({ messageId: 'found', line })),
     },
   ],
 });
@@ -362,6 +376,8 @@ it('the failure message links to the guideline section of the rule', () => {
   const link = ({ meta: { messages } }) => (messages.overCeiling ?? messages.found).match(/design_guidelines\.md#[\w-]+/)[0];
   assert.equal(link(uiRawButton), 'design_guidelines.md#page-chrome');
   assert.equal(link(uiRawNumberField), 'design_guidelines.md#number-fields');
+  assert.equal(link(uiRawChoice), 'design_guidelines.md#tick-boxes-radios-and-switches');
+  assert.equal(link(uiTypeface), 'design_guidelines.md#typeface');
   assert.equal(link(uiPaddingName), 'design_guidelines.md#spacing-rules');
   assert.equal(link(uiListViewControl), 'design_guidelines.md#list-view-control');
   for (const rule of [uiTableColumnFixedWidth, uiTableColumnKind, uiTableColumnPercent]) {

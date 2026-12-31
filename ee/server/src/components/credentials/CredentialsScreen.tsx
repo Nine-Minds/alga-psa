@@ -72,6 +72,7 @@ import {
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { clientFilter, selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
+import { Code } from '@alga-psa/ui/components/Code';
 import { TotpCountdown } from './TotpCountdown';
 import { useCredentialsList, type RevealErrorKey } from './useCredentialsList';
 
@@ -409,12 +410,12 @@ export function CredentialsScreen({
                       {revealed && (
                         <div className="flex flex-wrap items-center gap-toolbar">
                           {revealed.password !== '' && (
-                            <code
+                            <Code boxed
                               id={`credentials-row-value-${id}`}
-                              className="rounded bg-[rgb(var(--color-border-100))] px-2 py-1 font-mono text-sm text-[rgb(var(--color-text-900))]"
+                              className="text-sm"
                             >
                               {revealed.password}
-                            </code>
+                            </Code>
                           )}
                           {revealed.otpCode && (
                             <TotpCountdown

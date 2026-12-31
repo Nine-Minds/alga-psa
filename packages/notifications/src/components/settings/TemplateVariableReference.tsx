@@ -7,6 +7,7 @@ import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Code } from '@alga-psa/ui/components/Code';
 import { Check, Copy, ExternalLink } from "lucide-react";
 import {
   CLIENT_TICKET_EMAIL_TEMPLATES,
@@ -102,9 +103,9 @@ function VariableRow({
           title={onInsert ? t('notifications.templateVariables.actions.insert') : undefined}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
+            <Code className="break-all text-xs font-semibold text-primary-700 dark:text-primary-300">
               {variable.path}
-            </code>
+            </Code>
             <Badge
               size="sm"
               variant={
@@ -123,7 +124,7 @@ function VariableRow({
             {variable.description}
           </p>
           <p className="mt-1 hidden break-words text-xs text-[rgb(var(--color-text-500))] group-hover:block group-focus-within:block">
-            {t('notifications.templateVariables.example')} <span className="font-mono">{variable.example}</span>
+            {t('notifications.templateVariables.example')} {variable.example}
           </p>
           {appliesTo && (
             <p className="mt-1 text-[11px] text-[rgb(var(--color-text-500))]">

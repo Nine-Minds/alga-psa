@@ -26,6 +26,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Code } from '@alga-psa/ui/components/Code';
 
 export interface ApiKey {
   api_key_id: string;
@@ -266,7 +267,7 @@ export default function ApiKeysSetup() {
               {t('security.apiKeys.newKeyDialog.warning', 'Please copy your API key now. For security reasons, it will not be shown again.')}
             </p>
             <div className="p-tile bg-gray-50 rounded-md">
-              <code className="text-sm break-all">{newKeyValue}</code>
+              <Code className="text-sm break-all">{newKeyValue}</Code>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <Button

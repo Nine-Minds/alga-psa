@@ -529,7 +529,7 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs font-mono"
+        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs"
       >
         {filteredEvents.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">
@@ -570,7 +570,7 @@ export default function ExtensionDebugPage({
                     {reqId && (
                       <span className="truncate text-[9px] text-slate-500">
                         {t('debug.event.request', { defaultValue: 'req:' })}{' '}
-                        <span className="font-semibold text-slate-700">
+                        <span className="font-identifier font-semibold text-slate-700">
                           {reqId}
                         </span>
                       </span>
@@ -578,7 +578,7 @@ export default function ExtensionDebugPage({
                     {e.tenantId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
                         {t('debug.event.tenant', { defaultValue: 'tenant:' })}{' '}
-                        <span className="font-medium text-slate-700">
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.tenantId}
                         </span>
                       </span>
@@ -586,7 +586,7 @@ export default function ExtensionDebugPage({
                     {e.installId && (
                       <span className="hidden sm:inline text-[9px] text-slate-500">
                         {t('debug.event.install', { defaultValue: 'install:' })}{' '}
-                        <span className="font-medium text-slate-700">
+                        <span className="font-identifier font-medium text-slate-700">
                           {e.installId}
                         </span>
                       </span>
@@ -597,7 +597,7 @@ export default function ExtensionDebugPage({
                       </span>
                     )}
                   </div>
-                  <div className="whitespace-pre-wrap break-words text-[10px] text-slate-800">
+                  <div className="whitespace-pre-wrap break-words font-code text-[10px] text-slate-800">
                     {msg}
                   </div>
                 </li>

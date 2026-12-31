@@ -30,6 +30,7 @@ import { calculateZoomScales } from './KanbanZoomControl';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTaskSelection } from './TaskSelectionContext';
 import { useProjectDataSource } from '../context/ProjectDataSourceContext';
 
@@ -320,13 +321,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         className={`absolute ${zoomLevel <= 15 ? 'top-1 left-1' : 'top-1.5 left-2'} z-10 flex items-center`}
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          type="checkbox"
+        <Checkbox
+          id={`task-select-${task.task_id}`}
           checked={selected}
           onChange={() => toggleTask(task.task_id)}
           aria-label={t('projectDetail.selectTaskAria', 'Select task {{taskName}}', { taskName: task.task_name })}
-          className={`alga-checkbox ${zoomLevel <= 15 ? 'h-3 w-3' : 'h-4 w-4'} rounded cursor-pointer`}
-          style={{ accentColor: 'rgb(var(--color-primary-500))' }}
+          className={`cursor-pointer ${zoomLevel <= 15 ? 'h-3 w-3' : ''}`}
         />
       </div>
 
