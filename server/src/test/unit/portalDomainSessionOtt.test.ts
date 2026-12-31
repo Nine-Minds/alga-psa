@@ -105,6 +105,11 @@ class FakeQueryBuilder<T extends Record<string, any>> {
     return this;
   }
 
+  whereNull(column: string): this {
+    this.filters.push((row) => (row as any)[column] === null || (row as any)[column] === undefined);
+    return this;
+  }
+
   whereIn(column: string, values: readonly unknown[]): this {
     const set = new Set(values);
     this.filters.push((row) => set.has((row as any)[column]));
