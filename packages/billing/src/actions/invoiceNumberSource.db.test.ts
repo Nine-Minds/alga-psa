@@ -229,4 +229,21 @@ describe('invoice_number_source at finalize / unfinalize', () => {
     expect(await sourceOf(invoiceId)).toBe('external');
     expect(autopaySpy).toHaveBeenCalledTimes(1);
   });
+
+  // A draft whose tax is delegated is exported before finalize; the Xero adapter
+  // records the number source it resolved on the draft first.
+  it('finalize keeps a draft already resolved to pending_external, even if the setting was turned off since, and defers autopay', async () => {
+    const invoiceId = await seedDraft('PRE-PENDING', { invoice_number_source: 'pending_external', tax_source: 'pending_external' });
+    await setRealms([]);
+    await finalize(invoiceId);
+    expect(await sourceOf(invoiceId)).toBe('pending_external');
+    expect(autopaySpy).not.toHaveBeenCalled();
+  });
+
+  it('finalize keeps a draft whose Xero number was already written back as external, and starts autopay', async () => {
+    const invoiceId = await seedDraft('PRE-EXTERNAL', { invoice_number_source: 'external', tax_source: 'pending_external' });
+    await finalize(invoiceId);
+    expect(await sourceOf(invoiceId)).toBe('external');
+    expect(autopaySpy).toHaveBeenCalledTimes(1);
+  });
 });

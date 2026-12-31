@@ -16,10 +16,13 @@ export function isNumberPendingExternal(invoice: { invoice_number_source?: strin
 /**
  * Decide the numbering mode a finalized invoice records (alga-2026-0002746).
  *
- * An invoice already `external` stays `external`: once the accounting system
- * has numbered it, that number is permanent, so re-finalizing after an
- * unfinalize never downgrades it. This is checked first, before any setting or
- * integration lookup.
+ * A source that is already resolved or settled is kept. `external`: once the
+ * accounting system has numbered the invoice, that number is permanent, so
+ * re-finalizing after an unfinalize never downgrades it. `pending_external`: a
+ * draft whose delegated-tax export already went to Xero without a number (the
+ * Xero adapter resolves it with this same function before that first export), so
+ * finalize must not re-decide it from a setting that may have changed since.
+ * Both are checked first, before any setting or integration lookup.
  *
  * `pending_external` only when the invoice type exports to Xero (not a
  * prepayment, not a credit note) and the connected integration resolves to a
@@ -37,8 +40,8 @@ export async function resolveInitialInvoiceNumberSource(
   invoice: { invoice_type?: string | null; is_prepayment?: boolean | null; invoice_number_source?: string | null },
   handlingKind: string | null | undefined
 ): Promise<InvoiceNumberSource> {
-  if (invoice.invoice_number_source === 'external') {
-    return 'external';
+  if (invoice.invoice_number_source === 'external' || invoice.invoice_number_source === 'pending_external') {
+    return invoice.invoice_number_source;
   }
 
   if (

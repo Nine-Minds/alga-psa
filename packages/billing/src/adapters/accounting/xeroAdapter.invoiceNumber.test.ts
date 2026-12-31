@@ -19,7 +19,11 @@ const harness = vi.hoisted(() => {
     ]) {
       qb[method] = () => qb;
     }
-    qb.where = (criteria: Record<string, unknown> | string, value?: unknown) => {
+    qb.where = (criteria: Record<string, unknown> | string | ((q: any) => void), value?: unknown) => {
+      if (typeof criteria === 'function') {
+        criteria(qb);
+        return qb;
+      }
       selected = selected.filter((row) => typeof criteria === 'string'
         ? row[criteria.split('.').at(-1)!] === value
         : Object.entries(criteria).every(([key, expected]) => row[key.split('.').at(-1)!] === expected));
@@ -37,6 +41,7 @@ const harness = vi.hoisted(() => {
   };
   const knex: any = (expr: string) => builder(rows[tableName(expr)] ?? []);
   knex.table = knex;
+  knex.fn = { now: () => 'now()' };
   // Charge expansion probes for the mid-period adjustments table before it
   // projects contract-change descriptions; these fixtures carry none.
   knex.schema = { hasTable: async () => false };
@@ -67,6 +72,14 @@ vi.mock('../../services/accountingMappingResolver', () => ({
     ensureCompanyMapping = vi.fn(async () => null);
     static create = vi.fn(async () => new this());
   }
+}));
+
+const numberSource = vi.hoisted(() => ({
+  resolve: vi.fn(async (): Promise<'alga' | 'pending_external' | 'external'> => 'alga')
+}));
+vi.mock('../../services/accountingSync/invoiceNumberSource', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  resolveInitialInvoiceNumberSource: numberSource.resolve
 }));
 
 vi.mock('../../services/accountingSync/accountingSyncSettings', () => ({
@@ -115,14 +128,16 @@ const NOW = '2026-01-01T00:00:00.000Z';
 function seed(
   invoiceNumber: string | null,
   poNumber: string | null,
-  numberSource?: string
+  numberSource?: string,
+  extra: Record<string, unknown> = {}
 ): Array<Partial<AccountingExportLine>> {
   harness.rows.invoices = [{
     invoice_id: INVOICE, invoice_number: invoiceNumber, po_number: poNumber,
     invoice_date: '2026-01-05', due_date: '2026-02-04', total_amount: 1000,
     client_id: CLIENT, currency_code: 'USD', exchange_rate_basis_points: null,
     invoice_type: 'standard', billing_profile_id: null, tax_source: 'internal',
-    ...(numberSource ? { invoice_number_source: numberSource } : {})
+    ...(numberSource ? { invoice_number_source: numberSource } : {}),
+    ...extra
   }];
   harness.rows.invoice_charges = [{
     item_id: CHARGE, invoice_id: INVOICE, service_id: 'svc-1', description: 'Consulting',
@@ -165,6 +180,7 @@ async function invoicePayload(invoiceNumber: string | null, poNumber: string | n
 
 beforeEach(() => {
   vi.clearAllMocks();
+  numberSource.resolve.mockResolvedValue('alga');
   for (const key of Object.keys(harness.rows)) delete harness.rows[key];
 });
 
@@ -251,5 +267,53 @@ describe('XeroAdapter line description on a retried batch (alga-2026-0002746 rev
     const result = await new XeroAdapter().transform(context(lines));
     const payload = result.documents[0].payload as any;
     expect(payload.invoice.lines.map((line: any) => line.description)).toEqual(['Consulting']);
+  });
+});
+
+describe('XeroAdapter number source of a delegated-tax draft before its first export (alga-2026-0002746 repair)', () => {
+  async function transformDraft(extra: Record<string, unknown>, mapping = false) {
+    const lines = seed('PROV-000009', '77', 'alga', { finalized_at: null, tax_source: 'pending_external', ...extra });
+    if (mapping) {
+      harness.rows.tenant_external_entity_mappings = [
+        {
+          id: 'map-inv', integration_type: 'xero', alga_entity_type: 'invoice', alga_entity_id: INVOICE,
+          external_entity_id: 'xero-inv-9', external_realm_id: REALM, metadata: null, deleted_at: null
+        },
+        ...harness.rows.tenant_external_entity_mappings
+      ];
+    }
+    const { XeroAdapter } = await import('./xeroAdapter');
+    return (await new XeroAdapter().transform(context(lines))).documents[0].payload as any;
+  }
+
+  it('with the setting on, resolves with finalize\'s resolver and omits InvoiceNumber on the first create', async () => {
+    numberSource.resolve.mockResolvedValue('pending_external');
+    const payload = await transformDraft({});
+    expect(numberSource.resolve).toHaveBeenCalledTimes(1);
+    expect(payload.invoice.invoiceNumber).toBeNull();
+    expect(payload.numberSource).toBe('pending_external');
+    expect(payload.invoice.reference).toBe('PROV-000009 | PO 77');
+    // Resolved against the draft's own facts, then recorded so finalize agrees.
+    expect(numberSource.resolve.mock.calls[0]).toEqual([
+      expect.anything(), TENANT, expect.objectContaining({ invoice_id: INVOICE, tax_source: 'pending_external' }), 'standard'
+    ]);
+  });
+
+  it('with the setting off, the payload is unchanged (the Alga number is sent)', async () => {
+    numberSource.resolve.mockResolvedValue('alga');
+    const payload = await transformDraft({});
+    expect(payload.invoice.invoiceNumber).toBe('PROV-000009');
+    expect(payload.numberSource).toBe('alga');
+  });
+
+  it.each([
+    ['a finalized invoice (finalize already decided)', { finalized_at: '2026-01-02' }, false],
+    ['an invoice whose tax is not delegated', { tax_source: 'internal' }, false],
+    ['an invoice already in Xero', {}, true]
+  ])('does not resolve for %s', async (_label, extra, mapping) => {
+    numberSource.resolve.mockResolvedValue('pending_external');
+    const payload = await transformDraft(extra, mapping);
+    expect(numberSource.resolve).not.toHaveBeenCalled();
+    expect(payload.numberSource).toBe('alga');
   });
 });

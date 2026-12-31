@@ -48,6 +48,8 @@ import { KnexInvoiceMappingRepository } from '../../repositories/invoiceMappingR
 import { resolveXeroRealmAliases } from '../../services/accountingSync/xeroRealmIdentity';
 import { AppError, currencyFractionDigits, fromMinorUnits, toMinorUnits } from '@alga-psa/core';
 import { reconcileExportLineQuantity } from './exportLineQuantity';
+import { resolveInitialInvoiceNumberSource } from '../../services/accountingSync/invoiceNumberSource';
+import { classifyInvoiceCreditHandling } from '../../services/prepaidReplenishmentSettlement';
 import {
   buildXeroInvoiceReference,
   referenceCarriesNumber
@@ -90,6 +92,12 @@ type DbInvoice = {
   currency_code?: string | null;
   /** alga | pending_external | external (alga-2026-0002746). Absent on legacy fixtures = alga. */
   invoice_number_source?: string | null;
+  /** Drafts exported ahead of finalize (delegated tax) have no finalized_at yet. */
+  finalized_at?: string | Date | null;
+  tax_source?: string | null;
+  invoice_type?: string | null;
+  is_prepayment?: boolean | null;
+  total_amount?: number | string | null;
   updated_at?: string | Date | null;
 };
 
@@ -405,7 +413,7 @@ export class XeroAdapter implements AccountingExportAdapter {
     const documents: AccountingExportDocument[] = [];
 
     for (const [invoiceId, exportLines] of linesByInvoice.entries()) {
-      const invoice = invoicesById.get(invoiceId);
+      let invoice = invoicesById.get(invoiceId);
       if (!invoice) {
         throw new AppError('XERO_INVOICE_NOT_FOUND', `Invoice ${invoiceId} not found for tenant ${tenantId}`);
       }
@@ -439,6 +447,14 @@ export class XeroAdapter implements AccountingExportAdapter {
               'Relink it or explicitly re-create it before exporting — nothing was written to Xero.'
           );
         }
+      }
+
+      // A draft whose tax is delegated is exported before finalize. Decide its
+      // number source now, with finalize's own resolver, so the first create
+      // already omits InvoiceNumber when Xero is to number it. Only a first
+      // export: an invoice already in Xero was numbered by whoever created it.
+      if (!existingMapping) {
+        invoice = await this.resolveDraftNumberSource(knex, tenantId, invoice);
       }
       const storedChargeLineMappings = Array.isArray(
         (existingMapping?.metadata as any)?.chargeLineMappings
@@ -1431,6 +1447,38 @@ export class XeroAdapter implements AccountingExportAdapter {
       .update({ document_name: `Invoice_${newNumber}.pdf`, updated_at: savepoint.fn.now() });
   }
 
+  /**
+   * For a not-yet-finalized invoice with delegated tax that is `alga`-numbered
+   * and not yet in Xero: ask finalize's resolver what the number source will be
+   * and, when it is `pending_external`, record it on the draft so this export
+   * (and finalize afterwards, which keeps a resolved source) agree. A finalized
+   * invoice already has its source from finalize.
+   */
+  private async resolveDraftNumberSource(
+    knex: Knex,
+    tenantId: string,
+    invoice: DbInvoice
+  ): Promise<DbInvoice> {
+    const source = invoice.invoice_number_source ?? 'alga';
+    if (invoice.finalized_at || invoice.tax_source !== 'pending_external' || source !== 'alga') {
+      return invoice;
+    }
+    const resolved = await resolveInitialInvoiceNumberSource(
+      knex,
+      tenantId,
+      invoice,
+      classifyInvoiceCreditHandling(invoice)
+    );
+    if (resolved !== 'pending_external') {
+      return invoice;
+    }
+    const updated = await tenantDb(knex, tenantId).table('invoices')
+      .where({ invoice_id: invoice.invoice_id, invoice_number_source: 'alga' })
+      .whereNull('finalized_at')
+      .update({ invoice_number_source: 'pending_external', updated_at: knex.fn.now() });
+    return updated ? { ...invoice, invoice_number_source: 'pending_external' } : invoice;
+  }
+
   private async loadInvoices(
     knex: Knex,
     tenantId: string,
@@ -1451,6 +1499,11 @@ export class XeroAdapter implements AccountingExportAdapter {
         'client_id',
         'currency_code',
         'invoice_number_source',
+        'finalized_at',
+        'tax_source',
+        'invoice_type',
+        'is_prepayment',
+        'total_amount',
         'updated_at'
       )
       .whereIn('invoice_id', invoiceIds);

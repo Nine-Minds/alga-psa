@@ -425,6 +425,24 @@ describe('XeroAdapter Xero-assigned numbering delivery', () => {
     expect((await mappingFor(otherInvoiceId)).external_entity_id).toBe('xero-owned');
   });
 
+  it('a delegated-tax draft resolved to pending_external gets Xero\'s number written back, and finalize then keeps it external', async () => {
+    const { invoiceId } = await seedInvoice({ number: 'PROV-000015', withPdf: false });
+    await db('invoices').where({ tenant: tenantId, invoice_id: invoiceId }).update({ finalized_at: null, status: 'draft', tax_source: 'pending_external' });
+    const transform = transformFor(invoiceId, 'PROV-000015');
+    createInvoicesSpy.mockResolvedValue([created(invoiceId, 'xero-draft', 'INV-0215')]);
+
+    const result = await adapter.deliver(transform, makeContext(transform.documents[0].lineIds));
+
+    expect(result.failedDocuments).toBeUndefined();
+    expect(createInvoicesSpy.mock.calls[0][0][0].invoiceNumber).toBeNull();
+    const row = await invoiceRow(invoiceId);
+    expect(row.invoice_number).toBe('INV-0215');
+    expect(row.invoice_number_source).toBe('external');
+
+    const { resolveInitialInvoiceNumberSource } = await import('../../services/accountingSync/invoiceNumberSource');
+    expect(await resolveInitialInvoiceNumberSource(db, tenantId, row, 'standard')).toBe('external');
+  });
+
   it('ignores deleted/voided matches and creates normally', async () => {
     const { invoiceId } = await seedInvoice({ number: 'PROV-000004' });
     const transform = transformFor(invoiceId, 'PROV-000004');
