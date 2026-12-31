@@ -48,7 +48,7 @@ export function EditValuesDialog({
       onClose={onClose}
       title={t('opportunities.valuesDialog.title', 'Estimated value')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <p className="text-[13px] text-[rgb(var(--color-text-500))]">
           {t(
             'opportunities.valuesDialog.note',

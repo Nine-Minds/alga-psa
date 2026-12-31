@@ -220,7 +220,7 @@ export function RecurringClientOverridesDialog({
   const none = t('recurring.overrides.noneValue', 'None');
 
   const groupBlock = (group: GroupKey, title: string, enabled: boolean, body: React.ReactNode) => (
-    <section key={group} className="space-y-3 rounded-md border border-[rgb(var(--color-border-200))] p-3">
+    <section key={group} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
       <Checkbox
         id={`${idPrefix}-${group}-override`}
         label={title}
@@ -254,10 +254,10 @@ export function RecurringClientOverridesDialog({
           <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>
         )}
         {!loadError && (!detail || !draft || reference.loading) && (
-          <div className="flex justify-center py-8" role="status"><Spinner size="md" /></div>
+          <div className="flex justify-center py-empty" role="status"><Spinner size="md" /></div>
         )}
         {detail && draft && client && !reference.loading && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-[rgb(var(--color-text-600))]">
               {t('recurring.overrides.intro', 'Choose the ticket fields this client sets differently from the recurring ticket. Everything else is inherited and follows later changes to the recurring ticket.')}
             </p>
@@ -298,7 +298,7 @@ export function RecurringClientOverridesDialog({
                 />
               ))}
 
-            <section className="space-y-3">
+            <section className="space-y-field">
               <h3 className="text-sm font-semibold">{t('recurring.overrides.attachedTo', 'Attached to the generated ticket')}</h3>
               <div>
                 <Label htmlFor={`${idPrefix}-contact`}>{t('recurring.overrides.contact', 'Contact')}</Label>

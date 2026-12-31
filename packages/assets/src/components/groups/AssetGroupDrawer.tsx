@@ -120,7 +120,7 @@ export function AssetGroupDrawer({
 
   if (!group) {
     return (
-      <div id="asset-group-drawer" className="p-6 text-sm text-[rgb(var(--color-text-500))]" role="status">
+      <div id="asset-group-drawer" className="text-sm text-[rgb(var(--color-text-500))]" role="status">
         {loadingGroup
           ? t('common.states.loading', { defaultValue: 'Loading...' })
           : t('errors.permissions.readAssets', { defaultValue: 'Permission denied: Cannot read assets' })}
@@ -194,9 +194,9 @@ export function AssetGroupDrawer({
   ];
 
   return (
-    <div id="asset-group-drawer" className="space-y-5 p-5">
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
+    <div id="asset-group-drawer" className="space-y-field">
+      <div className="space-y-field">
+        <div className="flex items-center gap-toolbar">
           <Badge variant={isBundle ? 'default' : 'info'}>
             {isBundle
               ? t('assetGroups.kinds.bundle', { defaultValue: 'Bundle' })
@@ -232,7 +232,7 @@ export function AssetGroupDrawer({
             }}
             options={kindOptions}
             disabled={saving}
-            className="mt-1"
+            className="mt-label"
           />
         </div>
         <div>
@@ -245,15 +245,15 @@ export function AssetGroupDrawer({
             onValueChange={(value) => void run(() => updateAssetGroup(group.group_id, { locationId: value || null }))}
             options={locationOptions}
             disabled={saving}
-            className="mt-1"
+            className="mt-label"
           />
-          <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
             {t('assetGroups.locationHelp', { defaultValue: 'Changing the location moves every member of the group.' })}
           </p>
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-[rgb(var(--color-border-100))] pt-4">
+      <div className="space-y-field border-t border-[rgb(var(--color-border-100))] pt-block">
         <h3 className="text-sm font-semibold">{t('assetGroups.sections.people', { defaultValue: 'People' })}</h3>
         {isBundle ? (
           <ContactPicker
@@ -282,7 +282,7 @@ export function AssetGroupDrawer({
             />
             <ul className="divide-y divide-[rgb(var(--color-border-100))]">
               {users.map((contactRow) => (
-                <li key={contactRow.contact_name_id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+                <li key={contactRow.contact_name_id} className="flex items-center justify-between gap-toolbar py-1.5 text-sm">
                   <span className="truncate">{contactRow.contact_name ?? contactRow.contact_name_id}</span>
                   <Button
                     id={`asset-group-remove-user-${contactRow.contact_name_id}`}
@@ -300,13 +300,13 @@ export function AssetGroupDrawer({
         )}
       </div>
 
-      <div className="space-y-2 border-t border-[rgb(var(--color-border-100))] pt-4">
+      <div className="space-y-2 border-t border-[rgb(var(--color-border-100))] pt-block">
         <h3 className="text-sm font-semibold">
           {t('assetGroups.sections.members', { defaultValue: 'Members' })}
         </h3>
         <ul className="divide-y divide-[rgb(var(--color-border-100))]">
           {(group.members ?? []).map((member) => (
-            <li key={member.asset_id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
+            <li key={member.asset_id} className="flex items-center justify-between gap-toolbar py-1.5 text-sm">
               <Link
                 id={`asset-group-member-${member.asset_id}`}
                 href={`/msp/assets/${member.asset_id}`}
@@ -314,7 +314,7 @@ export function AssetGroupDrawer({
               >
                 {member.asset_name}
               </Link>
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-toolbar">
                 <span className="text-xs text-[rgb(var(--color-text-500))]">{typeLabel(member.asset_type)}</span>
                 <Button
                   id={`asset-group-remove-member-${member.asset_id}`}
@@ -341,7 +341,7 @@ export function AssetGroupDrawer({
         />
       </div>
 
-      <div className="border-t border-[rgb(var(--color-border-100))] pt-4">
+      <div className="border-t border-[rgb(var(--color-border-100))] pt-block">
         <Button
           id="asset-group-delete"
           variant="outline"
@@ -352,7 +352,7 @@ export function AssetGroupDrawer({
           <Trash2 className="mr-2 h-4 w-4" />
           {t('assetGroups.actions.delete', { defaultValue: 'Delete group' })}
         </Button>
-        <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+        <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
           {t('assetGroups.deleteHelp', {
             defaultValue: 'Members keep their current assignee and location.',
           })}

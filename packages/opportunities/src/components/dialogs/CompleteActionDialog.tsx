@@ -99,7 +99,7 @@ export function CompleteActionDialog({
   };
 
   const footer = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="opportunity-complete-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
         {t('common.cancel', 'Cancel')}
       </Button>
@@ -117,7 +117,7 @@ export function CompleteActionDialog({
       title={t('opportunities.completeDialog.title', 'Done. What happens next?')}
       footer={footer}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         {plannedSteps.length > 0 ? (
           <CustomSelect
             id="opportunity-complete-next-step"

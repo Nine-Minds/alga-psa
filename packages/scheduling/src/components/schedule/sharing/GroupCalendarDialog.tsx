@@ -161,7 +161,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
       className="max-w-lg"
       allowOverflow
       footer={
-        <div className="flex justify-between gap-2">
+        <div className="flex justify-between gap-toolbar">
           <div>
             {isEditing && canManage && (
               <Button
@@ -176,7 +176,7 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
               </Button>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-toolbar">
             <Button id="group-calendar-cancel" variant="outline" onClick={onClose} disabled={isSaving}>
               {t('sharing.actions.cancel', { defaultValue: 'Cancel' })}
             </Button>
@@ -193,12 +193,12 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
     >
       <DialogContent>
         {error && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div className="space-y-4">
-          <div className="flex items-end gap-3">
+        <div className="space-y-field">
+          <div className="flex items-end gap-field">
             <div className="flex-1">
               <Label htmlFor="group-calendar-name">
                 {t('groupCalendars.fields.name', { defaultValue: 'Name' })}
@@ -243,14 +243,14 @@ const GroupCalendarDialog: React.FC<GroupCalendarDialogProps> = ({
           <div>
             <Label>{t('groupCalendars.fields.members', { defaultValue: 'Members' })}</Label>
             {!isEditing && (
-              <p className="mb-2 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mb-label text-xs text-[rgb(var(--color-text-500))]">
                 {t('groupCalendars.fields.creatorNote', {
                   defaultValue: 'You will be able to manage this calendar.',
                 })}
               </p>
             )}
             {isLoading ? (
-              <div className="flex justify-center py-6"><Spinner size="sm" /></div>
+              <div className="flex justify-center py-empty"><Spinner size="sm" /></div>
             ) : (
               <CalendarShareListEditor
                 id="group-calendar-members"

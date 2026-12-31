@@ -63,7 +63,7 @@ export function DeleteStatusColumnDialog({
       className="max-w-sm"
       id={`${idPrefix}-delete-dialog`}
     >
-      <div className="space-y-4 p-4">
+      <div className="space-y-field">
         {needsTarget ? (
           <>
             <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -108,7 +108,7 @@ export function DeleteStatusColumnDialog({
             'This removes the column from this scope only. The status stays in your task status library.'
           )}
         </p>
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`${idPrefix}-cancel-delete`}
             variant="outline"

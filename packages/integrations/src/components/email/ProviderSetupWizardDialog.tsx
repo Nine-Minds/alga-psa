@@ -61,7 +61,7 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       {step === 'select' ? (
         <Button id="provider-wizard-cancel" variant="outline" onClick={handleClose}>
           {t('wizard.actions.cancel', { defaultValue: 'Cancel' })}

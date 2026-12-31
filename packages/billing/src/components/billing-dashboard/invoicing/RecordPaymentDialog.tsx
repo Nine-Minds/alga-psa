@@ -197,7 +197,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
       id="record-payment-dialog"
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="record-payment-cancel"
             variant="outline"
@@ -219,7 +219,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
     >
       <DialogContent>
         {loading ? (
-          <div className="py-10 flex items-center justify-center">
+          <div className="py-empty flex items-center justify-center">
             <LoadingIndicator
               text={t('recordPayment.loading', { defaultValue: 'Loading invoice balance...' })}
               spinnerProps={{ size: 'md' }}
@@ -228,7 +228,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
             />
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-field">
             {error && (
               <Alert variant="destructive" id="record-payment-error">
                 <AlertDescription>{error}</AlertDescription>
@@ -242,7 +242,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
             )}
 
             {summary && (
-              <div className="rounded-lg bg-muted p-3 text-sm">
+              <div className="rounded-lg bg-muted p-tile text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">
                     {t('recordPayment.summary.balanceDue', { defaultValue: 'Balance due' })}
@@ -301,7 +301,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
                   </Alert>
                 )}
 
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <label htmlFor="record-payment-date" className="block text-sm font-medium">
                     {t('recordPayment.fields.paymentDate', { defaultValue: 'Payment date' })}
                   </label>
@@ -314,7 +314,7 @@ export const RecordPaymentDialog: React.FC<RecordPaymentDialogProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-label">
                   <label htmlFor="record-payment-method" className="block text-sm font-medium">
                     {t('recordPayment.fields.method', { defaultValue: 'Payment method' })}
                   </label>

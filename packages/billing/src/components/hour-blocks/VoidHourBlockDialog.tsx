@@ -61,11 +61,11 @@ export default function VoidHourBlockDialog({ block, onClose, onChanged }: VoidH
       data-automation-id="void-hour-block-dialog"
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <p className="text-sm text-[rgb(var(--color-text-900))]">
             {t('void.confirm', { defaultValue: 'Void this block? It cannot be undone.' })}
           </p>
-          <div className="space-y-1.5">
+          <div className="space-y-label">
             <Label htmlFor="hb-void-reason">{t('void.reasonLabel', { defaultValue: 'Reason' })}</Label>
             <TextArea id="hb-void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder={t('void.reasonPlaceholder', { defaultValue: 'Required' })} />
           </div>

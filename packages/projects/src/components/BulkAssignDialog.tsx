@@ -78,11 +78,11 @@ export default function BulkAssignDialog({
       className="max-w-md"
     >
       <DialogContent>
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('dialogs.bulkAssign.message', 'Assign {{count}} selected task(s) to:', { count: taskCount })}
         </div>
 
-        <div className="mb-3">
+        <div className="mb-block">
           <UserAndTeamPicker
             value={pickerValue}
             onValueChange={handleUserChange}
@@ -98,7 +98,7 @@ export default function BulkAssignDialog({
         </div>
 
         {pendingTeamId && (
-          <p className="mb-6 text-xs text-gray-500">
+          <p className="mb-block text-xs text-gray-500">
             {t(
               'dialogs.bulkAssign.teamReplaceNotice',
               'Tasks already assigned to a different team will have that team replaced.',
@@ -106,7 +106,7 @@ export default function BulkAssignDialog({
           </p>
         )}
 
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="cancel-bulk-assign-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>

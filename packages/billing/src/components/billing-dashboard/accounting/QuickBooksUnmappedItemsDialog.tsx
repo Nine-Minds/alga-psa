@@ -90,7 +90,7 @@ export function QuickBooksUnmappedItemsDialog({
   };
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="accounting-exports-unmapped-cancel" variant="ghost" onClick={onCancel} disabled={saving}>
         {t('accountingExports.unmapped.actions.cancel', { defaultValue: 'Cancel' })}
       </Button>
@@ -120,7 +120,7 @@ export function QuickBooksUnmappedItemsDialog({
       footer={footer}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-muted-foreground">
             {isDesktop
               ? t('accountingExports.unmapped.descriptionDesktop', { defaultValue: 'These need a QuickBooks Desktop customer or item before they can be exported. Create them as new entries (the IIF file will add them to QuickBooks Desktop) or link them to an existing QuickBooks entry with the exact same name. Your choices are saved as QuickBooks Desktop mappings, so future exports will not ask again.' })
@@ -141,7 +141,7 @@ export function QuickBooksUnmappedItemsDialog({
             </Alert>
           ) : null}
 
-          <div className="space-y-3">
+          <div className="space-y-block">
             {entities.map((entity) => {
               const key = rowKey(entity);
               const row = rows[key] ?? { mode: 'create', name: entity.proposedName };
@@ -149,7 +149,7 @@ export function QuickBooksUnmappedItemsDialog({
                 .toLowerCase()
                 .replace(/[^a-z0-9-]+/g, '-');
               return (
-                <div key={key} className="grid gap-2 rounded-md border p-3 md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
+                <div key={key} className="grid gap-2 rounded-md border p-tile md:grid-cols-[1fr_12rem_1fr]" id={idBase}>
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium" title={entity.algaName}>{entity.algaName}</div>
                     <div className="text-xs text-muted-foreground">{kindLabel(entity)}</div>

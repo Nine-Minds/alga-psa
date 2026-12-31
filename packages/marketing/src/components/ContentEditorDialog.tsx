@@ -94,7 +94,7 @@ export function ContentEditorDialog({
       }
       className="max-w-2xl"
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-content-title"
           label={t('marketing.content.dialog.title', 'Title')}
@@ -123,13 +123,13 @@ export function ContentEditorDialog({
           <div className="mb-1 text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('marketing.content.dialog.variants', 'Channel variants')}
           </div>
-          <p className="mb-2 text-xs text-[rgb(var(--color-text-400))]">
+          <p className="mb-head text-xs text-[rgb(var(--color-text-400))]">
             {t(
               'marketing.content.dialog.variantsHint',
               'Override the base text for specific platforms. Empty variants are ignored.'
             )}
           </p>
-          <div className="space-y-3">
+          <div className="space-y-field">
             {Object.entries(variants).map(([platform, text]) => (
               <div key={platform} className="relative">
                 <TextArea
@@ -161,7 +161,7 @@ export function ContentEditorDialog({
             ))}
           </div>
           {availablePlatforms.length > 0 && (
-            <div className="mt-2 flex items-end gap-2">
+            <div className="mt-2 flex items-end gap-toolbar">
               <CustomSelect
                 id="marketing-content-variant-platform"
                 options={availablePlatforms.map((platform) => ({ value: platform, label: platform }))}
@@ -187,7 +187,7 @@ export function ContentEditorDialog({
           )}
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-content-cancel"
             type="button"

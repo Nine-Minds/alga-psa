@@ -107,7 +107,7 @@ export function WorkflowTaskListDrawer({ onSelectTask }: WorkflowTaskListDrawerP
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={(

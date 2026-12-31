@@ -367,7 +367,7 @@ export function ContractDialog({
         className="max-w-3xl max-h-[90vh]"
         disableFocusTrap
         footer={(
-          <div className="flex justify-end space-x-2">
+          <div className="flex justify-end space-x-toolbar">
             <Button
               id="cancel-contract-btn"
               type="button"
@@ -401,16 +401,16 @@ export function ContractDialog({
         )}
       >
         <DialogContent>
-          <form id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form id="contract-dialog-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
-              <Alert variant="destructive" className="mb-4">
+              <Alert variant="destructive" className="mb-block">
                 <AlertDescription>
                   <p className="font-medium mb-2">
                     {t('contractDialog.validation.requiredFields', {
                       defaultValue: 'Please fill in the required fields:',
                     })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1">
+                  <ul className="list-disc list-inside space-y-fact">
                     {validationErrors.map((err, index) => (
                       <li key={index}>{err}</li>
                     ))}
@@ -521,7 +521,7 @@ export function ContractDialog({
 
             {/* Currency */}
             <div>
-              <Label htmlFor="currency" className="flex items-center gap-2">
+              <Label htmlFor="currency" className="flex items-center gap-toolbar">
                 <Coins className="h-4 w-4" />
                 {t('common.labels.currency', { defaultValue: 'Currency' })}
               </Label>
@@ -564,7 +564,7 @@ export function ContractDialog({
 
             {/* End Date */}
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <Label htmlFor="end_date">
                   {t('contractDialog.form.endDateLabel', { defaultValue: 'End date (optional)' })}
                 </Label>
@@ -581,7 +581,7 @@ export function ContractDialog({
               />
             </div>
 
-            <div className="border rounded-md p-4 space-y-3 bg-[rgb(var(--color-border-50))]">
+            <div className="border rounded-md p-tile space-y-field bg-[rgb(var(--color-border-50))]">
               <div>
                 <h4 className="text-sm font-semibold">
                   {t('contractDialog.form.renewalSettingsTitle', { defaultValue: 'Renewal settings' })}
@@ -593,8 +593,8 @@ export function ContractDialog({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-3">
-                <div className="space-y-1">
+              <div className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+                <div className="space-y-label">
                   <Label htmlFor="quick-add-use-tenant-renewal-defaults" className="text-xs font-medium">
                     {t('contractDialog.form.useTenantDefaultsLabel', {
                       defaultValue: 'Use tenant renewal defaults',
@@ -614,7 +614,7 @@ export function ContractDialog({
               </div>
 
               {!useTenantRenewalDefaults && (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="quick-add-renewal-mode">
                     {t('renewal.labels.mode', { defaultValue: 'Renewal mode' })}
                   </Label>
@@ -632,7 +632,7 @@ export function ContractDialog({
               )}
 
               {!useTenantRenewalDefaults && renewalMode !== 'none' && (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="quick-add-notice-period-days">
                     {t('contractDialog.form.noticePeriodLabel', { defaultValue: 'Notice period (days)' })}
                   </Label>
@@ -647,7 +647,7 @@ export function ContractDialog({
               )}
 
               {!useTenantRenewalDefaults && renewalMode === 'auto' && (
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor="quick-add-renewal-term-months">
                     {t('contractDialog.form.renewalTermLabel', { defaultValue: 'Renewal term (months)' })}
                   </Label>
@@ -679,8 +679,8 @@ export function ContractDialog({
             </div>
 
             {/* Contract Line Presets Selection */}
-            <div className="border-t pt-4 space-y-3">
-              <div className="flex items-center gap-2">
+            <div className="border-t pt-field space-y-field">
+              <div className="flex items-center gap-toolbar">
                 <Label>
                   {t('contractDialog.presets.heading', { defaultValue: 'Contract line presets (optional)' })}
                 </Label>
@@ -745,10 +745,10 @@ export function ContractDialog({
             </div>
 
             {/* Purchase Order Section */}
-            <div className="border-t pt-4 space-y-3">
+            <div className="border-t pt-field space-y-field">
               <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-fact">
+                  <div className="flex items-center gap-toolbar">
                     <Label htmlFor="po_required" className="text-sm font-medium">
                       {t('contractDialog.po.requirePurchaseOrder', {
                         defaultValue: 'Require purchase order',
@@ -770,7 +770,7 @@ export function ContractDialog({
 
               {/* PO Fields */}
               {poRequired && (
-                <div className="space-y-3 pl-4 border-l-2 border-blue-200">
+                <div className="space-y-field pl-4 border-l-2 border-blue-200">
                   <div>
                     <Label htmlFor="po_number">
                       {t('contractDialog.po.numberLabel', { defaultValue: 'PO number *' })}

@@ -64,7 +64,7 @@ export default function ContactGroupDeleteDialog({ group, onClose, onDeleted }: 
 
   const memberCount = usage ? usage.members.length + usage.hiddenMemberCount : 0;
   const message = !usage ? t('clientDetails.contactGroups.loading') : (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-block text-sm">
       {memberCount === 0 && usage.serviceRequests.length === 0 && usage.ticketCount === 0 && !usage.isClientDefault && (
         <p>{t('clientDetails.contactGroups.deleteUnused')}</p>
       )}

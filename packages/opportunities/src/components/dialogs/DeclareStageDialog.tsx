@@ -146,7 +146,7 @@ export function DeclareStageDialog({
 
   return (
     <Dialog id="opportunity-declare-stage-dialog" isOpen={isOpen} onClose={onClose} title={title}>
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <TextArea
           id="opportunity-declare-note"
           label={t('opportunities.declare.noteLabel', 'Note')}
@@ -162,11 +162,11 @@ export function DeclareStageDialog({
             {t('opportunities.declare.sourcesLabel', 'Supporting sources')}
           </span>
           {chosen.length > 0 ? (
-            <ul id="opportunity-declare-sources" className="space-y-1">
+            <ul id="opportunity-declare-sources" className="space-y-fact">
               {chosen.map((source) => (
                 <li
                   key={keyOf(source)}
-                  className="flex items-center gap-2 rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-sm"
+                  className="flex items-center gap-toolbar rounded-md border border-[rgb(var(--color-border-200))] px-2 py-1 text-sm"
                 >
                   {source.missing ? (
                     <Badge variant="default-muted" size="sm">{labelOf(source)}</Badge>
@@ -210,7 +210,7 @@ export function DeclareStageDialog({
           </p>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-toolbar pt-1">
           <Button id="opportunity-declare-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
             {t('common.cancel', 'Cancel')}
           </Button>

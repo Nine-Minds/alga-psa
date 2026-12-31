@@ -64,8 +64,8 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
     if (!contractLine) return null;
     
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-block">
+        <div className="grid grid-cols-2 gap-block">
           <div>
             <p className="text-sm font-medium text-gray-500">{t('contractLine.name')}</p>
             <p className="mt-1">{contractLine.contract_line_name}</p>
@@ -112,7 +112,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
           )}
         </div>
 
-        <div className="mt-4">
+        <div className="mt-block">
           <p className="text-sm text-gray-500">
             {t('contractLine.statusDescription', {
               status: contractLine.is_active ? tCommon('common.active').toLowerCase() : tCommon('common.inactive').toLowerCase(),
@@ -127,8 +127,8 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
 
   // Loading skeleton for when contract line is being fetched
   const loadingSkeleton = (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+    <div className="space-y-block">
+      <div className="grid grid-cols-2 gap-block">
         {[...Array(6)].map((_, i) => (
           <div key={i}>
             <Skeleton className="h-4 w-24 mb-1" />
@@ -138,7 +138,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       </div>
       
       <div>
-        <Skeleton className="h-4 w-full mt-4" />
+        <Skeleton className="h-4 w-full mt-block" />
       </div>
     </div>
   );
@@ -150,7 +150,7 @@ const ContractLineDetailsDialog: React.FC<ContractLineDetailsDialogProps> = Reac
       title={t('contractLine.detailsTitle')}
       data-automation-id="contract-line-details-dialog"
       footer={
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="close-contract-line-dialog-button" variant="outline" onClick={onClose}>
             <X className="mr-2 h-4 w-4" />
             {tCommon('common.close')}

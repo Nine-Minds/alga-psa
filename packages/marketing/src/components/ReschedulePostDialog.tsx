@@ -56,7 +56,7 @@ export function ReschedulePostDialog({
       onClose={onClose}
       title={t('marketing.posts.rescheduleDialog.title', 'Reschedule post')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <p className="text-sm text-[rgb(var(--color-text-600))]">{item?.content_title}</p>
         <DateTimePicker
           id="marketing-reschedule-post-scheduled-at"
@@ -65,7 +65,7 @@ export function ReschedulePostDialog({
           onChange={(date: Date) => setScheduledAt(date)}
           required
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-reschedule-post-cancel"
             type="button"

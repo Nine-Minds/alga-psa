@@ -168,9 +168,9 @@ export default function LinkTicketToTaskDialog({
         title={t('dialogs.linkTicketToTask.title', 'Link ticket to task')}
         className="max-w-lg"
       >
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.projectLabel', 'Project')}
             </label>
             <SearchableSelect
@@ -188,7 +188,7 @@ export default function LinkTicketToTaskDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.phaseLabel', 'Phase (optional filter)')}
             </label>
             <SearchableSelect
@@ -206,7 +206,7 @@ export default function LinkTicketToTaskDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.linkTicketToTask.taskLabel', 'Task')}
             </label>
             <SearchableSelect
@@ -220,7 +220,7 @@ export default function LinkTicketToTaskDialog({
             />
           </div>
         </div>
-        <div className="mt-6 flex justify-end gap-2">
+        <div className="mt-block flex justify-end gap-toolbar">
           <Button id="link-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>

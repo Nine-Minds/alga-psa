@@ -56,7 +56,7 @@ export function BundleStatusPropagationDialog({
   );
 
   const message = isClose ? (
-    <div className="space-y-3">
+    <div className="space-y-block">
       <p>{t('details.bundle.propagation.closeBody', { count })}</p>
       <ChildList>{affected}</ChildList>
       <p className="text-xs text-amber-600 dark:text-amber-400">
@@ -64,7 +64,7 @@ export function BundleStatusPropagationDialog({
       </p>
     </div>
   ) : (
-    <div className="space-y-3">
+    <div className="space-y-block">
       <p>{t('details.bundle.propagation.reopenBody', { count })}</p>
       <ChildList>{affected}</ChildList>
       {independentlyClosed.length > 0 && (

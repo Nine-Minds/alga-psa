@@ -162,12 +162,12 @@ export default function BulkChangeStatusDialog({
     >
       <DialogContent>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.status.failedHeading', 'Status could not be updated on the following tickets:')}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-2 space-y-fact">
                 {failed.map((error) => (
                   <li key={error.ticketId}>
                     <span className="font-medium">{error.label ?? error.ticketId}</span>: {error.message}
@@ -177,10 +177,10 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-3 text-sm text-gray-600">
+        <div className="mb-block text-sm text-gray-600">
           {t('bulk.status.message', 'Set the status for {{count}} selected ticket(s):', { count: ticketCount })}
         </div>
-        <div className="mb-4">
+        <div className="mb-block">
           <CustomSelect
             id={`${idPrefix}-picker`}
             options={statuses}
@@ -195,7 +195,7 @@ export default function BulkChangeStatusDialog({
           />
         </div>
         {isClosingStatus && (
-          <div className="mb-4 space-y-2">
+          <div className="mb-field space-y-field">
             <TextArea
               id={`${idPrefix}-resolution`}
               label={
@@ -215,7 +215,7 @@ export default function BulkChangeStatusDialog({
               aria-required={isResolutionRequired ? 'true' : undefined}
               aria-describedby={`${idPrefix}-resolution-hint`}
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Switch
                 id={`${idPrefix}-resolution-internal`}
                 checked={resolutionIsInternal}
@@ -240,7 +240,7 @@ export default function BulkChangeStatusDialog({
           </div>
         )}
         {hasBundleMasters && (
-          <Alert variant="warning" className="mb-4">
+          <Alert variant="warning" className="mb-block">
             <AlertDescription>
               <p className="font-medium">
                 {t(
@@ -271,7 +271,7 @@ export default function BulkChangeStatusDialog({
                   );
                 })}
               </div>
-              <div className="mt-3">
+              <div className="mt-block">
                 <RadioGroup
                   id={`${idPrefix}-bundle-propagation`}
                   name={`${idPrefix}-bundle-propagation`}
@@ -287,7 +287,7 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-4">
+        <div className="mb-block">
           <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
@@ -295,7 +295,7 @@ export default function BulkChangeStatusDialog({
             disabled={isSubmitting}
           />
         </div>
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('actions.cancel', 'Cancel')}
           </Button>

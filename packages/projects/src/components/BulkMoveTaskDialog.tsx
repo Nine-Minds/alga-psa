@@ -66,13 +66,13 @@ export default function BulkMoveTaskDialog({
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
-        <div className="mb-2 text-sm text-gray-600">
+        <div className="mb-head text-sm text-gray-600">
           {t('dialogs.bulkMoveTask.message', 'Move {{count}} selected task(s) to a new phase/status:', {
             count: taskCount,
           })}
         </div>
 
-        <div className="mb-6">
+        <div className="mb-block">
           <TreeSelect<'project' | 'phase' | 'status'>
             value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
             selectedPath={selectedTargetPath ?? undefined}
@@ -87,7 +87,7 @@ export default function BulkMoveTaskDialog({
           />
         </div>
 
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id="cancel-bulk-move-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>

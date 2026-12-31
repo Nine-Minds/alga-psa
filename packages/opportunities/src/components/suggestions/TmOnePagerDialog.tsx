@@ -53,9 +53,9 @@ export function TmOnePagerDialog({
       {!data ? (
         <Skeleton className="h-48 w-full" />
       ) : (
-        <div className="space-y-4 pt-1">
+        <div className="space-y-block">
           <PrintableRegion title={t('opportunities.onePager.printTitle', '{{client}} — support spend, trailing 12 months', { client: data.client_name })}>
-            <p className="mb-3 text-sm text-[rgb(var(--color-text-700))]">
+            <p className="mb-block text-sm text-[rgb(var(--color-text-700))]">
               {t(
                 'opportunities.onePager.summary',
                 '{{client}} paid {{total}} for hourly support in the last 12 months. That is {{avg}} per month on average.',
@@ -97,7 +97,7 @@ export function TmOnePagerDialog({
               </tbody>
             </table>
           </PrintableRegion>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-toolbar">
             <PrintButton id="opportunity-tm-onepager-print" size="sm" variant="outline" />
             <Button
               id="opportunity-tm-onepager-accept"

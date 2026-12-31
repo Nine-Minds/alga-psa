@@ -200,7 +200,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="mt-4 first:mt-0">
+    <section id={id} className="mt-block first:mt-0">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-[rgb(var(--color-text-500))] mb-1">{title}</h3>
       {children}
     </section>
@@ -293,7 +293,7 @@ export function SlaClockAccount({
       </p>
 
       {discrepancies.length > 0 ? (
-        <Alert id={`${id}-discrepancies`} variant="warning" className="mt-3">
+        <Alert id={`${id}-discrepancies`} variant="warning" className="mt-block">
           <AlertDescription>
             <div className="font-medium">
               {t('bento.sla.detail.discrepanciesTitle', 'The ticket and its recorded events disagree')}
@@ -310,7 +310,7 @@ export function SlaClockAccount({
       ) : null}
 
       {gaps.length > 0 ? (
-        <Alert id={`${id}-gaps`} variant="info" className="mt-3">
+        <Alert id={`${id}-gaps`} variant="info" className="mt-block">
           <AlertDescription>
             <div className="font-medium">{t('bento.sla.detail.gapsTitle', 'Missing historical evidence')}</div>
             <ul className="list-disc pl-4 mt-1">
@@ -501,7 +501,7 @@ export function SlaClockDetailDialog({ id, ticketId, phase, isOpen, onClose }: S
       <DialogContent>
         {state.status === 'loading' ? (
           <LoadingIndicator
-            className="py-6 justify-center"
+            className="py-empty justify-center"
             spinnerProps={{ size: 'sm' }}
             text={t('bento.sla.detail.loading', 'Loading the recorded evidence…')}
           />

@@ -274,7 +274,7 @@ export function PricingScheduleDialog({
         : t('pricingSchedules.dialog.title.addPricingSchedule', { defaultValue: 'Add pricing schedule' })}
       className="max-w-lg"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="cancel-pricing-schedule-btn"
             type="button"
@@ -300,7 +300,7 @@ export function PricingScheduleDialog({
       )}
     >
       <DialogContent>
-        <form id="pricing-schedule-form" onSubmit={handleSubmit} className="space-y-4">
+        <form id="pricing-schedule-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -336,7 +336,7 @@ export function PricingScheduleDialog({
                   : t('pricingSchedules.dialog.fields.appliesToPlaceholder', {
                     defaultValue: 'Select a fixed-fee line',
                   })}
-                className="mt-1 w-full"
+                className="mt-label w-full"
               />
               {isWholeContract && (
                 <Alert variant="warning" className="mt-1">
@@ -369,7 +369,7 @@ export function PricingScheduleDialog({
               id="effective-date"
               value={effectiveDate}
               onChange={setEffectiveDate}
-              className="mt-1 w-full"
+              className="mt-label w-full"
             />
           </div>
 
@@ -388,7 +388,7 @@ export function PricingScheduleDialog({
           </div>
 
           {useDuration && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="duration-value">
                   {t('pricingSchedules.dialog.fields.duration', { defaultValue: 'Duration' })} *
@@ -454,7 +454,7 @@ export function PricingScheduleDialog({
                     id="end-date"
                     value={endDate}
                     onChange={setEndDate}
-                    className="mt-1 w-full"
+                    className="mt-label w-full"
                   />
                 </div>
               )}

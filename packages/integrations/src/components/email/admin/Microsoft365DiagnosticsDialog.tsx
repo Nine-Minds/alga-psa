@@ -111,7 +111,7 @@ export function Microsoft365DiagnosticsDialog({
   const overallStatusKey = `microsoft365.statuses.${report?.summary.overallStatus ?? 'skip'}`;
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="m365-diag-close" variant="outline" onClick={onClose}>
         {t('common.actions.close', { defaultValue: 'Close' })}
       </Button>
@@ -139,7 +139,7 @@ export function Microsoft365DiagnosticsDialog({
         </Alert>
 
         {provider && (
-          <div className="text-sm text-muted-foreground mb-4">
+          <div className="text-sm text-muted-foreground mb-block">
             {t('microsoft365.labels.provider', { defaultValue: 'Provider:' })}{' '}
             <span className="font-medium text-foreground">{provider.providerName}</span> ·{' '}
             {t('microsoft365.labels.mailbox', { defaultValue: 'Mailbox:' })}{' '}
@@ -148,7 +148,7 @@ export function Microsoft365DiagnosticsDialog({
         )}
 
         {loading && (
-          <div className="flex items-center justify-center p-6">
+          <div className="flex items-center justify-center p-empty">
             <LoadingIndicator
               layout="stacked"
               text={t('microsoft365.states.running', { defaultValue: 'Running diagnostics...' })}
@@ -164,7 +164,7 @@ export function Microsoft365DiagnosticsDialog({
         )}
 
         {report && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {report.diagnosticSource === 'oauth_callback' && (
               <Alert>
                 <AlertDescription>
@@ -175,7 +175,7 @@ export function Microsoft365DiagnosticsDialog({
                 </AlertDescription>
               </Alert>
             )}
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="text-sm">
                 {t('microsoft365.labels.overall', { defaultValue: 'Overall:' })}{' '}
                 <span className="font-medium">
@@ -207,7 +207,7 @@ export function Microsoft365DiagnosticsDialog({
                   <div className="font-medium mb-1">
                     {t('microsoft365.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {report.recommendations.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -219,8 +219,8 @@ export function Microsoft365DiagnosticsDialog({
             <div className="border rounded-md divide-y">
               {report.steps.map((step) => (
                 <details key={step.id} className="p-3">
-                  <summary className="cursor-pointer select-none flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <summary className="cursor-pointer select-none flex items-center justify-between gap-block">
+                    <div className="flex items-center gap-toolbar min-w-0">
                       {statusIcon(step.status)}
                       <span className="font-medium truncate">{step.title}</span>
                       <span className="text-xs text-muted-foreground">({step.durationMs}ms)</span>

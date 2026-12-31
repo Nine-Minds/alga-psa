@@ -127,7 +127,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
       )}
     >
       <DialogContent>
-        <form id="contract-line-edit-form" onSubmit={handleSubmit} className="space-y-6">
+        <form id="contract-line-edit-form" onSubmit={handleSubmit} className="space-y-field">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -136,7 +136,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           )}
 
           {/* Custom Rate Section */}
-          <div className="space-y-4">
+          <div className="space-y-field">
             <h4 className="font-medium text-sm">{t('contractLineEdit.sections.pricing', { defaultValue: 'Pricing' })}</h4>
 
             <div>
@@ -163,7 +163,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                   defaultValue: 'Printed on the invoice; defaults to the line name',
                 })}
               />
-              <p className="text-xs text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-help">
                 {t('contractLineEdit.fields.invoiceTextHelp', {
                   defaultValue: 'This text prints verbatim on the recurring invoice line.',
                 })}
@@ -181,7 +181,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                   value={invoiceSubtitle}
                   onChange={(e) => setInvoiceSubtitle(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
+                <p className="text-xs text-muted-foreground mt-help">
                   {t('contractLineEdit.fields.invoiceSubtitleHelp', {
                     defaultValue: 'A muted second line under the invoice line text.',
                   })}
@@ -191,7 +191,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           </div>
 
           {/* Billing Timing Section */}
-          <div className="space-y-4 border-t pt-4">
+          <div className="space-y-head border-t pt-field">
             <h4 className="font-medium text-sm">
               {t('contractLineEdit.sections.billingTiming', { defaultValue: 'Billing timing' })}
             </h4>
@@ -209,7 +209,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
                 onChange={setBillingTiming}
                 hideHelp
               />
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-help">
                 {!isAdvanceTimingAllowedForLineType(line.contract_line_type)
                   ? t('billingTimingField.nonFixedHelp', {
                     defaultValue: 'Hourly and usage lines always bill in arrears, after the work happens.',
@@ -226,7 +226,7 @@ export function ContractLineEditDialog({ line, currencyCode, exactMinorUnits, on
           </div>
 
           {isFixed && (
-            <div className="space-y-1 border-t pt-4">
+            <div className="space-y-fact border-t pt-field">
               <SwitchWithLabel
                 id="contract-line-enable-proration"
                 label={t('wizardFixed.proration.label', {

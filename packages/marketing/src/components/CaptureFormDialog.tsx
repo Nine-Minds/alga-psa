@@ -94,7 +94,7 @@ export function CaptureFormDialog({
           : t('marketing.forms.dialog.createTitle', 'New capture form')
       }
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-capture-form-name"
           label={t('marketing.forms.dialog.name', 'Name')}
@@ -112,7 +112,7 @@ export function CaptureFormDialog({
               required
               error={slug.length > 0 && !slugValid ? t('marketing.forms.dialog.slugInvalid', 'Invalid slug') : undefined}
             />
-            <p className="mt-1 text-xs text-[rgb(var(--color-text-400))]">
+            <p className="mt-help text-xs text-[rgb(var(--color-text-400))]">
               {t(
                 'marketing.forms.dialog.slugHint',
                 'Lowercase letters, digits, and dashes (e.g. demo-request). Used in the public capture URL.'
@@ -148,7 +148,7 @@ export function CaptureFormDialog({
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-capture-form-cancel"
             type="button"

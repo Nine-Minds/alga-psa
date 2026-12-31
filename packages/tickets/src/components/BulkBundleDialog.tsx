@@ -295,7 +295,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
     <>
       <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle tickets')} className="max-w-2xl">
         <DialogContent>
-          <div ref={setPortalEl} className="space-y-4">
+          <div ref={setPortalEl} className="space-y-field">
             {displayedError && (
               <Alert variant="destructive">
                 <AlertDescription>{displayedError}</AlertDescription>
@@ -331,7 +331,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               />
               <ul id={`${id}-bundle-members`} className="mt-2 max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {memberRows.map(member => (
-                  <li key={member.ticket_id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <li key={member.ticket_id} className="flex items-center gap-toolbar px-3 py-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">
                       <strong>{member.ticket_number}</strong> – {member.title}{' '}
                       <span className="text-[rgb(var(--color-text-500))]">· {member.client_name}</span>
@@ -369,7 +369,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Checkbox id={`${id}-bundle-sync-updates`} checked={syncUpdates} onChange={event => setSyncUpdates(event.target.checked)} skipRegistration />
               <label htmlFor={`${id}-bundle-sync-updates`} className="text-sm text-[rgb(var(--color-text-700))]">
                 {t('bulk.bundle.syncUpdates', 'Sync updates from master to children (public replies + workflow changes)')}
@@ -380,7 +380,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
             </div>
 
             {needsClosedChoice && closedContext && (
-              <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-900/30">
+              <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-tile dark:border-amber-700 dark:bg-amber-900/30">
                 <div className="mb-1 text-sm font-medium text-amber-900 dark:text-amber-200">
                   {t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
                 </div>
@@ -398,7 +398,7 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button id={`${id}-bundle-cancel`} variant="outline" onClick={onClose}>{t('actions.cancel', 'Cancel')}</Button>
               <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || !choiceReady || hasMultipleMasters}>
                 {t('bulk.bundleTickets', 'Bundle tickets')}

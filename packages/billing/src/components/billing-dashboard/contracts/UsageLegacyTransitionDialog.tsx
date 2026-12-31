@@ -152,11 +152,11 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
           </Button>
         )}
       </DialogFooter>)}>
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         <p className="text-sm text-muted-foreground">{serviceName}</p>
 
         <div
-          className="rounded border border-dashed border-[rgb(var(--color-border-300))] p-3 text-sm"
+          className="rounded border border-dashed border-[rgb(var(--color-border-300))] p-tile text-sm"
           data-testid="legacy-transition-reference"
         >
           <p className="font-medium">
@@ -203,7 +203,7 @@ export const UsageLegacyTransitionDialog: React.FC<UsageLegacyTransitionDialogPr
             </p>
           </div>
         ) : (
-          <div className="space-y-2 text-sm" data-testid="legacy-transition-period-count">
+          <div className="space-y-label text-sm" data-testid="legacy-transition-period-count">
             <label htmlFor="usage-legacy-effective-boundary">{t('contractOverview.legacyTransition.effectiveFrom', {defaultValue: 'Measurement change effective from'})}</label>
             <Input id="usage-legacy-effective-boundary" type="date" value={effectiveBoundary} onChange={event => setEffectiveBoundary(event.target.value)} disabled={boundaryLoading || isSubmitting} />
             <p>

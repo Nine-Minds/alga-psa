@@ -53,7 +53,7 @@ export function EnrollContactDialog({
       onClose={onClose}
       title={t('marketing.sequences.enrollDialog.title', 'Enroll contact')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <ContactPicker
           id="marketing-enroll-contact-picker"
           contacts={contacts}
@@ -63,7 +63,7 @@ export function EnrollContactDialog({
           placeholder={t('marketing.sequences.enrollDialog.contactPlaceholder', 'Select a contact…')}
           buttonWidth="full"
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-enroll-contact-cancel"
             type="button"

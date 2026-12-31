@@ -70,7 +70,7 @@ export function LoseOpportunityDialog({
       onClose={onClose}
       title={t('opportunities.loseDialog.title', 'Mark lost')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <CustomSelect
           id="opportunity-lose-reason"
           label={t('opportunities.loseDialog.reason', 'Reason')}
@@ -95,7 +95,7 @@ export function LoseOpportunityDialog({
           onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNotes(e.target.value)}
           placeholder={t('opportunities.loseDialog.notesPlaceholder', 'What should the team know if this comes back?')}
         />
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-end gap-toolbar pt-1">
           {reason ? null : (
             <p id="opportunity-lose-missing" className="mr-auto text-xs text-[rgb(var(--color-text-600))]" role="status">
               {t('opportunities.loseDialog.missing', 'Pick a reason to enable Mark lost')}

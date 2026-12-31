@@ -84,13 +84,13 @@ export default function MoveTaskDialog({
       className="max-w-lg max-h-[90vh] overflow-y-auto"
     >
       <DialogContent>
-        <div className="mb-2 text-sm text-gray-600">
+        <div className="mb-head text-sm text-gray-600">
           {t('dialogs.moveTask.message', 'Move task "{{taskName}}" to a new phase/status:', {
             taskName: task.task_name,
           })}
         </div>
 
-          <div className="mb-6"> {/* Increased bottom margin */}
+          <div className="mb-block"> {/* Increased bottom margin */}
             <TreeSelect<'project' | 'phase' | 'status'>
                 // Use status if selected, otherwise phase, to show full path including status
                 value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
@@ -108,7 +108,7 @@ export default function MoveTaskDialog({
 
         {/* No switches needed for move */}
 
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button id='cancel-move-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
             {t('common:actions.cancel', 'Cancel')}
           </Button>

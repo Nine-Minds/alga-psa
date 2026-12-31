@@ -165,9 +165,9 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {rmmProvider && (
-            <p id="asset-software-rmm-notice" className="rounded-md bg-[rgb(var(--color-primary-50))] p-3 text-sm text-[rgb(var(--color-text-700))]">
+            <p id="asset-software-rmm-notice" className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
               {t('softwareInventoryTab.rmmNotice', {
                 defaultValue: "This device's software list is synced from its RMM. Manual changes may be replaced at the next sync.",
               })}
@@ -221,7 +221,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
             <Label htmlFor="asset-software-dialog-version">
               {t('softwareInventoryTab.table.version', { defaultValue: 'Version' })}
             </Label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-toolbar">
               <Input
                 id="asset-software-dialog-version"
                 value={version}
@@ -280,7 +280,7 @@ export const EditAssetSoftwareDialog: React.FC<EditAssetSoftwareDialogProps> = (
                 onValueChange={setCategory}
                 className="w-full"
               />
-              <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
+              <p className="mt-help text-xs text-[rgb(var(--color-text-500))]">
                 {t('softwareInventoryTab.dialog.categoryTenantWide', {
                   defaultValue: 'Category belongs to the software itself: changing it applies to every device with this software.',
                 })}

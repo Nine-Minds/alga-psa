@@ -330,7 +330,7 @@ export default function BatchDuplicateTicketDialog({
 
   const footer =
     !source ? undefined : (
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-toolbar">
         {step === 'setup' && (
           <>
             <Button id={`${idPrefix}-cancel-button`} variant="ghost" disabled={isPending} onClick={requestCancel}>
@@ -407,26 +407,26 @@ export default function BatchDuplicateTicketDialog({
         )}
 
         {loadError && (
-          <Alert id={`${idPrefix}-load-error`} variant="destructive" className="mb-4">
+          <Alert id={`${idPrefix}-load-error`} variant="destructive" className="mb-block">
             <AlertDescription>{loadError}</AlertDescription>
           </Alert>
         )}
 
         {requestError && (
-          <Alert id={`${idPrefix}-request-error`} variant="destructive" className="mb-4">
+          <Alert id={`${idPrefix}-request-error`} variant="destructive" className="mb-block">
             <AlertDescription>{requestError}</AlertDescription>
           </Alert>
         )}
 
         {source && (
-          <p className="mb-4 text-sm text-gray-600">
+          <p className="mb-block text-sm text-gray-600">
             <span className="font-medium">#{source.ticket_number}</span> {source.title}
             {source.client.name ? ` · ${source.client.name}` : ''}
           </p>
         )}
 
         {source && step === 'setup' && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <Label htmlFor={`${idPrefix}-template-input`}>
                 {t('batchDuplicate.templateLabel', 'Title template')}
@@ -438,7 +438,7 @@ export default function BatchDuplicateTicketDialog({
                 disabled={!interactive}
                 onChange={(event) => setTemplate(event.target.value)}
               />
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <div className="mt-2 flex flex-wrap items-center gap-toolbar text-sm">
                 <span className="text-gray-500">{t('batchDuplicate.insertToken', 'Insert:')}</span>
                 {DUPLICATE_TITLE_TOKENS.map((token) => (
                   <Button
@@ -455,7 +455,7 @@ export default function BatchDuplicateTicketDialog({
                 ))}
               </div>
               {canSuggestReplace && (
-                <p id={`${idPrefix}-name-hint`} className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                <p id={`${idPrefix}-name-hint`} className="mt-help flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
                   <span>
                     {t('batchDuplicate.nameHint', {
                       name: sourceContactName,
@@ -489,7 +489,7 @@ export default function BatchDuplicateTicketDialog({
                 isContactEligible={() => true}
                 disabled={!interactive || atCap}
               />
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-2 flex items-center justify-between gap-field">
                 <CreateButton
                   id={`${idPrefix}-add-blank-row`}
                   type="button"
@@ -555,7 +555,7 @@ export default function BatchDuplicateTicketDialog({
                           )}
                         </div>
                         {issue && (
-                          <p id={`${idPrefix}-row-${row.key}-error`} className="mt-1 text-xs text-red-600">
+                          <p id={`${idPrefix}-row-${row.key}-error`} className="mt-help text-xs text-red-600">
                             {issueMessage(issue)}
                           </p>
                         )}
@@ -593,8 +593,8 @@ export default function BatchDuplicateTicketDialog({
         )}
 
         {source && step === 'review' && (
-          <div className="space-y-4">
-            <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 text-sm">
+          <div className="space-y-field">
+            <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-block gap-y-fact text-sm">
               <dt className="text-gray-500">{t('batchDuplicate.summary.client', 'Client')}</dt>
               <dd>{source.client.name}</dd>
               {source.contact_group && (
@@ -684,7 +684,7 @@ export default function BatchDuplicateTicketDialog({
         )}
 
         {source && step === 'results' && (
-          <div className="space-y-4">
+          <div className="space-y-block">
             {created.length > 0 && (
               <div>
                 <h3 className="mb-1 text-sm font-medium">
@@ -712,7 +712,7 @@ export default function BatchDuplicateTicketDialog({
                   <p className="font-medium">
                     {t('batchDuplicate.results.failed', { count: failedRows.length, defaultValue: '{{count}} copies failed' })}
                   </p>
-                  <ul id={`${idPrefix}-failed-list`} className="mt-2 space-y-1">
+                  <ul id={`${idPrefix}-failed-list`} className="mt-2 space-y-fact">
                     {failedRows.map((entry) => (
                       <li key={entry.key}>
                         <span className="font-medium">

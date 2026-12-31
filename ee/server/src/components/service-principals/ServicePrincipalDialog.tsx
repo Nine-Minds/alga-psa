@@ -136,7 +136,7 @@ export function ServicePrincipalDialog({
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           {error && (
             <p role="alert" className="text-sm text-red-600" data-testid="service-principal-dialog-error">
               {error}
@@ -169,7 +169,7 @@ export function ServicePrincipalDialog({
               ))}
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-fact">
             <Switch
               id="service-principal-allow-act-as"
               label={t('servicePrincipals.dialog.allowActAs', { defaultValue: 'Allow acting on behalf of a user' })}
@@ -184,7 +184,7 @@ export function ServicePrincipalDialog({
           </div>
           <div className="space-y-2">
             <Label>{t('servicePrincipals.dialog.rateLimit', { defaultValue: 'Rate limit override (optional)' })}</Label>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-field sm:grid-cols-2">
               <NumericInput
                 id="service-principal-rate-max"
                 label={t('servicePrincipals.dialog.rateLimitBurst', {

@@ -313,7 +313,7 @@ export default function ScheduleReportDialog({
         </DialogFooter>
       }
     >
-      <DialogContent className="space-y-4">
+      <DialogContent className="space-y-field">
         <p className="text-sm text-[rgb(var(--color-text-500))]">
           {t('scheduledReports.dialog.description', {
             defaultValue:
@@ -333,7 +333,7 @@ export default function ScheduleReportDialog({
           />
         </div>
 
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-field md:grid-cols-3">
           <CustomSelect
             id="reports-schedule-frequency"
             label={t('scheduledReports.fields.cadence', { defaultValue: 'Cadence' })}
@@ -413,7 +413,7 @@ export default function ScheduleReportDialog({
         ) : (
           <div key={field.id}>
             <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
-            <div className="max-h-40 space-y-1 overflow-y-auto">
+            <div className="max-h-40 space-y-fact overflow-y-auto">
               {optionsWithSelection(field.id).map((option) => (
                 <Checkbox key={option.value} id={`reports-schedule-filter-${field.id}-${option.value}`}
                   label={option.label}
@@ -450,14 +450,14 @@ export default function ScheduleReportDialog({
 
         <div>
           <Label>{t('scheduledReports.fields.internalRecipients', { defaultValue: 'Internal recipients' })}</Label>
-          <p className="mb-2 text-xs text-[rgb(var(--color-text-500))]">
+          <p className="mb-label text-xs text-[rgb(var(--color-text-500))]">
             {t('scheduledReports.fields.internalRecipientsHint', {
               defaultValue: 'Only users who are allowed to see this report themselves can be added.',
             })}
           </p>
           <div
             id="reports-schedule-users"
-            className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+            className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
           >
             {userOptions.length === 0 ? (
               <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
@@ -484,7 +484,7 @@ export default function ScheduleReportDialog({
             <Label>{t('scheduledReports.fields.contactRecipients', { defaultValue: 'Client contacts' })}</Label>
             <div
               id="reports-schedule-contacts"
-              className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
+              className="max-h-44 space-y-fact overflow-y-auto rounded-md border border-[rgb(var(--color-border-200))] p-2"
             >
               {contactOptions.length === 0 ? (
                 <p className="p-1 text-sm text-[rgb(var(--color-text-500))]">
@@ -533,7 +533,7 @@ export default function ScheduleReportDialog({
           />
         ))}
 
-        <div className="space-y-2">
+        <div className="space-y-label">
           <Label>{t('scheduledReports.fields.formats', { defaultValue: 'Attachments' })}</Label>
           <Checkbox
             id="reports-schedule-format-pdf"

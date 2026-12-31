@@ -184,7 +184,7 @@ export function CreateOpportunityDialog({
   };
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-3">
+    <div className="flex w-full items-center justify-between gap-toolbar">
       <p
         id="opportunity-create-missing"
         className={`text-xs ${valid ? 'text-[rgb(var(--color-text-400))]' : 'text-[rgb(var(--color-text-600))]'}`}
@@ -196,7 +196,7 @@ export function CreateOpportunityDialog({
               fields: missing.join(', '),
             })}
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-toolbar">
         <Button id="opportunity-create-cancel" variant="ghost" size="sm" onClick={onClose} disabled={saving}>
           {t('common.cancel', 'Cancel')}
         </Button>
@@ -215,7 +215,7 @@ export function CreateOpportunityDialog({
       title={t('opportunities.createDialog.title', 'New opportunity')}
       footer={footer}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <p className="text-xs text-[rgb(var(--color-text-400))]">
           {t('opportunities.createDialog.requiredLegend', 'Fields marked * are required.')}
         </p>
@@ -227,7 +227,7 @@ export function CreateOpportunityDialog({
             <div className="font-medium">{lockedClient.client_name}</div>
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="opportunity-create-client" required>
               {t('opportunities.createDialog.client', 'Client')}
             </Label>
@@ -283,9 +283,9 @@ export function CreateOpportunityDialog({
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNextAction(e.target.value)}
           required
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-field">
           {/* DatePicker's own label is aria-only; the field still needs a visible one. */}
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="opportunity-create-next-due" required>
               {t('opportunities.createDialog.due', 'Due')}
             </Label>
@@ -297,7 +297,7 @@ export function CreateOpportunityDialog({
               required
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-label">
             <Label htmlFor="opportunity-create-expected-close">
               {t('opportunities.createDialog.expectedClose', 'Expected close')}
             </Label>
@@ -310,7 +310,7 @@ export function CreateOpportunityDialog({
             />
           </div>
         </div>
-        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-3">
+        <div className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
           <Button
             id="opportunity-create-values-toggle"
             type="button"
@@ -327,7 +327,7 @@ export function CreateOpportunityDialog({
             <span className="ml-1.5 text-[rgb(var(--color-text-400))]">{currencyCode}</span>
           </Button>
           {valuesOpen ? (
-            <div className="mt-3">
+            <div className="mt-block">
               <OpportunityValueFields
                 idPrefix="opportunity-create"
                 currencyCode={currencyCode}

@@ -84,7 +84,7 @@ export function ChannelDialog({
           : t('marketing.channels.dialog.createTitle', 'New channel')
       }
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-channel-name"
           label={t('marketing.channels.dialog.name', 'Name')}
@@ -115,7 +115,7 @@ export function ChannelDialog({
           checked={isActive}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setIsActive(e.target.checked)}
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-channel-cancel"
             type="button"

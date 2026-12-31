@@ -94,7 +94,7 @@ export function ListViewSaveDialog({
   ];
 
   const footer = (
-    <div className="flex w-full items-center justify-between gap-2">
+    <div className="flex w-full items-center justify-between gap-toolbar">
       <div>
         {mode === 'manage' && canDelete && onDelete && (
           <Button
@@ -132,7 +132,7 @@ export function ListViewSaveDialog({
       footer={footer}
     >
       <DialogContent>
-        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-4">
+        <form id={formId} onSubmit={handleSubmit} className="mt-2 space-y-field">
           <div>
             <Input
               id={`${id}-name-input`}
@@ -146,7 +146,7 @@ export function ListViewSaveDialog({
               }}
             />
             {nameError && (
-              <p className="mt-1 text-sm text-[rgb(var(--color-destructive))]" role="alert">{nameError}</p>
+              <p className="mt-help text-sm text-[rgb(var(--color-destructive))]" role="alert">{nameError}</p>
             )}
           </div>
           <RadioGroup

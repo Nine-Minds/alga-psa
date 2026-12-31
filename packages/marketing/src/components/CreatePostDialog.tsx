@@ -78,7 +78,7 @@ export function CreatePostDialog({
       onClose={onClose}
       title={t('marketing.posts.createDialog.title', 'New post')}
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <CustomSelect
           id="marketing-create-post-content"
           label={t('marketing.posts.createDialog.content', 'Content')}
@@ -97,7 +97,7 @@ export function CreatePostDialog({
               {t('marketing.posts.createDialog.noChannels', 'No active channels — add one on the Channels page first.')}
             </p>
           ) : (
-            <div className="space-y-1.5 rounded-md border border-[rgb(var(--color-border-200))] p-2">
+            <div className="space-y-fact rounded-md border border-[rgb(var(--color-border-200))] p-2">
               {channels.map((channel) => (
                 <Checkbox
                   key={channel.channel_id}
@@ -128,7 +128,7 @@ export function CreatePostDialog({
           onChange={(date: Date | undefined) => setScheduledAt(date)}
           clearable
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-create-post-cancel"
             type="button"

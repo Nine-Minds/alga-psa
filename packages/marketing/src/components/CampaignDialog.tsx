@@ -103,7 +103,7 @@ export function CampaignDialog({
           : t('marketing.campaigns.dialog.createTitle', 'New campaign')
       }
     >
-      <div className="space-y-4 pt-1">
+      <div className="space-y-field">
         <Input
           id="marketing-campaign-name"
           label={t('marketing.campaigns.dialog.name', 'Name')}
@@ -134,7 +134,7 @@ export function CampaignDialog({
           value={status}
           onValueChange={(value: string) => setStatus(value as MarketingCampaignStatus)}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-field">
           <DatePicker
             id="marketing-campaign-start-date"
             label={t('marketing.campaigns.dialog.startDate', 'Start date')}
@@ -148,7 +148,7 @@ export function CampaignDialog({
             onChange={(date?: Date) => setEndDate(date)}
           />
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id="marketing-campaign-cancel"
             type="button"

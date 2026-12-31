@@ -57,7 +57,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
       title={t('servicePrincipals.keyReveal.title', { defaultValue: 'API key generated' })}
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-block">
           <p className="text-sm text-gray-500">
             {t('servicePrincipals.keyReveal.warning', {
               defaultValue: 'Please copy your API key now. For security reasons, it will not be shown again.',
@@ -70,7 +70,7 @@ export function ServicePrincipalKeyRevealDialog({ keyValue, rotated, onClose }: 
               })}
             </p>
           )}
-          <div className="p-4 bg-gray-50 rounded-md">
+          <div className="p-tile bg-gray-50 rounded-md">
             <code className="text-sm break-all" data-testid="service-principal-key-value">{keyValue}</code>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">

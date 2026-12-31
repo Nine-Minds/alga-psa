@@ -113,7 +113,7 @@ export function GmailDiagnosticsDialog({
   );
 
   const footer = (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button id="gmail-diag-close" variant="outline" onClick={onClose}>
         {t('common.actions.close', { defaultValue: 'Close' })}
       </Button>
@@ -139,7 +139,7 @@ export function GmailDiagnosticsDialog({
         </DialogHeader>
 
         {provider && (
-          <div className="text-sm text-muted-foreground mb-4">
+          <div className="text-sm text-muted-foreground mb-block">
             {t('gmailDiagnostics.labels.provider', { defaultValue: 'Provider:' })}{' '}
             <span className="font-medium text-foreground">{provider.providerName}</span> ·{' '}
             {t('gmailDiagnostics.labels.mailbox', { defaultValue: 'Mailbox:' })}{' '}
@@ -148,7 +148,7 @@ export function GmailDiagnosticsDialog({
         )}
 
         {loading && (
-          <div className="flex items-center justify-center p-6">
+          <div className="flex items-center justify-center p-empty">
             <LoadingIndicator
               layout="stacked"
               text={t('gmailDiagnostics.states.running', { defaultValue: 'Running diagnostics...' })}
@@ -164,8 +164,8 @@ export function GmailDiagnosticsDialog({
         )}
 
         {report && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
+          <div className="space-y-block">
+            <div className="flex items-center justify-between gap-toolbar">
               <div className="text-sm">
                 {t('gmailDiagnostics.labels.overall', { defaultValue: 'Overall:' })}{' '}
                 <span className="font-medium">
@@ -204,7 +204,7 @@ export function GmailDiagnosticsDialog({
                   <div className="font-medium mb-1">
                     {t('gmailDiagnostics.labels.recommendations', { defaultValue: 'Recommendations' })}
                   </div>
-                  <ul className="list-disc pl-5 space-y-1">
+                  <ul className="list-disc pl-5 space-y-fact">
                     {report.recommendations.map((r) => (
                       <li key={r}>{r}</li>
                     ))}
@@ -216,8 +216,8 @@ export function GmailDiagnosticsDialog({
             <div className="border rounded-md divide-y">
               {report.steps.map((step) => (
                 <details key={step.id} className="p-3">
-                  <summary className="cursor-pointer select-none flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <summary className="cursor-pointer select-none flex items-center justify-between gap-block">
+                    <div className="flex items-center gap-toolbar min-w-0">
                       {statusIcon(step.status)}
                       <span className="font-medium truncate">{step.title}</span>
                       <span className="text-xs text-muted-foreground">({step.durationMs}ms)</span>

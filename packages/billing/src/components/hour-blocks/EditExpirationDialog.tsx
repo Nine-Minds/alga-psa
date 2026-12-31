@@ -64,8 +64,8 @@ export default function EditExpirationDialog({ block, onClose, onChanged }: Edit
       data-automation-id="edit-hour-block-expiration-dialog"
     >
       <DialogContent>
-        <div className="space-y-4">
-          <div className="space-y-1.5">
+        <div className="space-y-field">
+          <div className="space-y-label">
             <Label htmlFor="hb-expiration-value">{t('expiration.label', { defaultValue: 'Expiration date' })}</Label>
             <DatePicker
               id="hb-expiration-value"
