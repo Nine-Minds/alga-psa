@@ -205,6 +205,10 @@ const payload = (content: string): ConversationDraftPayload => ({
   content, parentCommentId: null, selectedFileIds: [], extensionFields: {},
 });
 
+const mainAuthor = {
+  user_id: 'technician-a', first_name: 'Morgan', last_name: 'Main', user_type: 'internal', avatarUrl: null,
+};
+
 function MainShareTestControls({ ticketId, hasPublishedShareFiles }: { ticketId: string; hasPublishedShareFiles?: boolean }) {
   const { prefill } = useContext(TicketConversationViewContext);
   return (
@@ -215,7 +219,7 @@ function MainShareTestControls({ ticketId, hasPublishedShareFiles }: { ticketId:
           user_id: 'technician-a', author_type: 'internal', tenant: 'tenant-a', publish_state: 'published', parent_comment_id: 'main-root',
           ticket_id: ticketId, has_published_share_files: hasPublishedShareFiles,
         }}
-        ticketId={ticketId} userMap={{}} contactMap={{}} isEditing={false} currentComment={null}
+        ticketId={ticketId} userMap={{ 'technician-a': mainAuthor }} contactMap={{}} isEditing={false} currentComment={null}
         onSave={() => {}} onClose={() => {}} onContentChange={() => {}}
       />
       {prefill && <button type="button" onClick={() => prefill.onPublished('native-publication')}>Confirm native publication</button>}
@@ -740,6 +744,21 @@ describe('native composers', () => {
     expect(screen.queryByText('Unknown user')).not.toBeInTheDocument();
     await choose('All activity');
     expect(await screen.findByText('AI', { exact: true })).toBeVisible();
+  });
+
+  it('names the AI as the author a reply answers', async () => {
+    const message = { thread_id: 'exchange', markdown_content: null, created_at: '2026-12-24T12:00:00.000Z' };
+    read.mockResolvedValue({
+      conversation: rows[0], composer: 'internal', messagesEditable: true,
+      messages: [
+        { ...message, comment_id: 'answer', parent_comment_id: null, user_id: null, author_type: 'ai', note: 'Persisted model answer' },
+        { ...message, comment_id: 'follow-up', parent_comment_id: 'answer', user_id: 'technician-a', author_type: 'internal',
+          note: 'Thanks', authorName: 'Terry Tech' },
+      ],
+    });
+    render(view());
+    await choose('Escalation');
+    expect(await screen.findByRole('button', { name: /^Replying to AI/ })).toBeVisible();
   });
 
   it('makes no named-conversation request with the flag off', () => {

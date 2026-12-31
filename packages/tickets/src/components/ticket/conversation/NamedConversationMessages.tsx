@@ -67,6 +67,13 @@ function jumpToMessage(anchorId: string) {
   target.focus({ preventScroll: true });
 }
 
+/** An AI message is stored without a user, so it has no author name of its own. */
+function authorLabel(t: (key: string) => string, message: TicketConversationViewMessage) {
+  return message.author_type === 'ai'
+    ? t('navigator.messages.aiAuthor')
+    : message.authorName || t('navigator.messages.unknownAuthor');
+}
+
 /** What a reply answers. `parent` is null when that message is no longer in the conversation. */
 function ReplyParent({ elementId, parent, onJump }: {
   elementId: string;
@@ -76,7 +83,7 @@ function ReplyParent({ elementId, parent, onJump }: {
   const { t } = useTranslation('features/tickets');
   if (!parent) return <p className="text-xs text-muted-foreground">{t('navigator.messages.replyParentUnavailable')}</p>;
 
-  const label = t('navigator.messages.replyingTo', { name: parent.authorName || t('navigator.messages.unknownAuthor') });
+  const label = t('navigator.messages.replyingTo', { name: authorLabel(t, parent) });
   const text = Array.from(extractTicketRichTextPlainText(parent.note ?? parent.markdown_content).replace(/\s+/g, ' ').trim());
   const excerpt = text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).join('')}…` : text.join('')
     || (parent.files?.length ? t('navigator.messages.replyAttachmentOnly') : '');
@@ -149,7 +156,7 @@ function Message({ id, message, parent, conversationId, readOnly, userNames, wri
       tabIndex={focused ? -1 : undefined} aria-current={focused ? 'true' : undefined}
       className={`space-y-line py-list-row focus:-mx-1 focus:rounded focus:px-1 focus:outline-none focus:ring-2 focus:ring-primary ${focused ? '-mx-1 rounded px-1 ring-2 ring-primary' : ''}`}>
       <div className="flex flex-wrap items-baseline gap-toolbar">
-        <span className="text-sm font-medium">{message.author_type === 'ai' ? t('navigator.messages.aiAuthor') : message.authorName || t('navigator.messages.unknownAuthor')}</span>
+        <span className="text-sm font-medium">{authorLabel(t, message)}</span>
         <time className="text-xs text-muted-foreground" dateTime={message.created_at}>
           {formatDate(message.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
