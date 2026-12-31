@@ -350,6 +350,7 @@
     "connection": {
       "connected": "Verbunden",
       "connecting": "Verbindung wird hergestellt",
+      "reconnecting": "Verbindung wird wiederhergestellt",
       "disconnected": "Getrennt",
       "restoreFailed": "Die gemeinsame Bearbeitung konnte nicht wiederhergestellt werden. Prüfen Sie Ihre Verbindung und den Dokumentzugriff und laden Sie dann den Editor neu."
     },
@@ -378,6 +379,11 @@
       "notAnImage": "Nur Bilddateien können in den Editor eingefügt werden",
       "noSession": "Melden Sie sich erneut an, um Bilder hochzuladen"
     }
+  },
+  "viewer": {
+    "empty": "Dieses Dokument ist leer.",
+    "degraded": "Einige Teile dieses Dokuments können nicht angezeigt werden. Der lesbare Text wird angezeigt.",
+    "unreadable": "Dieses Dokument kann nicht angezeigt werden. Lesbarer Text wird unten angezeigt."
   },
   "form": {
     "errorsHeading": "Beheben Sie die folgenden Fehler:",
