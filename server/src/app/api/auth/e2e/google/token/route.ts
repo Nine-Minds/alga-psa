@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createFakeGoogleAccessToken } from '../oauthHarness';
+import { createFakeGoogleAccessToken, isFakeGoogleOauthEnabled } from '../oauthHarness';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (!isFakeGoogleOauthEnabled()) {
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+
   const formData = await request.formData();
   const code = formData.get('code');
   const accessToken = createFakeGoogleAccessToken(
