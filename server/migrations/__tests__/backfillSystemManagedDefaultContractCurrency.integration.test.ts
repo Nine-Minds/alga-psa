@@ -6,7 +6,7 @@ import { knex, type Knex } from 'knex';
 
 const require = createRequire(import.meta.url);
 const MIGRATION = require(
-  path.resolve(__dirname, '..', '20261223012930_backfill_system_managed_default_contract_currency.cjs')
+  path.resolve(__dirname, '..', '20261231163500_backfill_system_managed_default_contract_currency.cjs')
 );
 
 let db: Knex | undefined;
