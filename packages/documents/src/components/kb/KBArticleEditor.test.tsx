@@ -96,6 +96,9 @@ const editorMocks = vi.hoisted(() => ({
   fallbackLoadedCleanly: true,
   // Lets a test drive the collab connection status after mount.
   emitCollabStatus: null as null | ((status: string) => void),
+  // Statuses the collab editor reports on mount. The real provider starts
+  // 'disconnected' (connect: false until a room token arrives), then connects.
+  collabMountStatuses: ['disconnected', 'connected'] as string[],
 }));
 
 vi.mock('@alga-psa/ui/components/AsyncClientPicker', () => ({
@@ -156,7 +159,7 @@ vi.mock('../CollaborativeEditor', async () => {
         editorMocks.mounts += 1;
         if (editorRef) editorRef.current = { getJSON: () => editorMocks.collabJson };
         editorMocks.emitCollabStatus = (status) => onConnectionStatusChange?.(status);
-        onConnectionStatusChange?.('connected');
+        editorMocks.collabMountStatuses.forEach((status) => onConnectionStatusChange?.(status));
       }, []);
       return <div data-testid="collab-editor">Collab Editor</div>;
     },
@@ -224,6 +227,7 @@ describe('KBArticleEditor', () => {
     editorMocks.fallbackDirty = false;
     editorMocks.fallbackLoadedCleanly = true;
     editorMocks.emitCollabStatus = null;
+    editorMocks.collabMountStatuses = ['disconnected', 'connected'];
   });
   afterEach(() => {
     cleanup();
@@ -499,6 +503,26 @@ describe('KBArticleEditor', () => {
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Article saved'));
       expect(updateBlockContent).not.toHaveBeenCalled();
+    });
+
+    it('collab: the provider\'s initial "disconnected" before its first connect does not switch to fallback', async () => {
+      editorMocks.collabMountStatuses = ['disconnected'];
+      render(<KBArticleEditor {...collabProps} />);
+      await screen.findByTestId('collab-editor');
+      expect(screen.queryByTestId('document-editor')).toBeNull();
+      // A connection that never comes still falls back once the timeout passes.
+      await waitFor(() => expect(screen.getByTestId('document-editor')).toBeInTheDocument(), { timeout: 3500 });
+    });
+
+    it('collab: a slow article load does not use up the connection timeout', async () => {
+      const { getArticle } = await import('../../actions/kbArticleActions');
+      vi.mocked(getArticle).mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(mockArticle as any), 2500))
+      );
+      render(<KBArticleEditor {...collabProps} />);
+      await screen.findByTestId('collab-editor', {}, { timeout: 4000 });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(screen.queryByTestId('document-editor')).toBeNull();
     });
 
     it('fallback after a collab disconnect: a metadata-only Save leaves the stored body unchanged', async () => {

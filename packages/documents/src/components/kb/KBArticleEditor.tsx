@@ -128,10 +128,14 @@ export default function KBArticleEditor({
   // would re-trigger the initial-load effect.
   const hasUnsavedMetadataRef = useRef(false);
 
-  // Auto-fallback if CollaborativeEditor can't connect within 2 seconds
+  // Auto-fallback if CollaborativeEditor can't connect within 2 seconds of
+  // mounting. The clock starts once the article has loaded and the editor is
+  // rendered: article load time is not connection time, and counting it sent
+  // slow page loads to the fallback editor before a connection was attempted.
   const collabConnectedRef = useRef(false);
+  const collabEditorDocumentId = isFallbackMode || isLoading ? null : article?.document_id ?? null;
   useEffect(() => {
-    if (isFallbackMode) return;
+    if (!collabEditorDocumentId) return;
     const timer = setTimeout(() => {
       if (!collabConnectedRef.current) {
         console.warn('[KBArticleEditor] Collab connection timeout, switching to fallback editor');
@@ -139,7 +143,7 @@ export default function KBArticleEditor({
       }
     }, 2000);
     return () => clearTimeout(timer);
-  }, [isFallbackMode]);
+  }, [collabEditorDocumentId]);
 
   // Form state for metadata
   const [title, setTitle] = useState('');
@@ -559,7 +563,10 @@ export default function KBArticleEditor({
             imageNamePrefix={article.slug}
             onConnectionStatusChange={(status) => {
               if (status === 'connected') collabConnectedRef.current = true;
-              if (status === 'disconnected') setIsFallbackMode(true);
+              // The provider reports 'disconnected' before its first connect (it
+              // waits for a room token), so only a drop after connecting means
+              // fallback; a connection that never comes is the timeout's job.
+              if (status === 'disconnected' && collabConnectedRef.current) setIsFallbackMode(true);
             }}
           />
         )}
