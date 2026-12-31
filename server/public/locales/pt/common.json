@@ -176,7 +176,11 @@
     "showingOfTotal": "Mostrando {{shown}} de {{total}} — digite para refinar",
     "selected": "Selecionado",
     "selectedOption": "{{label}} selecionado",
-    "useCustomValue": "Usar \"{{value}}\""
+    "useCustomValue": "Usar \"{{value}}\"",
+    "attention_one": "{{count}} campo precisa de atenção",
+    "attention_many": "{{count}} campos precisam de atenção",
+    "attention_other": "{{count}} campos precisam de atenção",
+    "helpFor": "Ajuda para {{label}}"
   },
   "pickers": {
     "addNewClient": "Novo cliente",

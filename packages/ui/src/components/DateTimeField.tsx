@@ -6,6 +6,7 @@ import { Calendar as CalendarIcon, Clock, X } from 'lucide-react';
 import * as Popover from '@radix-ui/react-popover';
 import type { Matcher } from 'react-day-picker';
 import { Calendar } from './Calendar';
+import { useFormFieldControl } from './FormFieldContext';
 import { cn } from '../lib/utils';
 import { useOptionalI18n } from '../lib/i18n/client';
 import { usePickerText } from '../lib/pickerText';
@@ -106,8 +107,8 @@ export function DateTimeField({
   disabled,
   clearable = false,
   id,
-  label,
-  required,
+  label: ownLabel,
+  required: ownRequired,
   minDate,
   maxDate,
   isDateDisabled,
@@ -118,6 +119,11 @@ export function DateTimeField({
   ref,
 }: DateTimeFieldProps) {
   const t = usePickerText();
+  const generatedId = React.useId();
+  const controlId = id || generatedId;
+  const field = useFormFieldControl(controlId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required || undefined;
   const i18n = useOptionalI18n();
   const locale = i18n?.locale ?? LOCALE_CONFIG.defaultLocale;
   // Language names the months; the country orders the digits and picks the dial.
@@ -572,9 +578,10 @@ export function DateTimeField({
         ? t('dateTimePicker.footerDateOnly', 'Pick a day to save and close')
         : t('dateTimePicker.footerTimeOnly', 'Pick a time to save and close');
 
-  const renderField = (field: 'date' | 'time') => {
-    const isDateField = field === 'date';
-    const hasError = isDateField ? Boolean(dateError) : timeError;
+  const renderField = (half: 'date' | 'time') => {
+    const isDateField = half === 'date';
+    const isMainInput = isDateField || variant === 'time';
+    const hasError = field.invalid || (isDateField ? Boolean(dateError) : timeError);
     const text = isDateField ? dateText : timeText;
     const fieldPlaceholder = (isDateField ? datePlaceholder : timePlaceholder) ?? '';
     // In the pair the value is one thing, so it clears from one place: the date half.
@@ -583,7 +590,7 @@ export function DateTimeField({
 
     return (
       <div
-        key={field}
+        key={half}
         className={cn(
           'dtf-field',
           hasError && 'dtf-field-error',
@@ -592,7 +599,8 @@ export function DateTimeField({
         )}
       >
         <input
-          {...(isDateField || variant === 'time' ? automationIdProps : {})}
+          {...(isMainInput ? automationIdProps : {})}
+          {...(isMainInput && field.inField ? { id: controlId } : {})}
           ref={isDateField ? dateInputRef : timeInputRef}
           type="text"
           autoComplete="off"
@@ -607,13 +615,15 @@ export function DateTimeField({
           role="combobox"
           aria-haspopup="dialog"
           aria-label={isDateField ? dateLabel : timeLabel}
+          aria-labelledby={isMainInput ? field.labelId : undefined}
+          {...field.aria}
           aria-invalid={hasError || undefined}
           aria-expanded={open}
           placeholder={isDateField ? datePlaceholder : timePlaceholder}
           onChange={(event) => {
             const input = event.target as HTMLInputElement;
             const next = input.value;
-            if (keepSelectionOnPointerUpRef.current === field) keepSelectionOnPointerUpRef.current = null;
+            if (keepSelectionOnPointerUpRef.current === half) keepSelectionOnPointerUpRef.current = null;
             const isTypable = (candidate: string) =>
               isDateField
                 ? isTypableDateText(candidate, typableDateOptions)
@@ -692,22 +702,22 @@ export function DateTimeField({
             // focus handler has selected the text; so does a click on an input
             // focusField selected. Either way the first click keeps the selection.
             if (document.activeElement !== event.currentTarget) {
-              keepSelectionOnPointerUpRef.current = field;
+              keepSelectionOnPointerUpRef.current = half;
             }
           }}
           onMouseUp={(event) => {
-            if (keepSelectionOnPointerUpRef.current !== field) return;
+            if (keepSelectionOnPointerUpRef.current !== half) return;
             keepSelectionOnPointerUpRef.current = null;
             event.preventDefault();
             event.currentTarget.select();
           }}
           onBlur={() => {
-            if (keepSelectionOnPointerUpRef.current === field) keepSelectionOnPointerUpRef.current = null;
+            if (keepSelectionOnPointerUpRef.current === half) keepSelectionOnPointerUpRef.current = null;
             if (isDateField) commitDateText();
             else commitTimeText();
           }}
           onKeyDown={(event) => {
-            if (keepSelectionOnPointerUpRef.current === field) keepSelectionOnPointerUpRef.current = null;
+            if (keepSelectionOnPointerUpRef.current === half) keepSelectionOnPointerUpRef.current = null;
             (isDateField ? handleDateKeyDown : handleTimeKeyDown)(event);
           }}
         />
@@ -736,7 +746,7 @@ export function DateTimeField({
           onClick={() => {
             const next = !open;
             setOpen(next);
-            focusField(field, next);
+            focusField(half, next);
           }}
         >
           {isDateField ? <CalendarIcon className="h-4 w-4" /> : <Clock className="h-4 w-4" />}

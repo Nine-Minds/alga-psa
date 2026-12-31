@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Criar segredo",
+      "createTitle": "Novo segredo",
       "editTitle": "Editar segredo",
       "deleteTitle": "Excluir segredo",
       "fields": {
         "name": {
-          "label": "Nome *",
+          "label": "Nome",
           "placeholder": "MINHA_API_KEY",
           "help": "Use apenas letras maiúsculas, números e sublinhados"
         },
         "value": {
-          "label": "Valor *",
+          "label": "Valor",
           "placeholder": "Insira o valor secreto",
           "editPlaceholder": "Insira o novo valor para atualizar",
-          "editHelp": "Deixe em branco para manter o valor atual"
+          "editHelp": "Deixe em branco para manter o valor atual",
+          "show": "Mostrar valor",
+          "hide": "Ocultar valor"
         },
         "description": {
           "label": "Descrição",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "create": "Criar segredo",
-        "update": "Atualizar segredo",
         "delete": "Excluir segredo",
         "deleting": "Excluindo..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Falha ao carregar segredos",
         "deleteFailed": "Falha ao excluir segredo",
         "saveFailed": "Falha ao salvar segredo",
-        "nameRequired": "O nome secreto é obrigatório",
-        "valueRequired": "O valor secreto é obrigatório",
-        "noChanges": "Nenhuma alteração para salvar",
-        "fixValidation": "Corrija os erros de validação"
+        "nameRequired": "Insira um nome para o segredo.",
+        "valueRequired": "Insira um valor para o segredo.",
+        "noChanges": "Nada mudou. Insira um novo valor ou uma nova descrição, ou cancele."
       },
       "permissionDenied": "Você não tem permissão para visualizar segredos."
     }
