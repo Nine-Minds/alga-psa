@@ -483,10 +483,11 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           action: 'read',
           adapter: createProjectRelationshipSqlAdapter('p_authz'),
         });
+        readableTasks.select('pt_authz.task_id');
         builder.andWhere(function narrowProjectTaskEntries(this: Knex.QueryBuilder) {
           this.whereNull(`${alias}.work_item_type`)
             .orWhereNot(`${alias}.work_item_type`, 'project_task')
-            .orWhereIn(`${alias}.work_item_id`, readableTasks.select('pt_authz.task_id'));
+            .orWhereIn(`${alias}.work_item_id`, readableTasks);
         });
       }
 
@@ -497,10 +498,11 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           action: 'read',
           adapter: createInteractionRelationshipSqlAdapter('i_authz'),
         });
+        readableInteractions.select('i_authz.interaction_id');
         builder.andWhere(function narrowInteractionEntries(this: Knex.QueryBuilder) {
           this.whereNull(`${alias}.work_item_type`)
             .orWhereNot(`${alias}.work_item_type`, 'interaction')
-            .orWhereIn(`${alias}.work_item_id`, readableInteractions.select('i_authz.interaction_id'));
+            .orWhereIn(`${alias}.work_item_id`, readableInteractions);
         });
       }
 
@@ -511,16 +513,19 @@ export async function resolveTimeSheetEntryAuthorizationScope(
           action: 'read',
           adapter: createScheduleEntryWorkItemAdapter('se_policy', tenant),
         });
+        // Selected once each: a where callback runs every time the query is compiled.
+        policyReadable.select('se_policy.entry_id');
         // Own clientless entries stay readable whatever the schedule_entry policy says.
         const readableAdHoc = scopedDb.table('schedule_entries as se_authz').where(function () {
           whereOwnClientlessScheduleEntry(this, 'se_authz', scheduleScope.subject.userId);
-          this.orWhereIn('se_authz.entry_id', policyReadable.select('se_policy.entry_id'));
+          this.orWhereIn('se_authz.entry_id', policyReadable);
         });
+        readableAdHoc.select('se_authz.entry_id');
         builder.andWhere(function narrowAdHocEntries(this: Knex.QueryBuilder) {
           this.whereNull(`${alias}.work_item_type`)
             .orWhereNull(`${alias}.work_item_id`)
             .orWhereNot(`${alias}.work_item_type`, 'ad_hoc')
-            .orWhereIn(`${alias}.work_item_id`, readableAdHoc.select('se_authz.entry_id'));
+            .orWhereIn(`${alias}.work_item_id`, readableAdHoc);
         });
       }
     },

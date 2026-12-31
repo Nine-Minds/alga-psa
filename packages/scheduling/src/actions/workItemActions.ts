@@ -777,10 +777,12 @@ export const searchPickerWorkItems = withAuth(async (
         if (scheduleScope) {
           const policyReadable = tenantScopedDb.table('schedule_entries as se');
           applyReadScope(policyReadable, scheduleScope, { resourceType: 'schedule_entry', adapter: adHocAdapter });
+          // Selected once: the where callback below runs every time the query is compiled.
+          policyReadable.select('se.entry_id');
           // Own clientless entries stay offered whatever the schedule_entry policy says.
           adHocQuery.where(function () {
             whereOwnClientlessScheduleEntry(this, 'se', scheduleScope.subject.userId);
-            this.orWhereIn('se.entry_id', policyReadable.select('se.entry_id'));
+            this.orWhereIn('se.entry_id', policyReadable);
           });
         }
       }
