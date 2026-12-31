@@ -38,13 +38,19 @@ import emailConversationStorageMigration from '../../../migrations/2026122717283
 
 import { processInboundEmailInApp } from '@alga-psa/shared/services/email/processInboundEmailInApp';
 import { processInboundInbox } from '@alga-psa/shared/services/email/inboundEmailCoreProcessor';
+import { processInboundArtifactJob } from '@alga-psa/shared/services/email/inboundEmailArtifactWorker';
+import { messageFiles } from '@alga-psa/tickets/lib/conversations/conversationView';
 import { upsertInbox, upsertIngress } from '@alga-psa/shared/services/email/inboundEmailDurableStore';
 import { parseStagedMimeIntoEmailDetails } from '@alga-psa/shared/services/email/inboundEmailSourceStager';
 import { admitTicketConversationInbound } from '@alga-psa/shared/services/email/ticketConversationInboundAdmission';
 
 const harness = vi.hoisted(() => {
   process.env.EDITION = 'enterprise';
-  return { admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>() };
+  return {
+    admin: undefined as Knex | undefined, uploads: [] as string[], publishWorkflow: vi.fn(), sources: new Map<string, Buffer>(),
+    // Conversation objects written by the inbound file writer, and how the next writes behave.
+    objects: new Map<string, Buffer>(), failUploads: 0, onUpload: undefined as (() => Promise<void>) | undefined,
+  };
 });
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishStoredWorkflowEvent: harness.publishWorkflow }));
 vi.mock('@temporalio/activity', () => ({
@@ -65,6 +71,16 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async (load) => ({
       if (!body) throw new Error('object not found');
       return body;
     },
+    upload: async (body: Buffer, path: string) => {
+      if (harness.failUploads > 0) {
+        harness.failUploads -= 1;
+        throw new Error('storage unavailable');
+      }
+      await harness.onUpload?.();
+      harness.objects.set(path, body);
+      return { path, size: body.length };
+    },
+    delete: async (path: string) => { harness.objects.delete(path); },
   }) },
 }));
 vi.mock('@ee/lib/storage/s3-client', () => ({
@@ -110,6 +126,9 @@ beforeEach(() => {
   invalidateCapability('ticket-conversations');
   harness.uploads.length = 0;
   harness.sources.clear();
+  harness.objects.clear();
+  harness.failUploads = 0;
+  harness.onUpload = undefined;
   smtp.messages.length = 0;
   harness.publishWorkflow.mockClear();
 });
@@ -2287,6 +2306,272 @@ describe('S25 inbound email conversations', () => {
     expect(await f.table('inbound_email_quarantine')).toHaveLength(1);
     expect(await f.table('comments')).toHaveLength(1);
     expect(await f.table('tickets')).toHaveLength(1);
+  });
+
+  type Attachment = { name: string; type: string; body: string | Buffer; cid?: string };
+  async function fileReply(f: Receiver, draft: {
+    references: string[]; from?: string; headers?: string[]; html?: string; attachments?: Attachment[]; report?: boolean;
+    authenticated?: boolean;
+  }) {
+    const id = `${randomUUID()}@vendor.example.test`;
+    const from = draft.from ?? 'colleague@vendor.example.test';
+    const domain = from.split('@')[1];
+    const boundary = `b-${randomUUID()}`;
+    const part = (file: Attachment) => [
+      `--${boundary}`, `Content-Type: ${file.type}`,
+      `Content-Disposition: ${file.cid ? 'inline' : 'attachment'}; filename="${file.name}"`,
+      ...(file.cid ? [`Content-ID: <${file.cid}>`] : []),
+      'Content-Transfer-Encoding: base64', '', Buffer.from(file.body).toString('base64'),
+    ];
+    const rawMime = Buffer.from([
+      `From: <${from}>`, `To: <${f.address}>`, 'Subject: Re: case 4471', `Message-ID: <${id}>`,
+      ...(draft.authenticated === false ? [] : [
+        `Authentication-Results: inbound.example.test; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}`,
+      ]),
+      `References: ${draft.references.map((ref) => `<${ref}>`).join(' ')}`,
+      ...(draft.headers ?? []),
+      `Content-Type: ${draft.report ? 'multipart/report; report-type="delivery-status"' : 'multipart/mixed'}; boundary="${boundary}"`,
+      '',
+      `--${boundary}`, `Content-Type: ${draft.html ? 'text/html' : 'text/plain'}; charset=utf-8`, '',
+      draft.html ?? 'See the attached files.',
+      ...(draft.attachments ?? []).flatMap(part),
+      `--${boundary}--`, '',
+    ].join('\r\n'));
+    const { emailData } = await parseStagedMimeIntoEmailDetails({
+      tenant: f.tenant, providerId: f.sender.providerId, providerType: 'imap', rawMime,
+      imapTrustedAuthservIds: ['inbound.example.test'],
+    });
+    return { id, rawMime, input: { tenantId: f.tenant, providerId: f.sender.providerId, emailData } };
+  }
+
+  type World = Awaited<ReturnType<typeof world>>;
+
+  /** The accepted message, read through the same file reader the ticket screen uses. */
+  async function recorded(f: World, messageId: string) {
+    const receipt = await f.table(receipts).where({ message_id: messageId }).first();
+    const publication = await f.table('conversation_message_publications').where({ operation_id: receipt.publication_id }).first();
+    const comment = await f.table('comments').where({ comment_id: publication.comment_id }).first();
+    const files = (await messageFiles(db, f.tenant,
+      [{ commentId: comment.comment_id, conversationId: receipt.conversation_id }])).get(comment.comment_id) ?? [];
+    return { receipt, comment, files, names: files.map((file) => file.fileName).sort() };
+  }
+
+  const artifacts = (f: World, inboxId: string) => f.table('inbound_email_artifacts')
+    .where({ inbox_id: inboxId }).orderBy('artifact_key');
+
+  const runArtifact = (f: World, inboxId: string, artifactKey: string) => processInboundArtifactJob({
+    jobId: randomUUID(), tenantId: f.tenant, providerId: f.sender.providerId, inboxId, recordId: artifactKey,
+  } as unknown as Parameters<typeof processInboundArtifactJob>[0], {} as Parameters<typeof processInboundArtifactJob>[1]);
+
+  async function drain(f: World, inboxId: string) {
+    await artifacts(f, inboxId).where({ status: 'retryable_failed' }).update({ next_attempt_at: new Date(0) });
+    for (const job of await artifacts(f, inboxId)) await runArtifact(f, inboxId, job.artifact_key);
+  }
+
+  /** One delivery on either path. Durable artifact jobs run concurrently, as workers may. */
+  async function deliver(f: World, path: 'legacy' | 'durable', msg: Awaited<ReturnType<typeof fileReply>>) {
+    if (path === 'legacy') {
+      expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+      return { inboxId: '' };
+    }
+    const row = await stage(f, msg);
+    expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', outcome: 'conversation_accepted' });
+    await Promise.all((await artifacts(f, row.inbox_id)).map((job) => runArtifact(f, row.inbox_id, job.artifact_key)));
+    // A job that found another's claim in flight comes back for it.
+    await drain(f, row.inbox_id);
+    return { inboxId: row.inbox_id as string };
+  }
+
+  async function expectNoTicketArtifacts(f: World, messages: number) {
+    for (const table of ['documents', 'document_associations', 'external_files']) {
+      expect(await f.table(table), table).toHaveLength(0);
+    }
+    // No attachment-trail comment either.
+    expect(await f.table('comments')).toHaveLength(messages);
+  }
+
+  describe.each(['legacy', 'durable'] as const)('T023 %s reply files and automated mail', (path) => {
+    it('puts each file on the conversation message once and records the ones it cannot hold', async () => {
+      const f = await world();
+      const png = Buffer.from('89504e470d0a1a0a', 'hex');
+      const msg = await fileReply(f, {
+        references: [f.a.issued],
+        html: '<p>See the attached files.</p><img src="cid:photo@vendor"><img src="data:image/gif;base64,R0lGODdh">',
+        attachments: [
+          { name: 'quote.txt', type: 'text/plain', body: 'quote' },
+          { name: 'photo.png', type: 'image/png', body: png, cid: 'photo@vendor' },
+          { name: 'bad/name.txt', type: 'text/plain', body: 'bad name' },
+          { name: 'huge.bin', type: 'application/octet-stream', body: Buffer.alloc(26_214_401) },
+          { name: 'returned.eml', type: 'message/rfc822', body: `Message-ID: <${f.a.issued}>\r\n\r\nOriginal` },
+          { name: 'token.txt', type: 'text/plain', body: f.a.token },
+        ],
+      });
+      const { inboxId } = await deliver(f, path, msg);
+      const expected = ['embedded-image-1.gif', 'photo.png', 'quote.txt'];
+      const first = await recorded(f, msg.id);
+      expect(first.names).toEqual(expected);
+      expect(harness.objects.size).toBe(3);
+
+      // The conversation's audience can read them, under the message's own receipt.
+      const quote = first.files.find((file) => file.fileName === 'quote.txt')!;
+      const storage: ConversationFileStorage = {
+        upload: async () => {}, delete: async () => {}, download: async (key) => harness.objects.get(key)!,
+      };
+      const read = await readConversationFile(db, f.actor, quote.fileId, storage);
+      expect(Buffer.from(read.content).toString()).toBe('quote');
+
+      const ledger = await f.table('email_processed_attachments').select('file_name', 'processing_status', 'error_message');
+      const outcome = (name: string) => ledger.find((row) => row.file_name === name)?.error_message;
+      expect(outcome('bad/name.txt')).toBe('attachment_invalid_name_or_type');
+      expect(outcome('huge.bin')).toBe('attachment_too_large:26214401');
+      expect(outcome('returned.eml')).toBe('attachment_contains_reply_routing');
+      expect(outcome('token.txt')).toBe('attachment_contains_reply_routing');
+      expect(ledger.some((row) => row.processing_status === 'failed')).toBe(false);
+      if (path === 'durable') {
+        const rows = await artifacts(f, inboxId);
+        expect(rows.every((row) => ['succeeded', 'skipped'].includes(row.status))).toBe(true);
+        expect(rows.some((row) => row.artifact_type === 'original_email')).toBe(false);
+      }
+
+      // Redelivery, including over the other path, adds nothing.
+      await deliver(f, path, msg);
+      await deliver(f, path === 'legacy' ? 'durable' : 'legacy', msg);
+      expect((await recorded(f, msg.id)).names).toEqual(expected);
+      expect(await f.table('conversation_files')).toHaveLength(3);
+      expect(await f.table(receipts)).toHaveLength(1);
+      await expectNoTicketArtifacts(f, 1);
+    });
+
+    it('keeps the accepted message through a storage failure and completes on retry', async () => {
+      const f = await world();
+      const msg = await fileReply(f, {
+        references: [f.a.issued],
+        attachments: [
+          { name: 'one.txt', type: 'text/plain', body: 'one' },
+          { name: 'two.txt', type: 'text/plain', body: 'two' },
+        ],
+      });
+      harness.failUploads = 1;
+      let inboxId = '';
+      if (path === 'legacy') {
+        await deliver(f, path, msg);
+      } else {
+        const row = await stage(f, msg);
+        inboxId = row.inbox_id;
+        expect(await dispatch(f, inboxId)).toMatchObject({ outcome: 'conversation_accepted' });
+        const [job] = await artifacts(f, inboxId);
+        await runArtifact(f, inboxId, job.artifact_key);
+      }
+      // The first upload failed; the other file and the message stand.
+      expect((await recorded(f, msg.id)).files.length).toBeLessThan(2);
+      expect(await f.table('comments')).toHaveLength(1);
+
+      if (path === 'legacy') {
+        await deliver(f, path, msg);
+      } else {
+        await drain(f, inboxId);
+      }
+      expect((await recorded(f, msg.id)).names).toEqual(['one.txt', 'two.txt']);
+      expect(harness.objects.size).toBe(2);
+      await expectNoTicketArtifacts(f, 1);
+    });
+
+    it('holds 20 files and records the rest', async () => {
+      const f = await world();
+      const msg = await fileReply(f, {
+        references: [f.a.issued],
+        attachments: Array.from({ length: 21 }, (_, i) => ({ name: `${i}.txt`, type: 'text/plain', body: `file ${i}` })),
+      });
+      await deliver(f, path, msg);
+      expect((await recorded(f, msg.id)).files).toHaveLength(20);
+      expect(await f.table('email_processed_attachments').where({ error_message: 'attachment_limit_exceeded' })).toHaveLength(1);
+      await expectNoTicketArtifacts(f, 1);
+    });
+
+    it('leaves no object when the conversation is deleted before or during the import', async () => {
+      for (const when of ['before', 'during'] as const) {
+        const f = await world();
+        const msg = await fileReply(f, {
+          references: [f.a.issued], attachments: [{ name: 'late.txt', type: 'text/plain', body: 'late' }],
+        });
+        const remove = () => runWithTenant(f.tenant, () => db.transaction(async (trx) => {
+          await deleteTicketChildRecords(trx, f.ticketId, f.tenant, { ticket_number: 'S26' });
+          await tenantDb(trx, f.tenant).table('tickets').where({ ticket_id: f.ticketId }).delete();
+        }));
+        if (when === 'during') harness.onUpload = async () => { harness.onUpload = undefined; await remove(); };
+        if (path === 'legacy') {
+          if (when === 'before') {
+            // Delete between acceptance and import: the matcher's destination finds no receipt.
+            const registry = globalThis as unknown as Record<symbol, { artifactDestination: (input: never) => unknown }>;
+            const matcher = registry[Symbol.for('alga-psa.ticket-conversations.inbound-matcher')];
+            const open = matcher.artifactDestination;
+            matcher.artifactDestination = async (input) => { await remove(); return open(input); };
+          }
+          expect(await processInboundEmailInApp(msg.input)).toEqual(enabled);
+        } else {
+          const row = await stage(f, msg);
+          expect(await dispatch(f, row.inbox_id)).toMatchObject({ outcome: 'conversation_accepted' });
+          if (when === 'before') await remove();
+          for (const job of await artifacts(f, row.inbox_id)) {
+            expect(await runArtifact(f, row.inbox_id, job.artifact_key)).toMatchObject({ disposition: 'ack' });
+          }
+          expect((await artifacts(f, row.inbox_id)).map((job) => job.status)).toEqual(['skipped']);
+        }
+        expect(await f.table('conversation_files')).toHaveLength(0);
+        expect(await f.table('conversation_file_publications')).toHaveLength(0);
+        expect(harness.objects.size).toBe(0);
+        removeMatcher?.();
+      }
+    });
+
+    it.each([
+      ['automatic reply', { headers: ['Auto-Submitted: auto-replied'] }],
+      ['bounce', { from: 'mailer-daemon@vendor.example.test', headers: ['Return-Path: <>'] }],
+      ['delivery report', { from: 'mailer-daemon@vendor.example.test', report: true }],
+    ] as Array<[string, { from?: string; headers?: string[]; report?: boolean }]>)('records an %s without attention or reopening, and an ordinary reply still reopens', async (_kind, shape) => {
+      const f = await world();
+      await f.table('conversations').where({ conversation_id: f.a.conversationId }).update({ status: 'done' });
+      const statusId = randomUUID();
+      const boardId = randomUUID();
+      await f.table('boards').insert({ tenant: f.tenant, board_id: boardId, board_name: 'S26' });
+      await f.table('statuses').insert({
+        tenant: f.tenant, status_id: statusId, board_id: boardId, name: 'Closed', status_type: 'ticket',
+        is_closed: true, order_number: 10, created_by: f.actor.userId,
+      });
+      await f.table('tickets').update({ board_id: boardId, status_id: statusId, closed_at: new Date() });
+      const ticketBefore = await f.table('tickets').first();
+      const conversation = () => f.table('conversations').where({ conversation_id: f.a.conversationId }).first('status');
+
+      const automated = await fileReply(f, { references: [f.a.issued], ...shape });
+      await deliver(f, path, automated);
+      const { comment, receipt } = await recorded(f, automated.id);
+      const from = shape.from ?? 'colleague@vendor.example.test';
+      expect(comment.metadata).toEqual({ email: { from, automated: true } });
+      expect(receipt.reply_addresses).toEqual([]);
+      expect(await f.table(correspondents)).toHaveLength(0);
+      expect(await f.table('conversation_message_events')).toHaveLength(0);
+      expect(await f.table('conversation_notification_deliveries')).toHaveLength(0);
+      expect(await f.table('internal_notifications')).toHaveLength(0);
+      expect(await conversation()).toEqual({ status: 'done' });
+      expect(await f.table('tickets').first()).toEqual(ticketBefore);
+      // The workflow event is unchanged for automated mail.
+      // Published after commit, so wait for this message's own event.
+      await vi.waitFor(() => expect(harness.publishWorkflow.mock.calls.map(([event]) => event)).toContainEqual(
+        expect.objectContaining({
+          eventType: 'TICKET_CONVERSATION_MESSAGE_ADDED',
+          payload: expect.objectContaining({ messageId: comment.comment_id, direction: 'inbound' }),
+        })));
+
+      const ordinary = await fileReply(f, { references: [f.a.issued] });
+      await deliver(f, path, ordinary);
+      const reply = await recorded(f, ordinary.id);
+      expect(reply.comment.metadata).toEqual({ email: { from: 'colleague@vendor.example.test' } });
+      expect(await f.table('conversation_message_events').select('comment_id', 'origin'))
+        .toEqual([{ comment_id: reply.comment.comment_id, origin: 'external_reply' }]);
+      expect(await conversation()).toEqual({ status: 'open' });
+      expect(await f.table(correspondents)).toHaveLength(1);
+      expect(await f.table('tickets').first()).toEqual(ticketBefore);
+    });
   });
 
   it('settles conflicting concurrent claims even when they name different channels', async () => {

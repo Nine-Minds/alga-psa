@@ -633,4 +633,65 @@ describe('processInboundEmailArtifactsBestEffort — inbound upload policy', () 
       warn.mock.calls.some(([message]) => String(message).includes('embedded image visibility lookup failed'))
     ).toBe(true);
   });
+
+  it('keeps a native reply on ticket documents when no destination is given', async () => {
+    const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
+    await processInboundEmailArtifactsBestEffort({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      ticketId: 'ticket-1',
+      scopeLabel: 'reply',
+      clientVisibleAttachments: true,
+      emailData: buildEmailData({
+        attachments: [wavAttachment(), { ...wavAttachment(), id: 'attachment-unnamed', name: '' }],
+      }),
+    });
+
+    const documents = h.getTable('documents');
+    expect(documents.map((doc) => [doc.mime_type, doc.is_client_visible]))
+      .toEqual([['audio/wav', true], ['message/rfc822', false]]);
+    expect(h.getTable('document_associations').map((row) => [row.document_id, row.entity_type, row.entity_id]))
+      .toEqual(documents.map((doc) => [doc.document_id, 'ticket', 'ticket-1']));
+    expect(h.comments).toHaveLength(1);
+    expect(h.comments[0]).toMatchObject({ ticket_id: 'ticket-1', is_internal: true, author_type: 'system' });
+    expect(h.comments[0].content).toContain('was not attached: missing_filename');
+  });
+
+  it('writes a destination\'s files without documents, a trail comment or the original email', async () => {
+    const { processInboundEmailArtifactsBestEffort } = await import('../processInboundEmailArtifacts');
+    const write = vi.fn(async (file: { fileName: string }) =>
+      file.fileName === 'voicemail.wav' ? { fileId: 'file-1' } : { skipped: 'attachment_limit_exceeded' });
+
+    const result = await processInboundEmailArtifactsBestEffort({
+      tenantId: 'tenant-1',
+      providerId: 'provider-1',
+      scopeLabel: 'reply',
+      destination: { maxBytes: 12, write },
+      emailData: buildEmailData({
+        body: { text: '', html: '<p><img src="cid:inline-image-1" /></p>' },
+        attachments: [
+          wavAttachment(),
+          {
+            id: 'attachment-inline-1', name: 'signature.png', contentType: 'image/png', size: 3,
+            contentId: '<inline-image-1>', isInline: true, content: Buffer.from('abc').toString('base64'),
+          },
+          { ...wavAttachment(), id: 'attachment-large', name: 'large.wav', size: 13 },
+        ],
+      }),
+    });
+
+    // The inline image is written once, and the destination's own ceiling applies.
+    expect(write.mock.calls.map(([file]) => file.fileName).sort()).toEqual(['signature.png', 'voicemail.wav']);
+    expect(result.embeddedImageUrlMappings).toEqual([]);
+    for (const table of ['documents', 'document_associations', 'external_files']) {
+      expect(h.getTable(table)).toHaveLength(0);
+    }
+    expect(h.comments).toHaveLength(0);
+    const outcomes = Object.fromEntries(h.getTable('email_processed_attachments')
+      .map((row) => [row.file_name, row.error_message ?? row.processing_status]));
+    expect(outcomes).toMatchObject({
+      'voicemail.wav': 'success',
+      'large.wav': 'attachment_too_large:13',
+    });
+  });
 });

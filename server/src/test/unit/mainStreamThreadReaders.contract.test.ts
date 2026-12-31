@@ -245,6 +245,13 @@ const CONVERSATION_AWARE_READERS: Allowance[] = [
     reason: 'Resolves the stored thread and returns a named mutation target only after the engine authorizes conversation read access.',
   },
   {
+    file: 'packages/conversations/src/files/inboundMessageFile.ts',
+    scope: 'holdInboundMessage',
+    reads: 1,
+    guards: 0,
+    reason: 'Writer side: checks that the inbound message named by its own publication receipt still exists before attaching a file. Returns no content.',
+  },
+  {
     file: 'packages/conversations/src/messages.ts',
     scope: 'resolveReplyThread',
     reads: 2,

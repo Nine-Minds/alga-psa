@@ -34,6 +34,7 @@ import {
 } from './processInboundEmailArtifacts';
 import { applyEmbeddedImageUrlMappingsToStoredBodies } from './inboundEmbeddedImageUrlRewrite';
 import { ORIGINAL_EMAIL_ATTACHMENT_ID } from './inboundEmailArtifactHelpers';
+import { openTicketConversationArtifactDestination } from './ticketConversationInboundAdmission';
 
 const TERMINAL_ARTIFACT_STATUSES = new Set(['succeeded', 'skipped', 'terminal_failed']);
 
@@ -116,7 +117,10 @@ export async function processInboundArtifactJob(
     return { disposition: 'ack' };
   }
 
-  if (inbox.status !== 'succeeded' || !inbox.ticket_id) {
+  // An accepted conversation reply has no native ticket effects, so its inbox ends `skipped`.
+  const conversationReply = inbox.status === 'skipped' && inbox.outcome_reason === 'conversation_accepted';
+
+  if (!conversationReply && (inbox.status !== 'succeeded' || !inbox.ticket_id)) {
     await transitionArtifact(db, {
       tenant: job.tenantId,
       inbox_id: inboxId,
@@ -155,15 +159,32 @@ export async function processInboundArtifactJob(
   let processError: string | null = null;
   let artifactsResult: ProcessInboundEmailArtifactsResult | null = null;
   try {
-    artifactsResult = await processInboundEmailArtifactsBestEffort({
-      tenantId: inbox.tenant,
-      providerId: inbox.provider_id,
-      ticketId: inbox.ticket_id,
-      emailData: parsed.emailData,
-      scopeLabel: 'reply',
-      clientVisibleAttachments: true,
-      staffOnly: await isInternalComment(db, inbox.tenant, inbox.comment_id),
-    });
+    const target = { tenantId: inbox.tenant, providerId: inbox.provider_id, emailData: parsed.emailData };
+    if (conversationReply) {
+      const destination = await openTicketConversationArtifactDestination(target);
+      if (!destination) {
+        await transitionArtifact(db, {
+          tenant: job.tenantId,
+          inbox_id: inboxId,
+          artifact_key: artifactKey,
+          owner,
+          token,
+          version,
+          status: 'skipped',
+          error: 'conversation_unavailable',
+        });
+        return { disposition: 'ack' };
+      }
+      artifactsResult = await processInboundEmailArtifactsBestEffort({ ...target, scopeLabel: 'reply', destination });
+    } else {
+      artifactsResult = await processInboundEmailArtifactsBestEffort({
+        ...target,
+        ticketId: inbox.ticket_id!,
+        scopeLabel: 'reply',
+        clientVisibleAttachments: true,
+        staffOnly: await isInternalComment(db, inbox.tenant, inbox.comment_id),
+      });
+    }
   } catch (error: any) {
     processError = error?.message || String(error);
   }

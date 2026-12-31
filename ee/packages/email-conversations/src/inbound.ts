@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb, withAdminTransaction } from '@alga-psa/db';
 import type { bindInboundConversationPublisher } from '@alga-psa/conversations/server';
+import { detectAutomatedInboundMessage } from '@alga-psa/shared/lib/email/automatedMessage';
 import { allowsInternalSenderAttribution, senderAuthResultsFromEvidence } from '@alga-psa/shared/lib/email/senderAuthVerification';
 import { htmlReplyToPlainText, parseEmailReply } from '@alga-psa/shared/lib/email/replyParser';
 import { sha256Hex } from '@alga-psa/shared/services/email/inboundEmailIdentity';
@@ -34,6 +35,20 @@ type Receipt = {
 function replay(receipt: Receipt, digest: string | undefined) {
   if (!receipt.publication_id) throw new Error('Incomplete inbound conversation receipt');
   return digest === receipt.source_sha256 ? accepted : identityConflict;
+}
+
+/** The parsed header bag drops structured headers, so a bounce's `Content-Type` and
+ * `Return-Path` are read from the source when the ingestion path kept it. */
+function structuredHeaders(rawMimeBase64: string | undefined): Record<string, string> {
+  if (!rawMimeBase64) return {};
+  const [head] = Buffer.from(rawMimeBase64.slice(0, 87_384), 'base64').toString('latin1').split(/\r?\n\r?\n/, 1);
+  const found: Record<string, string> = {};
+  for (const line of head.replace(/\r?\n[\t ]+/g, ' ').split(/\r?\n/)) {
+    const match = /^(content-type|return-path):(.*)$/i.exec(line);
+    // The topmost occurrence wins; the detector matches unquoted parameters.
+    if (match) found[match[1].toLowerCase()] ??= match[2].replace(/"/g, '').trim();
+  }
+  return found;
 }
 
 export function createInboundMatcher(
@@ -107,7 +122,11 @@ export function createInboundMatcher(
 
       const now = new Date();
       const operationId = randomUUID();
-      const addresses = [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
+      const automated = detectAutomatedInboundMessage({
+        headers: { ...emailData.headers, ...structuredHeaders(emailData.rawMimeBase64) },
+      }).isAutomated;
+      // A bounce or auto-reply is nobody to reply-all to: it would add mailer-daemon.
+      const addresses = automated ? [] : [...new Set([sender.data, ...[...emailData.to, ...(emailData.cc ?? [])]
         .map(({ email }) => mailboxAddress.safeParse(email))
         .flatMap((parsed) => parsed.success ? [parsed.data] : [])])]
         .filter((address) => address !== receivingAddress.data);
@@ -132,7 +151,7 @@ export function createInboundMatcher(
         type: 'paragraph', content: text ? [{ type: 'text', text, styles: {} }] : [],
       })));
       await publish(trx, { tenant: tenantId, ownerType: 'ticket', ownerId: destination.owner_id },
-        target.conversationId, { operationId, content }, sender.data);
+        target.conversationId, { operationId, content }, sender.data, automated);
       await addEmailConversationCorrespondents(trx, tenantId, target.conversationId, addresses);
       await db.table(CHANNELS).where(channelKey).update({
         reference_chain: [...new Set([...channel.reference_chain, `<${messageId}>`])],

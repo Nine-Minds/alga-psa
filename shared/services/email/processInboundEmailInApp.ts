@@ -53,7 +53,11 @@ import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmai
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
 import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
-import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
+import {
+  admitTicketConversationInbound,
+  isTicketConversationReplyToken,
+  openTicketConversationArtifactDestination,
+} from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
 export type { QuarantineReason };
@@ -1147,6 +1151,26 @@ async function retargetAwayFromInternalThread(params: {
   });
 }
 
+/** Best-effort: the reply is recorded, and a redelivery retries what failed here. */
+async function importConversationReplyFiles(
+  tenantId: string,
+  providerId: string,
+  emailData: EmailMessageDetails
+): Promise<void> {
+  if (!emailData.attachments?.length && !emailData.body?.html) return;
+  try {
+    const destination = await openTicketConversationArtifactDestination({ tenantId, providerId, emailData });
+    if (!destination) return;
+    await processInboundEmailArtifactsBestEffort({
+      tenantId, providerId, emailData, scopeLabel: 'reply', destination,
+    });
+  } catch (error) {
+    console.warn('processInboundEmailInApp: conversation reply file import failed (continuing)', {
+      tenantId, providerId, error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export function processInboundEmailInApp(
   input: ProcessInboundEmailInAppInput,
   options: ProcessInboundEmailInAppOptions = {}
@@ -1341,9 +1365,12 @@ async function processInboundEmail(
     throw new InboundRetryLaterError('could not decide conversation inbound admission');
   });
   if (admission.outcome !== 'not_ours') {
-    return admission.outcome === 'quarantined'
-      ? quarantined({ reason: admission.reason, conversationAdmission: true })
-      : admission;
+    if (admission.outcome === 'quarantined') {
+      return quarantined({ reason: admission.reason, conversationAdmission: true });
+    }
+    // Durable execution imports through the artifact ledger after its commit.
+    if (!durableExecution) await importConversationReplyFiles(tenantId, providerId, emailData);
+    return admission;
   }
 
   if (parseError) {

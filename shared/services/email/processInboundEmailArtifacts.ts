@@ -24,7 +24,8 @@ interface PersistAttachmentInput {
   tenantId: string;
   providerId: string;
   emailId: string;
-  ticketId: string;
+  ticketId?: string;
+  destination?: InboundArtifactDestination;
   attachmentId: string;
   attachmentData: {
     id: string;
@@ -53,10 +54,25 @@ interface PersistOriginalEmailInput {
   staffOnly?: boolean;
 }
 
-export interface ProcessInboundEmailArtifactsInput {
+/**
+ * A place other than ticket documents: the conversation message that recorded the
+ * reply. No document, association, trail comment or original `.eml` is written
+ * there; each file's outcome stays in `email_processed_attachments`.
+ */
+export interface InboundArtifactDestination {
+  maxBytes: number;
+  /** `skipped` is final. A thrown error leaves the attachment retryable. */
+  write(file: { fileName: string; mimeType: string; content: Buffer }): Promise<{ fileId: string } | { skipped: string }>;
+}
+
+export type ProcessInboundEmailArtifactsInput = ProcessInboundEmailArtifactsOptions & (
+  | { ticketId: string; destination?: undefined }
+  | { ticketId?: undefined; destination: InboundArtifactDestination }
+);
+
+interface ProcessInboundEmailArtifactsOptions {
   tenantId: string;
   providerId: string;
-  ticketId: string;
   emailData: EmailMessageDetails;
   scopeLabel: 'new-ticket' | 'reply';
   maxAttachmentConcurrency?: number;
@@ -1125,6 +1141,42 @@ async function downloadOriginalMime(args: {
   return buildDeterministicRfc822Message(args.emailData || { id: args.emailId });
 }
 
+async function persistToDestination(
+  knex: any,
+  input: PersistAttachmentInput,
+  destination: InboundArtifactDestination,
+  file: { fileName: string; mimeType: string; content: Buffer }
+): Promise<Record<string, any>> {
+  const key = {
+    tenantId: input.tenantId,
+    providerId: input.providerId,
+    emailId: input.emailId,
+    attachmentId: input.attachmentId,
+  };
+  let written: Awaited<ReturnType<InboundArtifactDestination['write']>>;
+  try {
+    written = await destination.write(file);
+  } catch (error) {
+    const message = errorMessage(error);
+    await markProcessedAttachment(knex, { ...key, status: 'failed', errorMessage: message });
+    return { success: false, message };
+  }
+  if ('skipped' in written) {
+    await markProcessedAttachment(knex, { ...key, status: 'skipped', errorMessage: written.skipped });
+    return { success: true, skipped: true, reason: written.skipped };
+  }
+  await tenantDb(knex, input.tenantId).table('email_processed_attachments')
+    .where({ provider_id: input.providerId, email_id: input.emailId, attachment_id: input.attachmentId })
+    .update({
+      processing_status: 'success',
+      file_id: written.fileId,
+      content_type: file.mimeType,
+      file_size: file.content.length,
+      updated_at: new Date(),
+    });
+  return { success: true, fileId: written.fileId };
+}
+
 async function persistInboundEmailAttachment(input: PersistAttachmentInput): Promise<Record<string, any>> {
   const attachment = input.attachmentData;
   const requestedFileName = String(attachment.name || '');
@@ -1214,8 +1266,9 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     return { success: true, skipped: true, reason: 'non_image_embedded' };
   }
 
-  const systemUserId = await resolveSystemUserId(knex, input.tenantId);
-  if (!systemUserId) {
+  // A conversation file has no staff author, so nobody is resolved for it.
+  const systemUserId = input.destination ? null : await resolveSystemUserId(knex, input.tenantId);
+  if (!input.destination && !systemUserId) {
     await markProcessedAttachment(knex, {
       tenantId: input.tenantId,
       providerId: input.providerId,
@@ -1375,14 +1428,20 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     return { success: true, skipped: true, reason: 'non_image_embedded' };
   }
 
+  if (input.destination) {
+    return persistToDestination(knex, input, input.destination, {
+      fileName: resolvedFileName, mimeType: resolvedMimeType, content: buffer,
+    });
+  }
+
   const persistResult = await persistDocumentForBuffer({
     knex,
     tenantId: input.tenantId,
     providerId: input.providerId,
     emailId: input.emailId,
     attachmentId: input.attachmentId,
-    ticketId: input.ticketId,
-    systemUserId,
+    ticketId: input.ticketId!,
+    systemUserId: systemUserId!,
     fileName: resolvedFileName,
     mimeType: resolvedMimeType,
     buffer,
@@ -1569,7 +1628,10 @@ export async function processInboundEmailArtifactsBestEffort(
     });
   }
 
-  const maxAttachmentBytes = await resolveInboundMaxAttachmentBytes();
+  const maxAttachmentBytes = Math.min(
+    await resolveInboundMaxAttachmentBytes(),
+    input.destination?.maxBytes ?? Number.POSITIVE_INFINITY
+  );
   const attachmentTrailOutcomes: InboundAttachmentTrailOutcome[] = [];
 
   let embeddedAttachments: Array<{
@@ -1645,6 +1707,7 @@ export async function processInboundEmailArtifactsBestEffort(
         providerId: input.providerId,
         emailId: input.emailData.id,
         ticketId: input.ticketId,
+        destination: input.destination,
         attachmentId: String(attachment.id),
         attachmentData: {
           id: String(attachment.id),
@@ -1741,6 +1804,10 @@ export async function processInboundEmailArtifactsBestEffort(
       });
     }
   });
+
+  // Ticket-only from here. The raw `.eml` can hold the conversation reply token,
+  // and a trail comment would post to the ticket's main stream.
+  if (input.destination) return result;
 
   let originalEmailResult: Record<string, any> | null = null;
   try {
