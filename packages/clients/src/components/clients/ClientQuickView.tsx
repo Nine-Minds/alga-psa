@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DeletionValidationResult, IClient, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
 import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
@@ -68,6 +68,9 @@ import { ClientDetailsTabContent } from './ClientDetailsTabContent';
 import { clientDependencyLabel } from './clientDependencyLabel';
 import { clientWebsiteFieldsForSave } from '../../lib/clientWebsiteUpdate';
 
+// Loaded on first open of the tab, so the drawer keeps its small bundle.
+const ClientContactGroupsTab = lazy(() => import('./contact-groups/ClientContactGroupsTab'));
+
 function isClientActionError(value: unknown): value is ActionMessageError | ActionPermissionError {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
@@ -130,6 +133,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
   const [isQuickAddTicketOpen, setIsQuickAddTicketOpen] = useState(false);
   const [isLocationsDialogOpen, setIsLocationsDialogOpen] = useState(initialPanel === 'locations');
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
+  const [activeTab, setActiveTab] = useState('details');
+  // The default group shows on both tabs; a change on one makes the other read again.
+  const [contactGroupsRevision, setContactGroupsRevision] = useState(0);
+  const handleContactGroupsChanged = () => setContactGroupsRevision((prev) => prev + 1);
   const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
@@ -1138,12 +1145,28 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 onTagsChange={setTags}
                 onManageLocations={() => setIsLocationsDialogOpen(true)}
                 onSave={handleSave}
+                contactGroupsRevision={contactGroupsRevision}
+                onContactGroupsChanged={handleContactGroupsChanged}
+                onOpenContactGroups={() => setActiveTab('contact-groups')}
                 onAddTicket={() => setIsQuickAddTicketOpen(true)}
                 renderSurveySummaryCard={renderSurveySummaryCard}
               />
             ),
+          }, {
+            id: 'contact-groups',
+            label: t('clientDetails.contactGroupsTab', { defaultValue: 'Contact groups' }),
+            content: (
+              <Suspense fallback={<Spinner size="sm" />}>
+                <ClientContactGroupsTab
+                  clientId={editedClient.client_id}
+                  revision={contactGroupsRevision}
+                  onChanged={handleContactGroupsChanged}
+                />
+              </Suspense>
+            ),
           }]}
-          defaultTab="details"
+          value={activeTab}
+          onTabChange={setActiveTab}
         />
 
         {renderQuickAddTicket({

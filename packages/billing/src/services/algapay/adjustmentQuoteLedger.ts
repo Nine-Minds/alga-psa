@@ -37,7 +37,7 @@ function readComponentMoney(component: Pick<AlgapayAdjustmentComponentRow,
     && sumMinor(taxes.map(tax => tax.amount)) === minor(component.tax_minor, 'prior tax'),
   'Reconcile the tax components of a prior adjustment.');
   return {
-    gross: minor(component.gross_minor, 'prior line gross', 1),
+    gross: minor(component.gross_minor, 'prior line gross'),
     revenue: minor(component.discounted_base_minor, 'prior line base'),
     discount: minor(component.discount_minor, 'prior discount'),
     taxes,
@@ -90,7 +90,7 @@ export async function readAdjustmentCommitments(
         if (!replacement) break;
         requireEvidence(leg.state === 'replaced' && !effects.some(row => row.leg_id === leg.leg_id)
           && minor(replacement.reserved_minor, 'replacement reservation', 1) === amount
-          && (mode !== 'repayment' || replacement.kind === 'cash'),
+          && mode !== 'repayment',
         'Reconcile conflicting financial evidence on a replaced leg.');
         leg = replacement;
       }
@@ -158,11 +158,13 @@ export async function readAdjustmentCommitments(
         requireEvidence(remaining <= amount && !tracking.is_expired, 'Reconcile the remaining refund-derived credit.');
         availableFutureCredit = sumMinor([availableFutureCredit, remaining]);
       }
-      for (const attempt of attempts.filter(row => row.leg_id === leg.leg_id)) {
+      const legAttempts = attempts.filter(row => row.leg_id === leg.leg_id);
+      const latestNumber = Math.max(0, ...legAttempts.map(row => row.attempt_number));
+      for (const attempt of legAttempts) {
         if (!attempt.command_id) continue;
         requireEvidence(leg.kind === 'cash', 'Reconcile a refund command attached to a credit leg.');
         commands.set(attempt.command_id, {
-          source, amount, legId: leg.leg_id, canAwaitIngestion: !success,
+          source, amount, legId: leg.leg_id, canAwaitIngestion: !success && attempt.attempt_number === latestNumber && attempt.state !== 'failed',
           postedReversal: cash?.attempt_id === attempt.attempt_id
             ? reversals.get(cash.reversal_payment_id ?? '') : undefined,
         });
@@ -208,14 +210,15 @@ export async function readAdjustmentCommitments(
       && sumMinor(prior.flatMap(line => line.taxes.map(tax => tax.amount))) === minor(adjustment.tax_minor, 'prior tax'),
     'Resolve missing or inconsistent original line components on a prior adjustment.');
     requireEvidence(mode === 'repayment' ? !allocations.length : roots.every(root =>
-      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross', 1)))
+      sumMinor(allocations.filter(row => row.leg_id === root.leg_id).map(row => minor(row.gross_minor, 'prior leg gross')))
         === minor(root.reserved_minor, 'reservation', 1)),
     'Reconcile incomplete original component allocations.');
     corrections.push(...prior);
   }
   for (const reversal of reversals.values()) {
     if (!linkedReversals.has(reversal.paymentId)) {
-      // An unlinked refund stays a price correction against the invoice.
+      // An unlinked refund uses invoice compensation capacity even when its
+      // historical posting only reverses the payment.
       commitments.push({
         id: reversal.paymentId, source: reversal.source, amount: reversal.amount, kind: 'reversal',
         restoresReceivable: reversal.kind === 'payment_return' || reversal.kind === 'dispute_lost',

@@ -326,17 +326,15 @@ const AgentScheduleView: React.FC<AgentScheduleViewProps> = ({ agentId, workItem
         </Button>
       </div>
       <span className="rbc-toolbar-label flex-1 min-w-0 truncate text-center">{label}</span>
-      <div className="shrink-0">
-        <ViewSwitcher
-          currentView={currentView}
-          onChange={(next) => onView(next as View)}
-          options={[
-            { value: 'day', label: t('calendar.toolbar.views.day', { defaultValue: 'Day' }) },
-            { value: 'week', label: t('calendar.toolbar.views.week', { defaultValue: 'Week' }) },
-            { value: 'month', label: t('calendar.toolbar.views.month', { defaultValue: 'Month' }) },
-          ]}
-        />
-      </div>
+      <ViewSwitcher
+        currentView={currentView}
+        onChange={(next) => onView(next as View)}
+        options={[
+          { value: 'day', label: t('calendar.toolbar.views.day', { defaultValue: 'Day' }) },
+          { value: 'week', label: t('calendar.toolbar.views.week', { defaultValue: 'Week' }) },
+          { value: 'month', label: t('calendar.toolbar.views.month', { defaultValue: 'Month' }) },
+        ]}
+      />
     </div>
   );
 

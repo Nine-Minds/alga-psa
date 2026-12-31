@@ -1,3 +1,5 @@
+import { teamHierarchyNodeSchema } from '../../schemas/teamSchemas';
+import { registerArrayEnvelope, registerSuccessEnvelope } from '../responseSchemas';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 
 export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
@@ -369,10 +371,39 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
-  const TeamHierarchyBody = registry.registerSchema(
-    'AccessTeamHierarchyBodyV1',
+  const TeamHierarchyCollection = registerArrayEnvelope(
+    registry,
+    'AccessTeamHierarchyCollectionV1',
+    teamHierarchyNodeSchema,
+  );
+
+  const TeamHierarchyDetail = registerSuccessEnvelope(
+    registry,
+    'AccessTeamHierarchyDetailV1',
     zOpenApi.object({
-      parent_team_id: zOpenApi.string().guid().nullable().optional(),
+      team_id: zOpenApi.string().guid(),
+      tenant: zOpenApi.string().guid(),
+      team_name: zOpenApi.string(),
+      description: zOpenApi.string().nullable(),
+      manager_id: zOpenApi.string().guid().nullable(),
+      manager_name: zOpenApi.string().nullable(),
+      manager_email: zOpenApi.string().nullable(),
+      created_at: zOpenApi.string().datetime().nullable(),
+      updated_at: zOpenApi.string().datetime().nullable(),
+      members: zOpenApi.array(zOpenApi.object({
+        user_id: zOpenApi.string().guid(),
+        username: zOpenApi.string(),
+        email: zOpenApi.string().nullable(),
+        first_name: zOpenApi.string().nullable(),
+        last_name: zOpenApi.string().nullable(),
+      })),
+      _links: zOpenApi.record(zOpenApi.string(), zOpenApi.object({
+        href: zOpenApi.string(),
+        method: zOpenApi.string(),
+        rel: zOpenApi.string(),
+      })),
+      parent: zOpenApi.null(),
+      children: zOpenApi.array(zOpenApi.object({})).max(0),
     }),
   );
 
@@ -469,15 +500,16 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     { method: 'post', path: '/api/v1/teams', summary: 'Create team', description: 'Creates one team with optional manager and embedded members.', action: 'create', resource: 'team', handler: 'createTeam' },
     { method: 'put', path: '/api/v1/teams/bulk', summary: 'Bulk update teams', description: 'Updates many teams using {team_ids, updates} payload.', action: 'update', resource: 'team', handler: 'bulkUpdateTeams' },
     { method: 'delete', path: '/api/v1/teams/bulk', summary: 'Bulk delete teams', description: 'Deletes many teams using {team_ids} payload.', action: 'delete', resource: 'team', handler: 'bulkDeleteTeams' },
-    { method: 'get', path: '/api/v1/teams/hierarchy', summary: 'Get team hierarchy', description: 'Current controller parses team id from URL tail; this route passes literal "hierarchy" as id and can fail validation/service lookup.', action: 'read', resource: 'team', handler: 'getTeamHierarchyRoot' },
+    { method: 'get', path: '/api/v1/teams/hierarchy', summary: 'Get team hierarchy', description: 'Returns each team in the requesting tenant as a root with its manager name and active member count. An empty tenant returns an empty array.', action: 'read', resource: 'team', handler: 'getTeamHierarchy' },
     { method: 'get', path: '/api/v1/teams/search', summary: 'Search teams', description: 'Runs advanced team search filters and returns paginated data.', action: 'read', resource: 'team', handler: 'searchTeams' },
     { method: 'get', path: '/api/v1/teams/stats', summary: 'Get team stats', description: 'Returns aggregate team statistics for the tenant.', action: 'read', resource: 'team', handler: 'getTeamStats' },
     { method: 'get', path: '/api/v1/teams/{id}', summary: 'Get team', description: 'Loads team by team UUID.', action: 'read', resource: 'team', handler: 'getTeamById' },
     { method: 'put', path: '/api/v1/teams/{id}', summary: 'Update team', description: 'Updates team metadata by team UUID.', action: 'update', resource: 'team', handler: 'updateTeam' },
     { method: 'delete', path: '/api/v1/teams/{id}', summary: 'Delete team', description: 'Deletes a team by team UUID.', action: 'delete', resource: 'team', handler: 'deleteTeam' },
     { method: 'get', path: '/api/v1/teams/{id}/analytics', summary: 'Get team analytics', description: 'Returns team analytics for the target team UUID.', action: 'read', resource: 'team', handler: 'getTeamAnalytics' },
-    { method: 'post', path: '/api/v1/teams/{id}/hierarchy', summary: 'Attach team to parent hierarchy', description: 'Creates parent relationship for team UUID using parent_team_id payload.', action: 'update', resource: 'team', handler: 'createTeamHierarchy' },
-    { method: 'delete', path: '/api/v1/teams/{id}/hierarchy', summary: 'Detach team from hierarchy', description: 'Removes hierarchy relationship for team UUID.', action: 'update', resource: 'team', handler: 'removeTeamHierarchy' },
+    { method: 'get', path: '/api/v1/teams/{id}/hierarchy', summary: 'Get hierarchy for a team', description: 'Returns the team in the requesting tenant with parent set to null and children set to an empty array.', action: 'read', resource: 'team', handler: 'getTeamHierarchyById' },
+    { method: 'post', path: '/api/v1/teams/{id}/hierarchy', summary: 'Attach team to parent hierarchy', description: 'Returns 501 because team hierarchy relationships are not supported.', action: 'update', resource: 'team', handler: 'rejectHierarchyMutation' },
+    { method: 'delete', path: '/api/v1/teams/{id}/hierarchy', summary: 'Detach team from hierarchy', description: 'Returns 501 because team hierarchy relationships are not supported.', action: 'update', resource: 'team', handler: 'rejectHierarchyMutation' },
     { method: 'put', path: '/api/v1/teams/{id}/manager', summary: 'Assign team manager', description: 'Assigns manager_id to team UUID.', action: 'update', resource: 'team', handler: 'assignTeamManager' },
     { method: 'get', path: '/api/v1/teams/{id}/members', summary: 'List team members', description: 'Returns members for team UUID.', action: 'read', resource: 'team', handler: 'listTeamMembers' },
     { method: 'post', path: '/api/v1/teams/{id}/members', summary: 'Add team member', description: 'Adds one user to team UUID.', action: 'update', resource: 'team', handler: 'addTeamMember' },
@@ -564,7 +596,6 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
     if (def.handler === 'bulkAddTeamMembers') req.body = { schema: BulkAddTeamMembersBody };
     if (def.handler === 'assignTeamManager') req.body = { schema: AssignTeamManagerBody };
     if (def.handler === 'grantTeamPermission') req.body = { schema: TeamPermissionGrantBody };
-    if (def.handler === 'createTeamHierarchy') req.body = { schema: TeamHierarchyBody };
     if (def.handler === 'bulkUpdateTeams') req.body = { schema: TeamBulkUpdateBody };
     if (def.handler === 'bulkDeleteTeams') req.body = { schema: TeamBulkDeleteBody };
 
@@ -593,11 +624,25 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       500: { description: 'Unexpected controller/service failure.', schema: ApiError },
     };
 
+    if (def.path.endsWith('/hierarchy')) {
+      responses[429] = { description: 'API request rate limit exceeded.', schema: ApiError };
+      if (def.handler === 'getTeamHierarchy') {
+        delete responses[400];
+        responses[200] = { description: 'Hierarchy roots in the requesting tenant.', schema: TeamHierarchyCollection };
+      } else if (def.handler === 'getTeamHierarchyById') {
+        responses[200] = { description: 'The requested team as a hierarchy root.', schema: TeamHierarchyDetail };
+        responses[404] = { description: 'Team not found in the requesting tenant.', schema: ApiError };
+      } else {
+        responses[501] = { description: 'Team hierarchy relationships are not supported.', schema: ApiError };
+      }
+      return responses;
+    }
+
     if (def.authMode === 'session-or-api-key') {
       responses[401] = { description: 'Session-auth user required (or middleware rejects missing API key before handler).', schema: ApiError };
     }
 
-    if (def.method === 'delete' && ['deletePermission', 'deleteRole', 'deleteTeam', 'removeTeamMember', 'revokeTeamPermission', 'removeTeamHierarchy', 'bulkDeleteTeams'].includes(def.handler)) {
+    if (def.method === 'delete' && ['deletePermission', 'deleteRole', 'deleteTeam', 'removeTeamMember', 'revokeTeamPermission', 'bulkDeleteTeams'].includes(def.handler)) {
       responses[204] = { description: 'Operation completed with no response body.', emptyBody: true };
       return responses;
     }
@@ -617,7 +662,7 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       return responses;
     }
 
-    if (def.method === 'post' && ['createUser', 'createRole', 'createPermission', 'createTeam', 'cloneRole', 'addTeamMember', 'grantTeamPermission', 'createTeamHierarchy'].includes(def.handler)) {
+    if (def.method === 'post' && ['createUser', 'createRole', 'createPermission', 'createTeam', 'cloneRole', 'addTeamMember', 'grantTeamPermission'].includes(def.handler)) {
       responses[201] = { description: 'Resource created successfully.', schema: ApiSuccess };
       return responses;
     }
@@ -655,7 +700,11 @@ export function registerAccessControlUserRoutes(registry: ApiOpenApiRegistry) {
       extensions['x-implementation-status'] = 'not-implemented';
     }
 
-    if (['userTeamsCreateRouteMismatch', 'userTeamsDeleteRouteMismatch', 'getTeamHierarchyRoot'].includes(def.handler)) {
+    if (def.handler === 'rejectHierarchyMutation') {
+      extensions['x-implementation-status'] = 'not-implemented';
+    }
+
+    if (['userTeamsCreateRouteMismatch', 'userTeamsDeleteRouteMismatch'].includes(def.handler)) {
       extensions['x-route-controller-mismatch'] = true;
     }
 

@@ -61,6 +61,8 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   // Co-managed upload/transfer cleanup. Capability-gated in the fan-out (inert for tenants
   // `co-managed` does not serve); registered server-side by registerServerMaintenanceJobs.
   { jobName: 'co-managed-upload-cleanup', cron: '17 * * * *' },
+  // Abandoned conversation uploads and unsent copies past their retention window.
+  { jobName: 'conversation-file-cleanup', cron: '37 * * * *' },
 
   // Server-registered jobs (registerServerMaintenanceJobs.ts).
   { jobName: 'create-client-contract-line-cycles', cron: '0 0 * * *' },
@@ -81,6 +83,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'report-schedule-dispatch', cron: '*/5 * * * *' },
   { jobName: 'board-unassigned-escalation-sweep', cron: '*/5 * * * *' },
   { jobName: 'algapay-sync', cron: '*/1 * * * *' },
+  { jobName: 'algapay-adjustment-credit', cron: '*/1 * * * *' },
   { jobName: 'marketplace-renewal-window-scan', cron: '*/15 * * * *' },
 ];
 
@@ -109,3 +112,5 @@ export const LEGACY_PER_TENANT_SCHEDULE_PREFIXES: ReadonlyArray<string> = [
   'recover-comment-publications:',
   'date-trigger-scan:',
 ];
+
+export const LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON = 'legacy-temporal-maintenance-schedule-retired';

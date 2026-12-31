@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Activity } from '@alga-psa/types';
 import {
   DropdownMenuItem,
@@ -85,6 +86,7 @@ export function MoveToGroupSubmenu({ activity, onRequestNewGroup, onActionComple
               id={`move-to-group-new-${activity.type}-${activity.id}`}
               onSelect={() => onRequestNewGroup()}
             >
+              <Plus className="h-4 w-4 mr-2" />
               {t('myGroup.newGroup', { defaultValue: 'New group…' })}
             </DropdownMenuItem>
           </>

@@ -132,6 +132,33 @@ async function monthlyValue(contractId: string, asOf?: string) {
   return values.get(contractId)?.monthlyValueCents;
 }
 
+async function moveLineTo(contractLineId: string, contractId: string) {
+  await db('contract_lines').where({ tenant: tenantId, contract_line_id: contractLineId }).update({ contract_id: contractId });
+}
+
+// A line's first billing date is its first unbilled service period.
+async function startBillingAt(contractLineId: string, firstBilling: string) {
+  await db('recurring_service_periods')
+    .where({ tenant: tenantId, obligation_id: contractLineId })
+    .where('service_period_start', '<', firstBilling)
+    .delete();
+}
+
+async function saveSeatRate(contractLineId: string, serviceId: string, quantity: number, rateCents: number, effective: string) {
+  const config: any = await db('contract_line_service_configuration')
+    .where({ tenant: tenantId, contract_line_id: contractLineId, service_id: serviceId })
+    .first();
+  const saved: any = await scheduleUnitPricingRevision({
+    contract_line_id: contractLineId,
+    service_id: serviceId,
+    config_id: config.config_id,
+    quantity,
+    unit_rate_cents: rateCents,
+    effective_period_start: effective,
+  });
+  expect(saved, JSON.stringify(saved)).not.toHaveProperty('actionError');
+}
+
 const invoiceOf = (result: any) => {
   expect(result, JSON.stringify(result)).toBeTruthy();
   expect(result).not.toHaveProperty('error');
@@ -229,6 +256,102 @@ describe('per-seat recurring services: overview and monthly value agree with bil
     expect(await monthlyValue(contract.contract_id, JANUARY_START)).toBe(390000);
     expect(await monthlyValue(contract.contract_id, FEBRUARY_START)).toBe(420000);
     expect(await monthlyValue(contract.contract_id, MARCH_START)).toBe(420000);
+  }, HOOK_TIMEOUT);
+
+  it('a rate saved on a contract that has not started shows in the overview and its monthly value', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const start = `${nextYear}-01-01`;
+    const client = await createSeatClient(db, tenantId);
+    const catalog = await seatCatalog();
+    await client.addMonthlyCycle(start, `${nextYear}-02-01`);
+    const contract = await author(
+      client,
+      [{ service_id: catalog.user.serviceId, pricing_basis: 'unit', quantity: 10, unit_rate: 100 }],
+      { start_date: start, end_date: `${nextYear}-06-30` },
+    );
+    const userConfig: any = await db('contract_line_service_configuration')
+      .where({ tenant: tenantId, contract_line_id: contract.contract_line_id, service_id: catalog.user.serviceId })
+      .first();
+    const saveRate = async (rateCents: number, effective: string) => {
+      const saved: any = await scheduleUnitPricingRevision({
+        contract_line_id: contract.contract_line_id,
+        service_id: catalog.user.serviceId,
+        config_id: userConfig.config_id,
+        quantity: 10,
+        unit_rate_cents: rateCents,
+        effective_period_start: effective,
+      });
+      expect(saved, JSON.stringify(saved)).not.toHaveProperty('actionError');
+    };
+    await saveRate(7500, start);
+    // A change after the start is not what the contract first bills.
+    await saveRate(9000, `${nextYear}-03-01`);
+
+    const { overview, services } = await overviewOf(contract.contract_id);
+    expect(services.get(catalog.user.serviceId)).toMatchObject({ quantity: 10, unit_rate: 7500 });
+    expect(overview.totalEstimatedMonthlyValue).toBe(75000);
+    expect(overview.contractLines[0].recurring_amount).toBe(75000);
+  }, HOOK_TIMEOUT);
+
+  it('prices each line rate and amount at its own first billing date', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const start = `${nextYear}-01-15`;
+    const february = `${nextYear}-02-01`;
+    const march = `${nextYear}-03-01`;
+    const client = await createSeatClient(db, tenantId);
+    const catalog = await seatCatalog();
+    const authorSeats = (serviceId: string, quantity: number) => author(
+      client,
+      [{ service_id: serviceId, pricing_basis: 'unit', quantity, unit_rate: 100 }],
+      { start_date: start, end_date: `${nextYear}-06-30` },
+    );
+    const first = await authorSeats(catalog.user.serviceId, 10);
+    const second = await authorSeats(catalog.endpoint.serviceId, 4);
+    await moveLineTo(second.contract_line_id, first.contract_id);
+    await startBillingAt(first.contract_line_id, february);
+    await startBillingAt(second.contract_line_id, march);
+    await saveSeatRate(first.contract_line_id, catalog.user.serviceId, 10, 7500, february);
+    // Scheduled after the first line starts billing: not its price yet.
+    await saveSeatRate(first.contract_line_id, catalog.user.serviceId, 10, 9000, march);
+    await saveSeatRate(second.contract_line_id, catalog.endpoint.serviceId, 4, 6000, march);
+
+    const { overview, services } = await overviewOf(first.contract_id);
+    expect(services.get(catalog.user.serviceId)).toMatchObject({ quantity: 10, unit_rate: 7500 });
+    expect(services.get(catalog.endpoint.serviceId)).toMatchObject({ quantity: 4, unit_rate: 6000 });
+    for (const line of overview.contractLines) {
+      const [service] = line.services;
+      expect(line.recurring_amount).toBe(service.quantity * service.unit_rate);
+    }
+    expect(overview.totalEstimatedMonthlyValue).toBe(10 * 7500 + 4 * 6000);
+    // Callers that name no line dates still value every line on the one date.
+    expect(await monthlyValue(first.contract_id, start)).toBe(10 * 100 + 4 * 100);
+  }, HOOK_TIMEOUT);
+
+  it("selects a line's pricing schedule at that line's price date", async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const start = `${nextYear}-01-15`;
+    const february = `${nextYear}-02-01`;
+    const client = await createSeatClient(db, tenantId);
+    const catalog = await seatCatalog();
+    const contract = await author(
+      client,
+      [{ service_id: catalog.location.serviceId, pricing_basis: 'bundle', quantity: 1 }],
+      { start_date: start, end_date: `${nextYear}-06-30`, fixed_base_rate: 40000 },
+    );
+    await db('contract_pricing_schedules').insert({
+      tenant: tenantId,
+      schedule_id: uuidv4(),
+      contract_id: contract.contract_id,
+      contract_line_id: contract.contract_line_id,
+      effective_date: february,
+      custom_rate: 50000,
+    });
+    const valueAt = async (asOfByLine?: Map<string, string>) => (await getContractMonthlyFixedValuesByContract(
+      db, tenantId, [contract.contract_id], start, asOfByLine,
+    )).get(contract.contract_id)?.monthlyValueCents;
+
+    expect(await valueAt()).toBe(40000);
+    expect(await valueAt(new Map([[contract.contract_line_id, february]]))).toBe(50000);
   }, HOOK_TIMEOUT);
 
   it("a catalog-following seat rate is shown and valued at the contract currency's catalog price", async () => {

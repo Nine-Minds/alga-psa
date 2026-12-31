@@ -65,7 +65,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
     }
     return result;
   };
-  return { useTranslation: () => ({ t }) };
+  return { useOptionalI18n: () => undefined, useTranslation: () => ({ t }) };
 });
 
 vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
@@ -251,7 +251,7 @@ describe('Quick Add asset numbering', () => {
     await waitFor(() => expect(mockCreateAsset).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Create asset' })).toBeNull());
     mockPreviewAssetNumber.mockResolvedValue({ tag: 'FTS00002' });
-    await user.click(screen.getByRole('button', { name: 'Add asset' }));
+    await user.click(screen.getByRole('button', { name: 'New asset' }));
     await screen.findByText('FTS00002');
     expect((screen.getByLabelText('asset-name-input') as HTMLInputElement).value).toBe('');
     await user.type(screen.getByLabelText('asset-name-input'), 'Equipment two');

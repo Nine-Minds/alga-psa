@@ -15,7 +15,12 @@ const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
 const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);
 const clientScope = vi.hoisted(() => ({ permits: vi.fn(async () => true) }));
-const cycleRead = vi.fn();
+/** The cycle the line bills on: the client's, or its billing profile's. */
+const cycleRead = vi.fn(async (..._args: any[]) => 'monthly');
+vi.mock('@alga-psa/shared/billingClients/clientCadenceLineFrequency', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  getContractLineBillingCycle: (...args: any[]) => cycleRead(...args),
+}));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: vi.fn(async () => clientScope),
 }));
@@ -187,13 +192,6 @@ function makeTrx(
       builder.returning = vi.fn(async () => [{ ...storedLine, ...updates[updates.length - 1] }]);
       return builder;
     }
-    if (table === 'contracts as ct') {
-      cycleRead();
-      const builder: any = {};
-      builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ({ billing_cycle: 'monthly' }));
-      return builder;
-    }
     if (table === 'contract_line_prepaid_blocks') {
       const builder: any = {};
       builder.whereIn = vi.fn(() => builder);
@@ -363,12 +361,6 @@ describe('ContractLineService: client-cadence billing frequency', () => {
         builder.returning = vi.fn(async () => [{ ...STORED_LINE }]);
         return builder;
       }
-      if (table === 'contracts as ct') {
-        const builder: any = {};
-        builder.where = vi.fn(() => builder);
-        builder.first = vi.fn(async () => ({ billing_cycle: 'monthly' }));
-        return builder;
-      }
       // The scope guard authorizes the owning/assigned clients before the
       // cycle read, so the refusal cannot disclose a hidden client's schedule.
       if (table === 'contracts' || table === 'client_contracts') {
@@ -425,7 +417,6 @@ const TEMPLATE_LINE = {
  */
 async function assignTemplateLine(options: {
   templateLine?: Record<string, unknown>;
-  clientBillingCycle?: string;
   resolution?: 'contract-cadence' | 'client-period';
 } = {}) {
   const inserts: Array<Record<string, unknown>> = [];
@@ -458,12 +449,6 @@ async function assignTemplateLine(options: {
       builder.returning = vi.fn(async () => [
         { ...inserts[inserts.length - 1], contract_line_id: 'new-line-1' },
       ]);
-      return builder;
-    }
-    if (table === 'contracts as ct') {
-      const builder: any = {};
-      builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ({ billing_cycle: options.clientBillingCycle ?? 'monthly' }));
       return builder;
     }
     throw new Error(`Unexpected table access: ${table}`);
@@ -611,7 +596,6 @@ describe('ContractLineService.assignPlanToClient: template copy onto a client', 
 function makeNewLineTrx(options: {
   inserts: Array<Record<string, unknown>>;
   sourceLine?: Record<string, unknown>;
-  clientBillingCycle?: string | null;
 }) {
   return (table: string): any => {
     if (table === 'contracts' || table === 'client_contracts') {
@@ -636,15 +620,6 @@ function makeNewLineTrx(options: {
       builder.returning = vi.fn(async () => [
         { ...(options.inserts[options.inserts.length - 1] ?? {}) },
       ]);
-      return builder;
-    }
-    if (table === 'contracts as ct') {
-      const builder: any = {};
-      builder.where = vi.fn(() => builder);
-      builder.first = vi.fn(async () => ({
-        contract_id: 'contract-1',
-        billing_cycle: options.clientBillingCycle ?? 'monthly',
-      }));
       return builder;
     }
     throw new Error(`Unexpected table access: ${table}`);
@@ -812,6 +787,8 @@ describe('ContractLineService.createContract: lines carry the caller resolution'
       'template-line-1',
       undefined,
       resolution,
+      // No billing profile named.
+      undefined,
     );
     expect(response.contract_lines?.[0]).toMatchObject({ cadence_owner, billing_frequency });
     expect(clientScope.permits.mock.calls).toEqual([

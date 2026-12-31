@@ -261,7 +261,6 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               renewalDueDateActionPolicy: value as BillingSettings['renewalDueDateActionPolicy'],
             }));
           }}
-          className="!w-fit"
           disabled={loading || saving}
         />
       </SettingsField>
@@ -286,7 +285,6 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
               placeholder={loading
                 ? t('general.renewal.fields.ticketBoard.placeholderLoading', { defaultValue: 'Loading boards...' })
                 : t('general.renewal.fields.ticketBoard.placeholderSelect', { defaultValue: 'Select board' })}
-              className="!w-fit"
               disabled={loading || saving}
             />
           </SettingsField>
@@ -317,7 +315,6 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
                     defaultValue: 'Select a board first'
                   })
               }
-              className="!w-fit"
               disabled={loading || saving || loadingStatuses || !settings.renewalTicketBoardId}
             />
           </SettingsField>
@@ -331,7 +328,6 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         isSaving={saving}
         saveDisabled={loading}
         onSave={handleSave}
-        className="justify-start"
       />
     </div>
   );

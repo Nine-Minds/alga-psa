@@ -176,14 +176,14 @@
       "teamsMeetingGenerated": "Microsoft Teams-vergadering geskep"
     },
     "filters": {
-      "statusLabel": "Filtreer volgens status",
       "statusOptions": {
         "all": "Alles",
         "pending": "Hangende",
         "approved": "Goedgekeur",
         "declined": "Afgewys",
         "cancelled": "Gekanselleer"
-      }
+      },
+      "status": "Status"
     },
     "fallbacks": {
       "invalidDateTime": "Ongeldige datum/tyd"
@@ -372,8 +372,7 @@
           "placeholder": "Laat leeg om die diens se verstekwaarde te gebruik"
         },
         "bufferAfter": {
-          "label": "Buffertyd tussen afsprake (minute)",
-          "placeholder": "15"
+          "label": "Buffertyd tussen afsprake (minute)"
         },
         "defaultApprover": {
           "label": "Goedkeurders",

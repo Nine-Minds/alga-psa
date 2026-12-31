@@ -14,7 +14,8 @@
     "visibleInPortal": "Sigbaar in die kliënteportaal",
     "hiddenFromPortal": "Versteek in die kliënteportaal",
     "folderPathPlaceholder": "{{folder}} of {{nested}}",
-    "unsaved": "nie gestoor nie"
+    "unsaved": "nie gestoor nie",
+    "addFolder": "Voeg vouer by"
   },
   "title": "Dokumente",
   "noDocuments": "Geen dokumente aangeheg nie",
@@ -267,9 +268,9 @@
     "no": "Nee",
     "feedbackThanks": "Dankie vir u terugvoer!",
     "feedbackError": "U terugvoer kon nie ingedien word nie.",
-    "filterByTags": "Filtreer volgens etikette...",
     "showCategories": "Wys kategorieë",
-    "collapseCategories": "Vou kategorieë toe"
+    "collapseCategories": "Vou kategorieë toe",
+    "tags": "Etikette"
   },
   "visibility": {
     "cascadeTitle": "Werk dokumentsigbaarheid by",
@@ -439,7 +440,7 @@
     "limitDownloads": "Beperk aflaaie",
     "maxDownloadsPlaceholder": "Maks. aflaaie",
     "create": "Skep skakel",
-    "createNew": "Skep nuwe deelskakel"
+    "createNew": "Voeg deelskakel by"
   },
   "offlineManualSave": "Vanlyn – stoor self"
 }

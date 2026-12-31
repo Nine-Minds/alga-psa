@@ -13,7 +13,8 @@ const actions = vi.hoisted(() => ({
 
 vi.mock('../../actions/client-portal-actions/client-billing-segments', () => ({ getPortalBillingProfiles: actions.getPortalBillingProfiles }));
 vi.mock('../../actions', () => actions);
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options: any) => options?.defaultValue ?? _key }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_key: string, options: any) => (options?.defaultValue ?? _key)
+  .replace(/\{\{(\w+)\}\}/g, (_match: string, name: string) => String(options[name] ?? '')) }) }));
 vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
   useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
 }));
@@ -28,6 +29,18 @@ import PaymentMethodsTab from './PaymentMethodsTab';
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('PaymentMethodsTab auto-pay card selection', () => {
+  it('handles an unavailable Stripe overview without showing a billing error', async () => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
+    actions.getPaymentMethods.mockResolvedValue([]);
+    actions.getClientPortalAutopayProfile.mockResolvedValue({ enabled: false, status: 'unavailable' });
+
+    render(<PaymentMethodsTab />);
+
+    expect(await screen.findByText('Payment method and auto-pay settings are unavailable for this billing profile.')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add payment method' })).not.toBeInTheDocument();
+  });
+
   it('preselects the only chargeable replacement card and enrolls with it after consent', async () => {
     actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
     actions.getPaymentMethods.mockResolvedValue([]);
@@ -48,5 +61,103 @@ describe('PaymentMethodsTab auto-pay card selection', () => {
     expect(enable).toBeEnabled();
     fireEvent.click(enable);
     await waitFor(() => expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'card-b', 'v1'));
+  });
+  it('requires fresh consent after switching from a card to a bank account', async () => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main' }]);
+    actions.getPaymentMethods.mockResolvedValue([]);
+    actions.getClientPortalAutopayProfile.mockResolvedValue({
+      enabled: true, consentText: '', consentTextVersion: 'v1', enrollment: null, methods: [],
+      chargeableMethods: [
+        { payment_method_id: 'card-a', brand: 'Visa', last4: '4242' },
+        { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321' },
+      ],
+    });
+    actions.enrollClientPortalAutopay.mockResolvedValue({ success: true });
+    render(<PaymentMethodsTab />);
+
+    const picker = await screen.findByRole('combobox');
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.getByRole('button', { name: 'Enable auto-pay' })).toBeEnabled();
+    fireEvent.change(picker, { target: { value: 'bank-a' } });
+    expect(screen.getByRole('checkbox', { name: /recurring bank debits/ })).not.toBeChecked();
+    const enroll = screen.getByRole('button', { name: 'Enable auto-pay' });
+    expect(enroll).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(enroll);
+    await waitFor(() => expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'bank-a', 'v1'));
+  });
+
+});
+
+describe('PaymentMethodsTab with an enrolled method that needs new authorization', () => {
+  const parked = { payment_method_id: 'bank-a', type: 'bank_account', bank_name: 'Test Bank', last4: '4321', status: 'requires_update' };
+  const renewed = { payment_method_id: 'bank-b', type: 'bank_account', bank_name: 'Test Bank', last4: '9876', status: 'active' };
+  const notCollecting = 'Auto-pay is not collecting: Test Bank •••• 4321 needs new authorization. Add it again, then choose it for auto-pay.';
+  const overview = (enrolledId: string, methods: Array<typeof parked>) => ({
+    enabled: true, consentText: '', consentTextVersion: 'v1',
+    enrollment: { is_enabled: true, payment_method_id: enrolledId },
+    methods, chargeableMethods: methods.filter(method => method.status === 'active'),
+  });
+  const renderTab = () => {
+    actions.getPortalBillingProfiles.mockResolvedValue([{ billingProfileId: 'profile-1', name: 'Main', isDefault: true }]);
+    actions.getPaymentMethods.mockResolvedValue([]);
+    render(<PaymentMethodsTab />);
+  };
+
+  it('says auto-pay is not collecting instead of enabled', async () => {
+    actions.getClientPortalAutopayProfile.mockResolvedValue(overview('bank-a', [parked]));
+    renderTab();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(notCollecting);
+    expect(screen.queryByText('Auto-pay is enabled.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/can't be charged/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Turn off auto-pay' })).toBeInTheDocument();
+  });
+
+  it('asks to add a parked card again or use another, and says enabled once the enrolled card is active', async () => {
+    const parkedCard = { payment_method_id: 'card-a', type: 'credit_card', brand: 'Visa', last4: '0341', status: 'requires_update' };
+    const activeCard = { payment_method_id: 'card-b', type: 'credit_card', brand: 'Visa', last4: '4242', status: 'active' };
+    const cards = (enrolledId: string) => ({ ...overview(enrolledId, []), methods: [parkedCard, activeCard], chargeableMethods: [activeCard] });
+    actions.getClientPortalAutopayProfile
+      .mockResolvedValueOnce(cards('card-a'))
+      .mockResolvedValue(cards('card-b'));
+    actions.enrollClientPortalAutopay.mockResolvedValue({ success: true });
+    renderTab();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Auto-pay is not collecting: Visa •••• 0341 can't be charged. Add this card again or use another one, then choose it for auto-pay.",
+    );
+    expect(screen.queryByText(/needs new authorization/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Auto-pay is enabled.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this card for auto-pay' }));
+
+    expect(await screen.findByText('Auto-pay is enabled.')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+  });
+
+  it('says enabled once the enrolled method is active, even with another method parked', async () => {
+    actions.getClientPortalAutopayProfile.mockResolvedValue(overview('bank-b', [parked, renewed]));
+    renderTab();
+
+    expect(await screen.findByText('Auto-pay is enabled.')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+  });
+
+  it('keeps saying not collecting until auto-pay is switched to the renewed account', async () => {
+    actions.getClientPortalAutopayProfile
+      .mockResolvedValueOnce(overview('bank-a', [parked, renewed]))
+      .mockResolvedValue(overview('bank-b', [parked, renewed]));
+    actions.enrollClientPortalAutopay.mockResolvedValue({ success: true });
+    renderTab();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(notCollecting);
+    expect(screen.queryByText('Auto-pay is enabled.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Use this bank account for auto-pay' }));
+
+    expect(await screen.findByText('Auto-pay is enabled.')).toBeInTheDocument();
+    expect(screen.queryByText(/not collecting/)).not.toBeInTheDocument();
+    expect(actions.enrollClientPortalAutopay).toHaveBeenCalledWith('profile-1', 'bank-b', 'v1');
   });
 });

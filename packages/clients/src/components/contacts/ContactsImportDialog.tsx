@@ -20,7 +20,7 @@ import { checkExistingEmails, generateContactCSVTemplate } from '@alga-psa/clien
 import { Upload, AlertTriangle, Check, Download } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { unparseCSV } from '@alga-psa/core';
-import type { CsvFormat } from '@alga-psa/core/csvFile';
+import { decodeSpreadsheetBytes, type CsvFormat } from '@alga-psa/core/csvFile';
 import { isGermanColumnName, mapGermanColumns } from '@alga-psa/core/germanColumnNames';
 import { CsvFileFormatControls, CsvUnevenRowsNotice } from '@alga-psa/ui/components/csvFile/CsvFileFormatControls';
 import { useCsvFile } from '@alga-psa/ui/components/csvFile/useCsvFile';
@@ -109,7 +109,7 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
   const { t: tCommon } = useTranslation('common');
   // LEVERAGE: pattern spreadsheet-column-mapping — hand-rolled header-to-field mapping step; see SpreadsheetColumnMappingStep (packages/ui), used first by the price book import.
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload');
-  const csv = useCsvFile();
+  const csv = useCsvFile({ decode: decodeSpreadsheetBytes });
   const { contents, clear: clearCsv } = csv;
   const [columnMappings, setColumnMappings] = useState<ICSVColumnMapping[]>([]);
   const [validationResults, setValidationResults] = useState<PreviewRow[]>([]);
@@ -712,10 +712,14 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: tCommon('recordsImport.table.row', { defaultValue: 'Row' }),
                       dataIndex: 'row',
+                      kind: 'number',
+                      keep: 5,
                     },
                     {
                       title: t('contactsImportDialog.table.status', { defaultValue: 'Status' }),
                       dataIndex: 'status',
+                      kind: 'status',
+                      keep: 1,
                       render: (value: boolean) => value ? (
                         <div className="flex justify-center">
                           <Tooltip content={t('contactsImportDialog.tooltips.validReady', { defaultValue: 'Valid - Ready to import' })}>
@@ -733,19 +737,26 @@ const ContactsImportDialog: React.FC<ContactsImportDialogProps> = ({
                     {
                       title: t('contactsImportDialog.table.name', { defaultValue: 'Name' }),
                       dataIndex: 'full_name',
+                      kind: 'name',
+                      keep: 'always',
                     },
                     {
                       title: t('contactsImportDialog.table.email', { defaultValue: 'Email' }),
                       dataIndex: 'email',
+                      kind: 'text',
+                      keep: 3,
                     },
                     {
                       title: t('contactsImportDialog.table.exists', { defaultValue: 'Exists' }),
                       dataIndex: 'exists',
+                      kind: 'status',
+                      keep: 4,
                     },
                     {
                       title: t('contactsImportDialog.table.issues', { defaultValue: 'Issues' }),
                       dataIndex: 'issues',
-                      width: '40%',
+                      kind: 'longText',
+                      keep: 2,
                       render: (value: any, record: any) => {
                         const errors = record.errors || [];
                         const warnings = record.warnings || [];

@@ -18,6 +18,7 @@ export {
 } from './ticketListPresentation';
 export {
   TICKET_COLUMNS,
+  TICKET_LIST_COLUMNS,
   TOGGLEABLE_TICKET_COLUMNS,
   resolveTicketColumnVisibility,
   resolveTicketColumnOrder,
@@ -37,7 +38,6 @@ export {
   buildBoardArrivalFilters,
   captureTicketViewSettings,
   resolveTicketViewSettings,
-  ticketViewDiffersFromSaved,
   validateCapturedFilters,
 } from './ticketViewSettings';
 export type {
@@ -75,6 +75,7 @@ export {
   normalizeTicketListPageSize,
   parseTicketListPresentation,
   parseTicketListScope,
+  parseTicketListWorkspace,
   resetQualifiedTicketListPresentation,
   serializeTicketListQuery,
   switchTicketListView,
@@ -132,8 +133,6 @@ export { TicketMobileEditorRuntime } from './ticketMobileEditorRuntime';
 export {
   applyTicketVisibilityFilter,
   ticketMatchesVisibility,
-  VISIBILITY_GROUP_MISMATCH_ERROR,
-  VISIBILITY_GROUP_MISSING_ERROR,
 } from './clientPortalVisibility';
 // getClientContactVisibilityContext is server-only because it imports the DB
 // facade. Import it from './clientPortalVisibility.server' in server actions.

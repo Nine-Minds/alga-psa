@@ -153,7 +153,7 @@ export function TemplateReviewContractStep({
             defaultValue: "Applies when lines bill on the contract's own cadence.",
           })}
           {(data.cadence_owner ?? 'client') === 'client' ? ' ' + t('templateBasics.help.billingFrequencyFollowsClient', {
-            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+            defaultValue: "Lines that invoice on the client's billing schedule follow that client's billing cycle instead, or their billing profile's if it sets one; their rate is charged once per billing period.",
           }) : null}
         </p>
 

@@ -36,6 +36,7 @@ Key architecture artifacts come from:
 - `tenant_external_entity_mappings` (Postgres) stores `integration_type`, `alga_entity_type`, `alga_entity_id`, `external_entity_id`, optional `external_realm_id`, `metadata`, status fields, and timestamps.
 - Unique constraints prevent duplicate mappings per tenant/entity/realm combination: one mapping per Alga entity per realm, and external targets are one-to-one, except (1) Xero revenue-account targets (`metadata.xeroTargetKind = 'account'`), which many services may share, and (2) QuickBooks Online tax codes, which many Alga tax regions may share (this is necessary for Automated Sales Tax realms where all taxable regions must map to the same `TAX` or `NON` pseudo-code). (`idx_unique_external_mapping` is a partial index that excludes both cases.)
 - Metadata enables adapter-specific payload data (e.g., Xero tax components).
+- Deleting an entity removes its mappings in the same tenant transaction. The deletion engine deletes every live or tombstoned row whose `alga_entity_type` is listed in the entity's `ownedExternalMappingTypes` (`service` for service and product deletes, `client`, `asset`) and whose `alga_entity_id` equals the deleted id. Migration `20261227060000_remove_orphaned_service_mappings` removes service mappings left behind by earlier deletes.
 
 ### Server Actions (`packages/integrations/src/actions/externalMappingActions.ts`)
 - Expose tenant-scoped CRUD (`getExternalEntityMappings`, `createExternalEntityMapping`, `updateExternalEntityMapping`, `deleteExternalEntityMapping`).

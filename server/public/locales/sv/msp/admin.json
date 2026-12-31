@@ -127,8 +127,7 @@
         "placeholder": "smtp.example.com"
       },
       "port": {
-        "label": "Port",
-        "placeholder": "587"
+        "label": "Port"
       },
       "username": {
         "label": "Användarnamn",
@@ -321,7 +320,7 @@
       "description": "Konfigurera standardvärden för ärenden som skapas från e-post"
     },
     "actions": {
-      "addDefaults": "Lägg till standardinställningar"
+      "addDefaults": "Nya standardinställningar"
     },
     "form": {
       "editTitle": "Redigera standardinställningar för ärenden",
@@ -354,6 +353,7 @@
     },
     "help": {
       "title": "Så fungerar det",
+      "description": "När de här standardvärdena gäller för ett ärende.",
       "items": {
         "providerReference": "• Varje e-postleverantör kan hänvisa till en konfiguration med standardinställningar för ärenden",
         "requiredValues": "• När ett e-postmeddelande skapar ett ärende anger dessa standardinställningar värden för obligatoriska fält",
@@ -383,7 +383,8 @@
       "clientPortfolio": "poster för säkerhetsobjektets kundportfölj",
       "selectedClients": "poster för valda kunder",
       "sameTeam": "poster som ägs av samma team",
-      "selectedBoards": "poster på valda tavlor"
+      "selectedBoards": "poster på valda tavlor",
+      "sameVisibilityGroup": "poster för kontakter som delar en kontaktgrupp med den aktuella användaren"
     },
     "constraintSummaries": {
       "notSelfApprover": "blockerar självgodkännande",
@@ -402,7 +403,6 @@
       "description": "Avancerad hantering av behörighetspaket är tillgänglig på Pro-nivån. Uppgradera för att hantera återanvändbara paket som begränsar åtkomsten."
     },
     "hero": {
-      "badge": "Pro-arbetsyta",
       "title": "Behörighetspaket",
       "subtitle": "Hantera åtkomstbegränsningar i Pro med utkastversioner, avgränsade tilldelningar och säker simulering från en samlad kontrollpanel.",
       "newBundle": "Nytt paket",
@@ -428,7 +428,6 @@
       }
     },
     "library": {
-      "eyebrow": "Bibliotek",
       "title": "Bibliotek med behörighetspaket",
       "description": "Se paketens status, hantera deras livscykel och öppna en arbetsyta för ett paket i taget.",
       "searchPlaceholder": "Sök paket efter namn eller beskrivning",
@@ -647,6 +646,7 @@
         "unsupportedAction": "Simulatorn stöder kontroller för Läs, Skapa, Uppdatera, Ta bort och Godkänn. Välj en av dessa åtgärder och försök igen.",
         "unsupportedResource": "Den här posttypen är ännu inte tillgänglig i simulatorn. Välj en posttyp som stöds och försök igen.",
         "clientTicketNotSupported": "Ärendekontroller för kundanvändare är ännu inte tillgängliga i simulatorn eftersom ärendetavlornas synlighet inte ingår. Prova med en intern användare eller kontrollera kundens ärendeåtkomst i appen.",
+        "serviceRequestNotSupported": "Kontroller av tjänsteförfrågningar är ännu inte tillgängliga i simulatorn eftersom kontaktgrupper och rapporteringsvägar inte ingår. Kontrollera åtkomsten i kundportalen.",
         "syntheticRecordRequired": "Den här posttypen har inga lagrade poster att välja. Använd ett syntetiskt postscenario och försök igen."
       },
       "saveBaseline": "Det gick inte att ändra om paketet är stängt."
@@ -662,7 +662,8 @@
       "client": "Kunder",
       "contact": "Kontakter",
       "interaction": "Interaktioner",
-      "schedule_entry": "Schemaposter"
+      "schedule_entry": "Schemaposter",
+      "service_request_submission": "Tjänsteförfrågningar"
     },
     "actions": {
       "read": "Läs",
@@ -701,10 +702,8 @@
       "startDate": "Startdatum",
       "endDate": "Slutdatum",
       "status": "Status",
-      "recipient": "Mottagare",
-      "recipientPlaceholder": "Sök e-postadress…",
-      "ticket": "Ärende",
-      "ticketPlaceholder": "Ärende nr …",
+      "recipientPlaceholder": "Sök på mottagare…",
+      "ticket": "Ärendenummer",
       "statusOptions": {
         "all": "Alla",
         "sent": "Skickat",

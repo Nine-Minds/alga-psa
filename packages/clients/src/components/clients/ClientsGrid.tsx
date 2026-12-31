@@ -24,6 +24,8 @@ interface ClientsGridProps {
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Loaded out of band; empty until the batch lands. */
     openTicketCounts?: Record<string, number>;
+    /** From the list: opens a client with the way back to this list. */
+    openRecord: (href: string) => void;
 }
 
 const ClientsGrid = ({ 
@@ -42,7 +44,8 @@ const ClientsGrid = ({
     tagChoices,
     tagPermissions,
     onTagsChange,
-    openTicketCounts = {}
+    openTicketCounts = {},
+    openRecord
 }: ClientsGridProps) => {
     const { t } = useTranslation('msp/clients');
     
@@ -70,6 +73,7 @@ const ClientsGrid = ({
                             tagPermissions={tagPermissions}
                             onTagsChange={onTagsChange}
                             openTicketCount={openTicketCounts[client.client_id]}
+                            openRecord={openRecord}
                         />
                     </div>
                 ))}

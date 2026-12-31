@@ -2,6 +2,7 @@
 
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
+import { LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON } from '@alga-psa/types';
 // Import from the concrete modules rather than the '@alga-psa/jobs' barrel: this
 // file is itself reached via the barrel's `export * from './actions'`, so a
 // self-import would read these before the barrel finishes initializing. The
@@ -47,11 +48,17 @@ export interface JobRecord {
 const tenantScopedTable = (conn: Knex | Knex.Transaction, table: string, tenant: string) =>
   tenantDb(conn, tenant).table(table);
 
+const monitoringJobs = (conn: Knex | Knex.Transaction, tenant: string) =>
+  tenantScopedTable(conn, 'jobs', tenant)
+    .whereRaw("metadata->'retiredLegacyMaintenanceTracker'->>'reason' IS DISTINCT FROM ?", [
+      LEGACY_MAINTENANCE_TRACKER_RETIREMENT_REASON,
+    ]);
+
 export const getQueueMetricsAction = withAuth(async (user, { tenant }): Promise<JobMetrics> => {
   const { knex } = await createTenantKnex();
 
   // Get all counts in a single query using conditional aggregation
-  const result = await tenantScopedTable(knex, 'jobs', tenant)
+  const result = await monitoringJobs(knex, tenant)
     .select(
       knex.raw('COUNT(*) as total'),
       knex.raw(`COUNT(*) FILTER (WHERE status = ?) as completed`, [JobStatus.Completed]),
@@ -93,7 +100,7 @@ export const getJobDetailsWithHistory = withAuth(async (user, { tenant }, filter
 
   return withTransaction(knex, async (trx: Knex.Transaction) => {
     // Build and execute jobs query scoped explicitly to the tenant
-    let query = tenantScopedTable(trx, 'jobs', tenant)
+    let query = monitoringJobs(trx, tenant)
       .select('*')
       .orderBy('created_at', 'desc');
 

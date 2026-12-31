@@ -46,6 +46,7 @@ import { BucketUsageError } from './bucketUsageErrors';
 import { canonicalCadenceName, effectiveBillingCadence } from './clientCadenceFrequencyRule';
 import { getBillingPeriodForDate, normalizeAnchorSettingsForCycle } from './billingCycleAnchors';
 import { dbDateObjectToDateOnly } from './dbDateOnly';
+import { loadLineCycleOverrides } from './billingProfileCadence';
 import { resolveRecurringLineSchedule } from './recurringLineSchedule';
 import {
     computeWeightedMinutes,
@@ -335,6 +336,12 @@ export async function resolveBucketDraw(
             this.where('cc.end_date', '>=', targetDateISO)
                 .orWhereNull('cc.end_date');
         })
+        .andWhere(function() {
+            // A removed line serves no new draw, but time pinned to it must still
+            // reach its pool so that editing or deleting that time reverses it.
+            this.where('cl.is_active', true);
+            if (preferredContractLineId) this.orWhere('cl.contract_line_id', preferredContractLineId);
+        })
         .select(
             'cc.client_contract_id',
             'cl.contract_line_id as client_contract_line_id',
@@ -493,15 +500,19 @@ export async function calculatePeriod(
     /**
      * The cadence this line actually bills on, from the SHARED resolution every
      * other reader uses: under client cadence the engine derives the periods from
-     * `clients.billing_cycle` and never reads `contract_lines.billing_frequency`,
+     * `clients.billing_cycle`, or from the cycle of the billing profile the line
+     * is invoiced on, and never reads `contract_lines.billing_frequency`,
      * so a preserved legacy mismatch (quarterly stored on a monthly client) would
      * otherwise give this module quarterly bucket windows and a quarterly
      * rollover lookup while the engine, the screens and the simulator all use the
      * client's month. Under contract cadence the line's own frequency governs, as
      * before.
      */
+    const profileCycles = clientPlan.cadence_owner === 'contract'
+        ? null
+        : await loadLineCycleOverrides(trx, tenant, { clientIds: [clientId], contractLineIds: [contractLineId] });
     const billedFrequency =
-        effectiveBillingCadence(clientPlan, clientPlan.client_billing_cycle)
+        effectiveBillingCadence(clientPlan, profileCycles?.get(contractLineId) ?? clientPlan.client_billing_cycle)
         ?? clientPlan.billing_frequency;
 
     const recurringObligation = {
@@ -567,6 +578,7 @@ export async function calculatePeriod(
             const schedule = await resolveRecurringLineSchedule(trx, tenant, {
                 clientId,
                 clientCycle: (clientPlan.client_billing_cycle ?? 'monthly') as BillingCycleType,
+                contractLineId: clientPlan.contract_line_id,
             });
             frequency = schedule.billingCycle;
             // Use an existing window from the canonical client calendar first.

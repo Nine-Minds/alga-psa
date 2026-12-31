@@ -12,7 +12,9 @@ import { DeleteEntityDialog } from '@alga-psa/ui';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Card } from '@alga-psa/ui/components/Card';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Card, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsRow } from '@alga-psa/ui/components/SettingsSection';
 import { preCheckDeletion } from '@alga-psa/auth/lib/preCheckDeletion';
 import { truncateTeamDescription } from '@alga-psa/ui/lib/utils';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -160,18 +162,16 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
   };
 
   return (
-    <Card className="p-4 min-w-0">
-      {error && <p className="text-accent-500 mb-4 break-words">{error}</p>}
+    <Card className="min-w-0 space-y-field p-card">
+      {error && <p className="text-accent-500 break-words">{error}</p>}
       {!showAddForm ? (
-        <Button
+        <CreateButton
           id="add-new-team-btn"
           onClick={() => setShowAddForm(true)}
-          className="w-auto mb-4"
-        >
-          {t('teams.list.addNewTeam')}
-        </Button>
+          label={t('teams.list.addNewTeam')}
+        />
       ) : (
-        <div className="mb-4 space-y-2">
+        <div className="space-y-field">
           <Input
             type="text"
             value={newTeamName}
@@ -196,7 +196,7 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
             size="sm"
             placeholder={t('teams.list.selectManager')}
           />
-          <div className="flex gap-2">
+          <SettingsRow>
             <Button
               id="create-team-btn"
               onClick={handleCreateTeam}
@@ -217,16 +217,16 @@ const TeamList: React.FC<TeamListProps> = ({ teams, onSelectTeam }) => {
             >
               {t('teams.list.cancel')}
             </Button>
-          </div>
+          </SettingsRow>
         </div>
       )}
-      <h3 className="text-lg font-semibold mb-2 text-text-800">{t('teams.list.title')}</h3>
+      <CardTitle>{t('teams.list.title')}</CardTitle>
       <ul className="space-y-1">
         {teams.map((team: ITeam): React.ReactNode => (
           <li key={team.team_id} className="flex items-center justify-between gap-2 p-2 rounded hover:bg-border-50 min-w-0">
             <button
               onClick={() => onSelectTeam(team)}
-              className="flex items-center gap-2 text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
+              className="flex min-h-control items-center gap-2 text-left font-medium text-text-700 hover:text-primary-500 transition-colors flex-1 min-w-0"
               title={team.team_name}
             >
               <TeamAvatar

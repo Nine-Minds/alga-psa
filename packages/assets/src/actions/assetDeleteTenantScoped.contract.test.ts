@@ -27,7 +27,7 @@ describe('asset delete tenant-scoped query contract', () => {
         expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'asset_relationships', tenantId)");
         expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'document_associations', tenantId)");
         expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'ticket_entity_links', tenantId)");
-        expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)");
+        expect(deleteSection).not.toContain("tenantScopedTable(trx as Knex.Transaction, 'tenant_external_entity_mappings', tenantId)");
         expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'external_entity_mappings', tenantId)");
         expect(deleteSection).toContain("tenantScopedTable(trx as Knex.Transaction, 'import_job_items', tenantId)");
         expect(deleteSection).not.toContain('.where({ tenant: tenantId, asset_id');

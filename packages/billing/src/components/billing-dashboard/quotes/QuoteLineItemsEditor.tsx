@@ -5,7 +5,12 @@ import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useBillingFrequencyOptions, useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { Button } from '@alga-psa/ui/components/Button';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { numberToText, textToNumber } from '@alga-psa/ui/lib/numberText';
 import { Input } from '@alga-psa/ui/components/Input';
 import { UnitOfMeasureInput } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import type { UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
@@ -29,47 +34,50 @@ import {
   type LocationSummary,
 } from '../locations/locationGrouping';
 import {
-  calculateDraftQuoteTotals,
+  calculateDraftNetTotals,
   createCustomDraftQuoteItem,
   createDraftDiscountQuoteItem,
   createDraftQuoteItemFromService,
+  draftTaxRowKey,
   resolveDraftDiscountAmounts,
   type DraftQuoteItem,
 } from './quoteLineItemDraft';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
-import { minorUnitsToRateText, parseRateTextToMinorUnits, rateInputStep } from '../../../lib/currency/rateInput';
+import { isTaxUnresolvedLine, type DraftRowTaxById } from './QuoteTaxUnresolvedNote';
+import { minorUnitsToRateText, parseRateTextToMinorUnits } from '../../../lib/currency/rateInput';
 
 interface InlineEditableValueProps {
   displayValue: string;
-  editValue: string;
-  onCommit: (value: string, edited: boolean) => void;
+  value: number;
+  onCommit: (value: number | undefined, edited: boolean) => void;
+  /** Makes the value an amount of money; without it, it is a whole number from 1. */
+  currencyCode?: string;
   disabled?: boolean;
-  type?: 'number' | 'text';
-  min?: string;
-  step?: string;
   highlight?: boolean;
 }
 
 const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
   displayValue,
-  editValue,
+  value,
   onCommit,
+  currencyCode,
   disabled = false,
-  type = 'number',
-  min,
-  step,
   highlight = false,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState(editValue);
+  const [draft, setDraft] = useState<number | undefined>(value);
   const [edited, setEdited] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isEditing) {
-      setDraft(editValue);
+      setDraft(value);
       setEdited(false);
-      setTimeout(() => inputRef.current?.select(), 0);
+      setTimeout(() => {
+        inputRef.current?.select();
+        // Selecting focuses the field but does not scroll the line table to it.
+        inputRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }, 0);
     }
   }, [isEditing]);
 
@@ -92,24 +100,26 @@ const InlineEditableValue: React.FC<InlineEditableValueProps> = ({
     );
   }
 
-  return (
-    <Input
-      ref={inputRef}
-      type="text"
-      inputMode={type === 'number' ? 'decimal' : 'text'}
-      value={draft}
-      onChange={(event) => {
-        setDraft(event.target.value);
-        setEdited(true);
-      }}
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit();
-        if (event.key === 'Escape') setIsEditing(false);
-      }}
-      className="w-full"
-    />
-  );
+  const field = {
+    ref: inputRef,
+    value: draft,
+    onChange: (next: number | undefined) => {
+      setDraft(next);
+      setEdited(true);
+    },
+    onBlur: commit,
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') commit();
+      if (event.key === 'Escape') setIsEditing(false);
+    },
+    className: 'w-full scroll-mx-3',
+  };
+
+  // A table cell shrinks to its content: without a smallest width the padding and the
+  // currency sign leave no room for the number in a narrow window.
+  return currencyCode
+    ? <CurrencyInput {...field} currencyCode={currencyCode} min={0} containerClassName="min-w-32" />
+    : <NumericInput {...field} maxDecimals={0} min={1} containerClassName="min-w-20" />;
 };
 
 interface PhaseSectionInputProps {
@@ -170,6 +180,10 @@ const PhaseSectionInput: React.FC<PhaseSectionInputProps> = ({
 
 interface QuoteLineItemsEditorProps {
   items: DraftQuoteItem[];
+  /** Tax region names by region code, for the "No tax rate for <region>" badge. */
+  taxRegionNames?: Record<string, string>;
+  /** The engine's per-row tax for these items (see `useQuoteDraftTax`); drives the unresolved badge. */
+  rowTaxById?: DraftRowTaxById | null;
   currencyCode: string;
   disabled?: boolean;
   onChange: (items: DraftQuoteItem[]) => void;
@@ -287,6 +301,8 @@ const isQuoteWideGroup = (group: LocationGroupEntry<DraftQuoteItem>): boolean =>
 const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   items,
   currencyCode,
+  taxRegionNames = {},
+  rowTaxById,
   disabled = false,
   onChange,
   lineImages = {},
@@ -631,6 +647,23 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 disabled={disabled}
                 onChange={(event) => updateItem(item.local_id, { is_taxable: event.target.checked })}
               />
+              {isTaxUnresolvedLine(item, rowTaxById) ? (
+                <Badge id={`quote-line-tax-unresolved-${item.local_id}`} variant="warning">
+                  {(() => {
+                    const region = rowTaxById?.[draftTaxRowKey(item)]?.taxRegion ?? item.tax_region ?? '';
+                    // No region: the default rate could not be provisioned, so there is no region to name.
+                    if (!region) {
+                      return t('quoteLineItems.taxUnresolved.badgeNoRegion', {
+                        defaultValue: 'Default tax rate unavailable',
+                      });
+                    }
+                    return t('quoteLineItems.taxUnresolved.badge', {
+                      defaultValue: 'No tax rate for {{region}}',
+                      region: taxRegionNames[region] || region,
+                    });
+                  })()}
+                </Badge>
+              ) : null}
               <Checkbox
                 id={`quote-line-recurring-${item.local_id}`}
                 checked={item.is_recurring}
@@ -659,15 +692,9 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
           ) : (
             <InlineEditableValue
               displayValue={String(item.quantity)}
-              editValue={String(item.quantity)}
-              type="number"
-              min="1"
-              step="1"
+              value={Number(item.quantity)}
               disabled={disabled}
-              onCommit={(value) => {
-                const quantity = Number.parseInt(value, 10);
-                updateItem(item.local_id, { quantity: Number.isNaN(quantity) || quantity <= 0 ? 1 : quantity });
-              }}
+              onCommit={(quantity) => updateItem(item.local_id, { quantity: quantity || 1 })}
             />
           )}
         </td>
@@ -680,15 +707,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 displayValue={item.needs_price
                   ? t('quoteLineItems.labels.setPrice', { defaultValue: 'Set price' })
                   : formatMoney(item.unit_price)}
-                editValue={minorUnitsToRateText(item.unit_price, currencyCode)}
-                type="number"
-                min="0"
-                step={rateInputStep(currencyCode)}
+                value={Number(minorUnitsToRateText(item.unit_price, currencyCode))}
+                currencyCode={currencyCode}
                 disabled={disabled}
                 highlight={item.needs_price}
                 onCommit={(value, edited) => {
                   if (!edited) return;
-                  const unitPrice = parseRateTextToMinorUnits(value, currencyCode);
+                  const unitPrice = parseRateTextToMinorUnits(numberToText(value), currencyCode);
                   if (unitPrice == null || unitPrice < 0) return;
                   updateItem(item.local_id, { unit_price: unitPrice, needs_price: false });
                 }}
@@ -919,7 +944,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   };
 
   const renderLocationGroupSubtotal = (group: LocationGroupEntry<DraftQuoteItem>) => {
-    const totals = calculateDraftQuoteTotals(group.items);
+    const totals = calculateDraftNetTotals(group.items);
     return (
       <div className="flex flex-wrap items-center justify-end gap-6 border-t border-border bg-background/70 px-4 py-2 text-sm">
         <span className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -936,29 +961,38 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         <h3 className="text-base font-semibold">{t('quoteLineItems.title', { defaultValue: 'Line items' })}</h3>
         {!showLocationGroups && renderServicePicker(defaultLocation?.location_id ?? null, 'root')}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            id="quote-line-toggle-discount"
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDiscountOpen(!isDiscountOpen)}
-            disabled={disabled}
-          >
-            {isDiscountOpen
-              ? t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })
-              : t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
-          </Button>
-          {onAddLocationGroup ? (
+          {isDiscountOpen ? (
             <Button
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(false)}
+              disabled={disabled}
+            >
+              {t('quoteLineItems.actions.hideDiscount', { defaultValue: 'Hide discount' })}
+            </Button>
+          ) : (
+            <CreateButton
+              id="quote-line-toggle-discount"
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDiscountOpen(true)}
+              disabled={disabled}
+              label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+            />
+          )}
+          {onAddLocationGroup ? (
+            <CreateButton
               id="quote-line-add-location"
               type="button"
               variant="outline"
               size="sm"
               onClick={() => onAddLocationGroup()}
               disabled={disabled || locations.length < 2 || allLocationsInUse}
-            >
-              {t('quoteLineItems.locations.addLocationButton', { defaultValue: '+ Add location' })}
-            </Button>
+              label={t('quoteLineItems.locations.addLocationButton', { defaultValue: 'Add location' })}
+            />
           ) : null}
         </div>
         {onAddLocationGroup && locations.length < 2 ? (
@@ -995,15 +1029,23 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               },
             ]}
           />
-          <Input
-            type="number"
-            min="0"
-            step={discountType === 'percentage' ? '1' : rateInputStep(currencyCode)}
-            value={discountValue}
-            onChange={(event) => setDiscountValue(event.target.value)}
-            disabled={disabled}
-            placeholder={discountType === 'percentage' ? '10' : minorUnitsToRateText(0, currencyCode)}
-          />
+          {discountType === 'percentage' ? (
+            <NumericInput
+              maxDecimals={0}
+              min={0}
+              value={textToNumber(discountValue)}
+              onChange={(percent) => setDiscountValue(numberToText(percent))}
+              disabled={disabled}
+            />
+          ) : (
+            <CurrencyInput
+              currencyCode={currencyCode}
+              min={0}
+              value={textToNumber(discountValue)}
+              onChange={(amount) => setDiscountValue(numberToText(amount))}
+              disabled={disabled}
+            />
+          )}
           <CustomSelect
             id="quote-discount-target-type"
             value={discountTargetType}
@@ -1056,9 +1098,13 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
               })}
             </div>
           )}
-          <Button id="quote-line-add-discount" type="button" onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }} disabled={disabled}>
-            {t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
-          </Button>
+          <CreateButton
+            id="quote-line-add-discount"
+            type="button"
+            onClick={() => { handleAddDiscount(); setIsDiscountOpen(false); }}
+            disabled={disabled}
+            label={t('quoteLineItems.actions.addDiscount', { defaultValue: 'Add discount' })}
+          />
         </div>
       )}
 

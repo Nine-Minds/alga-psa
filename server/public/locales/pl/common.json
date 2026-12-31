@@ -146,6 +146,7 @@
     "printOptions": "Opcje drukowania",
     "resetPrintOptions": "Resetuj opcje drukowania",
     "share": "Udostępnij",
+    "moreActions": "Więcej akcji",
     "done": "Gotowe",
     "continue": "Kontynuuj",
     "printSelected": "Drukuj zaznaczone ({{count}})",
@@ -743,7 +744,7 @@
     "downloadToPlay": "Pobierz do odtworzenia",
     "delete": "Usuń",
     "previewUnavailable": "Podgląd niedostępny",
-    "newDocument": "Nowy dokument",
+    "newDocument": "Dodaj dokument",
     "uploadFile": "Prześlij plik",
     "detach": "Odłącz",
     "deletePermanently": "Usuń na stałe",
@@ -1578,13 +1579,12 @@
     "showingOfTotal": "Wyświetlono {{shown}} z {{total}} — wpisz, aby zawęzić",
     "selected": "Wybrano",
     "selectedOption": "Wybrano {{label}}",
-    "useCustomValue": "Użyj \"{{value}}\"",
-    "addNew": "Dodaj nowy"
+    "useCustomValue": "Użyj \"{{value}}\""
   },
   "pickers": {
-    "addNewClient": "Dodaj nowego klienta",
+    "addNewClient": "Nowy klient",
     "clientsSelectedCount": "{{count}} klientów",
-    "addNewContact": "Dodaj nowy kontakt",
+    "addNewContact": "Nowy kontakt",
     "loadingUsers": "Ładowanie użytkowników...",
     "errorLoadingUsers": "Błąd podczas ładowania użytkowników",
     "searchUsers": "Szukaj użytkowników...",
@@ -1638,7 +1638,7 @@
   "serviceTypeSelect": {
     "placeholder": "Wybierz rodzaj usługi...",
     "newNamePlaceholder": "Nazwa nowego rodzaju usługi...",
-    "addNew": "Dodaj nowy rodzaj usługi",
+    "addNew": "Nowy rodzaj usługi",
     "deleteTitle": "Usuń rodzaj usługi",
     "deleteConfirm": "Czy na pewno chcesz usunąć ten rodzaj usługi? Tej operacji nie można cofnąć.",
     "errors": {
@@ -1733,7 +1733,7 @@
     "teamsTab": {
       "signedInAs": "Zalogowany jako {{name}}",
       "openInFullPsa": "Otwórz w pełnym PSA",
-      "iframeTitle": "{{destination}} w AlgaPSA",
+      "iframeTitle": "{{destination}} w {{appName}}",
       "fullPsaHint": "Użyj „Otwórz w pełnym PSA”, aby zobaczyć więcej kontekstu niż karta Teams.",
       "fallback": {
         "label": "Żądany rekord niedostępny:",
@@ -1799,7 +1799,7 @@
       "returnLink": "Wróć do AlgaPSA"
     },
     "descriptions": {
-      "emailLogs": "Przeglądaj aktywność wychodzących wiadomości email i rozwiązuj problemy z dostarczaniem powiadomień."
+      "accountManagement": "Zarządzaj planem, licencjami, dodatkami i danymi płatności."
     }
   },
   "feedback": {
@@ -2029,8 +2029,7 @@
     "skip": "Pomiń ten element",
     "rename": "Importuj pod inną nazwą",
     "newNamePlaceholder": "Wpisz nową nazwę",
-    "reorder": "Importuj z inną kolejnością",
-    "newOrderPlaceholder": "Wpisz nową kolejność"
+    "reorder": "Importuj z inną kolejnością"
   },
   "tags": {
     "editTitle": "Edytuj tag",
@@ -2096,6 +2095,7 @@
     },
     "actions": {
       "removeTag": "Usuń tag {{tag}}",
+      "addTag": "Dodaj tag",
       "saving": "..."
     },
     "errors": {
@@ -2172,9 +2172,36 @@
     "mixed": "Częściowo włączone",
     "empty": "Brak kategorii powiadomień e-mail."
   },
+  "listToolbar": {
+    "filters": "Filtry",
+    "removeFilter": "Usuń filtr: {{label}}"
+  },
   "listViews": {
+    "columns": {
+      "title": "Kolumny",
+      "hidden": "Ukryte",
+      "someHidden": "Niektóre kolumny są ukryte",
+      "alwaysShown": "Zawsze widoczna",
+      "move": "Przenieś kolumnę {{column}}: przeciągnij lub użyj klawiszy strzałek w górę i w dół",
+      "moved": "{{column}}, pozycja {{position}} z {{total}}"
+    },
+    "density": "Gęstość",
+    "display": {
+      "title": "Wyświetlanie"
+    },
     "defaultView": "Widok domyślny",
-    "unsavedChanges": "Ten widok ma niezapisane zmiany",
+    "view": "Widok",
+    "changed": {
+      "view": "Zmieniono od zapisania tego widoku",
+      "default": "Różni się od widoku domyślnego"
+    },
+    "defaults": {
+      "board": "Domyślny dla tej tablicy",
+      "everyone": "Domyślny dla wszystkich",
+      "saveBoard": "Zapisz jako domyślny dla tej tablicy",
+      "saveEveryone": "Zapisz jako domyślny dla wszystkich",
+      "resetBoard": "Przywróć tej tablicy widok domyślny dla wszystkich"
+    },
     "searchPlaceholder": "Szukaj widoków",
     "noMatches": "Brak pasujących widoków",
     "sections": {
@@ -2184,7 +2211,7 @@
       "sharedEmpty": "Brak widoków udostępnionych"
     },
     "labels": {
-      "myDefault": "Mój domyślny",
+      "startView": "Mój widok początkowy",
       "sharedByYou": "Udostępniony przez Ciebie"
     },
     "visibility": {
@@ -2194,8 +2221,8 @@
     "actions": {
       "delete": "Usuń",
       "manage": "Zarządzaj",
-      "setDefault": "Ustaw jako mój domyślny",
-      "clearDefault": "Wyczyść mój domyślny",
+      "setStartView": "Ustaw jako mój widok początkowy",
+      "clearStartView": "Nie używaj już jako mojego widoku początkowego",
       "copyLink": "Kopiuj link",
       "saveChangesTo": "Zapisz zmiany w „{{name}}”",
       "saveAsNew": "Zapisz jako nowy widok…",
@@ -2230,8 +2257,8 @@
       "saved": "Zapisano „{{name}}”",
       "updated": "Zaktualizowano „{{name}}”",
       "deleted": "Widok usunięty",
-      "defaultSet": "Ustawiono widok domyślny",
-      "defaultCleared": "Wyczyszczono widok domyślny",
+      "startViewSet": "Ustawiono widok początkowy",
+      "startViewCleared": "Wyczyszczono widok początkowy",
       "linkCopied": "Link skopiowany",
       "droppedReferences": "Niektóre elementy w „{{name}}” już nie istnieją i zostały pominięte: {{fields}}"
     },
@@ -2247,7 +2274,7 @@
       "cannotReadList": "Nie masz uprawnień do wyświetlania tej listy.",
       "saveFailed": "Nie można zapisać widoku.",
       "deleteFailed": "Nie można usunąć widoku.",
-      "defaultFailed": "Nie można zmienić Twojego widoku domyślnego.",
+      "startViewFailed": "Nie można zmienić Twojego widoku początkowego.",
       "copyFailed": "Nie można skopiować linku."
     },
     "searchNotSavedNote": "Widoki nie zachowują wyszukiwanego tekstu."
@@ -2638,6 +2665,7 @@
   },
   "backTo": {
     "previous": "Wstecz",
+    "ticket": "Wróć do zgłoszenia",
     "tickets": "Wróć do zgłoszeń",
     "cannedResponses": "Wróć do gotowych odpowiedzi",
     "ticketTemplates": "Wróć do szablonów zgłoszeń",
@@ -2700,7 +2728,10 @@
     "workflow": "Wróć do workflow",
     "workflowEvents": "Wróć do zdarzeń",
     "deadLetter": "Wróć do kolejki martwych komunikatów",
-    "tasks": "Wróć do zadań"
+    "tasks": "Wróć do zadań",
+    "accountingIntegrations": "Wróć do integracji księgowych",
+    "telephonyProviders": "Wróć do dostawców telefonii",
+    "integrationProviders": "Wróć do Google i Microsoft"
   },
   "treeSelect": {
     "includeCategory": "Uwzględnij kategorię",

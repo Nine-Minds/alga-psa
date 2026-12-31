@@ -9,6 +9,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AccountingMappingModuleView } from './AccountingMappingModuleView';
 import type { AccountingMappingAlgaPickerProps, AccountingMappingAlgaSearch, AccountingMappingModule } from './types';
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 /**
  * A module whose Alga side is searched (clients) never hands the engine the tenant's list: the table
  * names only the mapped entities, the dialog renders the module's searched picker, and the full list is

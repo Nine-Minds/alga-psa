@@ -20,6 +20,8 @@ import { buildDateTriggerForSource } from '../../../../../shared/workflow/runtim
 import { createEventCatalogEntry } from '@alga-psa/workflows/actions';
 import {
   filterVisibleWorkflowEvents,
+  isConversationWorkflowContractVisible,
+  isConversationWorkflowSchemaVisible,
   filterVisibleWorkflowSchemaRefs,
   getHiddenWorkflowEventTypes,
   isWorkflowEventVisibleForTenant,
@@ -516,7 +518,7 @@ export const getEventSchemaByRefAction = withAuth(async (user, { tenant }, input
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
   const registry = getSchemaRegistry();
-  if (!registry.has(parsed.schemaRef)) {
+  if (!registry.has(parsed.schemaRef) || !await isConversationWorkflowSchemaVisible(parsed.schemaRef, tenant ?? undefined)) {
     return { ref: parsed.schemaRef, schema: null };
   }
   return { ref: parsed.schemaRef, schema: registry.toJsonSchema(parsed.schemaRef) };
@@ -775,7 +777,7 @@ export const getEventMetricsAction = withAuth(async (user, { tenant }, input: un
 
   const { knex } = await createTenantKnex();
   await requireWorkflowPermission(user, 'read', knex);
-  if (!tenant) {
+  if (!tenant || !await isConversationWorkflowContractVisible(tenant, [parsed.eventType], [])) {
     return { summary: null, series: [], recent: [], runStats: null };
   }
 

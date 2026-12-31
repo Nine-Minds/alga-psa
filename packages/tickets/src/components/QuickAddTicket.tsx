@@ -2,10 +2,11 @@
 // TODO: Priority index signature issue
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
-import { HelpCircle, Paperclip, X } from 'lucide-react';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { HelpCircle, X } from 'lucide-react';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Link2, Copy, LayoutTemplate } from 'lucide-react';
@@ -16,7 +17,7 @@ import { addTicket, updateTicket } from '../actions/ticketActions';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { searchUsersForMentions } from '@alga-psa/user-composition/actions/searchUsersForMentions';
-import { getContactsByClient, getClientLocations, getContactEffectiveLocation, getClientById } from '../actions/clientLookupActions';
+import { getContactsByClient, getClientLocations, getContactEffectiveLocation, getClientById, listTicketContactGroupOptions, type TicketContactGroupOption } from '../actions/clientLookupActions';
 import { getTicketFormData } from '../actions/ticketFormActions';
 import { getTicketDuplicateSource } from '../actions/ticketActions';
 import { getTicketTemplateForCreate, listTicketTemplatesForCreate } from '../actions/ticketTemplateActions';
@@ -29,6 +30,7 @@ import { BoardPicker } from '@alga-psa/ui/components/settings/general/BoardPicke
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '../actions/clientLookupActions';
 import { CategoryPicker } from './CategoryPicker';
+import { TicketContactGroupField } from './ticket/TicketContactGroupField';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
@@ -274,6 +276,9 @@ export function QuickAddTicket({
   // Name of the selected client, used for the {{client}} template title token (no full client list is loaded).
   const [selectedClientName, setSelectedClientName] = useState<string | null>(prefilledClient?.name ?? null);
   const [contactId, setContactId] = useState(prefilledContact?.id || null);
+  // Null until somebody picks or clears the group (or a duplicate brings one): the default fills in then.
+  const [contactGroupChoice, setContactGroupChoice] = useState<{ group: { id: string; name: string | null } | null } | null>(null);
+  const [contactGroupOptions, setContactGroupOptions] = useState<{ clientId: string; groups: TicketContactGroupOption[] } | null>(null);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
   const latestClientSelectionRef = useRef<string | null>(null);
@@ -349,6 +354,20 @@ export function QuickAddTicket({
   const lastRenderedTitleRef = useRef<string | null>(null);
   const [pendingTemplateId, setPendingTemplateId] = useState<string | null>(null);
   const effectiveAssetId = isAlgaDeskMode ? undefined : assetId;
+  const handleContactGroupsLoaded = useCallback((loadedClientId: string, groups: TicketContactGroupOption[]) => {
+    setContactGroupOptions({ clientId: loadedClientId, groups });
+  }, []);
+  const clientContactGroups = contactGroupOptions && contactGroupOptions.clientId === clientId ? contactGroupOptions.groups : [];
+  // With no board picked yet the default shows; a board that does not share with it takes it back out.
+  const boardTakesDefaultGroup = boards.find((board) => board.board_id === boardId)?.use_client_default_contact_group !== false;
+  const defaultContactGroup = boardTakesDefaultGroup
+    ? clientContactGroups.find((group) => group.is_client_default)
+    : undefined;
+  const contactGroup = contactGroupChoice
+    ? contactGroupChoice.group
+    : defaultContactGroup
+      ? { id: defaultContactGroup.group_id, name: defaultContactGroup.name }
+      : null;
   // Create extras (all optional; assets and watchers go in the same addTicket call, attachments after).
   const [extraAssetIds, setExtraAssetIds] = useState<string[]>([]);
   const [watcherIds, setWatcherIds] = useState<string[]>([]);
@@ -741,6 +760,7 @@ export function QuickAddTicket({
     // Assets are picked from the client's own list, so the previous client's selection no longer applies.
     setExtraAssetIds([]);
     setContactId(null);
+    setContactGroupChoice(null);
     setPendingDefaultContactId(null);
     // The location belongs to the client that was selected before.
     applyLocation(null, null);
@@ -848,6 +868,7 @@ export function QuickAddTicket({
     setSelectedClientName(source.client.name || null);
     setSelectedClientType((source.client.type as 'company' | 'individual' | null) ?? null);
     setContactId(source.contact?.id ?? null);
+    setContactGroupChoice({ group: source.contact_group });
     // A duplicate carries the original's location deliberately; treat it as a hand-picked value.
     applyLocation(source.location_id ?? null, source.location_id ? 'user' : null);
     setAssignedTo(source.assigned_to ?? '');
@@ -1072,6 +1093,7 @@ export function QuickAddTicket({
     setClientId(prefilledClient?.id || '');
     setSelectedClientName(prefilledClient?.name ?? null);
     setContactId(prefilledContact?.id || null);
+    setContactGroupChoice(null);
     // Nobody has said anything about the location yet, so the next contact may fill it again.
     applyLocation(null, null);
     setContactLocationIds([]);
@@ -1345,6 +1367,13 @@ export function QuickAddTicket({
 
       if (contactId) {
         formData.append('contact_name_id', contactId);
+      }
+
+      if (contactGroup) {
+        formData.append('contact_group_id', contactGroup.id);
+      } else if (contactGroupChoice || clientContactGroups.length > 0) {
+        // The form showed "None". Without a word here the server applies the client's default.
+        formData.append('contact_group_id', 'none');
       }
 
       if (locationId) {
@@ -1806,6 +1835,19 @@ export function QuickAddTicket({
                       onAddNew={canCreateContact ? () => setIsQuickAddContactOpen(true) : undefined}
                     />
                   )}
+                  <TicketContactGroupField
+                    id={`${id}-contact-group`}
+                    clientId={clientId}
+                    boardId={boardId}
+                    value={contactGroup?.id}
+                    valueName={contactGroup?.name}
+                    onChange={(groupId) => {
+                      setContactGroupChoice({ group: groupId ? { id: groupId, name: null } : null });
+                      clearErrorIfSubmitted();
+                    }}
+                    loadOptions={listTicketContactGroupOptions}
+                    onOptionsLoaded={handleContactGroupsLoaded}
+                  />
                   {clientId && (
                     <CustomSelect
                       id={`${id}-location`}
@@ -2286,17 +2328,15 @@ export function QuickAddTicket({
                           e.target.value = '';
                         }}
                       />
-                      <Button
+                      <CreateButton
                         id={`${id}-attachments-add`}
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => attachmentInputRef.current?.click()}
                         disabled={isSubmitting}
-                      >
-                        <Paperclip className="h-4 w-4 mr-1" />
-                        {t('quickAdd.attachments.add', 'Add files')}
-                      </Button>
+                        label={t('quickAdd.attachments.add', 'Add files')}
+                      />
                       {attachments.length > 0 && (
                         <ul className="space-y-1" id={`${id}-attachments-list`}>
                           {attachments.map((file, index) => (

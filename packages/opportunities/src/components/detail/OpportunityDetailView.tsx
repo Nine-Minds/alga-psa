@@ -208,7 +208,7 @@ export function OpportunityDetailView({
           open ? (
             <BentoTileAddButton
               id="opportunity-detail-create-quote"
-              label={t('opportunities.detail.createQuote', 'Create quote')}
+              label={t('opportunities.detail.createQuote', 'Add quote')}
               onClick={() => onCreateQuote(detail.opportunity_id)}
             />
           ) : undefined

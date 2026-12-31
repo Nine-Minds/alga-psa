@@ -34,13 +34,9 @@
     "description": "Main contacts management page with search, filters, list view, and bulk actions",
     "heading": "Contacts",
     "sharedMailbox": "Shared mailbox",
-    "addContact": "+ Add contact",
+    "addContact": "New contact",
     "actions": "Actions",
     "searchPlaceholder": "Search contacts, notes, and interactions",
-    "clientFilter": {
-      "placeholder": "All clients"
-    },
-    "resetFilters": "Reset",
     "loadFailed": "Could not load contacts.",
     "unknownClient": "Unknown client",
     "noClient": "No client",
@@ -579,7 +575,7 @@
       "reportsTo": "Reports to:",
       "reportsToPlaceholder": "No manager",
       "reportsToClear": "Clear",
-      "reportsToHelp": "Must be someone at the same client. Used for portal \"my staff\" visibility of tickets, devices and projects."
+      "reportsToHelp": "Must be someone at the same client. In the portal, this person can see the service requests of everyone who reports to them, directly or indirectly, including the answers. This applies even without a contact group. Also used for portal \"my staff\" visibility of tickets, devices and projects."
     },
     "loading": {
       "destinations": "Loading destinations..."
@@ -656,7 +652,6 @@
       "portalInvitation": "Portal invitation"
     },
     "filter": {
-      "show": "Show:",
       "active": "Active contacts",
       "inactive": "Inactive contacts",
       "all": "All contacts",
@@ -700,7 +695,7 @@
     "loading": "Checking who can be invited...",
     "inviteCount": "{{total}} contacts will be invited to the client portal.",
     "skipCount": "{{total}} will be skipped:",
-    "visibilityNote": "Each invitation grants the access the contact already has: {{grouped}} are scoped to a portal visibility group, {{full}} get full access to their client's portal data.",
+    "visibilityNote": "Each invitation grants the access the contact already has: {{grouped}} are limited by a contact group, {{full}} see all of their client’s tickets, devices and projects. Service requests stay limited to their own and those of their reports, unless a contact group shares more.",
     "skipReasons": {
       "alreadyHasPortalAccess": "already has portal access",
       "missingEmail": "no usable email address",
@@ -790,12 +785,7 @@
       "addTicket": "Add ticket",
       "empty": "No tickets found for this contact",
       "filters": {
-        "allAssignees": "All assignees",
-        "allPriorities": "All priorities",
-        "categoryPlaceholder": "Filter by category",
-        "reset": "Reset",
-        "searchPlaceholder": "Search tickets...",
-        "statusPlaceholder": "Select status"
+        "searchPlaceholder": "Search tickets..."
       },
       "loadMore": {
         "label": "Load more tickets",
@@ -860,9 +850,9 @@
       "phone": "Phone",
       "primaryMeta": "primary",
       "noEmails": "No email addresses",
-      "addEmail": "Add an email",
+      "addEmail": "Add email",
       "noPhones": "No phone numbers",
-      "addPhone": "Add a phone number"
+      "addPhone": "Add phone number"
     },
     "portalChip": {
       "deactivated": "Portal · deactivated",
@@ -890,8 +880,7 @@
     },
     "tickets": {
       "title": "Tickets",
-      "create": "Create ticket",
-      "createFirst": "Create a ticket",
+      "create": "Add ticket",
       "empty": "No tickets yet",
       "fallbackTitle": "Ticket {{number}}"
     },
@@ -906,7 +895,6 @@
     "documents": {
       "title": "Documents",
       "add": "Add document",
-      "addFirst": "Add a document",
       "empty": "No documents yet",
       "fallbackTitle": "Document",
       "dialogTitle": "Contact documents"
@@ -948,11 +936,11 @@
       "invalidDataFields": "Invalid contact data provided. Please check all fields and try again.",
       "bulkEmailExists": "One or more contacts already have this email address",
       "invalidReference": "Invalid reference in update data",
-      "visibilityMissingField": "Missing required visibility group field.",
-      "visibilityMissingFieldNamed": "Missing required visibility group field: {{field}}.",
-      "visibilityReferenceInvalid": "The selected contact, visibility group, or board is no longer valid. Please refresh and try again.",
-      "visibilityDuplicate": "A visibility group with these details already exists for this client.",
-      "visibilityInvalidData": "Invalid visibility group data provided. Please check the group details and selected boards.",
+      "visibilityMissingField": "Missing required contact group field.",
+      "visibilityMissingFieldNamed": "Missing required contact group field: {{field}}.",
+      "visibilityReferenceInvalid": "The selected contact, contact group, or board is no longer valid. Please refresh and try again.",
+      "visibilityDuplicate": "A contact group with these details already exists for this client.",
+      "visibilityInvalidData": "Invalid contact group data provided. Please check the group details and selected boards.",
       "groupNameRequired": "Group name is required",
       "readPermission": "Permission denied: Cannot read contacts",
       "idRequired": "Contact ID is required",
@@ -979,11 +967,9 @@
       "validEmailsRequired": "No valid email addresses provided",
       "checkEmailsFailed": "An unexpected error occurred while checking existing emails",
       "portalAdminRequired": "Client portal admin access is required",
-      "assignedGroupInvalid": "Assigned visibility group is invalid for this contact",
-      "groupNotFound": "Visibility group not found",
+      "assignedGroupInvalid": "Assigned contact group is invalid for this contact",
+      "groupNotFound": "Contact group not found",
       "boardsInvalid": "One or more boards are invalid for this tenant",
-      "groupCreateFailed": "Visibility group creation completed without returning a group id",
-      "groupInUse": "Cannot delete visibility group while it is assigned to contacts",
       "importEmailInvalid": "Invalid email format for contact: {{name}}",
       "importClientMissing": "Client not found for contact: {{name}}",
       "importClientAmbiguous": "Several clients are named {{name}} with different capitals",
@@ -1028,52 +1014,25 @@
   },
   "portal": {
     "visibilityGroups": {
-      "scopeLabel": "Ticket visibility",
-      "scopeClient": "All of this client’s tickets",
-      "scopeContact": "Only their own tickets",
-      "scopeClientDescription": "Members see every ticket for this client on the selected boards.",
-      "scopeContactDescription": "Members see tickets they are the contact on, tickets of people who report to them, and tickets they watch. Client admins always see everything on the selected boards, including tickets with no contact.",
-      "assignmentHelp": "Assign a group to limit boards and what this person sees of tickets, devices and projects, or keep full client access.",
-      "assetScopeLabel": "Device visibility",
-      "assetScopeClient": "All of this client’s devices",
-      "assetScopeContact": "Only their own devices",
-      "assetScopeClientDescription": "Members see every device for this client, including unassigned ones.",
-      "assetScopeContactDescription": "Members see only devices assigned to them or to people who report to them. Unassigned devices are hidden. Client admins always see everything.",
-      "projectScopeLabel": "Project visibility",
-      "projectScopeClient": "All of this client’s projects",
-      "projectScopeContact": "Only their own projects",
-      "projectScopeClientDescription": "Members see every project for this client.",
-      "projectScopeContactDescription": "Members see only projects whose contact is them or someone who reports to them. Projects with no contact are hidden. Client admins always see everything.",
-      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}}",
-      "scopeSummaryAll": "All",
-      "scopeSummaryOwn": "Own",
+      "assignmentHelp": "A group can limit which boards, tickets, devices and projects this person sees in the client portal, and can share service requests with them.",
       "managerScopeNote_one": "Their view also includes records of {{count}} person who reports to them.",
       "managerScopeNote_other": "Their view also includes records of {{count}} people who report to them.",
       "managerScopeNote_few": "Their view also includes records of {{count}} people who report to them.",
       "managerScopeNote_many": "Their view also includes records of {{count}} people who report to them.",
-      "assignmentLabel": "Ticket visibility group",
-      "assignmentPlaceholder": "Select visibility assignment",
-      "assignmentUpdated": "Contact visibility assignment updated",
-      "assignFailed": "Failed to assign visibility group",
-      "manageLabel": "Visibility groups for client",
-      "manageHelp": "Create or edit groups of boards and use them for contact assignments.",
-      "nameLabel": "Group name",
-      "nameRequired": "Visibility group name is required",
-      "descriptionLabel": "Description",
-      "descriptionPlaceholder": "Optional description",
-      "boardsLabel": "Boards",
-      "noBoards": "No boards available",
-      "createGroup": "Create group",
-      "updateGroup": "Update group",
-      "created": "Visibility group created",
-      "updated": "Visibility group updated",
-      "deleted": "Visibility group deleted",
-      "deleteConfirm": "Delete this visibility group?",
-      "deleteFailed": "Failed to delete visibility group",
-      "saveFailed": "Failed to save visibility group",
-      "loadFailed": "Failed to load visibility group for editing",
-      "empty": "No visibility groups yet",
-      "fullAccess": "Full access"
+      "assignmentLabel": "Contact groups",
+      "assignmentUpdated": "Contact groups updated",
+      "assignFailed": "Failed to change contact groups",
+      "scopeSummaryGroup": "Group and reports",
+      "serviceRequestSummary": "Service requests: {{serviceRequests}}",
+      "serviceRequestSummaryClient": "Entire company",
+      "serviceRequestSummaryContact": "Own and reports",
+      "notLimited": "not limited",
+      "manageLink": "Manage this client’s contact groups",
+      "assignmentRules": "Each group that limits grants its own boards with its own ticket visibility, and the groups add up. Without one, this person sees all of this client’s tickets, devices and projects. Service requests stay limited to their own and those of their reports, unless a group shares more.",
+      "noGroups": "This client has no contact groups yet.",
+      "scopeSummary": "Tickets: {{tickets}} · Devices: {{devices}} · Projects: {{projects}} · Service requests: {{serviceRequests}}",
+      "scopeSummaryAll": "All",
+      "scopeSummaryOwn": "Own"
     }
   },
   "messages": {
@@ -1118,7 +1077,8 @@
     "clientChange": {
       "title": "Change client?",
       "message": "This removes {{count}} location link(s). Locations belong to a client, so they cannot follow the contact.",
-      "confirm": "Change client"
+      "confirm": "Change client",
+      "groupsMessage": "This removes the contact from its contact groups: {{groups}}. Contact groups belong to a client, so they cannot follow the contact."
     }
   }
 }

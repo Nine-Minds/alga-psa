@@ -11,6 +11,7 @@ import { Check, Clock, Undo, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { IWorkItem } from '@alga-psa/types';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Card, CardHeader, CardTitle, CardContent } from '@alga-psa/ui/components/Card';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { IUser } from '@alga-psa/types';
@@ -632,17 +633,26 @@ export function TimeSheetApproval({
               className={timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
                 "border-orange-200 focus:border-orange-500" : ""}
             />
-            <Button
-              id="add-comment-button"
-              onClick={handleAddComment}
-              className={`mt-2 ${timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                'bg-orange-500 hover:bg-orange-600' : ''}`}
-              disabled={isAddingComment}
-            >
-              {isAddingComment ? t('common.actions.adding', { defaultValue: 'Adding...' }) : 
-                timeSheet.approval_status === 'CHANGES_REQUESTED' ? 
-                t('approval.comments.respondToChanges', { defaultValue: 'Respond to changes' }) : t('common.actions.addComment', { defaultValue: 'Add comment' })}
-            </Button>
+            {timeSheet.approval_status === 'CHANGES_REQUESTED' ? (
+              <Button
+                id="add-comment-button"
+                onClick={handleAddComment}
+                className="mt-2 bg-orange-500 hover:bg-orange-600"
+                disabled={isAddingComment}
+              >
+                {isAddingComment
+                  ? t('common.actions.adding', { defaultValue: 'Adding...' })
+                  : t('approval.comments.respondToChanges', { defaultValue: 'Respond to changes' })}
+              </Button>
+            ) : (
+              <CreateButton
+                id="add-comment-button"
+                onClick={handleAddComment}
+                busy={isAddingComment}
+                className="mt-2"
+                label={t('common.actions.addComment', { defaultValue: 'Add comment' })}
+              />
+            )}
           </div>
         </CardContent>
       </Card>

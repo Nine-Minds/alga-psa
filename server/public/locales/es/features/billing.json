@@ -2,7 +2,7 @@
   "namedTerms": {
     "title": "Condiciones de pago personalizadas",
     "help": "Los cambios se aplican a futuras facturas. Las condiciones archivadas se mantienen donde ya se asignaron. Puede reutilizar un nombre archivado.",
-    "add": "Añadir condición",
+    "add": "Nueva condición de pago",
     "name": "Nombre",
     "rule": "Regla de vencimiento",
     "days": "Días después de la factura",
@@ -63,7 +63,6 @@
       "subtotal": "Subtotal de ubicación",
       "unassigned": "Elementos sin ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la facturación multisitio.",
@@ -230,7 +229,6 @@
       "notSet": "Ninguna ubicación seleccionada",
       "groupHeading": "Ubicación",
       "pickerPlaceholder": "Seleccione una ubicación",
-      "addLocationButton": "+ Agregar ubicación",
       "removeGroup": "Quitar ubicación",
       "needMoreLocations": "Este cliente solo tiene una ubicación activa. Agregue una segunda ubicación en la configuración del cliente para habilitar la creación de cotizaciones para varias ubicaciones.",
       "emptyGroup": "Aún no hay elementos para esta ubicación.",
@@ -313,7 +311,7 @@
       },
       "changed": {
         "title": "Esta cotización ha cambiado",
-        "body": "Esta cotización ha cambiado desde que la abrió. Póngase en contacto con nosotros."
+        "body": "Esta cotización ha cambiado desde que la abrió. Vuelva a cargar la página para ver el total actualizado."
       },
       "optionalItems": "Elementos opcionales",
       "optionalHint": "Elija los elementos opcionales que desea. Su selección se envía al aceptar.",
@@ -521,7 +519,6 @@
       "mixBoth": "recurrente y único",
       "mixRecurring": "recurrente",
       "mixOneTime": "único",
-      "addLocation": "+ Añadir ubicación",
       "fromTemplate": "+ Desde plantilla"
     },
     "clientFacing": {

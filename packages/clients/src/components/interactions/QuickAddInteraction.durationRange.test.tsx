@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   t: vi.fn((_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key),
 }));
 
-vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: mocks.t }) }));
+vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useOptionalI18n: () => undefined, useTranslation: () => ({ t: mocks.t }) }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('@alga-psa/ui/components/providers/TenantProvider', () => ({ useTenant: () => 'tenant' }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({ useOptionalClientCrossFeature: () => null }));
@@ -125,8 +125,9 @@ const props = {
   isOpen: true, onClose: vi.fn(), onInteractionAdded: vi.fn(),
 };
 
-const hoursField = () => screen.getAllByRole('spinbutton')[0] as HTMLInputElement;
-const minutesField = () => screen.getAllByRole('spinbutton')[1] as HTMLInputElement;
+const durationFields = () => document.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]');
+const hoursField = () => durationFields()[0];
+const minutesField = () => durationFields()[1];
 const startField = () => screen.getByRole('textbox', { name: 'Start time' });
 const endField = () => screen.getByRole('textbox', { name: 'End time' });
 
@@ -197,8 +198,8 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     // The picked end time stays visible (flagged, not dropped), but the duration fields
     // do not drift into the 72 hours the submitted duration would then clamp down to 24.
     expect(endField()).toHaveValue('2026-10-04T09:00:00.000Z');
-    expect(hoursField()).toHaveValue(null);
-    expect(minutesField()).toHaveValue(null);
+    expect(hoursField()).toHaveValue('');
+    expect(minutesField()).toHaveValue('');
 
     fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save interaction' })).toBeDisabled());
@@ -211,8 +212,8 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
 
     fireEvent.change(endField(), { target: { value: '2026-10-01T12:00:00.000Z' } });
 
-    expect(hoursField()).toHaveValue(3);
-    expect(minutesField()).toHaveValue(null);
+    expect(hoursField()).toHaveValue('3');
+    expect(minutesField()).toHaveValue('');
     expect(screen.queryByText(TOO_LONG)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save interaction' }));
@@ -231,14 +232,14 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
   it('flags a start time that pushes the existing end beyond the cap', async () => {
     await openCreateForm();
     fireEvent.change(endField(), { target: { value: '2026-10-01T12:00:00.000Z' } });
-    expect(hoursField()).toHaveValue(3);
+    expect(hoursField()).toHaveValue('3');
 
     // Clearing the duration hands the start-time handler its date-difference branch.
     fireEvent.change(hoursField(), { target: { value: '' } });
     fireEvent.change(startField(), { target: { value: '2026-09-20T09:00:00.000Z' } });
 
     expect(await screen.findByText(TOO_LONG)).toBeInTheDocument();
-    expect(hoursField()).toHaveValue(null);
+    expect(hoursField()).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Save interaction' })).toBeDisabled();
   });
 
@@ -266,7 +267,7 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
 
     fireEvent.change(endField(), { target: { value: '2026-10-01T11:00:00.000Z' } });
     expect(screen.queryByText(TOO_LONG)).toBeNull();
-    expect(hoursField()).toHaveValue(2);
+    expect(hoursField()).toHaveValue('2');
 
     fireEvent.click(screen.getByRole('button', { name: 'Update interaction' }));
 
@@ -295,8 +296,8 @@ describe('QuickAddInteraction duration/range agreement', { timeout: 30_000 }, ()
     });
 
     // The range is authoritative, so the user sees what saving will store.
-    expect(hoursField()).toHaveValue(null);
-    expect(minutesField()).toHaveValue(30);
+    expect(hoursField()).toHaveValue('');
+    expect(minutesField()).toHaveValue('30');
     expect(screen.queryByText(TOO_LONG)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Update interaction' }));

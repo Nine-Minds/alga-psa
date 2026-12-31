@@ -107,36 +107,41 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
  const { t: billingT } = useTranslation('features/billing');
  const notAvailable = t('common.states.na', { defaultValue: 'N/A' });
 
- // Order is admission priority at narrow widths (computeColumnFit): Status —
- // what month-close actually needs — sits early instead of being the first
- // column dropped; Total keeps its rightmost slot via an explicit width
- // (width-bearing columns are prioritized), leaving Invoice Date as the
- // drop candidate.
+ // At narrow widths the amounts stay longest, then Status — what month-close
+ // actually needs. Invoice date leaves first.
  const invoiceColumns: ColumnDefinition<RecentInvoice>[] = [
   {
     title: t('clientContractLineDashboard.invoiceNumber', { defaultValue: 'Invoice number' }),
     dataIndex: 'invoice_number',
+    kind: 'identifier',
     render: (value: string) => value || notAvailable,
   },
   {
     title: t('clientContractLineDashboard.status', { defaultValue: 'Status' }),
     dataIndex: 'status',
+    kind: 'status',
+    keep: 3,
     render: (value: string) => value || notAvailable,
   },
   {
     title: t('clientContractLineDashboard.dueDate', { defaultValue: 'Due date' }),
     dataIndex: 'due_date',
+    kind: 'date',
+    keep: 4,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
   {
     title: t('clientContractLineDashboard.invoiceDate', { defaultValue: 'Invoice date' }),
     dataIndex: 'invoice_date',
+    kind: 'date',
+    keep: 5,
     render: (value: string | Date) => value ? formatDateOnly(typeof value === 'string' ? parseISO(value) : value) : notAvailable,
   },
   {
    title: t('clientContractLineDashboard.totalAmount', { defaultValue: 'Amount' }),
    dataIndex: 'total_amount',
-   width: '130px',
+   keep: 1,
+   kind: 'number',
    render: (value: number, record: RecentInvoice) => (
      <div className="text-right">{money(value, record.currency_code || undefined)}</div>
    ),
@@ -147,7 +152,8 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
    // em dash, not $0.
    title: t('clientContractLineDashboard.balanceDue', { defaultValue: 'Balance due' }),
    dataIndex: 'balance_due',
-   width: '130px',
+   keep: 2,
+   kind: 'number',
    render: (value: number | null, record: RecentInvoice) => (
      <div className={`text-right ${value ? 'font-semibold text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}>
        {value == null ? '—' : money(value, record.currency_code || undefined)}
@@ -160,11 +166,13 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
  {
    title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
    dataIndex: 'service_name',
+   kind: 'name',
    render: (value: string) => value || notAvailable,
  },
  {
    title: t('clientContractLineDashboard.totalDurationHours', { defaultValue: 'Hours' }),
    dataIndex: 'total_duration',
+   kind: 'number',
    render: (value: number) => {
      const hours = formatNumber(value / 60, HOURS_FORMAT);
      return <div className="text-right">{hours}</div>;
@@ -176,16 +184,21 @@ const ClientContractLineDashboard: React.FC<ClientContractLineDashboardProps> = 
 {
   title: t('clientContractLineDashboard.serviceName', { defaultValue: 'Service' }),
   dataIndex: 'service_name',
+  kind: 'name',
   render: (value: string) => value || notAvailable,
 },
 {
   title: t('clientContractLineDashboard.totalQuantity', { defaultValue: 'Quantity' }),
   dataIndex: 'total_quantity',
+  kind: 'number',
+  keep: 1,
   render: (value: number) => <div className="text-right">{value}</div>,
 },
 {
   title: t('clientContractLineDashboard.unit', { defaultValue: 'Unit' }),
   dataIndex: 'unit_of_measure',
+  kind: 'text',
+  keep: 2,
   render: (value: string | null) => value || notAvailable,
 },
  ];

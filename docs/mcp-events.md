@@ -58,8 +58,9 @@ when each event is sent.
 
 ### Payload
 
-Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events. The client reads the
-record through the MCP tools, under its own permissions.
+Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events, plus `origin`, which says
+[which door the change came through](api/api-rate-limiting-and-webhooks.md#change-origin). The client reads the record
+through the MCP tools, under its own permissions.
 
 ## What a subscription needs
 

@@ -4,15 +4,16 @@ import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -58,6 +59,16 @@ import {
 const TRANSIENT_POLL_MS = 4000;
 
 const megabytes = (bytes: number): number => Math.round(bytes / (1024 * 1024));
+
+function spreadsheetErrorValues(params: unknown): Record<string, number> {
+  const fields = params as Record<string, unknown> | null | undefined;
+  return Object.fromEntries(
+    ['row', 'actual', 'expected'].flatMap((key) => {
+      const value = fields?.[key];
+      return typeof value === 'number' && Number.isSafeInteger(value) ? [[key, value]] : [];
+    }),
+  );
+}
 
 /** The upload-session failure reasons, as codes the dialog already has copy for. */
 const SESSION_ERROR_CODES = {
@@ -144,33 +155,25 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
   );
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <CardTitle>{t('importExport.migration.home.title', { defaultValue: 'Migrations' })}</CardTitle>
-            <CardDescription>
-              {t('importExport.migration.home.description', { defaultValue: 'Bring data from another PSA into Alga by uploading an AMP package or a CSV/XLSX spreadsheet. Each upload is inspected, configured, and preflighted before anything is created.' })}
-            </CardDescription>
-          </div>
-          <Button id="amp-upload-package-button" onClick={() => setUploadOpen(true)} className="w-full md:w-auto">
-            {t('importExport.migration.actions.upload', { defaultValue: 'Upload package' })}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {loadError && (
-            <Alert variant="destructive" className="mb-4">
-              <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
-            </Alert>
-          )}
+    <SettingsSections>
+      <SettingsSection
+        title={t('importExport.migration.home.title', { defaultValue: 'Migrations' })}
+        description={t('importExport.migration.home.description', { defaultValue: 'Bring data from another PSA into Alga by uploading an AMP package or a CSV/XLSX spreadsheet. Each upload is inspected, configured, and preflighted before anything is created.' })}
+      >
+        {loadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{migrationDisplayErrorMessage(loadError, t)}</AlertDescription>
+          </Alert>
+        )}
 
-          {isLoading ? (
-            <div className="flex h-40 items-center justify-center">
-              <Spinner size="md" />
-            </div>
-          ) : jobs.length === 0 && !loadError ? (
-            <MigrationsEmptyState />
-          ) : (
+        {isLoading ? (
+          <div className="flex h-40 items-center justify-center">
+            <Spinner size="md" />
+          </div>
+        ) : jobs.length === 0 && !loadError ? (
+          <MigrationsEmptyState />
+        ) : (
+          <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -204,9 +207,14 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
                 })}
               </TableBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+        <SettingsRow>
+          <Button id="amp-upload-package-button" onClick={() => setUploadOpen(true)}>
+            {t('importExport.migration.actions.upload', { defaultValue: 'Upload package' })}
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
       <MigrationConnectionsCard onJobCreated={handleCreated} reloadToken={connectionsToken} />
 
@@ -215,30 +223,32 @@ const MigrationJobsHome = ({ onSelectJob }: MigrationJobsHomeProps): React.JSX.E
         onClose={() => setUploadOpen(false)}
         onCreated={handleCreated}
       />
-    </div>
+    </SettingsSections>
   );
 };
 
 const MigrationsEmptyState = (): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
   return (
-    <div className="rounded-md border border-dashed border-border px-6 py-10 text-center">
-      <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.home.empty.title', { defaultValue: 'No migrations yet' })}</h3>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.migration.home.empty.descriptionPrefix', { defaultValue: 'An Alga Migration Package (' })}<span className="font-mono">.amp</span>{t('importExport.migration.home.empty.descriptionSuffix', { defaultValue: ') is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.' })}
-      </p>
-      <p className="mt-3 text-sm">
+    <EmptyState
+      title={t('importExport.migration.home.empty.title', { defaultValue: 'No migrations yet' })}
+      description={[
+        t('importExport.migration.home.empty.descriptionPrefix', { defaultValue: 'An Alga Migration Package (' }),
+        '.amp',
+        t('importExport.migration.home.empty.descriptionSuffix', { defaultValue: ') is a portable, validated archive of organizations, locations, contacts, tickets, comments, and assets exported from another system. Upload one to inspect its contents, map its reference data to this tenant, and run a preflighted, repeat-safe import.' }),
+      ].join('')}
+      action={(
         <a
           id="amp-docs-link"
           href={AMP_DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-primary-500 underline-offset-4 hover:underline"
+          className="text-sm font-medium text-primary-500 underline-offset-4 hover:underline"
         >
           {t('importExport.migration.home.empty.docsLink', { defaultValue: 'Read the AMP package reference' })}
         </a>
-      </p>
-    </div>
+      )}
+    />
   );
 };
 
@@ -254,7 +264,7 @@ const JobEntitySummary = ({ job }: { job: MigrationJobSummary }): React.JSX.Elem
   }
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <div className="flex flex-wrap gap-x-toolbar gap-y-fact text-xs text-muted-foreground">
       {parts.map(({ entityType, progress }) => (
         <span key={entityType} className="whitespace-nowrap">
           <span className="font-medium text-foreground">{migrationEntityLabel(entityType, t)}</span>{' '}
@@ -494,10 +504,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       });
       const result = await response.json();
       if (!response.ok) {
-        const { error, row, found, expected } = result;
+        const { error, row, found, expected, params } = result;
         setUploadError({
           ...migrationUploadErrorCopy(typeof error === 'string' ? error : 'AMP_SPREADSHEET_INVALID'),
-          values: { row, found, expected, megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
+          values: { row, found, expected, ...spreadsheetErrorValues(params), megabytes: megabytes(MAX_SPREADSHEET_INSPECT_BYTES) },
         });
         return;
       }
@@ -518,8 +528,9 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     abort.current = controller;
     setIsUploading(true);
     setUploadError(null);
-    setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
+    setProgress([]);
     try {
+      setProgress(selected.map((file) => ({ name: file.name, committed: 0, total: file.size })));
       const uploaded: UploadedSourceFile[] = [];
       for (const [index, file] of selected.entries()) {
         const stored = await uploadFileInSession({
@@ -544,7 +555,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           fileIds: uploaded.map((file) => file.file_id),
           ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
-          ...(sourceType === 'generic' ? { entityType, ...(columns ? { columnMapping: columns.mapping } : {}) }
+          ...(sourceType === 'generic' ? { entityType, ...(columns ? {
+            columnMapping: columns.mapping,
+            spreadsheetHeaders: columns.read.headers,
+            spreadsheetSourceHeaders: columns.read.sourceHeaders,
+          } : {}) }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
         }),
       });
@@ -563,6 +578,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       resetUploadState();
       onCreated(result.migrationJobId);
     } catch (error) {
+      if (controller.signal.aborted) {
+        setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_INTERRUPTED'));
+        return;
+      }
       if (error instanceof UploadSessionClientError) {
         // A cancelled upload is the operator's own doing: say what happened and
         // let them select again, rather than reporting a failure.
@@ -757,6 +776,13 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               columns={columns.read}
               mapping={columns.mapping}
               onMappingChange={(mapping) => { setColumns({ ...columns, mapping }); setUploadError(null); }}
+              onReset={() => {
+                const mapping = columns.read.inferredMapping;
+                if (mapping) {
+                  setColumns({ read: { ...columns.read, proposalSource: undefined }, mapping });
+                  setUploadError(null);
+                }
+              }}
               disabled={isUploading}
             />
             {uploadProgress}

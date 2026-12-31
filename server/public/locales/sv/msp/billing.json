@@ -30,7 +30,6 @@
       "description": "Vårt omarbetade faktureringssystem är för närvarande i beta. Du kan stöta på problem eller ofullständiga funktioner. Tack för ditt tålamod medan vi fortsätter att förbättra upplevelsen."
     },
     "errorPrefix": "Fel:",
-    "quoteTemplatesHeading": "Offertmallar",
     "tabs": {
       "quotes": "Offerter",
       "quoteLayouts": "Offertlayouter",
@@ -143,20 +142,17 @@
     "bucketLoadError": "Det gick inte att läsa in timpotternas saldon. Försök igen för att se aktuella saldon.",
     "retryBucketBalances": "Försök läsa in timpotternas saldon igen",
     "bucketHoursOverview": "Översikt över timpotter",
-    "usageRecords": "Förbrukningsposter",
     "actions": {
       "addUsage": "Lägg till förbrukning",
+      "newUsage": "Ny förbrukningspost",
       "updateUsage": "Uppdatera förbrukning",
       "edit": "Redigera",
-      "delete": "Radera",
-      "resetFilters": "Återställ"
+      "delete": "Radera"
     },
     "filters": {
       "client": "Kund",
       "service": "Tjänst",
       "clientPlaceholder": "Filtrera efter kund",
-      "servicePlaceholder": "Filtrera efter tjänst",
-      "allClients": "Alla kunder",
       "allServices": "Alla tjänster"
     },
     "table": {
@@ -217,8 +213,7 @@
     "periodReport": "Förbrukningsrapport för perioden",
     "periodAlreadyInvoiced": "Denna period har redan fakturerats. Korrigera den genom processen för fakturajustering.",
     "periodFilter": {
-      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}",
-      "clear": "Rensa"
+      "notice": "Visar förbrukning för tjänsteperioden {{start}} till {{end}}"
     }
   },
   "lineItem": {
@@ -396,7 +391,6 @@
     }
   },
   "accountingExports": {
-    "title": "Bokföringsexporter",
     "description": "Skapa exportbatcher, validera mappningar och leverera filer för manuell import till ditt bokföringssystem.",
     "table": {
       "batch": "Batch",
@@ -831,22 +825,17 @@
   },
   "cadenceFrequencyAudit": {
     "amount": "{{amount}} per {{cycle}} period; månadsvärde {{billedMonthly}} (angiven frekvens: {{authoredMonthly}}/månad).",
-    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv, eller så omfattar dess datum inte i dag. När den är aktiv debiteras priset en gång per kundens faktureringsperiod.",
+    "amountDormant": "Faktureras inte i dag: avtalsraden, dess avtal eller dess kundkoppling är inaktiv, eller så omfattar dess datum inte i dag. När den är aktiv debiteras priset en gång per faktureringsperiod.",
     "amountUnavailable": "Belopp per period saknas; öppna avtalsraden för prisuppgifter.",
     "loadError": "Det gick inte att läsa in fler avtalsrader. Försök igen.",
     "initialLoadError": "Det gick inte att läsa in kontrollen av avtalsradernas faktureringsintervall. Försök igen.",
     "title": "Avtalsrader som faktureras med ett annat intervall än det angivna",
-    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per kundens faktureringsperiod så länge raden är aktiv. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per kundperiod.",
+    "description": "{{count}} avtalsrad(er) faktureras enligt kundens faktureringsschema men anger ett annat faktureringsintervall. Varje rad debiterar hela priset en gång per faktureringsperiod så länge raden är aktiv. Perioden är kundens, eller faktureringsprofilens om den har en egen cykel. Öppna avtalsraden och fakturera den enligt avtalets eget schema eller bekräfta priset per faktureringsperiod.",
     "row": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, faktureras varje {{cycle}} period",
     "rowDormant": "{{client}} – {{contract}} / {{line}}: angiven som {{frequency}}, skulle faktureras varje {{cycle}} period",
     "more": "och {{count}} till"
   },
   "payments": {
-    "header": {
-      "title": "AlgaPay-betalningar",
-      "description": "Övervaka indrivningar, utbetalningar, synkroniseringsstatus och granskningskonflikter samt hantera din AlgaPay-handlaranslutning.",
-      "staffDescription": "Övervaka AlgaPay-indrivningar, utbetalningar, synkroniseringsstatus och avstämningskonflikter."
-    },
     "tabs": {
       "collections": "Indrivningar",
       "payouts": "Utbetalningar",
@@ -1090,6 +1079,7 @@
       "paymentNotFound": "Ingen reglerad AlgaPay-betalning med den referensen hittades på fakturan.",
       "currencyMismatch": "Betalningens valuta stämmer inte med fakturans valuta och kräver manuell granskning.",
       "openDisputeBlocksRefund": "Det går inte att återbetala en betalning medan en tvist är öppen.",
+      "refundRefreshRequired": "Uppdatera fakturan och välj den avräknade betalningen igen. Om återbetalning fortfarande inte är tillgänglig, kontrollera AlgaPay-historiken innan du försöker igen.",
       "refundExceedsRemaining": "Återbetalningsbeloppet överskrider betalningens återstående återbetalningsbara saldo."
     },
     "adjustments": {
@@ -1099,7 +1089,20 @@
       "disabled": "AlgaPay-justeringar är inaktiverade för det här kontot.",
       "noCapacity": "Betalningen har inget tillgängligt belopp för det här alternativet.",
       "mappingRequired": "Kontrollera justeringsartikeln och kopplingarna för intäkter och skatt innan du begär en förhandsgranskning.",
-      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet."
+      "capacityExceeded": "Minska justeringen till det återstående tillgängliga beloppet.",
+      "pendingAch": "Vänta tills ACH-betalningen har avvecklats innan du granskar justeringsalternativen.",
+      "achServiceConfirmation": "AlgaPay måste bekräfta stöd för återbetalning av ACH-betalningar.",
+      "unsupportedCashMethod": "Kontrollera den ursprungliga betalningsmetoden. Återbetalning kräver en avvecklad kortbetalning.",
+      "refundConnectionUnavailable": "Återställ AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "refundsDisabled": "Aktivera återbetalningar för AlgaPay-handlaranslutningen innan du begär en återbetalning.",
+      "missingRefundGrant": "Auktorisera AlgaPay-anslutningen på nytt med behörighet för återbetalningar innan du begär en återbetalning.",
+      "refundWriterUnavailable": "Stäm av AlgaPay-anslutningen och fakturadelegeringen med den aktiva skrivinstansen innan du begär en återbetalning.",
+      "invalidRefundPayload": "Kontrollera den ursprungliga betalningsreferensen och återbetalningsuppgifterna innan du försöker igen.",
+      "openDispute": "Lös den öppna AlgaPay-tvisten innan du gör en justering.",
+      "invalidSubmission": "Kontrollera justeringens uppgifter och ange en giltig anledning.",
+      "staleQuote": "Förhandsvisningen av justeringen har ändrats. Uppdatera den och kontrollera de nya beloppen.",
+      "submissionConflict": "Den här inskickningsnyckeln har redan använts för en annan justering.",
+      "submissionFailed": "Det gick inte att reservera justeringen. Försök igen med samma inskickningsnyckel."
     },
     "alerts": {
       "openReviewQueue": "Öppna granskningskö",
@@ -1160,15 +1163,7 @@
       "withdrawing": "Drar tillbaka...",
       "confirmWithdraw": "Bekräfta tillbakadragande",
       "filters": {
-        "all": "Alla",
-        "upcoming": "Kommande",
-        "processing": "Behandlas",
-        "settled": "Avräknade",
-        "failed": "Misslyckade",
-        "returned": "Returnerade",
-        "disputed": "Tvistade",
-        "refunded": "Återbetalda",
-        "ariaLabel": "Filter för inkasseringsstatus"
+        "all": "Alla"
       },
       "status": {
         "upcoming": "Kommande",
@@ -1256,7 +1251,7 @@
         "open": "Öppna",
         "resolved": "Lösta",
         "all": "Alla",
-        "ariaLabel": "Statusfilter för granskningskön"
+        "kind": "Konflikttyp"
       },
       "status": {
         "open": "Öppen",
@@ -1335,8 +1330,6 @@
     },
     "filters": {
       "searchPlaceholder": "Sök efter kund, avtal, produkt eller objekt...",
-      "statusLabel": "Filter för ärendestatus",
-      "severityLabel": "Filter för allvarlighetsgrad",
       "openAndAcknowledged": "Öppna och bekräftade",
       "openOnly": "Endast öppna",
       "acknowledgedOnly": "Endast bekräftade",
@@ -1344,7 +1337,9 @@
       "allStatuses": "Alla statusar",
       "allSeverities": "Alla allvarlighetsgrader",
       "blockingHolds": "Blockerande spärrar",
-      "warnings": "Varningar"
+      "warnings": "Varningar",
+      "status": "Status",
+      "severity": "Allvarlighetsgrad"
     },
     "history": {
       "title": "Ärendehistorik",
@@ -1500,7 +1495,6 @@
       "unmappedSubjects": "Omappade / tvetydiga objekt",
       "expectedUnusedCapacity": "Förväntad outnyttjad kapacitet"
     },
-    "title": "Ärendekö för marketplace-fakturering",
     "varianceCodes": {
       "expected_pool_residual": "Förväntad återstående poolkapacitet",
       "expected_contracted_commitment": "Förväntat avtalat åtagande",

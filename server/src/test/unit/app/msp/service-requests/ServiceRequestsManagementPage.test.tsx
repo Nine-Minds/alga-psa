@@ -26,6 +26,7 @@ const {
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('next/link', () => ({
@@ -111,6 +112,9 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
 const { default: ServiceRequestsManagementPage } = await import(
   '../../../../../app/msp/service-requests/ServiceRequestsManagementPage'
 );
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('ServiceRequestsManagementPage', () => {
   // RTL auto-cleanup only registers for the first test file in the shared fork
@@ -233,7 +237,7 @@ describe('ServiceRequestsManagementPage', () => {
     // The toggle label is now i18n-driven (key shown by the shared test t());
     // target the switch by its stable id instead of label text.
     const archivedToggle = document.getElementById(
-      'service-request-show-archived-toggle'
+      'service-requests-filter-archived'
     ) as HTMLInputElement;
     expect(archivedToggle).not.toBeNull();
     fireEvent.click(archivedToggle);

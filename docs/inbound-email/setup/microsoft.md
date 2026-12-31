@@ -280,8 +280,9 @@ validation failure means Microsoft cannot use the webhook delivery path; it
 does not by itself mean the mail permissions are wrong.
 
 Microsoft Graph never follows HTTP redirects during this handshake. If your
-server's public base URL (derived from `APPLICATION_URL`, `NEXTAUTH_URL`, or
-`NEXT_PUBLIC_BASE_URL`, checked in that order) resolves through a redirect
+server's public base URL (the first of `PUBLIC_WEBHOOK_BASE_URL`,
+`APPLICATION_URL`, `NEXT_PUBLIC_BASE_URL`, or `NEXTAUTH_URL` that is set)
+resolves through a redirect
 chain — for example a `www.` subdomain that 301s to an apex domain — every
 subscription registration will fail with a 400 ValidationError, and AlgaPSA
 will silently degrade the provider to polling. Set the environment variable to

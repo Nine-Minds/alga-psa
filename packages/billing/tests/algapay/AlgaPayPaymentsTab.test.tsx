@@ -26,6 +26,10 @@ const actionsMock = vi.hoisted(() => ({
   reconcileAlgaPayTransferAction: vi.fn(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('../../src/actions/algapayConnectionActions', () => actionsMock);
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
@@ -125,6 +129,9 @@ function makeMapping(overrides: Partial<AlgaPayMerchantMappingView> = {}): AlgaP
     ...overrides,
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AlgaPayPaymentsTab (S12)', () => {
   beforeEach(() => {

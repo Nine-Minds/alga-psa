@@ -574,11 +574,12 @@ const ContractTemplateDetail: React.FC = () => {
       setError(null);
 
       try {
+        const assignmentOptions = { includeTemplateAssignments: true };
         const templateResults = await Promise.all([
           getContractById(id),
-          getContractSummary(id),
+          getContractSummary(id, assignmentOptions),
           getDetailedContractLines(id),
-          getContractAssignments(id),
+          getContractAssignments(id, assignmentOptions),
         ]);
         const expectedLoadError = templateResults.find(isReturnedActionError);
         if (expectedLoadError) {
@@ -1396,7 +1397,8 @@ const ContractTemplateDetail: React.FC = () => {
                     })}
                   </span>
                   <span className="font-medium">
-                    {summary?.totalClientAssignments ?? assignments.length}
+                    {summary?.totalClientAssignments ??
+                      new Set(assignments.map((assignment) => assignment.client_contract_id)).size}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1407,8 +1409,11 @@ const ContractTemplateDetail: React.FC = () => {
                   </span>
                   <span className="font-medium">
                     {summary?.activeClientCount ??
-                      assignments.filter((assignment) => assignment.is_active)
-                        .length}
+                      new Set(
+                        assignments
+                          .filter((assignment) => assignment.assignment_status === "active")
+                          .map((assignment) => assignment.client_id),
+                      ).size}
                   </span>
                 </div>
                 <div className="space-y-1">
@@ -1547,6 +1552,7 @@ const ContractTemplateDetail: React.FC = () => {
         templateId={contract.contract_id}
         definitions={templateMetadata.default_discounts ?? []}
         lines={templateLines}
+        currencyCode={templateCurrency}
         onSaved={() => void loadTemplate(contract.contract_id)}
       />
 
@@ -1758,9 +1764,12 @@ const ContractTemplateDetail: React.FC = () => {
           contractId={contract.contract_id}
           currencyCode={templateCurrency}
           contractLines={templateLines}
+          isTemplate={Boolean(contract.is_template)}
           onServicesChanged={() => {
             if (contract.contract_id) {
-              void loadTemplate(contract.contract_id);
+              void loadTemplate(contract.contract_id).then(() =>
+                setPricingReloadToken((token) => token + 1),
+              );
             }
           }}
         />
@@ -2157,6 +2166,7 @@ type TemplateServicesManagerProps = {
   currencyCode: string;
   contractLines: TemplateContractLine[];
   onServicesChanged: () => void;
+  isTemplate: boolean;
 };
 
 const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
@@ -2164,6 +2174,7 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
   currencyCode,
   contractLines,
   onServicesChanged,
+  isTemplate,
 }) => {
   const { t } = useTranslation("msp/contracts");
   const billingFrequencyOptions = useBillingFrequencyOptions();
@@ -2343,7 +2354,8 @@ const TemplateServicesManager: React.FC<TemplateServicesManagerProps> = ({
                   contractLineId={line.contract_line_id}
                   currencyCode={currencyCode}
                   onServicesChanged={onServicesChanged}
-                  disableEditing
+                  isTemplate={isTemplate}
+                  disableEditing={!isTemplate || line.contract_line_type !== "Fixed"}
                 />
               </div>
             </div>

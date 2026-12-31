@@ -3,12 +3,11 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { IProjectPhase, IProjectTask, ProjectStatus } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Switch } from '@alga-psa/ui/components/Switch';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@alga-psa/ui/components/Popover';
 import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
-import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import {
   Ban,
@@ -20,8 +19,6 @@ import {
   Download,
   GanttChart,
   HelpCircle,
-  Plus,
-  SlidersHorizontal,
   Unlink,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -152,7 +149,6 @@ export interface ProjectGanttViewProps {
   checklistSummary?: Record<string, { total: number; completed: number }>;
   users?: GanttUser[];
   settings?: Partial<GanttSettings> | null;
-  onSettingsChange?: (settings: GanttSettings) => void;
   /** Gates dragging bars and drawing dependencies. */
   canEdit?: boolean;
   onTaskClick?: (task: IProjectTask) => void;
@@ -256,8 +252,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
   taskDependencies,
   checklistSummary = {},
   users = [],
-  settings: settingsProp,
-  onSettingsChange,
+  settings,
   canEdit = false,
   onTaskClick,
   onTaskDatesChange,
@@ -273,21 +268,7 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     [t],
   );
 
-  // Uncontrolled fallback so the view still works without a preference store.
-  const [localSettings, setLocalSettings] = useState<GanttSettings>(DEFAULT_GANTT_SETTINGS);
-  const settings = useMemo<GanttSettings>(
-    () => ({ ...DEFAULT_GANTT_SETTINGS, ...(onSettingsChange ? settingsProp ?? {} : localSettings) }),
-    [settingsProp, localSettings, onSettingsChange],
-  );
-  const updateSettings = useCallback(
-    (patch: Partial<GanttSettings>) => {
-      const next = { ...settings, ...patch };
-      if (onSettingsChange) onSettingsChange(next);
-      else setLocalSettings(next);
-    },
-    [settings, onSettingsChange],
-  );
-  const { zoom, showBlocking, showRelated, showCriticalPath, hideClosed } = settings;
+  const { zoom, showBlocking, showRelated, showCriticalPath, hideClosed } = { ...DEFAULT_GANTT_SETTINGS, ...settings };
 
   const [collapsedPhaseIds, setCollapsedPhaseIds] = useState<Set<string>>(new Set());
   // Hover emphasis is written straight into a scoped <style> tag. Keeping it in
@@ -654,15 +635,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     }));
   }, [showBlocking, showRelated, edges, rowIndexByTaskId, bars, xOf, widthOf, violatedEdges, criticalPath]);
 
-  const zoomOptions = useMemo(
-    () => [
-      { value: 'day' as GanttZoom, label: ganttT('zoomDay', 'Day'), id: 'gantt-zoom-day' },
-      { value: 'week' as GanttZoom, label: ganttT('zoomWeek', 'Week'), id: 'gantt-zoom-week' },
-      { value: 'month' as GanttZoom, label: ganttT('zoomMonth', 'Month'), id: 'gantt-zoom-month' },
-    ],
-    [ganttT],
-  );
-
   const editable = canEdit && Boolean(onTaskDatesChange);
   const linkable = canEdit && Boolean(onAddDependency);
 
@@ -883,17 +855,11 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
           action={
             phases.length === 0 ? (
               onAddPhase && (
-                <Button id="gantt-empty-add-phase" onClick={onAddPhase}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {ganttT('addPhase', 'Add phase')}
-                </Button>
+                <CreateButton id="gantt-empty-add-phase" onClick={onAddPhase} label={ganttT('addPhase', 'Add phase')} />
               )
             ) : (
               onAddTask && firstPhaseId && (
-                <Button id="gantt-empty-add-task" onClick={() => onAddTask(firstPhaseId)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {ganttT('addTask', 'Add task')}
-                </Button>
+                <CreateButton id="gantt-empty-add-task" onClick={() => onAddTask(firstPhaseId)} label={ganttT('addTask', 'Add task')} />
               )
             )
           }
@@ -982,33 +948,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
     },
   ];
 
-  const displayToggles: { key: keyof GanttSettings; id: string; label: string; hint: string }[] = [
-    {
-      key: 'showBlocking',
-      id: 'gantt-show-blocking',
-      label: ganttT('showBlocking', 'Blocking links'),
-      hint: ganttT('showBlockingHint', 'Arrows between tasks that must finish in order'),
-    },
-    {
-      key: 'showRelated',
-      id: 'gantt-show-related',
-      label: ganttT('showRelated', 'Related links'),
-      hint: ganttT('showRelatedHint', 'Dotted lines between related tasks'),
-    },
-    {
-      key: 'showCriticalPath',
-      id: 'gantt-show-critical-path',
-      label: ganttT('showCriticalPath', 'Critical path'),
-      hint: ganttT('showCriticalPathHint', 'Highlight the tasks that set the finish date'),
-    },
-    {
-      key: 'hideClosed',
-      id: 'gantt-hide-closed',
-      label: ganttT('hideClosed', 'Hide completed tasks'),
-      hint: ganttT('hideClosedHint', 'Show only work that is still open'),
-    },
-  ];
-
   const linkSource = link ? rowIndexByTaskId.get(link.fromTaskId) : undefined;
   const selectedArrow = selectedEdge ? arrows.find((arrow) => arrow.key === selectedEdge.dependencyId) : undefined;
 
@@ -1018,12 +957,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
       <style ref={hoverStyleRef} />
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3 flex-shrink-0">
         <div className="flex items-center gap-3">
-          <ViewSwitcher
-            currentView={zoom}
-            onChange={(value) => updateSettings({ zoom: value as GanttZoom })}
-            options={zoomOptions}
-            aria-label={ganttT('zoomLabel', 'Timeline scale')}
-          />
           <Button id="gantt-today-button" variant="outline" size="sm" onClick={scrollToToday} disabled={todayX === null}>
             <CalendarClock className="h-4 w-4 mr-2" />
             {ganttT('today', 'Today')}
@@ -1036,43 +969,6 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <Popover>
-            <Tooltip content={ganttT('displayOptions', 'Display options')}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="gantt-display-options"
-                  variant="ghost"
-                  size="sm"
-                  className="p-1.5 h-auto w-auto text-gray-400 hover:text-gray-600"
-                  aria-label={ganttT('displayOptions', 'Display options')}
-                >
-                  <SlidersHorizontal className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-            </Tooltip>
-            <PopoverContent align="end" className="w-72 p-3">
-              <div className="pb-2 text-sm font-semibold text-[rgb(var(--color-text-900))]">
-                {ganttT('displayOptions', 'Display options')}
-              </div>
-              <div className="space-y-3">
-                {displayToggles.map((toggle) => (
-                  <div key={toggle.key} className="flex items-start justify-between gap-3">
-                    <label htmlFor={toggle.id} className="min-w-0 cursor-pointer">
-                      <span className="block text-sm text-[rgb(var(--color-text-900))]">{toggle.label}</span>
-                      <span className="block text-xs text-gray-500">{toggle.hint}</span>
-                    </label>
-                    <Switch
-                      id={toggle.id}
-                      size="sm"
-                      checked={Boolean(settings[toggle.key])}
-                      onCheckedChange={(checked) => updateSettings({ [toggle.key]: checked } as Partial<GanttSettings>)}
-                    />
-                  </div>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
-
           <Popover>
             <Tooltip content={ganttT('legend', 'Legend')}>
               <PopoverTrigger asChild>
@@ -1217,18 +1113,14 @@ export const ProjectGanttView: React.FC<ProjectGanttViewProps> = ({
                         </Tooltip>
                       </button>
                       {onAddTask && canEdit && (
-                        <Tooltip content={ganttT('addTaskToPhase', 'Add task to this phase')}>
-                          <Button
-                            id={`gantt-add-task-${row.phase.phase_id}`}
-                            variant="ghost"
-                            size="sm"
-                            className="p-1 h-auto w-auto text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                            aria-label={ganttT('addTaskToPhase', 'Add task to this phase')}
-                            onClick={() => onAddTask(row.phase.phase_id)}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </Button>
-                        </Tooltip>
+                        <CreateButton
+                          id={`gantt-add-task-${row.phase.phase_id}`}
+                          variant="ghost"
+                          collapse="always"
+                          className="h-auto min-h-0 w-auto p-1 text-gray-400 hover:text-gray-600 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity [&_svg]:h-3.5 [&_svg]:w-3.5"
+                          onClick={() => onAddTask(row.phase.phase_id)}
+                          label={ganttT('addTask', 'Add task')}
+                        />
                       )}
                       {/* Same chip and completion figure as the task list's phase header. */}
                       {summary && (

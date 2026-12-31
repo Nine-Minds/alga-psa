@@ -4,6 +4,8 @@ import { describeRenewalActivationRefusal } from '../services/renewalActivationR
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { clientCadenceFrequencyActionError } from '../lib/billing/clientCadenceFrequencyActionError';
+import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractWizardActionError = ActionMessageError | ActionPermissionError;
 
@@ -101,6 +103,10 @@ export function contractWizardActionErrorFrom(error: unknown): ContractWizardAct
   }
 
   if (!(error instanceof Error)) return null;
+
+  if (error instanceof FixedServiceBasisError) {
+    return fixedServiceBasisActionError(error);
+  }
 
   if (error instanceof ContractWizardKeyedError) {
     return actionError(error.message, error.key, error.params);

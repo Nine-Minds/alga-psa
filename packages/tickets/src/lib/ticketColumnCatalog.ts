@@ -15,57 +15,68 @@
 // This module is plain data (no JSX, not "use server"), so it is safe to import
 // from components, server actions, and the column builder alike.
 
+import type { ListColumn, ListColumnCatalog } from '@alga-psa/types';
+
 export type TicketColumnKind =
-  // `title`: the hero cell, always shown, not toggleable.
+  // `title`: the hero cell, always shown. It can move, but not be hidden.
   | 'fixed'
-  // `ticket_number`/`category`: folded into the Title cell, never a standalone
-  // on-screen column and not user-toggleable. Still emitted as a flat column by
-  // the export path.
+  // `ticket_number`/`category` (Title cell) and `contact_group` (Contact cell):
+  // folded into another cell, never a standalone on-screen column and not
+  // user-toggleable. Still emitted as a flat column by the export path.
   | 'folded'
-  // Ordinary optional columns: user-toggleable, shown per `defaultVisible`.
+  // Ordinary optional columns: user-toggleable, shown unless `hiddenByDefault`.
   | 'optional'
   // `tags`: rendered inline under the title on screen, as its own column in
   // export. Toggleable via the dedicated "Show Tags" control.
   | 'tags';
 
-export interface TicketColumnSpec {
-  /** Stable visibility key persisted in tenant display settings. */
-  key: string;
+/** `id` is the stable key persisted in display settings and views. */
+export interface TicketColumnSpec extends ListColumn {
   /** Field on ITicketListItem the column reads (column dataIndex + export key). */
   dataIndex: string;
   kind: TicketColumnKind;
-  /** Default on-screen visibility for `optional`/`tags`; folded/fixed are always present. */
-  defaultVisible: boolean;
-  /** i18n key + fallback for the column header and settings toggle label. */
-  titleKey: string;
-  titleFallback: string;
+  /** Only for `optional`/`tags`; folded/fixed are always present. */
+  hiddenByDefault: boolean;
+  /**
+   * Place in the keep order of the list (see `keep` in ColumnDefinition): 1 stays longest when
+   * the window is narrow. Columns without a number leave first. Only the default arrangement
+   * uses it; an order chosen by a person decides for itself.
+   */
+  keep?: number;
 }
 
 export const TICKET_COLUMNS = [
-  { key: 'ticket_number', dataIndex: 'ticket_number',    kind: 'folded',   defaultVisible: false, titleKey: 'fields.ticketNumber', titleFallback: 'Ticket number' },
-  { key: 'title',         dataIndex: 'title',            kind: 'fixed',    defaultVisible: true,  titleKey: 'fields.title',        titleFallback: 'Title' },
-  { key: 'status',        dataIndex: 'status_name',      kind: 'optional', defaultVisible: true,  titleKey: 'fields.status',       titleFallback: 'Status' },
-  { key: 'priority',      dataIndex: 'priority_name',    kind: 'optional', defaultVisible: true,  titleKey: 'fields.priority',     titleFallback: 'Priority' },
-  { key: 'board',         dataIndex: 'board_name',       kind: 'optional', defaultVisible: true,  titleKey: 'fields.board',        titleFallback: 'Board' },
-  { key: 'category',      dataIndex: 'category_name',    kind: 'folded',   defaultVisible: false, titleKey: 'fields.category',     titleFallback: 'Category' },
-  { key: 'client',        dataIndex: 'client_name',      kind: 'optional', defaultVisible: true,  titleKey: 'fields.client',       titleFallback: 'Client' },
-  { key: 'contact',       dataIndex: 'contact_name',     kind: 'optional', defaultVisible: true,  titleKey: 'fields.contact',      titleFallback: 'Contact' },
+  { id: 'ticket_number', dataIndex: 'ticket_number',    kind: 'folded',   hiddenByDefault: true,  labelKey: 'fields.ticketNumber', label: 'Ticket number' },
+  { id: 'title',         dataIndex: 'title',            kind: 'fixed',    hiddenByDefault: false, labelKey: 'fields.title',        label: 'Title', required: true },
+  { id: 'status',        dataIndex: 'status_name',      kind: 'optional', hiddenByDefault: false, labelKey: 'fields.status',       label: 'Status', keep: 1 },
+  { id: 'priority',      dataIndex: 'priority_name',    kind: 'optional', hiddenByDefault: false, labelKey: 'fields.priority',     label: 'Priority', keep: 5 },
+  { id: 'board',         dataIndex: 'board_name',       kind: 'optional', hiddenByDefault: false, labelKey: 'fields.board',        label: 'Board', keep: 7 },
+  { id: 'category',      dataIndex: 'category_name',    kind: 'folded',   hiddenByDefault: true,  labelKey: 'fields.category',     label: 'Category' },
+  { id: 'client',        dataIndex: 'client_name',      kind: 'optional', hiddenByDefault: false, labelKey: 'fields.client',       label: 'Client', keep: 2 },
+  { id: 'contact',       dataIndex: 'contact_name',     kind: 'optional', hiddenByDefault: false, labelKey: 'fields.contact',      label: 'Contact', keep: 6 },
   // OQ2: available in the column picker, off by default — the list already shows the client, and
   // most tenants are single-site.
-  { key: 'location',      dataIndex: 'ticket_location_name', kind: 'optional', defaultVisible: false, titleKey: 'fields.location',   titleFallback: 'Location' },
-  { key: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', defaultVisible: true,  titleKey: 'fields.assignedTo',   titleFallback: 'Assigned to' },
-  { key: 'due_date',      dataIndex: 'due_date',         kind: 'optional', defaultVisible: true,  titleKey: 'fields.dueDate',      titleFallback: 'Due date' },
-  { key: 'created',       dataIndex: 'entered_at',       kind: 'optional', defaultVisible: false, titleKey: 'fields.created',      titleFallback: 'Created' },
-  { key: 'created_by',    dataIndex: 'entered_by_name',  kind: 'optional', defaultVisible: false, titleKey: 'fields.createdBy',    titleFallback: 'Created by' },
-  { key: 'last_activity', dataIndex: 'latest_activity_at', kind: 'optional', defaultVisible: false, titleKey: 'fields.lastActivity', titleFallback: 'Last activity' },
-  { key: 'tags',          dataIndex: 'tags',             kind: 'tags',     defaultVisible: true,  titleKey: 'fields.tags',         titleFallback: 'Tags' },
+  { id: 'location',      dataIndex: 'ticket_location_name', kind: 'optional', hiddenByDefault: true,  labelKey: 'fields.location',   label: 'Location' },
+  { id: 'contact_group', dataIndex: 'contact_group_name', kind: 'folded',   hiddenByDefault: true,  labelKey: 'fields.contactGroup', label: 'Contact group' },
+  { id: 'assigned_to',   dataIndex: 'assigned_to_name', kind: 'optional', hiddenByDefault: false, labelKey: 'fields.assignedTo',   label: 'Assigned to', keep: 3 },
+  { id: 'due_date',      dataIndex: 'due_date',         kind: 'optional', hiddenByDefault: false, labelKey: 'fields.dueDate',      label: 'Due date', keep: 4 },
+  { id: 'created',       dataIndex: 'entered_at',       kind: 'optional', hiddenByDefault: true,  labelKey: 'fields.created',      label: 'Created' },
+  { id: 'created_by',    dataIndex: 'entered_by_name',  kind: 'optional', hiddenByDefault: true,  labelKey: 'fields.createdBy',    label: 'Created by' },
+  { id: 'last_activity', dataIndex: 'latest_activity_at', kind: 'optional', hiddenByDefault: true,  labelKey: 'fields.lastActivity', label: 'Last activity' },
+  { id: 'tags',          dataIndex: 'tags',             kind: 'tags',     hiddenByDefault: false, labelKey: 'fields.tags',         label: 'Tags' },
 ] as const satisfies readonly TicketColumnSpec[];
 
 /** Union of every column key, derived from the catalog so it can't drift. */
-export type TicketListColumnKey = (typeof TICKET_COLUMNS)[number]['key'];
+export type TicketListColumnKey = (typeof TICKET_COLUMNS)[number]['id'];
 
 /** Columns the user can toggle in display settings (excludes fixed/folded/tags). */
 export const TOGGLEABLE_TICKET_COLUMNS = TICKET_COLUMNS.filter((c) => c.kind === 'optional');
+
+/** The columns people arrange in `ListViewMenu`. Folded columns and tags have no place of their own. */
+export const TICKET_LIST_COLUMNS: ListColumnCatalog = {
+  namespace: 'features/tickets',
+  columns: TICKET_COLUMNS.filter(({ kind }) => kind === 'fixed' || kind === 'optional'),
+};
 
 /**
  * Resolve a stored (sparse) visibility map into a full one, applying catalog
@@ -77,12 +88,49 @@ export function resolveTicketColumnVisibility(
 ): Record<TicketListColumnKey, boolean> {
   const out = {} as Record<TicketListColumnKey, boolean>;
   for (const col of TICKET_COLUMNS) {
-    out[col.key] = stored?.[col.key] ?? col.defaultVisible;
+    out[col.id] = stored?.[col.id] ?? !col.hiddenByDefault;
   }
   return out;
 }
 
-const TICKET_COLUMN_KEYS: readonly string[] = TICKET_COLUMNS.map((c) => c.key);
+const TICKET_COLUMN_KEYS: readonly string[] = TICKET_COLUMNS.map((c) => c.id);
+
+const TICKET_COLUMN_KEEP = new Map<string, number | undefined>(
+  (TICKET_COLUMNS as readonly TicketColumnSpec[]).map((c) => [c.id, c.keep]),
+);
+
+/** The catalog when boards began to store a column order. Don't extend it for new columns. */
+const FIRST_STORED_ORDER_KEYS: ReadonlySet<string> = new Set([
+  'ticket_number', 'title', 'status', 'priority', 'board', 'category', 'client', 'assigned_to',
+  'due_date', 'created', 'created_by', 'tags',
+]);
+
+/**
+ * Whether a person moved a column in the view menu. Saving a view stores the complete order, moved
+ * or not, and `resolveTicketColumnOrder` puts columns the catalog gained later behind `tags`. The
+ * menu can't drag `tags`, so a later column behind it was put there by us, not by a person.
+ */
+function isTicketColumnOrderArranged(columnOrder?: readonly string[] | null): boolean {
+  const order = resolveTicketColumnOrder(columnOrder);
+  const tagsIndex = order.indexOf('tags');
+  const placed = order.filter((key, index) => index < tagsIndex || FIRST_STORED_ORDER_KEYS.has(key));
+  const movable = TICKET_LIST_COLUMNS.columns.map((c) => c.id);
+  const inCatalogOrder = movable.filter((key) => (placed as string[]).includes(key));
+  return placed.filter((key) => movable.includes(key)).some((key, index) => key !== inCatalogOrder[index]);
+}
+
+/**
+ * `keep` marks for the interactive list. The title is never hidden. The other columns follow the
+ * catalog's keep order, unless a person arranged them: then their order decides, and unnumbered
+ * columns leave from the right.
+ */
+export function ticketColumnKeep(
+  key: string,
+  columnOrder?: readonly string[] | null,
+): 'always' | number | undefined {
+  if (key === 'title') return 'always';
+  return isTicketColumnOrderArranged(columnOrder) ? undefined : TICKET_COLUMN_KEEP.get(key);
+}
 
 /**
  * Resolve a stored (sparse, possibly stale) column order into a complete one:
@@ -95,7 +143,8 @@ const TICKET_COLUMN_KEYS: readonly string[] = TICKET_COLUMNS.map((c) => c.key);
  * a board saved its view still appears — it does not silently vanish for that
  * board because it happened not to be in an array written before it existed.
  * A stored order is therefore a preference about the columns it names, never an
- * exhaustive declaration of the column set.
+ * exhaustive declaration of the column set. An order that does not name the title
+ * has no place for it, so the title stays first.
  */
 export function resolveTicketColumnOrder(
   stored?: readonly string[] | null,
@@ -103,15 +152,16 @@ export function resolveTicketColumnOrder(
   const seen = new Set<string>();
   const ordered: TicketListColumnKey[] = [];
 
-  for (const key of stored ?? []) {
+  const named = stored?.length && !stored.includes('title') ? ['title', ...stored] : stored ?? [];
+  for (const key of named) {
     if (!TICKET_COLUMN_KEYS.includes(key) || seen.has(key)) continue;
     seen.add(key);
     ordered.push(key as TicketListColumnKey);
   }
   for (const col of TICKET_COLUMNS) {
-    if (seen.has(col.key)) continue;
-    seen.add(col.key);
-    ordered.push(col.key);
+    if (seen.has(col.id)) continue;
+    seen.add(col.id);
+    ordered.push(col.id);
   }
   return ordered;
 }

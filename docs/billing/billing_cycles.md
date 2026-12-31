@@ -110,7 +110,12 @@ Administrators can manage billing cycles through the client contract line settin
 
 The billing cycle affects how invoices are generated:
 
-1. Invoice periods are determined based on the client's billing cycle.
+1. Invoice periods are determined based on the client's billing cycle. A billing profile can set its own cycle for the client-cadence lines on its invoice: a separately billing profile for its own lines, the default profile for all others. Anchors always come from the client (`shared/billingClients/billingProfileCadence.ts`).
+   - A line charges its rate once per period of that cycle, unscaled. Everything that reads or checks a per-period rate uses the line's cycle, not `clients.billing_cycle`: the frequency check, first-invoice dates, the contract simulator and monthly revenue. In TypeScript use `getContractLineBillingCycle` or `loadLineCycleOverrides`; in SQL, `lineBillingCycleSql`.
+   - Changing a profile's cycle in the client's billing settings first shows how many lines it moves, an example amount and whether a shorter first period at the full rate is created. The same price effect follows, without that preview, from archiving, restoring or making a profile the default, from assigning a line or contract to another profile, and from the REST API.
+   - Merging a client can also move lines to another cycle: a merged profile is never the default, so its cycle applies only if it bills separately. The merge preview lists these lines, and the merge relabels them and rebuilds their unbilled periods.
+   - Lines whose recorded frequency differs from the cycle they bill on, profile cycles included, are listed on the billing dashboard.
+   - Approved time and usage without a contract line are due in the window of the profile that invoices them.
 2. Proration is applied according to the billing cycle when services are added or removed mid-cycle.
 3. Time entries are billed based on the approval status and the current billing cycle.
 4. Unapproved time entries are rolled over to the next billing cycle.
@@ -230,7 +235,7 @@ WHERE period_end_date IS NOT NULL AND period_end_date > period_start_date;
 ## Implementation Details
 
 1. The `BillingEngine` class considers custom billing cycles when calculating charges and applying proration.
-2. Recurring generation (`generateInvoiceForSelectionInput(s)`) takes the invoice window from the selected due work, which follows the client's billing cycle, and uses it to determine the invoice period and due date.
+2. Recurring generation (`generateInvoiceForSelectionInput(s)`) takes the invoice window from the selected due work, which follows the billing cycle of the profile invoiced (the client's when the profile sets none), and uses it to determine the invoice period and due date.
 3. The `billingCycleActions.ts` file contains server actions for managing billing cycles.
 4. The BillingDashboard component includes a "Billing Cycles" tab for easy management of client billing cycles.
 

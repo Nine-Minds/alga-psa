@@ -2,12 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { EmptyState } from '@alga-psa/ui/components/EmptyState';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { ArrowDown, ArrowUp, ListFilter, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListFilter } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -196,105 +199,45 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="p-6 !pt-6">
-          <div className="flex items-center justify-center">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-            <span className="ml-2">
-              {t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+      <LoadingIndicator className="py-8" layout="stacked" text={t('inboundRules.loading', { defaultValue: 'Loading inbound rules...' })} spinnerProps={{ size: 'md' }} />
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">
-            {t('inboundRules.header.title', { defaultValue: 'Inbound email rules' })}
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {t('inboundRules.header.description', {
+    <SettingsSections>
+      <SettingsSection
+        title={t('inboundRules.header.title', { defaultValue: 'Inbound email rules' })}
+        description={t('inboundRules.header.description', {
+          defaultValue:
+            'Match inbound email by sender or subject to skip noise, assign the right client, or route to a destination. Rules run in order; the first match wins.',
+        })}
+      >
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        {rules.length === 0 ? (
+          <EmptyState
+            className="rounded-md border border-border"
+            icon={<ListFilter className="h-6 w-6" />}
+            title={t('inboundRules.empty.title', { defaultValue: 'No inbound rules configured' })}
+            description={t('inboundRules.empty.description', {
               defaultValue:
-                'Match inbound email by sender or subject to skip noise, assign the right client, or route to a destination. Rules run in order; the first match wins.',
+                'Create a rule to skip status-update emails or assign tickets to clients named in the subject line.',
             })}
-          </p>
-        </div>
-        <Button
-          id="add-inbound-rule-button"
-          onClick={() => setShowForm(true)}
-          disabled={showForm || !!editingRule}
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          {t('inboundRules.actions.addRule', { defaultValue: 'Add rule' })}
-        </Button>
-      </div>
-
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {(showForm || editingRule) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {editingRule
-                ? t('inboundRules.form.editTitle', { defaultValue: 'Edit inbound rule' })
-                : t('inboundRules.form.createTitle', { defaultValue: 'Create inbound rule' })}
-            </CardTitle>
-            <CardDescription>
-              {t('inboundRules.form.description', {
-                defaultValue:
-                  'Define when the rule matches and what happens to the email. Use the tester below to verify against a sample before saving.',
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InboundEmailRuleForm
-              rule={editingRule}
-              onSuccess={handleRuleSaved}
-              onCancel={() => {
-                setShowForm(false);
-                setEditingRule(null);
-              }}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {rules.length === 0 ? (
-        <Card className="mt-4">
-          <CardContent className="px-6 text-center !pt-12 !pb-12">
-            <ListFilter className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-muted-foreground">
-              {t('inboundRules.empty.title', { defaultValue: 'No inbound rules configured' })}
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('inboundRules.empty.description', {
-                defaultValue:
-                  'Create a rule to skip status-update emails or assign tickets to clients named in the subject line.',
-              })}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-3">
-          {rules.map((rule, index) => (
-            <Card key={rule.id}>
-              <CardContent className="p-4 !pt-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex flex-col items-center gap-1 pt-1">
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-field">
+            {rules.map((rule, index) => (
+              <div key={rule.id} className="rounded-md border border-border p-tile">
+                <div className="flex items-start justify-between gap-toolbar">
+                  <div className="flex flex-col items-center gap-fact">
                     <Button
                       id={`rule-move-up-${rule.id}`}
                       variant="ghost"
-                      size="sm"
-                      className="h-6 px-1"
+                      size="xs"
                       disabled={index === 0 || !!busyRuleId}
                       onClick={() => handleMove(index, -1)}
                     >
@@ -304,8 +247,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     <Button
                       id={`rule-move-down-${rule.id}`}
                       variant="ghost"
-                      size="sm"
-                      className="h-6 px-1"
+                      size="xs"
                       disabled={index === rules.length - 1 || !!busyRuleId}
                       onClick={() => handleMove(index, 1)}
                     >
@@ -314,8 +256,8 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1 flex-wrap">
-                      <h4 className="font-medium">{rule.name}</h4>
+                    <div className="mb-title flex flex-wrap items-center gap-toolbar">
+                      <div className="font-medium">{rule.name}</div>
                       {(rule.provider_ids ?? []).map((providerId) => (
                         <Badge key={providerId} variant="secondary" className="text-xs">
                           {providerNames.get(providerId) ?? providerId}
@@ -333,7 +275,7 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-toolbar">
                     <Switch
                       id={`rule-active-${rule.id}`}
                       checked={rule.is_active}
@@ -372,20 +314,47 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                     </DropdownMenu>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <SettingsRow>
+          <CreateButton
+            id="add-inbound-rule-button"
+            onClick={() => setShowForm(true)}
+            disabled={showForm || !!editingRule}
+            label={t('inboundRules.actions.addRule', { defaultValue: 'New rule' })}
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      {(showForm || editingRule) && (
+        <SettingsSection
+          title={editingRule
+            ? t('inboundRules.form.editTitle', { defaultValue: 'Edit inbound rule' })
+            : t('inboundRules.form.createTitle', { defaultValue: 'Create inbound rule' })}
+          description={t('inboundRules.form.description', {
+            defaultValue:
+              'Define when the rule matches and what happens to the email. Use the tester below to verify against a sample before saving.',
+          })}
+        >
+          <InboundEmailRuleForm
+            rule={editingRule}
+            onSuccess={handleRuleSaved}
+            onCancel={() => {
+              setShowForm(false);
+              setEditingRule(null);
+            }}
+          />
+        </SettingsSection>
       )}
 
-      {/* Help */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            {t('inboundRules.help.title', { defaultValue: 'How it works' })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
+      <SettingsSection
+        title={t('inboundRules.help.title', { defaultValue: 'How it works' })}
+        description={t('inboundRules.help.description', { defaultValue: 'What the rules do to an email, and what they leave alone.' })}
+      >
+        <div className="space-y-label text-sm text-muted-foreground">
           <p>
             {t('inboundRules.help.items.order', {
               defaultValue: '• Rules run top to bottom on new inbound email; the first matching rule applies.',
@@ -408,8 +377,8 @@ export function InboundEmailRulesManager({ onRulesChange }: InboundEmailRulesMan
                 '• Skipped emails stay auditable in email processing diagnostics, tagged with the rule that skipped them.',
             })}
           </p>
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </SettingsSection>
+    </SettingsSections>
   );
 }

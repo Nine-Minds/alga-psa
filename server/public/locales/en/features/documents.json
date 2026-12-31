@@ -14,7 +14,8 @@
     "visibleInPortal": "Visible in client portal",
     "hiddenFromPortal": "Hidden from client portal",
     "folderPathPlaceholder": "{{folder}} or {{nested}}",
-    "unsaved": "unsaved"
+    "unsaved": "unsaved",
+    "addFolder": "Add folder"
   },
   "title": "Documents",
   "noDocuments": "No documents attached",
@@ -267,9 +268,9 @@
     "no": "No",
     "feedbackThanks": "Thank you for your feedback!",
     "feedbackError": "Failed to submit feedback",
-    "filterByTags": "Filter by tags...",
     "showCategories": "Show categories",
-    "collapseCategories": "Collapse categories"
+    "collapseCategories": "Collapse categories",
+    "tags": "Tags"
   },
   "visibility": {
     "cascadeTitle": "Update document visibility",
@@ -439,7 +440,7 @@
     "limitDownloads": "Limit downloads",
     "maxDownloadsPlaceholder": "Max downloads",
     "create": "Create link",
-    "createNew": "Create new share link"
+    "createNew": "Add share link"
   },
   "offlineManualSave": "Offline — manual save mode"
 }

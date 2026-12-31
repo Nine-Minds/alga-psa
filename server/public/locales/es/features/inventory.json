@@ -25,7 +25,6 @@
     "runReport": "Ejecutar informe",
     "running": "Ejecutando…",
     "saveFailed": "Error al guardar",
-    "search": "Buscar",
     "status": "Estado",
     "to": "Hasta",
     "today": "Hoy",
@@ -925,7 +924,8 @@
     "actions": {
       "addComponent": "Agregar componente",
       "createKit": "Crear kit",
-      "createSalesOrder": "Crear orden de venta",
+      "newKit": "Nuevo kit",
+      "createSalesOrder": "Nueva orden de venta",
       "productSettings": "Abrir la configuración de productos",
       "updateQuantity": "Actualizar cantidad",
       "viewSalesOrders": "Ver órdenes de venta"
@@ -1092,8 +1092,6 @@
       "overdueSuffix": " · {{n}} vencidas"
     },
     "filter": {
-      "label": "Mostrar",
-      "all": "Todas las unidades en préstamo",
       "overdue": "Solo vencidas"
     },
     "empty": {
@@ -1122,6 +1120,7 @@
   },
   "locations": {
     "addLocation": "Añadir ubicación",
+    "newLocation": "Nueva ubicación",
     "addressLabel": "Dirección (opcional)",
     "assignedPlaceholder": "¿De quién es esta ubicación?",
     "cityPlaceholder": "Ciudad",
@@ -1263,7 +1262,7 @@
   },
   "purchaseOrders": {
     "actions": {
-      "addItem": "Añadir artículo",
+      "addItem": "Agregar artículo",
       "create": "Crear",
       "landedCost": "Costo de importación",
       "receive": "Recibir",
@@ -1271,6 +1270,7 @@
       "submit": "Enviar"
     },
     "addPurchaseOrder": "Añadir orden de compra",
+    "newPurchaseOrder": "Nueva orden de compra",
     "allVendors": "Todos los proveedores",
     "amountOnOrder": "{{amount}} en pedido",
     "mixedCurrencyOnOrder": "{{count}} órdenes de compra en pedido en varias monedas",
@@ -1419,9 +1419,6 @@
       "repaired": "Reparado"
     },
     "ageAtVendor": "{{days}} d con el proveedor",
-    "filters": {
-      "statusActive": "Se muestran los casos de RMA con estado {{status}}."
-    },
     "detail": {
       "title": "RMA {{id}}",
       "reference": "Referencia de RMA",
@@ -1556,11 +1553,11 @@
   },
   "salesOrders": {
     "actions": {
-      "addLine": "Añadir línea",
+      "addLine": "Agregar línea",
       "confirmShipment": "Confirmar envío",
       "confirming": "Confirmando…",
       "createBackorderPo": "Crear borrador de orden de compra para pedido pendiente",
-      "createDropShipPo": "Crear orden de compra de envío directo",
+      "createDropShipPo": "Agregar orden de compra de envío directo",
       "createPo": "Crear orden de compra",
       "creating": "Creando…",
       "document": "Documento",
@@ -1578,6 +1575,7 @@
       "printLabel": "Imprimir etiqueta"
     },
     "addSalesOrder": "Añadir orden de venta",
+    "newSalesOrder": "Nueva orden de venta",
     "allocationMode": {
       "hard": "Firme",
       "soft": "Flexible"
@@ -1631,7 +1629,7 @@
     "draftPosCreated": "Borradores de órdenes de compra creados: {{numbers}}",
     "dropShipBadge": "Envío directo",
     "dropShipDialog": {
-      "addSerial": "Añadir número de serie",
+      "addSerial": "Agregar número de serie",
       "confirmNote": "Confirme que el proveedor envió las {{count}} unidad(es) pendiente(s) al cliente. La línea se marcará como cumplida; las existencias nunca se modifican.",
       "macPlaceholder": "MAC (opcional)",
       "serialPlaceholder": "Número de serie",
@@ -1676,8 +1674,8 @@
       "unitPriceIn": "Precio unitario ({{currency}})"
     },
     "filters": {
-      "kitUsageActive": "Se muestran las órdenes de venta que usan {{kit}}.",
-      "invoiceableActive": "Se muestran las órdenes de venta con artículos cumplidos y sin facturar."
+      "invoiceable": "Completado, sin facturar",
+      "kit": "Kit: {{kit}}"
     },
     "fromQuote": "Desde cotización",
     "fulfillDialog": {
@@ -1975,7 +1973,7 @@
     "printFailed": "No se pudo imprimir esta etiqueta."
   },
   "transfers": {
-    "addLine": "Añadir línea",
+    "addLine": "Agregar línea",
     "cancelConfirm": "¿Está seguro de que desea cancelar esta transferencia? Esta acción no se puede deshacer.",
     "cancelFailed": "Error al cancelar",
     "cancelTitle": "Cancelar transferencia",
@@ -2047,7 +2045,7 @@
       "open": "Abrir",
       "void": "Anular"
     },
-    "addBill": "Añadir factura",
+    "addBill": "Nueva factura",
     "allStatuses": "Todos los estados",
     "billCreated": "Factura creada (borrador).",
     "billLoadError": "No se pudo cargar la factura.",
@@ -2145,6 +2143,7 @@
   },
   "vendors": {
     "addVendor": "Añadir proveedor",
+    "newVendor": "Nuevo proveedor",
     "columns": {
       "contact": "Contacto",
       "email": "Correo electrónico",

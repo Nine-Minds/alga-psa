@@ -55,7 +55,6 @@ import {
 import type { TicketFilterChangeOptions } from '../lib/ticketFilterChange';
 import { LIST_VIEW_URL_PARAM, type TicketListViewFilters } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   createTicketListViewAdapter,
   ticketListViewPresentation,
@@ -63,6 +62,7 @@ import {
 } from '../lib/ticketListViewAdapter';
 import type { BoardIdentity, BoardListStats } from '../actions/board-actions/boardActions';
 import type { WhereLocationOption } from './WhereLocationFilter';
+import type { WhereContactGroupOption } from '../lib/ticketWhereFilters';
 import type { TicketTemplatePermissions } from './templates/useTicketTemplatePermissions';
 import type { TagPermissions } from '@alga-psa/tags/context';
 
@@ -248,6 +248,8 @@ interface TicketingDashboardContainerProps {
   initialFilterLocations?: WhereLocationOption[];
   /** The client the server loaded those locations for (null = tenant-wide). */
   initialFilterLocationsClientId?: string | null;
+  /** Loaded for the same client as the locations. */
+  initialFilterContactGroups?: WhereContactGroupOption[];
   initialBoardStats?: Record<string, BoardListStats> | null;
   initialBoardIdentities?: BoardIdentity[] | null;
   initialCanManageViewDefaults?: boolean;
@@ -279,6 +281,7 @@ export default function TicketingDashboardContainer({
   initialLastActiveBoardPreference,
   initialFilterLocations,
   initialFilterLocationsClientId = null,
+  initialFilterContactGroups,
   initialBoardStats,
   initialBoardIdentities,
   initialCanManageViewDefaults,
@@ -780,7 +783,7 @@ export default function TicketingDashboardContainer({
 
   /**
    * The list's neutral starting state — what a tab looks like before any stored
-   * view is layered on. Shared by arrival and by the dirty-dot comparison, so
+   * view is layered on. Shared by arrival and by the changed-dot comparison, so
    * "nothing has been changed" means the same thing to both. If they defined it
    * separately, a pristine board would read as permanently dirty.
    */
@@ -1160,37 +1163,11 @@ export default function TicketingDashboardContainer({
     activeFilters.boardIds?.length === 1 ? activeFilters.boardIds[0] : activeFilters.boardId ?? null
   ), [activeFilters.boardIds, activeFilters.boardId]);
 
-  /**
-   * The baseline the live view is compared against for the dirty dot.
-   *
-   * Deliberately the *resolved* view, not the raw stored document. The dot means
-   * "this differs from what arriving here would give you" — so on a board with
-   * no stored view of its own it must compare against the tenant/catalog result
-   * that a fresh arrival actually produces. Comparing against the raw document
-   * would leave the dot lit permanently on every unconfigured board, which makes
-   * it a decoration rather than a signal.
-   */
-  const savedViewForActiveTab = useMemo<TicketViewSettings>(() => {
-    const resolved = resolveViewForBoard(activeBoardIdForView);
-    return {
-      columnVisibility: resolved.columnVisibility,
-      columnOrder: resolved.columnOrder,
-      tagsInlineUnderTitle: resolved.tagsInlineUnderTitle,
-      densityLevel: resolved.densityLevel,
-      // Stored filters replace the neutral baseline wholesale, exactly as arrival
-      // applies them — so a board that stores no filters compares against the
-      // neutral state the list is actually showing, not against {}.
-      filters: Object.keys(resolved.filters).length > 0
-        ? { ...neutralListFilters(), ...resolved.filters }
-        : neutralListFilters(),
-    };
-  }, [activeBoardIdForView, resolveViewForBoard, neutralListFilters]);
-
   /** Whether this tab has a stored document of its own, i.e. Reset has work to do. */
   const hasStoredDefaultForActiveTab = boardViewFor(activeBoardIdForView) !== null;
 
   const handleSavedViewChanged = useCallback((boardId: string | null, saved: TicketViewSettings | null) => {
-    // Record what was just written so the dirty dot clears immediately and a tab
+    // Record what was just written so the changed dot clears immediately and a tab
     // away-and-back reproduces the saved view now, rather than only once the
     // session-cached board options expire and refetch.
     setJustSavedViews(current => ({ ...current, [boardId ?? TENANT_VIEW_KEY]: saved }));
@@ -1245,7 +1222,9 @@ export default function TicketingDashboardContainer({
         : live.filters.boardId ?? null;
       const resolved = resolveViewForBoard(boardId);
       const filters = buildBoardArrivalFilters({
-        baseline: neutralListFilters(),
+        // Arriving at a board keeps "Bundled" as it is; the default view does not, or
+        // switching it would never read as a change.
+        baseline: { ...neutralListFilters(), bundleView: 'bundled' },
         boardSelection,
         viewFilters: validateCapturedFilters(resolved.filters, knownFilterIds, [TICKET_STATUS_FILTER_OPEN, 'all']),
       });
@@ -1366,20 +1345,15 @@ export default function TicketingDashboardContainer({
         useAlgaDeskQuickAddForm={useAlgaDeskQuickAddForm}
         viewPresentation={viewPresentation}
         onViewPresentationChange={handleViewPresentationChange}
-        savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        renderListViewPicker={(searchText) => (
-          <ListViewPicker
-            id="tickets-view-picker"
-            controller={{ ...listViews, currentSearch: searchText.trim() }}
-          />
-        )}
+        listViews={listViews}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}
         initialFilterLocations={initialFilterLocations}
         initialFilterLocationsClientId={initialFilterLocationsClientId}
+        initialFilterContactGroups={initialFilterContactGroups}
         initialBoardStats={initialBoardStats}
         initialBoardIdentities={initialBoardIdentities}
         initialCanManageViewDefaults={initialCanManageViewDefaults}

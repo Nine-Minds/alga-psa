@@ -178,7 +178,11 @@ const dbMocks = vi.hoisted(() => {
       throw new Error(`relation "${normalizedTableName}" does not exist`);
     }
 
-    return createQueryBuilder(rowsByTable[normalizedTableName] ?? []);
+    const rows = rowsByTable[normalizedTableName] ?? [];
+    // These rows stand for periods joined to their contract line, which is active unless a test says otherwise.
+    return createQueryBuilder(normalizedTableName === 'recurring_service_periods'
+      ? rows.map((row) => ({ is_active: true, ...row }))
+      : rows);
   }) as any;
   trx.raw = vi.fn((sql: string) => sql);
 
@@ -235,6 +239,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
   }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
@@ -464,6 +469,9 @@ function buildInvoiceCandidate(
     members,
   };
 }
+
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
 
 describe('AutomaticInvoices recurring due-work UI', () => {
   const originalGetAvailableRecurringDueWork = billingAndTaxActions.getAvailableRecurringDueWork;
@@ -1038,7 +1046,7 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     await screen.findByText('Acme Co');
 
     getAvailableRecurringDueWorkMock.mockClear();
-    const filterInput = document.getElementById('filter-clients-input') as HTMLInputElement;
+    const filterInput = document.getElementById('automatic-invoices-search') as HTMLInputElement;
     expect(filterInput).not.toBeNull();
     fireEvent.change(filterInput, { target: { value: ' Wonder ' } });
 
@@ -1085,10 +1093,10 @@ describe('AutomaticInvoices recurring due-work UI', () => {
     expect(readyGridPage()).toBe('2');
 
     getAvailableRecurringDueWorkMock.mockClear();
-    const filterInput = document.getElementById('filter-clients-input') as HTMLInputElement;
+    const filterInput = document.getElementById('automatic-invoices-search') as HTMLInputElement;
     fireEvent.change(filterInput, { target: { value: 'W' } });
     fireEvent.change(filterInput, { target: { value: '' } });
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) => setTimeout(resolve, 650));
 
     expect(getAvailableRecurringDueWorkMock).not.toHaveBeenCalled();
     expect(readyGridPage()).toBe('2');
