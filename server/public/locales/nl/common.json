@@ -1782,7 +1782,7 @@
       "documentTitle": "{{client}} autoriseren",
       "consentTitle": "Toegang autoriseren",
       "consentRequest": "<strong>{{client}}</strong> vraagt toegang tot AlgaPSA <em>namens u</em>.",
-      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Instellingen → MCP.",
+      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Profiel → API & MCP.",
       "approve": "Goedkeuren",
       "deny": "Weigeren"
     },

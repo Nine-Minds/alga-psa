@@ -1782,7 +1782,7 @@
       "documentTitle": "Authorize {{client}}",
       "consentTitle": "Authorize access",
       "consentRequest": "<strong>{{client}}</strong> is requesting access to AlgaPSA <em>as you</em>.",
-      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Settings → MCP.",
+      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Profile → API & MCP.",
       "approve": "Approve",
       "deny": "Deny"
     },

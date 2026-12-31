@@ -1782,7 +1782,7 @@
       "documentTitle": "Ge {{client}} behörighet",
       "consentTitle": "Ge åtkomst",
       "consentRequest": "<strong>{{client}}</strong> begär åtkomst till AlgaPSA <em>i ditt namn</em>.",
-      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Inställningar → MCP.",
+      "consentScope": "Den kommer att kunna använda MCP-verktygen med dina behörigheter i den här arbetsytan. Du kan när som helst koppla från den via Profil → API och MCP.",
       "approve": "Godkänn",
       "deny": "Neka"
     },

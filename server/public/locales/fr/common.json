@@ -1783,7 +1783,7 @@
       "documentTitle": "Autoriser {{client}}",
       "consentTitle": "Autoriser l’accès",
       "consentRequest": "<strong>{{client}}</strong> demande à accéder à AlgaPSA <em>en votre nom</em>.",
-      "consentScope": "Cette application pourra utiliser les outils MCP avec vos propres autorisations dans cet espace de travail. Vous pouvez la déconnecter à tout moment dans Paramètres → MCP.",
+      "consentScope": "Cette application pourra utiliser les outils MCP avec vos propres autorisations dans cet espace de travail. Vous pouvez la déconnecter à tout moment dans Profil → API et MCP.",
       "approve": "Approuver",
       "deny": "Refuser"
     },
