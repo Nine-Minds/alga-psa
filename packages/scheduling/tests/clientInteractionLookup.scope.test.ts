@@ -35,6 +35,8 @@ function makeBuilder(table: string) {
     _restricted: false,
     _selectAll: false,
   };
+  // applyReadScope compiles onto builder.client.queryBuilder(); hand back this builder so the fake compiler marks it restricted.
+  b.client = { queryBuilder: () => b };
   b.select = (...cols: string[]) => {
     if (baseTable === 'clients' && cols[0] === '*') {
       b._selectAll = true;
@@ -120,8 +122,27 @@ vi.mock('@alga-psa/authorization/kernel', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/authorization/kernel')>();
   return {
     ...actual,
-    RequestLocalAuthorizationCache: class {},
+    // Main's createClientScopeContext loads the subject through requestCache.getOrLoad.
+    RequestLocalAuthorizationCache: class {
+      private entries = new Map<string, Promise<unknown>>();
+      getOrLoad<T>(key: string, load: () => Promise<T>): Promise<T> {
+        if (!this.entries.has(key)) this.entries.set(key, load());
+        return this.entries.get(key) as Promise<T>;
+      }
+    },
     matchRulesForAction: (rules: unknown[]) => rules,
+    compileResourceReadAuthorizationSql: (qb: any) => {
+      qb._restricted = true;
+      return { supported: true };
+    },
+  };
+});
+
+// Main's readScope imports the compiler from its own module rather than the kernel barrel, so fake it at that module too.
+vi.mock('@alga-psa/authorization/kernel/relationshipTemplates', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/authorization/kernel/relationshipTemplates')>();
+  return {
+    ...actual,
     compileResourceReadAuthorizationSql: (qb: any) => {
       qb._restricted = true;
       return { supported: true };

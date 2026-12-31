@@ -20,9 +20,9 @@ describe('AssetBentoLayout focus drawer', () => {
   });
 
   it('gives the edit view Save and Cancel in that footer', () => {
-    expect(source).toContain('id="asset-bento-focus-cancel"');
-    expect(source).toContain('id="asset-bento-focus-save"');
-    expect(source).toContain('type="submit" form="asset-edit-form"');
+    // FormActions derives asset-bento-focus-cancel and asset-bento-focus-save.
+    expect(source).toMatch(/<FormActions\s+id="asset-bento-focus"\s+mode="edit"/);
+    expect(source).toContain('form="asset-edit-form"');
     expect(source).toContain('onSavingChange={setEditSaving}');
     // The form's own trailing row would otherwise duplicate them.
     expect(source).toContain('hideActions');

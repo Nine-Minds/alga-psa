@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -206,24 +207,16 @@ export function AdHocDetailPanel({ activityId, onClose, onActionComplete }: AdHo
         </div>
 
         <div className="flex-shrink-0 border-t border-gray-200 px-6 py-4 space-y-3">
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              id={`adhoc-cancel-${activityId}`}
-              variant="outline"
-              onClick={onClose}
-            >
-              {t('drawer.actions.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button
-              id={`adhoc-save-${activityId}`}
-              onClick={handleSave}
-              disabled={!canSave}
-            >
-              {isSaving
-                ? t('drawer.actions.saving', { defaultValue: 'Saving...' })
-                : t('drawer.actions.save', { defaultValue: 'Save' })}
-            </Button>
-          </div>
+          <FormActions
+            id={`adhoc-${activityId}`}
+            cancelId={`adhoc-cancel-${activityId}`}
+            saveId={`adhoc-save-${activityId}`}
+            mode="edit"
+            isSaving={isSaving}
+            saveDisabled={!canSave}
+            onCancel={onClose}
+            onSave={handleSave}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button
               id={`adhoc-toggle-done-${activityId}`}

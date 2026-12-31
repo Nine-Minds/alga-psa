@@ -4,8 +4,8 @@ import { forcedValue } from '@alga-psa/core/capability';
 import { resolveCoManagedUpgradeAccess } from '@alga-psa/co-managed';
 
 /** Upgrade admission also serves former customers, whose completion receipt survives participation.
- * Keep the kill switch ahead of connection acquisition; the domain gate checks the release flag,
- * relationship, closure wiring and completion receipt before returning an open state. */
+ * Keep the kill switch ahead of connection acquisition; the domain gate checks the relationship,
+ * closure wiring and completion receipt before returning an open state. */
 export async function requireCoManagedUpgradeAccess(tenant: string) {
   const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
   if (forced === 'off' || forced === 'malformed') throw new CapabilityUnavailableError();

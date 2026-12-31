@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { installExtensionForCurrentTenantV2 } from '@ee/lib/actions/extRegistryV2Actions';
+import { bundleRefusalStatus } from '@ee/lib/actions/extRegistryV2Errors';
 import { TIER_FEATURES } from '@alga-psa/types';
 import { withApiKeyAuth } from '@/lib/api/middleware/apiAuthMiddleware';
 import {
@@ -25,6 +26,10 @@ const installHandler = withPermission('extension', 'write')(
     await assertTenantTierAccess(req.context!.tenant, TIER_FEATURES.EXTENSIONS);
 
     const result = await installExtensionForCurrentTenantV2({ registryId: body.registryId!, version: body.version! });
+    const refusalStatus = bundleRefusalStatus(result.code);
+    if (refusalStatus) {
+      return NextResponse.json({ success: false, code: result.code, message: result.message }, { status: refusalStatus });
+    }
 
     return createSuccessResponse(
       {

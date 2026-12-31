@@ -193,7 +193,7 @@ const body = (serviceId: string, extra: Record<string, unknown> = {}) =>
 
 // stock_movements is an append-only ledger app_user cannot delete; best-effort cleanup, residue is inert.
 async function cleanup(tenant: string) {
-  for (const name of ['project_materials', 'projects', 'statuses', 'clients', 'stock_movements', 'stock_units', 'stock_levels',
+  for (const name of ['project_materials', 'checkouts', 'assets', 'asset_statuses', 'asset_associations', 'asset_history', 'asset_tag_claims', 'asset_number_reservations', 'next_number', 'projects', 'statuses', 'clients', 'stock_movements', 'stock_units', 'stock_levels',
     'product_inventory_settings', 'stock_locations', 'service_catalog', 'service_types', 'api_keys', 'role_permissions',
     'user_roles', 'permissions', 'roles', 'users']) {
     await table(tenant, name).del().catch(() => undefined);
@@ -261,9 +261,86 @@ describe('project materials REST API (integration)', () => {
 
     const res = await add(f, body(f.serializedId, { quantity: 1, unit_id: f.unitId }));
     expect(res.status).toBe(201);
+    expect((await res.json()).data).not.toHaveProperty('warnings');
     const unit = await table(f.tenant, 'stock_units').where({ unit_id: f.unitId }).first();
     expect(unit.status).not.toBe('in_stock');
     expect(Number((await level(f, f.serializedId)).quantity_on_hand)).toBe(0);
+  }, HOOK_TIMEOUT);
+
+  // S44: a refused asset link happens after the delivery committed, so the material add still succeeds (201)
+  // and the reason comes back as `warnings`. Seeds an asset-creating serialized product plus assets that conflict.
+  const seedAssetCreatingUnit = async (f: Fixture, serial: string) => {
+    const serviceId = randomUUID();
+    const typeRow = await table(f.tenant, 'service_types').first('id');
+    await table(f.tenant, 'service_catalog').insert({
+      tenant: f.tenant, service_id: serviceId, service_name: 'Asset Router', description: 'Asset Router',
+      custom_service_type_id: typeRow.id, billing_method: 'usage', default_rate: 500, unit_of_measure: 'each',
+      category_id: null, tax_rate_id: null, item_kind: 'product', is_active: true, sku: `SKU-${serviceId.slice(0, 8)}`,
+      cost: 200, cost_currency: 'USD',
+    });
+    await table(f.tenant, 'product_inventory_settings').insert({
+      tenant: f.tenant, service_id: serviceId, track_stock: true, is_serialized: true, is_kit: false,
+      creates_asset_on_delivery: true, default_asset_type: 'unknown', average_cost: 200, cost_currency: 'USD',
+      default_location_id: f.warehouseId,
+    });
+    await table(f.tenant, 'stock_levels').insert({
+      tenant: f.tenant, service_id: serviceId, location_id: f.warehouseId, quantity_on_hand: 1, reserved_quantity: 0, held_quantity: 0,
+    });
+    const unitId = randomUUID();
+    await table(f.tenant, 'stock_units').insert({
+      tenant: f.tenant, unit_id: unitId, service_id: serviceId, serial_number: serial, status: 'in_stock',
+      location_id: f.warehouseId, received_at: db.fn.now(),
+    });
+    return { serviceId, unitId };
+  };
+  const insertAsset = async (f: Fixture, clientId: string, serial: string, name: string) => {
+    await table(f.tenant, 'assets').insert({
+      tenant: f.tenant, asset_id: randomUUID(), asset_tag: `TAG-${randomUUID().slice(0, 8)}`, name, status: 'active',
+      asset_type: 'unknown', client_id: clientId, serial_number: serial,
+    });
+  };
+  const assetCount = async (f: Fixture) => Number((await table(f.tenant, 'assets').count('* as c').first() as any).c);
+
+  it.each([
+    ['serial belongs to another client asset', 'belongs to a different client', true],
+    ['ambiguous serial', 'Several existing assets match serial', false],
+  ])('S44: %s - 201 with the DeliveredAssetWarning in data.warnings and no asset or checkout created', async (_n, expected, crossClient) => {
+    const f = await seed();
+    const serial = `SN-API-${randomUUID().slice(0, 6).toUpperCase()}`;
+    const otherClient = randomUUID();
+    await table(f.tenant, 'clients').insert({ tenant: f.tenant, client_id: otherClient, client_name: 'Other client' });
+    if (crossClient) {
+      await insertAsset(f, otherClient, serial, 'Foreign');
+    } else {
+      await insertAsset(f, f.clientId, serial, 'Twin A');
+      await insertAsset(f, f.clientId, serial.toLowerCase(), 'Twin B');
+    }
+    const { serviceId, unitId } = await seedAssetCreatingUnit(f, serial);
+    const before = await assetCount(f);
+
+    const res = await add(f, body(serviceId, { quantity: 1, unit_id: unitId }));
+    expect(res.status).toBe(201);
+    const data = (await res.json()).data;
+    expect(data).toMatchObject({ project_id: f.projectId, service_id: serviceId });
+    expect(data.warnings).toHaveLength(1);
+    expect(data.warnings[0]).toContain(expected);
+    expect(await assetCount(f)).toBe(before);
+    expect((await table(f.tenant, 'stock_units').where({ unit_id: unitId }).first() as any).asset_id).toBeNull();
+    expect(await table(f.tenant, 'checkouts').where({ item_kind: 'asset' })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('S44: a delivery with no matching asset creates the asset through the API-key user context, with no warnings', async () => {
+    const f = await seed();
+    await table(f.tenant, 'asset_statuses').insert(
+      [['active', 'Active', 'deployable', 0], ['held_by_msp', 'Held by MSP', 'pending', 1], ['retired', 'Retired', 'archived', 4]]
+        .map(([slug, label, kind, display_order]) => ({ tenant: f.tenant, slug, label, kind, display_order, is_builtin: true, is_active: true })),
+    );
+    const { serviceId, unitId } = await seedAssetCreatingUnit(f, `SN-NEW-${randomUUID().slice(0, 6).toUpperCase()}`);
+    const res = await add(f, body(serviceId, { quantity: 1, unit_id: unitId }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).not.toHaveProperty('warnings');
+    expect(await assetCount(f)).toBe(1);
+    expect((await table(f.tenant, 'stock_units').where({ unit_id: unitId }).first() as any).asset_id).toBeTruthy();
   }, HOOK_TIMEOUT);
 
   it('T003: deleting the material returns on-hand and empties the list; a material of another project is a 404 and survives', async () => {

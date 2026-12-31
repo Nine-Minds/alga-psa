@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const getServicesMock = vi.hoisted(() => vi.fn());
@@ -45,6 +45,10 @@ const tMock = vi.hoisted(() => (
   }
 ));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 vi.mock('react-hot-toast', () => ({
   default: toastMock,
   toast: toastMock,
@@ -84,6 +88,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     columns,
     onRowClick,
     rowClassName,
+    onPageChange,
   }: {
     id: string;
     data: Array<Record<string, any>>;
@@ -94,8 +99,10 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
     }>;
     onRowClick?: (row: Record<string, any>) => void;
     rowClassName?: (row: Record<string, any>) => string;
+    onPageChange?: (page: number) => void;
   }) => (
     <div data-testid={id}>
+      <button type="button" onClick={() => onPageChange?.(3)}>Page 3</button>
       <div role="row" data-testid={`${id}-header`}>
         {columns.map((column, columnIndex) => (
           <span key={columnIndex}>{column.title}</span>
@@ -212,6 +219,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 async function renderProducts() {
@@ -219,7 +227,74 @@ async function renderProducts() {
   await screen.findByTestId('data-row-prod-1');
 }
 
+// A list keeps its filters in the page address, so no test may see those of the one before.
+beforeEach(() => window.history.replaceState(null, '', '/'));
+
 describe('ProductsManager bulk selection', () => {
+  it('debounces typed searches and resets pagination and selection', async () => {
+    await renderProducts();
+    // Hold the page-3 response: the table shows a spinner instead of rows until it arrives,
+    // so the row checkbox must be awaited rather than assumed once the fetch has started.
+    let resolvePage3!: (value: unknown) => void;
+    getServicesMock.mockImplementationOnce(() => new Promise((resolve) => { resolvePage3 = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Page 3' }));
+    await waitFor(() => expect(getServicesMock).toHaveBeenLastCalledWith(3, 10, expect.anything()));
+    expect(rowCheckbox('prod-1')).toBeNull();
+    await act(async () => {
+      resolvePage3({ services: products, totalCount: products.length, page: 3, pageSize: 10 });
+    });
+    await waitFor(() => expect(rowCheckbox('prod-1')).not.toBeNull());
+    fireEvent.click(rowCheckbox('prod-1'));
+    await screen.findByText('1 selected');
+    getServicesMock.mockClear();
+    vi.useFakeTimers();
+
+    const input = screen.getByPlaceholderText('Search by name, SKU, description...');
+    fireEvent.change(input, { target: { value: 'Rub' } });
+    await act(async () => { vi.advanceTimersByTime(200); });
+    fireEvent.change(input, { target: { value: ' Ruby ' } });
+    expect(input).toHaveValue(' Ruby ');
+    await act(async () => { vi.advanceTimersByTime(499); });
+    expect(getServicesMock).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(1); });
+
+    expect(getServicesMock).toHaveBeenCalledTimes(1);
+    expect(getServicesMock).toHaveBeenLastCalledWith(1, 10, expect.objectContaining({ search: 'Ruby' }));
+    expect(bulkBar()).toBeNull();
+  });
+
+  it('clears the applied search and cancels pending typing', async () => {
+    await renderProducts();
+    vi.useFakeTimers();
+    const input = screen.getByPlaceholderText('Search by name, SKU, description...');
+    fireEvent.change(input, { target: { value: 'Ruby' } });
+    await act(async () => { vi.advanceTimersByTime(500); });
+    fireEvent.change(input, { target: { value: 'Slippers' } });
+    fireEvent.click(document.getElementById('products-reset')!);
+    await act(async () => { vi.advanceTimersByTime(500); });
+
+    expect(input).toHaveValue('');
+    expect(getServicesMock).toHaveBeenLastCalledWith(1, 10, expect.objectContaining({ search: undefined }));
+    expect(getServicesMock.mock.calls.some(([, , filters]) => filters.search === 'Slippers')).toBe(false);
+  });
+
+  it('keeps the latest search results when an older request finishes last', async () => {
+    await renderProducts();
+    let resolveOlder!: (result: { services: typeof products; totalCount: number }) => void;
+    getServicesMock.mockImplementationOnce(() => new Promise((resolve) => { resolveOlder = resolve; }));
+    vi.useFakeTimers();
+    const input = screen.getByPlaceholderText('Search by name, SKU, description...');
+    fireEvent.change(input, { target: { value: 'Ruby' } });
+    await act(async () => { vi.advanceTimersByTime(500); });
+    getServicesMock.mockResolvedValueOnce({ services: [products[1]], totalCount: 1 });
+    fireEvent.change(input, { target: { value: 'other' } });
+    await act(async () => { vi.advanceTimersByTime(500); });
+    await act(async () => { resolveOlder({ services: [products[0]], totalCount: 1 }); });
+
+    expect(screen.queryByTestId('data-row-prod-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('data-row-prod-2')).toBeInTheDocument();
+  });
+
   it('ticks one row into the selection without opening the edit dialog', async () => {
     await renderProducts();
 
@@ -321,7 +396,7 @@ describe('ProductsManager bulk permanent delete', () => {
     fireEvent.click(barButton('delete'));
 
     // Destructive: nothing is issued until the dialog is confirmed.
-    await screen.findByText('Delete Products Permanently');
+    await screen.findByText('Delete products permanently');
     expect(checkProductCanBeDeletedMock).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -345,7 +420,7 @@ describe('ProductsManager bulk permanent delete', () => {
     await screen.findByText('2 selected');
 
     fireEvent.click(barButton('delete'));
-    await screen.findByText('Delete Products Permanently');
+    await screen.findByText('Delete products permanently');
     fireEvent.click(
       document.getElementById('products-bulk-delete-dialog-confirm') as HTMLButtonElement,
     );

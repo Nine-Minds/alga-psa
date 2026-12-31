@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return {};
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  return { title: t('msp.coManaged.title', { defaultValue: 'Co-Managed IT' }) };
+  return { title: t('msp.coManaged.title', { defaultValue: 'Co-managed IT' }) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,7 +44,7 @@ export default async function CoManagedPage({ searchParams }: { searchParams?: P
   // Commercial eligibility alone gets the pool and nothing else: no client query is even read, so a
   // `clientId` confers no authority, and none of the operational readers mount.
   if (access.commercial && !access.operational) return <CoManagedPurchaseOverview />;
-  if (access.trial && !access.operational) return <CoManagedSeatTrialSection />;
+  if (access.trial && !access.operational) return <CoManagedSeatTrialSection standalone />;
   if (!access.served) notFound();
   const clientId = (await searchParams)?.clientId;
   // The pool's "free to allocate" line links to Clients only for an actor who may open them.
@@ -53,5 +53,6 @@ export default async function CoManagedPage({ searchParams }: { searchParams?: P
   // When both paths apply, the existing overview carries the pool in place of its capacity line.
   return <CoManagedOverview
     initialClientId={typeof clientId === 'string' && UUID.test(clientId) ? clientId : undefined}
+    archiveHref={access.operational ? '/msp/co-managed/archive' : undefined}
     purchasePool={access.commercial ? <CoManagedPurchasePool clientsHref={canOpenClients ? '/msp/clients' : undefined} /> : access.trial ? <CoManagedSeatTrialSection /> : undefined} />;
 }

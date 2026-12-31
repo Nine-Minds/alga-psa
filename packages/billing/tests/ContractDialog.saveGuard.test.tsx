@@ -5,7 +5,7 @@
 // left a second contract behind — the duplicate this card exists to stop.
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
@@ -118,7 +118,7 @@ const pendingSave = () => {
   actionMocks.saveQuickAddContract.mockImplementation(
     () => new Promise((resolve) => { release = resolve; }),
   );
-  return () => release({ contract_id: 'contract-1', contract_line_ids: [] });
+  return () => act(async () => { release({ contract_id: 'contract-1', contract_line_ids: [] }); });
 };
 
 const fillForm = async () => {
@@ -126,13 +126,14 @@ const fillForm = async () => {
   fireEvent.change(document.getElementById('contract-name')!, { target: { value: 'Double Clicked' } });
   fireEvent.click(screen.getByTestId('client-picker'));
   fireEvent.click(screen.getAllByTestId('date-picker')[0]);
+  await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
 };
 
 describe('ContractDialog save guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
-      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD' },
+      { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );
     actionMocks.getContractLinePresets.mockResolvedValue([]);
     actionMocks.getContractLinePresetServiceCounts.mockResolvedValue({});
@@ -149,7 +150,7 @@ describe('ContractDialog save guard', () => {
     fireEvent.submit(form);
 
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
-    release();
+    await release();
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
   });
 
@@ -166,7 +167,7 @@ describe('ContractDialog save guard', () => {
     // Both ways out of the dialog are closed while the save is in flight.
     await waitFor(() => expect(saveButton.disabled).toBe(true));
     expect((document.getElementById('save-draft-btn') as HTMLButtonElement).disabled).toBe(true);
-    release();
+    await release();
   });
 
   it('saves once when Save as Draft is clicked twice', async () => {
@@ -180,10 +181,12 @@ describe('ContractDialog save guard', () => {
 
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(1));
     expect(actionMocks.saveQuickAddContract.mock.calls[0][0]).toMatchObject({ save_as_active: false });
-    release();
+    await release();
   });
 
-  it('lets the operator save again after a refused save', async () => {
+  it('shows why a save was refused, then lets the operator save again', async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
     actionMocks.saveQuickAddContract
       .mockResolvedValueOnce({ actionError: 'That billing profile belongs to a different client.' })
       .mockResolvedValueOnce({ contract_id: 'contract-1', contract_line_ids: [] });
@@ -193,6 +196,10 @@ describe('ContractDialog save guard', () => {
     const form = document.getElementById('contract-dialog-form')!;
     fireEvent.submit(form);
     await screen.findByText('That billing profile belongs to a different client.');
+    // The form is complete, so the refusal is not a list of missing fields, and
+    // it is scrolled to: it shows above the presets that usually cause it.
+    expect(screen.queryByText('Please fill in the required fields:')).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
 
     fireEvent.submit(form);
     await waitFor(() => expect(actionMocks.saveQuickAddContract).toHaveBeenCalledTimes(2));

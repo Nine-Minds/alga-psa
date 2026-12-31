@@ -1,16 +1,30 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as LucideIcons from 'lucide-react';
 import {
+  ArrowLeftRight,
+  BookOpen,
   ExternalLink,
+  FileText,
+  GitBranch,
+  Github,
+  Globe,
+  Hash,
+  Link,
   Link2,
   Loader2,
+  Mail,
+  MessageSquare,
+  MessagesSquare,
   MoreVertical,
-  Plus,
+  Plug,
+  SquareKanban,
+  Ticket,
+  Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -30,7 +44,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import type { ExternalLinkRelationship, ExternalSystemActor } from '@alga-psa/types';
+import { externalRecordReference, type ExternalLinkRelationship, type ExternalSystemActor } from '@alga-psa/types';
 import { ExternalLinkFields, resolveExternalLinkPreview } from './ExternalLinkFields';
 import type {
   ExternalSystemOption,
@@ -72,9 +86,28 @@ function toLucideName(iconName: string): string {
     .join('');
 }
 
+const EXTERNAL_SYSTEM_ICON_MAP: Record<string, LucideIcon> = {
+  ArrowLeftRight,
+  BookOpen,
+  ExternalLink,
+  FileText,
+  GitBranch,
+  Github,
+  Globe,
+  Hash,
+  Link,
+  Link2,
+  Mail,
+  MessageSquare,
+  MessagesSquare,
+  Plug,
+  SquareKanban,
+  Ticket,
+  Webhook,
+};
+
 function ExternalSystemIcon({ iconName, className = 'h-4 w-4' }: { iconName: string; className?: string }) {
-  const iconExports = LucideIcons as unknown as Record<string, LucideIcon>;
-  const IconComponent = iconExports[toLucideName(iconName)] ?? Link2;
+  const IconComponent = EXTERNAL_SYSTEM_ICON_MAP[toLucideName(iconName)] ?? Link2;
   return <IconComponent className={className} aria-hidden />;
 }
 
@@ -295,14 +328,12 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
       if (!form.externalId.trim()) {
-        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required.'));
+        setDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
         return;
       }
     }
-    // The saved link must resolve to a clickable destination: an explicit URL,
-    // or a template with every placeholder it needs (e.g. a realm). This blocks
-    // a GitHub link with neither realm nor URL, same as the server.
-    if (selectedSystem && !previewHref) {
+    // Match the server destination contract, including retained text identities.
+    if (selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())) {
       setDialogError(
         t(
           'externalLinks.errors.urlRequired',
@@ -418,7 +449,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
       >
         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
         {editingLink
-          ? t('externalLinks.actions.save', 'Save')
+          ? t('common:actions.saveChanges')
           : t('externalLinks.actions.add', 'Add link')}
       </Button>
     </div>
@@ -461,9 +492,8 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         ) : (
           <div className="space-y-1">
             {ticketLevelLinks.map((link) => {
-              const labelText = link.realm
-                ? `${link.realm}/${link.external_id}`
-                : link.external_id;
+              const systemLabel = link.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : link.display.label;
+              const labelText = externalRecordReference(link);
               return (
                 <div
                   key={link.link_id}
@@ -478,12 +508,12 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         href={link.display.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`${link.title ?? link.display.label} · ${labelText}`}
+                        title={`${link.title ?? systemLabel} · ${labelText}`}
                         className="flex max-w-full flex-col text-sm text-primary-600 hover:underline dark:text-primary-400"
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </a>
                     ) : (
@@ -494,9 +524,9 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                           'No URL available for this reference',
                         )}
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </span>
                     )}
@@ -556,16 +586,14 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         )}
 
         {!isLoading && ticketLevelLinks.length === 0 && !disabled ? (
-          <Button
+          <CreateButton
             id={`${id}-empty-add-button`}
             type="button"
             variant="outline"
             size="sm"
             onClick={openAdd}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t('externalLinks.actions.add', 'Add link')}
-          </Button>
+            label={t('externalLinks.actions.add', 'Add link')}
+          />
         ) : null}
       </div>
 

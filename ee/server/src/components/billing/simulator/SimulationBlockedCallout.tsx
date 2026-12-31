@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { formatScheduleDiagnosticParams } from "./formatScheduleDiagnosticParams";
 import type { SimulationDiagnostic } from "@alga-psa/types";
 import { Alert, AlertDescription, AlertTitle } from "@alga-psa/ui/components/Alert";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
@@ -8,14 +9,15 @@ import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 const NAMESPACE_PREFIX = "msp/contracts:";
 
 /**
- * The localized sentence for a blocking diagnostic. `message_key` is a
- * namespaced key (`msp/contracts:contractSimulator.errors.…`); the English
- * `message` is the fallback if a locale lacks it.
+ * The localized sentence for a diagnostic — blocking ones here, and the run's
+ * notes in the workspace. `message_key` is a namespaced key
+ * (`msp/contracts:contractSimulator.…`); the English `message` is the fallback
+ * if a locale lacks it.
  */
 export function useBlockingDiagnosticMessage(): (
   diagnostic: SimulationDiagnostic,
 ) => string {
-  const { t } = useTranslation("msp/contracts");
+  const { t, i18n } = useTranslation("msp/contracts");
   return (diagnostic) => {
     if (!diagnostic.message_key) return diagnostic.message;
     const key = diagnostic.message_key.startsWith(NAMESPACE_PREFIX)
@@ -23,7 +25,7 @@ export function useBlockingDiagnosticMessage(): (
       : diagnostic.message_key;
     return t(key, {
       defaultValue: diagnostic.message,
-      ...(diagnostic.message_params ?? {}),
+      ...formatScheduleDiagnosticParams(diagnostic.message_params ?? {}, i18n?.resolvedLanguage ?? i18n?.language ?? "en"),
     });
   };
 }

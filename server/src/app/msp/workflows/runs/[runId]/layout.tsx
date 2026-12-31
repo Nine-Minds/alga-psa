@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.workflows.runs.detail.layout.title', { defaultValue: 'Workflow Run' }),
+    title: t('msp.workflows.runs.detail.layout.title', { defaultValue: 'Workflow run' }),
   };
 }
 

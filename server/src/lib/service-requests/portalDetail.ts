@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { getServiceRequestVisibilityProvider } from './providers/registry';
 import type { ServiceRequestDefinitionShape } from './domain';
+import type { RequestableEquipmentItem } from './equipmentField';
 import { isAudienceSatisfied, loadRequesterRecord } from './definitionAudience';
 import type { ServiceRequestPortalCatalogContext } from './portalCatalog';
 import { resolveStaticDefaultValues } from './basicFormBuilder';
@@ -76,6 +77,8 @@ export interface ServiceRequestPortalFormView {
    * sees which provider the definition uses or what else its config holds.
    */
   visibilityRules: VisibilityRule[];
+  /** The requester's client's requestable equipment; present only when the form has an Equipment field and `asset-checkout` is on. */
+  equipmentItems?: RequestableEquipmentItem[];
 }
 
 export function toPortalFormView(

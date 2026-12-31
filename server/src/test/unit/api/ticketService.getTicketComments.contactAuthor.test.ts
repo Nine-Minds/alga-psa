@@ -28,7 +28,7 @@ describe('TicketService ticket comments contact authorship contract', () => {
     expect(source).toContain("NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')");
     expect(source).toContain("NULLIF(TRIM(uc.full_name), '')");
     expect(source).toContain("NULLIF(TRIM(u.email), '')");
-    expect(source).toContain('created_by_name: comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata)');
+    expect(source).toContain('created_by_name: retainedCommentAuthorLabel(comment) || comment.created_by_name || comment.author_contact_name || inboundSenderLabel(comment.metadata)');
   });
 
   it('T034: contact-authored ticket comment payload parses without response validation errors', () => {

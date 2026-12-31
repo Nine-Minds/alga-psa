@@ -36,6 +36,16 @@ vi.mock('@alga-psa/db', async () => {
   };
 });
 
+// The reports hub's access gate (internal-only, product, tier, permissions) resolves the tenant's
+// product through the admin connection and is covered by its own tests in `packages/reporting`. This
+// suite pins the report arithmetic against a real database, so the gate is stubbed open — the same
+// stub the profitability suite next door uses. The report's own `billing_profile_report:read` check
+// runs before it and is untouched, which is what T023 asserts.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 // T023 revokes the report permission through this ref. vi.mock factories are
 // hoisted above module scope, so it has to be hoisted with them.
 const permittedRef = vi.hoisted(() => ({ value: true }));

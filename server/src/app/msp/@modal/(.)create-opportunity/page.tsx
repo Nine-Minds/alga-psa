@@ -9,7 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('msp.createOpportunity.title', { defaultValue: 'Create Opportunity' }),
+    title: t('msp.createOpportunity.title', { defaultValue: 'Create opportunity' }),
   };
 }
 

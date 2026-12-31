@@ -50,6 +50,10 @@ vi.mock('@alga-psa/integrations/actions', () => ({
   validateEntraDirectConnection: vi.fn(),
 }));
 
+vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
+  searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
+}));
+
 // The tabs behind the overview have their own suites; the console only needs to
 // prove it mounts them.
 vi.mock('@ee/components/settings/integrations/EntraTenantMappingTable', () => ({

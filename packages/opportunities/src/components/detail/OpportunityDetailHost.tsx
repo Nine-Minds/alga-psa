@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
+import BackNav from '@alga-psa/ui/components/BackNav';
+import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -103,6 +104,7 @@ export function OpportunityDetailHost({
   // re-fetches on router.refresh() and the prop effect below re-syncs; in the
   // drawer no server component re-renders, so the host re-fetches for itself.
   const [detail, setDetail] = useState<IOpportunityDetail>(initialDetail);
+  useRecordCrumb(detail.title);
   const [loseOpen, setLoseOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -251,20 +253,15 @@ export function OpportunityDetailHost({
 
   return (
     <>
-      {isInDrawer ? null : (
-        <Button
-          id="opportunity-back-to-list"
-          size="sm"
-          variant="ghost"
-          className="mb-3"
-          onClick={() => router.push(`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`)}
-        >
-          <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
-          {t('opportunities.detail.backToList', 'Back to opportunities')}
-        </Button>
-      )}
       <OpportunityDetailView
         detail={detail}
+        back={isInDrawer ? null : (
+          <BackNav
+            id="opportunity-back-to-list"
+            href={`/msp/opportunities?tab=${encodeURIComponent(returnTab ?? 'queue')}`}
+            backTo="opportunities"
+          />
+        )}
         timeline={
           <OpportunityPlanPanel
             opportunityId={detail.opportunity_id}

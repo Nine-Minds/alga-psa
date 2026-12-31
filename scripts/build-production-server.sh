@@ -3,8 +3,7 @@
 # exactly the way the builder stages of Dockerfile.build and
 # ee/server/Dockerfile.build do it: assemblyscript templates, every upstream
 # package through Nx, then `next build --webpack` with the edition's module
-# resolution. Running it on the host lets the Nx package cache survive between
-# builds; production webpack caching is disabled to bound compilation memory.
+# resolution. Production webpack caching is disabled to bound compilation memory.
 #
 #   scripts/build-production-server.sh community|enterprise
 #
@@ -35,10 +34,6 @@ export NODE_ENV=production
 export NODE_OPTIONS="--max-old-space-size=${NEXT_BUILD_MAX_OLD_SPACE_SIZE:-12288}"
 export NEXT_TELEMETRY_DISABLED=1
 export NEXT_PUBLIC_FORCE_FEATURE_FLAGS="${NEXT_PUBLIC_FORCE_FEATURE_FLAGS:-}"
-# A restored .nx/cache was written by another machine, which Nx otherwise
-# refuses to read ("Unrecognized Cache Artifacts"); its entries are still
-# content-addressed, so accept them.
-export NX_REJECT_UNKNOWN_LOCAL_CACHE=0
 phase_started=$SECONDS
 phase() { # <name> — report the previous phase's duration and start the next
   if [ -n "${phase_name:-}" ]; then echo "== $phase_name finished in $((SECONDS - phase_started))s"; fi

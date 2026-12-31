@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   minorUnitsToRateText,
-  rateInputStep,
+  parseRateTextToMinorUnits,
   rateTextToMinorUnits,
   rescaleRateToCurrency,
 } from './rateInput';
@@ -15,6 +15,17 @@ describe('catalog rate inputs follow the currency exponent', () => {
     expect(rateTextToMinorUnits('50', 'KWD')).toBe(50000);
     expect(rateTextToMinorUnits('12.5', 'USD')).toBe(1250);
     expect(rateTextToMinorUnits('', 'USD')).toBe(0);
+  });
+
+  it('parses only complete decimal amounts within the currency precision', () => {
+    expect(parseRateTextToMinorUnits('1700', 'JPY')).toBe(1700);
+    expect(parseRateTextToMinorUnits('17.25', 'CAD')).toBe(1725);
+    expect(parseRateTextToMinorUnits('17.25', 'USD')).toBe(1725);
+    expect(parseRateTextToMinorUnits('0', 'JPY')).toBe(0);
+    expect(parseRateTextToMinorUnits('0.4', 'JPY')).toBeNull();
+    expect(parseRateTextToMinorUnits('0x10', 'CAD')).toBeNull();
+    expect(parseRateTextToMinorUnits('17.251', 'CAD')).toBeNull();
+    expect(parseRateTextToMinorUnits('17.25usd', 'USD')).toBeNull();
   });
 
   it('prints stored minor units with the currency\'s digit count', () => {
@@ -35,11 +46,5 @@ describe('catalog rate inputs follow the currency exponent', () => {
     expect(rescaleRateToCurrency(5000, 'USD', 'JPY')).toBe(50);
     expect(rescaleRateToCurrency(50, 'JPY', 'USD')).toBe(5000);
     expect(rescaleRateToCurrency(5000, 'USD', 'USD')).toBe(5000);
-  });
-
-  it('steps whole units on a zero-decimal currency', () => {
-    expect(rateInputStep('USD')).toBe('0.01');
-    expect(rateInputStep('JPY')).toBe('1');
-    expect(rateInputStep('KWD')).toBe('0.001');
   });
 });

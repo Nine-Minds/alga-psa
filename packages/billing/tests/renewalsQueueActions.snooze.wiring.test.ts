@@ -15,7 +15,7 @@ describe('renewalsQueueActions snooze wiring', () => {
     expect(source).toContain('const normalizedSnoozedUntil = snoozedUntil.trim().slice(0, 10);');
     expect(source).toContain('const parsedSnoozeDate = new Date(normalizedSnoozedUntil);');
     expect(source).toContain("throw new Error('Snooze target date is invalid');");
-    expect(source).toContain('if (normalizedSnoozedUntil <= getTodayDateOnly()) {');
+    expect(source).toContain('if (normalizedSnoozedUntil <= await getTenantLocalToday(knex, tenant)) {');
     expect(source).toContain("throw new Error('Snooze target date must be in the future');");
     expect(source).toContain("if (previousStatus === 'completed' || previousStatus === 'non_renewing') {");
     expect(source).toContain('Cannot snooze renewal work item from status');

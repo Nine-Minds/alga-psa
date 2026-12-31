@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -26,14 +26,23 @@ test('pinned baseline executes old helpers and EE overlay despite candidate edit
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'baseline');
     const commit = git('rev-parse', 'HEAD');
     writeFileSync(path.join(repository, 'server/migrations/utils/value.cjs'), "module.exports = 'candidate';");
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qam', 'candidate');
+    git('config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const candidate = git('rev-parse', 'HEAD');
+    const shallow = path.join(root, 'shallow');
+    git('clone', '-q', '--depth=1', `file://${repository}`, shallow);
+    assert.notEqual(spawnSync('git', ['cat-file', '-e', commit], { cwd: shallow }).status, 0);
     for (const edition of ['ce', 'ee']) {
       const destination = path.join(root, edition);
-      const result = prepareUpgradeSchema({ repository, commit, destination, edition });
+      const result = prepareUpgradeSchema({ repository: shallow, commit, destination, edition });
       assert.equal(require(path.join(result.directory, '001.cjs'))(), `old:${edition}`);
       assert.deepEqual(result.manifest.migrations, ['001.cjs', '002.cjs']);
       assert.equal(require(path.join(result.directory, '002.cjs'))(), 'old-template');
       assert.throws(() => prepareUpgradeSchema({ repository, commit, destination, edition }), /EEXIST/);
     }
+    assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: shallow, encoding: 'utf8' }).trim(), candidate);
+    assert.throws(() => prepareUpgradeSchema({ repository: shallow, commit: 'a'.repeat(40),
+      destination: path.join(root, 'missing') }), /did not resolve exactly/);
     assert.throws(() => prepareUpgradeSchema({ repository, commit: 'v1.5.0', destination: path.join(root, 'bad') }), /full commit SHA/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

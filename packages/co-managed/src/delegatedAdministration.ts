@@ -5,7 +5,6 @@ import { getCoManagedOperationalState, assertCoManagedOperationalWrite } from '@
 import { lockCoManagedLocalAuthentication } from './localAuthentication';
 import { coManagedDisplayName } from './actorReferences';
 import { hasCoManagedLocalPermission } from './localPermission';
-import { withAuditOwnerTenant } from './auditOwnerTenant';
 import { authorizeCoManagedLocalRecord, snapshotCoManagedSessionActor, isCoManagedUuid,
   CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 
@@ -280,10 +279,9 @@ export async function executeCoManagedDelegatedCommand(db: Knex, actor: CoManage
     await context.credential.assertCurrent(); await assertCoManagedOperationalWrite(context.trx,target.customerTenant);
     await coManagedDelegatedReceipts.append(context.trx, { tenant: target.customerTenant, operation_id: command.operationId, grant_id: command.grantId,
       actor_tenant: actor.tenant, actor_user_id: actor.userId, request_fingerprint: fingerprint });
-    // audit_logs files rows under app.current_tenant (sponsor's context here), so pin it to the customer for the insert.
-    await withAuditOwnerTenant(context.trx, target.customerTenant, () => context.owner.table('audit_logs').insert({ tenant: target.customerTenant, audit_id: randomUUID(), user_id: null, operation: 'co_managed_delegated_administration',
+    await context.owner.table('audit_logs').insert({ tenant: target.customerTenant, audit_id: randomUUID(), user_id: null, operation: 'co_managed_delegated_administration',
       table_name: definition.table, record_id: grant.target_id, changed_data: {}, details: { actor_tenant: actor.tenant, actor_user_id: actor.userId,
-        relationship_id: target.relationshipId, grant_id: grant.grant_id, operation_id: command.operationId, delegated_operation: operation, changed_fields: Object.keys(patch).sort() } }));
+        relationship_id: target.relationshipId, grant_id: grant.grant_id, operation_id: command.operationId, delegated_operation: operation, changed_fields: Object.keys(patch).sort() } });
     return { completed: true };
   });
 }

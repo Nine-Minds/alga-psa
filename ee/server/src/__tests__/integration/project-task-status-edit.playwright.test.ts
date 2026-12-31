@@ -221,7 +221,7 @@ test.describe('Project Task Status Management in Edit Mode', () => {
     await page.waitForTimeout(1000);
 
     // Verify Task Statuses section exists
-    const statusLabel = page.getByText('Task Statuses');
+    const statusLabel = page.getByText('Task statuses');
     await expect(statusLabel).toBeVisible();
 
     // Verify collapsed view shows statuses

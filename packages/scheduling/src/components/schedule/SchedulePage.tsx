@@ -1,15 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ScheduleCalendar from './ScheduleCalendar';
 import AppointmentRequestsPanel from './AppointmentRequestsPanel';
 import AvailabilitySettings from './AvailabilitySettings';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
+import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import { Calendar, Settings } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { APPOINTMENT_REQUEST_ID_PARAM } from '@alga-psa/core';
+import { parseScheduleEntryUrl, writeScheduleEntryUrl, type ScheduleEntryUrlSelection } from '../../lib/scheduleEntryUrl';
 import { getAppointmentRequests, getAvailabilitySettingsAccess } from '@alga-psa/scheduling/actions';
 import {
   isReloadNavigation,
@@ -22,6 +24,10 @@ import {
 export default function SchedulePage() {
   const { t } = useTranslation('msp/schedule');
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const entrySelection = searchParams ? parseScheduleEntryUrl(new URLSearchParams(searchParams.toString())) : null;
+  const hasEntrySelectionParams = Boolean(searchParams?.has('entryId') || searchParams?.has('occurrenceStart') || searchParams?.has('scheduleDate') || searchParams?.has('scheduleView'));
   const requestIdFromUrl = searchParams?.get(APPOINTMENT_REQUEST_ID_PARAM) ?? null;
 
   const [showRequestsPanel, setShowRequestsPanel] = useState(false);
@@ -31,6 +37,22 @@ export default function SchedulePage() {
   const [canConfigureAvailability, setCanConfigureAvailability] = useState(false);
   const [highlightedRequestId, setHighlightedRequestId] = useState<string | null>(null);
   const [headerActionsSlot, setHeaderActionsSlot] = useState<HTMLDivElement | null>(null);
+
+  const entrySelectionUrl = (selection: ScheduleEntryUrlSelection | null) => {
+    const query = writeScheduleEntryUrl(new URLSearchParams(searchParams?.toString() ?? ''), selection).toString();
+    return `${pathname}${query ? `?${query}` : ''}`;
+  };
+
+  // The selection is client state, so commit it to the address bar at once.
+  // A router navigation only does so after a server round trip, and a reload
+  // in that gap would restore the entry the user just closed.
+  const changeEntrySelection = (selection: ScheduleEntryUrlSelection | null) => {
+    window.history[selection ? 'pushState' : 'replaceState'](null, '', entrySelectionUrl(selection));
+  };
+
+  useEffect(() => {
+    if (hasEntrySelectionParams && !entrySelection) router.replace(entrySelectionUrl(null), { scroll: false });
+  }, [hasEntrySelectionParams, entrySelection]);
 
   const fetchPendingCount = async () => {
     const result = await getAppointmentRequests({ status: 'pending' });
@@ -97,49 +119,50 @@ export default function SchedulePage() {
 
   return (
     <div className="p-4">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-2xl font-bold">
-          {t('page.title', { defaultValue: 'Schedule' })}
-        </h1>
-        <div className="flex gap-2 items-center">
-          {canConfigureAvailability && (
-            <Button
-              id="configure-availability-button"
-              variant="outline"
-              onClick={() => {
-                setShowAvailabilitySettings(true);
-                writeAvailabilityContext({ isOpen: true });
-              }}
-            >
-              <Settings className="h-4 w-4 mr-2" />
-              {t('page.actions.configureAvailability', {
-                defaultValue: 'Configure Availability',
-              })}
-            </Button>
-          )}
-          <Button
-            id="appointment-requests-button"
-            variant="outline"
-            onClick={() => setShowRequestsPanel(true)}
-            className="relative"
-          >
-            <Calendar className="h-4 w-4 mr-2" />
-            {t('page.actions.appointmentRequests', {
-              defaultValue: 'Appointment Requests',
-            })}
-            {pendingCount > 0 && (
-              <Badge variant="error" className="absolute -top-2 -right-2 px-2 py-0.5">
-                {pendingCount}
-              </Badge>
+      <PageHeader
+        className="mb-2"
+        title={t('page.title', { defaultValue: 'Schedule' })}
+        actions={
+          <>
+            {canConfigureAvailability && (
+              <Button
+                id="configure-availability-button"
+                variant="outline"
+                onClick={() => {
+                  setShowAvailabilitySettings(true);
+                  writeAvailabilityContext({ isOpen: true });
+                }}
+              >
+                <Settings className="h-4 w-4 mr-2" />
+                {t('page.actions.configureAvailability', {
+                  defaultValue: 'Configure availability',
+                })}
+              </Button>
             )}
-          </Button>
-          {/* The calendar portals a w-9 share menu here after mount; reserving
-              the width keeps the header buttons from shifting mid-click. */}
-          <div ref={setHeaderActionsSlot} className="flex min-w-9 items-center justify-end" />
-        </div>
-      </div>
+            <Button
+              id="appointment-requests-button"
+              variant="outline"
+              onClick={() => setShowRequestsPanel(true)}
+              className="relative"
+            >
+              <Calendar className="h-4 w-4 mr-2" />
+              {t('page.actions.appointmentRequests', {
+                defaultValue: 'Appointment requests',
+              })}
+              {pendingCount > 0 && (
+                <Badge variant="error" className="absolute -top-2 -right-2 px-2 py-0.5">
+                  {pendingCount}
+                </Badge>
+              )}
+            </Button>
+            {/* The calendar portals a w-9 share menu here after mount; reserving
+                the width keeps the header buttons from shifting mid-click. */}
+            <div ref={setHeaderActionsSlot} className="flex min-w-9 items-center justify-end" />
+          </>
+        }
+      />
       <div className="h-[calc(100vh-120px)]">
-        <ScheduleCalendar key={refreshKey} headerActionsSlot={headerActionsSlot} />
+        <ScheduleCalendar key={refreshKey} headerActionsSlot={headerActionsSlot} entrySelection={entrySelection} onEntrySelectionChange={changeEntrySelection} />
       </div>
 
       <AppointmentRequestsPanel

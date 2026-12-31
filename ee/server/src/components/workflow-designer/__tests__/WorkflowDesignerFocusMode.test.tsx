@@ -124,6 +124,7 @@ vi.mock('@alga-psa/ui/components/Skeleton', () => ({
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (_key: string, options?: Record<string, unknown>) => {
       let value = typeof options?.defaultValue === 'string' ? options.defaultValue : _key;

@@ -39,8 +39,16 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: hasPermissionMock,
 }));
 
+const clientScopePermitsMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => true));
+const createClientScopeContextMock = vi.hoisted(() => vi.fn(async (..._args: any[]) => ({ permits: clientScopePermitsMock })));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: createClientScopeContextMock,
+}));
+
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  resolveEffectiveTimeZone: async () => 'UTC',
+  localDateForInstant: (date: Date) => date.toISOString().slice(0, 10),
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
   tenantDb: (db: any, tenant: string) => ({ table: (name: string) => db(name).where({ tenant }) }),
 }));
@@ -89,6 +97,7 @@ function recordingKnex(respond: (sql: string) => Rows) {
 
 const clientRow = {
   client_id: CLIENT_ID,
+  client_name: 'Acme Corp',
   created_at: '2024-01-01T00:00:00.000Z',
   client_since: null,
   url: 'example.com',
@@ -119,9 +128,69 @@ describe('getClientPulse', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);
+    clientScopePermitsMock.mockResolvedValue(true);
+    createClientScopeContextMock.mockResolvedValue({ permits: clientScopePermitsMock });
     authorizedDocumentMock.mockResolvedValue({ document_id: 'note-document', content: '' });
     assignmentRows.rows = [];
     assignmentRows.timezone = null;
+  });
+
+  it('selects client_name and populates record.clientName', async () => {
+    const { knex, statements } = recordingKnex(defaultRespond);
+    createTenantKnexMock.mockResolvedValue({ knex });
+
+    const pulse = await getClientPulse(CLIENT_ID) as any;
+
+    const clientQuery = findStatement(statements, 'from "clients" as "c"');
+    expect(clientQuery).toContain('"c"."client_name"');
+    expect(pulse.record.clientName).toBe('Acme Corp');
+  });
+
+  it('separates outstanding invoices by currency before totaling the Money card', async () => {
+    const { knex } = recordingKnex(sql => sql.includes('from "invoices" as "i"') ? [
+      { currency_code: 'USD', total_amount: 2500 },
+      { currency_code: 'EUR', total_amount: 1500 },
+    ] : defaultRespond(sql));
+    createTenantKnexMock.mockResolvedValue({ knex });
+    expect(await getClientPulse(CLIENT_ID)).toMatchObject({
+      money: { byCurrency: [
+        { currencyCode: 'USD', outstandingTotalCents: 2500 },
+        { currencyCode: 'EUR', outstandingTotalCents: 1500 },
+      ] },
+    });
+  });
+
+  it('groups drafts and both material sources independently of the AR currency', async () => {
+    const { knex, statements } = recordingKnex(sql => {
+      if (sql.includes('from "invoices" as "i"')) return [{ currency_code: 'EUR', total_amount: 1500 }];
+      if (sql.includes('from "invoices"')) return sql.includes('group by') ? [
+        { currency_code: 'JPY', count: '1', total: '10000' },
+        { currency_code: 'KWD', count: '1', total: '1500' },
+      ] : [{ invoice_id: 'draft-1', currency_code: 'JPY', total_amount: 10000 }];
+      if (sql.includes('from "ticket_materials"')) return [{ currency_code: 'USD', total_cents: '400', material_count: 1 }];
+      if (sql.includes('from "project_materials"')) return [
+        { currency_code: 'USD', total_cents: '600', material_count: 2 },
+        { currency_code: 'GBP', total_cents: '300', material_count: 1 },
+      ];
+      return defaultRespond(sql);
+    });
+    createTenantKnexMock.mockResolvedValue({ knex });
+    const pulse = await getClientPulse(CLIENT_ID) as any;
+    expect(pulse.money.wip).toMatchObject({
+      unbilledMaterialCount: 4, unbilledMaterialsCents: null,
+      materialsByCurrency: [
+        { currencyCode: 'GBP', amountCents: 300 }, { currencyCode: 'USD', amountCents: 1000 },
+      ],
+    });
+    expect(pulse.attention).toContainEqual(expect.objectContaining({
+      kind: 'draft_invoices', count: 2,
+      amountsByCurrency: [
+        { currencyCode: 'JPY', amountCents: 10000 }, { currencyCode: 'KWD', amountCents: 1500 },
+      ],
+    }));
+    for (const table of ['ticket_materials', 'project_materials']) {
+      expect(findStatement(statements, `from "${table}"`)).toContain('group by "currency_code"');
+    }
   });
 
   it('joins the completed-payments aggregate on the tenant distribution key', async () => {
@@ -197,6 +266,33 @@ describe('getClientPulse', () => {
     const result = await getClientPulse(CLIENT_ID) as any;
 
     expect(result.actionError).toBe('Client not found');
+  });
+
+  describe('client scope gate', () => {
+    it('returns Client not found, with no queries, for a client outside the caller\'s scope', async () => {
+      const { knex, statements } = recordingKnex(defaultRespond);
+      createTenantKnexMock.mockResolvedValue({ knex });
+      clientScopePermitsMock.mockResolvedValue(false);
+
+      const result = await getClientPulse(CLIENT_ID) as any;
+
+      expect(result.actionError).toBe('Client not found');
+      expect(result.pulse ?? result.record).toBeUndefined();
+      expect(clientScopePermitsMock).toHaveBeenCalledWith('client', CLIENT_ID);
+      expect(statements).toEqual([]);
+    });
+
+    it('fails closed when the scope check itself throws', async () => {
+      const { knex, statements } = recordingKnex(defaultRespond);
+      createTenantKnexMock.mockResolvedValue({ knex });
+      clientScopePermitsMock.mockRejectedValue(new Error('scope lookup failed'));
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      // The unmapped error propagates; no pulse is served.
+      await expect(getClientPulse(CLIENT_ID)).rejects.toThrow('scope lookup failed');
+      expect(statements).toEqual([]);
+      consoleError.mockRestore();
+    });
   });
 
   describe('shared note preview authorization', () => {

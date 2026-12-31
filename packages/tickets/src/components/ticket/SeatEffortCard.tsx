@@ -32,11 +32,13 @@ export function SeatEffortCard({ effort }: { effort: SeatEffortCardData }) {
   ];
   const ownEntries = effort.ownEntries ?? [];
   const columns: ColumnDefinition<NonNullable<SeatEffortCardData['ownEntries']>[number]>[] = [
-    { title: t('seatEffort.columns.date', { defaultValue: 'Date' }), dataIndex: 'start_time',
+    { title: t('seatEffort.columns.date', { defaultValue: 'Date' }), dataIndex: 'start_time', kind: 'date',
       render: (value: string) => new Date(value).toLocaleString() },
-    { title: t('seatEffort.columns.duration', { defaultValue: 'Duration' }), dataIndex: 'minutes',
+    { title: t('seatEffort.columns.duration', { defaultValue: 'Duration' }), dataIndex: 'minutes', kind: 'number',
+    keep: 1,
       render: (value: number) => duration(value) },
-    { title: t('seatEffort.columns.notes', { defaultValue: 'Notes' }), dataIndex: 'notes',
+    { title: t('seatEffort.columns.notes', { defaultValue: 'Notes' }), dataIndex: 'notes', kind: 'longText',
+    keep: 2,
       render: (value: string | null) => value ?? '' },
   ];
 

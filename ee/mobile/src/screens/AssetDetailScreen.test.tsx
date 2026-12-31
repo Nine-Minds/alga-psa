@@ -44,9 +44,35 @@ vi.mock("../api/priorities", () => ({
   listPriorities: (...args: unknown[]) => mockListPriorities(...args),
 }));
 
-const stableApi = { client: { request: vi.fn() } as never, apiKey: "k" };
+const stableApi = { client: { request: vi.fn() } as never, apiKey: "k", baseUrl: "https://psa.example.com" };
 vi.mock("../features/inventory/hooks/useInventoryApi", () => ({
   useInventoryApi: () => stableApi,
+}));
+
+const mockListCheckouts = vi.fn();
+const mockCheckin = vi.fn();
+vi.mock("../api/checkouts", () => ({
+  listOpenAssetCheckouts: (...args: unknown[]) => mockListCheckouts(...args),
+  checkinCheckout: (...args: unknown[]) => mockCheckin(...args),
+}));
+
+const mockLookup = vi.fn();
+vi.mock("../api/inventory", () => ({
+  lookupInventoryCode: (...args: unknown[]) => mockLookup(...args),
+}));
+
+let mockFeatures: Record<string, boolean> = { assetsUpdate: true };
+vi.mock("../capabilities/CapabilitiesContext", () => ({
+  useCapabilities: () => ({ features: mockFeatures }),
+}));
+
+// The scanner's own camera is covered by its tests; here it just hands codes back.
+let scannerProps: { visible: boolean; error: string | null; onScan: (code: string) => void } | null = null;
+vi.mock("../features/assets/audit/AuditScanner", () => ({
+  AuditScanner: (props: { visible: boolean; error: string | null; onScan: (code: string) => void }) => {
+    scannerProps = props;
+    return null;
+  },
 }));
 
 const mockShowToast = vi.fn();
@@ -55,6 +81,7 @@ vi.mock("../ui/toast/ToastProvider", () => ({
 }));
 
 import { AssetDetailScreen } from "./AssetDetailScreen";
+import { formatDateShort } from "../ui/formatters/dateTime";
 
 const pagination = { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false };
 
@@ -143,6 +170,11 @@ function allText(tree: ReactTestRenderer): string {
 describe("AssetDetailScreen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFeatures = { assetsUpdate: true };
+    scannerProps = null;
+    mockListCheckouts.mockResolvedValue(ok({ data: [] }));
+    mockCheckin.mockResolvedValue(ok({ data: {} }));
+    mockLookup.mockResolvedValue(ok({ data: { type: "none", candidates: [] } }));
     mockGetAsset.mockResolvedValue(ok({ data: asset }));
     mockGetMaintenance.mockResolvedValue(ok({ data: [maintenance] }));
     mockGetHistory.mockResolvedValue(ok({ data: [history] }));
@@ -418,5 +450,260 @@ describe("AssetDetailScreen", () => {
       expect(hosts(tree, "asset-detail-retry")).toHaveLength(1);
       expect(allText(tree)).not.toContain("Not found, or you don't have access");
     }
+  });
+  describe("S42 holder line and check-in by scan", () => {
+    const openCheckout = {
+      checkout_id: "co-1",
+      item_kind: "asset",
+      item_id: "asset-1",
+      holder_kind: "contact",
+      holder_id: "contact-1",
+      holder_name: "Jane Doe",
+      expected_checkin_at: "2030-03-05",
+      checked_in_at: null,
+      state: "open",
+      acceptance_state: "pending",
+      is_overdue: false,
+    };
+    const withCheckout = (over: Record<string, unknown> = {}) =>
+      mockListCheckouts.mockResolvedValue(ok({ data: [{ ...openCheckout, ...over }] }));
+    const press = async (node: ReactTestInstance) => {
+      await act(async () => {
+        node.props.onPress();
+      });
+    };
+    const openScanner = async (tree: ReactTestRenderer) => {
+      await press(hosts(tree, "asset-checkin")[0]);
+      expect(scannerProps?.visible).toBe(true);
+    };
+
+    it("T034 shows the holder name, due date and acceptance badge, never an id", async () => {
+      withCheckout();
+      const tree = await renderScreen();
+      const text = allText(tree);
+      expect(mockListCheckouts).toHaveBeenCalledWith(
+        stableApi.client,
+        expect.objectContaining({ apiKey: "k", assetId: "asset-1" }),
+      );
+      expect(text).toContain("Holder");
+      expect(text).toContain("Jane Doe (Contact)");
+      expect(text).toContain("Mar 5, 2030");
+      expect(byLabel(tree, "Acceptance pending").length).toBeGreaterThan(0);
+      expect(text).not.toContain("contact-1");
+      expect(text).not.toContain("Assigned to");
+    });
+
+    it("shows a midnight-UTC due date as its own calendar day west of UTC", async () => {
+      const previousTz = process.env.TZ;
+      process.env.TZ = "America/Los_Angeles";
+      try {
+        withCheckout({ expected_checkin_at: "2030-03-05T00:00:00.000Z" });
+        const tree = await renderScreen();
+        expect(hosts(tree, "asset-holder-due")).toHaveLength(1);
+        const due = allText(tree);
+        expect(due).toContain(formatDateShort("2030-03-05"));
+        expect(due).not.toContain(formatDateShort("2030-03-04"));
+
+        withCheckout({ expected_checkin_at: "2030-03-05T17:30:00.000Z" });
+        const timed = await renderScreen();
+        expect(allText(timed)).toContain(formatDateShort("2030-03-05T17:30:00.000Z"));
+      } finally {
+        if (previousTz === undefined) delete process.env.TZ;
+        else process.env.TZ = previousTz;
+      }
+    });
+
+    it("T034 marks an overdue checkout and handles a non-contact holder", async () => {
+      withCheckout({ holder_kind: "location", holder_name: "Server room", is_overdue: true, acceptance_state: "not_required" });
+      const tree = await renderScreen();
+      const text = allText(tree);
+      expect(text).toContain("Server room (Location)");
+      expect(text).toContain("Mar 5, 2030 (Overdue)");
+      expect(byLabel(tree, "Overdue").length).toBeGreaterThan(0);
+      expect(byLabel(tree, "Acceptance pending")).toHaveLength(0);
+      expect(byLabel(tree, "Accepted")).toHaveLength(0);
+    });
+
+    it("T034 shows only the kind when the holder has no readable name", async () => {
+      withCheckout({ holder_kind: "asset", holder_name: null, acceptance_state: "declined" });
+      const tree = await renderScreen();
+      expect(allText(tree)).toContain("Device");
+      expect(byLabel(tree, "Declined").length).toBeGreaterThan(0);
+    });
+
+    it("T034 says so when nobody holds the asset", async () => {
+      const tree = await renderScreen();
+      expect(allText(tree)).toContain("Not checked out");
+      expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+    });
+
+    it("keeps the Assigned to line when the ledger cannot be read", async () => {
+      mockListCheckouts.mockResolvedValue({ ok: false, error: { kind: "http", status: 404, message: "nope" } });
+      mockGetAsset.mockResolvedValue(ok({ data: { ...asset, contact_name: "Old Assignee" } }));
+      const tree = await renderScreen();
+      expect(allText(tree)).toContain("Assigned to");
+      expect(allText(tree)).toContain("Old Assignee");
+      expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+    });
+
+    describe("shared-workspace assets", () => {
+      const sharedAsset = () =>
+        mockGetAsset.mockResolvedValue(
+          ok({ data: { ...asset, contact_name: "Old Assignee", group: { kind: "shared_workspace", name: "Front Desk Pool" } } }),
+        );
+
+      it("shows the workspace row, holder line and Check in for an open checkout", async () => {
+        sharedAsset();
+        withCheckout();
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Shared workspace");
+        expect(text).toContain("Front Desk Pool");
+        expect(hosts(tree, "asset-holder")).toHaveLength(1);
+        expect(hosts(tree, "asset-holder-due")).toHaveLength(1);
+        expect(text).toContain("Jane Doe (Contact)");
+        expect(byLabel(tree, "Acceptance pending").length).toBeGreaterThan(0);
+        expect(hosts(tree, "asset-checkin")).toHaveLength(1);
+      });
+
+      it("shows the workspace row and Not checked out, without Check in, when nobody holds it", async () => {
+        sharedAsset();
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Front Desk Pool");
+        expect(text).toContain("Not checked out");
+        expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+      });
+
+      it("shows only the workspace row when the ledger read fails", async () => {
+        sharedAsset();
+        mockListCheckouts.mockResolvedValue({ ok: false, error: { kind: "http", status: 404, message: "nope" } });
+        const tree = await renderScreen();
+        const text = allText(tree);
+        expect(text).toContain("Front Desk Pool");
+        expect(hosts(tree, "asset-holder")).toHaveLength(0);
+        expect(text).not.toContain("Not checked out");
+        expect(text).not.toContain("Assigned to");
+        expect(text).not.toContain("Old Assignee");
+        expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+      });
+    });
+
+    it("T034 hides Check in without asset update permission", async () => {
+      withCheckout();
+      mockFeatures = { assetsUpdate: false };
+      const tree = await renderScreen();
+      expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+    });
+
+    it("T034 a matching scan checks in and the screen refreshes to no holder", async () => {
+      withCheckout();
+      const tree = await renderScreen();
+      await openScanner(tree);
+      mockListCheckouts.mockResolvedValue(ok({ data: [] }));
+      await act(async () => {
+        scannerProps!.onScan(" tag-1 ");
+      });
+      expect(mockCheckin).toHaveBeenCalledTimes(1);
+      expect(mockCheckin).toHaveBeenCalledWith(stableApi.client, { apiKey: "k", checkoutId: "co-1" });
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ tone: "success" }));
+      expect(allText(tree)).toContain("Not checked out");
+      expect(hosts(tree, "asset-checkin")).toHaveLength(0);
+    });
+
+    it("accepts the serial number and this asset's record URL", async () => {
+      withCheckout();
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("sn-9");
+      });
+      expect(mockCheckin).toHaveBeenCalledTimes(1);
+
+      mockCheckin.mockClear();
+      const tree2 = await renderScreen();
+      await openScanner(tree2);
+      await act(async () => {
+        scannerProps!.onScan("https://psa.example.com/msp/assets/asset-1");
+      });
+      expect(mockCheckin).toHaveBeenCalledTimes(1);
+    });
+
+    it("T034 a mismatched scan makes no check-in call and shows an error", async () => {
+      withCheckout();
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("OTHER-TAG");
+      });
+      expect(mockCheckin).not.toHaveBeenCalled();
+      expect(scannerProps?.error).toContain("doesn't match");
+      expect(allText(tree)).toContain("Jane Doe");
+
+      await act(async () => {
+        scannerProps!.onScan("https://psa.example.com/msp/assets/other-asset");
+      });
+      await act(async () => {
+        scannerProps!.onScan("https://evil.example.org/msp/assets/asset-1");
+      });
+      expect(mockCheckin).not.toHaveBeenCalled();
+    });
+
+    it("T034 a check-in API error shows a toast and keeps the holder", async () => {
+      withCheckout();
+      mockCheckin.mockResolvedValue({ ok: false, status: 403, error: { kind: "permission", status: 403, message: "denied" } });
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("TAG-1");
+      });
+      expect(mockShowToast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error", message: "You can't check this device in." }),
+      );
+      expect(allText(tree)).toContain("Jane Doe");
+    });
+
+    it.each([
+      ["409 already checked in", { kind: "http", status: 409, message: 'Checkout "0b7e1f9a-1111-4222-8333-944455556666" is not open' }, "This device was already checked in."],
+      ["500 server error", { kind: "server", status: 500, message: 'select "x" from "asset_checkout_settings" failed' }, "Couldn't check the device in"],
+    ])("never shows server error text on a check-in failure (%s)", async (_label, error, expected) => {
+      withCheckout();
+      mockCheckin.mockResolvedValue({ ok: false, status: error.status, error });
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("TAG-1");
+      });
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ tone: "error", message: expected }));
+      const shown = mockShowToast.mock.calls.map((call) => String(call[0]?.message)).join(" ");
+      expect(shown).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-|asset_checkout_settings/);
+    });
+
+    it("surfaces a network failure's message", async () => {
+      withCheckout();
+      mockCheckin.mockResolvedValue({ ok: false, error: { kind: "network", message: "Offline" } });
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        scannerProps!.onScan("TAG-1");
+      });
+      expect(mockShowToast).toHaveBeenCalledWith(expect.objectContaining({ tone: "error", message: "Offline" }));
+    });
+
+    it("does not submit twice while a check-in is in flight", async () => {
+      withCheckout();
+      let release!: (value: unknown) => void;
+      mockCheckin.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+      const tree = await renderScreen();
+      await openScanner(tree);
+      await act(async () => {
+        void scannerProps!.onScan("TAG-1");
+        void scannerProps!.onScan("TAG-1");
+      });
+      expect(mockCheckin).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        release(ok({ data: {} }));
+      });
+    });
   });
 });

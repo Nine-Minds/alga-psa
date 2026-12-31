@@ -13,6 +13,8 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: () => {
       const b: any = {
+        // applyReadScope compiles onto a throwaway builder from builder.client.queryBuilder().
+        client: { queryBuilder: () => ({}) },
         where: () => b,
         andWhere: (fn: any) => { fn.call(b); return b; },
         whereRaw: () => b,

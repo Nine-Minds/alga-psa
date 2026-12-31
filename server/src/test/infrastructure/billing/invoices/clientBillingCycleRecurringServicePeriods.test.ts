@@ -340,10 +340,13 @@ describe('Client billing-cycle recurring service-period replenishment', () => {
       const effectiveStart = dateOnly(row.activity_window_start ?? row.service_period_start);
       const effectiveEnd = dateOnly(row.activity_window_end ?? row.service_period_end);
       expect(effectiveStart >= '2026-07-15').toBe(true);
-      expect(effectiveEnd <= '2026-11-15').toBe(true);
+      // The assignment end date (2026-11-15) is its last active calendar day;
+      // the half-open activity window closes the day after, matching every
+      // other end boundary in this file (e.g. service_period_end above).
+      expect(effectiveEnd <= '2026-11-16').toBe(true);
     }
     expect(dateOnly(boundedRows[0].activity_window_start)).toBe('2026-07-15');
-    expect(dateOnly(boundedRows.at(-1)?.activity_window_end)).toBe('2026-11-15');
+    expect(dateOnly(boundedRows.at(-1)?.activity_window_end)).toBe('2026-11-16');
 
     const horizonRows = await loadPeriods(horizonObligationId);
     const lastHorizonRow = horizonRows.at(-1);

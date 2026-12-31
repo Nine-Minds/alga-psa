@@ -58,8 +58,8 @@ vi.mock("../features/timer/TimerContext", () => ({
   useTimer: () => mocks.timer,
   useTimerElapsedMs: () => mocks.elapsedMs,
 }));
-vi.mock("../features/timer/components/ServicePickerModal", () => ({
-  ServicePickerModal: (props: Record<string, unknown>) => React.createElement("MockServicePicker", props),
+vi.mock("../features/timer/components/StartTimerPicker", () => ({
+  StartTimerPicker: (props: Record<string, unknown>) => React.createElement("MockStartTimerPicker", props),
 }));
 vi.mock("../features/interactions/components/LogInteractionEntry", () => ({
   LogInteractionEntry: (props: Record<string, unknown>) => React.createElement("MockLogInteraction", props),
@@ -308,6 +308,18 @@ describe("HomeScreen", () => {
     mocks.elapsedMs = 1_000;
     const running = await renderScreen();
     expect(running.root.findAll((n) => n.props?.testID === "home-action-start-timer")).toHaveLength(0);
+  });
+
+  it("the Start timer quick action asks for a work item instead of starting a timer", async () => {
+    const renderer = await renderScreen();
+    const picker = () => renderer.root.find((n) => (n.type as unknown) === "MockStartTimerPicker");
+    expect(picker().props.visible).toBe(false);
+
+    const [chip] = renderer.root.findAll((n) => n.props?.testID === "home-action-start-timer" && typeof n.props.onPress === "function");
+    await act(async () => chip.props.onPress());
+
+    expect(picker().props.visible).toBe(true);
+    expect(mocks.startTimer).not.toHaveBeenCalled();
   });
 
   it("T085 offline renders the cached cards with the banner and issues no requests", async () => {

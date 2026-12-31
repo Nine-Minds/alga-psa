@@ -111,6 +111,121 @@ describe("Draft contract simulation – per-seat fixed services", () => {
     expect(total).toBe(390_000);
   });
 
+  it("labels unit members with their count and unit, and bundle members with the period", async () => {
+    for (const [serviceId, unitOfMeasure] of [[user, "User"], [endpoint, "Endpoint"]] as const) {
+      await context.db("service_catalog")
+        .where({ tenant: context.tenantId, service_id: serviceId })
+        .update({ unit_code: "C62", unit_of_measure: unitOfMeasure });
+    }
+    const scenario = await draftContractToScenario(
+      context.db,
+      context.tenantId,
+      draft(
+        [
+          { service_id: flat, quantity: 1, pricing_basis: "bundle" },
+          unit(user, 20, 9_000),
+          unit(endpoint, 30, null),
+        ],
+        { fixed_base_rate: 25_000 },
+      ),
+    );
+    expect(scenario.lines[0].services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: endpoint, unit_code: "C62", unit_of_measure: "Endpoint" }),
+    ]));
+    expect(scenario.available_services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ service_id: user, unit_code: "C62", unit_of_measure: "User" }),
+    ]));
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+    const byService = new Map(period.lines.map((line) => [line.service_id, line]));
+    expect(byService.get(user)?.quantity_label).toBe("20 users");
+    expect(byService.get(user)).not.toHaveProperty("quantity_period");
+    expect(byService.get(endpoint)?.quantity_label).toBe("30 Endpoint");
+    expect(byService.get(flat)).toMatchObject({
+      quantity_label: "1 month",
+      quantity_period: { unit: "month", count: 1 },
+    });
+    expect(period.invoice_view_model.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ description: "Managed Endpoint", quantity: 30, unit_code: "C62", unit_label: "Endpoint" }),
+    ]));
+  });
+
+  it("bills a service added per unit in the Contract changes panel beside a bundle member", async () => {
+    await context.db("service_catalog")
+      .where({ tenant: context.tenantId, service_id: endpoint })
+      .update({ unit_code: "C62", unit_of_measure: "Device" });
+    const scenario = await draftContractToScenario(
+      context.db,
+      context.tenantId,
+      draft([{ service_id: flat, quantity: 1, pricing_basis: "bundle" }], { fixed_base_rate: 25_000 }),
+    );
+    const catalog = scenario.available_services!.find((s) => s.service_id === endpoint)!;
+    expect(catalog.currency_rate).toBe(5_000);
+    // The shape ScenarioPanel leaves after add, "per unit", quantity 12 and a rate edit.
+    scenario.lines[0].services.push({
+      configuration_id: "scenario-config-1",
+      service_id: catalog.service_id,
+      service_name: catalog.service_name,
+      quantity: 12,
+      custom_rate: null,
+      default_rate: catalog.currency_rate,
+      legacy_default_rate: catalog.legacy_default_rate,
+      service_quantity: 1,
+      service_custom_rate: null,
+      configuration_quantity: 12,
+      configuration_custom_rate: null,
+      tax_rate_id: catalog.tax_rate_id,
+      item_kind: catalog.item_kind,
+      is_license: catalog.is_license,
+      unit_code: catalog.unit_code,
+      unit_of_measure: catalog.unit_of_measure,
+      configuration: {
+        configuration_type: "Fixed",
+        base_rate: 6_000,
+        base_rate_basis: "per_unit",
+        pricing_basis: "unit",
+      },
+    });
+
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+    const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+    const byService = new Map(period.lines.map((line) => [line.service_id, line]));
+    expect(byService.get(endpoint)).toMatchObject({ quantity_label: "12 devices", net_amount: 72_000 });
+    expect(byService.get(flat)).toMatchObject({ quantity_label: "1 month", net_amount: 25_000 });
+    expect(period.lines.reduce((sum, line) => sum + line.net_amount, 0)).toBe(97_000);
+  });
+
+  it("reports a service with no price in the contract currency and totals the priced one", async () => {
+    await context.db("service_prices").insert({
+      tenant: context.tenantId,
+      service_id: user,
+      currency_code: "EUR",
+      rate: 8_000,
+      effective_date: "1970-01-01",
+    });
+    const scenario = await draftContractToScenario(
+      context.db,
+      context.tenantId,
+      draft([unit(user, 10, null), unit(endpoint, 10, null)], { currency_code: "EUR" }),
+    );
+    const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+
+    expect(result.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+    expect(period.lines.map((line) => line.service_id)).toEqual([user]);
+    expect(period.lines.reduce((sum, line) => sum + line.net_amount, 0)).toBe(80_000);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      severity: "warning",
+      service_id: endpoint,
+      message_key: "contractSimulator.diagnostics.missingPrice",
+      message_params: expect.objectContaining({
+        serviceName: "Managed Endpoint",
+        currencyCode: "EUR",
+      }),
+    }));
+  });
+
   it("splits the line base rate across allocation members only on a mixed line", async () => {
     const items: FixedItem[] = [
       { service_id: flat, quantity: 1, pricing_basis: "bundle" },
@@ -124,6 +239,68 @@ describe("Draft contract simulation – per-seat fixed services", () => {
     expect(byService.get(flat)).toBe(25_000);
     expect(byService.get(user)).toBe(45_000);
   });
+
+  it.each([false, true])(
+    "gives every simulated row of a mixed line its own breakdown (proration %s)",
+    async (proration) => {
+      const scenario = await draftContractToScenario(
+        context.db,
+        context.tenantId,
+        draft(
+          [
+            { service_id: flat, quantity: 1, pricing_basis: "bundle" },
+            unit(user, 10, 18_000),
+            unit(endpoint, 3, 2_500),
+          ],
+          {
+            fixed_base_rate: 36_000,
+            // A mid-month start leaves the first period partially covered.
+            start_date: proration ? "2025-05-16T00:00:00Z" : "2025-05-01T00:00:00Z",
+          },
+        ),
+      );
+      scenario.lines[0].enable_proration = proration;
+      const result = await simulateContractScenario(context.db, context.tenantId, scenario);
+      const period = result.periods.find((p) => p.lines.some((l) => l.charge_type === "fixed"))!;
+      const byService = new Map(period.lines.map((line) => [line.service_id, line]));
+
+      for (const [serviceId, name, quantity, rate, unitRate] of [
+        [user, "Managed User", 10, 18_000, "$180.00"],
+        [endpoint, "Managed Endpoint", 3, 2_500, "$25.00"],
+      ] as const) {
+        const line = byService.get(serviceId)!;
+        const coverage = line.net_amount / (quantity * rate);
+        expect(line).toMatchObject({ service_name: name, quantity });
+        expect(line.explanation?.serviceName).toBe(name);
+        expect(line.line_key).toBe(line.explanation?.chargeKey);
+        expect(line.line_key.endsWith(`:${serviceId}`)).toBe(true);
+        expect(line.explanation?.inputs).toEqual([
+          { label: "Unit rate", value: unitRate },
+          { label: "Quantity", value: String(quantity) },
+        ]);
+        const settled = line.explanation!.steps.filter((step) =>
+          step.startsWith("Coverage settlement applied"),
+        );
+        expect(settled).toHaveLength(proration ? 1 : 0);
+        if (proration) {
+          expect(coverage).toBeLessThan(1);
+          expect(line.explanation?.markers).toEqual(["cadence_settlement"]);
+        } else {
+          expect(coverage).toBe(1);
+          expect(line.explanation?.markers).toEqual([]);
+        }
+      }
+
+      const bundle = byService.get(flat)!;
+      expect(bundle.explanation?.serviceName).toBe("Flat bundle");
+      expect(bundle.line_key).toBe(bundle.explanation?.chargeKey);
+      expect(bundle.line_key.endsWith(`:${flat}`)).toBe(true);
+      expect(bundle.explanation?.inputs).toContainEqual({ label: "Service FMV", value: "$10.00" });
+      expect(bundle.explanation?.markers).not.toContain("cadence_settlement");
+      if (!proration) expect(bundle.net_amount).toBe(36_000);
+      else expect(bundle.net_amount).toBeLessThan(36_000);
+    },
+  );
 
   it("keeps bundle-only drafts unchanged, including the allocation minimum of 1", async () => {
     const items: FixedItem[] = [

@@ -12,12 +12,13 @@
  * Pure: no I/O. Hourly/usage entries are compared per service, so merging
  * several lines that share every attribute into one line passes.
  */
+import { wizardLineBillingFrequency } from './wizardLineBillingFrequency';
 import type { ContractWizardFixedLine, ContractDraftBucketOverlayInput } from '@alga-psa/types';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 
 type Scalar = string | number | boolean | null;
 
-export type RecurringShapeEntryKind = 'fixed' | 'product' | 'hourly' | 'usage';
+export type RecurringShapeEntryKind = 'fixed' | 'product' | 'hourly' | 'usage' | 'prepaid';
 
 export interface RecurringShapeEntry {
   kind: RecurringShapeEntryKind;
@@ -68,18 +69,28 @@ export interface StoredRecurringLine {
   enable_proration?: boolean | null;
   /** `contract_lines.custom_rate` — the line's bundle base rate. */
   custom_rate?: number | null;
+  /**
+   * An Hourly line that carries a prepaid block. Its members are the block's
+   * covered services, which the wizard keeps in its own `prepaid_block_lines`
+   * entry, so it is projected as a `prepaid` entry rather than as the hourly
+   * members it is not.
+   */
+  is_prepaid_block?: boolean;
   members: StoredRecurringMember[];
 }
 
 /* ------------------------------ wizard side ------------------------------ */
 
 export interface WizardRecurringInput {
+  client_billing_cycle?: string | null;
   billing_frequency?: string | null;
   billing_timing?: string | null;
   cadence_owner?: string | null;
   fixed_lines?: ContractWizardFixedLine[];
-  product_services?: Array<{ service_id: string; service_name?: string; quantity: number; custom_rate?: number | null }>;
+  product_services?: Array<{ cadence_owner?: 'client' | 'contract'; billing_frequency?: string; service_id: string; service_name?: string; quantity: number; custom_rate?: number | null }>;
   hourly_services?: Array<{
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
     service_id: string;
     service_name?: string;
     hourly_rate?: number | null;
@@ -89,6 +100,8 @@ export interface WizardRecurringInput {
   minimum_billable_time?: number | null;
   round_up_to_nearest?: number | null;
   usage_services?: Array<{
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
     service_id: string;
     service_name?: string;
     unit_rate?: number | null;
@@ -96,6 +109,12 @@ export interface WizardRecurringInput {
     bucket_overlay?: ContractDraftBucketOverlayInput | null;
   }>;
   usage_billing_frequency?: string | null;
+  prepaid_block_lines?: Array<{
+    name?: string;
+    cadence_owner?: 'client' | 'contract';
+    billing_frequency?: string;
+    services: Array<{ service_id: string }>;
+  }>;
 }
 
 /* -------------------------------- helpers -------------------------------- */
@@ -131,6 +150,27 @@ interface FixedMemberKeyInput {
 
 const fixedMemberKey = (m: FixedMemberKeyInput): string =>
   `${m.service_id}|${m.basis}|${m.quantity}|${m.unit_rate ?? ''}|${m.bucket}`;
+
+/**
+ * The schedule a prepaid block line bills its block fee on. Only the anchor is
+ * compared: the block's minutes, price and rates round-trip through the
+ * wizard's own `prepaid_block_lines` entry, while the cadence owner and
+ * frequency decide WHEN it is charged, and a change there is invisible to the
+ * monthly-total guard when the frequency stays the same.
+ */
+function prepaidEntry(input: {
+  label: string;
+  frequency: string;
+  cadenceOwner: string;
+  serviceIds: readonly string[];
+}): RecurringShapeEntry {
+  return {
+    kind: 'prepaid',
+    label: input.label,
+    identity: `prepaid:${[...input.serviceIds].sort().join(',')}`,
+    attrs: { frequency: input.frequency, cadence_owner: input.cadenceOwner },
+  };
+}
 
 function fixedEntry(input: {
   label: string;
@@ -179,6 +219,16 @@ export function recurringShapeFromStoredLines(
     const location = line.location_id ?? null;
     const lineLabel = line.contract_line_name || line.contract_line_id;
 
+    if (line.is_prepaid_block) {
+      shape.push(prepaidEntry({
+        label: lineLabel,
+        frequency,
+        cadenceOwner: owner,
+        serviceIds: line.members.map((m) => m.service_id),
+      }));
+      continue;
+    }
+
     if (line.contract_line_type === 'Fixed') {
       // Product members always surface as product entries (that is where the wizard keeps them),
       // including inside a mixed line — which then differs on the fixed entry below and is refused.
@@ -191,6 +241,7 @@ export function recurringShapeFromStoredLines(
             quantity: qty(m.quantity),
             rate: roundOrNull(m.custom_rate),
             frequency,
+            cadence_owner: owner,
             location,
           },
         });
@@ -268,9 +319,11 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
     shape.push(
       fixedEntry({
         label: line.contract_line_name || `Fixed line ${index + 1}`,
-        frequency: line.billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(line, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle, contractFrequency,
+        }) ?? contractFrequency,
         timing: line.billing_timing ? normTiming(line.billing_timing) : contractTiming,
-        cadenceOwner: owner,
+        cadenceOwner: normOwner(line.cadence_owner ?? owner),
         location: line.location_id ?? null,
         proration: Boolean(line.enable_proration),
         baseRate: line.base_rate ?? null,
@@ -290,7 +343,13 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       kind: 'product',
       label: p.service_name || p.service_id,
       identity: `product:${p.service_id}`,
-      attrs: { quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate), frequency: contractFrequency, location: null },
+      attrs: {
+        quantity: qty(p.quantity), rate: roundOrNull(p.custom_rate),
+        frequency: wizardLineBillingFrequency(p, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle, contractFrequency,
+        }) ?? contractFrequency,
+        cadence_owner: normOwner(p.cadence_owner ?? owner), location: null,
+      },
     });
   }
 
@@ -301,10 +360,13 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       identity: `hourly:${h.service_id}`,
       attrs: {
         rate: roundOrNull(h.hourly_rate),
-        frequency: data.hourly_billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(h, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+          groupFrequency: data.hourly_billing_frequency, contractFrequency,
+        }) ?? contractFrequency,
         // Creation stores hourly lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Hourly', contractTiming),
-        cadence_owner: owner,
+        cadence_owner: normOwner(h.cadence_owner ?? owner),
         location: null,
         minimum: data.minimum_billable_time ?? 0,
         round_up: data.round_up_to_nearest ?? 0,
@@ -312,6 +374,19 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       },
     });
   }
+
+  (data.prepaid_block_lines ?? []).forEach((block, index) => {
+    if ((block.services ?? []).length === 0) return;
+    shape.push(prepaidEntry({
+      label: block.name || `Prepaid Block ${index + 1}`,
+      frequency: wizardLineBillingFrequency(block, {
+        cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+        groupFrequency: data.hourly_billing_frequency, contractFrequency,
+      }) ?? contractFrequency,
+      cadenceOwner: normOwner(block.cadence_owner ?? owner),
+      serviceIds: block.services.map((s) => s.service_id),
+    }));
+  });
 
   for (const u of data.usage_services ?? []) {
     shape.push({
@@ -321,10 +396,13 @@ export function recurringShapeFromWizard(data: WizardRecurringInput): RecurringS
       attrs: {
         rate: roundOrNull(u.unit_rate),
         unit_of_measure: u.unit_of_measure ?? null,
-        frequency: data.usage_billing_frequency ?? contractFrequency,
+        frequency: wizardLineBillingFrequency(u, {
+          cadenceOwner: owner, clientBillingCycle: data.client_billing_cycle,
+          groupFrequency: data.usage_billing_frequency, contractFrequency,
+        }) ?? contractFrequency,
         // Creation stores usage lines arrears-only (arrearsOnlyLinePolicy); project what it writes.
         timing: resolveEffectiveBillingTiming('Usage', contractTiming),
-        cadence_owner: owner,
+        cadence_owner: normOwner(u.cadence_owner ?? owner),
         location: null,
         bucket: bucketKey(u.bucket_overlay),
       },

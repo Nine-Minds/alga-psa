@@ -1,0 +1,281 @@
+[
+  {
+    "id": "T001",
+    "commitGroup": "C01",
+    "description": "Unit: a fake paged HTTP source pulls to a directory sink complete across pages and parts, follows only in-origin paging links, and refuses a redirect once credentials are attached",
+    "featureIds": [
+      "F003",
+      "F009",
+      "F010",
+      "F012"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T002",
+    "commitGroup": "C01",
+    "description": "Unit: 401 and 403 map to distinct failures; 429 is retried per Retry-After and gives up after the bound",
+    "featureIds": [
+      "F011",
+      "F015"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T003",
+    "commitGroup": "C01",
+    "description": "Unit: the MSP Manager puller's assembled output converts through the unmodified mspmanager connector to the fixture row counts",
+    "featureIds": [
+      "F012",
+      "F013"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T004",
+    "commitGroup": "C01",
+    "description": "Unit: a since-filtered pull returns only selected tickets and their comments, keeps organisations and contacts complete, and leaves no comment without its ticket",
+    "featureIds": [
+      "F006",
+      "F007",
+      "F008",
+      "F014"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T005",
+    "commitGroup": "C01",
+    "description": "Unit: the redacting logger never emits a value of a field marked secret",
+    "featureIds": [
+      "F004"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T006",
+    "commitGroup": "C02",
+    "description": "DB integration: saving a connection writes a summary without secrets and a secret under the connection key; removal deletes both and is refused while a job is pulling; all of it requires import_export:manage",
+    "featureIds": [
+      "F017",
+      "F018",
+      "F019",
+      "F020"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T007",
+    "commitGroup": "C02",
+    "description": "DB integration: a pull job is created from a new connection and from a connectionId with origin pull and state connecting; files together with a connection are refused; an invalid connection is refused; no secret is in any row",
+    "featureIds": [
+      "F021",
+      "F022",
+      "F024",
+      "F025",
+      "F026"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T008",
+    "commitGroup": "C03",
+    "description": "Unit: migration_pull is registered as a native handler in the Temporal worker's registry, is not in the forwarded job list, and the server's EE handler registration does not include it",
+    "featureIds": [
+      "F028"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T009",
+    "commitGroup": "C03",
+    "description": "Unit: pulling a large fake feed through the storage sink keeps event-loop delay under a small bound while a timer ticks alongside it",
+    "featureIds": [
+      "F029",
+      "F003"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T010",
+    "commitGroup": "C03",
+    "description": "DB integration: check stops the job in pull_review with counts and choices; changing options recomputes them; a selection above the row limit cannot be started and one below it can",
+    "featureIds": [
+      "F027",
+      "F030",
+      "F031"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T011",
+    "commitGroup": "C03",
+    "description": "DB integration: a started pull stores parts as tenant source files, records progress, hands off to migration_prepare in state uploaded, and the assembled set converts",
+    "featureIds": [
+      "F032",
+      "F036",
+      "F038",
+      "F039"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T012",
+    "commitGroup": "C03",
+    "description": "DB integration: a pull interrupted mid-feed resumes from its checkpoint without re-storing earlier parts, and reads the secret again on the retry",
+    "featureIds": [
+      "F033",
+      "F034"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T013",
+    "commitGroup": "C03",
+    "description": "DB integration: an idle pull fails as stalled, a cancelled pull removes its parts — including a cancel that lands before the attempt has a sink, where an earlier attempt's parts are removed by their file-store metadata — and a removed connection fails with its own code; a source error echoing a credential is stored scrubbed. The retention sweep's own suite covers the rows that stop naming objects",
+    "featureIds": [
+      "F034",
+      "F035",
+      "F037",
+      "F040"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T014",
+    "commitGroup": "C03",
+    "description": "DB integration: a second pull for the same tenant waits for the first",
+    "featureIds": [
+      "F041"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T015",
+    "commitGroup": "C04",
+    "description": "Component: the Connect tab appears only for sources with a puller, renders the form from descriptors, shows the credential notice and outbound addresses, and never prefills a secret",
+    "featureIds": [
+      "F042",
+      "F043",
+      "F044",
+      "F045"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T016",
+    "commitGroup": "C04",
+    "description": "Component: the review step updates counts when options change and disables Start pull above the limits; the job page renders the feed table, the options used and a failure with Try again",
+    "featureIds": [
+      "F046",
+      "F047",
+      "F048"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T017",
+    "commitGroup": "C04",
+    "description": "Component and DB: saved connections list with Remove and Pull again; Pull again creates a job with the same account key and the previous pull's start as since",
+    "featureIds": [
+      "F049",
+      "F050"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T018",
+    "commitGroup": "C04",
+    "description": "i18n: translation validation and locale quality gates pass with the new pull strings",
+    "featureIds": [
+      "F052"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T019",
+    "commitGroup": "C05",
+    "description": "Unit: the address guard refuses loopback, private, link-local and metadata targets, including a public name that resolves to a private address, and allows them only with the deployment setting",
+    "featureIds": [
+      "F055",
+      "F056"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T020",
+    "commitGroup": "C05",
+    "description": "Unit against a scripted SQL session (no SQL Server container): the statements stream to CSV in keyset batches, the corrections hold, a pull resumes from a mid-table key, and the output converts through the unmodified connectwise connector. The TDS handshake and ConnectWise's physical column names are left to the operator's acceptance pull",
+    "featureIds": [
+      "F053",
+      "F054",
+      "F060",
+      "F061",
+      "F064"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T021",
+    "commitGroup": "C05",
+    "description": "Unit against a scripted SQL session: since and excluded boards select the expected tickets and only their notes; check returns boards with counts, names a table the login cannot read, and counts only feed tables towards 'none of them'",
+    "featureIds": [
+      "F062",
+      "F063",
+      "F065"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T022",
+    "commitGroup": "C05",
+    "description": "Unit on the driver configuration the settings produce: strict is TDS 8.0 and mandatory negotiates encryption, an unverified certificate is refused unless the connection opts in, and a teardown never waits for an event an ended connection cannot send. On strict the opt-in is the handshake this package makes — verification off, ALPN tds/8.0 over the pinned socket, no server name for an address, a failed or cancelled handshake destroying the socket, a driver with nothing to replace refused rather than connected — with a tripwire case on the installed driver. A live handshake needs the operator's acceptance pull",
+    "featureIds": [
+      "F053",
+      "F058"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T023",
+    "commitGroup": "C06",
+    "description": "Unit: the client-credentials grant fetches a token under the outbound policy and attaches it to paged requests",
+    "featureIds": [
+      "F067"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T024",
+    "commitGroup": "C05",
+    "description": "Unit and DB: a runner registers the address returned by a fake echo endpoint and it expires without a heartbeat; the manual setting overrides the lookup; a refused connection fails with the recorded address and a retry resumes from the checkpoint",
+    "featureIds": [
+      "F057",
+      "F069"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T025",
+    "commitGroup": "C05",
+    "description": "Integration with a local CONNECT proxy: an HTTPS pull and a SQL pull both go through it when configured and directly when not; a 407 and a 403 from the proxy and a dead proxy each produce the proxy failure codes; a private destination is refused by the product before any tunnel is requested",
+    "featureIds": [
+      "F070",
+      "F071"
+    ],
+    "implemented": true
+  },
+  {
+    "id": "T026",
+    "commitGroup": "C03",
+    "description": "DB integration against a real database and the real local storage provider: a pull killed after a part object is stored, after the row records it, between feeds and before the hand-off each resume into a complete copy — every part named in source_file_ids, the assembled feeds byte-identical to an uninterrupted pull with one CSV header, and no orphan object left; a resumed attempt that fails before the sink opens keeps the recorded parts; a stale attempt that wakes up after a newer one took the row overwrites nothing; cancel and the retention sweep publish no document event; and a swept pull’s Try again starts from the check",
+    "featureIds": [
+      "F033",
+      "F037",
+      "F038",
+      "F039",
+      "F041"
+    ],
+    "implemented": true
+  }
+]

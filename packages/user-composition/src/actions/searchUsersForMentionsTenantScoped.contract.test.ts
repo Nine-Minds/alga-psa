@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-const sourcePath = resolve(__dirname, 'searchUsersForMentions.ts');
+const sourcePath = resolve(__dirname, '../lib/mentionUsers.ts');
 const source = readFileSync(sourcePath, 'utf8');
 
 describe('search users for mentions tenant-scoped query contract', () => {

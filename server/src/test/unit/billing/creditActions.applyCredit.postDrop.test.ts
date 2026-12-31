@@ -68,7 +68,11 @@ import { applyCreditToInvoice } from '../../../../../packages/billing/src/action
 
 type Row = Record<string, any>;
 
-function createCreditApplicationTrx() {
+function createCreditApplicationTrx(options: {
+  invoice?: Partial<Row>;
+  creditEntries?: Row[];
+  transactions?: Row[];
+} = {}) {
   const state = {
     invoice: {
       invoice_id: 'invoice-1',
@@ -79,6 +83,7 @@ function createCreditApplicationTrx() {
       total_amount: 10000,
       subtotal: 10000,
       tax: 0,
+      ...options.invoice,
     },
     client: {
       client_id: 'client-1',
@@ -86,7 +91,7 @@ function createCreditApplicationTrx() {
       credit_balance: 5000,
       updated_at: null as string | null,
     },
-    creditEntries: [
+    creditEntries: options.creditEntries ?? [
       {
         credit_id: 'credit-1',
         tenant: 'tenant-1',
@@ -99,7 +104,7 @@ function createCreditApplicationTrx() {
         created_at: '2025-01-01T00:00:00.000Z',
       },
     ],
-    transactions: [] as Row[],
+    transactions: [...(options.transactions ?? [])] as Row[],
     allocations: [] as Row[],
   };
 
@@ -173,10 +178,18 @@ function createCreditApplicationTrx() {
 
     if (tableName === 'credit_tracking') {
       let summing = false;
+      let targetCreditId: string | undefined;
       const builder: any = {
-        where: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
+        where: vi.fn((criteriaOrColumn: any, _value?: any, _extra?: any) => {
+          if (criteriaOrColumn && typeof criteriaOrColumn === 'object' && typeof criteriaOrColumn.credit_id === 'string') {
+            targetCreditId = criteriaOrColumn.credit_id;
+          }
+          return builder;
+        }),
         andWhere: vi.fn((_criteriaOrColumn: any, _value?: any, _extra?: any) => builder),
         whereNot: vi.fn(() => builder),
+        whereNull: vi.fn(() => builder),
+        clone: vi.fn(() => trx(tableName)),
         whereIn: vi.fn(() => builder),
         orderBy: vi.fn(() => builder),
         forUpdate: vi.fn(() => builder),
@@ -193,10 +206,15 @@ function createCreditApplicationTrx() {
           Promise.resolve(state.creditEntries).then(resolve, reject),
         [Symbol.asyncIterator]: undefined,
         update: vi.fn(async (payload: Row) => {
-          state.creditEntries[0] = {
-            ...state.creditEntries[0],
-            ...payload,
-          };
+          const index = targetCreditId
+            ? state.creditEntries.findIndex((row) => row.credit_id === targetCreditId)
+            : 0;
+          if (index >= 0) {
+            state.creditEntries[index] = {
+              ...state.creditEntries[index],
+              ...payload,
+            };
+          }
           return 1;
         }),
       };
@@ -205,6 +223,19 @@ function createCreditApplicationTrx() {
 
     if (tableName === 'transactions') {
       let whereCriteria: Row | null = null;
+      let whereInFilter: { column: string; values: unknown[] } | null = null;
+      const matchingTransactions = () => {
+        if (whereInFilter) {
+          const allowed = new Set(whereInFilter.values);
+          return state.transactions.filter((row) => allowed.has(row[whereInFilter!.column]));
+        }
+        if (whereCriteria) {
+          return state.transactions.filter((row) =>
+            Object.entries(whereCriteria ?? {}).every(([key, value]) => row[key] === value),
+          );
+        }
+        return state.transactions;
+      };
       const builder: any = {
         insert: vi.fn((payload: Row) => {
           const inserted = {
@@ -220,12 +251,14 @@ function createCreditApplicationTrx() {
           whereCriteria = criteria;
           return builder;
         }),
+        whereIn: vi.fn((column: string, values: unknown[]) => {
+          whereInFilter = { column, values };
+          return builder;
+        }),
         select: vi.fn((_columns: any) => builder),
-        first: vi.fn(async () =>
-          state.transactions.find((row) =>
-            Object.entries(whereCriteria ?? {}).every(([key, value]) => row[key] === value),
-          ) ?? null,
-        ),
+        first: vi.fn(async () => matchingTransactions()[0] ?? null),
+        then: (resolve: (value: Row[]) => unknown, reject?: (reason: unknown) => unknown) =>
+          Promise.resolve(matchingTransactions()).then(resolve, reject),
         update: vi.fn(async (payload: Row) => {
           const index = state.transactions.findIndex((row) =>
             Object.entries(whereCriteria ?? {}).every(([key, value]) => row[key] === value),
@@ -274,6 +307,16 @@ function createCreditApplicationTrx() {
             client_contract_id: null,
           },
         ]),
+      };
+      return builder;
+    }
+
+    if (tableName === 'algapay_invoice_delegations') {
+      // Non-delegated invoice: canonical delegation mutation guard is a no-op.
+      const builder: any = {
+        where: vi.fn(() => builder),
+        forUpdate: vi.fn(() => builder),
+        first: vi.fn(async () => undefined),
       };
       return builder;
     }
@@ -344,5 +387,95 @@ describe('credit application post-drop behavior', () => {
     expect(state.creditEntries[0].remaining_amount).toBe(5000);
     expect(state.allocations).toHaveLength(0);
     expect(state.transactions).toHaveLength(0);
+  });
+
+  it('prefers matching project_deposit credit over unrestricted credit and excludes other-project deposits', async () => {
+    const { trx, state } = createCreditApplicationTrx({
+      invoice: { project_id: 'project-a' },
+      creditEntries: [
+        {
+          credit_id: 'credit-unrestricted',
+          tenant: 'tenant-1',
+          client_id: 'client-1',
+          remaining_amount: 4000,
+          transaction_id: 'tx-unrestricted',
+          is_expired: false,
+          currency_code: 'USD',
+          expiration_date: null,
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
+        {
+          credit_id: 'credit-other-project',
+          tenant: 'tenant-1',
+          client_id: 'client-1',
+          remaining_amount: 5000,
+          transaction_id: 'tx-other-project',
+          is_expired: false,
+          currency_code: 'USD',
+          expiration_date: null,
+          created_at: '2025-01-02T00:00:00.000Z',
+        },
+        {
+          credit_id: 'credit-project-a',
+          tenant: 'tenant-1',
+          client_id: 'client-1',
+          remaining_amount: 2500,
+          transaction_id: 'tx-project-a',
+          is_expired: false,
+          currency_code: 'USD',
+          expiration_date: null,
+          created_at: '2025-01-03T00:00:00.000Z',
+        },
+      ],
+      transactions: [
+        {
+          transaction_id: 'tx-unrestricted',
+          invoice_id: null,
+          metadata: null,
+        },
+        {
+          transaction_id: 'tx-other-project',
+          invoice_id: null,
+          metadata: JSON.stringify({
+            project_billing_credit_kind: 'project_deposit',
+            project_id: 'project-b',
+          }),
+        },
+        {
+          transaction_id: 'tx-project-a',
+          invoice_id: null,
+          metadata: {
+            project_billing_credit_kind: 'project_deposit',
+            project_id: 'project-a',
+          },
+        },
+      ],
+    });
+    mocks.createTenantKnex.mockResolvedValue({ knex: trx });
+    mocks.withTransaction.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => unknown) =>
+      callback(trx),
+    );
+
+    await expect(
+      applyCreditToInvoice(
+        { user_id: 'user-1' } as any,
+        { tenant: 'tenant-1' } as any,
+        'client-1',
+        'invoice-1',
+        3000,
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(state.invoice.credit_applied).toBe(3000);
+    // Matching project-a deposit ($25.00) is drawn first, then $5.00 from unrestricted credit;
+    // project-b deposit ($50.00) stays untouched.
+    expect(state.creditEntries.find((c) => c.credit_id === 'credit-project-a')?.remaining_amount).toBe(0);
+    expect(state.creditEntries.find((c) => c.credit_id === 'credit-unrestricted')?.remaining_amount).toBe(3500);
+    expect(state.creditEntries.find((c) => c.credit_id === 'credit-other-project')?.remaining_amount).toBe(5000);
+    const appTx = state.transactions.find((t) => t.type === 'credit_application');
+    expect(appTx?.metadata?.applied_credits).toEqual([
+      { creditId: 'credit-project-a', amount: 2500, transactionId: 'tx-project-a' },
+      { creditId: 'credit-unrestricted', amount: 500, transactionId: 'tx-unrestricted' },
+    ]);
   });
 });

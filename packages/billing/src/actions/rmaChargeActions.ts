@@ -31,6 +31,8 @@ import {
  */
 export type RmaChargeActionError = ActionMessageError | ActionPermissionError;
 
+const RMA_PRODUCT_UNPRICED = 'The product has no catalog price. Set a price on the product, then charge the RMA again.';
+
 function rmaChargeActionErrorFrom(error: unknown): RmaChargeActionError | null {
   if (isActionMessageError(error) || isActionPermissionError(error)) {
     return error as RmaChargeActionError;
@@ -42,6 +44,7 @@ function rmaChargeActionErrorFrom(error: unknown): RmaChargeActionError | null {
     if (
       error.message === 'RMA case has no client to charge' ||
       error.message === 'RMA case has no product to charge for' ||
+      error.message === RMA_PRODUCT_UNPRICED ||
       error.message === 'Invoice generation failed' ||
       error.message === 'Quantity must be greater than 0' ||
       error.message.startsWith('Client not found') ||
@@ -84,9 +87,12 @@ export const chargeRmaForUnreturned = withAuth(
         const replacement = rma.replacement_unit_id
           ? await trx('stock_units').where({ tenant, unit_id: rma.replacement_unit_id }).first()
           : null;
+        // List price, falling back to what the replacement cost us — the draft is editable.
+        // An unpriced product with no replacement cost is refused rather than charged at 0.
+        const price = svc?.default_rate ?? replacement?.unit_cost;
+        if (price === null || price === undefined) throw new Error(RMA_PRODUCT_UNPRICED);
         return {
-          // List price, falling back to what the replacement cost us — the draft is editable.
-          rate: Number(svc?.default_rate ?? replacement?.unit_cost ?? 0),
+          rate: Number(price),
           currency: (replacement?.cost_currency as string) || 'USD',
           serviceName: (svc?.service_name as string) || 'Unreturned unit',
         };

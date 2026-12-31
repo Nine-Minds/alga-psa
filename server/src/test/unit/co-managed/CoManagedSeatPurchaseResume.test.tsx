@@ -7,6 +7,7 @@ const actions = vi.hoisted(() => ({
   enable: vi.fn(), options: vi.fn(), choices: vi.fn(), state: vi.fn(), preview: vi.fn(), purchase: vi.fn(),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => undefined,
   useTranslation: () => ({ t: (_k: string, o?: any) => (o?.defaultValue ?? (o ? `${_k} ${Object.values(o).join(' ')}` : _k)).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k])) }),
   useFormatters: () => ({ formatCurrency: (n: number, c: string) => `${c} ${n.toFixed(2)}`, formatDate: (d: Date) => d.toISOString() }),
 }));
@@ -97,7 +98,7 @@ describe('short capacity from the seat setup (F087)', () => {
     await fill('5');
     fireEvent.click(screen.getByRole('button', { name: 'Enable seats' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Co-managed seats require a current Pro subscription. Check your subscription in Account Management.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Co-managed seats require a current Pro subscription. Check your subscription in Account management.');
 
     let resolveRetry!: (value: ReturnType<typeof pool>) => void;
     actions.state.mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve; }));

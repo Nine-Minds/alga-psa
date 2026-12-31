@@ -26,7 +26,12 @@ vi.mock('expo-server-sdk', () => {
   return { default: MockExpo, __esModule: true };
 });
 
-import { sendPushNotifications, buildTicketPushMessage } from '../../../lib/pushNotifications/expoPushService';
+import {
+  sendPushNotifications,
+  buildTicketPushMessage,
+  buildGenericPushMessage,
+  buildScheduleReminderPushMessage,
+} from '../../../lib/pushNotifications/expoPushService';
 
 describe('expoPushService', () => {
   beforeEach(() => {
@@ -99,6 +104,212 @@ describe('expoPushService', () => {
         priority: 'low',
       });
       expect(low.data.priority).toBe('low');
+    });
+  });
+
+  describe('buildGenericPushMessage', () => {
+    it('builds a generic push message with default normal priority and omits ticket/task IDs', () => {
+      const msg = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Maintenance window starting soon',
+        tenant: 'tenant-1',
+      });
+
+      expect(msg).toEqual({
+        to: 'ExponentPushToken[abc]',
+        sound: 'default',
+        title: 'Workflow Alert',
+        body: 'Maintenance window starting soon',
+        data: {
+          kind: 'generic',
+          priority: 'normal',
+        },
+        priority: 'high',
+        interruptionLevel: 'active',
+        channelId: 'alga-priority-normal',
+      });
+      expect(msg.data).not.toHaveProperty('ticketId');
+      expect(msg.data).not.toHaveProperty('taskId');
+      expect(msg.data).not.toHaveProperty('link');
+    });
+
+    it('maps high and low priorities to OS delivery fields identically to ticket messages', () => {
+      const base = {
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Check queue',
+        tenant: 'tenant-1',
+      };
+
+      const high = buildGenericPushMessage({ ...base, priority: 'high' });
+      expect(high).toMatchObject({
+        priority: 'high',
+        interruptionLevel: 'time-sensitive',
+        channelId: 'alga-priority-high',
+        sound: 'default',
+      });
+      expect(high.data).toEqual({ kind: 'generic', priority: 'high' });
+
+      const low = buildGenericPushMessage({ ...base, priority: 'low' });
+      expect(low).toMatchObject({
+        priority: 'normal',
+        interruptionLevel: 'passive',
+        channelId: 'alga-priority-low',
+        sound: null,
+      });
+      expect(low.data).toEqual({ kind: 'generic', priority: 'low' });
+    });
+
+    it('includes optional link when non-empty and omits blank/null links', () => {
+      const withLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'See report',
+        tenant: 'tenant-1',
+        link: '/msp/reports/daily',
+      });
+      expect(withLink.data).toEqual({
+        kind: 'generic',
+        link: '/msp/reports/daily',
+        priority: 'normal',
+      });
+
+      const withNullLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'No link',
+        tenant: 'tenant-1',
+        link: null,
+      });
+      expect(withNullLink.data).toEqual({ kind: 'generic', priority: 'normal' });
+
+      const withBlankLink = buildGenericPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Workflow Alert',
+        body: 'Blank link',
+        tenant: 'tenant-1',
+        link: '   ',
+      });
+      expect(withBlankLink.data).toEqual({ kind: 'generic', priority: 'normal' });
+    });
+  });
+
+  describe('buildScheduleReminderPushMessage', () => {
+    const entryId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const workItemId = '11111111-2222-4333-8444-555555555555';
+
+    it('builds a schedule reminder push message with no top-level ticketId or taskId', () => {
+      const msg = buildScheduleReminderPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Call in 15 min: Reset VPN',
+        body: '3:00 PM · Ticket TK-1042',
+        entryId,
+        workItemType: 'interaction',
+        workItemId,
+        tenant: 'tenant-1',
+      });
+
+      expect(msg).toEqual({
+        to: 'ExponentPushToken[abc]',
+        sound: 'default',
+        title: 'Call in 15 min: Reset VPN',
+        body: '3:00 PM · Ticket TK-1042',
+        data: {
+          kind: 'schedule-reminder',
+          entryId,
+          workItemType: 'interaction',
+          workItemId,
+          url: 'alga://schedule',
+          priority: 'normal',
+        },
+        priority: 'high',
+        interruptionLevel: 'active',
+        channelId: 'alga-priority-normal',
+      });
+      expect('ticketId' in (msg.data as Record<string, unknown>)).toBe(false);
+      expect('taskId' in (msg.data as Record<string, unknown>)).toBe(false);
+    });
+
+    it('preserves nullable workItemType and workItemId (e.g. ad_hoc entries)', () => {
+      const adHoc = buildScheduleReminderPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Reminder starting now: Check backup',
+        body: '9:00 AM · Check backup',
+        entryId,
+        workItemType: 'ad_hoc',
+        workItemId: null,
+        tenant: 'tenant-1',
+      });
+
+      expect(adHoc.data).toEqual({
+        kind: 'schedule-reminder',
+        entryId,
+        workItemType: 'ad_hoc',
+        workItemId: null,
+        url: 'alga://schedule',
+        priority: 'normal',
+      });
+      expect('ticketId' in (adHoc.data as Record<string, unknown>)).toBe(false);
+      expect('taskId' in (adHoc.data as Record<string, unknown>)).toBe(false);
+
+      const unknownWorkItem = buildScheduleReminderPushMessage({
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Reminder',
+        body: 'Body',
+        entryId,
+        workItemType: null,
+        workItemId: null,
+        tenant: 'tenant-1',
+      });
+
+      expect(unknownWorkItem.data).toEqual({
+        kind: 'schedule-reminder',
+        entryId,
+        workItemType: null,
+        workItemId: null,
+        url: 'alga://schedule',
+        priority: 'normal',
+      });
+    });
+
+    it('maps high, normal, and low priority to OS delivery settings', () => {
+      const base = {
+        expoPushToken: 'ExponentPushToken[abc]',
+        title: 'Call in 15 min: Reset VPN',
+        body: '3:00 PM',
+        entryId,
+        workItemType: 'ticket',
+        workItemId,
+        tenant: 'tenant-1',
+      };
+
+      const high = buildScheduleReminderPushMessage({ ...base, priority: 'high' });
+      expect(high).toMatchObject({
+        priority: 'high',
+        interruptionLevel: 'time-sensitive',
+        channelId: 'alga-priority-high',
+        sound: 'default',
+      });
+      expect((high.data as Record<string, unknown>).priority).toBe('high');
+
+      const normal = buildScheduleReminderPushMessage({ ...base, priority: 'normal' });
+      expect(normal).toMatchObject({
+        priority: 'high',
+        interruptionLevel: 'active',
+        channelId: 'alga-priority-normal',
+        sound: 'default',
+      });
+      expect((normal.data as Record<string, unknown>).priority).toBe('normal');
+
+      const low = buildScheduleReminderPushMessage({ ...base, priority: 'low' });
+      expect(low).toMatchObject({
+        priority: 'normal',
+        interruptionLevel: 'passive',
+        channelId: 'alga-priority-low',
+        sound: null,
+      });
+      expect((low.data as Record<string, unknown>).priority).toBe('low');
     });
   });
 

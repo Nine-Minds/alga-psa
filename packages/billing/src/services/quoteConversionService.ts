@@ -17,6 +17,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { isPendingOptional, isQuoteItemIncluded } from '../lib/quoteItemInclusion';
 import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/taxSettings';
+import { resolveQuoteConversionTax, type ResolvedRowTax } from '@alga-psa/shared/billingClients/quoteRowTax';
+import { ManualInvoiceError } from '../errors/manualInvoiceErrors';
+import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
+import { getClientLineBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import {
   allocatedOneTimeAmountFor,
@@ -38,6 +43,7 @@ import {
   resolveQuoteContractStartDate,
   serviceLessRecurringMessage,
 } from '@alga-psa/shared/billingClients/quoteToContractLines';
+import { MATERIAL_CLAIM_REASON, quoteItemIdsAddedAsMaterials } from '@alga-psa/shared/billingClients/quoteMaterialClaims';
 import Contract from '../models/contract';
 import Quote from '../models/quote';
 import QuoteActivity from '../models/quoteActivity';
@@ -137,7 +143,7 @@ function toIntegerCents(value: unknown): number | null {
 type ProductPriceRow = { quantity: number; unit_price: number };
 
 /** Preserve quantity and integer cents by splitting at most once between adjacent prices. */
-function productSalesOrderPrices(
+export function productSalesOrderPrices(
   item: IQuoteItem,
   shares: Map<string, QuoteDiscountConversionShare>,
 ): ProductPriceRow[] {
@@ -191,7 +197,7 @@ function existingSalesOrderDiscountError(
   return matches ? null : `Sales order ${salesOrder.so_number || salesOrder.so_id} does not match the quote's discounted product quantities and amounts. Reconcile the sales order with the quote before creating the remaining invoice.`;
 }
 
-function getSelectedProductOneTimeItems(
+export function getSelectedProductOneTimeItems(
   items: IQuoteItem[],
   productServiceIds: Set<string>
 ): IQuoteItem[] {
@@ -283,12 +289,16 @@ export async function buildQuoteConversionPreview(
   const productServiceIds = knexOrTrx && resolvedTenant
     ? await resolveProductServiceIds(knexOrTrx, resolvedTenant, quoteItems)
     : new Set<string>();
+  const materialItemIds = knexOrTrx && resolvedTenant
+    ? await quoteItemIdsAddedAsMaterials(knexOrTrx, resolvedTenant, quoteItems.map((item) => item.quote_item_id))
+    : new Set<string>();
   const shares = resolveQuoteDiscountConversionShares(quoteItems);
 
   // One-time base rows that would actually land on an invoice. When a sales
   // order exists its product rows are claimed there, so they (and the discount
   // share allocated to them) are excluded from the invoice.
-  const oneTimeBaseItems = oneTimeItems.filter((item) => !item.is_discount);
+  // Lines added to a ticket or project as materials bill there and convert nowhere.
+  const oneTimeBaseItems = oneTimeItems.filter((item) => !item.is_discount && !materialItemIds.has(item.quote_item_id));
   const invoiceableBaseIds = new Set(
     (salesOrder
       ? oneTimeBaseItems.filter((item) => !isProductQuoteItem(item, productServiceIds))
@@ -301,7 +311,9 @@ export async function buildQuoteConversionPreview(
       .map((item) => item.quote_item_id)
   );
   const newSalesOrderItemIds = new Set(
-    getSelectedProductOneTimeItems(quoteItems, productServiceIds).map((item) => item.quote_item_id)
+    getSelectedProductOneTimeItems(quoteItems, productServiceIds)
+      .filter((item) => !materialItemIds.has(item.quote_item_id))
+      .map((item) => item.quote_item_id)
   );
 
   // Sizing helper: preview rows must reflect the exact amounts the execution
@@ -396,6 +408,10 @@ export async function buildQuoteConversionPreview(
       if (salesOrder && allocatedOneTimeAmountFor(shares, item.quote_item_id, productBaseIds) > 0) {
         continue;
       }
+      if (allocatedOneTimeAmountFor(shares, item.quote_item_id, materialItemIds) > 0) {
+        // Carried by the reduced price of the material rows.
+        continue;
+      }
       if (carriedDiscountIds.has(item.quote_item_id)) {
         // Listed in `contract_discounts`; nothing remains for the invoice.
         continue;
@@ -427,7 +443,9 @@ export async function buildQuoteConversionPreview(
     }
 
     let reason = 'Item is not eligible for conversion';
-    if (isPendingOptional(item)) {
+    if (materialItemIds.has(item.quote_item_id)) {
+      reason = MATERIAL_CLAIM_REASON;
+    } else if (isPendingOptional(item)) {
       reason = 'Optional item was not selected by the client';
     } else if (item.is_discount && item.is_recurring) {
       reason = 'Recurring discount rows are not converted as their own line; the discount is applied through the items it targets';
@@ -440,7 +458,7 @@ export async function buildQuoteConversionPreview(
     excludedItems.push(toPreviewItem(item, 'excluded', reason, lookupName(item)));
   }
 
-  const availableActions: Array<'contract' | 'invoice' | 'both'> = [];
+  const availableActions: QuoteConversionPreview['available_actions'] = [];
   if (contractItems.length > 0 && !contractBlockedReason) {
     availableActions.push('contract');
   }
@@ -449,6 +467,12 @@ export async function buildQuoteConversionPreview(
   }
   if (contractItems.length > 0 && !contractBlockedReason && invoiceItems.length > 0 && !invoiceError) {
     availableActions.push('both');
+  }
+  // The same conditions convertQuoteToDraftSalesOrder checks: no order yet, not invoiced, and
+  // every product line backed by a catalog product.
+  if (!salesOrder && !quote.converted_invoice_id && newSalesOrderItemIds.size > 0
+    && quoteItems.every((item) => !newSalesOrderItemIds.has(item.quote_item_id) || item.service_id)) {
+    availableActions.push('sales_order');
   }
 
   return {
@@ -513,10 +537,21 @@ async function convertQuoteToDraftContractRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to a contract');
   }
 
+  // Resolve every item before the first write, including hourly and usage items.
+  // A divergent item must not move matching siblings off the client's schedule.
+  const clientBillingCycle = await getClientLineBillingCycle(knexOrTrx, tenant, quote.client_id);
+  const convertedCadences = recurringItems.map((item) => resolveConvertedRecurringLineCadence({
+    clientBillingCycle,
+    quotedBillingFrequency: item.billing_frequency || billingFrequency,
+    quoteItemName: item.description || item.quote_item_id,
+  }));
+
   const contract = await Contract.create(knexOrTrx, tenant, {
     contract_name: quote.title,
     contract_description: quote.description ?? null,
-    billing_frequency: billingFrequency,
+    // The header records the cadence that actually bills, which under the
+    // client's schedule is that client's cycle, not the quoted frequency.
+    billing_frequency: convertedCadences[0].billing_frequency,
     currency_code: quote.currency_code,
     is_active: false,
     status: 'draft',
@@ -536,6 +571,7 @@ async function convertQuoteToDraftContractRecords(
     recurringItems,
     contractId: contract.contract_id,
     billingFrequency,
+    clientBillingCycle,
     nowIso,
   });
 
@@ -636,7 +672,9 @@ async function convertQuoteToDraftSalesOrderRecords(
 
   const quoteItems = quote.quote_items ?? [];
   const productServiceIds = await resolveProductServiceIds(knexOrTrx, tenant, quoteItems);
-  const productItems = getSelectedProductOneTimeItems(quoteItems, productServiceIds);
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(knexOrTrx, tenant, quoteItems.map((item) => item.quote_item_id));
+  const productItems = getSelectedProductOneTimeItems(quoteItems, productServiceIds)
+    .filter((item) => !materialItemIds.has(item.quote_item_id));
 
   if (productItems.length === 0) {
     throw new Error('Quote does not contain any one-time product items selected for sales order conversion');
@@ -744,6 +782,34 @@ function toIsoString(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : value;
 }
 
+/**
+ * Refuse to bill a quote whose included one-time row has no tax rate: the
+ * invoice engine would refuse the same line, and the quote's 0 is not a tax.
+ */
+async function resolveConversionTaxOrRefuse(
+  knexOrTrx: Knex | Knex.Transaction,
+  tenant: string,
+  quote: IQuote
+): Promise<Map<string, ResolvedRowTax>> {
+  // Decided from a fresh engine resolution of the quote's rows, never from the
+  // persisted `tax_unresolved` flag: that flag is stale once a rate is added and
+  // absent on quotes saved before it existed. Read-only. Rows the quote
+  // recorded as unresolved take their invoice tax from this same pass.
+  const { rowTaxes, blocker } = await resolveQuoteConversionTax(
+    knexOrTrx,
+    tenant,
+    quote as Parameters<typeof resolveQuoteConversionTax>[2],
+    (quote.quote_items ?? []) as unknown as Parameters<typeof resolveQuoteConversionTax>[3],
+  );
+  if (blocker) {
+    if (blocker.reason === 'invalid_default_rate') {
+      throw new ManualInvoiceError('INVALID_DEFAULT_TAX_RATE', blocker.message, { date: blocker.date });
+    }
+    throw new ManualInvoiceError('NO_TAX_RATE', blocker.message, { region: blocker.region, date: blocker.date });
+  }
+  return rowTaxes;
+}
+
 async function convertQuoteToDraftInvoiceRecords(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
@@ -785,18 +851,26 @@ async function convertQuoteToDraftInvoiceRecords(
     throw new Error('Quotes must be linked to a client before they can be converted to an invoice');
   }
 
+  const freshRowTaxes = await resolveConversionTaxOrRefuse(knexOrTrx, tenant, quote);
+
   const quoteItemsForInvoice = quote.quote_items ?? [];
   const shares = resolveQuoteDiscountConversionShares(quoteItemsForInvoice);
   const salesOrderForQuote = await getSalesOrderByQuoteId(knexOrTrx, tenant, quote.quote_id);
+  const materialItemIds = await quoteItemIdsAddedAsMaterials(
+    knexOrTrx,
+    tenant,
+    quoteItemsForInvoice.map((item) => item.quote_item_id),
+  );
   const productServiceIds = salesOrderForQuote
     ? await resolveProductServiceIds(knexOrTrx, tenant, quoteItemsForInvoice)
     : new Set<string>();
 
   // One-time base rows the invoice actually bills. When a sales order exists,
   // its product rows are claimed there and their allocated discount share is
-  // excluded from this invoice.
+  // excluded from this invoice. Lines added as materials bill on their ticket or project.
   const oneTimeBaseItems = quoteItemsForInvoice.filter(
-    (item) => !item.is_recurring && !item.is_discount && isQuoteItemIncluded(item),
+    (item) => !item.is_recurring && !item.is_discount && isQuoteItemIncluded(item)
+      && !materialItemIds.has(item.quote_item_id),
   );
   if (salesOrderForQuote) {
     const error = existingSalesOrderDiscountError(
@@ -865,7 +939,7 @@ async function convertQuoteToDraftInvoiceRecords(
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
     invoice_date: invoiceDate,
-    due_date: billingTerms.dueDate,
+    ...invoiceTermSnapshot(billingTerms),
     payment_method: billingTerms.paymentMethod,
     billing_profile_id: billingTerms.billingProfileId,
     subtotal: 0,
@@ -905,7 +979,16 @@ async function convertQuoteToDraftInvoiceRecords(
     const isDiscount = source.is_discount === true;
     // An external-tax invoice carries no tax of its own: the accounting system
     // computes it and the import writes it back after export.
-    const taxAmount = isDiscount || taxIsExternal ? 0 : Number(source.tax_amount ?? 0);
+    // The invoice matches the accepted quote line for line, so it carries the
+    // quote's own tax. The one exception is a row the quote recorded as
+    // unresolved: its stored 0 was never a tax, so the engine's figure replaces
+    // it (the flag picks the amount here; it never decides whether to convert).
+    const freshTax = !isDiscount && source.tax_unresolved === true
+      ? freshRowTaxes.get(source.quote_item_id)
+      : undefined;
+    const taxAmount = isDiscount || taxIsExternal
+      ? 0
+      : (freshTax ? freshTax.taxAmountIfIncluded : Number(source.tax_amount ?? 0));
     const unit = resolveUnitOfMeasure({ catalog: { code: source.unit_code, label: source.unit_of_measure }, fallback: 'C62' });
 
     return {
@@ -924,7 +1007,7 @@ async function convertQuoteToDraftInvoiceRecords(
       net_amount: netAmount,
       tax_amount: taxAmount,
       tax_region: source.tax_region ?? null,
-      tax_rate: isDiscount || taxIsExternal ? 0 : (source.tax_rate ?? 0),
+      tax_rate: isDiscount || taxIsExternal ? 0 : (freshTax ? freshTax.taxRate : (source.tax_rate ?? 0)),
       total_price: netAmount + taxAmount,
       is_manual: true,
       is_taxable: isDiscount ? false : (source.is_taxable ?? true),
@@ -1053,6 +1136,9 @@ async function convertQuoteToDraftContractAndInvoiceRecords(
   if (recurringItems.length === 0 || oneTimeItems.length === 0) {
     throw new Error('Quote must contain both recurring and one-time items to convert to both records');
   }
+
+  // Checked before the contract is created so a refusal creates nothing.
+  await resolveConversionTaxOrRefuse(knexOrTrx, tenant, quote);
 
   const contractResult = await convertQuoteToDraftContractRecords(knexOrTrx, tenant, quoteId, performedBy);
   const invoiceResult = await convertQuoteToDraftInvoiceRecords(knexOrTrx, tenant, quoteId, performedBy);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validate } from '@alga-psa/product-extension-actions';
+import { validate } from '@enterprise/lib/services/installDomains';
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);

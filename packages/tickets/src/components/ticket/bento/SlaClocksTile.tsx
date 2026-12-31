@@ -12,6 +12,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTicketDataSource } from '../TicketDataSourceContext';
 import { computeSlaClocks, formatSlaLabel, type SlaClock, type TicketSlaFields } from './slaClocks';
+import { SlaClockDetailDialog } from './SlaClockDetailDialog';
 
 type SlaPolicyNameResult = string | null | ActionMessageError | ActionPermissionError;
 
@@ -41,14 +42,20 @@ function ClockRow({
   name,
   clock,
   label,
+  explainLabel,
+  onExplain,
 }: {
   id: string;
   name: string;
   clock: SlaClock;
   label: string;
+  /** Accessible name of the "explain this deadline" action. */
+  explainLabel: string;
+  /** Opens the clock detail view; omitted when the ticket cannot be looked up. */
+  onExplain?: () => void;
 }) {
-  return (
-    <div id={id} className="mb-3 last:mb-0">
+  const row = (
+    <>
       <div className="flex items-baseline justify-between text-xs font-medium mb-1">
         <span className="text-[rgb(var(--color-text-600))]">{name}</span>
         <span className={STATE_TEXT[clock.state]}>{label}</span>
@@ -59,6 +66,25 @@ function ClockRow({
           style={{ width: `${clock.pctElapsed ?? (clock.state === 'none' ? 0 : 100)}%` }}
         />
       </div>
+    </>
+  );
+
+  return (
+    <div id={id} className="mb-3 last:mb-0">
+      {onExplain ? (
+        <button
+          id={`${id}-explain`}
+          type="button"
+          onClick={onExplain}
+          title={explainLabel}
+          aria-label={`${name}: ${label}. ${explainLabel}`}
+          className="block w-full text-left rounded-sm hover:bg-[rgb(var(--color-border-100))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--color-primary-500))]"
+        >
+          {row}
+        </button>
+      ) : (
+        row
+      )}
     </div>
   );
 }
@@ -112,6 +138,8 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
   }, [ticket.ticket_id, ticket.sla_policy_id, getTicketSlaPolicyName]);
 
   const clocks = useMemo(() => computeSlaClocks(ticket, now), [ticket, now]);
+  const [explainedPhase, setExplainedPhase] = useState<'response' | 'resolution' | null>(null);
+  const explainLabel = t('bento.sla.detail.open', 'Explain this deadline');
 
   // No policy: nothing to watch and nothing to add here, so no tile. (When a
   // policy applies, the hero also shows the resolution clock.)
@@ -141,17 +169,30 @@ export function SlaClocksTile({ id, ticket, initialPolicyName }: SlaClocksTilePr
             name={t('bento.sla.firstResponse', 'First response')}
             clock={clocks.response}
             label={formatSlaLabel(clocks.response.label, t)}
+            explainLabel={explainLabel}
+            onExplain={ticket.ticket_id ? () => setExplainedPhase('response') : undefined}
           />
           <ClockRow
             id={`${id}-resolution`}
             name={t('bento.sla.resolution', 'Resolution')}
             clock={clocks.resolution}
             label={formatSlaLabel(clocks.resolution.label, t)}
+            explainLabel={explainLabel}
+            onExplain={ticket.ticket_id ? () => setExplainedPhase('resolution') : undefined}
           />
           {clocks.response.state === 'paused' || clocks.resolution.state === 'paused' ? (
             <p className="text-xs text-[rgb(var(--color-text-400))] mt-2">
               {t('bento.sla.pausedHint', 'The clock is paused while the ticket waits in a paused status.')}
             </p>
+          ) : null}
+          {ticket.ticket_id && explainedPhase ? (
+            <SlaClockDetailDialog
+              id={`${id}-detail`}
+              ticketId={ticket.ticket_id}
+              phase={explainedPhase}
+              isOpen
+              onClose={() => setExplainedPhase(null)}
+            />
           ) : null}
         </div>
       ) : (

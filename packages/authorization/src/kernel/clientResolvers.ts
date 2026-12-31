@@ -23,6 +23,13 @@ export type ClientResolverEntries = Readonly<Record<string, DiscriminatorClientR
 /** Where the polymorphic row's columns are in the query being narrowed. */
 export interface PolymorphicRowColumns {
   tenantRef: string;
+  /**
+   * The tenant being read, as a constant. When given, the subquery also pins its first relation to it besides
+   * correlating on `tenantRef`. Citus plans a query on one shard only when it sees every relation restricted to the
+   * same tenant value, and it does not carry the correlation into a subquery nested under an OR beside other
+   * subqueries (a co-managed seat's document scope); without the constant such a query fails to plan.
+   */
+  tenant?: string;
   discriminatorRef: string;
   idRef: string;
 }
@@ -57,7 +64,9 @@ export interface ClientResolverRegistry {
     discriminator: string,
     ids: readonly string[]
   ): Promise<Map<string, string | null>>;
-  /** SQL facet. Narrows `builder` to rows owned by `clientIds`; matches nothing for an empty set or unknown resolver. */
+  /** Scalar SQL owner, from the same paths as row resolution; undefined if any registered kind cannot project. */
+  clientSql(db: Knex, resolver: string, columns: PolymorphicRowColumns): Knex.Raw | undefined;
+  /** Narrows to rows owned by clientIds; unknown resolvers and empty sets match nothing. */
   applyClients(
     builder: Knex.QueryBuilder,
     resolver: string,
@@ -104,6 +113,18 @@ export function createClientResolverRegistry(
       if (entry) return entry.resolveClients(db, tenant, ids);
       return new Map(ids.map((id): [string, string | null] => [id, null]));
     },
+    clientSql(db, resolver, columns) {
+      const entries = resolvers.get(resolver);
+      if (!entries?.size) return db.raw('NULL::uuid');
+      if ([...entries.values()].some(entry => !entry.clientSql)) return undefined;
+      const clauses: string[] = [];
+      const bindings: Knex.RawBinding[] = [];
+      for (const [kind, entry] of entries) {
+        clauses.push('WHEN ? THEN (?)');
+        bindings.push(kind, entry.clientSql!(db, { tenantRef: columns.tenantRef, idRef: columns.idRef, tenant: columns.tenant }));
+      }
+      return db.raw(`CASE ?? ${clauses.join(' ')} ELSE NULL::uuid END`, [columns.discriminatorRef, ...bindings]);
+    },
     applyClients(builder, resolver, columns, clientIds) {
       const entries = resolvers.get(resolver);
       if (!entries || entries.size === 0 || clientIds.length === 0) {
@@ -114,7 +135,7 @@ export function createClientResolverRegistry(
         for (const [discriminator, entry] of entries) {
           this.orWhere(function oneKind(this: Knex.QueryBuilder) {
             this.where(columns.discriminatorRef, discriminator).whereExists(function ownedByClients(this: Knex.QueryBuilder) {
-              entry.narrowToClients(this, { tenantRef: columns.tenantRef, idRef: columns.idRef }, clientIds);
+              entry.narrowToClients(this, { tenantRef: columns.tenantRef, idRef: columns.idRef, tenant: columns.tenant }, clientIds);
             });
           });
         }
@@ -127,7 +148,7 @@ export function createClientResolverRegistry(
         for (const [discriminator, entry] of entries) {
           this.whereNot(function ownedByAnyClient(this: Knex.QueryBuilder) {
             this.where(columns.discriminatorRef, discriminator).whereExists(function hasClient(this: Knex.QueryBuilder) {
-              entry.narrowToOwned(this, { tenantRef: columns.tenantRef, idRef: columns.idRef });
+              entry.narrowToOwned(this, { tenantRef: columns.tenantRef, idRef: columns.idRef, tenant: columns.tenant });
             });
           });
         }
@@ -154,10 +175,13 @@ export const clientResolvers: ClientResolverRegistry = createClientResolverRegis
 export function polymorphicClientsHook(
   table: string,
   alias: string,
-  registry: ClientResolverRegistry = clientResolvers
+  registry: ClientResolverRegistry = clientResolvers,
+  /** See `PolymorphicRowColumns.tenant`. */
+  tenant?: string
 ): (builder: Knex.QueryBuilder, clientIds: string[]) => void {
   const { resolver, columns } = resolverOwnership(table, alias);
-  return (builder, clientIds) => registry.applyClients(builder, resolver, columns, clientIds);
+  const pinned: PolymorphicRowColumns = tenant ? { ...columns, tenant } : columns;
+  return (builder, clientIds) => registry.applyClients(builder, resolver, pinned, clientIds);
 }
 
 /**

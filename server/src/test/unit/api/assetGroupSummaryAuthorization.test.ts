@@ -29,6 +29,15 @@ vi.mock('@alga-psa/db', () => ({
           rows = rows.filter((row) => Object.entries(criteria).every(([key, value]) => row[strip(key)] === value));
           return query;
         },
+        whereIn(key: string, values: unknown[]) {
+          const allowed = new Set(values);
+          rows = rows.filter((row) => allowed.has(row[strip(key)]));
+          return query;
+        },
+        whereNull(key: string) {
+          rows = rows.filter((row) => row[strip(key)] === null || row[strip(key)] === undefined);
+          return query;
+        },
         select() { return query; },
         first() { return Promise.resolve(rows[0] ? { ...rows[0] } : undefined); },
         then(resolve: (value: Row[]) => void, reject?: (reason: unknown) => void) { return Promise.resolve(rows).then(resolve, reject); },

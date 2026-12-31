@@ -5,7 +5,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
 
   return {
-    title: t('static.masterTerms.layout.title', { defaultValue: 'Master Terms' }),
+    title: t('static.masterTerms.layout.title', { defaultValue: 'Master terms' }),
   };
 }
 

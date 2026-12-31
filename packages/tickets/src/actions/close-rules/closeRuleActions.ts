@@ -411,6 +411,12 @@ export interface TicketClosureCheckResult {
  * pendingChanges carries the unsaved required-field values from the same batch
  * (a Save Changes that sets the category and the closing status at once), so
  * the check sees what the write will persist instead of the stale row.
+ *
+ * `pendingSubmit.resolutionComment` says the same submit writes the resolution the
+ * require_resolution_comment gate asks for: the comment and the close commit together, so the row
+ * the gate looks for does not exist yet and the check must not report a failure the write will not
+ * hit (the write path re-evaluates the gate after inserting that comment).
+ * `pendingSubmit.timeEntry` is the same promise for the require_time_entry gate.
  */
 export const checkTicketClosure = withAuth(
   async (
@@ -418,7 +424,8 @@ export const checkTicketClosure = withAuth(
     { tenant },
     ticketId: string,
     targetStatusId: string,
-    pendingChanges?: Record<string, unknown> | null
+    pendingChanges?: Record<string, unknown> | null,
+    pendingSubmit?: { resolutionComment?: boolean; timeEntry?: boolean } | null
   ): Promise<TicketClosureCheckResult> => {
     const { knex: db } = await createTenantKnex();
     return withTransaction(db, async (trx: Knex.Transaction) => {
@@ -486,7 +493,7 @@ export const checkTicketClosure = withAuth(
           ? pending[field] ?? null
           : ticket[field] ?? null;
 
-      const failures = await evaluateTicketCloseRules(trx, tenant, {
+      const evaluated = await evaluateTicketCloseRules(trx, tenant, {
         ticket_id: ticketId,
         board_id: ticket.board_id ?? null,
         category_id: effective('category_id'),
@@ -494,6 +501,11 @@ export const checkTicketClosure = withAuth(
         priority_id: effective('priority_id'),
         assigned_to: effective('assigned_to'),
       });
+      // What this submit writes satisfies its gate when the write runs; reporting it here would
+      // push a normal resolve-and-close into the override dialog.
+      const failures = evaluated.filter((failure) =>
+        !(pendingSubmit?.resolutionComment && failure.rule === 'resolution_comment')
+        && !(pendingSubmit?.timeEntry && failure.rule === 'time_entry'));
 
       const canOverride =
         failures.length > 0 ? await hasPermission(user, 'ticket', 'close_override', trx) : false;

@@ -3,11 +3,15 @@
 import React, { useState, useCallback } from 'react';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
+import { NumericInput } from '@alga-psa/ui/components/NumericInput';
+import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
+import { ListPage, ListPageActions, ListPageHeading } from '@alga-psa/ui/components/ListToolbar';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { usePageCreateShortcut, useDialogSubmitShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import {
@@ -21,6 +25,7 @@ import { toast } from 'react-hot-toast';
 import type { ColumnDefinition, IStockTransfer, IStockLocation } from '@alga-psa/types';
 import {
   listTransfers,
+  getTransfer,
   dispatchTransfer,
   computeLoadList,
   receiveTransfer,
@@ -32,7 +37,8 @@ import {
 
 interface LineInput {
   service_id: string;
-  quantity: number;
+  /** Undefined while the field is empty. */
+  quantity: number | undefined;
 }
 
 interface FormState {
@@ -92,6 +98,12 @@ export function TransfersManager({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
+  // Product labels for what is on a transfer: the optional "For" line names the destination location.
+  const [labelTransfer, setLabelTransfer] = useState<{
+    transferId: string;
+    quantities: Record<string, number>;
+    names: Record<string, string>;
+  } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<IStockTransfer | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [loadListOpen, setLoadListOpen] = useState(false);
@@ -279,7 +291,7 @@ export function TransfersManager({
     }
     const lines = form.lines
       .filter((l) => l.service_id.trim())
-      .map((l) => ({ service_id: l.service_id.trim(), quantity: Number(l.quantity) }));
+      .map((l) => ({ service_id: l.service_id.trim(), quantity: l.quantity ?? 0 }));
     if (lines.length === 0) {
       toast.error(t('transfers.lineRequired', 'At least one line with a service is required'));
       return;
@@ -344,28 +356,66 @@ export function TransfersManager({
     }
   };
 
+  // The list rows carry no lines, so the products on a transfer are loaded when labels are asked for.
+  const openTransferLabels = useCallback(
+    async (transfer: IStockTransfer) => {
+      const full = await getTransfer(transfer.transfer_id);
+      if (isActionMessageError(full) || isActionPermissionError(full)) {
+        toast.error(getErrorMessage(full));
+        return;
+      }
+      const quantities: Record<string, number> = {};
+      // The quantity list names the product, never the raw service_id the transfer line carries.
+      const names: Record<string, string> = {};
+      for (const line of full?.lines ?? []) {
+        quantities[line.service_id] = (quantities[line.service_id] ?? 0) + Math.max(1, Number(line.quantity) || 1);
+        names[line.service_id] = line.service_name?.trim() || t('stock.unnamedProduct', 'Unnamed product');
+      }
+      if (Object.keys(quantities).length === 0) {
+        toast.error(t('transfers.labels.noLines', 'This transfer has no lines to label.'));
+        return;
+      }
+      setLabelTransfer({ transferId: transfer.transfer_id, quantities, names });
+    },
+    [t],
+  );
+
   const locationOptions = locations.map((l) => ({ value: l.location_id, label: l.name }));
   const loadListHasQty = loadListResult?.rows.some((row) => Number(row.load_qty) > 0) ?? false;
 
   const columns: ColumnDefinition<IStockTransfer>[] = [
-    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', render: (v: any) => locationName(v) },
-    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.from', 'From'), dataIndex: 'from_location_id', kind: 'text', render: (v: any) => locationName(v) },
+    { title: t('transfers.columns.to', 'To'), dataIndex: 'to_location_id', kind: 'text', keep: 1, render: (v: any) => locationName(v) },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
+      keep: 2,
       render: (v: any) => (
         <Badge variant={STATUS_VARIANT[v] ?? 'secondary'} size="sm">
           {statusLabel(v)}
         </Badge>
       ),
     },
-    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', render: (v: any) => formatDate(v) },
-    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.dispatched', 'Dispatched'), dataIndex: 'dispatched_at', kind: 'date', keep: 3, render: (v: any) => formatDate(v) },
+    { title: t('transfers.columns.received', 'Received'), dataIndex: 'received_at', kind: 'date', keep: 4, render: (v: any) => formatDate(v) },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'transfer_id',
+      kind: 'actions',
+      keep: 'always',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '420px',
       render: (_: any, rec: IStockTransfer) => (
         <div className="flex gap-2">
+          <Button
+            id={`print-transfer-labels-${rec.transfer_id}`}
+            variant="ghost"
+            size="sm"
+            onClick={() => { void openTransferLabels(rec); }}
+          >
+            {t('transfers.printLabels', 'Print labels')}
+          </Button>
           {rec.status === 'dispatched' && (
             <Button
               id={`receive-transfer-${rec.transfer_id}`}
@@ -392,30 +442,48 @@ export function TransfersManager({
   ];
 
   return (
-    <div className="p-6 space-y-4" id="transfers-page">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t('transfers.title', 'Transfers')}</h1>
-        <div className="flex gap-2">
-          <Button
-            id="transfers-load-list-button"
-            variant="outline"
-            onClick={openLoadList}
-            disabled={loadListOpening}
-          >
-            {t('transfers.loadList', 'Load list')}
-          </Button>
-          <Button id="transfers-add-button" onClick={openCreate}>
-            {t('transfers.dispatchTransfer', 'Dispatch Transfer')}
-          </Button>
-        </div>
-      </div>
+    <ListPage edge="shell" id="transfers-page">
+      <ListPageHeading
+        title={t('transfers.title', 'Transfers')}
+        actions={
+          <ListPageActions
+            id="transfers"
+            secondary={[{
+              id: 'transfers-load-list-button',
+              label: t('transfers.loadList', 'Load list'),
+              onSelect: openLoadList,
+              disabled: loadListOpening,
+            }]}
+            primary={
+              <Button id="transfers-add-button" onClick={openCreate}>
+                {t('transfers.dispatchTransfer', 'Dispatch transfer')}
+              </Button>
+            }
+          />
+        }
+      />
 
       <DataTable id="transfers-table" data={transfers} columns={columns} />
+
+      {/* The "For" line is off in every shipped template; a tenant template that shows it gets
+          "For {destination}" from the transfer. */}
+      {labelTransfer !== null && (
+        <LabelPrintDialog
+          isOpen
+          onClose={() => setLabelTransfer(null)}
+          labelClass="product-identity"
+          ids={Object.keys(labelTransfer.quantities)}
+          defaultQuantities={labelTransfer.quantities}
+          recordLabels={labelTransfer.names}
+          productContext={{ transferId: labelTransfer.transferId }}
+          idPrefix="transfer-label-print"
+        />
+      )}
 
       <Dialog
         isOpen={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        title={t('transfers.dispatchTransfer', 'Dispatch Transfer')}
+        title={t('transfers.dispatchTransfer', 'Dispatch transfer')}
         id="transfer-dialog"
       >
         <div className="space-y-4 p-1">
@@ -441,9 +509,7 @@ export function TransfersManager({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-sm font-medium">{t('transfers.linesLabel', 'Lines *')}</label>
-              <Button id="transfer-add-line" variant="outline" size="sm" onClick={addLine}>
-                {t('transfers.addLine', 'Add Line')}
-              </Button>
+              <CreateButton id="transfer-add-line" variant="outline" size="sm" onClick={addLine} label={t('transfers.addLine', 'Add line')} />
             </div>
             {form.lines.map((line, idx) => (
               <div key={idx} className="flex items-end gap-2">
@@ -457,11 +523,12 @@ export function TransfersManager({
                 </div>
                 <div className="w-28">
                   <label className="block text-xs text-gray-500 mb-1">{t('common.quantity', 'Quantity')}</label>
-                  <Input
+                  <NumericInput
                     id={`transfer-line-quantity-${idx}`}
-                    type="number"
-                    value={String(line.quantity)}
-                    onChange={(e) => setLine(idx, { quantity: Number(e.target.value) })}
+                    maxDecimals={0}
+                    min={1}
+                    value={line.quantity}
+                    onChange={(quantity) => setLine(idx, { quantity })}
                   />
                 </div>
                 <Button
@@ -570,14 +637,14 @@ export function TransfersManager({
                                 {row.load_qty > 0 && <div className="text-xs text-gray-500">{t('transfers.fifoPicked', 'FIFO picked')}</div>}
                               </div>
                             ) : (
-                              <Input
+                              <NumericInput
                                 id={`load-list-qty-${row.service_id}`}
-                                type="number"
+                                className="ml-auto w-24 text-right"
+                                maxDecimals={0}
                                 min={0}
                                 max={Math.max(0, row.source_available)}
-                                value={String(row.load_qty)}
-                                onChange={(e) => setLoadListQty(row.service_id, Number(e.target.value))}
-                                className="ml-auto w-24 text-right"
+                                value={row.load_qty}
+                                onChange={(value) => setLoadListQty(row.service_id, value ?? 0)}
                               />
                             )}
                           </td>
@@ -638,6 +705,6 @@ export function TransfersManager({
         confirmLabel={t('transfers.cancelTitle', 'Cancel transfer')}
         cancelLabel={t('transfers.keepTransfer', 'Keep transfer')}
       />
-    </div>
+    </ListPage>
   );
 }

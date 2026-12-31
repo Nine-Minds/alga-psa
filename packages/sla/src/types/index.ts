@@ -346,6 +346,18 @@ export type SlaTimerStatus = 'on_track' | 'at_risk' | 'response_breached' | 'res
  */
 export type SlaPauseReason = 'awaiting_client' | 'status_pause' | 'client_it_responsibility';
 
+/** Committed ticket clock used when recovering an undelivered backend start. */
+export interface SlaRecoveryTiming {
+  startedAt: string;
+  responseDeadline: string | null;
+  resolutionDeadline: string | null;
+  totalPauseMinutes: number;
+  pausedAt: string | null;
+  responseCompleted: boolean;
+  /** Set for a clock taken up again without a timer: thresholds due by then were dealt with before it stopped. */
+  handledUntil?: string;
+}
+
 /**
  * Current SLA status for a ticket.
  * Used for displaying SLA information in ticket views.
@@ -489,12 +501,20 @@ export interface IBoardEscalationConfig {
  * Filters for SLA reporting queries.
  */
 export interface ISlaReportingFilters {
+  timeZone?: string;
   /** Start date for the reporting period */
   dateFrom?: string;
   /** End date for the reporting period */
   dateTo?: string;
   /** Filter by specific board */
   boardId?: string;
+  /**
+   * Restrict to a set of boards. Separate from `boardId` because the caller is
+   * a visibility rule rather than a chosen filter: the client portal may only
+   * report on the boards a contact's visibility group exposes. An empty array
+   * means "no board is visible" and matches nothing.
+   */
+  boardIds?: string[];
   /** Filter by specific client/company */
   clientId?: string;
   /** Filter by specific priority */
