@@ -622,6 +622,7 @@
         "update": "Zaktualizuj lub odnów autoryzację",
         "usdOnly": "Płatność automatyczna wymaga rozliczeń w USD"
       },
+      "cardStopped": "Nie można obciążyć tej karty. Dodaj tę kartę ponownie lub użyj innej.",
       "loadError": "Nie udało się wczytać danych rozliczeniowych",
       "addPaymentError": "Nie udało się dodać metody płatności",
       "removePaymentError": "Nie udało się usunąć metody płatności",
