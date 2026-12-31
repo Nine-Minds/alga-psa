@@ -23,7 +23,7 @@ import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { createCoManagedSeatArrangement, setCoManagedSeatBoardScope } from '@alga-psa/co-managed/seatArrangement';
-import { admitCoManagedSeatRole, CO_MANAGED_SEAT_ROLE_GRANTS } from '@alga-psa/co-managed/seatRole';
+import { admitCoManagedSeatRole, CO_MANAGED_SEAT_ROLE_GRANTS, runAsCoManagedSeatLifecycle } from '@alga-psa/co-managed/seatRole';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 
@@ -77,14 +77,14 @@ async function seedSeatTechnician(db: Db, tenantData: TenantTestData) {
     hashed_password: 'not-used-the-session-is-injected', user_type: 'internal', is_inactive: false,
   });
 
-  await db.transaction(async (trx) => {
+  await runAsCoManagedSeatLifecycle(() => db.transaction(async (trx) => {
     const roleId = await admitCoManagedSeatRole(trx, tenant);
     await tenantDb(trx, tenant).table('user_roles').insert({ tenant, user_id: userId, role_id: roleId });
     await retainBuiltinResolverSubject(trx, { tenant, userId }, CO_MANAGED_SEAT_RESOLVER_ID);
     await tenantDb(trx, tenant).table('co_managed_seat_assignments').insert({
       tenant, assignment_id: uuidv4(), arrangement_id: arrangement.arrangement_id, user_id: userId, state: 'active',
     });
-  });
+  }));
 
   return { userId, email };
 }
