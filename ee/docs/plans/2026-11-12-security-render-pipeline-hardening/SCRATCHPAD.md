@@ -928,3 +928,16 @@ The queue retains the original envelope and PDF reservation before acknowledging
 The regressions in T047 through T050 reproduced the problems at `b09aa35b78a786a8b91c5ac88356966400afddcc`: two false Sent resends, two false failures after durable enqueue, an observer exception replacing Unconfirmed, and four numeric placeholders in the staff views. The AlgaPay cases mix the original attempt with a successful send to verify the totals. The pseudo-locales use the English provider-reconciliation instruction and retain `{{reference}}`.
 
 Review the explicit uncertain and refusing AlgaPay resends first. Then review recovery after durable enqueue and scheduled replay after observer registration fails. Wait-and-retry remains active for filing failure. Decision #6 remains open for Human Review Approval.
+
+Verified executable revision `4a34c541e00bb228c914140a40d65d9ea4001a4f`. Logs and build outputs are under `/tmp/invoice-outcomes`.
+
+| Check | Result |
+| --- | --- |
+| PostgreSQL and distributed Citus, each with real Redis | 108 passed on each backend, zero failures or skips |
+| Migrated Enterprise delivery journeys | 50 passed, zero failures or skips, including uncertain and refusing AlgaPay resends |
+| Focused suites | 101 delivery and queue checks, 657 email tests, and 12 staff UI tests passed |
+| Typechecks | Billing and billing tooling, jobs, email, and server with a 16 GiB heap passed |
+| Translations | 11 locales passed validation without errors or warnings. The invoicing pseudo-locales match the generator exactly and preserve both reconciliation placeholders. The broader parity suite flags existing inventory namespace drift in both pseudo-locales. |
+| Sequential Community and Enterprise offline Turbopack | Each generated 78 static pages on disk-backed output. Both edition-output guards and compiled PDF queue guards passed. |
+
+The source reconciler briefly restarted the application after the initial stop. The server was stopped again before baseline verification, the reconciliation hold was restored, and the source timer was stopped. All verification used standalone fixtures and offline builds. The managed server remains stopped.
