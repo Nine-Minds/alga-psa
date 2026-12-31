@@ -237,7 +237,7 @@ describe('EntryPopup start/end synchronisation', () => {
       event={{ entry_id: 'all-day', title: 'Imported all-day', is_all_day: true, scheduled_start: new Date('2026-10-25T00:00:00Z'),
         scheduled_end: new Date('2026-10-26T00:00:00Z'), assigned_user_ids: ['tech-1'], work_item_type: 'ad_hoc',
         status: 'scheduled', tenant: 'test' } as any}
-      slot={null} onClose={vi.fn()} onSave={onSave} canAssignMultipleAgents={false}
+      onClose={vi.fn()} onSave={onSave} canAssignMultipleAgents={false}
       users={[] as any} currentUserId="tech-1" canModifySchedule={true} focusedTechnicianId={null} canAssignOthers={true}
     />);
     expect((screen.getByTestId('scheduled_start') as HTMLInputElement).value).toBe(new Date(2026, 9, 25).toISOString());
@@ -266,7 +266,7 @@ describe('EntryPopup start/end synchronisation', () => {
         recurrence_pattern: existing ? { frequency: 'weekly', interval: 1, startDate: new Date('2026-10-26T00:00:00Z'),
           endDate: new Date('2026-10-30T00:00:00Z') } : null,
       } as any}
-      slot={null} onClose={vi.fn()} onSave={onSave} canAssignMultipleAgents={false}
+      onClose={vi.fn()} onSave={onSave} canAssignMultipleAgents={false}
       users={[] as any} currentUserId="tech-1" canModifySchedule={true} focusedTechnicianId={null} canAssignOthers={true}
     />);
     if (existing) {
