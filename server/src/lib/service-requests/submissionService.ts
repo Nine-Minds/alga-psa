@@ -724,6 +724,9 @@ export async function submitPortalServiceRequest(
   // caller's connection; deferred it is the plain connection the caller passes after its own
   // transaction has committed, so providers that hand work to another connection (a Temporal
   // worker) can see the submission row and anything the provider commits itself.
+  // The provider's own result, kept where the deferred catch block can reach it: a provider may
+  // have created a ticket / workflow run before persisting the outcome failed.
+  let providerResult: ServiceRequestExecutionResult | undefined;
   const executeSubmission = async (
     knex: Knex
   ): Promise<SubmitPortalServiceRequestResult> => {
@@ -793,6 +796,8 @@ export async function submitPortalServiceRequest(
         errorSummary: error instanceof Error ? error.message : 'Execution failed.',
       };
     }
+
+    providerResult = executionResult;
 
     if (executionResult.status === 'succeeded') {
       await recordSubmissionExecutionOutcome(knex, tenant, {
@@ -899,15 +904,34 @@ export async function submitPortalServiceRequest(
           return await executeSubmission(executionKnex);
         } catch (error) {
           // The submission is committed; never leave it pending when execution blew up
-          // (e.g. the outcome could not be persisted). Best effort, then surface the error.
-          await recordSubmissionExecutionOutcome(executionKnex, tenant, {
+          // (e.g. the succeeded outcome could not be persisted). Keep whatever the provider
+          // created so a retry (replay) can find it, and settle the row as failed.
+          const createdTicketId = providerResult?.createdTicketId;
+          const workflowExecutionId = providerResult?.workflowExecutionId;
+          try {
+            await recordSubmissionExecutionOutcome(executionKnex, tenant, {
+              submissionId,
+              actorUserId,
+              executionProvider: definitionDetail.executionProvider,
+              executionStatus: 'failed',
+              errorSummary: error instanceof Error ? error.message : 'Execution failed.',
+              createdTicketId: createdTicketId ?? null,
+              workflowExecutionId: workflowExecutionId ?? null,
+            });
+          } catch {
+            // Could not even record the failure: the caller must hear about the original error.
+            throw error;
+          }
+          console.error('[service-requests] Deferred execution failed; submission marked failed', {
             submissionId,
-            actorUserId,
-            executionProvider: definitionDetail.executionProvider,
+            error: error instanceof Error ? error.message : error,
+          });
+          return {
+            submissionId,
             executionStatus: 'failed',
-            errorSummary: error instanceof Error ? error.message : 'Execution failed.',
-          }).catch(() => undefined);
-          throw error;
+            createdTicketId,
+            workflowExecutionId,
+          };
         }
       },
     };

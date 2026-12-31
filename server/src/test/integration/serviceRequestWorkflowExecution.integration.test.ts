@@ -38,6 +38,22 @@ vi.mock('@alga-psa/workflows/lib/workflowRuntimeV2Temporal', async (importOrigin
   };
 });
 
+// Lets a test make saving the succeeded outcome fail, as a dropped connection would.
+const auditFault = vi.hoisted(() => ({ failSucceededTimes: 0 }));
+vi.mock('../../lib/service-requests/submissionAudit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/service-requests/submissionAudit')>();
+  return {
+    ...actual,
+    recordServiceRequestSubmissionAudit: vi.fn(async (...args: Parameters<typeof actual.recordServiceRequestSubmissionAudit>) => {
+      if (args[2] === 'service_request_submission_execution_succeeded' && auditFault.failSucceededTimes > 0) {
+        auditFault.failSucceededTimes -= 1;
+        throw new Error('simulated outcome write failure');
+      }
+      return actual.recordServiceRequestSubmissionAudit(...args);
+    }),
+  };
+});
+
 // Stripe is not reachable from the test harness either: the license-order provider is real,
 // only the Checkout Session it creates is stubbed.
 const checkout = vi.hoisted(() => ({ calls: [] as Array<{ submissionId: string }> }));
@@ -345,6 +361,7 @@ describe('service request workflow execution providers', () => {
     engine.starts.length = 0;
     engine.failWith = null;
     engine.onStart = null;
+    auditFault.failSucceededTimes = 0;
   });
 
   it('T032: workflow-only execution starts configured workflow and stores workflow execution reference on submission', async () => {
@@ -884,5 +901,85 @@ describe('service request workflow execution providers', () => {
     expect(submission.execution_status).toBe('failed');
     expect(submission.workflow_execution_id).toBe(failedRunId);
     expect(submission.execution_error_summary).toContain('FAILED');
+  });
+
+  it('settles as failed, keeping the ticket and run ids, when saving the succeeded outcome throws once', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: {},
+      },
+    });
+
+    const { recorded, settle } = await submitLikeCaller(fixture, definitionId, { request_title: 'Flaky save' });
+    auditFault.failSucceededTimes = 1;
+    const result = await settle();
+
+    expect(result.executionStatus).toBe('failed');
+    expect(result.createdTicketId).toBeTruthy();
+    expect(result.workflowExecutionId).toBeTruthy();
+    const submission = await tenantTable(fixture.tenant, 'service_request_submissions')
+      .where({ submission_id: recorded.submissionId })
+      .first();
+    expect(submission.execution_status).toBe('failed');
+    expect(submission.created_ticket_id).toBe(result.createdTicketId);
+    expect(submission.workflow_execution_id).toBe(result.workflowExecutionId);
+  });
+
+  it('a retry with the same clientSubmissionKey through the deferred path creates one submission, ticket and run', async () => {
+    const fixture = await createWorkflowFixture();
+    const definitionId = uuidv4();
+    const workflowId = await createPublishedWorkflow(fixture.tenant, fixture.requesterUserId);
+    await createPublishedDefinition({
+      tenant: fixture.tenant,
+      definitionId,
+      versionId: uuidv4(),
+      executionProvider: 'ticket-plus-workflow',
+      executionConfig: {
+        workflowId,
+        boardId: fixture.boardId,
+        statusId: fixture.statusId,
+        priorityId: fixture.priorityId,
+        titleFieldKey: 'request_title',
+        inputMapping: {},
+      },
+    });
+    const clientSubmissionKey = uuidv4();
+    const submitOnce = async () => {
+      const recorded = await withTransaction(db, (trx) =>
+        submitPortalServiceRequest({
+          knex: trx,
+          tenant: fixture.tenant,
+          definitionId,
+          requesterUserId: fixture.requesterUserId,
+          clientId: fixture.clientId,
+          payload: { request_title: 'Double click' },
+          clientSubmissionKey,
+          deferExecution: true,
+        })
+      );
+      return recorded.runDeferredExecution ? recorded.runDeferredExecution(db) : recorded;
+    };
+
+    const first = await submitOnce();
+    const second = await submitOnce();
+
+    expect(second.submissionId).toBe(first.submissionId);
+    const count = async (table: string) =>
+      Number((await tenantTable(fixture.tenant, table).count<{ count: string }[]>('* as count'))[0].count);
+    expect(await count('service_request_submissions')).toBe(1);
+    expect(await count('tickets')).toBe(1);
+    expect(await count('workflow_runs')).toBe(1);
   });
 });

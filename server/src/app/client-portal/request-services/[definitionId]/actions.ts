@@ -380,19 +380,27 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
 
   // The submission (and its uploaded files) is committed. Execute it on the plain connection so
   // the workflow engine can see the rows. A failed execution is stored on the submission and the
-  // requester still lands on the catalog as before; only an unexpected throw is reported as an
-  // error, and the uploaded files stay because the committed submission references them.
+  // requester still lands on the catalog as before. If execution throws even after the service
+  // recorded a failure (it could not write that either), the submission still exists: send the
+  // requester to the catalog banner for it, never back to the form, where a retry would
+  // look like a fresh submission. The uploaded files stay because the committed submission
+  // references them.
   let settled = outcome.recorded;
+  let executionThrew = false;
   if (settled.runDeferredExecution) {
     try {
       settled = await settled.runDeferredExecution(knex);
-    } catch (error) {
-      redirect(
-        buildRequestServiceDefinitionRedirectUrl(definitionId, {
-          error: requestServiceSubmitErrorMessage(error),
-        })
-      );
+    } catch {
+      executionThrew = true;
     }
+  }
+  // redirect() throws to unwind; keep it outside the try/catch above so it is not swallowed.
+  if (executionThrew) {
+    redirect(
+      buildRequestServiceCatalogRedirectUrl({
+        submitted: outcome.recorded.submissionId,
+      })
+    );
   }
   const submitted = {
     submissionId: settled.submissionId,

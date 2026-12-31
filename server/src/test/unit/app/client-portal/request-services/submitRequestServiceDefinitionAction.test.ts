@@ -207,6 +207,31 @@ describe('submitRequestServiceDefinitionAction', () => {
     ]);
   });
 
+  it('sends the requester to the catalog banner, not the form, when deferred execution throws', async () => {
+    withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) =>
+      callback({ trx: true })
+    );
+    submitPortalServiceRequestMock.mockResolvedValue({
+      submissionId: 'submission-9',
+      executionStatus: 'pending',
+      runDeferredExecution: vi.fn(async () => {
+        throw new Error('could not persist outcome');
+      }),
+    });
+
+    const formData = new FormData();
+    formData.set('employee_name', 'Casey Parker');
+    formData.set('start_date', '2026-04-20');
+
+    // The mocked redirect() does not throw, so the action must tolerate continuing after it.
+    await submitRequestServiceDefinitionAction('definition-1', formData);
+
+    expect(redirectMock.mock.calls[0]?.[0]).toBe('/client-portal/request-services?submitted=submission-9');
+    for (const call of redirectMock.mock.calls) {
+      expect(String(call[0])).not.toContain('error=');
+    }
+  });
+
   it('builds a payload from a sectioned form: display blocks carry nothing, a multi-select carries a list', async () => {
     withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) =>
       callback({ trx: true })

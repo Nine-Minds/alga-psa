@@ -185,13 +185,9 @@ async function executeWorkflowSubmission(input: {
       // of success: a launch that failed left a FAILED run behind.
       const existingRun = await WorkflowRunModelV2.getById(input.knex, launch.runId, input.tenant);
       if (existingRun && (existingRun.status === 'FAILED' || existingRun.status === 'CANCELED')) {
-        const reason = (existingRun.error_json as { message?: unknown } | null | undefined)?.message;
         return {
           status: 'failed',
-          errorSummary:
-            typeof reason === 'string' && reason.length > 0
-              ? `The workflow run for this request already ended as ${existingRun.status}: ${reason}`
-              : `The workflow run for this request already ended as ${existingRun.status}.`,
+          errorSummary: `The workflow run for this request already ended as ${existingRun.status}.`,
           createdTicketId: input.createdTicketId,
           workflowExecutionId: launch.runId,
         };

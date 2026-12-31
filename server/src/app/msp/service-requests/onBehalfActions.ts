@@ -14,6 +14,7 @@ import {
   type LookupOption,
   type ServiceRequestPortalCatalogItem,
   type ServiceRequestSubmissionAttachmentInput,
+  type ServiceRequestSubmissionExecutionStatus,
   type SubmitPortalServiceRequestResult,
   type ServiceRequestPortalFormView,
 } from '../../../lib/service-requests';
@@ -46,7 +47,14 @@ export interface OnBehalfFormView {
 }
 
 export type OnBehalfSubmitOutcome =
-  | { status: 'success'; submissionId: string; ticketId: string | null; replayed: boolean }
+  | {
+      status: 'success';
+      submissionId: string;
+      ticketId: string | null;
+      replayed: boolean;
+      /** How the request settled. `success` means it was saved; this says whether it was processed. */
+      executionStatus: ServiceRequestSubmissionExecutionStatus;
+    }
   | { status: 'error'; code: 'forbidden' | 'contact_not_found' | 'not_visible' | 'invalid' | 'failed'; message: string };
 
 export const listOnBehalfCatalogAction = withAuth(async (
@@ -244,12 +252,21 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
   if (settled.runDeferredExecution) {
     try {
       settled = await settled.runDeferredExecution(knex);
-    } catch (error) {
-      return await outcomeForError(error);
+    } catch {
+      // The submission is committed; report it as saved but still pending rather than an error
+      // the technician would answer by submitting it again.
+      return {
+        status: 'success',
+        submissionId: settled.submissionId,
+        ticketId: null,
+        replayed: false,
+        executionStatus: 'pending',
+      };
     }
   }
   return {
     status: 'success',
+    executionStatus: settled.executionStatus,
     submissionId: settled.submissionId,
     ticketId: settled.createdTicketId ?? null,
     replayed: settled.replayed === true,
