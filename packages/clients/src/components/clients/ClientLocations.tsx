@@ -966,7 +966,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       >
         <DialogContent>
 
-          <Form id="client-location-form" onSubmit={(e) => { e.preventDefault(); handleSaveLocation(); }}>
+          <Form id="client-location-form" onSubmit={() => { if (!isLoading) void handleSaveLocation(); }}>
             {hasAttemptedSubmit && validationErrors.length > 0 && (
               <Alert variant="destructive" className="mb-block">
                 <AlertDescription>

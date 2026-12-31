@@ -347,6 +347,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
 
   const handleSubmit = async (e: React.FormEvent | React.MouseEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     e.stopPropagation();
 
     const target = e.target as HTMLElement;

@@ -60,6 +60,7 @@ export default function ContactGroupFormDialog({ clientId, group, boards, onClos
     setBoardIds((current) => current.includes(boardId) ? current.filter((id) => id !== boardId) : [...current, boardId]);
 
   const handleSave = async () => {
+    if (isSaving) return;
     setIsSaving(true);
     try {
       const payload = {

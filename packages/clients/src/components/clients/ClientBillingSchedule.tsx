@@ -525,7 +525,10 @@ export function ClientBillingSchedule(props: {
           />
         }
       >
-        <Form id="client-billing-schedule-form" onSubmit={() => void (cadenceImpact ? saveSchedule : reviewChange)()}>
+        <Form id="client-billing-schedule-form" onSubmit={() => {
+          if (saving || loadingImpact || bootstrapPreview?.status === 'blocked_invoiced_history') return;
+          void (cadenceImpact ? saveSchedule : reviewChange)();
+        }}>
           <div className="text-sm text-gray-600">
             {t('clientBillingSchedule.billingPeriodsSemantics', {
               defaultValue: 'Billing periods use [start, end) semantics. The end date is the start of the next period.'
