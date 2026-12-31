@@ -1449,7 +1449,8 @@ day of the week. A screen sets none of these.
 
 **Look.** Fields are 34 px high like all [controls](#dialogs-and-forms), with the calendar or clock
 icon at the right edge and the cross before it. A field too narrow for both and a whole date shows
-the date and the cross, without the icon. Set only the width. On a phone the calendar stands
+the date and the cross, without the icon. A click or tap in the text opens the panel, also right after
+a pick. Set only the width. On a phone the calendar stands
 above the times, and the panel never grows past the screen.
 
 **Values kept as text.** Convert with `dateFromString` and `dateToString`

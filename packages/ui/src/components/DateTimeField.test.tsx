@@ -255,6 +255,30 @@ describe('the exit contract', () => {
     expect(formatDateFns(committed, 'yyyy-MM-dd')).toBe(formatDateFns(new Date(), 'yyyy-MM-dd'));
   });
 
+  it('opens again on a tap in the field that a pick left focused', async () => {
+    const user = userEvent.setup();
+    const isOpen = () => screen.queryByRole('button', { name: 'Close' }) !== null;
+    render(
+      <>
+        <DateTimeField variant="date" value={new Date(2026, 7, 13)} onChange={() => {}} />
+        <DateTimeField variant="time" value="09:00" onChange={() => {}} clock="24h" />
+      </>
+    );
+    const [dateInput, timeInput] = fields();
+
+    await user.click(dateInput);
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    expect([isOpen(), document.activeElement]).toEqual([false, dateInput]);
+    await user.click(dateInput);
+    expect(isOpen()).toBe(true);
+
+    await user.click(timeInput);
+    await user.click(screen.getByRole('option', { name: '09:15' }));
+    expect([isOpen(), document.activeElement]).toEqual([false, timeInput]);
+    await user.click(timeInput);
+    expect(isOpen()).toBe(true);
+  });
+
   it('closes on Escape without committing what was typed', () => {
     const onChange = vi.fn();
     render(<DateTimeField variant="time" value="09:00" onChange={onChange} clock="24h" />);

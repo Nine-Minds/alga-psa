@@ -709,6 +709,9 @@ export function DateTimeField({
             event.preventDefault();
             event.currentTarget.select();
           }}
+          // A pick closes the panel and leaves the field focused, so the next tap
+          // brings no focus event; a narrow field has no icon to open it with.
+          onClick={() => setOpen(true)}
           onBlur={() => {
             if (keepSelectionOnPointerUpRef.current === half) keepSelectionOnPointerUpRef.current = null;
             if (isDateField) commitDateText();
