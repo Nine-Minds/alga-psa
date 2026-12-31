@@ -118,8 +118,8 @@ export function FormExample() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto p-6 bg-white rounded-lg shadow-md">
-      <h1 className="text-2xl font-bold mb-6">Credit Reimbursement Request</h1>
+    <div className="max-w-3xl mx-auto p-card bg-white rounded-lg shadow-md">
+      <h1 className="text-2xl font-bold mb-head">Credit Reimbursement Request</h1>
       
       <DynamicForm
         schema={creditReimbursementSchema}

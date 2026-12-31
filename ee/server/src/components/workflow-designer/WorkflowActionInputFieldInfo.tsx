@@ -59,7 +59,7 @@ export const WorkflowActionInputFieldInfo: React.FC<{
 
   return (
     <div className="min-w-0 w-full">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      <div className="flex flex-wrap items-center gap-x-toolbar gap-y-0.5">
         {/* A plain-language name first, the input's own name after it for people who know it. */}
         <span className="text-sm text-gray-700">{humanizeWorkflowFieldName(field.name)}</span>
         <code className="text-[11px] text-gray-400">{field.name}</code>

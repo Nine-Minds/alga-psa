@@ -112,8 +112,8 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
   if (!canAdmin) return null;
 
   return (
-    <Card id="workflow-audit-panel" className="p-3 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <Card id="workflow-audit-panel" className="p-tile space-y-block">
+      <div className="flex flex-wrap items-start justify-between gap-toolbar">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-[rgb(var(--color-text-800))]">
             {t('audit.header.title', { defaultValue: 'Workflow audit' })}
@@ -122,7 +122,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
             {workflowName || workflowId}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <Button
             id="workflow-audit-refresh"
             variant="outline"
@@ -153,8 +153,8 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
                 ? t('audit.values.system', { defaultValue: 'system' })
                 : log.user_name ?? t('audit.values.unknownUser', { defaultValue: 'Unknown user' });
               return (
-                <li key={log.audit_id} id={`workflow-audit-entry-${log.audit_id}`} className="min-w-0 space-y-1 px-3 py-2">
-                  <div className="flex min-w-0 items-baseline justify-between gap-2">
+                <li key={log.audit_id} id={`workflow-audit-entry-${log.audit_id}`} className="min-w-0 space-y-1 px-tile-x py-list-row">
+                  <div className="flex min-w-0 items-baseline justify-between gap-toolbar">
                     <span
                       className="min-w-0 truncate text-xs font-medium text-[rgb(var(--color-text-800))]"
                       title={log.operation}
@@ -186,7 +186,7 @@ const WorkflowDesignerAuditPanel: React.FC<WorkflowDesignerAuditPanelProps> = ({
             })}
           </ul>
         ) : (
-          <div className="py-4 text-center text-sm text-[rgb(var(--color-text-500))]">
+          <div className="py-empty text-center text-sm text-[rgb(var(--color-text-500))]">
             {isLoading
               ? t('audit.states.loading', { defaultValue: 'Loading audit entries...' })
               : t('audit.states.empty', { defaultValue: 'No audit entries yet.' })}

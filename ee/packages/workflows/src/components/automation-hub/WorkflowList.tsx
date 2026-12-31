@@ -1006,14 +1006,14 @@ export default function WorkflowList({
           cancelLabel={t('automation.workflowList.bulk.deleteCancel', { defaultValue: 'Cancel' })}
           isConfirming={isBulkDeleting}
           message={(
-            <div className="space-y-3">
+            <div className="space-y-block">
               <p>
                 {selectedWorkflowRecords.length === 1
                   ? <>{t('automation.workflowList.bulk.selectedSummarySingular', { defaultValue: 'You selected <1>{{count}}</1> workflow.', count: selectedWorkflowRecords.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}</>
                   : <>{t('automation.workflowList.bulk.selectedSummaryPlural', { defaultValue: 'You selected <1>{{count}}</1> workflows.', count: selectedWorkflowRecords.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}</>
                 }
               </p>
-              <div className="space-y-1 text-sm">
+              <div className="space-y-fact text-sm">
                 <div>
                   {t('automation.workflowList.bulk.willBeDeleted', { defaultValue: '<1>{{count}}</1> will be deleted.', count: bulkDeleteEligibleWorkflows.length }).split(/<1>|<\/1>/).map((part, i) => i === 1 ? <strong key={i}>{part}</strong> : part)}
                 </div>
@@ -1022,9 +1022,9 @@ export default function WorkflowList({
                 </div>
               </div>
               {bulkDeleteSkippedWorkflows.length > 0 && (
-                <div className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-3">
+                <div className="rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-tile">
                   <div className="mb-2 text-sm font-medium text-[rgb(var(--color-text-700))]">{t('automation.workflowList.bulk.skippedHeading', { defaultValue: 'Skipped workflows' })}</div>
-                  <ul className="space-y-1 text-sm text-[rgb(var(--color-text-600))]">
+                  <ul className="space-y-fact text-sm text-[rgb(var(--color-text-600))]">
                     {bulkDeleteSkippedWorkflows.map((workflow) => (
                       <li key={workflow.workflowId}>
                         <strong>{workflow.name}</strong> — {workflow.reason}

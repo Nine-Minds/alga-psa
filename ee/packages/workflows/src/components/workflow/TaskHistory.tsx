@@ -164,7 +164,7 @@ export function TaskHistory({
   // Render loading state
   if (loading) {
     return (
-      <div className={`flex justify-center items-center p-4 ${className}`}>
+      <div className={`flex justify-center items-center p-empty ${className}`}>
         <Spinner size="md" />
       </div>
     );
@@ -182,7 +182,7 @@ export function TaskHistory({
   // Render empty state
   if (history.length === 0) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskHistory.empty', { defaultValue: 'No history available for this task.' })}</p>
       </div>
     );
@@ -190,9 +190,9 @@ export function TaskHistory({
 
   return (
     <div className={className}>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {history.map((entry) => (
-          <Card key={entry.historyId} className="p-4">
+          <Card key={entry.historyId} className="p-card">
             <div className="flex justify-between items-start">
               <div>
                 <div className="flex items-center">

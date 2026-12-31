@@ -36,7 +36,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
     console.log('CFT rendering root_algaClientDisplay (string type) as a styled header. Label:', label);
     // Render the label styled, but DO NOT render children (which is the gray duplicate)
     return (
-      <div className="mb-4 p-4 border border-gray-200 rounded-md">
+      <div className="mb-field p-tile border border-gray-200 rounded-md">
         {displayLabel && label && (
           <Label htmlFor={id} className="text-[rgb(var(--color-primary-600))] font-semibold">
             {label}
@@ -45,7 +45,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
           </Label>
         )}
         {/* No description or children for this specific header field to avoid duplication */}
-        {errors && <div className="text-red-500 text-sm mt-1">{errors}</div>}
+        {errors && <div className="text-red-500 text-sm mt-label">{errors}</div>}
         {help && <div className="text-gray-600 text-sm mt-1">{help}</div>}
       </div>
     );
@@ -69,7 +69,7 @@ export const CustomFieldTemplate = (props: FieldTemplateProps) => {
   // Case 3: All other simple fields
   // console.log('CFT rendering simple field (ID:', id, ') with label, description, children.');
   return (
-    <div className="mb-4 p-4 border border-gray-200 rounded-md">
+    <div className="mb-field p-tile border border-gray-200 rounded-md">
       {displayLabel && label && (
         <Label htmlFor={id} className="text-[rgb(var(--color-primary-600))] font-semibold">
           {label}

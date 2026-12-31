@@ -234,7 +234,7 @@ export const ValidationBadge: React.FC<ValidationBadgeProps> = ({
                   count: warningList.length,
                 })}
               </div>
-              <ul className="space-y-1">
+              <ul className="space-y-fact">
                 {warningList.slice(0, 3).map((warn, i) => (
                   <li key={i} className="text-xs text-gray-700 pl-4">
                     <span className="font-mono text-warning">{warn.code}</span>

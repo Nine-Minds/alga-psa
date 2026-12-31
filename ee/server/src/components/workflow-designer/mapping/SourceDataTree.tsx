@@ -290,7 +290,7 @@ const SectionHeader: React.FC<{
 }> = ({ title, icon, count, expanded, onToggle }) => (
   <button
     onClick={onToggle}
-    className="flex items-center gap-2 w-full py-2 px-3 bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
+    className="flex items-center gap-toolbar w-full py-2 px-3 bg-gray-50 hover:bg-gray-100 rounded-lg text-left"
   >
     {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
     {icon}
@@ -417,7 +417,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                         <div
                           onClick={() => !disabled && onSelectField(stepVarPath)}
                           className={`
-                            flex items-center gap-2 py-1 px-2 rounded cursor-pointer group
+                            flex items-center gap-toolbar py-1 px-2 rounded cursor-pointer group
                             ${selectedPath === stepVarPath ? 'bg-success/15' : 'hover:bg-muted'}
                             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
                           `}
@@ -465,7 +465,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.itemVar)}
                     className={`
-                      flex items-center gap-2 py-1 px-2 ml-6 rounded cursor-pointer
+                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
                       ${selectedPath === context.forEach.itemVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >
@@ -480,7 +480,7 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
                   <div
                     onClick={() => !disabled && onSelectField(context.forEach!.indexVar)}
                     className={`
-                      flex items-center gap-2 py-1 px-2 ml-6 rounded cursor-pointer
+                      flex items-center gap-toolbar py-1 px-2 ml-6 rounded cursor-pointer
                       ${selectedPath === context.forEach.indexVar ? 'bg-orange-500/15' : 'hover:bg-gray-50'}
                     `}
                   >

@@ -232,7 +232,7 @@ export function TaskDetailsComponent({
   // Render loading state
   if (loading) {
     return (
-      <div className={`flex justify-center items-center p-8 ${className}`}>
+      <div className={`flex justify-center items-center p-empty ${className}`}>
         <Spinner size="lg" />
       </div>
     );
@@ -260,7 +260,7 @@ export function TaskDetailsComponent({
   // Render not found state
   if (!task) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskDetails.notFound', { defaultValue: 'Task not found' })}</p>
       </div>
     );
@@ -271,12 +271,12 @@ export function TaskDetailsComponent({
 
   return (
     <div className={className}>
-      <Card className="p-6">
-        <div className="flex justify-between items-start mb-4">
+      <Card className="p-card">
+        <div className="flex justify-between items-start mb-head">
           <div>
             <h2 className="text-2xl font-bold">{task.title}</h2>
             {task.description && (
-              <p className="text-gray-600 mt-1">{task.description}</p>
+              <p className="text-gray-600 mt-title">{task.description}</p>
             )}
           </div>
           <div>
@@ -284,7 +284,7 @@ export function TaskDetailsComponent({
           </div>
         </div>
         
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="grid grid-cols-2 gap-block mb-block">
           <div>
             <p className="text-sm text-gray-500">{t('taskDetails.fields.status', { defaultValue: 'Status' })}</p>
             <div className="mt-1">{renderStatusBadge(task.status)}</div>
@@ -319,7 +319,7 @@ export function TaskDetailsComponent({
         
         {/* Tabs for different sections */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-4">
+          <TabsList className="mb-head">
             <TabsTrigger value="details">{t('taskDetails.tabs.details', { defaultValue: 'Details' })}</TabsTrigger>
             <TabsTrigger value="form">{t('taskDetails.tabs.form', { defaultValue: 'Form' })}</TabsTrigger>
             <TabsTrigger value="history">{t('taskDetails.tabs.history', { defaultValue: 'History' })}</TabsTrigger>
@@ -327,9 +327,9 @@ export function TaskDetailsComponent({
           
           <TabsContent value="details">
             {task.contextData && Object.keys(task.contextData).length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.contextData', { defaultValue: 'Context data' })}</h3>
-                <div className="bg-gray-50 p-4 rounded-md">
+              <div className="mt-block">
+                <h3 className="text-lg font-medium mb-head">{t('taskDetails.contextData', { defaultValue: 'Context data' })}</h3>
+                <div className="bg-gray-50 p-tile rounded-md">
                   <pre className="text-sm whitespace-pre-wrap">
                     {JSON.stringify(task.contextData, null, 2)}
                   </pre>
@@ -338,9 +338,9 @@ export function TaskDetailsComponent({
             )}
             
             {task.responseData && Object.keys(task.responseData).length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-lg font-medium mb-2">{t('taskDetails.responseData', { defaultValue: 'Response data' })}</h3>
-                <div className="bg-gray-50 p-4 rounded-md">
+              <div className="mt-block">
+                <h3 className="text-lg font-medium mb-head">{t('taskDetails.responseData', { defaultValue: 'Response data' })}</h3>
+                <div className="bg-gray-50 p-tile rounded-md">
                   <pre className="text-sm whitespace-pre-wrap">
                     {JSON.stringify(task.responseData, null, 2)}
                   </pre>

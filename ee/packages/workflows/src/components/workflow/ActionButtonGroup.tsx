@@ -38,7 +38,7 @@ export function ActionButtonGroup({
   }
   
   return (
-    <div className={`flex justify-end space-x-2 mt-4 ${className}`}>
+    <div className={`flex justify-end space-x-toolbar mt-block ${className}`}>
       {sortedActions.map((action) => (
         <ActionButton
           key={action.id}
