@@ -55,6 +55,7 @@ import {
 } from '../../../actions/comment-actions/commentReactionActions';
 import { resolveCommentAuthor, type CommentUserAuthor, type CommentContactAuthor } from '../../../lib/commentAuthorResolution';
 import { ticketActivityAttribution } from '../../../lib/ticketActivityAttribution';
+import { isTicketOpenerComment } from '../../../lib/ticketOpenerComment';
 import { contactGroupNotifiedLabel } from '../../../lib/contactGroupNotifiedLabel';
 import type { TicketReactionsBootstrap } from '../../../lib/ticketScreenBootstrap';
 import { filterHiddenNoiseComments } from '../../../lib/commentNoise';
@@ -77,11 +78,11 @@ import {
   filterByLane,
   isReplyEchoEvent,
   dayLabel,
+  shouldLeaveRepliesForFocus,
   type Lane,
   type LaneFilter,
 } from './timelineHelpers';
 import { describeSlaTimelineEvent, isSlaCorrection } from '../../../lib/slaTimelineEvents';
-import { isOpenerOnlyThreadGroup } from '../../../lib/ticketOpenerComment';
 
 export type AggregatedChildClientComment = IComment & {
   child_ticket_id?: string;
@@ -98,7 +99,9 @@ interface TimelineNode {
   comment?: IComment;
   externalComment?: AggregatedChildClientComment;
   entry?: TicketTimelineEntry;
-  openerOnly?: boolean;
+  excludeFromReplies?: boolean;
+  /** A reply threaded under the opener, shown on the spine only under the Replies filter. */
+  promotedChild?: boolean;
 }
 
 interface BentoTimelineTileProps {
@@ -903,7 +906,7 @@ export function BentoTimelineTile({
           : new Date(group.root.created_at as unknown as string).toISOString(),
       sortId: group.root.comment_id ?? '',
       comment: group.root,
-      openerOnly: isOpenerOnlyThreadGroup(group),
+      excludeFromReplies: isTicketOpenerComment(group.root),
     }));
 
     // Standalone read-only replies aggregated from bundled child tickets.
@@ -938,9 +941,47 @@ export function BentoTimelineTile({
     return sortTimelineNodes([...commentNodes, ...externalCommentNodes, ...entryNodes], order);
   }, [threadGroups, externalComments, systemEntries, order]);
 
-  const counts = useMemo(() => laneCounts(nodes), [nodes]);
+  // The Replies filter hides the opening email, so replies threaded under it go on the spine as their
+  // own nodes there. Everything keeps them nested under the opener.
+  const openerChildNodes = useMemo<TimelineNode[]>(
+    () =>
+      threadGroups
+        .filter(({ root }) => isTicketOpenerComment(root))
+        .flatMap((group) =>
+          group.comments
+            .filter((comment) => comment !== group.root && !isTicketOpenerComment(comment))
+            .map((comment) => ({
+              key: `comment-${comment.comment_id}`,
+              lane: 'reply' as const,
+              occurredAt:
+                typeof comment.created_at === 'string'
+                  ? comment.created_at
+                  : new Date(comment.created_at as unknown as string).toISOString(),
+              sortId: comment.comment_id ?? '',
+              comment,
+              promotedChild: true,
+            })),
+        ),
+    [threadGroups],
+  );
 
-  const visible = filterByLane(nodes, filter);
+  const counts = useMemo(() => {
+    const base = laneCounts(nodes);
+    return { ...base, reply: base.reply + openerChildNodes.length };
+  }, [nodes, openerChildNodes]);
+
+  const visible = useMemo(
+    () =>
+      filter === 'reply' && openerChildNodes.length > 0
+        ? sortTimelineNodes([...filterByLane(nodes, 'reply'), ...openerChildNodes], order)
+        : filterByLane(nodes, filter),
+    [nodes, openerChildNodes, filter, order],
+  );
+
+  const hiddenFromReplies = useMemo(
+    () => new Set(nodes.filter((n) => n.excludeFromReplies).map((n) => n.comment?.comment_id ?? '')),
+    [nodes],
+  );
 
   // Clamp threshold scales with the reader's screen: ~1.5 viewports of
   // timeline before the "Show all activity" fold. SSR fallback of 1000px is
@@ -968,7 +1009,13 @@ export function BentoTimelineTile({
   }, [order]);
 
   const streamRef = useRef<HTMLOListElement>(null);
-  useFocusComment(focusedComment, streamRef, () => setFilter((current) => (current === 'reply' ? current : 'everything')));
+  useFocusComment(focusedComment, streamRef, () =>
+    setFilter((current) =>
+      current === 'reply' && !shouldLeaveRepliesForFocus(current, focusedComment?.commentId ?? '', hiddenFromReplies)
+        ? current
+        : 'everything',
+    ),
+  );
 
   const handleSend = useCallback(async () => {
     const isResolution = isResolutionToggle;
@@ -1549,7 +1596,7 @@ export function BentoTimelineTile({
                       const rootComment = node.comment;
                       const rootId = rootComment.comment_id ?? '';
                       const group = rootId ? groupByCommentId.get(rootId) : undefined;
-                      if (!group) {
+                      if (!group || node.promotedChild) {
                         return renderThreadComment(rootComment);
                       }
                       return (
