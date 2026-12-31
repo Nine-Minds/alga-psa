@@ -291,16 +291,44 @@ Legal text uses `text` between paragraphs and `text-head` above a heading.
 | Inline action / link | `text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline`, optional `h-3 w-3` icon | "View all 7", "+ Schedule a visit" |
 | Chip / pill | `text-[10px] font-semibold rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))] px-2 py-0.5` | Board name chip, timeline event kind |
 | Micro badge | `text-[9px] font-semibold tracking-wide` in a bordered `rounded` box (`border-border-200`, `bg-border-50`) | "PDF" / "DOC" extension badges |
-| Timer / duration numerals | `font-mono text-xl text-[rgb(var(--color-text-900))]` on a `rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2` field | `00:02:48` session timer |
+| Timer / duration numerals | `tabular-nums text-xl text-[rgb(var(--color-text-900))]` on a `rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2` field | `00:02:48` session timer |
 
 Notes:
 - Two meta tiers exist on purpose: `text-500` for labels the user reads,
   `text-400` for glance-only metadata and empty states.
 - All-caps only at the eyebrow size (`text-[10px]` + `tracking-wider`/`wide`).
   Never uppercase `text-sm` or larger.
-- Monospace is reserved for time/duration/ID numerals, so they align and don't
-  jiggle while ticking. Use the mono field style above rather than ad-hoc
-  `<code>` styling.
+- Numbers that stand in a column or tick take `tabular-nums`. Every digit is then
+  equally wide, so they align and don't jiggle. Monospace is for something else, see
+  [Typeface](#typeface).
+
+## Typeface
+
+The product has one typeface, Inter. Monospace is for code and for machine identifiers, which
+people copy or compare character by character. It is never for a sentence, a label, a hint, an
+amount, a quantity, a date or a duration. The operator decided this on 2026-12-31.
+
+A screen never writes `font-mono` or a `fontFamily`. It says what the text is:
+
+| The text is | Such as | Write |
+|---|---|---|
+| Code in a line of text, or a value in a box to copy | An expression, a variable, a password, a web address to paste elsewhere | `<Code>`, with `boxed` for the box |
+| Code on lines of its own | JSON, a log, a template | `<CodeBlock>`. The caller adds a margin and a `max-h-*` |
+| A key to press | Ctrl, K | `<KeyCap>`, or `Kbd` from `@alga-psa/ui/keyboard-shortcuts` for a whole shortcut |
+| Code in a field, a cell or a badge | A field that edits JSON or an expression | `className="font-code"` |
+| A machine identifier | A ticket number, asset tag, serial number, SKU, record id, event name, error code, IP or MAC address, web address, file path, version, currency code | `className="font-identifier"` |
+| A number in a column, a total, a clock | An amount in a money table, a stopwatch | `tabular-nums`, with `text-right` in a column |
+
+`Code`, `CodeBlock` and `KeyCap` come from `@alga-psa/ui/components/Code`. They replace `<code>`,
+`<pre>` and `<kbd>`, which the browser sets in monospace on its own. `boxed={false}` takes the box off
+a `CodeBlock` that fills a dialog or has a frame already.
+
+- Mark the identifier, not the words around it: `SN <span className="font-identifier">…</span>`.
+- When a value can be missing and a sentence takes its place, the sentence has no marker.
+- Field placeholders and tooltip labels stay in Inter, even beside a code value.
+- Text that must keep its line breaks, such as a call transcript, is a `<div>` with
+  `whitespace-pre-wrap`. For document previews, `TextPreview` from the same module uses
+  the file's MIME type to distinguish structured data such as JSON or CSV from prose.
 
 ## Composition patterns
 
@@ -869,6 +897,8 @@ fall but never rise. The same check runs the rules' own tests.
 | `custom-rules/ui-list-filter` | In a file that renders a `DataTable`: a search field, or a button that clears or resets the search or filters. A button that calls the reset, or empties the search, of a `useListController` in the same file is not counted | [`ListFilterToolbar`](#list-filters) with `useListController` | same file |
 | `custom-rules/ui-list-view-control` | A menu or popover button about columns, or one that says only "View"; any `ViewDensityControl` | [`ListViewMenu`](#list-view-control) | same file |
 | `custom-rules/ui-raw-number-field` | `<Input>` or `<input>` with `type="number"` or `inputMode="decimal"`, also as one side of a condition; `event.target.value` turned into a number with `Number`, `parseInt` or `parseFloat` | `NumericInput` or `CurrencyInput`, see [Number fields](#number-fields) | none: every occurrence is an error |
+| `custom-rules/ui-raw-choice` | `<input>` or `<Input>` with `type="checkbox"` or `type="radio"`, also as one side of a condition | `Checkbox`, `Switch`, `RadioGroup` or `Radio`, see [Tick boxes, radios and switches](#tick-boxes-radios-and-switches) | none: every occurrence is an error |
+| `custom-rules/ui-typeface` | The classes `font-mono`, `font-serif` and `font-[…]` with a typeface; a `fontFamily` in an object, unless it is `inherit`; `<code>`, `<pre>`, `<kbd>` and `<samp>` | `Code`, `CodeBlock`, `KeyCap`, `font-code`, `font-identifier` or `tabular-nums`, see [Typeface](#typeface) | same file, no entries |
 | `custom-rules/ui-settings-group` | On settings, profile and account screens, and in any file that uses `SettingsSection` or another part of the settings layout ("Settings pages" above): `CardHeader`, `CardTitle`, `CardDescription`, `<h2>` to `<h6>`, and a `SettingsSection` without a `description`. Headings and card headers inside a dialog, drawer or alert belong to `ui-dialog-heading` | `SettingsSection` with a `description`, and `SettingsPart` for a sub-heading | same file |
 | `custom-rules/ui-view-switcher-class` | A `<ViewSwitcher>` whose `className` sets a colour, border, height or text size | The shared look; see [View switcher](#view-switcher) | same file, no entries |
 | `custom-rules/ui-list-spacing` | In a file that renders `<ListPage>`: margin, padding and gap classes with a number, and control heights with a number (`h-7` to `h-12`) | The named steps, see [List pages](#list-pages) | same file |
@@ -1378,6 +1408,27 @@ own `value` and `onChange`, and keeps doing it the way its save path expects.
 - **No arrows in the field.** The up and down arrow keys of the keyboard change the number by
   `step` (1 unless set). `CurrencyInput` has no step. Separate − and + buttons beside a
   quantity are fine.
+
+## Tick boxes, radios and switches
+
+| The control | Use |
+|---|---|
+| One setting, saved the moment it is clicked | `Switch` |
+| Yes or no in a form with a Save button, a confirmation, or any number of choices from a list | `Checkbox` |
+| One choice from a short list | `RadioGroup` |
+| One choice where each option is a table row, a card, or a label with a field beside it | `Radio`, from the same file as `RadioGroup` |
+
+All of them are in `@alga-psa/ui/components`. They have the accent colour, one size and one focus
+ring. Never write `<input type="checkbox">` or `<input type="radio">`: the browser draws those in
+its own blue.
+
+- The control comes first, with its label at its right and `toolbar` between them. Pass `label`, or put the
+  control inside your own `<label>` when the label holds more than text.
+- A control without a visible label, as in a table, takes an `aria-label`.
+- Every `Radio` of one choice has the same `name`, so that the arrow keys move between them.
+- `indeterminate` on a `Checkbox` shows that some of a list is ticked.
+- `size="sm"` is for dense panels.
+- A control that saves at once in one mode and waits for Save in another is a `Checkbox` in both.
 
 ## Capitalisation
 

@@ -83,6 +83,7 @@ import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
 import { BuiltinAssetSpecFields, useBuiltinAssetTypeOptions } from '@alga-psa/ui/components/BuiltinAssetSpecFields';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { BUILTIN_ASSET_SPEC_FIELDS, normalizeAssetSpecValues, type AssetSpecValues } from '@alga-psa/core/builtinAssetSpecs';
 
 const LICENSE_TERM_OPTION_VALUES = ['monthly', 'annual', 'perpetual'] as const;
@@ -1113,9 +1114,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               {invSectionOpen && (
                 <div className="px-tile-x pb-field pt-field space-y-field border-t">
                   <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                    <input
+                    <Checkbox
                       id="quick-add-product-track-inventory"
-                      type="checkbox"
                       checked={trackInventory}
                       onChange={(e) => handleTrackInventoryChange(e.target.checked)}
                     />
@@ -1126,18 +1126,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                     <div className="space-y-field">
                       <div className="grid grid-cols-2 gap-field">
                         <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
+                          <Checkbox
                             id="quick-add-product-is-serialized"
-                            type="checkbox"
                             checked={inv.is_serialized}
                             onChange={(e) => handleSerializedChange(e.target.checked)}
                           />
                           <span>{t('quickAddProduct.fields.inventory.serialized', { defaultValue: 'Serialized' })}</span>
                         </label>
                         <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
+                          <Checkbox
                             id="quick-add-product-is-kit"
-                            type="checkbox"
                             checked={inv.is_kit}
                             onChange={(e) => handleKitChange(e.target.checked)}
                           />
@@ -1206,9 +1204,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
 
                       {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
                         <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                          <input
+                          <Checkbox
                             id="quick-add-product-requestable"
-                            type="checkbox"
                             checked={inv.requestable}
                             onChange={(e) => {
                               setInv((prev) => ({ ...prev, requestable: e.target.checked }));
@@ -1224,9 +1221,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                       )}
 
                       <label className="flex items-center gap-toolbar text-sm text-[rgb(var(--color-text-700))]">
-                        <input
+                        <Checkbox
                           id="quick-add-product-creates-asset"
-                          type="checkbox"
                           checked={inv.creates_asset_on_delivery}
                           onChange={(e) => handleCreatesAssetChange(e.target.checked)}
                         />
@@ -1360,7 +1356,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                               >
                                 <span className="font-medium">{o.vendor_name || o.vendor_id}</span>
                                 {o.vendor_sku && (
-                                  <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">
+                                  <span className="font-identifier text-xs text-[rgb(var(--color-text-600))]">
                                     {o.vendor_sku}
                                   </span>
                                 )}

@@ -54,6 +54,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import {
   queueInvoiceSync,
   runAccountingSyncNow,
@@ -1302,10 +1303,9 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
                 {isInvoiceMappedToAccounting && accountingCapabilities.remoteMutate && (
                   <div className="space-y-help rounded border border-border p-tile">
                     <label htmlFor="void-invoice-alga-only" className="flex items-start gap-toolbar text-sm">
-                      <input
+                      <Checkbox
                         id="void-invoice-alga-only"
-                        type="checkbox"
-                        className="mt-1"
+                        className="mt-0.5"
                         checked={voidAlgaOnly}
                         onChange={(e) => setVoidAlgaOnly(e.target.checked)}
                         disabled={voidLoading}

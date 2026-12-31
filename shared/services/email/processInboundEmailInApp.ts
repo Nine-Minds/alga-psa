@@ -52,7 +52,7 @@ import { evaluateInboundEmailRules } from './inboundEmailRules';
 import { normalizeRfc822MessageId, rfcMessageIdLookupForms } from './inboundEmailIdentity';
 import { captureTicketTransitionSnapshot, publishTicketTransitionsAfterCommit } from '../../lib/tickets/ticketLifecycleEvents';
 import { withTenantAdminTransaction } from './tenantAdminTransaction';
-import { QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
+import { commitInboundConversationQuarantine, QUARANTINE_REASONS, surfaceInboundQuarantine, type QuarantineReason } from './inboundQuarantine';
 import { admitTicketConversationInbound, isTicketConversationReplyToken } from './ticketConversationInboundAdmission';
 
 export { QUARANTINE_REASONS };
@@ -122,6 +122,8 @@ async function logInboundSenderAuthFailure(input: {
 
 export interface ProcessInboundEmailInAppOptions {
   collectDiagnostics?: boolean;
+  /** Legacy Gmail loads raw MIME only when conversation admission needs a digest. */
+  loadSourceSha256?: () => Promise<string>;
   /**
    * Durable pipeline execution. When present, all ticket/comment/watch-list/
    * reopen writes execute inside the provided transaction with the injected
@@ -816,7 +818,7 @@ async function findExistingEmailTicket(params: {
 }): Promise<{
   ticketId: string;
   ticketNumber?: string;
-  mailbox?: { address: string | null; conversationReplyAcceptedAt: Date | null };
+  mailbox?: { address: string | null; conversationReplyAcceptedAt: Date | null; hasConversationRoutes?: boolean };
 } | null> {
   return withTenantAdminTransaction(params.tenantId, async (_trx: any, db: any) => {
     const forms = rfcMessageIdLookupForms(params.messageId);
@@ -831,7 +833,7 @@ async function findExistingEmailTicket(params: {
         rootTenantColumn: 't.tenant',
         on: (join: import('knex').Knex.JoinClause) => join.andOnVal('ep.id', '=', params.providerId),
       });
-      query.select('ep.mailbox', 'ep.conversation_reply_accepted_at');
+      query.select('ep.mailbox', 'ep.conversation_reply_accepted_at', 'ep.conversation_routes_issued_at');
     }
     const row = await query
       .andWhere(function (this: any) {
@@ -853,6 +855,7 @@ async function findExistingEmailTicket(params: {
       mailbox: params.includeMailbox ? {
         address: normalizeEmailAddress(row.mailbox ?? undefined),
         conversationReplyAcceptedAt: row.conversation_reply_accepted_at ?? null,
+        hasConversationRoutes: row.conversation_routes_issued_at != null,
       } : undefined,
     };
   });
@@ -1287,12 +1290,13 @@ async function processInboundEmail(
   /**
    * THE choke point for every quarantined return. Builds the result, marks the
    * diagnostics, keeps the `security_event` log, and surfaces the quarantine
-   * (durable row + best-effort admin notification). Surfacing never throws and
-   * never changes the outcome. No site may build a quarantined result
-   * without going through here.
+   * (durable row + best-effort admin notification). Conversation admission
+   * requires the quarantine row before acknowledgment and retries a failed
+   * write. Native quarantine keeps its existing best-effort behavior.
    */
   const quarantined = async (params: {
     reason: QuarantineReason;
+    conversationAdmission?: boolean;
     ticketId?: string | null;
     matchedBy?: 'thread_headers' | 'reply_token' | null;
     /** Overrides the generic security log line for sites that already had a specific one. */
@@ -1303,40 +1307,43 @@ async function processInboundEmail(
       tenantId,
       providerId,
       ticketId: params.ticketId ?? null,
-      emailId: emailData.id,
+      ...(params.conversationAdmission ? {} : { emailId: emailData.id }),
       reason: params.reason,
       matchedBy: params.matchedBy ?? null,
     });
-    await surfaceInboundQuarantine({
+    const quarantine = {
       tenant: tenantId,
       providerId,
       messageId: emailData.id,
       sender: senderEmail ?? emailData.from?.email ?? null,
-      subject: emailData.subject ?? null,
+      subject: params.conversationAdmission ? null : emailData.subject ?? null,
       receivedAt: emailData.receivedAt ?? null,
       reason: params.reason,
       matchedBy: params.matchedBy ?? null,
       ticketId: params.ticketId ?? null,
-    });
+    };
+    if (params.conversationAdmission) {
+      await commitInboundConversationQuarantine(quarantine, durableExecution?.trx).catch(() => {
+        throw new InboundRetryLaterError('could not record conversation quarantine');
+      });
+    } else {
+      await surfaceInboundQuarantine(quarantine);
+    }
     return withDiagnostics({
       outcome: 'quarantined',
       reason: params.reason,
       ticketId: params.ticketId ?? null,
       matchedBy: params.matchedBy ?? null,
-    }, diagnostics);
+    }, params.conversationAdmission ? undefined : diagnostics);
   };
 
   const admission = await admitTicketConversationInbound({ ...input, replyToken, mailbox, options }).catch(() => {
     throw new InboundRetryLaterError('could not decide conversation inbound admission');
   });
   if (admission.outcome !== 'not_ours') {
-    if (diagnostics) {
-      diagnostics.threading.tokenLookupAttempted = false;
-      if (parseError) diagnostics.parser.parseError = 'reply_parser_failed';
-    }
     return admission.outcome === 'quarantined'
-      ? quarantined({ reason: admission.reason })
-      : withDiagnostics(admission, diagnostics);
+      ? quarantined({ reason: admission.reason, conversationAdmission: true })
+      : admission;
   }
 
   if (parseError) {

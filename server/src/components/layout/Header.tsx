@@ -402,7 +402,7 @@ const TenantIdCopyBlock: React.FC<{ tenant: string }> = ({ tenant }) => {
       </p>
       <div className="mt-1 flex items-start gap-2">
         <span
-          className="min-w-0 flex-1 break-all font-mono text-xs select-all text-[rgb(var(--color-text-700))]"
+          className="min-w-0 flex-1 break-all font-identifier text-xs select-all text-[rgb(var(--color-text-700))]"
           title={tenant}
         >
           {tenant}

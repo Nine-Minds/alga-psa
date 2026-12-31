@@ -22,6 +22,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const MIGRATION = '20261228120000_backfill_mcp_event_subscribe_permission.cjs';
 const EMAIL_CONVERSATION_MIGRATIONS = [
   '20261230002000_create_email_conversation_outbound_routes.cjs',
+  '20261230100300_create_email_conversation_inbound_receipts.cjs',
   '20261230002100_add_email_conversation_resend_correlation.cjs',
 ];
 const CONTRIBUTED = [
