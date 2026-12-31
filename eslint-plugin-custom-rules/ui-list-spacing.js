@@ -2,6 +2,7 @@ import { createRatchetRule } from "./ui-chrome-ratchet.js";
 
 // The page selects itself: whoever renders the list page frame follows the list page rules.
 const LIST_PAGE = /<ListPage[\s>]/;
+export const isListPage = (context) => LIST_PAGE.test(context.sourceCode.text);
 
 const AMOUNT = String.raw`(?:\d*\.?\d+|\[[^\]\s]+\])`;
 const RAW_CLASS = new RegExp(
@@ -58,5 +59,5 @@ export default createRatchetRule({
   description: "Disallow new raw spacing and control heights on list pages",
   pattern: "Raw spacing or control height class on a list page",
   sharedControl: "a named step (docs/ui/design_guidelines.md#sizes-and-spacing)",
-  visitors: (context, add) => (LIST_PAGE.test(context.sourceCode.text) ? classVisitors(context, add) : {}),
+  visitors: (context, add) => (isListPage(context) ? classVisitors(context, add) : {}),
 });

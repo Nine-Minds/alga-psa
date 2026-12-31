@@ -9,7 +9,9 @@ import uiBackNav from './ui-back-nav.js';
 import uiCreateButton from './ui-create-button.js';
 import uiListSpacing from './ui-list-spacing.js';
 import uiListFilter from './ui-list-filter.js';
+import uiOverlaySpacing from './ui-overlay-spacing.js';
 import uiPageHeading from './ui-page-heading.js';
+import uiPageSpacing from './ui-page-spacing.js';
 import uiRawButton from './ui-raw-button.js';
 import uiRawNumberField from './ui-raw-number-field.js';
 import uiRecordSpacing from './ui-record-spacing.js';
@@ -38,7 +40,9 @@ for (const { name, rule, fixture, count, occurrence, dir = '.' } of [
   { name: 'ui-create-button', rule: uiCreateButton, fixture: 'create-button', count: 11, occurrence: '<Button>+ Extra</Button>' },
   { name: 'ui-list-spacing', rule: uiListSpacing, fixture: 'list-spacing', count: 10, occurrence: '<ListPage className="p-6" />' },
   { name: 'ui-list-filter', rule: uiListFilter, fixture: 'list-filter', count: 7, occurrence: '<SearchInput />' },
+  { name: 'ui-overlay-spacing', rule: uiOverlaySpacing, fixture: 'overlay-spacing', count: 8, occurrence: '<Dialog className="p-6" />' },
   { name: 'ui-page-heading', rule: uiPageHeading, fixture: 'page-heading', count: 2, occurrence: '<h1>Extra</h1>' },
+  { name: 'ui-page-spacing', rule: uiPageSpacing, fixture: 'page-spacing', count: 6, occurrence: '<div className="p-6" />' },
   { name: 'ui-raw-button', rule: uiRawButton, fixture: 'raw-button', count: 2, occurrence: '<button>Extra</button>' },
   { name: 'ui-record-spacing', rule: uiRecordSpacing, fixture: 'record-spacing', count: 6, occurrence: '<BentoBoard className="p-6" />' },
   { name: 'ui-settings-group', rule: uiSettingsGroup, fixture: 'settings-group', count: 10, occurrence: '<h2>Extra</h2>', dir: 'components/settings' },
@@ -152,6 +156,33 @@ ruleTester.run('ui-record-spacing scope', uiRecordSpacing, {
     options,
     errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }],
   })),
+});
+
+// Every raw class is judged by one rule, never by two and never by none.
+for (const [name, jsx, judge] of [
+  ['a plain screen', '<div className="p-6" />', uiPageSpacing],
+  ['a dialog', '<Dialog><div className="p-6" /></Dialog>', uiOverlaySpacing],
+  ['a drawer on a record page', '<RecordPage><Drawer><div className="p-6" /></Drawer></RecordPage>', uiOverlaySpacing],
+  ['a dialog in a settings group', '<SettingsSection><Dialog><div className="p-6" /></Dialog></SettingsSection>', uiOverlaySpacing],
+  ['a dialog on a list page', '<ListPage><Dialog><div className="p-6" /></Dialog></ListPage>', uiListSpacing],
+  ['a list page', '<ListPage><div className="p-6" /></ListPage>', uiListSpacing],
+  ['a record page', '<RecordPage><div className="p-6" /></RecordPage>', uiRecordSpacing],
+  ['a message on a record page', '<RecordPage><Alert className="mb-4" /></RecordPage>', uiPageSpacing],
+  ['a settings group', '<SettingsSection><div className="p-6" /></SettingsSection>', uiSettingsSpacing],
+  ['a message in a settings group', '<SettingsSection><Alert className="mb-4" /></SettingsSection>', uiPageSpacing],
+]) {
+  const test = { name, code: `const a = ${jsx};`, options };
+  for (const rule of [uiListSpacing, uiOverlaySpacing, uiPageSpacing, uiRecordSpacing, uiSettingsSpacing]) {
+    ruleTester.run(`${rule.meta.docs.description}: ${name}`, rule, {
+      valid: rule === judge ? [] : [test],
+      invalid: rule === judge ? [{ ...test, errors: [{ messageId: 'overCeiling', data: { count: 1, ceiling: 0 } }] }] : [],
+    });
+  }
+}
+
+ruleTester.run('ui-page-spacing on the UI kit test page', uiPageSpacing, {
+  valid: [{ name: 'raw sizes shown on purpose', code: 'const a = <div className="p-6" />;', filename: '/repo/server/src/app/msp/test/ui-kit/page.tsx', options }],
+  invalid: [],
 });
 
 ruleTester.run('ui-settings-spacing scope', uiSettingsSpacing, {

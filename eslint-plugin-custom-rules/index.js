@@ -7,7 +7,9 @@ import uiBackNav from "./ui-back-nav.js";
 import uiCreateButton from "./ui-create-button.js";
 import uiListSpacing from "./ui-list-spacing.js";
 import uiListFilter from "./ui-list-filter.js";
+import uiOverlaySpacing from "./ui-overlay-spacing.js";
 import uiPageHeading from "./ui-page-heading.js";
+import uiPageSpacing from "./ui-page-spacing.js";
 import uiRawButton from "./ui-raw-button.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
 import uiRecordSpacing from "./ui-record-spacing.js";
@@ -29,7 +31,9 @@ export default {
     "ui-create-button": uiCreateButton,
     "ui-list-spacing": uiListSpacing,
     "ui-list-filter": uiListFilter,
+    "ui-overlay-spacing": uiOverlaySpacing,
     "ui-page-heading": uiPageHeading,
+    "ui-page-spacing": uiPageSpacing,
     "ui-raw-button": uiRawButton,
     "ui-raw-number-field": uiRawNumberField,
     "ui-record-spacing": uiRecordSpacing,
