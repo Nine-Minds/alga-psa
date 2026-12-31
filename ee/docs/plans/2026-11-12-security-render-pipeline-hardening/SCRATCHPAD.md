@@ -878,3 +878,17 @@ The first Enterprise compile exhausted host memory and exited 137 with both edit
 The Round 8 receipts predate the repair commit and came from the worktree based on `74187b49fd`. They have no separate immutable source snapshot. The email package (657), rendering (90), staff dialogs (18), email typecheck, migration lint and translation validation (11 locales, zero errors and warnings) remain applicable to their tested paths. The earlier 96-case PostgreSQL result remains in `/tmp/delivery-round8/pg-final.log`. The new run tests the committed executable, which includes later scheduled-handler and job-progress edits.
 
 The managed server and source-reconciliation units stayed stopped with the reconciliation hold engaged. Decision #6 remains open at Human Review Approval. The active filing-failure policy is Wait-and-retry.
+
+## Dispatch recovery and operation identity
+
+The delayed worker takes a tenant-scoped lock on the journal row before claiming Redis. Transport can start after the transition to `dispatching` commits. A rolled-back dispatch write leaves a `queued` row with its original envelope. A recovery sweep verifies the stored PDF and takes the same row lock before restoring a stranded entry. Redis transitions compare attempt IDs so the worker can replace its own stale claim while preserving unrelated claims and retained verdicts.
+
+A ready worker can replace an initial lock left behind after durable enqueue. The enqueue caller can move only its own immediate dispatch to `queued`. A delayed worker that has already committed its claim keeps that state when the enqueue caller returns.
+
+The journal distinguishes a matching operation or explicit job binding from contention on the PDF generation key. A distinct blocked send reports the existing previous-delivery guidance and keeps its own job separate. It can be retried after the earlier attempt settles. Existing accepted replay and explicit AlgaPay resend links still follow their recorded attempts.
+
+The new PostgreSQL and Citus cases use real Redis. They cover a failed database dispatch write after Redis claims, an interrupted Redis acknowledgement after durable enqueue, an enqueue caller returning while the delayed provider is already in flight, and a distinct scheduled send during accepted publication. Each case verifies provider calls and durable attempt state. The recovery cases also verify the exact reserved attachment and the final Redis claim state.
+
+Verified executable revision `70da04efd6528ac07695998cfe57bd30d1cd6bbb`. PostgreSQL and distributed Citus each passed 100 tests with real Redis. The migrated journeys passed all 48 tests with zero failures or skips, including seven AlgaPay sync tests. The focused suite passed 101 tests and the email package passed 657 tests. Server, billing, billing tooling, and email typechecks passed. Both Turbopack editions generated 78 static pages and passed their workflows and compiled PDF queue guards.
+
+Logs, exit receipts, and both verified edition archives are under `/tmp/delivery-round10`. The managed server stayed stopped under the reconciliation hold. Decision #6 remains open. The active filing-failure policy is Wait-and-retry.
