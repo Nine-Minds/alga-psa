@@ -132,6 +132,8 @@ const fillForm = async () => {
 describe('ContractDialog save guard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps queued "once" results, which would leak into a retry.
+    actionMocks.saveQuickAddContract.mockReset();
     actionMocks.getClientByIdForBilling.mockResolvedValue(
       { client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' },
     );

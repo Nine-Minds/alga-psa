@@ -425,7 +425,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2 [&>*]:shrink-0">
+            <div className="flex items-center gap-toolbar [&>*]:shrink-0">
               <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
@@ -451,7 +451,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
   );
 
   const dialogFooter = (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button
         id="marketplace-policy-dialog-cancel"
         type="button"
@@ -509,7 +509,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {loading ? (
         <LoadingIndicator
           layout="stacked"
-          className="py-card"
+          className="py-empty"
           text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
           spinnerProps={{ size: 'sm' }}
         />
@@ -547,7 +547,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
         footer={dialogFooter}
       >
         <DialogContent>
-          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="mt-2 space-y-4">
+          <form id="marketplace-policy-form" onSubmit={validateAndSubmit} className="space-y-field">
             {validationError && (
               <Alert id="marketplace-policy-form-error" variant="destructive">
                 <AlertDescription>{validationError}</AlertDescription>
@@ -583,7 +583,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-mode">
                   {t('marketplace.policies.fields.mode', { defaultValue: 'Pricing mode' })}
@@ -659,7 +659,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-timing">
                   {t('marketplace.policies.fields.repricingTiming', { defaultValue: 'Repricing timing' })}
@@ -707,7 +707,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-field">
               <div>
                 <Label htmlFor="marketplace-policy-unit">
                   {t('marketplace.policies.fields.unit', { defaultValue: 'Unit constraint (optional)' })}

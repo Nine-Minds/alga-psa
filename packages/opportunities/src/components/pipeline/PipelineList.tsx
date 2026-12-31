@@ -117,7 +117,7 @@ export function PipelineList({
       kind: 'status',
       keep: 1,
       render: (_v, record) => (
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-toolbar">
           {record.status === 'won' ? (
             <Badge variant="success" size="sm">{t('opportunities.status.won', 'Won')}</Badge>
           ) : record.status === 'lost' ? (

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { PageHeader } from '@alga-psa/ui/components/PageHeader';
+import { ListPageHeading, ListPage } from '@alga-psa/ui/components/ListToolbar';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { listCoManagedCustomerTicketsAction } from '@/lib/actions/coManagedWorkActions';
@@ -62,24 +62,26 @@ export default function CoManagedCustomerTickets() {
       render: (_v, row) => { const entered = display(row.fields.entered_at); return entered ? formatDate(new Date(entered), { dateStyle: 'medium' }) : '—'; } },
   ];
 
-  return <div id="co-managed-customer-tickets" className="min-w-0 space-y-4">
-    <PageHeader
+  return <ListPage id="co-managed-customer-tickets">
+    <ListPageHeading
       title={t('coManaged.customerTickets.heading', { defaultValue: 'Customer tickets' })}
       subtitle={t('coManaged.customerTickets.description', { defaultValue: 'Tickets your co-managed customers have shared with you.' })}
     />
-    {error && <Alert variant="destructive"><AlertDescription id="co-managed-customer-tickets-error">
-      {t('coManaged.customerTickets.loadError', { defaultValue: 'Could not load customer tickets.' })}</AlertDescription></Alert>}
-    {!result && !error && <p role="status">{t('coManaged.loading')}</p>}
-    {result && result.rows.length === 0 && <p id="co-managed-customer-tickets-empty">
-      {t('coManaged.customerTickets.empty', { defaultValue: 'No customer tickets are shared with you right now.' })}</p>}
-    {result && result.rows.length > 0 && <>
-      <DataTable id="co-managed-customer-tickets-table" data={result.rows} columns={columns} pagination={false} />
-      <div className="flex items-center gap-2">
-        <Button id="co-managed-customer-tickets-previous" variant="outline" size="sm" disabled={cursors.length === 1} onClick={() => setCursors(stack => stack.slice(0, -1))}>
-          {t('coManaged.customerTickets.previous', { defaultValue: 'Previous' })}</Button>
-        <Button id="co-managed-customer-tickets-next" variant="outline" size="sm" disabled={!result.hasMore || !result.nextCursor} onClick={() => setCursors(stack => [...stack, result.nextCursor!])}>
-          {t('coManaged.customerTickets.next', { defaultValue: 'Next' })}</Button>
-      </div>
-    </>}
-  </div>;
+    <div className="space-y-block">
+      {error && <Alert variant="destructive"><AlertDescription id="co-managed-customer-tickets-error">
+        {t('coManaged.customerTickets.loadError', { defaultValue: 'Could not load customer tickets.' })}</AlertDescription></Alert>}
+      {!result && !error && <p role="status">{t('coManaged.loading')}</p>}
+      {result && result.rows.length === 0 && <p id="co-managed-customer-tickets-empty">
+        {t('coManaged.customerTickets.empty', { defaultValue: 'No customer tickets are shared with you right now.' })}</p>}
+      {result && result.rows.length > 0 && <>
+        <DataTable id="co-managed-customer-tickets-table" data={result.rows} columns={columns} pagination={false} />
+        <div className="flex items-center gap-toolbar">
+          <Button id="co-managed-customer-tickets-previous" variant="outline" size="sm" disabled={cursors.length === 1} onClick={() => setCursors(stack => stack.slice(0, -1))}>
+            {t('coManaged.customerTickets.previous', { defaultValue: 'Previous' })}</Button>
+          <Button id="co-managed-customer-tickets-next" variant="outline" size="sm" disabled={!result.hasMore || !result.nextCursor} onClick={() => setCursors(stack => [...stack, result.nextCursor!])}>
+            {t('coManaged.customerTickets.next', { defaultValue: 'Next' })}</Button>
+        </div>
+      </>}
+    </div>
+  </ListPage>;
 }

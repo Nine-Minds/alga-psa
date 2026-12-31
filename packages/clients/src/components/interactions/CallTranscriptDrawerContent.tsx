@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getInteractionTranscript } from '../../actions/interactionCallArtifactActions';
+import { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 
 /** Read-only transcript for the side drawer: no navigation, no download. */
 export function CallTranscriptDrawerContent({ documentId }: { documentId: string }) {
@@ -25,12 +26,12 @@ export function CallTranscriptDrawerContent({ documentId }: { documentId: string
   }, [documentId]);
 
   return (
-    <div className="flex h-full flex-col gap-4 p-6" id="call-transcript-drawer">
-      <h2 className="text-lg font-semibold">
-        {state.status === 'ready' && state.name
+    <div className="flex h-full flex-col gap-block" id="call-transcript-drawer">
+      <DrawerHeader
+        title={state.status === 'ready' && state.name
           ? state.name
           : t('interactions.callArtifacts.transcriptTitle', { defaultValue: 'Call transcript' })}
-      </h2>
+      />
       {state.status === 'loading' && (
         <p className="text-sm text-muted-foreground" id="call-transcript-loading">
           {t('interactions.callArtifacts.loading', { defaultValue: 'Loading transcript…' })}

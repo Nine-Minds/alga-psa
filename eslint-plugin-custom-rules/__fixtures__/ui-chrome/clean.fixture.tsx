@@ -78,6 +78,7 @@ export function Clean({ t, dateNavigator, density, rows, row, id, errors, start,
       <ViewSwitcher size="sm" className="ml-auto w-fit self-end text-center" />
       <ViewSwitcher className={cn('sm:ml-auto', 'max-w-full')} options={[{ value: 'h-7', label: 'text-xs' }]} />
       <div className="bg-white h-6" />
+      <div className={cn('p-card sm:p-card-header !p-tile', 'pt-card-y gap-tile-x mb-card-head')} />
       <SettingsSections>
         <SettingsSection title="Currency" description={t('currency.description')}>
           <SettingsPart title="Rounding" />

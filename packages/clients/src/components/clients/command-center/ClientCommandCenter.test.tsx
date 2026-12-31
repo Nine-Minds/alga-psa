@@ -40,8 +40,16 @@ vi.mock('@alga-psa/ui/components/ContactAvatar', () => ({
 
 vi.mock('@alga-psa/ui/components/Drawer', () => ({
   __esModule: true,
-  default: ({ id, isOpen, children }: { id: string; isOpen: boolean; children: React.ReactNode }) =>
-    (isOpen ? <div id={id}>{children}</div> : null),
+  default: ({ id, isOpen, onClose, title, closeButtonId, children }: any) =>
+    (isOpen ? (
+      <div id={id}>
+        <h2>{title}</h2>
+        <button id={closeButtonId} type="button" onClick={onClose} />
+        {children}
+      </div>
+    ) : null),
+  DrawerHeader: ({ title, back, media, badges, actions }: any) => <div>{back}{media}{title}{badges}{actions}</div>,
+  DrawerFooter: ({ children }: any) => <div>{children}</div>,
 }));
 
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({

@@ -444,7 +444,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
             contactName={record.full_name}
             avatarUrl={record.avatarUrl || null}
             size="sm"
-            className="mr-2"
+            className="mr-toolbar"
           />
           {/* Plain click keeps Quick View, so the client context survives;
               modified and middle clicks fall through to the browser and open
@@ -532,7 +532,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               variant="ghost"
               id="client-contacts-actions-menu"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">
@@ -549,14 +549,14 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleQuickView(record)}
             >
-              <ExternalLink size={14} className="mr-2" />
+              <ExternalLink size={14} className="mr-toolbar" />
               {t('clientContactsList.actions.quickView', { defaultValue: 'Quick view' })}
             </DropdownMenu.Item>
             <DropdownMenu.Item
               className="px-2 py-1 text-sm cursor-pointer hover:bg-gray-100 flex items-center rounded"
               onSelect={() => handleEditContact(record)}
             >
-              <Pen size={14} className="mr-2" />
+              <Pen size={14} className="mr-toolbar" />
               {t('common.actions.edit', { defaultValue: 'Edit' })}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -589,7 +589,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
                 })
                 .finally(() => setLoading(false));
             }}
-            className="mt-2 px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
+            className="mt-head px-4 py-2 bg-destructive/20 hover:bg-destructive/30 rounded-md"
           >
             {t('common.actions.retry', { defaultValue: 'Retry' })}
           </button>
@@ -599,7 +599,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <ListFilterToolbar
         controller={list}
         end={<>
@@ -653,7 +653,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         </>}
       />
       {loading ? (
-        <div className="animate-pulse space-y-2">
+        <div className="animate-pulse space-y-head">
           {[...Array(6)].map((_, i) => (
             <div key={i} className="h-10 bg-gray-200 rounded w-full"></div>
           ))}

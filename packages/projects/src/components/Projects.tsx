@@ -770,7 +770,7 @@ export default function Projects({ initialProjects, initialListViews, initialPro
               id={`project-actions-${record.project_id}`}
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{projectListT('openMenu', 'Open menu')}</span>

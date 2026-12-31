@@ -200,7 +200,7 @@ export function ImportOpeningBalances({
   );
 
   const footer = run.shown ? <RecordsImportFooter idPrefix="opening-balances" run={run} onClose={close} /> : (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-toolbar">
       <Button id="import-cancel" variant="outline" onClick={close}>
         {t('common.cancel', 'Cancel')}
       </Button>
@@ -230,7 +230,7 @@ export function ImportOpeningBalances({
           skippedHint={t('import_.skippedHelp', 'Stock that was already in was not added again. To add another batch of the same products, import it under a different batch label.')}
         />
       )}
-      {!run.shown && <div className="space-y-4 p-1">
+      {!run.shown && <div className="space-y-field">
         {run.error && (
           <Alert variant="destructive" id="import-start-error"><AlertDescription>{run.error}</AlertDescription></Alert>
         )}
@@ -243,9 +243,9 @@ export function ImportOpeningBalances({
           {t('import_.intro.forColumns', 'for the expected columns.')}
         </p>
 
-        <div className="flex items-end gap-3 flex-wrap">
+        <div className="flex items-end gap-block flex-wrap">
           <div>
-            <label className="block text-sm font-medium mb-1" htmlFor="import-file-input">
+            <label className="block text-sm font-medium mb-label" htmlFor="import-file-input">
               {t('import_.fields.csvFile', 'CSV file')}
             </label>
             <input
@@ -271,7 +271,7 @@ export function ImportOpeningBalances({
               }}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm pb-2" htmlFor="import-create-settings">
+          <label className="flex items-center gap-toolbar text-sm pb-2" htmlFor="import-create-settings">
             <Checkbox
               id="import-create-settings"
               checked={createSettings}
@@ -308,7 +308,7 @@ export function ImportOpeningBalances({
           />
         )}
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-toolbar">
           <Button id="import-validate" variant="outline" onClick={runValidate} disabled={validating || !csvText}>
             {validating ? t('import_.actions.validating', 'Validating…') : t('import_.actions.validate', 'Validate')}
           </Button>
@@ -325,8 +325,8 @@ export function ImportOpeningBalances({
         )}
 
         {preview && preview.file_errors.length === 0 && (
-          <div className="space-y-3" id="import-preview">
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm rounded border bg-muted p-3">
+          <div className="space-y-field" id="import-preview">
+            <div className="flex flex-wrap gap-x-block gap-y-1 text-sm rounded border bg-muted p-tile">
               <span>
                 <span className="text-muted-foreground">{t('import_.summary.rows', 'Rows:')}</span> <b>{preview.data_rows + unevenRows.length}</b>
               </span>
@@ -381,7 +381,7 @@ export function ImportOpeningBalances({
                   onCheckedChange={setSkipInvalidRows}
                   label={t('import_.skipInvalid.label', 'Skip invalid rows')}
                 />
-                <p id="import-skip-invalid-help" className="mt-1 text-sm text-muted-foreground">
+                <p id="import-skip-invalid-help" className="mt-help text-sm text-muted-foreground">
                   {skipInvalidRows
                     ? t('import_.skipInvalid.on', 'The rows listed above are left out. Correct them and import the file again: rows that are already in are not added twice.')
                     : t('import_.skipInvalid.off', 'Turn this on to import only the valid rows, or correct the file and choose it again.')}

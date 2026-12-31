@@ -75,7 +75,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'automatic',
         textValue: t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Receipt className="h-4 w-4" />
             <span>{t('generateTab.types.automatic', { defaultValue: 'Automatic invoices' })}</span>
           </div>
@@ -85,7 +85,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'manual',
         textValue: t('generateTab.types.manual', { defaultValue: 'Manual invoice' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <FileText className="h-4 w-4" />
             <span>{t('generateTab.types.manual', { defaultValue: 'Manual invoice' })}</span>
           </div>
@@ -95,7 +95,7 @@ const InvoicingHub: React.FC<InvoicingHubProps> = ({ initialServices }) => {
         value: 'prepayment',
         textValue: t('generateTab.types.prepayment', { defaultValue: 'Prepayment' }),
         label: (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Coins className="h-4 w-4" />
             <span>{t('generateTab.types.prepayment', { defaultValue: 'Prepayment' })}</span>
           </div>

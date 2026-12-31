@@ -19,7 +19,7 @@ import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import Drawer from '@alga-psa/ui/components/Drawer';
+import Drawer, { DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import {
   Dialog,
   DialogContent,
@@ -1321,11 +1321,11 @@ function InboundWebhooksListView() {
         title={t('security.webhooks.inbound.secret.label')}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-gray-500">
               {t('security.webhooks.inbound.secret.warning')}
             </p>
-            <div className="rounded-md bg-gray-50 p-4">
+            <div className="rounded-md bg-gray-50 p-tile">
               <code className="break-all text-sm">{revealedInboundSecret?.secret ?? ''}</code>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -1392,12 +1392,12 @@ function InboundWebhooksListView() {
         }
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
                 {t('security.webhooks.inbound.identity.title')}
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('security.webhooks.inbound.identity.help')}
               </p>
             </div>
@@ -1442,11 +1442,11 @@ function InboundWebhooksListView() {
                 }));
               }}
             />
-            <div className="border-t border-gray-200 pt-4">
+            <div className="border-t border-gray-200 pt-field">
               <h3 className="text-sm font-semibold text-gray-900">
                 {t('security.webhooks.inbound.auth.title')}
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('security.webhooks.inbound.auth.help')}
               </p>
             </div>
@@ -1510,7 +1510,7 @@ function InboundWebhooksListView() {
               />
             ) : null}
             {identityForm.authType === 'path_token' ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-field md:grid-cols-2">
                 <Input
                   id="inbound-webhook-auth-path-token-param"
                   label={t('security.webhooks.inbound.auth.queryParam')}
@@ -1550,15 +1550,15 @@ function InboundWebhooksListView() {
                 {t('security.webhooks.detail.rotateSecret')}
               </Button>
             ) : null}
-            <div className="border-t border-gray-200 pt-4">
+            <div className="border-t border-gray-200 pt-field">
               <h3 className="text-sm font-semibold text-gray-900">
                 {t('security.webhooks.inbound.idempotency.title')}
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('security.webhooks.inbound.idempotency.help')}
               </p>
             </div>
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <div className="grid gap-field md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <CustomSelect
                 id="inbound-webhook-idempotency-type"
                 label={t('security.webhooks.inbound.idempotency.source')}
@@ -1599,13 +1599,13 @@ function InboundWebhooksListView() {
                 setIdentityForm((current) => ({ ...current, idempotencyWindowSeconds: value || 86400 }));
               }}
             />
-            <div className="border-t border-gray-200 pt-4">
-              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div className="border-t border-gray-200 pt-field">
+              <div className="flex flex-col gap-field md:flex-row md:items-start md:justify-between">
                 <div>
                   <h3 className="text-sm font-semibold text-gray-900">
                     {t('security.webhooks.inbound.active.title')}
                   </h3>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-title text-sm text-gray-500">
                     {t('security.webhooks.inbound.active.help')}
                   </p>
                 </div>
@@ -1617,18 +1617,18 @@ function InboundWebhooksListView() {
                 />
               </div>
               {identityForm.autoDisabledAt ? (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <div className="mt-block rounded-md border border-amber-200 bg-amber-50 p-tile text-sm text-amber-900">
                   {t('security.webhooks.inbound.active.autoDisabled', {
                     date: formatDateTime(identityForm.autoDisabledAt as string, locale, neverLabel),
                   })}
                 </div>
               ) : null}
             </div>
-            <div className="border-t border-gray-200 pt-4">
+            <div className="border-t border-gray-200 pt-field">
               <h3 className="text-sm font-semibold text-gray-900">
                 {t('security.webhooks.inbound.handler.title')}
               </h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('security.webhooks.inbound.handler.help')}
               </p>
             </div>
@@ -1656,18 +1656,18 @@ function InboundWebhooksListView() {
               }}
               options={handlerTypeOptions}
             />
-            <div className="rounded-md border border-gray-200 bg-white p-4">
-              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div className="rounded-md border border-gray-200 bg-white p-tile">
+              <div className="flex flex-col gap-toolbar md:flex-row md:items-start md:justify-between">
                 <div>
                   <h4 className="text-sm font-medium text-gray-900">
                     {t('security.webhooks.inbound.sample.title')}
                   </h4>
-                  <p className="mt-1 text-sm text-gray-500">
+                  <p className="mt-title text-sm text-gray-500">
                     {identityForm.inboundWebhookId
                       ? t('security.webhooks.inbound.sample.help')
                       : t('security.webhooks.inbound.sample.createFirst')}
                   </p>
-                  <div className="mt-2 text-xs text-gray-500">
+                  <div className="mt-fact text-xs text-gray-500">
                     {sampleCaptureActive
                       ? t('security.webhooks.inbound.sample.captureActive', {
                         expiresAt: formatDateTime(identityForm.sampleCaptureExpiresAt as string, locale, neverLabel),
@@ -1696,14 +1696,14 @@ function InboundWebhooksListView() {
               </div>
             </div>
             {identityForm.handlerType === 'direct_action' || !inboundWebhookWorkflowHandlersEnabled ? (
-              <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
+              <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
                 <h4 className="text-sm font-medium text-gray-900">
                   {t('security.webhooks.inbound.handler.directActionTitle')}
                 </h4>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-title text-sm text-gray-500">
                   {t('security.webhooks.inbound.handler.directActionHelp')}
                 </p>
-                <div className="mt-4">
+                <div className="mt-field">
                   <CustomSelect
                     id="inbound-webhook-direct-action"
                     label={t('security.webhooks.inbound.handler.action')}
@@ -1721,20 +1721,20 @@ function InboundWebhooksListView() {
                   {inboundActionOptions.length === 0 ? (
                     <p
                       id="inbound-webhook-direct-action-empty"
-                      className="mt-2 text-xs text-amber-700"
+                      className="mt-help text-xs text-amber-700"
                     >
                       {t('security.webhooks.inbound.handler.actionEmpty')}
                     </p>
                   ) : null}
                 </div>
                 {selectedInboundAction ? (
-                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
-                    <div className="space-y-3">
+                  <div className="mt-field grid gap-block lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
+                    <div className="space-y-block">
                       <div>
                         <h5 className="text-sm font-medium text-gray-900">
                           {t('security.webhooks.inbound.handler.targetFields')}
                         </h5>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-title text-xs text-gray-500">
                           {selectedInboundAction.description}
                         </p>
                       </div>
@@ -1744,11 +1744,11 @@ function InboundWebhooksListView() {
                         return (
                         <div
                           key={field.name}
-                          className={`rounded-md border bg-white p-3 ${
+                          className={`rounded-md border bg-white p-tile ${
                             isMissingRequired ? 'border-red-300' : 'border-gray-200'
                           }`}
                         >
-                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                          <div className="mb-head flex flex-wrap items-center gap-toolbar">
                             <label
                               htmlFor={`inbound-webhook-mapping-${field.name}`}
                               className="text-sm font-medium text-gray-900"
@@ -1773,7 +1773,7 @@ function InboundWebhooksListView() {
                                 : t('security.webhooks.inbound.handler.optional')}
                             </span>
                           </div>
-                          <p className="mb-2 text-xs text-gray-500">{field.description}</p>
+                          <p className="mb-head text-xs text-gray-500">{field.description}</p>
                           <InboundWebhookMappingFieldRow
                             field={field}
                             value={identityForm.fieldMapping[field.name] ?? ''}
@@ -1798,21 +1798,21 @@ function InboundWebhooksListView() {
                         );
                       })}
                     </div>
-                    <div className="rounded-md border border-gray-200 bg-white p-3">
+                    <div className="rounded-md border border-gray-200 bg-white p-tile">
                       <h5 className="text-sm font-medium text-gray-900">
                         {t('security.webhooks.inbound.sampleTree.title')}
                       </h5>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-title text-xs text-gray-500">
                         {focusedMappingField
                           ? t('security.webhooks.inbound.sampleTree.help', { field: focusedMappingField })
                           : t('security.webhooks.inbound.sampleTree.focusHelp')}
                       </p>
                       {samplePathOptions.length === 0 ? (
-                        <div className="mt-3 rounded-md border border-dashed border-gray-300 p-3 text-xs text-gray-500">
+                        <div className="mt-block rounded-md border border-dashed border-gray-300 p-tile text-xs text-gray-500">
                           {t('security.webhooks.inbound.sampleTree.empty')}
                         </div>
                       ) : (
-                        <div className="mt-3 max-h-80 space-y-1 overflow-y-auto pr-1">
+                        <div className="mt-block max-h-80 space-y-fact overflow-y-auto pr-1">
                           {samplePathOptions.map((option) => (
                             <button
                               key={option.path}
@@ -1833,14 +1833,14 @@ function InboundWebhooksListView() {
                 ) : null}
               </div>
             ) : (
-              <div className="rounded-md border border-gray-200 bg-gray-50 p-4">
+              <div className="rounded-md border border-gray-200 bg-gray-50 p-tile">
                 <h4 className="text-sm font-medium text-gray-900">
                   {t('security.webhooks.inbound.handler.workflowTitle')}
                 </h4>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-title text-sm text-gray-500">
                   {t('security.webhooks.inbound.handler.workflowHelp')}
                 </p>
-                <div className="mt-4">
+                <div className="mt-field">
                   <CustomSelect
                     id="inbound-webhook-workflow"
                     label={t('security.webhooks.inbound.handler.workflow')}
@@ -1857,17 +1857,17 @@ function InboundWebhooksListView() {
                   {workflowSelectOptions.length === 0 ? (
                     <p
                       id="inbound-webhook-workflow-empty"
-                      className="mt-2 text-xs text-amber-700"
+                      className="mt-help text-xs text-amber-700"
                     >
                       {t('security.webhooks.inbound.handler.workflowEmpty')}
                     </p>
                   ) : null}
                 </div>
-                <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3">
+                <div className="mt-block rounded-md border border-blue-200 bg-blue-50 p-tile">
                   <h5 className="text-sm font-medium text-blue-950">
                     {t('security.webhooks.inbound.handler.envelopeTitle')}
                   </h5>
-                  <pre className="mt-2 overflow-x-auto rounded bg-white p-3 text-xs text-blue-950">
+                  <pre className="mt-head overflow-x-auto rounded bg-white p-tile text-xs text-blue-950">
 {`{
   "source": "<webhook_slug>",
   "body": { },
@@ -1882,14 +1882,14 @@ function InboundWebhooksListView() {
               </div>
             )}
             {identityForm.inboundWebhookId ? (
-              <div className="border-t border-gray-200 pt-4">
+              <div className="border-t border-gray-200 pt-field">
                 <SettingsList>
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-semibold text-gray-900">
                         {t('security.webhooks.inbound.deliveryLog.title')}
                       </h3>
-                      <p className="mt-1 text-sm text-gray-500">
+                      <p className="mt-title text-sm text-gray-500">
                         {t('security.webhooks.inbound.deliveryLog.help')}
                       </p>
                     </div>
@@ -1914,7 +1914,7 @@ function InboundWebhooksListView() {
                       pageSize={inboundDeliveryPage.limit}
                     />
                   ) : (
-                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-center text-sm text-gray-500">
+                    <div className="rounded-lg border border-dashed border-gray-300 p-empty text-center text-sm text-gray-500">
                       {t('security.webhooks.inbound.deliveryLog.empty')}
                     </div>
                   )}
@@ -1948,21 +1948,14 @@ function InboundWebhooksListView() {
         id="inbound-webhook-delivery-detail"
         isOpen={selectedInboundDelivery !== null}
         onClose={() => setSelectedInboundDelivery(null)}
-        hideCloseButton
+        closeButtonId="inbound-webhook-delivery-detail-close"
         width="min(720px, 100vw)"
       >
         {selectedInboundDelivery ? (
-          <div className="space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {t('security.webhooks.inbound.deliveryDetail.title')}
-                </h3>
-                <p className="mt-1 break-all text-sm text-gray-500">
-                  {selectedInboundDelivery.deliveryId}
-                </p>
-              </div>
-              <div className="flex gap-2">
+          <div className="space-y-block">
+            <DrawerHeader
+              title={t('security.webhooks.inbound.deliveryDetail.title')}
+              actions={(
                 <Button
                   id="inbound-webhook-delivery-detail-replay"
                   variant="outline"
@@ -1970,23 +1963,19 @@ function InboundWebhooksListView() {
                 >
                   {t('security.webhooks.inbound.deliveryDetail.replay')}
                 </Button>
-                <Button
-                  id="inbound-webhook-delivery-detail-close"
-                  variant="ghost"
-                  onClick={() => setSelectedInboundDelivery(null)}
-                >
-                  {t('security.webhooks.inbound.deliveryDetail.close')}
-                </Button>
-              </div>
-            </div>
-            <dl className="grid gap-3 sm:grid-cols-2">
+              )}
+            />
+            <p className="break-all text-sm text-gray-500">
+              {selectedInboundDelivery.deliveryId}
+            </p>
+            <dl className="grid gap-field sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-medium text-gray-500">{t('security.webhooks.inbound.deliveryDetail.received')}</dt>
                 <dd className="text-sm text-gray-900">{formatDateTime(selectedInboundDelivery.receivedAt as string, locale, neverLabel)}</dd>
               </div>
               <div>
                 <dt className="text-xs font-medium text-gray-500">{t('security.webhooks.inbound.deliveryDetail.status')}</dt>
-                <dd className="mt-1">
+                <dd className="mt-label">
                   <Badge
                     variant={getInboundDeliveryStatusBadgeVariant(selectedInboundDelivery.dispatchStatus)}
                     size="sm"
@@ -2011,7 +2000,7 @@ function InboundWebhooksListView() {
               </div>
             </dl>
             {selectedInboundDelivery.handlerOutcome?.error ? (
-              <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+              <div className="rounded-md border border-red-200 bg-red-50 p-tile text-sm text-red-900">
                 {String(selectedInboundDelivery.handlerOutcome.error)}
               </div>
             ) : null}
@@ -2022,10 +2011,10 @@ function InboundWebhooksListView() {
               ['handlerOutcome', selectedInboundDelivery.handlerOutcome],
             ].map(([key, value]) => (
               <div key={key as string}>
-                <h4 className="mb-2 text-sm font-medium text-gray-900">
+                <h4 className="mb-head text-sm font-medium text-gray-900">
                   {t(`security.webhooks.inbound.deliveryDetail.sections.${key as string}`)}
                 </h4>
-                <pre className="max-h-80 overflow-auto rounded-md bg-gray-950 p-3 text-xs text-gray-100">
+                <pre className="max-h-80 overflow-auto rounded-md bg-gray-950 p-tile text-xs text-gray-100">
                   {formatJsonForDisplay(value)}
                 </pre>
               </div>
@@ -2041,7 +2030,7 @@ function InboundWebhooksListView() {
         title={t('security.webhooks.inbound.test.title')}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-field">
             <TextArea
               id="inbound-webhook-test-body"
               label={t('security.webhooks.inbound.test.body')}
@@ -2772,11 +2761,11 @@ function OutboundWebhooksSetup() {
         title={t('security.webhooks.secret.label')}
       >
         <DialogContent>
-          <div className="space-y-4">
+          <div className="space-y-block">
             <p className="text-sm text-gray-500">
               {t('security.webhooks.secret.warning')}
             </p>
-            <div className="rounded-md bg-gray-50 p-4">
+            <div className="rounded-md bg-gray-50 p-tile">
               <code className="break-all text-sm">{revealedSecret ?? ''}</code>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -2823,7 +2812,7 @@ function OutboundWebhooksSetup() {
                 {t('security.webhooks.secret.download')}
               </Button>
             </div>
-            <div className="flex justify-end">
+            <DialogFooter>
               <Button
                 id="webhook-secret-close"
                 variant="ghost"
@@ -2831,7 +2820,7 @@ function OutboundWebhooksSetup() {
               >
                 {t('security.webhooks.secret.close')}
               </Button>
-            </div>
+            </DialogFooter>
           </div>
         </DialogContent>
       </Dialog>

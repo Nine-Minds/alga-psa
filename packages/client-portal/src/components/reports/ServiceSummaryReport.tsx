@@ -144,10 +144,10 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       {/* The print region below is `app-print-root`, so PrintButton keeps that
           subtree and hides these controls on its own. */}
-      <div className="flex flex-wrap items-center gap-2" data-print-hide>
+      <div className="flex flex-wrap items-center gap-toolbar" data-print-hide>
         {[7, 30, 90].map((days) => (
           <Button
             key={days}
@@ -185,7 +185,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
       ) : !report ? (
         <PortalReportLoading />
       ) : (
-        <div className="app-print-root space-y-4">
+        <div className="app-print-root space-y-block">
           <div>
             <h2 className="text-lg font-semibold text-[rgb(var(--color-text-900))]">
               {t('reports.serviceSummary.title', { defaultValue: 'Service summary' })}
@@ -207,9 +207,9 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                 { label: t('reports.serviceSummary.metrics.openAtEnd', { defaultValue: 'Still open' }), value: report.tickets.openAtPeriodEnd },
               ]} />
               {report.tickets.byStatus.length > 0 ? (
-                <ul className="mt-3 space-y-1">
+                <ul className="mt-block space-y-fact">
                   {report.tickets.byStatus.map((bucket) => (
-                    <li key={bucket.label} className="flex justify-between gap-3 text-sm">
+                    <li key={bucket.label} className="flex justify-between gap-block text-sm">
                       <span className="truncate text-[rgb(var(--color-text-700))]">{bucket.label || noStatus}</span>
                       <span className="font-medium text-[rgb(var(--color-text-900))]">{bucket.count}</span>
                     </li>
@@ -236,14 +236,14 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                 { label: t('reports.serviceSummary.metrics.totalHours', { defaultValue: 'Total hours' }), value: formatHours(report.hours.totalHours, t) },
                 { label: t('reports.serviceSummary.metrics.billableHours', { defaultValue: 'Billable hours' }), value: formatHours(report.hours.billableHours, t) },
               ]} />
-              <ul className="mt-3 space-y-1">
+              <ul className="mt-block space-y-fact">
                 {report.hours.byService.length === 0 ? (
                   <li className="text-sm text-[rgb(var(--color-text-500))]">
                     {t('reports.serviceSummary.empty.noHours', { defaultValue: 'No hours were logged in this period.' })}
                   </li>
                 ) : (
                   report.hours.byService.map((row) => (
-                    <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-3 text-sm">
+                    <li key={row.serviceId || 'unassigned'} className="flex justify-between gap-block text-sm">
                       <span className="truncate text-[rgb(var(--color-text-700))]">
                         {row.serviceName
                           || t('reports.serviceSummary.hours.noService', { defaultValue: 'Other work' })}
@@ -258,11 +258,11 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('buckets') && report.buckets ? (
             <SummarySection title={t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
-              <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.periodUsageNote', {
+              <p className="mb-block text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.periodUsageNote', {
                 defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
               })}</p>
               {report.buckets.some(row => row.usedHours === null) && (
-                <p className="mb-3 text-sm">{csvT('reportsPage.serviceSummary.incompleteUsage', {
+                <p className="mb-block text-sm">{csvT('reportsPage.serviceSummary.incompleteUsage', {
                   defaultValue: 'A dash means there is too little usage history to calculate this value.',
                 })}</p>
               )}
@@ -271,9 +271,9 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                   {t('reports.serviceSummary.empty.noBuckets', { defaultValue: 'You have no prepaid hour pools.' })}
                 </p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="space-y-fact">
                   {report.buckets.map((row) => (
-                    <li key={row.bucketKey} className="flex flex-wrap justify-between gap-3 text-sm">
+                    <li key={row.bucketKey} className="flex flex-wrap justify-between gap-toolbar text-sm">
                       <span className="text-[rgb(var(--color-text-700))]">
                         {row.label || t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}
                         <small className="block">{formatAllowancePeriod(row, formatCalendarDate)}</small>
@@ -296,21 +296,21 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('projects') && report.projects ? (
             <SummarySection title={t('reports.serviceSummary.sections.projects', { defaultValue: 'Projects' })}>
-              <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.completionHistoryNote', {
+              <p className="mb-block text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.completionHistoryNote', {
                 defaultValue: 'Completions use recorded status changes; older projects without history are excluded from the completion count.',
               })}</p>
               <PortalReportMetrics metrics={[
                 { label: t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' }), value: report.projects.open },
                 { label: t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' }), value: report.projects.completedInPeriod },
               ]} />
-              <ul className="mt-3 space-y-1">
+              <ul className="mt-block space-y-fact">
                 {report.projects.rows.length === 0 ? (
                   <li className="text-sm text-[rgb(var(--color-text-500))]">
                     {t('reports.serviceSummary.empty.noProjects', { defaultValue: 'No projects in this period.' })}
                   </li>
                 ) : (
                   report.projects.rows.map((row) => (
-                    <li key={row.projectId} className="flex flex-wrap justify-between gap-3 text-sm">
+                    <li key={row.projectId} className="flex flex-wrap justify-between gap-block text-sm">
                       <span className="truncate text-[rgb(var(--color-text-700))]">
                         {row.projectNumber ? `${row.projectNumber} · ` : ''}
                         {row.projectName}
@@ -340,7 +340,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
           ) : null}
 
           {report.omittedSections.length > 0 ? (
-            <ul id="client-portal-report-omitted" className="space-y-1 rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-3">
+            <ul id="client-portal-report-omitted" className="space-y-fact rounded-md border border-dashed border-[rgb(var(--color-border-200))] p-tile">
               {report.omittedSections.map((omission) => (
                 <li key={`${omission.section}:${omission.reason}`} className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('reports.serviceSummary.omitted', {
