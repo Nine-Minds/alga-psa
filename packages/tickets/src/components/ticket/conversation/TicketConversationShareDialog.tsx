@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -100,16 +101,9 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
   const close = () => { if (!inFlight.current) onClose(); };
   return (
     <Dialog id={id} isOpen onClose={close} title={t('sharing.title')} className="max-w-lg"
-      footer={(
-        <div className="flex justify-end gap-2">
-          <Button id={`${id}-cancel`} type="button" variant="outline" onClick={close} disabled={busy}>
-            {t('common:actions.cancel')}
-          </Button>
-          <Button id={`${id}-prepare`} type="button" onClick={() => void prepare()} disabled={busy || !chosen || !files}>
-            {t(confirm ? 'sharing.replaceSaved' : 'sharing.prepare')}
-          </Button>
-        </div>
-      )}>
+      footer={<FormActions id={id} mode="create" saveId={`${id}-prepare`}
+        saveLabel={t(confirm ? 'sharing.replaceSaved' : 'sharing.prepare')}
+        isSaving={busy} saveDisabled={!chosen || !files} onCancel={close} onSave={() => void prepare()} />}>
       <DialogContent>
         <div className="space-y-3" aria-busy={busy || (!files && !error)}>
           <div>
@@ -131,7 +125,7 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
               ))}
             </fieldset>
           )}
-          {error && <p role="alert" className="text-sm text-destructive">{t(`sharing.${error}`)}</p>}
+          {error && <Alert variant="destructive"><AlertDescription>{t(`sharing.${error}`)}</AlertDescription></Alert>}
           {confirm && <p role="status" className="text-sm">{t('sharing.replaceSavedMessage')}</p>}
         </div>
       </DialogContent>

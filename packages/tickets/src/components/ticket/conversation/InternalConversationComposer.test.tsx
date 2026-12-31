@@ -82,10 +82,10 @@ const en = JSON.parse(readFileSync(resolve(localesRoot, 'features/tickets.json')
 const commonEn = JSON.parse(readFileSync(resolve(localesRoot, 'common.json'), 'utf8'));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useTranslation: () => ({
+  useTranslation: (namespace: string) => ({
     t: (key: string, options?: Record<string, unknown>) => {
       if (typeof options?.count === 'number') key += options.count === 1 ? '_one' : '_other';
-      const [source, path] = key.startsWith('common:') ? [commonEn, key.slice('common:'.length)] : [en, key];
+      const [source, path] = key.startsWith('common:') ? [commonEn, key.slice('common:'.length)] : [namespace === 'common' ? commonEn : en, key];
       const translated = path.split('.').reduce((data: any, part: string) => data?.[part], source);
       return typeof translated === 'string'
         ? translated.replace(/{{(\w+)}}/g, (match, name: string) => String(options?.[name] ?? match))
@@ -644,7 +644,7 @@ describe('who gets a composer', () => {
     expect(await screen.findByText('Sent')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /reactions\.add/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'React' })).toBeNull();
   });
 
   it('offers edit and delete on the viewer\'s own messages only, without @everyone', async () => {
@@ -653,7 +653,7 @@ describe('who gets a composer', () => {
     await choose('Escalation');
     expect(await screen.findByRole('button', { name: 'Edit' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible();
-    expect(screen.getByRole('button', { name: /reactions\.add/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'React' })).toBeVisible();
     expect(await editor()).toHaveAttribute('data-everyone', 'false');
   });
 });
@@ -894,6 +894,23 @@ describe('T013 sharing and prepared draft lifecycle', () => {
     page.unmount();
     render(view(admitted));
     expect(await editor()).toHaveValue('Edited prepared answer');
+  });
+
+  it('announces a preparation failure and retries with the selected destination and files', async () => {
+    prepareShare.mockRejectedValueOnce(new Error('Request interrupted'));
+    render(view(admitted));
+    await share(rows[0].conversationId);
+    const dialog = screen.getByRole('dialog');
+    const file = within(dialog).getByRole('checkbox', { name: 'chosen.txt' });
+    fireEvent.click(file);
+    await press('Prepare draft');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not prepare the draft');
+    expect(file).toBeChecked();
+    await press('Prepare draft');
+    expect(await editor()).toHaveValue('Prepared answer');
+    const request = { sourceCommentId: 'main-reply', destinationConversationId: rows[0].conversationId,
+      expectedRevision: 0, selectedFileIds: ['chosen-file'] };
+    expect(prepareShare.mock.calls).toEqual([['ticket-a', request], ['ticket-a', request]]);
   });
 
   it('requires fresh confirmation after a concurrent change and protects the draft on cancel', async () => {

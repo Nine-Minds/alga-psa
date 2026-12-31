@@ -7,6 +7,7 @@ import {
 import { useSearchParams } from 'next/navigation';
 import type { Conversation, ConversationAttention } from '@alga-psa/conversations';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -154,11 +155,13 @@ export function TicketConversationNavigator({ id, ticketId, readOnly, isInDrawer
       {/* Keep the layout's editor, reply state and handlers mounted across selections. */}
       {consumption && consumption.state !== 'pending' && (
         <div className="flex flex-wrap items-center gap-toolbar">
-          <p role="alert" className="text-sm text-destructive">
+          <Alert variant="destructive">
+            <AlertDescription>
             {consumption.state === 'conflict'
               ? t(consumption.fileCount > 0 ? 'sharing.consumeConflictFiles' : 'sharing.consumeConflict')
               : t(consumption.fileCount > 0 ? 'sharing.consumeFailedFiles' : 'sharing.consumeFailed')}
-          </p>
+            </AlertDescription>
+          </Alert>
           {consumption.state === 'failed' && (
             <Button id={`${id}-retry-draft-consumption`} type="button" variant="outline" onClick={share.retryConsumption}>
               {t(consumption.fileCount > 0 ? 'sharing.retryFilePublication' : 'sharing.retryConsumption')}
