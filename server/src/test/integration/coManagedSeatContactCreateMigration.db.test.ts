@@ -60,7 +60,7 @@ describe('grant_seat_technician_contact_create', () => {
 
   it('grants contact:create to an existing Seat Technician role that lacks it, and a second up changes nothing', async () => {
     const roleId = randomUUID();
-    await db('roles').insert({ tenant, role_id: roleId, role_name: 'Seat Technician', msp: true, client: false,
+    await db('roles').insert({ tenant, role_id: roleId, role_name: 'Seat Technician', msp: true, client: false, managed_by: 'co-managed-seat',
       description: 'Client technician working this workspace on a co-managed seat' });
     expect(await holdsContactCreate(roleId)).toBe(false);
     const othersBefore = await otherRoleGrantRows();
