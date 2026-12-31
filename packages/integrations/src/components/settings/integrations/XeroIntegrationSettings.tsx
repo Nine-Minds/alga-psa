@@ -887,10 +887,20 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
         title={t('integrations.xero.settings.disconnect.confirmTitle', {
           defaultValue: 'Disconnect Xero from Alga PSA?'
         })}
-        message={t('integrations.xero.settings.disconnect.confirmDescription', {
-          organisations: status?.connections.map((connection) => connection.tenantName || connection.xeroTenantId).join(', ') ?? '',
-          defaultValue: 'This disconnects {{organisations}} and pauses sync and exports. Your Xero app credentials will remain saved.'
-        })}
+        message={
+          <div className="space-y-head">
+            <p>{t('integrations.xero.settings.disconnect.confirmDescription', {
+              defaultValue: 'This disconnects the following organisations and pauses sync and exports. Your Xero app credentials will remain saved.'
+            })}</p>
+            {Boolean(status?.connections.length) && (
+              <ul className="max-h-48 overflow-y-auto list-disc list-inside">
+                {status?.connections.map(connection => (
+                  <li key={connection.connectionId}>{connection.tenantName || connection.xeroTenantId}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        }
         confirmLabel={
           status?.connections.length && status.connections.length > 1
             ? t('integrations.xero.settings.actions.disconnectAll', { defaultValue: 'Disconnect all Xero organisations' })

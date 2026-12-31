@@ -5467,7 +5467,7 @@
         "disconnectPending": "Xero is being disconnected. Sync and exports are paused until provider cleanup completes; the disconnect keeps retrying automatically.",
         "disconnectForceFinalized": "The Xero disconnect was force-finalized. Provider cleanup could not be confirmed, so the credentials were removed locally with an audit record.",
         "disconnect": {
-          "confirmDescription": "This disconnects {{organisations}} and pauses sync and exports. Your Xero app credentials will remain saved.",
+          "confirmDescription": "This disconnects the following organisations and pauses sync and exports. Your Xero app credentials will remain saved.",
           "confirmTitle": "Disconnect Xero from Alga PSA?",
           "dangerDescription": "Stops sync and exports and removes all {{count}} linked organisations. App credentials remain saved.",
           "dangerTitle": "Disconnect Xero",

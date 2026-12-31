@@ -5451,7 +5451,7 @@
           "targetFailed": "benötigt Aufmerksamkeit",
           "targetPending": "ausstehend",
           "failedPermanentDescription": "Bei der Anbieterbereinigung ist ein dauerhafter Fehler aufgetreten. Sie können es erneut versuchen oder den Abschluss erzwingen, um die gespeicherten Anmeldedaten mit einem Audit-Eintrag zu entfernen.",
-          "confirmDescription": "Dies trennt {{organisations}} und pausiert Synchronisierung und Exporte. Ihre Xero-App-Zugangsdaten bleiben gespeichert.",
+          "confirmDescription": "Dies trennt die folgenden Organisationen und pausiert Synchronisierung und Exporte. Ihre Xero-App-Zugangsdaten bleiben gespeichert.",
           "confirmTitle": "Xero von Alga PSA trennen?",
           "dangerDescription": "Stoppt Synchronisierung und Exporte und entfernt alle {{count}} verknüpften Organisationen. App-Zugangsdaten bleiben gespeichert.",
           "dangerTitle": "Xero trennen"

@@ -5467,7 +5467,7 @@
         "disconnectPending": "Xero word tans ontkoppel. Sinchronisasie en uitvoere word onderbreek totdat die opruiming by die verskaffer voltooi is. Die stelsel probeer outomaties weer ontkoppel.",
         "disconnectForceFinalized": "Die ontkoppeling van Xero is gedwonge afgehandel. Die opruiming by die verskaffer kon nie bevestig word nie. Die aanmeldbewyse is dus plaaslik verwyder en die aksie is in die ouditlogboek aangeteken.",
         "disconnect": {
-          "confirmDescription": "Dit ontkoppel {{organisations}} en onderbreek sinchronisasie en uitvoere. U Xero-toepassing se aanmeldbewyse bly gestoor.",
+          "confirmDescription": "Dit ontkoppel die volgende organisasies en onderbreek sinchronisasie en uitvoere. U Xero-toepassing se aanmeldbewyse bly gestoor.",
           "confirmTitle": "Ontkoppel Xero van Alga PSA?",
           "dangerDescription": "Sinchronisasie en uitvoere word gestaak en alle gekoppelde organisasies ({{count}}) word verwyder. Die toepassing se aanmeldbewyse bly gestoor.",
           "dangerTitle": "Ontkoppel Xero",

@@ -5451,7 +5451,7 @@
           "targetFailed": "nécessite une attention",
           "targetPending": "en attente",
           "failedPermanentDescription": "Le nettoyage côté fournisseur a rencontré une erreur permanente. Vous pouvez réessayer ou finaliser de force pour supprimer les identifiants enregistrés avec un enregistrement d'audit.",
-          "confirmDescription": "Cette action déconnecte {{organisations}} et suspend la synchronisation et les exports. Les identifiants de votre application Xero restent enregistrés.",
+          "confirmDescription": "Cette action déconnecte les organisations suivantes et suspend la synchronisation et les exports. Les identifiants de votre application Xero restent enregistrés.",
           "confirmTitle": "Déconnecter Xero d’Alga PSA ?",
           "dangerDescription": "Arrête la synchronisation et les exports et supprime les {{count}} organisations liées. Les identifiants de l’application restent enregistrés.",
           "dangerTitle": "Déconnecter Xero"

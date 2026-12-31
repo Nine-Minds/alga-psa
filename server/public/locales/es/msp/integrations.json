@@ -5451,7 +5451,7 @@
           "targetFailed": "requiere atención",
           "targetPending": "pendiente",
           "failedPermanentDescription": "La limpieza del proveedor encontró un error permanente. Puede reintentar o forzar la finalización para eliminar las credenciales almacenadas con un registro de auditoría.",
-          "confirmDescription": "Esto desconecta {{organisations}} y pausa la sincronización y las exportaciones. Las credenciales de su aplicación Xero seguirán guardadas.",
+          "confirmDescription": "Esto desconecta las siguientes organizaciones y pausa la sincronización y las exportaciones. Las credenciales de su aplicación Xero seguirán guardadas.",
           "confirmTitle": "¿Desconectar Xero de Alga PSA?",
           "dangerDescription": "Detiene la sincronización y las exportaciones y elimina las {{count}} organizaciones vinculadas. Las credenciales de la aplicación siguen guardadas.",
           "dangerTitle": "Desconectar Xero"

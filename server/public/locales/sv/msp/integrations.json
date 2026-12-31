@@ -5467,7 +5467,7 @@
         "disconnectPending": "Xero håller på att kopplas från. Synkronisering och exporter pausas tills rensningen i Xero är klar. Frånkopplingen försöker automatiskt igen.",
         "disconnectForceFinalized": "Xero-frånkopplingen har tvångsslutförts. Rensningen i Xero kunde inte bekräftas, så autentiseringsuppgifterna togs bort lokalt och åtgärden registrerades i granskningsloggen.",
         "disconnect": {
-          "confirmDescription": "Detta kopplar från {{organisations}} och pausar synkronisering och exporter. Dina Xero-appautentiseringsuppgifter förblir sparade.",
+          "confirmDescription": "Detta kopplar från följande organisationer och pausar synkronisering och exporter. Dina Xero-appautentiseringsuppgifter förblir sparade.",
           "confirmTitle": "Ska Xero kopplas från AlgaPSA?",
           "dangerDescription": "Stoppar synkronisering och exporter och tar bort alla länkade organisationer ({{count}}). Appautentiseringsuppgifterna förblir sparade.",
           "dangerTitle": "Koppla från Xero",

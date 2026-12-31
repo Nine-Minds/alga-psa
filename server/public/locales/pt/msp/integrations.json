@@ -5467,7 +5467,7 @@
         "disconnectPending": "O Xero está sendo desconectado. A sincronização e as exportações ficam pausadas até que a limpeza do provedor seja concluída; a desconexão continua tentando novamente automaticamente.",
         "disconnectForceFinalized": "A desconexão do Xero foi finalizada à força. Não foi possível confirmar a limpeza do provedor, portanto as credenciais foram removidas localmente com um registro de auditoria.",
         "disconnect": {
-          "confirmDescription": "Esta ação desconecta {{organisations}} e pausa a sincronização e as exportações. As credenciais da aplicação Xero permanecerão salvas.",
+          "confirmDescription": "Esta ação desconecta as seguintes organizações e pausa a sincronização e as exportações. As credenciais da aplicação Xero permanecerão salvas.",
           "confirmTitle": "Desconectar o Xero do Alga PSA?",
           "dangerDescription": "Interrompe a sincronização e as exportações e remove todas as {{count}} organizações associadas. As credenciais da aplicação permanecem salvas.",
           "dangerTitle": "Desconectar Xero",

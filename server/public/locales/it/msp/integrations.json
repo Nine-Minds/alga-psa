@@ -5451,7 +5451,7 @@
           "targetFailed": "richiede attenzione",
           "targetPending": "in sospeso",
           "failedPermanentDescription": "La pulizia lato provider ha riscontrato un errore permanente. Puoi riprovare oppure finalizzare forzatamente per rimuovere le credenziali memorizzate con un record di audit.",
-          "confirmDescription": "Questa operazione disconnette {{organisations}} e sospende la sincronizzazione e le esportazioni. Le credenziali dell’app Xero rimarranno salvate.",
+          "confirmDescription": "Questa operazione disconnette le seguenti organizzazioni e sospende la sincronizzazione e le esportazioni. Le credenziali dell’app Xero rimarranno salvate.",
           "confirmTitle": "Disconnettere Xero da Alga PSA?",
           "dangerDescription": "Interrompe la sincronizzazione e le esportazioni e rimuove tutte le {{count}} organizzazioni collegate. Le credenziali dell’app rimangono salvate.",
           "dangerTitle": "Disconnetti Xero"

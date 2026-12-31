@@ -5477,7 +5477,7 @@
           "targetFailed": "wymaga uwagi",
           "targetPending": "oczekuje",
           "failedPermanentDescription": "Czyszczenie po stronie dostawcy napotkało trwały błąd. Możesz ponowić próbę lub wymusić finalizację, aby usunąć zapisane poświadczenia wraz z wpisem audytowym.",
-          "confirmDescription": "Spowoduje to odłączenie {{organisations}} oraz wstrzymanie synchronizacji i eksportu. Dane uwierzytelniające aplikacji Xero pozostaną zapisane.",
+          "confirmDescription": "Spowoduje to odłączenie następujących organizacji oraz wstrzymanie synchronizacji i eksportu. Dane uwierzytelniające aplikacji Xero pozostaną zapisane.",
           "confirmTitle": "Odłączyć Xero od Alga PSA?",
           "dangerDescription": "Zatrzymuje synchronizację i eksport oraz usuwa wszystkie połączone organizacje ({{count}}). Dane uwierzytelniające aplikacji pozostają zapisane.",
           "dangerTitle": "Odłącz Xero"

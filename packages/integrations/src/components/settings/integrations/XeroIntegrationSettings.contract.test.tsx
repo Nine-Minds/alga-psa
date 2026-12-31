@@ -204,6 +204,12 @@ describe('XeroIntegrationSettings contracts', () => {
     expect(await screen.findByTestId('xero-live-mapping-manager')).toHaveTextContent('connection-1');
     expect(screen.getByText('Live Xero mapping & configuration')).toBeInTheDocument();
 
+    fireEvent.click(document.getElementById('xero-disconnect-button')!);
+    const prompt = await screen.findByRole('dialog');
+    expect(prompt).toHaveClass('max-w-3xl');
+    expect(prompt.querySelector('ul')).toHaveClass('overflow-y-auto');
+    expect(prompt.querySelector('li')).toHaveTextContent('Acme Holdings');
+
     cleanup();
 
     getXeroConnectionStatusMock.mockResolvedValueOnce({

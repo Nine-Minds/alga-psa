@@ -5451,7 +5451,7 @@
           "targetFailed": "vereist aandacht",
           "targetPending": "in behandeling",
           "failedPermanentDescription": "De opschoning bij de aanbieder is op een permanente fout gestuit. U kunt het opnieuw proberen of geforceerd afronden om de opgeslagen inloggegevens te verwijderen met een auditregistratie.",
-          "confirmDescription": "Dit ontkoppelt {{organisations}} en pauzeert synchronisatie en exports. Uw Xero-appgegevens blijven opgeslagen.",
+          "confirmDescription": "Dit ontkoppelt de volgende organisaties en pauzeert synchronisatie en exports. Uw Xero-appgegevens blijven opgeslagen.",
           "confirmTitle": "Xero ontkoppelen van Alga PSA?",
           "dangerDescription": "Stopt synchronisatie en exports en verwijdert alle {{count}} gekoppelde organisaties. Appgegevens blijven opgeslagen.",
           "dangerTitle": "Xero ontkoppelen"
