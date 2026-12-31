@@ -19,9 +19,12 @@ import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
 import {
   scheduleEntryToActivity,
   ScheduleActivity,
+  IScheduleEntry,
   IUserWithRoles,
 } from "@alga-psa/types";
 import { hasPermission } from "@alga-psa/auth";
+import { projectStoredScheduleEntryForViewer } from "@alga-psa/scheduling/lib/scheduleReadPipeline";
+import { authorizeScheduleEntryMutation } from "@alga-psa/scheduling/lib/scheduleMutationAuthorization";
 
 export interface CreateAdHocActivityInput {
   title: string;
@@ -64,29 +67,87 @@ function parseOptionalTimestamp(value: string | null | undefined, field: string)
 }
 
 /**
- * Ensure the caller may modify the given ad-hoc entry: they must be an assignee, or
- * hold the "view/manage other users' schedule" capability (user_schedule:update or
- * user_schedule:read_all) to act on another user's entries. This mirrors the gate used
- * to view another user's activities, so a manager who can see a report's ad-hoc to-do
- * can also mark it done or convert it.
+ * Load the STORED ad-hoc entry with all its assignees. The `work_item_type` filter is on the
+ * stored row on purpose: a masked projection of a ticket entry also says `ad_hoc`.
+ */
+async function loadStoredAdHocEntry(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  entryId: string
+): Promise<IScheduleEntry> {
+  const scopedDb = tenantDb(conn, tenant);
+  const entry = await scopedDb.table("schedule_entries")
+    .where({ entry_id: entryId, work_item_type: "ad_hoc" })
+    .first();
+  if (!entry) {
+    throw new Error("Ad-hoc item not found");
+  }
+
+  const assigned_user_ids: string[] = await scopedDb.table("schedule_entry_assignees")
+    .where({ entry_id: entryId })
+    .pluck("user_id");
+
+  return { ...entry, assigned_user_ids };
+}
+
+/**
+ * The ad-hoc entry as `user` may see it, under the same calendar visibility and schedule read
+ * scope as the schedule. A private or unreadable entry comes back as the Busy projection; one
+ * the viewer has no calendar access to is "not found". As in the activity feed, both
+ * user_schedule:update and read_all let the viewer see other users' calendars.
+ */
+async function loadAdHocEntryForViewer(
+  user: IUserWithRoles,
+  tenant: string,
+  entryId: string
+): Promise<IScheduleEntry> {
+  const { knex } = await createTenantKnex(tenant);
+  const stored = await loadStoredAdHocEntry(knex, tenant, entryId);
+  const [canUpdate, canReadAll] = await Promise.all([
+    hasPermission(user, "user_schedule", "update", knex),
+    hasPermission(user, "user_schedule", "read_all", knex),
+  ]);
+  const shown = await projectStoredScheduleEntryForViewer(knex, tenant, user, stored, {
+    canViewAll: canUpdate || canReadAll,
+  });
+  if (!shown) {
+    throw new Error("Ad-hoc item not found");
+  }
+  return shown;
+}
+
+/**
+ * Ensure the caller may change the given ad-hoc entry, using the shared schedule mutation
+ * rules. Only user_schedule:update grants edit on other users' entries (read_all does not).
+ * An assignee needs no schedule permission for their own item; anyone else needs at least
+ * user_schedule:read, the floor `updateScheduleEntry` applies.
  */
 async function assertCanModifyAdHoc(
   trx: Knex.Transaction,
   tenant: string,
   entryId: string,
-  user: IUserWithRoles
+  user: IUserWithRoles,
+  action: "update" | "delete"
 ): Promise<void> {
-  const isAssignee = await tenantDb(trx, tenant).table("schedule_entry_assignees")
-    .where({ entry_id: entryId, user_id: user.user_id })
-    .first();
-  if (!isAssignee) {
-    const [canUpdate, canReadAll] = await Promise.all([
-      hasPermission(user, "user_schedule", "update", trx),
-      hasPermission(user, "user_schedule", "read_all", trx),
-    ]);
-    if (!canUpdate && !canReadAll) {
-      throw new Error("Permission denied: cannot modify another user's ad-hoc item");
-    }
+  const existingEntry = await loadStoredAdHocEntry(trx, tenant, entryId);
+  const denied = `Permission denied: cannot ${action === "delete" ? "delete" : "modify"} this ad-hoc item`;
+
+  const isAssignee = existingEntry.assigned_user_ids.includes(user.user_id);
+  if (!isAssignee && !(await hasPermission(user, "user_schedule", "read", trx))) {
+    throw new Error(denied);
+  }
+
+  const authorization = await authorizeScheduleEntryMutation(trx, {
+    tenant,
+    entryId,
+    action,
+    principal: user,
+    canViewAll: await hasPermission(user, "user_schedule", "update", trx),
+    existingEntry,
+  });
+  if (!authorization.allowed) {
+    // The route picks the HTTP status from the message, so don't pass the authorizer's wording on.
+    throw new Error(denied);
   }
 }
 
@@ -157,7 +218,7 @@ export async function createAdHocActivityForApi(
  * normal date-ranged schedule fetch.
  */
 export async function getAdHocActivityForApi(
-  _user: IUserWithRoles,
+  user: IUserWithRoles,
   tenant: string,
   entryId: string
 ): Promise<AdHocActivityDetails> {
@@ -165,27 +226,16 @@ export async function getAdHocActivityForApi(
     throw new Error("Entry id is required");
   }
 
-  const { knex } = await createTenantKnex(tenant);
-  const scopedDb = tenantDb(knex, tenant);
-  const entry = await scopedDb.table("schedule_entries")
-    .where({ entry_id: entryId, work_item_type: "ad_hoc" })
-    .first();
-  if (!entry) {
-    throw new Error("Ad-hoc item not found");
-  }
-
-  const assignees: string[] = await scopedDb.table("schedule_entry_assignees")
-    .where({ entry_id: entryId })
-    .pluck("user_id");
+  const entry = await loadAdHocEntryForViewer(user, tenant, entryId);
 
   return {
     entry_id: entry.entry_id,
     title: entry.title,
-    notes: entry.notes ?? null,
+    notes: entry.notes || null,
     scheduled_start: entry.scheduled_start ? new Date(entry.scheduled_start).toISOString() : null,
     scheduled_end: entry.scheduled_end ? new Date(entry.scheduled_end).toISOString() : null,
     status: entry.status,
-    assigned_user_ids: assignees,
+    assigned_user_ids: entry.assigned_user_ids,
   };
 }
 
@@ -193,10 +243,10 @@ export async function getAdHocActivityForApi(
  * Fetch a single ad-hoc item by id and render it as a unified `ScheduleActivity` (the same
  * shape returned by the activity list and by `createAdHocActivityForApi`). Used by the v1
  * API to return the fresh resource after an update / done-toggle so the client gets one
- * consistent Activity shape across all ad-hoc endpoints. Tenant-scoped; callers gate write
- * access separately via `assertCanModifyAdHoc`.
+ * consistent Activity shape across all ad-hoc endpoints.
  */
 export async function getAdHocActivityAsActivityForApi(
+  user: IUserWithRoles,
   tenant: string,
   entryId: string
 ): Promise<ScheduleActivity> {
@@ -204,26 +254,14 @@ export async function getAdHocActivityAsActivityForApi(
     throw new Error("Entry id is required");
   }
 
-  const { knex } = await createTenantKnex(tenant);
-  const scopedDb = tenantDb(knex, tenant);
-  const entry = await scopedDb.table("schedule_entries")
-    .where({ entry_id: entryId, work_item_type: "ad_hoc" })
-    .first();
-  if (!entry) {
-    throw new Error("Ad-hoc item not found");
-  }
-
-  const assigned_user_ids: string[] = await scopedDb.table("schedule_entry_assignees")
-    .where({ entry_id: entryId })
-    .pluck("user_id");
-
-  return scheduleEntryToActivity({ ...entry, assigned_user_ids }) as ScheduleActivity;
+  const entry = await loadAdHocEntryForViewer(user, tenant, entryId);
+  return scheduleEntryToActivity(entry) as ScheduleActivity;
 }
 
 /**
  * Update an ad-hoc item's title, notes and optional start/end times. Times remain
  * optional for ad-hoc items, but when both are supplied the end must be after the
- * start. The caller must be an assignee, or hold user_schedule:update / read_all.
+ * start. Who may do this is decided by the shared schedule mutation rules.
  */
 export async function updateAdHocActivityForApi(
   user: IUserWithRoles,
@@ -243,15 +281,8 @@ export async function updateAdHocActivityForApi(
 
   const { knex } = await createTenantKnex(tenant);
   await withTransaction(knex, async (trx) => {
+    await assertCanModifyAdHoc(trx, tenant, entryId, user, "update");
     const scopedDb = tenantDb(trx, tenant);
-    const entry = await scopedDb.table("schedule_entries")
-      .where({ entry_id: entryId, work_item_type: "ad_hoc" })
-      .first();
-    if (!entry) {
-      throw new Error("Ad-hoc item not found");
-    }
-
-    await assertCanModifyAdHoc(trx, tenant, entryId, user);
 
     const patch: Record<string, unknown> = { updated_at: trx.fn.now() };
     if (input.title !== undefined) {
@@ -277,8 +308,7 @@ export async function updateAdHocActivityForApi(
 
 /**
  * Mark an ad-hoc item Done (status='closed') or not done (status='scheduled').
- * The caller must be an assignee of the entry, or hold user_schedule:update to act
- * on another user's entries.
+ * Who may do this is decided by the shared schedule mutation rules.
  */
 export async function setAdHocActivityDoneForApi(
   user: IUserWithRoles,
@@ -292,15 +322,8 @@ export async function setAdHocActivityDoneForApi(
 
   const { knex } = await createTenantKnex(tenant);
   await withTransaction(knex, async (trx) => {
+    await assertCanModifyAdHoc(trx, tenant, entryId, user, "update");
     const scopedDb = tenantDb(trx, tenant);
-    const entry = await scopedDb.table("schedule_entries")
-      .where({ entry_id: entryId, work_item_type: "ad_hoc" })
-      .first();
-    if (!entry) {
-      throw new Error("Ad-hoc item not found");
-    }
-
-    await assertCanModifyAdHoc(trx, tenant, entryId, user);
 
     await scopedDb.table("schedule_entries")
       .where({ entry_id: entryId })
@@ -309,8 +332,8 @@ export async function setAdHocActivityDoneForApi(
 }
 
 /**
- * Permanently delete an ad-hoc item (and its assignees). The caller must be an assignee,
- * or hold user_schedule:update / read_all.
+ * Permanently delete an ad-hoc item (and its assignees). Who may do this is decided by the
+ * shared schedule mutation rules.
  */
 export async function deleteAdHocActivityForApi(
   user: IUserWithRoles,
@@ -323,15 +346,8 @@ export async function deleteAdHocActivityForApi(
 
   const { knex } = await createTenantKnex(tenant);
   await withTransaction(knex, async (trx) => {
+    await assertCanModifyAdHoc(trx, tenant, entryId, user, "delete");
     const scopedDb = tenantDb(trx, tenant);
-    const entry = await scopedDb.table("schedule_entries")
-      .where({ entry_id: entryId, work_item_type: "ad_hoc" })
-      .first();
-    if (!entry) {
-      throw new Error("Ad-hoc item not found");
-    }
-
-    await assertCanModifyAdHoc(trx, tenant, entryId, user);
 
     await scopedDb.table("schedule_entry_assignees").where({ entry_id: entryId }).delete();
     await scopedDb.table("schedule_entries").where({ entry_id: entryId }).delete();

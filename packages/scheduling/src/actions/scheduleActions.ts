@@ -693,7 +693,6 @@ export const updateScheduleEntry = withAuth(async (
       authorizeScheduleEntryMutation(trx, {
         tenant,
         entryId: entry_id,
-        originalEntryId: entry.original_entry_id,
         action: 'update',
         principal: user,
         canViewAll: canUpdateGlobally,
@@ -735,7 +734,6 @@ export const updateScheduleEntry = withAuth(async (
       const writeAuthz = await authorizeScheduleEntryMutation(trx, {
         tenant,
         entryId: entry_id,
-        originalEntryId: entry.original_entry_id,
         action: 'update',
         principal: user,
         canViewAll: canUpdateGlobally,

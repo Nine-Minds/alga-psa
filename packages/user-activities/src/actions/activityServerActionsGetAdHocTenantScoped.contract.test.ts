@@ -17,10 +17,13 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('activity server get ad-hoc tenant-scoped query contract', () => {
   it('uses structural tenant scoping for get-ad-hoc entry and assignee reads', () => {
+    // Both by-id reads go through the viewer loader, which loads the stored row with this helper.
     const section = sectionBetween(
-      'export async function getAdHocActivityForApi',
-      'export async function getAdHocActivityAsActivityForApi'
+      'async function loadStoredAdHocEntry',
+      'async function loadAdHocEntryForViewer'
     );
+    expect(sectionBetween('async function loadAdHocEntryForViewer', 'async function assertCanModifyAdHoc'))
+      .toContain('loadStoredAdHocEntry(knex, tenant, entryId)');
 
     expect(section).toContain(".table(\"schedule_entries");
     expect(section).toContain(".table(\"schedule_entry_assignees");

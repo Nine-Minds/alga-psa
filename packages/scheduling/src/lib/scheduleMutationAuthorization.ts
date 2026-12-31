@@ -54,7 +54,6 @@ export type ScheduleMutationAuthorizationResult =
 export interface AuthorizeScheduleEntryMutationInput {
   tenant: string;
   entryId: string;
-  originalEntryId?: string | null;
   action: ScheduleMutationAction;
   principal: ScheduleViewer;
   /** True when the principal holds global schedule edit authority (`user_schedule:update`). */
@@ -78,7 +77,8 @@ export interface AuthorizeScheduleEntryMutationInput {
  * `updateScheduleEntry` (native and delegated), `deleteScheduleEntry`, sibling by-id
  * schedule mutations, and EE inbound calendar sync (`CalendarSyncService`).
  *
- * Evaluates on the STORED master entry (resolving virtual `_` recurrence occurrence IDs):
+ * Evaluates on the STORED master entry, derived from `entryId` alone (resolving virtual `_`
+ * recurrence occurrence IDs), so the row checked is always the row the caller goes on to write:
  *  1. Master entry existence.
  *  2. Private-entry rule (private personal entries may only be mutated by their sole assignee).
  *  3. Optional archived-calendar freeze check (for inbound sync and conflict resolution).
@@ -93,7 +93,7 @@ export async function authorizeScheduleEntryMutation(
   input: AuthorizeScheduleEntryMutationInput
 ): Promise<ScheduleMutationAuthorizationResult> {
   const { tenant, action, principal, canViewAll, proposed, requestCache } = input;
-  const masterEntryId = resolveMasterScheduleEntryId(input.entryId, input.originalEntryId);
+  const masterEntryId = resolveMasterScheduleEntryId(input.entryId);
 
   const existingEntry = input.existingEntry ?? (await ScheduleEntry.get(trx, tenant, masterEntryId));
   if (!existingEntry) {

@@ -296,7 +296,6 @@ async function scheduleTeamsMeetingForExistingEntry(
     authorizeScheduleEntryMutation(trx, {
       tenant,
       entryId: scheduleEntryId,
-      originalEntryId: target.kind === 'occurrence' ? target.masterEntryId : undefined,
       action: 'update',
       principal: user,
       canViewAll: true,

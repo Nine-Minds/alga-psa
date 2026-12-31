@@ -207,7 +207,7 @@ export function registerActivitiesV1Routes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/activities/ad-hoc/{id}',
     summary: 'Update ad-hoc activity',
     description:
-      'Updates an ad-hoc item\'s title, notes or optional times. Omitted fields are left unchanged; `notes: null` clears the field. Requires the caller to be an assignee, or hold `user_schedule:update` / `user_schedule:read_all`.',
+      'Updates an ad-hoc item\'s title, notes or optional times. Omitted fields are left unchanged; `notes: null` clears the field. Requires the caller to be the sole assignee, a calendar editor, or hold `user_schedule:update`; private items can only be changed by their sole assignee.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: AdHocIdParam, body: { schema: UpdateAdHocBody } },
@@ -231,7 +231,7 @@ export function registerActivitiesV1Routes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/activities/ad-hoc/{id}',
     summary: 'Delete ad-hoc activity',
     description:
-      'Permanently deletes an ad-hoc item. Requires the caller to be an assignee, or hold `user_schedule:update` / `user_schedule:read_all`.',
+      'Permanently deletes an ad-hoc item. Requires the caller to be the sole assignee, a calendar editor, or hold `user_schedule:update`; private items can only be changed by their sole assignee.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: AdHocIdParam },
@@ -254,7 +254,7 @@ export function registerActivitiesV1Routes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/activities/ad-hoc/{id}/done',
     summary: 'Toggle ad-hoc activity done',
     description:
-      'Marks an ad-hoc item done/undone. `done: true` sets status to closed; `done: false` reopens it (status scheduled). Requires the caller to be an assignee, or hold `user_schedule:update` / `user_schedule:read_all`.',
+      'Marks an ad-hoc item done/undone. `done: true` sets status to closed; `done: false` reopens it (status scheduled). Requires the caller to be the sole assignee, a calendar editor, or hold `user_schedule:update`; private items can only be changed by their sole assignee.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: AdHocIdParam, body: { schema: SetAdHocDoneBody } },

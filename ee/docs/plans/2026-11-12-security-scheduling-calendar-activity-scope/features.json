@@ -299,5 +299,16 @@
     "location": "packages/integrations/src/services/calendar/CalendarSyncService.ts; server/src/services/calendar/CalendarSyncService.ts; LEVERAGE marker calendar-sync-duplicate-copies",
     "suggestedFix": "Confirm with git grep that only tests import the stale copies; do not patch them. If a production import is found, route it to the live copy instead of duplicating the fix.",
     "verifyFirst": true
+  },
+  {
+    "id": "F021",
+    "description": "Ad-hoc activity by-id actions and REST routes (packages/user-activities adHocActivityCore) read through projectStoredScheduleEntryForViewer (calendar access and schedule read scope) and write through authorizeScheduleEntryMutation in the write transaction. user_schedule:read_all reads but never grants a write; a non-assignee needs user_schedule:read; a sole assignee needs no schedule permission.",
+    "implemented": true,
+    "prdRefs": [
+      "Per-area fix approach > D. Mutations"
+    ],
+    "category": "authz",
+    "severity": "high",
+    "location": "packages/user-activities/src/actions/adHocActivityCore.ts"
   }
 ]

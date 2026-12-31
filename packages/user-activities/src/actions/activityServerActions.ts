@@ -379,8 +379,7 @@ export const createAdHocActivity = withAuth(async (
 
 /**
  * Mark an ad-hoc item Done (status='closed') or not done (status='scheduled').
- * The caller must be an assignee of the entry, or hold user_schedule:update to act
- * on another user's entries.
+ * Who may do this is decided by the shared schedule mutation rules.
  */
 export const setAdHocActivityDone = withAuth(async (
   user,

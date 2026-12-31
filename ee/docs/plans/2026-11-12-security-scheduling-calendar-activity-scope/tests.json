@@ -73,7 +73,7 @@
   },
   {
     "id": "T009",
-    "description": "Integration: sibling activity feeds (project, opportunity, marketing, time entry, workflow task) audited against their canonical read authorizers; each gap has a regression test, each non-gap is recorded in SCRATCHPAD.md.",
+    "description": "Integration: sibling activity feeds (project, opportunity, marketing, time entry, workflow task) audited against their canonical read authorizers; each gap has a regression test, each non-gap is recorded in SCRATCHPAD.md. The workflow-task case runs against the EE source with a real task for the colleague, so an empty result cannot pass by default.",
     "implemented": true,
     "featureIds": [
       "F019"
@@ -116,7 +116,7 @@
   },
   {
     "id": "T014",
-    "description": "DB-backed integration: getSchedulingClientById and getSchedulingInteractionById return the row for an in-scope client/interaction (with redacted fields projected) and the not-found result for out-of-scope client-B ids when the caller's bundle restricts to client A; client-portal callers remain rejected.",
+    "description": "DB-backed integration: getSchedulingClientById and getSchedulingInteractionById return the row for an in-scope client/interaction (with redacted fields projected) and the not-found result for out-of-scope client-B ids when the caller's bundle restricts to client A; client-portal callers remain rejected. A client-narrowed reader (open baseline, only client:read selected_clients) gets 'Interaction not found' for an interaction with a null client_id; an unrestricted reader still gets it.",
     "implemented": true,
     "featureIds": [
       "F001"
@@ -164,6 +164,23 @@
     "implemented": true,
     "featureIds": [
       "F020"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "DB-backed integration (api/userActivities.test.ts): a colleague's private ad-hoc item is not found or Busy by id and cannot be updated, completed or deleted by a user with no schedule permissions or a user_schedule:update holder; read_all alone cannot write; update without read cannot write; a direct schedule_entry rule masks it; the sole assignee keeps full access with no schedule permissions; REST answers 403 for a denial and 404 for a missing item.",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "DB-backed integration (scheduleReadAndMutationScope), native and delegated: updateScheduleEntry on a masked entry with original_entry_id naming a permitted entry fails, leaves the row unchanged and does not call commandSchedule; a virtual occurrence of a permitted series with its real master still updates.",
+    "implemented": true,
+    "featureIds": [
+      "F004",
+      "F016"
     ]
   }
 ]

@@ -31,6 +31,11 @@ const harness = vi.hoisted(() => ({
   deniedPermissions: new Set<string>(),
 }));
 
+// The package's default workflow-task source is the CE stub, which always returns nothing. Use the
+// EE source the app build aliases in, so the cross-user exclusion is tested against real rows.
+vi.mock('@alga-psa/user-activities/server/workflow-tasks', () =>
+  import('../../../../../ee/server/src/user-activities/workflowTasks.server'));
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
@@ -765,7 +770,33 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     expect(deniedOppIds).not.toContain(allowedStepId);
     expect(deniedOppIds).not.toContain(deniedStepId);
 
-    // Viewing another user excludes WORKFLOW_TASK items.
+    // Viewing another user excludes WORKFLOW_TASK items, including ones that colleague really has.
+    harness.deniedPermissions.clear();
+    const systemTaskType = await ctx.db('system_workflow_task_definitions').first('task_type');
+    const seedWorkflowTask = async (assignee: string) => {
+      const taskId = randomUUID();
+      await ctx.db('workflow_tasks').insert({
+        tenant: ctx.tenantId,
+        task_id: taskId,
+        execution_id: randomUUID(),
+        task_definition_type: 'system',
+        system_task_definition_task_type: systemTaskType.task_type,
+        title: 'Seeded workflow task',
+        status: 'pending',
+        priority: 'medium',
+        assigned_users: JSON.stringify([assignee]),
+      });
+      return taskId;
+    };
+    const ownTaskId = await seedWorkflowTask(ctx.userId);
+    const colleagueTaskId = await seedWorkflowTask(colleague);
+    // The source itself returns the colleague's task, so only the feed's exclusion can hide it.
+    const { fetchWorkflowTaskActivities } = await import('@alga-psa/user-activities/server/workflow-tasks');
+    expect((await fetchWorkflowTaskActivities(colleague, ctx.tenantId, {} as any)).map((i: any) => i.id))
+      .toContain(colleagueTaskId);
+    const ownWfRes: any = await fetchActivities({ types: [ActivityType.WORKFLOW_TASK] } as any, 1, 50);
+    expect((ownWfRes.activities ?? []).map((i: any) => i.id)).toEqual([ownTaskId]);
+
     const otherWfRes: any = await fetchActivities(
       { targetUserId: colleague, types: [ActivityType.WORKFLOW_TASK] } as any,
       1,
@@ -1035,6 +1066,22 @@ describe('activity feeds, work-item lookups, timesheets, client/interaction look
     await expect(getSchedulingClientById(clientA)).rejects.toThrow(/Permission denied/i);
     await expect(getSchedulingInteractionById(interA)).rejects.toThrow(/Permission denied/i);
     harness.user = prevUser;
+  });
+
+  it('T014: an interaction with no client fails closed for a client-narrowed reader and stays readable otherwise', async () => {
+    const interactionId = await seedInteraction({ title: 'Clientless Interaction', clientId: clientA });
+    await ctx.db('interactions')
+      .where({ tenant: ctx.tenantId, interaction_id: interactionId })
+      .update({ client_id: null });
+    const { getSchedulingInteractionById } =
+      await import('@alga-psa/scheduling/actions/clientInteractionLookupActions');
+
+    expect(((await getSchedulingInteractionById(interactionId)) as any).interaction_id).toBe(interactionId);
+
+    await assignBundle(ctx.userId, [
+      { resourceType: 'client', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } },
+    ]);
+    await expect(getSchedulingInteractionById(interactionId)).rejects.toThrow('Interaction not found');
   });
 
   it('T015: generateICSLink is not exported from a use server module and public ICS route verifies minted tokens while rejecting unsigned/tampered ones', async () => {

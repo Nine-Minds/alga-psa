@@ -779,5 +779,53 @@ describe('schedule read & mutation record-scope authorization (T001, T002, T003,
       const deletedRow = await ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: permittedEntryId }).first();
       expect(deletedRow).toBeUndefined();
     });
+
+    it.each([
+      ['native', false],
+      ['delegated', true],
+    ] as const)('authorizes the row %s updateScheduleEntry writes, not a caller-supplied original_entry_id', async (_path, delegated) => {
+      const deniedTicket = await seedTicket({ title: 'Mismatch Denied Ticket', clientId: clientB });
+      const permittedTicket = await seedTicket({ title: 'Mismatch Allowed Ticket', clientId: clientA });
+      const maskedEntryId = await seedEntry({
+        title: 'Masked Mismatch Entry', workItemType: 'ticket', workItemId: deniedTicket, assignees: [ctx.userId],
+      });
+      const permittedEntryId = await seedEntry({
+        title: 'Permitted Mismatch Entry', workItemType: 'ticket', workItemId: permittedTicket, assignees: [ctx.userId],
+      });
+      const permittedSeriesId = await seedEntry({
+        title: 'Permitted Mismatch Series',
+        workItemType: 'ticket',
+        workItemId: permittedTicket,
+        assignees: [ctx.userId],
+        isRecurring: true,
+        recurrencePattern: { frequency: 'daily', interval: 1, count: 3, exceptions: [] },
+      });
+      await assignBundle({
+        rules: [{ resourceType: 'ticket', action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientA] } }],
+      });
+      harness.useDelegatedUpdate = delegated;
+      harness.delegatedWorkItemId = permittedTicket;
+      const { updateScheduleEntry } = await import('@alga-psa/scheduling/actions/scheduleActions');
+      const rowOf = (entryId: string) =>
+        ctx.db('schedule_entries').where({ tenant: ctx.tenantId, entry_id: entryId }).first();
+      const before = await rowOf(maskedEntryId);
+
+      const denied: any = await updateScheduleEntry(maskedEntryId, {
+        original_entry_id: permittedEntryId,
+        title: 'Tampered Through Mismatch',
+      } as any);
+      expect(denied.success).toBe(false);
+      expect(await rowOf(maskedEntryId)).toEqual(before);
+      expect(harness.delegatedUpdateSpy).not.toHaveBeenCalled();
+
+      // The calendar sends the real master with a virtual occurrence of a permitted series.
+      const occurrence: any = await updateScheduleEntry(
+        `${permittedSeriesId}_${day.getTime()}`,
+        { original_entry_id: permittedSeriesId, title: 'Occurrence Update' } as any,
+        'all' as any,
+      );
+      expect(occurrence.success).toBe(true);
+      expect(occurrence.entry.title).toBe('Occurrence Update');
+    });
   });
 });

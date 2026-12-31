@@ -82,6 +82,9 @@ async function loadAuthorizedSchedulingLookup<T extends Record<string, any>>(inp
     if (!(await clientScope.permits('client', recordId))) return null;
   } else if (clientId) {
     if (!(await clientScope.permits('client', clientId))) return null;
+  } else if ((await clientScope.narrowing('client')).narrowed) {
+    // No client to check: a client-narrowed reader cannot be shown the record.
+    return null;
   }
 
   // Evaluate the resource's own kernel read decision (captures closed baselines, non-client

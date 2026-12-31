@@ -101,3 +101,18 @@ Legend: PRESENT = the described defect is still in the code; PARTIAL = partly mi
 - Knex: a `.select` inside a `.where` callback repeats on every compile; select subquery columns once, outside.
 - Behaviour change to confirm: client-restricted readers now see anonymous hour rows where main dropped the entry (`interactionTimeEntryClientScope.integration.test.ts`).
 - Calendar export: `syncScheduleEntryToExternal` applies the provider owner's schedule read decision (`canReadScheduleEntry`) after calendar visibility, and skips what the owner cannot view, as it already did for busy-only access. Copies already in Google or Outlook are left as they are.
+
+## Repair round: ad-hoc by-id actions, write target, client-less interactions
+
+### F017 audit, continued: `packages/user-activities/src`
+- `actions/adHocActivityCore.ts` (`updateAdHocActivityForApi`, `setAdHocActivityDoneForApi`, `deleteAdHocActivityForApi`, behind the `withAuth` wrappers and `/api/v1/activities/ad-hoc/*`): **Gap found & fixed**. Now routed through `authorizeScheduleEntryMutation` in the write transaction. `canViewAll` is `user_schedule:update` for writes and `update || read_all` for reads. The `user_schedule:read` floor applies to non-assignees only, so an assignee keeps their own item without it.
+- `getAdHocActivityForApi`, `getAdHocActivityAsActivityForApi`: **Gap found & fixed**. Both go through `projectStoredScheduleEntryForViewer`; the second now takes the viewer.
+- Behaviour: a co-assignee on a shared ad-hoc item no longer edits it just by being assigned (the shared rule gives automatic edit to a sole assignee only). A calendar editor with `user_schedule:read` can now change a colleague's non-private ad-hoc item, as on the schedule.
+
+### Open gaps found, not fixed here
+- `packages/user-activities/src/actions/activityStatusActions.ts`: `updateActivityStatus`, `updateActivityStatusById` and `reassignActivity` write `schedule_entries` by id for `ActivityType.SCHEDULE` with no schedule authorization. (`reassignActivity` also writes an `assigned_user_ids` column that lives in `schedule_entry_assignees`.)
+- `server/src/lib/api/services/TimeSheetService.ts`: REST `updateScheduleEntry` / `deleteScheduleEntry` apply calendar access and the private rule but not the stored work-item read scope.
+
+### Write target
+- `authorizeScheduleEntryMutation` no longer takes `originalEntryId`: the checked row is derived from `entryId`, the same id the write uses.
+
