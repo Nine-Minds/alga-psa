@@ -10,6 +10,7 @@ import {
   AMP_LIMITS,
   AMP_MONEY_CURRENCY_SOURCES,
   AMP_TABLE_COLUMNS,
+  columnsRequiringAmp216,
   moneyFields,
   type AmpEntityType,
   type AmpPackageRows,
@@ -328,7 +329,10 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       const columns: string[] = [];
       /** Only the columns this writer adds; a native `status_name` stays the record's own value. */
       const resolvedNames = new Map<string, { column: string; target: AmpEntityType }>();
+      // A workspace without a tax provider gets the headers it always got.
+      const absent = columnsRequiringAmp216(input.manifest.formatVersion, entity);
       for (const column of AMP_TABLE_COLUMNS[entity]) {
+        if (absent.includes(column)) continue;
         columns.push(column);
         const nameColumn = referenceNameColumn(column);
         const target = targets[column];
