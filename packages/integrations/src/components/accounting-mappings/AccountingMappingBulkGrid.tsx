@@ -418,7 +418,7 @@ export function AccountingMappingBulkGrid({
             .filter((entity) => !targetConfig || !entity.kind || entity.kind === row.kindId)
             .map((entity) => ({ value: entity.id, label: entity.name }));
           return (
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-fact">
               <SearchableSelect
                 id={`${idPrefix}-external-${row.id}`}
                 options={options}
@@ -566,7 +566,7 @@ export function AccountingMappingBulkGrid({
   ]);
 
   return (
-    <div className="space-y-3" data-testid={`${idPrefix}-grid`}>
+    <div className="space-y-block" data-testid={`${idPrefix}-grid`}>
       <ListFilterToolbar
         controller={list}
         end={
@@ -625,7 +625,7 @@ export function AccountingMappingBulkGrid({
       ) : null}
 
       {visibleRows.length === 0 ? (
-        <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <div className="rounded-md border border-dashed p-empty text-center text-sm text-muted-foreground">
           {t('integrations.accounting.bulk.noRows', { defaultValue: 'No rows match the current filter.' })}
         </div>
       ) : (

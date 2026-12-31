@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { appendPortalDomain } from '@alga-psa/auth/client';
 import type { TenantBranding } from '@alga-psa/tenancy/actions';
+import { PublicPage } from '@alga-psa/ui/components/PublicPage';
 
 type FormData = {
   email: string;
@@ -59,8 +60,8 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
   };
 
   return (
-    <div className="flex flex-col items-center pt-20 min-h-screen auth-page-surface">
-      <div className="w-full max-w-md p-8 space-y-8 bg-card rounded-lg shadow-lg">
+    <PublicPage align="top" className="auth-page-surface">
+      <div className="p-card space-y-block bg-card rounded-lg shadow-lg">
         <div className="text-center">
           <div className="inline-block align-middle content-center">
             {branding?.logoUrl && branding?.logoDarkUrl ? (
@@ -98,12 +99,12 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
               />
             )}
           </div>
-          <h2 className="mt-6 text-2xl font-bold text-[rgb(var(--color-text-900))]">{t('auth.forgotPasswordPage.title', 'Forgot password?')}</h2>
-          <p className="mt-2 text-sm text-[rgb(var(--color-text-600))]">{t('auth.forgotPasswordPage.subtitle', "No worries, we'll send you reset instructions.")}</p>
+          <h2 className="mt-block text-2xl font-bold text-[rgb(var(--color-text-900))]">{t('auth.forgotPasswordPage.title', 'Forgot password?')}</h2>
+          <p className="mt-title text-sm text-[rgb(var(--color-text-600))]">{t('auth.forgotPasswordPage.subtitle', "No worries, we'll send you reset instructions.")}</p>
         </div>
-        <Form.Root className="mt-8 space-y-6" onSubmit={handleSubmit}>
+        <Form.Root className="mt-block space-y-field" onSubmit={handleSubmit}>
           <Form.Field name="email">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-head">
               <Label.Root className="text-sm font-medium text-[rgb(var(--color-text-700))]" htmlFor="email">
                 {t('auth.forgotPasswordPage.emailLabel', 'Email')}
               </Label.Root>
@@ -151,7 +152,7 @@ const ClientPortalForgotPassword: React.FC<ClientPortalForgotPasswordProps> = ({
           </Link>
         </div>
       </div>
-    </div>
+    </PublicPage>
   );
 };
 

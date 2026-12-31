@@ -25,6 +25,11 @@ export async function readStdin(stream = process.stdin) {
 }
 
 export function workflowError(error) {
-  const cause = error?.cause || error;
+  // An activity's failure arrives as WorkflowFailedError -> ActivityFailure ->
+  // ApplicationFailure; only the last one carries the stable code (`type`) and
+  // the readable message.
+  let typed = error;
+  while (typed && !typed.type) typed = typed.cause;
+  const cause = typed || error?.cause || error;
   return { ok: false, code: cause?.type || cause?.failure?.applicationFailureInfo?.type || 'workflow_failed', error: cause?.message || String(error) };
 }

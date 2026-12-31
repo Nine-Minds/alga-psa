@@ -560,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Éléments de campagne",
     "actions": {
       "addDiscount": "Ajouter une remise",
       "collapse": "Effondrement",

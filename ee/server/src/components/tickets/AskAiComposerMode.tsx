@@ -121,7 +121,7 @@ function DestinationMode({
     <form
       id={`${id}-ask-ai-form`}
       aria-label={t('navigator.askAi.mode')}
-      className="min-w-0 space-y-title border-t border-border pt-tile"
+      className="min-w-0 space-y-title border-t border-border pt-tile-y"
       onSubmit={(event) => { event.preventDefault(); void submit(); }}
       onKeyDownCapture={(event) => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {

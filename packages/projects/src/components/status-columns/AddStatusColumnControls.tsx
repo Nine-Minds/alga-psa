@@ -64,9 +64,9 @@ export function AddStatusColumnControls({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-field">
       {!isPickerOpen ? (
-        <div className="flex gap-2">
+        <div className="flex gap-toolbar">
           <CreateButton
             id={`${idPrefix}-add-existing-button`}
             size="sm"
@@ -85,7 +85,7 @@ export function AddStatusColumnControls({
           />
         </div>
       ) : (
-        <div className="space-y-2 rounded-lg border border-dashed p-3">
+        <div className="space-y-field rounded-lg border border-dashed p-tile">
           {availableStatuses.length > 0 ? (
             <CustomSelect
               value={selectedStatusId}
@@ -112,7 +112,7 @@ export function AddStatusColumnControls({
               </p>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <Button
               id={`${idPrefix}-confirm-add-existing`}
               size="sm"

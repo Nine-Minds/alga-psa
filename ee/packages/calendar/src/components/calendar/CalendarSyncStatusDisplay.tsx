@@ -114,12 +114,12 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
   if (compact) {
     // Show compact badges for each provider
     return (
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-toolbar flex-wrap">
         {syncStatuses.map((status, index) => (
           <Tooltip
             key={status.providerId}
             content={
-              <div className="space-y-1">
+              <div className="space-y-fact">
                 <p className="font-semibold">{status.providerName}</p>
                 <p>{t('calendar.sync.tooltip.status', { defaultValue: 'Status: {{status}}', status: getStatusLabel(status) })}</p>
                 {status.lastSyncAt && (
@@ -167,14 +167,14 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
       {syncStatuses.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('calendar.sync.empty', { defaultValue: 'No calendar integrations configured' })}</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-board-card">
           {syncStatuses.map((status, index) => (
             <div
               key={status.providerId}
-              className="p-3 border rounded-lg space-y-1"
+              className="p-tile border rounded-lg space-y-1"
             >
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-toolbar">
                   {getStatusIcon(status)}
                   <span className="text-sm font-medium">{status.providerName}</span>
                   <Badge
@@ -196,7 +196,7 @@ export function CalendarSyncStatusDisplay({ entryId, compact = false }: Calendar
                 )}
               </div>
               
-              <div className="text-xs space-y-1 mt-2">
+              <div className="text-xs space-y-fact mt-head">
                 <p className="text-[rgb(var(--color-text-600))]">
                   <span className="font-medium text-[rgb(var(--color-text-900))]">{t('calendar.sync.fields.syncDirection', { defaultValue: 'Sync direction:' })}</span> {status.syncDirection}
                 </p>

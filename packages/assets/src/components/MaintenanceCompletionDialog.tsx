@@ -150,7 +150,7 @@ export function MaintenanceCompletionDialog({
       title={t("maintenanceCommandCenter.actions.complete", { defaultValue: "Complete maintenance" })}
       id={`${idPrefix}-complete-maintenance-dialog`}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-toolbar">
           <Button
             id={`${idPrefix}-cancel-maintenance-completion`}
             variant="secondary"
@@ -170,7 +170,7 @@ export function MaintenanceCompletionDialog({
       }
     >
       <DialogContent>
-        <div className="space-y-4">
+        <div className="space-y-field">
           <div>
             <Label htmlFor={`${idPrefix}-maintenance-performed-date`}>
               {t("maintenanceCompletionDialog.performedDate", { defaultValue: "Performed date" })}
@@ -182,7 +182,7 @@ export function MaintenanceCompletionDialog({
               onChange={(event) => setPerformedDate(event.target.value)}
             />
           </div>
-          <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-3 text-sm text-[rgb(var(--color-text-700))]">
+          <p className="rounded-md bg-[rgb(var(--color-primary-50))] p-tile text-sm text-[rgb(var(--color-text-700))]">
             {nextDue ? (
               <>
                 {nextDueStart}
@@ -196,7 +196,7 @@ export function MaintenanceCompletionDialog({
             )}
           </p>
           {items.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-head">
               <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">
                 {t("maintenanceCompletionDialog.checklist", { defaultValue: "Checklist" })}
               </div>

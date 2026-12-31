@@ -50,7 +50,7 @@ export function ContractLineRateDialog({ contractLine, onClose, onSave }: Contra
       })}
       className="max-w-md"
       footer={(
-        <div className="flex justify-end space-x-2">
+        <div className="flex justify-end space-x-toolbar">
           <Button
             id="cancel-rate-btn"
             type="button"
@@ -71,7 +71,7 @@ export function ContractLineRateDialog({ contractLine, onClose, onSave }: Contra
     >
       <DialogContent>
 
-          <form id="contract-plan-rate-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id="contract-plan-rate-form" onSubmit={handleSubmit} className="space-y-field">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
