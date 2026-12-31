@@ -653,7 +653,7 @@ export function TransfersManager({
                               row.units.length > 0 ? (
                                 <div className="space-y-fact">
                                   {row.units.map((unit) => (
-                                    <div key={unit.unit_id} className="font-mono text-xs text-gray-700">
+                                    <div key={unit.unit_id} className="font-identifier text-xs text-gray-700">
                                       {unit.serial_number}
                                     </div>
                                   ))}

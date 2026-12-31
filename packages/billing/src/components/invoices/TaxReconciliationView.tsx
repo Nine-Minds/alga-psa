@@ -233,13 +233,13 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                         defaultValue: `Line ${index + 1}`,
                       })}
                     </td>
-                    <td className="px-tile-x py-list-row text-right font-mono">
+                    <td className="px-tile-x py-list-row text-right tabular-nums">
                       {formatCurrency(line.internalTax / 100, data.currencyCode ?? tenantCurrency)}
                     </td>
-                    <td className="px-tile-x py-list-row text-right font-mono">
+                    <td className="px-tile-x py-list-row text-right tabular-nums">
                       {formatCurrency(line.externalTax / 100, data.currencyCode ?? tenantCurrency)}
                     </td>
-                    <td className={`px-tile-x py-list-row text-right font-mono ${
+                    <td className={`px-tile-x py-list-row text-right tabular-nums ${
                       line.difference !== 0 ? 'text-amber-600 font-medium' : 'text-green-600'
                     }`}>
                       {line.difference >= 0 ? '+' : ''}{formatCurrency(line.difference / 100, data.currencyCode ?? tenantCurrency)}
@@ -252,13 +252,13 @@ export function TaxReconciliationView({ invoiceId }: TaxReconciliationViewProps)
                   <td className="px-tile-x py-list-row">
                     {t('externalTax.reconciliationView.labels.total', { defaultValue: 'Total' })}
                   </td>
-                  <td className="px-tile-x py-list-row text-right font-mono">
+                  <td className="px-tile-x py-list-row text-right tabular-nums">
                     {formatCurrency(data.internalTax / 100, data.currencyCode ?? tenantCurrency)}
                   </td>
-                  <td className="px-tile-x py-list-row text-right font-mono">
+                  <td className="px-tile-x py-list-row text-right tabular-nums">
                     {formatCurrency(data.externalTax / 100, data.currencyCode ?? tenantCurrency)}
                   </td>
-                  <td className={`px-tile-x py-list-row text-right font-mono ${
+                  <td className={`px-tile-x py-list-row text-right tabular-nums ${
                     data.difference !== 0 ? 'text-amber-600' : 'text-green-600'
                   }`}>
                     {data.difference >= 0 ? '+' : ''}{formatCurrency(data.difference / 100, data.currencyCode ?? tenantCurrency)}

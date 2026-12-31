@@ -13,6 +13,7 @@ import {
   SettingsSwitchField,
 } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import {
   clearYeastarPbxCredentials,
   getYeastarCardState,
@@ -205,7 +206,7 @@ function PbxSection({ state, t, busy, canManage, runBusy, error, setError, reloa
           label={t('integrations.telephony.providers.yeastar.pbx.clientSecret', { defaultValue: 'Client secret' })}
         >
           <div className="flex items-center gap-2">
-            <code id="yeastar-pbx-client-secret-masked" className="rounded bg-muted px-2 py-1 text-sm">••••••••</code>
+            <Code boxed id="yeastar-pbx-client-secret-masked" className="text-sm">••••••••</Code>
             <Button
               id="yeastar-pbx-replace-secret"
               variant="outline"
@@ -305,7 +306,7 @@ function WebhookSection({ state, t, busy, canManage, runBusy, error, setError, r
         label={t('integrations.telephony.providers.yeastar.webhook.url', { defaultValue: 'Webhook URL' })}
       >
         <div className="flex items-center gap-2">
-          <code id="yeastar-webhook-url" className="truncate rounded bg-muted px-2 py-1 text-sm">{state.webhookUrl}</code>
+          <Code boxed id="yeastar-webhook-url" className="truncate text-sm">{state.webhookUrl}</Code>
           <Button
             id="yeastar-copy-webhook-url"
             variant="outline"

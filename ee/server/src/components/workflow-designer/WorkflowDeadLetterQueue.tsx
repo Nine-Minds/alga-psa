@@ -160,7 +160,7 @@ const WorkflowDeadLetterQueue: React.FC<WorkflowDeadLetterQueueProps> = ({ isAct
                     className={selectedRunId === run.run_id ? 'bg-table-selected' : 'cursor-pointer'}
                     onClick={() => setSelectedRunId(run.run_id)}
                   >
-                    <TableCell className="font-mono text-xs">{run.run_id}</TableCell>
+                    <TableCell className="font-identifier text-xs">{run.run_id}</TableCell>
                     <TableCell>{run.workflow_name ?? run.workflow_id}</TableCell>
                     <TableCell>v{run.workflow_version}</TableCell>
                     <TableCell>

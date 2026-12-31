@@ -880,7 +880,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                       })}
                     </div>
                   </div>
-                  <div className="font-mono text-lg font-semibold text-[rgb(var(--color-text-900))]">
+                  <div className="tabular-nums text-lg font-semibold text-[rgb(var(--color-text-900))]">
                     {comparison.horizon_total_delta === 0
                       ? t("contractSimulator.compare.noChange", {
                           defaultValue: "No simulated change",

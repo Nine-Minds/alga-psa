@@ -856,8 +856,8 @@ export function SalesOrderDetail({
                         checked={selectedUnits.has(u.unit_id)}
                         onChange={() => toggleUnit(u.unit_id)}
                       />
-                      <span className="font-mono">{u.serial_number || u.unit_id}</span>
-                      {u.mac_address && <span className="text-xs text-gray-500 font-mono">{u.mac_address}</span>}
+                      <span className="font-identifier">{u.serial_number || u.unit_id}</span>
+                      {u.mac_address && <span className="text-xs text-gray-500 font-identifier">{u.mac_address}</span>}
                       <span className="text-xs text-gray-500 ml-auto">{u.location_name || ''}</span>
                       {u.allocated_to_this_line && (
                         <Badge variant="success" size="sm">

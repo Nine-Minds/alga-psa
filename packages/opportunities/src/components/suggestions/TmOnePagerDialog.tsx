@@ -80,7 +80,7 @@ export function TmOnePagerDialog({
               <tbody>
                 {data.monthly_totals.map((bucket) => (
                   <tr key={bucket.month} className="border-b border-[rgb(var(--color-border-100,241_245_249))] last:border-b-0">
-                    <td className="py-1 pr-4 font-mono text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
+                    <td className="py-1 pr-4 tabular-nums text-[12px] text-[rgb(var(--color-text-500))]">{bucket.month}</td>
                     <td className="py-1 text-right tabular-nums text-[rgb(var(--color-text-900))]">
                       {fmt(bucket.total_cents)}
                     </td>

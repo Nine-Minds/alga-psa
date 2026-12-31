@@ -15,6 +15,7 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import type { TFunction } from 'i18next';
 import { useAIChatContext } from '@product/chat/context';
 
@@ -1699,7 +1700,7 @@ export const Chat: React.FC<ChatProps> = ({
     return (
       <details className="function-arg-value-collapsible">
         <summary>{t('chat.viewFullValue')}</summary>
-        <pre className="function-arg-value-full">{formatted}</pre>
+        <CodeBlock boxed={false} className="function-arg-value-full">{formatted}</CodeBlock>
       </details>
     );
   };

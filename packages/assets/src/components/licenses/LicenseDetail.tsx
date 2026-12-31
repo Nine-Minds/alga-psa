@@ -14,6 +14,7 @@ import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 import { useCurrencyFormat } from '@alga-psa/ui/lib/currency/useCurrencyFormat';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { unwrapAssetActionResult } from '../../actions/assetActionErrors';
 import {
   checkInLicenseSeat,
@@ -245,9 +246,9 @@ export function LicenseDetail({ licenseId }: { licenseId: string }) {
                 {license.has_product_key ? (
                   <>
                     <KeyRound className="h-4 w-4 text-[rgb(var(--color-text-500))]" aria-hidden="true" />
-                    <code id="license-detail-key-value" className="break-all rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 text-xs">
+                    <Code boxed id="license-detail-key-value" className="break-all text-xs">
                       {revealedKey ?? license.product_key_masked ?? '••••'}
-                    </code>
+                    </Code>
                     {canUpdate ? (
                       revealedKey === null ? (
                         <Button id="license-detail-key-reveal" variant="outline" size="sm" onClick={() => void handleReveal()}>

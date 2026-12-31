@@ -63,7 +63,7 @@ export const AssetInventoryProvenanceSection: React.FC<AssetInventoryProvenanceS
       <div className="grid grid-cols-2 gap-field md:grid-cols-3">
         <Field label={t('inventoryProvenance.fields.product.label')}>
           {data.service_name || t('inventoryProvenance.emptyValue')}
-          {data.sku ? <span className="ml-2 font-mono text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
+          {data.sku ? <span className="ml-2 font-identifier text-xs text-[rgb(var(--color-text-500))]">{data.sku}</span> : null}
         </Field>
         <Field label={t('inventoryProvenance.fields.serial.label')}>{data.serial_number || t('inventoryProvenance.emptyValue')}</Field>
         <Field label={t('inventoryProvenance.fields.mac.label')}>{data.mac_address || t('inventoryProvenance.emptyValue')}</Field>

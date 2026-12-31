@@ -158,5 +158,5 @@ export function AgePill({ days, prefix = '' }: { days: number | null; prefix?: s
         ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
         : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-500))]';
   const age = t('dashboard.attention.metric.ageDays', '{{days}}d', { days });
-  return <span className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${cls}`}>{prefix}{age}</span>;
+  return <span className={`rounded px-1.5 py-0.5 tabular-nums text-[11px] ${cls}`}>{prefix}{age}</span>;
 }

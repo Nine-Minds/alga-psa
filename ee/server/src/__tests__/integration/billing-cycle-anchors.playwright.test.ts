@@ -100,7 +100,7 @@ test('Billing admin sets monthly anchor day=10 and next cycle starts on the 10th
     await expect(page.getByText('Billing periods use [start, end) semantics.', { exact: false })).toBeVisible();
 
     // Wait for initial preview/config load to finish, otherwise late-arriving data can overwrite the draft.
-    const previewLines = page.locator('.font-mono').filter({ hasText: '→' });
+    const previewLines = page.locator('[data-automation-id="client-billing-preview-period"]');
     await expect(previewLines.first()).toBeVisible({ timeout: 60_000 });
 
     // Set anchor day-of-month to 10.

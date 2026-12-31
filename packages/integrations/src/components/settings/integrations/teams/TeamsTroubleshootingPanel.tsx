@@ -43,7 +43,7 @@ export function TeamsTroubleshootingPanel() {
                 const remedy = TEAMS_DELIVERY_ERROR_REMEDIES[code];
                 return (
                   <TableRow key={code} id={`teams-troubleshooting-row-${code.replace(/_/g, '-')}`}>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">{code}</TableCell>
+                    <TableCell className="whitespace-nowrap font-identifier text-xs">{code}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {t(remedy.causeKey, { defaultValue: remedy.causeDefault })}
                     </TableCell>

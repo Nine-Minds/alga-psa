@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { WorkflowTaskStatus } from '@alga-psa/shared/workflow/persistence/workflowTaskStatus';
 import type { TaskHistoryEntry } from '@alga-psa/workflows/persistence';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 
 // Simple Spinner component
 function Spinner({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
@@ -207,9 +208,9 @@ export function TaskHistory({
                   <div className="mt-head text-sm">
                     <details>
                       <summary className="cursor-pointer text-blue-600">{t('taskHistory.detailsLabel', { defaultValue: 'Details' })}</summary>
-                      <pre className="mt-head bg-gray-50 p-2 rounded text-xs overflow-auto">
+                      <CodeBlock className="mt-head">
                         {JSON.stringify(entry.details, null, 2)}
-                      </pre>
+                      </CodeBlock>
                     </details>
                   </div>
                 )}

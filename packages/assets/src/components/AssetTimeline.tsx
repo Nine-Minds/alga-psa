@@ -463,7 +463,7 @@ export function AssetTimeline({
                 }`}
               >
                 {laneLabel(key)}
-                <span className="ml-1 font-mono text-[10px] opacity-70">{counts[key]}</span>
+                <span className="ml-1 tabular-nums text-[10px] opacity-70">{counts[key]}</span>
               </button>
             ))}
         </div>

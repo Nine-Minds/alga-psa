@@ -279,5 +279,5 @@ it('looks up the Reports category, scheduled template and variable descriptions 
   expect(screen.getByText('notifications.templateVariables.scheduledReport.title')).toBeTruthy();
   render(<TemplateVariablePanel templateName="scheduled-report" />);
   expect(screen.getByText('notifications.templateVariables.scheduledReport.reportLink')).toBeTruthy();
-  expect(screen.getByText('Northwind Services')).toBeTruthy();
+  expect(screen.getByText('notifications.templateVariables.example Northwind Services')).toBeTruthy();
 });

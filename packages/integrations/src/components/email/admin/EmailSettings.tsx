@@ -523,7 +523,7 @@ export const EmailSettings: React.FC<EmailSettingsProps> = () => {
             </p>
             <div className="space-y-fact text-sm">
               {domain.dnsRecords.map((record, idx) => (
-                <div key={idx} className="break-all rounded bg-muted p-tile font-mono text-xs">
+                <div key={idx} className="break-all rounded bg-muted p-tile font-code text-xs">
                   <strong>{record.type}</strong> {record.name} → {record.value}
                 </div>
               ))}

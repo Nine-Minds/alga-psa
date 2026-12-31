@@ -342,7 +342,7 @@ const AssetTypesManager: React.FC = () => {
       dataIndex: 'slug',
       kind: 'identifier',
       keep: 1,
-      render: (value: string) => <span className="text-gray-600 font-mono text-sm">{value}</span>,
+      render: (value: string) => <span className="text-gray-600 font-identifier text-sm">{value}</span>,
     },
     {
       // The array dataIndex gives this column a unique id and resolves the derived

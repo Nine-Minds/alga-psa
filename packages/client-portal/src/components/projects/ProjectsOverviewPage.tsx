@@ -69,7 +69,7 @@ export default function ProjectsOverviewPage() {
       render: (value, record) => (
         <Link
           href={`/client-portal/projects/${record.project_id}`}
-          className="font-mono text-sm hover:text-[rgb(var(--color-secondary-600))]"
+          className="font-identifier text-sm hover:text-[rgb(var(--color-secondary-600))]"
           onClick={(e) => e.stopPropagation()}
         >
           {value || '-'}

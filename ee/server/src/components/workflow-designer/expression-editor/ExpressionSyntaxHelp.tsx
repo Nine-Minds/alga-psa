@@ -13,6 +13,7 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, ChevronRight, HelpCircle } from 'lucide-react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { getWorkflowExpressionExampleSource, listWorkflowExpressionFunctions } from '@alga-psa/workflows/authoring';
 
 export type ExpressionSyntaxExample = {
@@ -109,7 +110,7 @@ export const getExpressionSyntaxFunctions = (): ExpressionSyntaxFunction[] =>
 // Expressions stay on one line and scroll sideways in the narrow config panel, so a sample never
 // breaks mid-token.
 const CODE_SAMPLE_CLASS =
-  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] px-1 py-0.5 font-mono text-[11px] text-[rgb(var(--color-text-800))]';
+  'block overflow-x-auto whitespace-pre rounded bg-[rgb(var(--color-card))] px-1 py-0.5 text-[11px] text-[rgb(var(--color-text-800))]';
 
 export interface ExpressionSyntaxHelpProps {
   /** Prefix for element ids; the toggle gets `${idPrefix}-syntax-help-toggle`. */
@@ -163,7 +164,7 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
                   {t(`expressionEditor.syntaxHelp.examples.${entry.key}.label`, { defaultValue: entry.label })}
                 </dt>
                 <dd className="min-w-0">
-                  <code className={CODE_SAMPLE_CLASS}>{entry.example}</code>
+                  <Code className={CODE_SAMPLE_CLASS}>{entry.example}</Code>
                   <span className="block text-[11px] text-[rgb(var(--color-text-500))]">
                     {t(`expressionEditor.syntaxHelp.examples.${entry.key}.description`, {
                       defaultValue: entry.description,
@@ -182,13 +183,13 @@ export const ExpressionSyntaxHelp: React.FC<ExpressionSyntaxHelpProps> = ({
                 {functions.map((fn) => (
                   <div key={fn.name} className="min-w-0">
                     <dt className="min-w-0 overflow-x-auto">
-                      <code className="whitespace-pre font-mono text-[11px] font-medium text-[rgb(var(--color-text-800))]">{fn.signature}</code>
+                      <Code className="whitespace-pre text-[11px] font-medium text-[rgb(var(--color-text-800))]">{fn.signature}</Code>
                     </dt>
                     <dd className="min-w-0">
                       <span className="block text-[11px] text-[rgb(var(--color-text-500))]">
                         {t(`expressionEditor.syntaxHelp.functions.${fn.name}`, { defaultValue: fn.description })}
                       </span>
-                      <code className={CODE_SAMPLE_CLASS}>{fn.example}</code>
+                      <Code className={CODE_SAMPLE_CLASS}>{fn.example}</Code>
                     </dd>
                   </div>
                 ))}

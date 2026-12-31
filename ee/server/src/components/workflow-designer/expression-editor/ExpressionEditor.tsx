@@ -508,7 +508,6 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
 
         // Font
         fontSize: 13,
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         fontLigatures: false,
 
         // Features
@@ -578,7 +577,7 @@ export const ExpressionEditor = forwardRef<ExpressionEditorHandle, ExpressionEdi
             autoCorrect="off"
             wrap={singleLine ? 'off' : 'soft'}
             aria-label={ariaLabel || t('expressionEditor.ariaLabel', { defaultValue: 'Expression editor' })}
-            className="h-full w-full resize-none bg-transparent px-2 py-1 pr-12 font-mono text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
+            className="h-full w-full resize-none bg-transparent px-2 py-1 pr-12 font-code text-[13px] leading-5 text-[rgb(var(--color-text-900))] outline-none placeholder:text-gray-400"
             style={{ whiteSpace: singleLine ? 'pre' : 'pre-wrap' }}
           />
           {!disabled && !readOnly && value ? (

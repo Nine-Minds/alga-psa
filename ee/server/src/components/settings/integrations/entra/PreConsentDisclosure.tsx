@@ -84,7 +84,7 @@ export function PreConsentDisclosure(): React.JSX.Element {
             {ENTRA_SCOPE_DISCLOSURES.map((entry, index) => (
               <React.Fragment key={entry.scope}>
                 {index > 0 ? ', ' : ''}
-                <span className="font-mono" title={t(entry.glossKey)}>
+                <span className="font-identifier" title={t(entry.glossKey)}>
                   {entry.scope}
                 </span>
               </React.Fragment>

@@ -889,7 +889,7 @@ export function PurchaseOrdersManager({
                       {productName(line.service_id)}
                       {line.vendor_sku && (
                         // The distributor's part number — what the vendor's paperwork shows (F057).
-                        <span className="ml-2 text-xs text-gray-500 font-mono">{line.vendor_sku}</span>
+                        <span className="ml-2 text-xs text-gray-500 font-identifier">{line.vendor_sku}</span>
                       )}
                     </span>
                     <span className="text-sm text-gray-600 tabular-nums">

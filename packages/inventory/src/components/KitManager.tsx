@@ -479,7 +479,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         <StatusBadge status={kit.status} />
                       </div>
                       <div className="mt-label flex flex-wrap gap-x-block gap-y-label text-xs text-[rgb(var(--color-text-500))]">
-                        <span className="font-mono">{kit.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
+                        <span className="font-identifier">{kit.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
                         <span>{kit.kit_pricing_mode === 'fixed' ? t('kits.pricing.fixed', { defaultValue: 'Fixed price' }) : t('kits.pricing.sum', { defaultValue: 'Sum of component prices' })}</span>
                       </div>
                       <div className="mt-head grid grid-cols-2 gap-toolbar text-xs">
@@ -531,7 +531,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                     <StatusBadge status={detail.status} />
                   </div>
                   <div className="mt-label flex flex-wrap gap-x-block gap-y-label text-xs text-[rgb(var(--color-text-500))]">
-                    <span>{t('kits.fields.sku', { defaultValue: 'SKU' })}: <span className="font-mono">{detail.sku || t('common.emptyValue', { defaultValue: '—' })}</span></span>
+                    <span>{t('kits.fields.sku', { defaultValue: 'SKU' })}: <span className="font-identifier">{detail.sku || t('common.emptyValue', { defaultValue: '—' })}</span></span>
                     <span>{t('kits.fields.unit', { defaultValue: 'Unit' })}: {detail.unit_of_measure || t('kits.fields.defaultUnit', { defaultValue: 'Kit' })}</span>
                     <span>{t('kits.usage.usedOnSalesOrders', { defaultValue: 'Used on sales orders' })}: {detail.sales_order_count}</span>
                   </div>
@@ -641,7 +641,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                             <div className="col-span-2 min-w-0 md:col-span-1">
                               <p className="truncate font-medium text-[rgb(var(--color-text-800))]">{component.service_name}</p>
                               <div className="mt-label flex flex-wrap gap-label text-xs text-[rgb(var(--color-text-500))]">
-                                <span className="font-mono">{component.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
+                                <span className="font-identifier">{component.sku || t('common.emptyValue', { defaultValue: '—' })}</span>
                                 <Badge variant={component.track_stock ? 'info' : 'default-muted'} size="sm">
                                   {component.track_stock ? t('kits.stock.stocked', { defaultValue: 'Stocked' }) : t('kits.stock.nonStocked', { defaultValue: 'Non-stocked' })}
                                 </Badge>
@@ -650,23 +650,23 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                             </div>
                             <div>
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.bom.qtyPerKit', { defaultValue: 'Qty per kit' })}</span>
-                              <span className="font-mono text-[rgb(var(--color-text-800))]">{component.quantity}</span>
+                              <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.quantity}</span>
                             </div>
                             <div>
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.stock.available', { defaultValue: 'Available' })}</span>
-                              <span className="font-mono text-[rgb(var(--color-text-800))]">{component.track_stock ? component.available : t('kits.stock.noStockLimitShort', { defaultValue: 'n/a' })}</span>
+                              <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.track_stock ? component.available : t('kits.stock.noStockLimitShort', { defaultValue: 'n/a' })}</span>
                             </div>
                             <div>
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.unitCost', { defaultValue: 'Unit cost' })}</span>
-                              <span className="font-mono text-[rgb(var(--color-text-800))]">{component.unit_cost === null ? '—' : money(component.unit_cost)}</span>
+                              <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.unit_cost === null ? '—' : money(component.unit_cost)}</span>
                             </div>
                             <div>
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.extCost', { defaultValue: 'Ext. cost' })}</span>
-                              <span className="font-mono text-[rgb(var(--color-text-800))]">{component.extended_cost === null ? '—' : money(component.extended_cost)}</span>
+                              <span className="tabular-nums text-[rgb(var(--color-text-800))]">{component.extended_cost === null ? '—' : money(component.extended_cost)}</span>
                             </div>
                             <div>
                               <span className="mb-label block text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))] md:hidden">{t('kits.pricing.sellingPrice', { defaultValue: 'Selling price' })}</span>
-                              <span className="block font-mono text-[rgb(var(--color-text-800))]">{money(component.default_rate)} {t('kits.pricing.each', { defaultValue: 'each' })}</span>
+                              <span className="block tabular-nums text-[rgb(var(--color-text-800))]">{money(component.default_rate)} {t('kits.pricing.each', { defaultValue: 'each' })}</span>
                               <span className="block text-xs text-[rgb(var(--color-text-500))]">{money(component.extended_price)} {t('kits.pricing.extended', { defaultValue: 'extended' })}</span>
                             </div>
                             <div className="col-span-2 text-right md:col-span-1">
@@ -701,7 +701,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                           <span className="text-sm font-medium text-[rgb(var(--color-text-700))]">
                             {t('kits.pricing.calculatedPrice', { defaultValue: 'Calculated kit price' })}
                           </span>
-                          <span className="font-mono text-base font-semibold text-[rgb(var(--color-text-900))]">
+                          <span className="tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">
                             {detail.component_count === 0 ? '—' : money(detail.computed_price)}
                           </span>
                         </div>
@@ -725,15 +725,15 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                     <div className="rounded-md bg-[rgb(var(--color-border-50))] p-tile text-sm">
                       <div className="flex justify-between gap-block">
                         <span className="text-[rgb(var(--color-text-500))]">{t('kits.pricing.componentCost', { defaultValue: 'Component cost' })}</span>
-                        <span className="font-mono text-[rgb(var(--color-text-800))]">{detail.component_cost === null ? '—' : money(detail.component_cost)}</span>
+                        <span className="tabular-nums text-[rgb(var(--color-text-800))]">{detail.component_cost === null ? '—' : money(detail.component_cost)}</span>
                       </div>
                       <div className="mt-label flex justify-between gap-block">
                         <span className="text-[rgb(var(--color-text-500))]">{t('kits.pricing.grossProfit', { defaultValue: 'Gross profit' })}</span>
-                        <span className="font-mono text-[rgb(var(--color-text-800))]">{draftGrossProfit === null ? '—' : money(draftGrossProfit)}</span>
+                        <span className="tabular-nums text-[rgb(var(--color-text-800))]">{draftGrossProfit === null ? '—' : money(draftGrossProfit)}</span>
                       </div>
                       <div className="mt-label flex justify-between gap-block">
                         <span className="text-[rgb(var(--color-text-500))]">{t('kits.pricing.grossMargin', { defaultValue: 'Gross margin' })}</span>
-                        <span className="font-mono text-[rgb(var(--color-text-800))]">
+                        <span className="tabular-nums text-[rgb(var(--color-text-800))]">
                           {draftGrossMargin === null ? '—' : `${(draftGrossMargin * 100).toFixed(1)}%`}
                         </span>
                       </div>
@@ -758,15 +758,15 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                   <div className="space-y-head text-sm">
                     <div className="flex justify-between gap-block">
                       <span className="text-[rgb(var(--color-text-500))]">{t('kits.stock.canBuildLabel', { defaultValue: 'Can build' })}</span>
-                      <span className="font-mono font-medium text-[rgb(var(--color-text-900))]">{renderBuildable(detail)}</span>
+                      <span className="tabular-nums font-medium text-[rgb(var(--color-text-900))]">{renderBuildable(detail)}</span>
                     </div>
                     <div className="flex justify-between gap-block">
                       <span className="text-[rgb(var(--color-text-500))]">{t('kits.stock.stockedComponents', { defaultValue: 'Stocked components' })}</span>
-                      <span className="font-mono text-[rgb(var(--color-text-800))]">{detail.stocked_component_count}</span>
+                      <span className="tabular-nums text-[rgb(var(--color-text-800))]">{detail.stocked_component_count}</span>
                     </div>
                     <div className="flex justify-between gap-block">
                       <span className="text-[rgb(var(--color-text-500))]">{t('kits.stock.shortComponents', { defaultValue: 'Short components' })}</span>
-                      <span className="font-mono text-[rgb(var(--color-text-800))]">{detail.short_component_count}</span>
+                      <span className="tabular-nums text-[rgb(var(--color-text-800))]">{detail.short_component_count}</span>
                     </div>
                     {detail.short_component_count > 0 && (
                       <Alert variant="warning">
@@ -812,7 +812,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                         <span className="truncate text-[rgb(var(--color-text-700))]">
                           {previewQuantityValue === null ? '—' : previewQuantityValue} × {detail.service_name}
                         </span>
-                        <span className="font-mono text-[rgb(var(--color-text-900))]">
+                        <span className="tabular-nums text-[rgb(var(--color-text-900))]">
                           {draftKitPrice === null || previewQuantityValue === null ? '—' : money(draftKitPrice * previewQuantityValue)}
                         </span>
                       </li>
@@ -821,7 +821,7 @@ export function KitManager({ initialKits, serviceTypes, componentCandidates: ini
                           <span className="truncate">
                             {previewQuantityValue === null ? '—' : component.quantity * previewQuantityValue} × {component.service_name}
                           </span>
-                          <span className="font-mono">{money(0)}</span>
+                          <span className="tabular-nums">{money(0)}</span>
                         </li>
                       ))}
                     </ul>
@@ -954,7 +954,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-[rgb(var(--color-border-100))] bg-[rgb(var(--color-border-50))] p-tile">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-[rgb(var(--color-text-400))]">{label}</p>
-      <p className="mt-1 truncate font-mono text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
+      <p className="mt-1 truncate tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
     </div>
   );
 }

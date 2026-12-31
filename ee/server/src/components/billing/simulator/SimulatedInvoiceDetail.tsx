@@ -167,10 +167,10 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                     )}
                   </div>
                 </td>
-                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right font-mono text-xs text-[rgb(var(--color-text-500))]">
+                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right tabular-nums text-xs text-[rgb(var(--color-text-500))]">
                   {quantityText(line)}
                 </td>
-                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right font-mono text-xs text-[rgb(var(--color-text-500))]">
+                <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right tabular-nums text-xs text-[rgb(var(--color-text-500))]">
                   {line.rate_label}
                 </td>
                 <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-2 py-1.5 text-right">
@@ -182,7 +182,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                       defaultValue: "Show how this amount was computed",
                     })}
                     className={cn(
-                      "w-full rounded px-2 py-1 text-right font-mono text-xs text-[rgb(var(--color-text-900))]",
+                      "w-full rounded px-2 py-1 text-right tabular-nums text-xs text-[rgb(var(--color-text-900))]",
                       selected
                         ? "bg-[rgb(var(--color-primary-50))] ring-1 ring-inset ring-[rgb(var(--color-primary-500))] dark:bg-[rgb(var(--color-primary-400)/0.15)]"
                         : "hover:bg-[rgb(var(--color-primary-50))] hover:ring-1 hover:ring-inset hover:ring-[rgb(var(--color-primary-300))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]",
@@ -221,7 +221,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   colSpan={2}
                   className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row"
                 />
-                <td className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right font-mono text-xs text-red-600 dark:text-red-400">
+                <td className="border-b border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right tabular-nums text-xs text-red-600 dark:text-red-400">
                   −{money(Math.abs(delta.delta))}
                 </td>
               </tr>
@@ -235,7 +235,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 defaultValue: "Subtotal",
               })}
             </td>
-            <td className="whitespace-nowrap px-tile-x pb-1 pt-3 text-right font-mono text-xs font-medium text-[rgb(var(--color-text-900))]">
+            <td className="whitespace-nowrap px-tile-x pb-1 pt-3 text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
               {money(period.subtotal)}
             </td>
           </tr>
@@ -248,7 +248,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 defaultValue: "Tax",
               })}
             </td>
-            <td className="whitespace-nowrap px-tile-x py-1 text-right font-mono text-xs font-medium text-[rgb(var(--color-text-900))]">
+            <td className="whitespace-nowrap px-tile-x py-1 text-right tabular-nums text-xs font-medium text-[rgb(var(--color-text-900))]">
               {money(period.tax)}
             </td>
           </tr>
@@ -261,7 +261,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 defaultValue: "Total",
               })}
             </td>
-            <td className="whitespace-nowrap border-t border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right font-mono text-base font-semibold text-[rgb(var(--color-text-900))]">
+            <td className="whitespace-nowrap border-t border-[rgb(var(--color-border-200))] px-tile-x py-list-row text-right tabular-nums text-base font-semibold text-[rgb(var(--color-text-900))]">
               {money(period.total)}
             </td>
           </tr>
@@ -298,7 +298,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                 {formatInvoiceStatus(actualInvoice.status)}
               </div>
             </div>
-            <div className="text-right font-mono text-sm font-semibold text-[rgb(var(--color-text-900))]">
+            <div className="text-right tabular-nums text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {money(actualInvoice.total)}
               <div className="text-[10px] font-normal text-[rgb(var(--color-text-500))]">
                 {period.total - actualInvoice.total >= 0 ? "+" : "−"}
@@ -320,19 +320,19 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   <span className="truncate text-[rgb(var(--color-text-700))]">
                     {service_name}
                   </span>
-                  <span className="font-mono text-[rgb(var(--color-text-500))]">
+                  <span className="tabular-nums text-[rgb(var(--color-text-500))]">
                     {money(actual)}{" "}
                     {t("contractSimulator.replay.issued", {
                       defaultValue: "issued",
                     })}
                   </span>
-                  <span className="font-mono text-[rgb(var(--color-text-500))]">
+                  <span className="tabular-nums text-[rgb(var(--color-text-500))]">
                     {money(simulated)}{" "}
                     {t("contractSimulator.replay.projected", {
                       defaultValue: "simulated",
                     })}
                   </span>
-                  <span className="font-mono text-[rgb(var(--color-primary-600))]">
+                  <span className="tabular-nums text-[rgb(var(--color-primary-600))]">
                     {delta >= 0 ? "+" : "−"}
                     {money(Math.abs(delta))}
                   </span>

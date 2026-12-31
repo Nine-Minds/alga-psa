@@ -3,6 +3,7 @@
 import { Card } from '@alga-psa/ui/components/Card';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import { useJobMonitor } from '@alga-psa/jobs/hooks';
 
 interface JobProgressProps {
@@ -71,11 +72,9 @@ export const JobProgress = ({ jobId }: JobProgressProps) => {
             <h4 className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
               {t('progress.labels.jobData', { defaultValue: 'Job data' })}
             </h4>
-            <div className="border border-[rgb(var(--color-border-200))] rounded-lg overflow-hidden">
-              <pre className="text-xs text-[rgb(var(--color-text-600))] bg-[rgb(var(--color-border-50))] p-tile overflow-auto max-h-[200px]">
-                {JSON.stringify(job.header.metadata, null, 2)}
-              </pre>
-            </div>
+            <CodeBlock className="max-h-[200px]">
+              {JSON.stringify(job.header.metadata, null, 2)}
+            </CodeBlock>
           </div>
         )}
       </div>

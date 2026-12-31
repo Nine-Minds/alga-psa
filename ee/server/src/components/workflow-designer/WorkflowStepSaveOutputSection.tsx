@@ -8,6 +8,7 @@ import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 import { getWorkflowSaveAsDisplayPath } from './workflowSaveAsPath';
 
@@ -122,9 +123,9 @@ export const WorkflowStepSaveOutputSection: React.FC<{
 
           <div className="flex items-center gap-1.5 text-xs text-[rgb(var(--color-text-500))]">
             <span>{t('stepSaveOutput.accessibleAs', { defaultValue: 'Accessible as:' })}</span>
-            <code className="bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 rounded text-[rgb(var(--color-text-700))] font-mono">
+            <Code boxed>
               {displayPath}
-            </code>
+            </Code>
           </div>
 
           {saveAsValidation && (

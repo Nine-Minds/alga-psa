@@ -60,8 +60,8 @@ function DeploymentRow({ deployment }: { deployment: Deployment }) {
         >
           {deployment.client_name ?? deployment.so_number}
         </a>
-        <span className="font-mono text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
-        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 font-mono text-[10px] text-[rgb(var(--color-text-500))]">
+        <span className="tabular-nums text-[11px] text-[rgb(var(--color-text-500))]">{shortDate(deployment.ship_date)}</span>
+        <span className="rounded bg-[rgb(var(--color-border-100))] px-1.5 py-0.5 tabular-nums text-[10px] text-[rgb(var(--color-text-500))]">
           {deployment.days_out >= 0
             ? t('dashboard.deployments.countdownBefore', 'T-{{days}}', { days: deployment.days_out })
             : t('dashboard.deployments.countdownAfter', 'T+{{days}}', { days: Math.abs(deployment.days_out) })}
@@ -167,7 +167,7 @@ function FunnelRow({
           <span className="truncate">{value}</span>
         </div>
       </div>
-      <span className="font-mono text-xs font-medium text-[rgb(var(--color-text-800))]">{money(amount)}</span>
+      <span className="tabular-nums text-xs font-medium text-[rgb(var(--color-text-800))]">{money(amount)}</span>
     </div>
   );
 }
@@ -180,7 +180,7 @@ export function PipelineTile({ pipeline }: { pipeline: Pipeline }) {
     <BentoTile id="inventory-dashboard-pipeline" title={t('dashboard.pipeline.title', 'Sales-order pipeline')} icon={<Route className="h-4 w-4" />}>
       <div>
         <div className="flex flex-wrap items-baseline gap-toolbar">
-          <span className="font-mono text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(pipeline.booked.amount)}</span>
+          <span className="tabular-nums text-2xl font-semibold text-[rgb(var(--color-text-900))]">{money(pipeline.booked.amount)}</span>
           <span className="text-xs text-[rgb(var(--color-text-500))]">
             {t('dashboard.pipeline.openSos', '{{count}} open SOs', { count: pipeline.booked.count })}
           </span>
@@ -264,7 +264,7 @@ export function ReceivingTile({ receiving }: { receiving: Receiving }) {
                   </a>
                   <span className="ml-1 text-[rgb(var(--color-text-600))]">{po.vendor_name ?? t('dashboard.receivingToday.vendorFallback', 'Vendor')}</span>
                 </span>
-                <span className="flex-shrink-0 font-mono font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
+                <span className="flex-shrink-0 tabular-nums font-medium text-[rgb(var(--color-text-900))]">{money(po.amount)}</span>
               </div>
             ))
           )}

@@ -42,7 +42,7 @@ function Stat({
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-toolbar text-xs text-[rgb(var(--color-text-500))]">
       <span className="font-semibold uppercase tracking-wider text-[10px] text-[rgb(var(--color-text-400))]">{label}</span>
-      <span className="font-mono font-medium text-[rgb(var(--color-text-800))]">{value}</span>
+      <span className="tabular-nums font-medium text-[rgb(var(--color-text-800))]">{value}</span>
       {detail ? <span className="text-[rgb(var(--color-text-500))]">{detail}</span> : null}
     </div>
   );

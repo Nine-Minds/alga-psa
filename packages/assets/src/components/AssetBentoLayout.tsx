@@ -431,7 +431,7 @@ export function AssetBentoLayout({
                           || formatImportSourceSystem(asset.import_sources[0].source_system, asset.import_sources[0].namespace);
                         return systemLabel ? <span className="truncate">{systemLabel}</span> : null;
                       })()}
-                      <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                      <span className="font-identifier text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
                         {asset.import_sources[0].source_id}
                       </span>
                     </span>
@@ -454,7 +454,7 @@ export function AssetBentoLayout({
                           <span className="font-medium text-[rgb(var(--color-text-800))] truncate">
                             {systemLabel}
                           </span>
-                          <span className="font-mono text-[rgb(var(--color-text-600))] flex-shrink-0">
+                          <span className="font-identifier text-[rgb(var(--color-text-600))] flex-shrink-0">
                             {source.source_id}
                           </span>
                         </div>
@@ -642,7 +642,7 @@ export function AssetBentoLayout({
               />
             </div>
             <div className="mt-line space-y-fact border-t border-[rgb(var(--color-border-100))] pt-line text-sm">
-              <BentoLabelValue label={t('assetBento.uptime', { defaultValue: 'Uptime' })} value={formatUptime(rmmData?.uptime_seconds, t) ?? undefined} mono />
+              <BentoLabelValue label={t('assetBento.uptime', { defaultValue: 'Uptime' })} value={formatUptime(rmmData?.uptime_seconds, t) ?? undefined} />
               {/* FR-D5: the row offers the matched contact, or a one-off mapping. */}
               <AssetSignedInUserRow
                 assetId={asset.asset_id}

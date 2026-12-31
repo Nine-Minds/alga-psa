@@ -1108,7 +1108,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
       keep: 10,
       title: t('assetDashboardClient.table.tag', { defaultValue: 'Tag' }),
       render: (value: unknown) => (
-        <span className="font-mono text-sm text-gray-600">{value as string}</span>
+        <span className="font-identifier text-sm text-gray-600">{value as string}</span>
       )
     },
     asset_type: {
@@ -1308,7 +1308,7 @@ export default function AssetDashboardClient({ initialAssets, initialQuery, init
                   {systemLabel}
                 </span>
               ) : null}
-              <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+              <span className="font-identifier text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
                 {primary.source_id}
               </span>
             </div>

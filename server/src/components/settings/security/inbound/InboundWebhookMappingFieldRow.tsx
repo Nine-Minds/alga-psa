@@ -217,7 +217,7 @@ function StaticInput({ field, value, onChange, scope }: StaticInputProps) {
     return (
       <textarea
         id={inputId}
-        className="w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-xs"
+        className="w-full rounded-md border border-gray-300 px-3 py-2 font-code text-xs"
         rows={3}
         value={value}
         placeholder="{}"

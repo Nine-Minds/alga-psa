@@ -1189,7 +1189,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
                 return (
                   <span
                     key={index}
-                    className="text-blue-600 bg-blue-50 px-1 rounded font-mono text-[10px] mx-0.5 border border-blue-100"
+                    className="text-blue-600 bg-blue-50 px-1 rounded font-code text-[10px] mx-0.5 border border-blue-100"
                   >
                     {part}
                   </span>
@@ -1239,7 +1239,7 @@ const getPreviewContent = (node: DesignerNode, previewData: WasmInvoiceViewModel
             </div>
             <div
               className={clsx(
-                'truncate text-[10px] font-mono',
+                'truncate text-[10px] font-code',
                 totalsRow.isGrandTotal ? 'text-slate-500' : 'text-slate-400'
               )}
               title={totalsRow.bindingKey}

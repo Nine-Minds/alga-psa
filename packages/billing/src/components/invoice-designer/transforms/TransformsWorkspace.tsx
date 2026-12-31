@@ -24,6 +24,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 import { exportWorkspaceToTemplateAst } from '../ast/workspaceAst';
 import {
   DEFAULT_PREVIEW_SAMPLE_ID,
@@ -1286,9 +1287,9 @@ const TransformsWorkspace: React.FC<Props> = ({
           {sourceFieldPaths.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {sourceFieldPaths.map((path) => (
-                <code key={path} className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+                <Code boxed key={path} className="text-[11px]">
                   {path}
-                </code>
+                </Code>
               ))}
             </div>
           ) : (
@@ -1503,9 +1504,9 @@ const TransformsWorkspace: React.FC<Props> = ({
               </p>
               <div className="flex flex-wrap gap-1">
                 {outputPreview.rowPaths.map((path) => (
-                  <code key={path} className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">
+                  <Code boxed key={path} className="text-[11px]">
                     {path}
-                  </code>
+                  </Code>
                 ))}
               </div>
             </div>
@@ -1545,9 +1546,9 @@ const TransformsWorkspace: React.FC<Props> = ({
                       })}
                     </span>
                   </div>
-                  <pre className="overflow-x-auto rounded bg-white dark:bg-[rgb(var(--color-card))] p-2 text-[11px] text-slate-700 dark:text-slate-300">
+                  <CodeBlock className="text-[11px]">
                     {JSON.stringify(group.aggregates ?? {}, null, 2)}
-                  </pre>
+                  </CodeBlock>
                 </div>
               ))}
             </div>
@@ -1571,9 +1572,9 @@ const TransformsWorkspace: React.FC<Props> = ({
               </div>
               <div className="space-y-board-card">
                 {outputPreview.rows.slice(0, 5).map((row, index) => (
-                  <pre key={`row-${index}`} className="overflow-x-auto rounded bg-slate-50 dark:bg-[rgb(var(--color-background))] p-2 text-[11px] text-slate-700 dark:text-slate-300">
+                  <CodeBlock key={`row-${index}`} className="text-[11px]">
                     {JSON.stringify(row, null, 2)}
-                  </pre>
+                  </CodeBlock>
                 ))}
               </div>
             </div>

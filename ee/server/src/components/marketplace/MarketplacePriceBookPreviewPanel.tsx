@@ -192,7 +192,7 @@ export default function MarketplacePriceBookPreviewPanel({
               {row.productName ?? '—'}
             </div>
             {row.productSku && (
-              <div className="text-xs font-mono text-[rgb(var(--color-text-600))]">
+              <div className="text-xs font-identifier text-[rgb(var(--color-text-600))]">
                 {row.productSku}
               </div>
             )}

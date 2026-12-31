@@ -132,7 +132,7 @@ const StepNode: React.FC<NodeProps<WorkflowGraphNodeData>> = ({ data, selected }
             <div className={`flex-shrink-0 ${colors.icon}`}>{icon}</div>
             <div className="text-sm font-medium text-gray-900 truncate">{data.label}</div>
           </div>
-          <div className={`text-xs text-gray-500 truncate mt-fact ${subtitleMono ? 'font-mono' : ''}`}>
+          <div className={`text-xs text-gray-500 truncate mt-fact ${subtitleMono ? 'font-code' : ''}`}>
             {data.subtitle ?? stepType}
           </div>
         </div>
@@ -408,7 +408,7 @@ export default function WorkflowGraph<TStep extends { id: string; type: string }
           <div className="font-semibold">
             {t('graph.errors.renderErrorTitle', { defaultValue: 'Graph render error' })}
           </div>
-          <div className="mt-title font-mono text-[11px] break-words">{buildError}</div>
+          <div className="mt-title text-[11px] break-words">{buildError}</div>
           <div className="mt-fact text-xs">
             {t('graph.errors.switchToList', { defaultValue: 'Switch to List view to continue editing.' })}
           </div>

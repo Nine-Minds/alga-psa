@@ -585,7 +585,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
                       defaultValue: 'Redirect URI'
                     })}
                   </p>
-                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{status?.redirectUri}</p>
+                  <p className="mt-1 break-all rounded-md bg-muted/40 px-3 py-2 font-identifier text-xs">{status?.redirectUri}</p>
                 </div>
               )}
               <div>
@@ -719,7 +719,7 @@ export default function XeroIntegrationSettings({ syncHealthSlot, onStatusChange
               <ul className="space-y-1.5 text-xs">
                 {status.disconnect.targets.map((target) => (
                   <li key={target.targetId} className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono">
+                    <span className={`truncate ${target.targetId === '__xero_oauth_grant__' ? '' : 'font-identifier'}`}>
                       {target.targetId === '__xero_oauth_grant__' ? t('integrations.xero.settings.disconnect.grantTarget', { defaultValue: 'OAuth grant revocation' }) : target.targetId}
                     </span>
                     <Badge variant={target.status === 'revoked' ? 'success' : target.status === 'failed_permanent' ? 'error' : 'secondary'}>

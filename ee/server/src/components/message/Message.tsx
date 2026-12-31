@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Image from 'next/image';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { CodeBlock } from '@alga-psa/ui/components/Code';
 import Feedback from '../feedback/Feedback';
 
 import './message.css';
@@ -257,7 +258,7 @@ export const Message: React.FC<MessageProps> = ({
                                 <div key={key} className="function-card__detail-row">
                                   <dt>{formatDetailKey(key)}</dt>
                                   <dd>
-                                    {isStructured ? <pre>{formatted}</pre> : <span>{formatted}</span>}
+                                    {isStructured ? <CodeBlock boxed={false}>{formatted}</CodeBlock> : <span>{formatted}</span>}
                                   </dd>
                                 </div>
                               );
@@ -280,7 +281,7 @@ export const Message: React.FC<MessageProps> = ({
                       <div key={key} className="function-card__detail-row">
                         <dt>{formatDetailKey(key)}</dt>
                         <dd>
-                          {isStructured ? <pre>{formatted}</pre> : <span>{formatted}</span>}
+                          {isStructured ? <CodeBlock boxed={false}>{formatted}</CodeBlock> : <span>{formatted}</span>}
                         </dd>
                       </div>
                     );

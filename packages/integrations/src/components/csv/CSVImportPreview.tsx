@@ -145,7 +145,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
             {validation.errors.slice(0, 10).map((error, index) => (
               <div key={index} className="p-2 text-sm">
                 {error.rowNumber && (
-                  <span className="text-destructive font-mono mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: error.rowNumber })}</span>
+                  <span className="text-destructive mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: error.rowNumber })}</span>
                 )}
                 <span className="text-destructive">{error.message}</span>
               </div>
@@ -170,7 +170,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
             {validation.warnings.slice(0, 10).map((warning, index) => (
               <div key={index} className="p-2 text-sm">
                 {warning.rowNumber && (
-                  <span className="text-warning font-mono mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: warning.rowNumber })}</span>
+                  <span className="text-warning mr-2">{t('integrations.csv.preview.rowLabel', { defaultValue: 'Row {{row}}:', row: warning.rowNumber })}</span>
                 )}
                 <span className="text-warning">{warning.message}</span>
               </div>
@@ -198,7 +198,7 @@ export function CSVImportPreview({ validation, importResult }: CSVImportPreviewP
               </p>
               <div className="flex flex-wrap gap-toolbar">
                 {validation.stats.duplicateInvoices.map((invoiceNo) => (
-                  <Badge key={invoiceNo} variant="info" className="font-mono">
+                  <Badge key={invoiceNo} variant="info" className="font-identifier">
                     {invoiceNo}
                   </Badge>
                 ))}

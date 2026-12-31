@@ -5,6 +5,7 @@ import { Check, Copy } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { quickCallLinkTemplate } from '@alga-psa/telephony/lib/quickCallRoute';
 
 /**
@@ -41,12 +42,12 @@ export function SoftphoneLinkCard() {
       })}
     >
       <div className="flex items-center gap-2">
-        <code
+        <Code boxed
           id="telephony-softphone-link-template"
-          className="flex-1 overflow-x-auto rounded border border-border bg-muted px-3 py-2 text-xs"
+          className="flex-1 overflow-x-auto border border-border px-3 py-2 text-xs"
         >
           {template}
-        </code>
+        </Code>
         <Button
           id="telephony-softphone-link-copy"
           type="button"

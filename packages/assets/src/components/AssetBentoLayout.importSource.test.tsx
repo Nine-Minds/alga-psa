@@ -120,7 +120,7 @@ describe('AssetBentoLayout import source display (F106)', () => {
     expect(row?.textContent).toContain('Imported from');
     expect(row?.textContent).toContain('Snipe-IT');
     expect(row?.textContent).toContain('SNIPE-1042');
-    expect(row?.querySelector('.font-mono')?.textContent).toBe('SNIPE-1042');
+    expect(row?.querySelector('.font-identifier')?.textContent).toBe('SNIPE-1042');
     expect(row?.textContent).not.toContain(ASSET_UUID);
   });
 

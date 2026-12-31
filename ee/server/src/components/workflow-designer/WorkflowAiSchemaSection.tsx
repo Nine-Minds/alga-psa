@@ -576,7 +576,7 @@ export const WorkflowAiSchemaSection: React.FC<WorkflowAiSchemaSectionProps> = (
             disabled={disabled}
             onChange={(event) => emitAdvancedMode(event.target.value)}
             rows={16}
-            className="font-mono text-xs"
+            className="font-code text-xs"
           />
           <div className="text-[11px] text-gray-500">
             {t('aiSchemaSection.advancedHelperText', {

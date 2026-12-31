@@ -161,7 +161,7 @@ function GuidanceBlock({
             </div>
             <div
               id={item.copyId ? `microsoft-redirect-uri-${item.copyId}-${profileId}` : undefined}
-              className="mt-1 break-all font-mono text-xs"
+              className="mt-1 break-all font-identifier text-xs"
             >
               {item.value}
             </div>
@@ -768,15 +768,15 @@ export function MicrosoftIntegrationSettings({
                 </div>
                 <SettingsFacts>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.tenantIdLabel', { defaultValue: 'Microsoft tenant ID' })}>
-                    <span className="font-mono text-xs">{profile.tenantId}</span>
+                    <span className="font-identifier text-xs">{profile.tenantId}</span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.clientId', { defaultValue: 'Client ID' })}>
-                    <span className="break-all font-mono text-xs">
+                    <span className={`break-all text-xs ${profile.clientId ? 'font-identifier' : ''}`}>
                       {profile.clientId || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
                     </span>
                   </SettingsFact>
                   <SettingsFact label={t('integrations.microsoft.settings.profileCard.storedSecret', { defaultValue: 'Stored secret' })}>
-                    <span className="break-all font-mono text-xs">
+                    <span className={`break-all text-xs ${profile.clientSecretMasked ? 'font-identifier' : ''}`}>
                       {profile.clientSecretMasked || t('integrations.microsoft.settings.guidance.notConfigured', { defaultValue: 'Not configured' })}
                     </span>
                   </SettingsFact>
@@ -811,7 +811,7 @@ export function MicrosoftIntegrationSettings({
                   </SettingsFact>
                   {showTeamsUi && (
                     <SettingsFact label={t('integrations.microsoft.settings.profileCard.teamsAppIdUri', { defaultValue: 'Teams application ID URI' })}>
-                      <span className="break-all font-mono text-xs">
+                      <span className={`break-all text-xs ${getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ? 'font-identifier' : ''}`}>
                         {getTeamsApplicationIdUri(status?.baseUrl, profile.clientId) ||
                           t('integrations.microsoft.settings.guidance.requiresBaseUrl', { defaultValue: 'Requires base URL and client ID' })}
                       </span>

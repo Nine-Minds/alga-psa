@@ -181,7 +181,7 @@ function GuidanceBlock({
         {items.map((item) => (
           <div key={`${title}-${item.label}`} className="flex flex-wrap items-baseline gap-x-2">
             {item.label !== item.value ? <span className="text-muted-foreground">{item.label}</span> : null}
-            <span className="break-all font-mono text-xs">{item.value}</span>
+            <span className="break-all font-identifier text-xs">{item.value}</span>
           </div>
         ))}
       </div>
@@ -1049,7 +1049,7 @@ export function TeamsIntegrationSettings() {
                       id={`teams-permission-${permissionSlug(entry.permission)}`}
                       className="flex items-center justify-between gap-3"
                     >
-                      <span className="font-mono text-xs">{entry.permission}</span>
+                      <span className="font-identifier text-xs">{entry.permission}</span>
                       <Badge variant={entry.granted ? 'success' : 'error'}>
                         {entry.granted
                           ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1072,7 +1072,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })
@@ -1801,7 +1801,7 @@ export function TeamsIntegrationSettings() {
                           id={`teams-channel-permission-${permissionSlug(entry.permission)}`}
                           className="flex items-center justify-between gap-3"
                         >
-                          <span className="font-mono text-xs">{entry.permission}</span>
+                          <span className="font-identifier text-xs">{entry.permission}</span>
                           <Badge variant={entry.granted ? 'success' : 'error'}>
                             {entry.granted
                               ? t('integrations.teams.settings.wizard.validate.permissionGranted', { defaultValue: 'Granted' })

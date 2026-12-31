@@ -120,7 +120,7 @@ export default function ProjectMaterialsCard({
                         {material.service_name ?? material.description ?? t('billing.materials.unnamed', 'Product')}
                       </div>
                       {material.sku && (
-                        <div className="mt-0.5 font-mono text-[11px] text-[rgb(var(--color-text-500))]">
+                        <div className="mt-0.5 font-identifier text-[11px] text-[rgb(var(--color-text-500))]">
                           {material.sku}
                         </div>
                       )}

@@ -315,7 +315,7 @@ export function MicrosoftProfileFormDialog({
             {guidance.map((item) => (
               <div key={item.label}>
                 <div className="text-xs font-medium text-muted-foreground">{item.label}</div>
-                <div className="mt-fact break-all font-mono text-xs">{item.value}</div>
+                <div className="mt-fact break-all font-identifier text-xs">{item.value}</div>
               </div>
             ))}
           </div>

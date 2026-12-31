@@ -231,7 +231,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
         />
         <div id="asset-facts" className="mb-block flex min-w-0 flex-wrap items-center gap-x-block gap-y-fact text-sm text-[rgb(var(--color-text-500))]">
           <span>{t('assetDetailHeader.assetTag', { defaultValue: 'Asset tag: {{tag}}', tag: asset.asset_tag })}</span>
-          {asset.serial_number ? <span className="font-mono">SN {asset.serial_number}</span> : null}
+          {asset.serial_number ? <span>SN <span className="font-identifier">{asset.serial_number}</span></span> : null}
           {client ? (clientDrawer ? (
             <button
               id="asset-bento-client"

@@ -300,7 +300,7 @@ function ErrorFallback({ error, resetErrorBoundary }: { error: Error; resetError
         <h2 className="text-lg font-semibold">
           {t('manualInvoices.errorFallback.title', { defaultValue: 'Something went wrong' })}:
         </h2>
-        <pre className="mt-head text-sm">{error.message}</pre>
+        <p className="mt-head break-words text-sm">{error.message}</p>
         <Button
           id='try-again-button'
           onClick={resetErrorBoundary}

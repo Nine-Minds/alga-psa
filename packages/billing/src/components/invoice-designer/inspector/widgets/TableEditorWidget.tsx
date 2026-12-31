@@ -7,6 +7,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 import { exportWorkspaceToTemplateAst } from '../../ast/workspaceAst';
 import type { DesignerNode } from '../../state/designerStore';
 import { createEmptyDesignerTransformWorkspace, useInvoiceDesignerStore } from '../../state/designerStore';
@@ -755,7 +756,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                 onChange={(event) => updateColumn(column.id, { key: event.target.value }, false)}
                 onBlur={(event) => updateColumn(column.id, { key: event.target.value }, true)}
                 placeholder="item.field"
-                className="text-xs font-mono"
+                className="text-xs font-code"
               />
               {bindingKeySuggestions.length > 0 && (
                 <div className="mt-1 flex flex-wrap gap-1">
@@ -834,7 +835,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
                                 updateColumnLines(column.id, next, true);
                               }}
                               placeholder="item.field"
-                              className="text-xs font-mono"
+                              className="text-xs font-code"
                             />
                             <button
                               id={`remove-stacked-line-${column.id}-${lineId}`}
@@ -948,7 +949,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
               key={`binding-${suggestion}`}
               className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]"
             >
-              <code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</code>
+              <Code className="text-[11px] text-slate-600 dark:text-slate-400">{suggestion}</Code>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
                 {suggestion.startsWith('item.aggregates.')
                   ? t('invoiceDesigner.tableEditor.reference.transformAggregate', { defaultValue: 'Transform aggregate' })
@@ -963,7 +964,7 @@ export const TableEditorWidget: React.FC<Props> = ({ node }) => {
           {!isGroupedTransformsOutput &&
             columnPresets.map((preset) => (
               <div key={`legend-${preset.id}`} className="flex items-center justify-between rounded px-2 py-0.5 bg-slate-50 dark:bg-[rgb(var(--color-background))]">
-                <code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</code>
+                <Code className="text-[11px] text-slate-600 dark:text-slate-400">{preset.key}</Code>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500">{preset.description}</span>
               </div>
             ))}

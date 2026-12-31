@@ -130,7 +130,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
         render: (value: any, record: InventoryValueDetailRow) => (
           <div className="flex items-center gap-toolbar">
             <span>{value || t('common.emptyValue', '—')}</span>
-            {record.sku ? <span className="font-mono text-xs text-[rgb(var(--color-text-500))]">{record.sku}</span> : null}
+            {record.sku ? <span className="font-identifier text-xs text-[rgb(var(--color-text-500))]">{record.sku}</span> : null}
           </div>
         ),
       },

@@ -47,7 +47,7 @@ export function InboundWebhookMappingField({
       onChange={(event) => onChange(event.target.value)}
       rows={rows}
       placeholder={placeholder ?? t('security.webhooks.inbound.handler.mappingPlaceholder')}
-      className={`font-mono text-sm ${className ?? ''}`}
+      className={`font-code text-sm ${className ?? ''}`}
       disabled={disabled}
       onFocus={onFocus}
       autoComplete="off"

@@ -201,7 +201,7 @@ export default function SecretDialog({
               onChange={handleNameChange}
               placeholder={t('secrets.dialog.fields.name.placeholder')}
               disabled={isEditing || saving}
-              className={`mt-label font-mono ${nameErrors.length > 0 ? 'border-red-500' : ''}`}
+              className={`mt-label font-identifier ${nameErrors.length > 0 ? 'border-red-500' : ''}`}
             />
             {!isEditing && (
               <p className="text-xs text-gray-500 mt-help">

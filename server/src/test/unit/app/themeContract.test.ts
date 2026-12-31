@@ -516,7 +516,7 @@ describe('picker surface contract', () => {
    * names no foreground token at all, so only the fill is measurable.
    */
   it('CountryPicker.tsx tints its country-code badges with a chip utility', () => {
-    const badges = read('CountryPicker.tsx').split('\n').filter((line) => line.includes('font-mono'));
+    const badges = read('CountryPicker.tsx').split('\n').filter((line) => line.includes('font-identifier'));
 
     expect(badges).toHaveLength(2);
     badges.forEach((line) => expect(line.trim()).toContain('chip-neutral'));

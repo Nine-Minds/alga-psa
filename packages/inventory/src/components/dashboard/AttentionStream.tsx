@@ -395,7 +395,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
         <div className="mt-fact truncate text-xs text-[rgb(var(--color-text-500))]">{rowMeta(item, t)}</div>
       </div>
       <div className="min-w-[72px] flex-shrink-0 text-right">
-        <div className={cn('font-mono text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
+        <div className={cn('tabular-nums text-sm font-medium text-[rgb(var(--color-text-900))]', rowMetric.hot && 'text-red-600 dark:text-red-400')}>
           {rowMetric.main}
         </div>
         {rowMetric.sub ? <div className="mt-0.5 text-[11px] text-[rgb(var(--color-text-500))]">{rowMetric.sub}</div> : null}

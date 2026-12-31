@@ -39,7 +39,7 @@ function BreakdownRow({
         {content}
         {meta ? <span className="hidden flex-shrink-0 text-[rgb(var(--color-text-400))] sm:inline">{meta}</span> : null}
       </span>
-      <span className="flex-shrink-0 font-mono font-medium text-[rgb(var(--color-text-900))]">{value}</span>
+      <span className="flex-shrink-0 tabular-nums font-medium text-[rgb(var(--color-text-900))]">{value}</span>
     </div>
   );
 }
@@ -53,7 +53,7 @@ function UnbilledTile({ data }: { data: InventoryDashboardData['unbilled'] }) {
       <div className="flex items-start justify-between gap-toolbar">
         <div className="min-w-0">
           <Eyebrow tone="red">{t('dashboard.money.unbilled.title', 'Unbilled but shipped')}</Eyebrow>
-          <div className="mt-2 font-mono text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">
+          <div className="mt-2 tabular-nums text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">
             {money(data.total)}
           </div>
         </div>
@@ -146,7 +146,7 @@ function MarginTile({ data }: { data: InventoryDashboardData['margin_mtd'] }) {
         </IconChip>
       </div>
 
-      <p className="mt-block font-mono text-xs leading-5 text-[rgb(var(--color-text-500))]">
+      <p className="mt-block tabular-nums text-xs leading-5 text-[rgb(var(--color-text-500))]">
         {t('dashboard.money.margin.meta', '{{margin}} margin · {{revenue}} rev · {{cogs}} COGS', {
           margin: money(data.margin),
           revenue: money(data.revenue),
@@ -178,7 +178,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
         <div className="min-w-0">
           <Eyebrow>{t('dashboard.money.rma.title', 'Vendor-owed (RMA credits)')}</Eyebrow>
           <div className="mt-2 flex flex-wrap items-baseline gap-toolbar">
-            <span className="font-mono text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">{money(data.total)}</span>
+            <span className="tabular-nums text-3xl font-semibold leading-none text-[rgb(var(--color-text-900))]">{money(data.total)}</span>
             {data.oldest_days != null ? (
               <span className="text-xs font-semibold text-red-600 dark:text-red-400">
                 {t('dashboard.money.rma.oldest', '{{days}}d oldest', { days: data.oldest_days })}
@@ -206,7 +206,7 @@ function RmaTile({ data }: { data: InventoryDashboardData['rma_receivables'] }) 
                 </span>
               </span>
               <span className="flex flex-shrink-0 items-center gap-toolbar">
-                <span className="font-mono font-medium text-[rgb(var(--color-text-900))]">
+                <span className="tabular-nums font-medium text-[rgb(var(--color-text-900))]">
                   {row.amount == null ? t('common.emptyValue', '—') : money(row.amount)}
                 </span>
                 <AgePill days={row.age_days} />

@@ -85,7 +85,7 @@ function ColorField({ id, label, value, disabled, onChange }: {
               className="h-6 w-6 shrink-0 rounded border border-[rgb(var(--color-border-300))]"
               style={{ backgroundColor: safeValue }}
             />
-            <span className="font-mono text-xs">{value}</span>
+            <span className="font-identifier text-xs">{value}</span>
           </button>
         }
       />

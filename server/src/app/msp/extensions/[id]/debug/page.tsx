@@ -529,7 +529,7 @@ export default function ExtensionDebugPage({
 
       <div
         ref={scrollRef}
-        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs font-mono"
+        className="mt-1 flex-1 min-h-[260px] max-h-[520px] overflow-y-auto rounded border border-slate-100 bg-white shadow-sm text-xs font-code"
       >
         {filteredEvents.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center gap-fact text-slate-400">

@@ -976,9 +976,9 @@ export function QuickAddAsset({ clientId, onAssetAdded, onClose, defaultOpen = f
                   {t('quickAddAsset.fields.autoAssetTag', { defaultValue: 'Assign automatically' })}
                 </label>
               </div>
-              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 font-mono text-sm" aria-live="polite">
-                {tagPreview ?? t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
-                <span className="ml-2 font-sans text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
+              {automaticTag ? <p className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-background))] px-3 py-2 text-sm" aria-live="polite">
+                {tagPreview ? <span className="font-identifier">{tagPreview}</span> : t('quickAddAsset.fields.assetTagPreviewLoading', { defaultValue: 'Select a client to preview the next tag' })}
+                <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('quickAddAsset.fields.previewNotReserved', { defaultValue: 'Preview only; assigned on save' })}</span>
               </p> : <Input
                 {...withDataAutomationId({ id: 'asset-tag-input' })}
                 value={formData.asset_tag}

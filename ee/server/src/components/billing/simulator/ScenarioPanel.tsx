@@ -139,7 +139,7 @@ const InlineRateEditor: React.FC<InlineRateEditorProps> = ({
           setAmount(cents !== null ? cents / 100 : undefined);
           setEditing(true);
         }}
-        className="ml-auto rounded border border-dashed border-transparent px-1 py-px font-mono text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
+        className="ml-auto rounded border border-dashed border-transparent px-1 py-px tabular-nums text-xs text-[rgb(var(--color-text-800))] hover:border-[rgb(var(--color-primary-300))] hover:bg-[rgb(var(--color-primary-50))] dark:hover:bg-[rgb(var(--color-primary-400)/0.15)]"
       >
         {cents !== null
           ? formatCurrency(cents / 100, currencyCode)

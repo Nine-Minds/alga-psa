@@ -77,7 +77,7 @@ export function OpportunityStepTimeline({
             key={entry.interaction_id}
             className="flex gap-block border-b border-[rgb(var(--color-border-100,241_245_249))] py-2 text-[13px] last:border-b-0"
           >
-            <span className="w-20 flex-none font-mono text-[11px] text-[rgb(var(--color-text-400))]">
+            <span className="w-20 flex-none tabular-nums text-[11px] text-[rgb(var(--color-text-400))]">
               {new Date(entry.interaction_date).toLocaleDateString()}
             </span>
             <span className="min-w-0 flex-1">

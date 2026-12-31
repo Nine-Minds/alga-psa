@@ -413,7 +413,7 @@ const IssueList = ({
             className="rounded-md border border-border bg-muted/40 p-tile"
           >
             <div className="flex flex-wrap items-center gap-toolbar">
-              <Badge variant={severity === 'blocking' ? 'error' : 'warning'} size="sm" className="font-mono">
+              <Badge variant={severity === 'blocking' ? 'error' : 'warning'} size="sm" className="font-identifier">
                 {issue.code}
               </Badge>
               {issue.entityType && (

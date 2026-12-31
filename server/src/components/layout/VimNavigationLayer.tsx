@@ -700,7 +700,7 @@ export default function VimNavigationLayer({ onOpenHelp }: VimNavigationLayerPro
           {hints.map((hint) => (
             <span
               key={hint.label}
-              className="absolute rounded bg-yellow-300 px-1 py-0.5 font-mono text-xs font-bold text-gray-950 shadow"
+              className="absolute rounded bg-yellow-300 px-1 py-0.5 font-code text-xs font-bold text-gray-950 shadow"
               style={{ top: hint.top, left: hint.left }}
             >
               {hint.label}

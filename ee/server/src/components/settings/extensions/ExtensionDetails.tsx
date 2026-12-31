@@ -326,7 +326,7 @@ export default function ExtensionDetails() {
                           <TableRow key={row.versionId}>
                             <TableCell className="whitespace-nowrap">{row.version}</TableCell>
                             <TableCell className="whitespace-nowrap">{row.publishedAt.toLocaleString()}</TableCell>
-                            <TableCell className="font-mono text-xs break-all">{row.contentHash ?? '—'}</TableCell>
+                            <TableCell className="font-identifier text-xs break-all">{row.contentHash ?? '—'}</TableCell>
                             <TableCell className="whitespace-nowrap">{row.installed ? t('details.yes') : t('details.no')}</TableCell>
                           </TableRow>
                         ))}

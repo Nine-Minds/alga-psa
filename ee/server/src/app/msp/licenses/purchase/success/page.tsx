@@ -209,7 +209,7 @@ export default function LicensePurchaseSuccessPage() {
                 <p className="text-xs text-muted-foreground mb-label">
                   {t('purchaseSuccess.sessionId', { defaultValue: 'Session ID:' })}
                 </p>
-                <p className="text-xs font-mono bg-muted p-2 rounded break-all">
+                <p className="text-xs font-identifier bg-muted p-2 rounded break-all">
                   {sessionId}
                 </p>
               </div>

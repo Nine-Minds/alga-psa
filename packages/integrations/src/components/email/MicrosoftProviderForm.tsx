@@ -679,7 +679,7 @@ export function MicrosoftProviderForm({
                     />
                     <div className="min-w-0 space-y-title">
                       <div className="text-sm font-medium">{option.label}</div>
-                      <p className="break-all font-mono text-xs text-muted-foreground">{option.clientId}</p>
+                      <p className="break-all font-identifier text-xs text-muted-foreground">{option.clientId}</p>
                     </div>
                   </button>
                 ))}

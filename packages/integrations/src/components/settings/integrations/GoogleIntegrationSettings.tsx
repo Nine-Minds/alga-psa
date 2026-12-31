@@ -157,8 +157,8 @@ export function GoogleIntegrationSettings({ onStatusChange }: GoogleIntegrationS
                 <div className="text-sm text-muted-foreground">
                   {t('integrations.google.settings.redirectUrisHelp', { defaultValue: 'Staff sign-in uses the OAuth client saved below. Add the listed Gmail and Calendar callback URLs in Google Cloud.' })}
                 </div>
-                <div className="text-sm font-mono break-all">{status?.redirectUris?.gmail}</div>
-                <div className="text-sm font-mono break-all">{status?.redirectUris?.calendar}</div>
+                <div className="text-sm font-identifier break-all">{status?.redirectUris?.gmail}</div>
+                <div className="text-sm font-identifier break-all">{status?.redirectUris?.calendar}</div>
                 <div className="mt-2 text-sm font-medium">{t('integrations.google.settings.scopes', { defaultValue: 'Scopes' })}</div>
                 <div className="text-sm text-muted-foreground">
                   {t('integrations.google.settings.scopesGmail', { defaultValue: 'Gmail: {{scopes}}', scopes: (status?.scopes?.gmail || []).join(', ') })}

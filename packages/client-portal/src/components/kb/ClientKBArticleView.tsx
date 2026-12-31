@@ -28,6 +28,7 @@ import {
 import type { IKBArticleWithDocument, ArticleType } from '@alga-psa/types';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
+import { Code, CodeBlock } from '@alga-psa/ui/components/Code';
 
 const isReturnedActionError = (
   value: unknown
@@ -206,14 +207,12 @@ export default function ClientKBArticleView({
         case 'codeBlock':
         case 'code_block':
           return (
-            <pre
+            <CodeBlock
               key={key}
-              className="bg-muted rounded-lg p-tile overflow-x-auto my-block text-sm font-mono"
+              className="my-block text-sm"
             >
-              <code>
-                {node.content?.map((child: any, i: number) => renderText(child, i)) || ''}
-              </code>
-            </pre>
+              {node.content?.map((child: any, i: number) => renderText(child, i)) || ''}
+            </CodeBlock>
           );
         case 'horizontalRule':
           return <hr key={key} className="my-block border-t border-border" />;
@@ -333,7 +332,7 @@ export default function ClientKBArticleView({
         } else if (match[3]) {
           segments.push(<em key={`${baseKey}-i-${matchIndex}`}>{match[3]}</em>);
         } else if (match[4]) {
-          segments.push(<code key={`${baseKey}-c-${matchIndex}`} className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono">{match[4]}</code>);
+          segments.push(<Code boxed key={`${baseKey}-c-${matchIndex}`} className="text-sm">{match[4]}</Code>);
         } else if (match[5] && match[6]) {
           const safeHref = /^https?:/i.test(match[6]) ? match[6] : '#';
           segments.push(
@@ -371,7 +370,7 @@ export default function ClientKBArticleView({
             hasFormatting = true;
           }
           if (node.styles.code) {
-            text = <code key={`code-${index}`} className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono">{text}</code>;
+            text = <Code boxed key={`code-${index}`} className="text-sm">{text}</Code>;
             hasFormatting = true;
           }
           if (node.styles.strike) {
@@ -407,12 +406,12 @@ export default function ClientKBArticleView({
                 break;
               case 'code':
                 text = (
-                  <code
+                  <Code boxed
                     key={`code-${index}`}
-                    className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono"
+                    className="text-sm"
                   >
                     {text}
-                  </code>
+                  </Code>
                 );
                 break;
               case 'link': {

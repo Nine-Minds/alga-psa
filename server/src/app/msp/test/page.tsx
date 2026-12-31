@@ -172,7 +172,7 @@ export default function TestPage() {
             id="roll-d20"
             onClick={rollD20}
             disabled={rolling}
-            style={{ fontFamily: 'Georgia, serif', letterSpacing: '0.05em' }}
+            style={{ letterSpacing: '0.05em' }}
           >
             {rolling ? 'Rolling...' : 'Roll the D20'}
           </Button>

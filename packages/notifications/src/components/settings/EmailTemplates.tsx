@@ -52,6 +52,7 @@ import {
 } from "@alga-psa/ui/components/DropdownMenu";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { getErrorMessage } from "@alga-psa/ui/lib/errorHandling";
+import { Code } from "@alga-psa/ui/components/Code";
 import { templateVariableRegistry, type VariableDef } from "../../lib/templateVariables";
 import {
   getTemplateVariableCompletions,
@@ -667,7 +668,7 @@ function ViewTemplateDialog({
               <TabsTrigger value="preview">{t('notifications.emailTemplatesUi.tabs.preview', 'Preview')}</TabsTrigger>
             </TabsList>
             <TabsContent value="source">
-              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto mt-2">
+              <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto mt-2">
                 {template.html_content}
               </div>
             </TabsContent>
@@ -687,7 +688,7 @@ function ViewTemplateDialog({
         {htmlTab !== 'preview' && (
           <div>
             <Label>{t('notifications.emailTemplatesUi.fields.textContent', 'Text content')}</Label>
-            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-mono text-sm max-h-48 overflow-y-auto">
+            <div className="p-2 bg-gray-50 rounded border whitespace-pre-wrap font-code text-sm max-h-48 overflow-y-auto">
               {template.text_content}
             </div>
           </div>
@@ -901,7 +902,7 @@ function EditTemplateDialog({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => completeVariable(field, variable)}
         >
-          <code>{variable.path}</code>
+          <Code>{variable.path}</Code>
           <span className="text-[rgb(var(--color-text-500))]">{variable.type}</span>
         </button>
       ))}
@@ -1057,7 +1058,7 @@ function EditTemplateDialog({
               onKeyDown={(event) => handleAutocompleteKeyDown(event, 'html_content')}
               required
               rows={18}
-              className="mt-2 font-mono text-xs"
+              className="mt-2 font-code text-xs"
             />
             {autocompleteMenu('html_content')}
             {formData.html_content?.includes(BRAND_LOGO_MARKER) && (

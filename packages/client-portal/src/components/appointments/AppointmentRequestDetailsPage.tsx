@@ -281,7 +281,7 @@ export function AppointmentRequestDetailsPage() {
                   <div className="text-sm font-medium text-gray-700">
                     {t('details.reference', 'Reference')}
                   </div>
-                  <div className="text-sm font-mono text-gray-900">
+                  <div className="text-sm font-identifier text-gray-900">
                     {appointment.appointment_request_id.slice(0, 8).toUpperCase()}
                   </div>
                 </div>

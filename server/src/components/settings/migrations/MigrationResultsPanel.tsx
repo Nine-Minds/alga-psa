@@ -347,7 +347,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                       return (
                         <TableRow key={`${record.stagedRecordId}-${record.attempt}`}>
                           <TableCell>{migrationEntityLabel(record.entityType, t)}</TableCell>
-                          <TableCell className="break-all font-mono text-xs">
+                          <TableCell className="break-all font-identifier text-xs">
                             {record.sourceRecordId}
                           </TableCell>
                           <TableCell>
@@ -361,9 +361,9 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                                 {record.errors.length > 0 ? record.errors.map((error) => translateMigrationMessage(error, t)).join('; ') : t('importExport.migration.results.unknownError', { defaultValue: 'Unknown error' })}
                               </span>
                             ) : record.action === 'created' && record.targetEntityId ? (
-                              <span className="break-all font-mono text-xs text-foreground">
+                              <span className="break-all text-xs text-foreground">
                                 {record.targetEntityType ? `${migrationTargetEntityLabel(record.targetEntityType, t)}: ` : ''}
-                                {record.targetEntityId}
+                                <span className="font-identifier">{record.targetEntityId}</span>
                               </span>
                             ) : record.action === 'skipped' && record.claimedBy ? (
                               <span className="text-sm text-muted-foreground">

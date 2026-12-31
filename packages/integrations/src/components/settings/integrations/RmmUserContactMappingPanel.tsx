@@ -121,7 +121,7 @@ export function RmmUserContactMappingPanel({
       kind: 'name',
       sortable: false,
       render: (_value, row) => (
-        <span className="font-mono text-sm" title={row.samples.join(', ')}>{row.rawUser}</span>
+        <span className="font-identifier text-sm" title={row.samples.join(', ')}>{row.rawUser}</span>
       ),
     },
     {
