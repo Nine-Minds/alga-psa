@@ -75,9 +75,9 @@ export async function countOpenEmailConversations(db: Db, actor: ConversationAct
 }
 
 export async function getConversation(db: Db, actor: ConversationActor, owner: ConversationOwnerRef,
-  conversationId: string): Promise<Conversation | null> {
+  conversationId: string, options?: { readOnly?: boolean }): Promise<Conversation | null> {
   if (!isConversationUuid(owner?.tenant) || !await isTicketConversationsOpen(owner.tenant, 'serve')) return null;
-  const access = await resolveConversationAccess(owner, actor, { db });
+  const access = await resolveConversationAccess(owner, actor, { db, readOnly: options?.readOnly });
   if (access.status !== 'allowed' || !isConversationUuid(conversationId)) return null;
   const row = await readableRows(db, owner, access).where('conversation_id', conversationId).first();
   return row ? toConversation(row, access, await isKindAvailable(row.kind, owner.tenant)) : null;

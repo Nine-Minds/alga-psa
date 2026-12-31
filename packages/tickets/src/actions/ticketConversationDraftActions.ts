@@ -4,7 +4,9 @@ import { withAuth } from '@alga-psa/auth';
 import { getConnection } from '@alga-psa/db';
 import {
   consumePreparedConversationDraft, discardConversationDraft, getConversationDraft, isConversationError,
-  publishConversationDraft, saveConversationDraft,
+  publishConversationDraft, saveConversationDraft, requireTicketConversations,
+  prepareConversationShare, listConversationShareDetails, listConversationShareFiles,
+  type PrepareConversationShareInput,
   isConversationFileError,
   type ConsumePreparedConversationDraftInput, type ConversationErrorCode, type ConversationFileErrorCode,
   type PublishConversationDraftInput, type SaveConversationDraftInput,
@@ -27,9 +29,12 @@ const ticketOwner = (tenant: string, ticketId: string) => ({ tenant, ownerType: 
 
 export const getTicketConversationDraft = withAuth(async (
   user, { tenant }, ticketId: string, conversationId: string | null,
-) => draftAction(async () => getConversationDraft(
-  await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), conversationId,
-)));
+) => draftAction(async () => {
+  if (conversationId === null) await requireTicketConversations(tenant, 'start');
+  return getConversationDraft(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), conversationId, { includeContentFormat: conversationId !== null },
+  );
+}));
 
 export const saveTicketConversationDraft = withAuth(async (
   user, { tenant }, ticketId: string, conversationId: string | null, input: SaveConversationDraftInput,
@@ -53,8 +58,37 @@ export const publishTicketConversationDraft = withAuth(async (
 export const consumePreparedTicketConversationDraft = withAuth(async (
   user, { tenant }, ticketId: string, input: ConsumePreparedConversationDraftInput,
 ) => draftAction(async () => {
+  await requireTicketConversations(tenant, 'start');
   await consumePreparedConversationDraft(
     await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), input,
   );
   return null;
+}));
+
+export const prepareTicketConversationShare = withAuth(async (
+  user, { tenant }, ticketId: string, input: PrepareConversationShareInput,
+) => draftAction(async () => {
+  await requireTicketConversations(tenant, 'start');
+  return prepareConversationShare(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), input,
+    createConversationFileStorage(tenant),
+  );
+}));
+
+export const listTicketConversationShareFiles = withAuth(async (
+  user, { tenant }, ticketId: string, commentId: string,
+) => draftAction(async () => {
+  await requireTicketConversations(tenant, 'start');
+  return listConversationShareFiles(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), commentId,
+  );
+}));
+
+export const listTicketConversationShareDetails = withAuth(async (
+  user, { tenant }, ticketId: string, commentIds: string[],
+) => draftAction(async () => {
+  await requireTicketConversations(tenant, 'start');
+  return listConversationShareDetails(
+    await getConnection(tenant), { tenant, userId: user.user_id }, ticketOwner(tenant, ticketId), commentIds,
+  );
 }));

@@ -7,7 +7,8 @@
  * Framework-free: the composer subscribes to it.
  */
 import type { PartialBlock } from '@blocknote/core';
-import type { ConversationDraft, ConversationDraftPayload } from '@alga-psa/conversations';
+import { createTicketRichTextParagraph } from '../../../lib/ticketRichText';
+import { EMPTY_CONVERSATION_EDITOR_CONTENT, type ConversationDraft, type ConversationDraftPayload } from '@alga-psa/conversations';
 import { generateUUID } from '@alga-psa/core';
 import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { registerLeaveGuard } from '@alga-psa/ui/lib/leaveGuard';
@@ -15,8 +16,6 @@ import type { TicketNamedConversationMethods } from '../../../lib/ticketDataSour
 
 export const DRAFT_SAVE_DELAY_MS = 800;
 export const MAX_DRAFT_FILES = 20;
-/** What a draft with no text (files or a reply target only) stores and posts. */
-const NO_TEXT = JSON.stringify([{ type: 'paragraph', content: [] }]);
 
 export type DraftFile = { fileName: string; size: number } | null;
 
@@ -64,10 +63,13 @@ const isEmpty = (local: Local) => !local.content && !local.parentCommentId && lo
 const serialize = (local: Local) =>
   JSON.stringify([local.content, local.parentCommentId, local.fileIds, local.extensionFields]);
 
-function fromPayload(payload: ConversationDraftPayload | null): Local {
+function fromDraft({ payload, contentFormat }: ConversationDraft): Local {
   if (!payload) return EMPTY;
+  const content = contentFormat === 'plain-text' && payload.content
+    ? JSON.stringify(payload.content.split(/\r?\n/).flatMap(createTicketRichTextParagraph))
+    : payload.content;
   return {
-    content: payload.content === NO_TEXT ? '' : payload.content, parentCommentId: payload.parentCommentId,
+    content: content === EMPTY_CONVERSATION_EDITOR_CONTENT ? '' : content, parentCommentId: payload.parentCommentId,
     fileIds: payload.selectedFileIds, extensionFields: payload.extensionFields,
   };
 }
@@ -271,7 +273,7 @@ export class DraftSession {
     const remote = this.state.conflict;
     if (!remote) return Promise.resolve();
     this.revision = remote.revision;
-    this.saved = serialize(fromPayload(remote.payload));
+    this.saved = serialize(fromDraft(remote));
     this.operation = null;
     this.setStored(remote.payload !== null);
     this.update({ conflict: null, error: null });
@@ -304,7 +306,7 @@ export class DraftSession {
   }
 
   private async adopt(draft: ConversationDraft, phase: DraftState['phase']) {
-    const local = fromPayload(draft.payload);
+    const local = fromDraft(draft);
     let files = new Map(this.state.files);
     if (local.fileIds.length > 0) {
       try {
@@ -390,13 +392,13 @@ export class DraftSession {
         : await this.api.saveTicketConversationDraft(this.ticketId, this.conversationId, {
           expectedRevision: this.revision,
           payload: {
-            content: local.content || NO_TEXT, parentCommentId: local.parentCommentId,
+            content: local.content || EMPTY_CONVERSATION_EDITOR_CONTENT, parentCommentId: local.parentCommentId,
             selectedFileIds: local.fileIds, extensionFields: local.extensionFields,
           },
         });
       if (response.ok === true) {
         this.revision = response.result;
-        // `NO_TEXT` is stored for an empty editor; the editor still counts as empty.
+        // An empty editor counts as empty even when its stored representation has a paragraph.
         this.saved = snapshot;
         this.setStored(!empty);
         this.saveSucceeded();
@@ -423,7 +425,7 @@ export class DraftSession {
     const remote = response.result;
     const matches = remote.payload === null
       ? clearing
-      : !isEmpty(attempted) && serialize(fromPayload(remote.payload)) === serialize(attempted);
+      : !isEmpty(attempted) && serialize(fromDraft(remote)) === serialize(attempted);
     if (matches) {
       this.revision = remote.revision;
       this.saved = serialize(attempted);
