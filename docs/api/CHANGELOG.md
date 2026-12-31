@@ -2,6 +2,18 @@
 
 Notable, externally visible changes to the Alga PSA REST API, newest first.
 
+## 2026-12-31 — Assets can only be linked to tickets of the same client
+
+**Affected endpoints:** `POST /api/v1/tickets` (`asset_ids`), `POST /api/v1/tickets/from-asset`, `POST /api/v1/tickets/{id}/assets`
+
+These endpoints only checked that the asset existed in the tenant, so an asset of one client could be linked to another client's ticket.
+
+**Changes:**
+
+- **Same client.** An asset that belongs to a different client than the ticket returns `400` (`VALIDATION_ERROR`). On the create endpoints no ticket is created.
+- **Record access.** The caller must be allowed to read the asset. One they may not read is answered exactly like one that does not exist: `404` on `from-asset` and `{id}/assets`, `400` on `POST /tickets`.
+- **Existing links** are not changed.
+
 ## 2026-12-31 — Changing a quote's client matches its tax to the new client
 
 **Affected endpoints:** `PUT /api/v1/quotes/{id}`
