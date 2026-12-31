@@ -7,7 +7,7 @@ import { z } from 'zod';
  * `ticket_id` is intentionally not in this list. It is an always-required
  * correlation key that consumers can never turn off.
  *
- * `comment` and `changes` are group toggles: selecting them includes the
+ * `comment`, `changes` and `external_link` are group toggles: selecting them includes the
  * entire sub-object when present for the event.
  *
  * `comments` includes the full thread for the ticket, fetched fresh per event.
@@ -60,6 +60,7 @@ export const WEBHOOK_TICKET_PAYLOAD_FIELDS = [
   'comment',
   'changes',
   'comments',
+  'external_link',
 ] as const;
 
 export type WebhookTicketPayloadField = (typeof WEBHOOK_TICKET_PAYLOAD_FIELDS)[number];
@@ -110,6 +111,7 @@ export const WEBHOOK_PROJECT_PAYLOAD_FIELDS = [
   'priority_id',
   'priority_name',
   'tags',
+  'external_link',
 ] as const;
 
 export type WebhookProjectPayloadField = (typeof WEBHOOK_PROJECT_PAYLOAD_FIELDS)[number];

@@ -93,6 +93,7 @@ describe('events/list', () => {
     const events = listEventDefinitions();
     expect(events.map((event) => event.name).sort()).toEqual([
       'ticket.assigned', 'ticket.closed', 'ticket.comment.added', 'ticket.created',
+      'ticket.external_link.added', 'ticket.external_link.removed', 'ticket.external_link.updated',
       'ticket.priority_changed', 'ticket.reopened', 'ticket.response_state_changed', 'ticket.sla_stage_breached',
       'ticket.status_changed', 'ticket.unassigned', 'ticket.updated',
     ]);
@@ -110,6 +111,7 @@ describe('events/list', () => {
       .toEqual([...common, 'comment_author_type', 'comment_is_internal']);
     expect(byName['ticket.created'].payloadSchema.required).toEqual(['ticket_id', 'board_id']);
     expect(byName['ticket.comment.added'].payloadSchema.required).toEqual(['ticket_id', 'board_id', 'comment_id']);
+    expect(byName['ticket.external_link.added'].payloadSchema.required).toEqual(['ticket_id', 'board_id', 'link_id']);
   });
 });
 

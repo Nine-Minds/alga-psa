@@ -20,6 +20,7 @@ import { withTransaction } from '@alga-psa/db';
 import { buildWorkflowPayload, EventSchemas } from '@alga-psa/event-schemas';
 import { resetCoManagedWorkspaceCache } from '@alga-psa/co-managed/coManagedWorkspace';
 import { createProjectTask, deleteProjectTasks, saveProjectTaskChecklist, updateProjectTask } from '@alga-psa/shared/lib/projects/projectTaskWriteCore';
+import { addExternalLinkAsActor, removeExternalLinkAsActor } from '@alga-psa/shared/services/externalLinks/externalLinkLifecycle';
 import { buildProjectTaskWebhookPayload } from '@/lib/eventBus/subscribers/webhook/webhookProjectPayload';
 import {
   createTaskCommentWithDb,
@@ -121,6 +122,32 @@ describe('project task webhook payloads from real writes', () => {
     expect(await deliver('PROJECT_TASK_COMMENT_CREATED')).toBeNull();
     await deleteTaskCommentWithDb(db, world.tenant, actor, commentId);
     expect(await deliver('PROJECT_TASK_COMMENT_DELETED')).toBeNull();
+  });
+
+  it('holds back a link on a private note of a co-managed workspace, but not one on the task', async () => {
+    const taskId = await seedProjectTask(db, world);
+    const commentId = await createTaskCommentWithDb(db, world.tenant, world.user as any, { taskId, note: note('Between us') });
+    const system = { type: 'system' } as const;
+    const onNote = await withTransaction(db, (trx) => addExternalLinkAsActor(trx, world.tenant,
+      { entity_type: 'project_task_comment', task_id: taskId, comment_id: commentId },
+      { system: 'jira', external_id: 'OPS-42-1', realm: 'acme.atlassian.net', relationship: 'mirror' }, system));
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_ADDED')).toMatchObject({
+      task_id: taskId, external_link: { entity_type: 'project_task_comment', entity_id: commentId, external_id: 'OPS-42-1' },
+    });
+
+    await db('tenants').where({ tenant: world.tenant }).update({ product_code: 'co_managed' });
+    resetCoManagedWorkspaceCache();
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_ADDED')).toBeNull();
+    await withTransaction(db, (trx) => removeExternalLinkAsActor(trx, world.tenant, onNote.link_id, system));
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_REMOVED')).toBeNull();
+
+    await withTransaction(db, (trx) => addExternalLinkAsActor(trx, world.tenant,
+      { entity_type: 'project_task', task_id: taskId },
+      { system: 'jira', external_id: 'OPS-42', realm: 'acme.atlassian.net', relationship: 'mirror' }, system));
+    expect(await deliver('PROJECT_TASK_EXTERNAL_LINK_ADDED')).toMatchObject({
+      task_id: taskId, task_name: 'Paint the roses',
+      external_link: { external_id: 'OPS-42', realm: 'acme.atlassian.net', url: 'https://acme.atlassian.net/browse/OPS-42' },
+    });
   });
 
   it('publishes no comment event when the transaction rolls back', async () => {

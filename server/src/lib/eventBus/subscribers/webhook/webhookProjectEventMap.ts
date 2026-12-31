@@ -17,7 +17,13 @@ export type ProjectWebhookPublicEvent =
   | 'project.task.checklist.updated'
   | 'project.task.comment.added'
   | 'project.task.comment.updated'
-  | 'project.task.comment.deleted';
+  | 'project.task.comment.deleted'
+  | 'project.external_link.added'
+  | 'project.external_link.updated'
+  | 'project.external_link.removed'
+  | 'project.task.external_link.added'
+  | 'project.task.external_link.updated'
+  | 'project.task.external_link.removed';
 
 export type ProjectWebhookInternalEvent =
   | 'PROJECT_CREATED'
@@ -35,7 +41,13 @@ export type ProjectWebhookInternalEvent =
   | 'PROJECT_TASK_CHECKLIST_UPDATED'
   | 'PROJECT_TASK_COMMENT_CREATED'
   | 'PROJECT_TASK_COMMENT_UPDATED'
-  | 'PROJECT_TASK_COMMENT_DELETED';
+  | 'PROJECT_TASK_COMMENT_DELETED'
+  | 'PROJECT_EXTERNAL_LINK_ADDED'
+  | 'PROJECT_EXTERNAL_LINK_UPDATED'
+  | 'PROJECT_EXTERNAL_LINK_REMOVED'
+  | 'PROJECT_TASK_EXTERNAL_LINK_ADDED'
+  | 'PROJECT_TASK_EXTERNAL_LINK_UPDATED'
+  | 'PROJECT_TASK_EXTERNAL_LINK_REMOVED';
 
 export const PROJECT_INTERNAL_TO_PUBLIC = {
   PROJECT_CREATED: ['project.created'],
@@ -54,6 +66,12 @@ export const PROJECT_INTERNAL_TO_PUBLIC = {
   PROJECT_TASK_COMMENT_CREATED: ['project.task.comment.added'],
   PROJECT_TASK_COMMENT_UPDATED: ['project.task.comment.updated'],
   PROJECT_TASK_COMMENT_DELETED: ['project.task.comment.deleted'],
+  PROJECT_EXTERNAL_LINK_ADDED: ['project.external_link.added'],
+  PROJECT_EXTERNAL_LINK_UPDATED: ['project.external_link.updated'],
+  PROJECT_EXTERNAL_LINK_REMOVED: ['project.external_link.removed'],
+  PROJECT_TASK_EXTERNAL_LINK_ADDED: ['project.task.external_link.added'],
+  PROJECT_TASK_EXTERNAL_LINK_UPDATED: ['project.task.external_link.updated'],
+  PROJECT_TASK_EXTERNAL_LINK_REMOVED: ['project.task.external_link.removed'],
 } as const satisfies Partial<Record<EventType, readonly ProjectWebhookPublicEvent[]>>;
 
 const PROJECT_TASK_INTERNAL_EVENTS = new Set<ProjectWebhookInternalEvent>([
@@ -68,6 +86,9 @@ const PROJECT_TASK_INTERNAL_EVENTS = new Set<ProjectWebhookInternalEvent>([
   'PROJECT_TASK_COMMENT_CREATED',
   'PROJECT_TASK_COMMENT_UPDATED',
   'PROJECT_TASK_COMMENT_DELETED',
+  'PROJECT_TASK_EXTERNAL_LINK_ADDED',
+  'PROJECT_TASK_EXTERNAL_LINK_UPDATED',
+  'PROJECT_TASK_EXTERNAL_LINK_REMOVED',
 ]);
 
 export function publicEventsForProject(eventType: EventType | string): ProjectWebhookPublicEvent[] {

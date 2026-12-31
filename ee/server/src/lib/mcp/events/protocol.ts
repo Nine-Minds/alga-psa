@@ -14,6 +14,7 @@ const RPC_UNSUPPORTED = -32026;
 
 export const COMMENT_EVENT = 'ticket.comment.added';
 export const UNASSIGNED_EVENT = 'ticket.unassigned';
+const LINK_EVENT_PREFIX = 'ticket.external_link.';
 const TTL_MIN_MS = 60_000;
 const MAX_URL_LENGTH = 2048;
 
@@ -70,6 +71,10 @@ const DESCRIPTIONS: Record<string, string> = {
     'A closed ticket on the board was reopened. A reopen by an email reply may send only ticket.status_changed.',
   'ticket.sla_stage_breached':
     'A ticket on the board was closed after its SLA resolution deadline. Not sent while the ticket is still open.',
+  'ticket.external_link.added': 'A ticket on the board, or one of its comments, was linked to a record in another system.',
+  'ticket.external_link.updated': 'A link from a ticket on the board to a record in another system was changed.',
+  'ticket.external_link.removed':
+    'A link from a ticket on the board to a record in another system was removed. Not sent when the ticket is deleted.',
 };
 
 const TICKET_EVENTS: WebhookEventDefinition[] = WEBHOOK_EVENT_REGISTRY.filter((event) => event.entity === 'ticket');
@@ -80,6 +85,7 @@ const uuidSchema = (description: string) => ({ type: 'string', format: 'uuid', d
 export function listEventDefinitions() {
   return TICKET_EVENTS.map(({ name }) => {
     const isComment = name === COMMENT_EVENT;
+    const isLink = name.startsWith(LINK_EVENT_PREFIX);
     return {
       name,
       description: DESCRIPTIONS[name] ?? `The ${name} event on a ticket of the board.`,
@@ -113,8 +119,9 @@ export function listEventDefinitions() {
           ticket_id: uuidSchema('Ticket the event is about.'),
           board_id: uuidSchema('Board of the ticket.'),
           ...(isComment ? { comment_id: uuidSchema('Comment that was added.') } : {}),
+          ...(isLink ? { link_id: uuidSchema('External link the event is about.') } : {}),
         },
-        required: ['ticket_id', 'board_id', ...(isComment ? ['comment_id'] : [])],
+        required: ['ticket_id', 'board_id', ...(isComment ? ['comment_id'] : []), ...(isLink ? ['link_id'] : [])],
       },
     };
   });

@@ -59,6 +59,25 @@ export const WEBHOOK_EVENT_REGISTRY = [
     sourceEvents: ['TICKET_SLA_STAGE_BREACHED'],
     entityIdKeys: ['ticket_id'],
   }),
+  // Deleting the ticket, project or task removes its links without an external_link.removed event.
+  def({
+    name: 'ticket.external_link.added',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({
+    name: 'ticket.external_link.updated',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['ticket_id'],
+  }),
+  def({
+    name: 'ticket.external_link.removed',
+    entity: 'ticket',
+    sourceEvents: ['TICKET_EXTERNAL_LINK_REMOVED'],
+    entityIdKeys: ['ticket_id'],
+  }),
 
   // ---- project (unchanged) -----------------------------------------------
   def({ name: 'project.created', entity: 'project', sourceEvents: ['PROJECT_CREATED'], entityIdKeys: ['project_id'] }),
@@ -105,6 +124,42 @@ export const WEBHOOK_EVENT_REGISTRY = [
     name: 'project.task.comment.deleted',
     entity: 'project',
     sourceEvents: ['PROJECT_TASK_COMMENT_DELETED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.external_link.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.external_link.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.external_link.removed',
+    entity: 'project',
+    sourceEvents: ['PROJECT_EXTERNAL_LINK_REMOVED'],
+    entityIdKeys: ['project_id'],
+  }),
+  def({
+    name: 'project.task.external_link.added',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_ADDED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.external_link.updated',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_UPDATED'],
+    entityIdKeys: ['task_id'],
+  }),
+  def({
+    name: 'project.task.external_link.removed',
+    entity: 'project',
+    sourceEvents: ['PROJECT_TASK_EXTERNAL_LINK_REMOVED'],
     entityIdKeys: ['task_id'],
   }),
 

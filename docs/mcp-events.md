@@ -27,7 +27,7 @@ events are off sends nothing until they are on.
 
 | Method | Result |
 |---|---|
-| `events/list` | The eleven ticket events of `WEBHOOK_EVENT_REGISTRY`, with argument and payload schemas |
+| `events/list` | The fourteen ticket events of `WEBHOOK_EVENT_REGISTRY`, with argument and payload schemas |
 | `events/subscribe` | Creates a subscription, or renews the one with the same owner, URL, event and arguments |
 | `events/unsubscribe` | `{}`, whether or not there was a subscription |
 
@@ -58,7 +58,8 @@ when each event is sent.
 
 ### Payload
 
-Deliveries carry ids only: `ticket_id`, `board_id`, and `comment_id` for comment events, plus `origin`, which says
+Deliveries carry ids only: `ticket_id`, `board_id`, `comment_id` for comment events and `link_id` for
+`ticket.external_link.*` events, plus `origin`, which says
 [which door the change came through](api/api-rate-limiting-and-webhooks.md#change-origin). The client reads the record
 through the MCP tools, under its own permissions.
 
