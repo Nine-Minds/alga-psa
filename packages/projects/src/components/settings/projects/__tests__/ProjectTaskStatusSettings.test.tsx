@@ -52,11 +52,11 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, title, id }: any) =>
+  Dialog: ({ isOpen, children, footer, title, id }: any) =>
     isOpen ? (
       <div id={id} data-testid="dialog">
         <div>{title}</div>
-        {children}
+        {children}{footer}
       </div>
     ) : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,

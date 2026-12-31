@@ -239,7 +239,7 @@ describe('CreateTaskFromTicketDialog', () => {
     renderDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
 
-    const checkbox = screen.getByLabelText('Link ticket to the created task') as HTMLInputElement;
+    const checkbox = screen.getByRole('checkbox') as HTMLInputElement;
     expect(checkbox.checked).toBe(true);
   });
 
@@ -255,7 +255,7 @@ describe('CreateTaskFromTicketDialog', () => {
     fireEvent.change(screen.getByTestId('create-task-phase'), { target: { value: 'phase-1' } });
     fireEvent.change(screen.getByTestId('create-task-status'), { target: { value: 'status-1' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(openDrawerMock).toHaveBeenCalled();
     expect(getDrawerTaskQuickAddProps().prefillData.task_name).toBe('Printer issue');
@@ -271,7 +271,7 @@ describe('CreateTaskFromTicketDialog', () => {
 
     fireEvent.change(screen.getByTestId('create-task-phase'), { target: { value: 'phase-1' } });
     fireEvent.change(screen.getByTestId('create-task-status'), { target: { value: 'status-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     const { onTaskAdded } = getDrawerTaskQuickAddProps();
     onTaskAdded({ task_id: 'task-1' } as any);
@@ -296,7 +296,7 @@ describe('CreateTaskFromTicketDialog', () => {
     fireEvent.change(screen.getByTestId('create-task-phase'), { target: { value: 'phase-1' } });
     fireEvent.change(screen.getByTestId('create-task-status'), { target: { value: 'status-1' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(getDrawerTaskQuickAddProps().prefillData.pendingTicketLink).toBeDefined();
   });
@@ -312,9 +312,9 @@ describe('CreateTaskFromTicketDialog', () => {
     fireEvent.change(screen.getByTestId('create-task-phase'), { target: { value: 'phase-1' } });
     fireEvent.change(screen.getByTestId('create-task-status'), { target: { value: 'status-1' } });
 
-    fireEvent.click(screen.getByLabelText('Link ticket to the created task'));
+    fireEvent.click(screen.getByRole('checkbox'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(getDrawerTaskQuickAddProps().prefillData.pendingTicketLink).toBeUndefined();
   });
@@ -330,7 +330,7 @@ describe('CreateTaskFromTicketDialog', () => {
     fireEvent.change(screen.getByTestId('create-task-phase'), { target: { value: 'phase-1' } });
     fireEvent.change(screen.getByTestId('create-task-status'), { target: { value: 'status-1' } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(openDrawerMock).toHaveBeenCalled();
   });

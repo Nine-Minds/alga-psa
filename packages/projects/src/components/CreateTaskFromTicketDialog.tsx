@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import type { IProject, ProjectStatus } from '@alga-psa/types';
 import { getProjects, getProjectDetails } from '../actions/projectActions';
@@ -222,27 +224,19 @@ export default function CreateTaskFromTicketDialog({
         isOpen={open}
         onClose={() => setOpen(false)}
         title={t('dialogs.createTaskFromTicket.title', 'Create task from ticket')}
-        className="max-w-lg"
         footer={
-          <div className="flex justify-end gap-toolbar">
-            <Button id="create-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
-              {t('common:actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="create-task-confirm"
-              onClick={handleCreate}
-              disabled={!selectedProjectId || !selectedPhaseId || !selectedStatusId}
-            >
-              {t('common:actions.create', 'Create')}
-            </Button>
-          </div>
+          <FormActions
+            id="create-task-from-ticket-dialog"
+            form="create-task-from-ticket-dialog-form"
+            mode="create"
+            cancelId="create-task-cancel"
+            saveId="create-task-confirm"
+            onCancel={() => setOpen(false)}
+          />
         }
       >
-        <div className="space-y-field">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.createTaskFromTicket.projectLabel', 'Project')}
-            </label>
+        <Form id="create-task-from-ticket-dialog-form" onSubmit={() => void (handleCreate)()}>
+          <FormField label={t('dialogs.createTaskFromTicket.projectLabel', 'Project')} required error={!selectedProjectId ? t('common:form.missing.selectOption') : null}>
             <SearchableSelect
               id="create-task-project"
               value={selectedProjectId}
@@ -255,12 +249,9 @@ export default function CreateTaskFromTicketDialog({
               placeholder={t('dialogs.createTaskFromTicket.projectPlaceholder', 'Select a project')}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')}
-            </label>
+          <FormField label={t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')} required error={!selectedPhaseId ? t('common:form.missing.selectOption') : null}>
             <SearchableSelect
               id="create-task-phase"
               value={selectedPhaseId}
@@ -270,12 +261,9 @@ export default function CreateTaskFromTicketDialog({
               disabled={!selectedProjectId || phaseOptions.length === 0}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.createTaskFromTicket.statusLabel', 'Status')}
-            </label>
+          <FormField label={t('dialogs.createTaskFromTicket.statusLabel', 'Status')} required error={!selectedStatusId ? t('common:form.missing.selectOption') : null}>
             <SearchableSelect
               id="create-task-status"
               value={selectedStatusId}
@@ -285,15 +273,16 @@ export default function CreateTaskFromTicketDialog({
               disabled={!selectedProjectId || statusOptions.length === 0}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
 
-          <Checkbox
+          <FormField layout="inline" label={t('dialogs.createTaskFromTicket.linkTicketLabel', 'Link ticket to the created task')}>
+            <Checkbox
             id="create-task-link-ticket"
             checked={shouldLink}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setShouldLink(e.target.checked)}
-            label={t('dialogs.createTaskFromTicket.linkTicketLabel', 'Link ticket to the created task')}
           />
-        </div>
+          </FormField>
+        </Form>
       </Dialog>
     </>
   );

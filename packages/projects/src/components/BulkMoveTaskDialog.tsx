@@ -1,8 +1,10 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -59,13 +61,28 @@ export default function BulkMoveTaskDialog({
   };
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={onClose}
       title={t('dialogs.bulkMoveTask.title', 'Move tasks')}
-      className="max-w-lg max-h-[90vh] overflow-y-auto"
+      className="max-h-[90vh] overflow-y-auto"
+      footer={
+        <FormActions
+          id="bulk-move-task-dialog"
+          form="bulk-move-task-dialog-form"
+          mode="create"
+          cancelId="cancel-bulk-move-button"
+          saveId="confirm-bulk-move-button"
+          saveLabel={isSubmitting
+              ? t('dialogs.moveTask.moving', 'Moving...')
+              : t('dialogs.bulkMoveTask.confirm', 'Move tasks')}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="bulk-move-task-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <div className="mb-head text-sm text-gray-600">
           {t('dialogs.bulkMoveTask.message', 'Move {{count}} selected task(s) to a new phase/status:', {
             count: taskCount,
@@ -73,7 +90,8 @@ export default function BulkMoveTaskDialog({
         </div>
 
         <div className="mb-block">
-          <TreeSelect<'project' | 'phase' | 'status'>
+          <FormField label={t('taskForm.moveToLabel')} required error={!selectedTargetPath?.['phase'] ? t('common:form.missing.selectOption') : null}>
+              <TreeSelect<'project' | 'phase' | 'status'>
             value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
             selectedPath={selectedTargetPath ?? undefined}
             onValueChange={handleTreeSelect}
@@ -85,22 +103,10 @@ export default function BulkMoveTaskDialog({
             showReset={false}
             allowEmpty={false}
           />
+            </FormField>
         </div>
 
-        <DialogFooter>
-          <Button id="cancel-bulk-move-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="confirm-bulk-move-button"
-            onClick={handleConfirm}
-            disabled={!selectedTargetPath?.['phase'] || isSubmitting}
-          >
-            {isSubmitting
-              ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.bulkMoveTask.confirm', 'Move tasks')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

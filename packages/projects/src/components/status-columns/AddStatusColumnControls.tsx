@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
@@ -87,7 +88,8 @@ export function AddStatusColumnControls({
       ) : (
         <div className="space-y-field rounded-lg border border-dashed p-tile">
           {availableStatuses.length > 0 ? (
-            <CustomSelect
+            <FormField label={t('settings.statuses.choose_status', 'Choose a status')}>
+              <CustomSelect
               value={selectedStatusId}
               onValueChange={setSelectedStatusId}
               options={availableStatuses.map((status) => ({
@@ -101,6 +103,7 @@ export function AddStatusColumnControls({
               addNewLabel={t('settings.statuses.create_new', 'New status')}
               id={`${idPrefix}-library-select`}
             />
+            </FormField>
           ) : (
             <div className="text-sm text-gray-500 dark:text-gray-400">
               <p className="font-medium">{t('settings.statuses.no_statuses_available', 'No statuses available')}</p>

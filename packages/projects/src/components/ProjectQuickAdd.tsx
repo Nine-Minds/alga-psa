@@ -1,8 +1,11 @@
 'use client'
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
@@ -219,26 +222,19 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
-      <Button id='cancel-button' variant="ghost" onClick={() => {
+    <FormActions
+      id="project-quick-add"
+      form="project-quick-add-form"
+      mode="create"
+      cancelId='cancel-button'
+      saveId='create-button'
+      onCancel={() => {
         setHasAttemptedSubmit(false);
         setValidationErrors([]);
         onClose();
-      }} disabled={isSubmitting}>
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id='create-button'
-        type="button"
-        disabled={isSubmitting}
-        className={!projectName.trim() || !selectedClientId || !selectedStatusId ? 'opacity-50' : ''}
-        onClick={() => (document.getElementById('project-quick-add-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSubmitting
-          ? t('quickAdd.creating', 'Creating...')
-          : t('quickAdd.create', 'Create project')}
-      </Button>
-    </div>
+      }}
+      isSaving={isSubmitting}
+    />
   );
 
   return (
@@ -251,41 +247,29 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
         onClose();
       }}
       title={t('quickAdd.title', 'Add new project')}
-      className="max-w-[600px]"
       footer={footer}
     >
       <DialogContent>
-          {hasAttemptedSubmit && validationErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-block">
-              <AlertDescription>
-                {t('quickAdd.validationTitle', 'Please fix the following errors:')}
-                <ul className="list-disc pl-5 mt-1 text-sm">
-                  {validationErrors.map((err, index) => (
-                    <li key={index}>{err}</li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-          <form id="project-quick-add-form" onSubmit={handleSubmit} className="flex flex-col">
+          <Form id="project-quick-add-form" onSubmit={handleSubmit}>
             <div className="space-y-field">
-              <TextArea
+              <FormField label={t("quickAdd.projectNamePlaceholder")} required error={!projectName.trim() ? t("quickAdd.projectNameRequired") : null}>
+                <TextArea
                 value={projectName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setProjectName(e.target.value)}
-                placeholder={t('quickAdd.projectNamePlaceholder', 'Project name *')}
-                className={`w-full text-lg font-semibold p-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${hasAttemptedSubmit && projectName.trim() === '' ? 'border-destructive' : 'border-gray-300'}`}
+                placeholder={t('quickAdd.projectNamePlaceholder', 'Project name')}
                 rows={1}
                 autoFocus
               />
-              <TextArea
+              </FormField>
+              <FormField label={t('fields.description', 'Description')}>
+                <TextArea
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 placeholder={t('quickAdd.descriptionPlaceholder', 'Description')}
-                className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.statusLabel', 'Status *')}</label>
+              </FormField>
+              <FormField label={t('quickAdd.statusLabel', 'Status')} required error={!selectedStatusId ? t('quickAdd.projectStatusRequired') : null}>
                 <CustomSelect
                   value={selectedStatusId || ''}
                   onValueChange={setSelectedStatusId}
@@ -294,13 +278,11 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                     label: status.name
                   }))}
                   placeholder={t('quickAdd.statusPlaceholder', 'Select status')}
-                  className={hasAttemptedSubmit && !selectedStatusId ? 'ring-1 ring-red-500' : ''}
                   onAddNew={() => setShowQuickAddProjectStatus(true)}
                   addNewLabel={t('settings.statuses.create_new', 'New status')}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.clientLabel', 'Client *')}</label>
+              </FormField>
+              <FormField label={t('quickAdd.clientLabel', 'Client')} required error={!selectedClientId ? t('quickAdd.clientRequired') : null}>
                 <ClientPicker
                   id='client-picker'
                   onSelect={setSelectedClientId}
@@ -309,12 +291,10 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   onFilterStateChange={setFilterState}
                   clientTypeFilter={clientTypeFilter}
                   onClientTypeFilterChange={setClientTypeFilter}
-                  className={hasAttemptedSubmit && !selectedClientId ? 'ring-1 ring-red-500' : ''}
                   onAddNew={() => setIsQuickAddClientOpen(true)}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.contactLabel', 'Contact')}</label>
+              </FormField>
+              <FormField label={t('quickAdd.contactLabel', 'Contact')}>
                 <ContactPicker
                   id='contact-picker'
                   contacts={contacts}
@@ -325,9 +305,8 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   buttonWidth="full"
                   onAddNew={selectedClientId ? () => setIsQuickAddContactOpen(true) : undefined}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.projectManagerLabel', 'Project manager')}</label>
+              </FormField>
+              <FormField label={t('quickAdd.projectManagerLabel', 'Project manager')}>
                 <UserPicker
                   value={selectedUserId || ''}
                   onValueChange={setSelectedUserId}
@@ -338,11 +317,8 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   size="sm"
                   placeholder={t('quickAdd.projectManagerPlaceholder', 'Select assignee')}
                 />
-              </div>
-              <div>
-                <label htmlFor="budgeted_hours" className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAdd.budgetedHoursLabel', 'Budgeted hours')}
-                </label>
+              </FormField>
+              <FormField label={t('quickAdd.budgetedHoursLabel', 'Budgeted hours')}>
                 <NumericInput
                   id="budgeted_hours"
                   name="budgeted_hours"
@@ -351,12 +327,9 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   value={budgetedHours}
                   onChange={setBudgetedHours}
                 />
-              </div>
+              </FormField>
               {/* Default service for time entries on this project's tasks */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('quickAdd.serviceLabel', 'Default service (for time entries)')}
-                </label>
+              <FormField label={t('quickAdd.serviceLabel', 'Default service (for time entries)')} help={t('quickAdd.serviceHelp', 'Used for time entries on this project when neither the task nor its phase sets a service.')}>
                 <CustomSelect
                   id="project-quick-add-service-select"
                   value={selectedServiceId || ''}
@@ -370,28 +343,25 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   ]}
                   placeholder={t('quickAdd.servicePlaceholder', 'Select default service')}
                 />
-                <p className="text-xs text-gray-500 mt-help">
-                  {t('quickAdd.serviceHelp', 'Used for time entries on this project when neither the task nor its phase sets a service.')}
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-field">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.startDateLabel', 'Start date')}</label>
+              </FormField>
+              <FormRow>
+                <FormField label={t('quickAdd.startDateLabel', 'Start date')}>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
                     placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
                   />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('quickAdd.endDateLabel', 'End date')}</label>
+                </FormField>
+                <FormField label={t('quickAdd.endDateLabel', 'End date')}>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
                     placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
                   />
-                </div>
-              </div>
+                </FormField>
+              </FormRow>
+              <FormField label={t('settings.statuses.project.title')} required
+                error={selectedTaskStatuses.length === 0 ? t('quickAdd.taskStatusRequired') : null}>
               <ProjectTaskStatusSelector
                 availableStatuses={taskStatuses}
                 selectedStatuses={selectedTaskStatuses}
@@ -400,10 +370,8 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                   // Add new status to the available list
                   setTaskStatuses(prev => [...prev, newStatus]);
                 }}
-                error={hasAttemptedSubmit && selectedTaskStatuses.length === 0
-                  ? t('quickAdd.taskStatusRequired', 'At least one task status must be selected')
-                  : undefined}
               />
+              </FormField>
               <QuickAddTagPicker
                 id="quick-add-project-tags"
                 entityType="project"
@@ -437,7 +405,7 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
                 )}
               </div>
             </div>
-          </form>
+          </Form>
         </DialogContent>
     </Dialog>
 

@@ -3283,66 +3283,33 @@
     "ui-error-text": 1,
     "ui-page-spacing": 1
   },
-  "packages/projects/src/components/BulkAddTagsToTasksDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/projects/src/components/BulkAssignDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/projects/src/components/BulkMoveTaskDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/projects/src/components/ClientPortalConfigEditor.tsx": {
     "ui-page-spacing": 11,
     "ui-raw-label": 7
   },
-  "packages/projects/src/components/ConvertAdHocToProjectTaskDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 3
-  },
-  "packages/projects/src/components/CreateTaskFromTicketDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 3
-  },
   "packages/projects/src/components/DeadlineFilter.tsx": {
     "ui-page-spacing": 2
-  },
-  "packages/projects/src/components/DuplicateTaskDialog.tsx": {
-    "ui-dialog-footer": 1
   },
   "packages/projects/src/components/KanbanZoomControl.tsx": {
     "ui-list-view-control": 1
   },
-  "packages/projects/src/components/LinkTicketToTaskDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 3
-  },
-  "packages/projects/src/components/MoveTaskDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/projects/src/components/PhaseListItem.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 25,
     "ui-raw-button": 6,
     "ui-raw-label": 5
-  },
-  "packages/projects/src/components/PhaseQuickAdd.tsx": {
-    "ui-overlay-spacing": 3,
-    "ui-raw-label": 3
   },
   "packages/projects/src/components/PhaseTaskImportDialog.tsx": {
     "ui-dialog-footer": 1,
     "ui-dialog-heading": 6,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 24,
+    "ui-overlay-spacing": 22,
     "ui-raw-button": 1,
     "ui-raw-label": 7
   },
   "packages/projects/src/components/PrefillFromTicketDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 18,
     "ui-raw-button": 6,
-    "ui-raw-label": 5
+    "ui-raw-label": 2
   },
   "packages/projects/src/components/ProjectDetail.tsx": {
     "ui-page-spacing": 8,
@@ -3372,10 +3339,8 @@
     "ui-page-spacing": 1
   },
   "packages/projects/src/components/ProjectQuickAdd.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 5,
-    "ui-raw-button": 1,
-    "ui-raw-label": 8
+    "ui-overlay-spacing": 1,
+    "ui-raw-button": 1
   },
   "packages/projects/src/components/ProjectTaskExportDialog.tsx": {
     "ui-dialog-footer": 1,
@@ -3395,7 +3360,6 @@
     "ui-raw-button": 1
   },
   "packages/projects/src/components/RemoveTeamDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1,
     "ui-raw-label": 1
   },
@@ -3432,9 +3396,9 @@
   },
   "packages/projects/src/components/TaskForm.tsx": {
     "ui-overlay-spacing": 1,
-    "ui-page-spacing": 11,
+    "ui-page-spacing": 10,
     "ui-raw-button": 1,
-    "ui-raw-label": 13
+    "ui-raw-label": 5
   },
   "packages/projects/src/components/TaskListView.tsx": {
     "ui-page-spacing": 64,
@@ -3444,11 +3408,10 @@
     "ui-page-spacing": 7
   },
   "packages/projects/src/components/TaskTicketLinks.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 19,
     "ui-page-spacing": 8,
     "ui-raw-button": 6,
-    "ui-raw-label": 5
+    "ui-raw-label": 2
   },
   "packages/projects/src/components/TaskTypeSelector.tsx": {
     "ui-page-spacing": 1
@@ -3462,14 +3425,11 @@
     "ui-raw-label": 1
   },
   "packages/projects/src/components/project-templates/ApplyTemplateDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 9,
-    "ui-raw-label": 5
+    "ui-overlay-spacing": 9
   },
   "packages/projects/src/components/project-templates/CreateTemplateDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 5
+    "ui-raw-label": 1
   },
   "packages/projects/src/components/project-templates/CreateTemplateForm.tsx": {
     "ui-raw-label": 4
@@ -3478,20 +3438,14 @@
     "ui-dialog-footer": 1
   },
   "packages/projects/src/components/project-templates/TemplateEditor.tsx": {
-    "ui-dialog-footer": 1,
     "ui-raw-button": 1,
     "ui-raw-label": 4,
     "ui-record-spacing": 63
   },
   "packages/projects/src/components/project-templates/TemplateStatusManager.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 4,
-    "ui-raw-label": 1
+    "ui-overlay-spacing": 4
   },
   "packages/projects/src/components/project-templates/TemplateTaskForm.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 2,
     "ui-error-text": 1,
     "ui-overlay-spacing": 8,
     "ui-raw-button": 1
@@ -3517,23 +3471,11 @@
     "ui-page-spacing": 4
   },
   "packages/projects/src/components/settings/projects/ProjectTaskStatusSettings.tsx": {
-    "ui-page-spacing": 14,
-    "ui-raw-label": 2
+    "ui-page-spacing": 10
   },
   "packages/projects/src/components/settings/projects/TenantProjectTaskStatusSettings.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 14,
-    "ui-raw-label": 3,
-    "ui-settings-spacing": 10
-  },
-  "packages/projects/src/components/staging/AddClientItemsDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1
-  },
-  "packages/projects/src/components/staging/BoxFormDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 1
+    "ui-overlay-spacing": 6,
+    "ui-settings-spacing": 8
   },
   "packages/projects/src/components/staging/PackBoxDialog.tsx": {
     "ui-dialog-footer": 1,

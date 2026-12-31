@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Dodaj nowy projekt",
-    "projectNamePlaceholder": "Nazwa projektu *",
+    "projectNamePlaceholder": "Nazwa projektu",
     "descriptionPlaceholder": "Opis",
     "statusLabel": "Status *",
     "statusPlaceholder": "Wybierz status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Dodaj nowe zadanie",
     "editTitle": "Edytuj zadanie",
-    "taskNameLabel": "Nazwa zadania *",
+    "taskNameLabel": "Nazwa zadania",
     "taskNameRequired": "Nazwa zadania",
     "taskNamePlaceholder": "Wpisz nazwę zadania...",
     "descriptionLabel": "Opis",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Dodatkowi członkowie zespołu do przypisania do tego zadania",
       "assignedWhenApplied": "Ten użytkownik zostanie przypisany po zastosowaniu szablonu",
       "dependenciesLabel": "Zależności",
-      "newDependency": "Nowa"
+      "newDependency": "Nowa",
+      "checklistHelp": "Wymień kroki potrzebne do ukończenia zadania."
     },
     "wizard": {
       "next": "Dalej",
@@ -1521,7 +1522,7 @@
   "projectPhases": {
     "addTask": "Dodaj zadanie",
     "addPhase": "Dodaj fazę",
-    "phaseNamePlaceholder": "Nazwa fazy… *",
+    "phaseNamePlaceholder": "Nazwa fazy",
     "descriptionPlaceholder": "Opis",
     "serviceLabel": "Domyślna usługa (dla wpisów czasu)",
     "noService": "Brak usługi",

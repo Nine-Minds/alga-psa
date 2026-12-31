@@ -1,10 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Switch } from '@alga-psa/ui/components/Switch';
-import { Label } from '@alga-psa/ui/components/Label';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -122,15 +123,29 @@ export default function DuplicateTaskDialog({
       isOpen={isOpen} 
       onClose={onClose}
       title={t('dialogs.duplicateTask.title', 'Duplicate task')}
-      className="max-w-lg max-h-[90vh] overflow-y-auto"
+      className="max-h-[90vh] overflow-y-auto"
+      footer={
+        <FormActions
+          id="duplicate-task-dialog"
+          form="duplicate-task-dialog-form"
+          mode="create"
+          cancelId='cancel-duplicate-button'
+          saveId='confirm-duplicate-button'
+          saveLabel={isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm duplicate')}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="duplicate-task-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <div className="mb-head text-sm text-gray-600">
           {t('dialogs.duplicateTask.message', 'Duplicate task "{{taskName}}" to:', { taskName: taskDetails.originalTaskName })}
         </div>
  
           <div className="mb-block">
-            <TreeSelect<'project' | 'phase' | 'status'>
+            <FormField label={t('taskForm.moveToLabel')} required error={!selectedTargetPath?.['phase'] ? t('common:form.missing.selectOption') : null}>
+              <TreeSelect<'project' | 'phase' | 'status'>
                 value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
                 selectedPath={selectedTargetPath ?? undefined}
                 onValueChange={handleTreeSelect}
@@ -142,24 +157,22 @@ export default function DuplicateTaskDialog({
                 showReset={false}
                 allowEmpty={false}
             />
+            </FormField>
           </div>
 
           <div className="space-y-field mb-field">
             {taskDetails.hasChecklist && (
-              <div className="flex items-center space-x-toolbar">
+              <FormField layout="inline" label={duplicateChecklist ? t('dialogs.duplicateTask.withChecklist', 'Duplicate task with checklist items') : t('dialogs.duplicateTask.withoutChecklist', 'Duplicate task without checklist items')}>
                 <Switch
                   id="duplicateChecklist"
                   checked={duplicateChecklist}
                   onCheckedChange={setDuplicateChecklist}
                   disabled={isSubmitting}
                 />
-                <Label htmlFor="duplicateChecklist" className="text-sm font-normal">
-                  {duplicateChecklist ? t('dialogs.duplicateTask.withChecklist', 'Duplicate task with checklist items') : t('dialogs.duplicateTask.withoutChecklist', 'Duplicate task without checklist items')}
-                </Label>
-              </div>
+              </FormField>
             )}
             {taskDetails.hasPrimaryAssignee && (
-              <div className="flex items-center space-x-toolbar">
+              <FormField layout="inline" label={duplicatePrimaryAssignee ? t('dialogs.duplicateTask.withPrimaryAssignee', 'Duplicate task with primary assignee') : t('dialogs.duplicateTask.withoutPrimaryAssignee', 'Duplicate task without primary assignee')}>
                 <Switch
                   id="duplicatePrimaryAssignee"
                   checked={duplicatePrimaryAssignee}
@@ -167,13 +180,10 @@ export default function DuplicateTaskDialog({
                   // Disable if submitting OR if duplicating additional assignees is checked (and there are some)
                   disabled={isSubmitting || (taskDetails.additionalAssigneeCount > 0 && duplicateAdditionalAssignees)}
                 />
-                <Label htmlFor="duplicatePrimaryAssignee" className="text-sm font-normal">
-                  {duplicatePrimaryAssignee ? t('dialogs.duplicateTask.withPrimaryAssignee', 'Duplicate task with primary assignee') : t('dialogs.duplicateTask.withoutPrimaryAssignee', 'Duplicate task without primary assignee')}
-                </Label>
-              </div>
+              </FormField>
             )}
             {taskDetails.additionalAssigneeCount > 0 && (
-              <div className="flex items-center space-x-toolbar">
+              <FormField layout="inline" label={duplicateAdditionalAssignees ? t('dialogs.duplicateTask.withAdditionalAssignees', 'Duplicate task with additional assignees ({{count}})', { count: taskDetails.additionalAssigneeCount }) : t('dialogs.duplicateTask.withoutAdditionalAssignees', 'Duplicate task without additional assignees')}>
                 <Switch
                   id="duplicateAdditionalAssignees"
                   checked={duplicateAdditionalAssignees}
@@ -186,34 +196,21 @@ export default function DuplicateTaskDialog({
                   }}
                   disabled={isSubmitting}
                 />
-                <Label htmlFor="duplicateAdditionalAssignees" className="text-sm font-normal">
-                  {duplicateAdditionalAssignees ? t('dialogs.duplicateTask.withAdditionalAssignees', 'Duplicate task with additional assignees ({{count}})', { count: taskDetails.additionalAssigneeCount }) : t('dialogs.duplicateTask.withoutAdditionalAssignees', 'Duplicate task without additional assignees')}
-                </Label>
-              </div>
+              </FormField>
             )}
             {taskDetails.ticketLinkCount > 0 && (
-              <div className="flex items-center space-x-toolbar">
+              <FormField layout="inline" label={duplicateTicketLinks ? t('dialogs.duplicateTask.withTicketLinks', 'Duplicate task with ticket links ({{count}})', { count: taskDetails.ticketLinkCount }) : t('dialogs.duplicateTask.withoutTicketLinks', 'Duplicate task without ticket links')}>
                 <Switch
                   id="duplicateTicketLinks"
                   checked={duplicateTicketLinks}
                   onCheckedChange={setDuplicateTicketLinks}
                   disabled={isSubmitting}
                 />
-                <Label htmlFor="duplicateTicketLinks" className="text-sm font-normal">
-                  {duplicateTicketLinks ? t('dialogs.duplicateTask.withTicketLinks', 'Duplicate task with ticket links ({{count}})', { count: taskDetails.ticketLinkCount }) : t('dialogs.duplicateTask.withoutTicketLinks', 'Duplicate task without ticket links')}
-                </Label>
-              </div>
+              </FormField>
             )}
           </div>
 
-        <DialogFooter>
-          <Button id='cancel-duplicate-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button id='confirm-duplicate-button' onClick={handleConfirm} disabled={isSubmitting || !selectedTargetPath?.['phase']}>
-            {isSubmitting ? t('dialogs.duplicateTask.duplicating', 'Duplicating...') : t('dialogs.duplicateTask.confirm', 'Confirm duplicate')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

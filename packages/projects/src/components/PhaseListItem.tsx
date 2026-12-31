@@ -1,5 +1,6 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -8,7 +9,7 @@ import { AlertTriangle, Pencil, Trash2, GripVertical, CheckCircle2, RotateCcw } 
 import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import {
@@ -579,6 +580,23 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
           isOpen
           onClose={closeStatusDialog}
           title={`${t('settings.statuses.project.title')} — ${phase.phase_name}`}
+          footer={statusChangesPending && (
+            <FormActions
+              id={`phase-statuses-${phase.phase_id}`}
+              cancelId={`cancel-phase-statuses-dialog-${phase.phase_id}`}
+              saveId={`close-phase-statuses-dialog-${phase.phase_id}`}
+              mode="edit"
+              isSaving={isSavingStatuses}
+              onCancel={(event) => {
+                event.stopPropagation();
+                closeStatusDialog();
+              }}
+              onSave={(event) => {
+                event.stopPropagation();
+                void saveStatusDialog();
+              }}
+            />
+          )}
         >
           <ProjectTaskStatusSettings
             ref={statusSettingsRef}
@@ -586,33 +604,6 @@ export const PhaseListItem: React.FC<PhaseListItemProps> = ({
             initialPhaseId={phase.phase_id}
             onPendingChangesChange={setStatusChangesPending}
           />
-          <DialogFooter>
-            {statusChangesPending && (
-              <Button
-                id={`cancel-phase-statuses-dialog-${phase.phase_id}`}
-                variant="outline"
-                disabled={isSavingStatuses}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeStatusDialog();
-                }}
-              >
-                {t('common:actions.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-            )}
-            <Button
-              id={`close-phase-statuses-dialog-${phase.phase_id}`}
-              disabled={isSavingStatuses}
-              onClick={(e) => {
-                e.stopPropagation();
-                void saveStatusDialog();
-              }}
-            >
-              {statusChangesPending
-                ? t('common:actions.saveChanges')
-                : t('common:actions.done', { defaultValue: 'Done' })}
-            </Button>
-          </DialogFooter>
         </Dialog>
       )}
     </li>

@@ -1,5 +1,7 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -193,8 +195,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Reserving holds stock for this project without using it up. Stock is used, and billed, only when you install it.')}
         </p>
-        <div className="space-y-label">
-          <Label htmlFor="staging-reserve-product">{st('product', 'Product')}</Label>
+        <FormField label={st('product', 'Product')}>
           <AsyncSearchableSelect
             id="staging-reserve-product"
             value={productId}
@@ -215,7 +216,7 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
             dropdownMode="overlay"
             maxListHeight="200px"
           />
-        </div>
+        </FormField>
 
         {productId && availability && !availability.track_stock && (
           <Alert variant="info">
@@ -225,14 +226,15 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
 
         {productId && availability?.track_stock && (
           <div className="space-y-label">
-            <Label htmlFor="staging-reserve-location">{st('location', 'Reserve from')}</Label>
-            <CustomSelect
+            <FormField label={st('location', 'Reserve from')}>
+              <CustomSelect
               id="staging-reserve-location"
               options={locationOptions}
               value={locationId || (serialized ? '__any__' : '')}
               onValueChange={setLocationId}
               placeholder={st('locationPlaceholder', 'Choose a location')}
             />
+            </FormField>
             {location && (
               <p className="text-xs text-muted-foreground">
                 {st('locationDetail', '{{onHand}} on hand, {{reserved}} reserved, {{held}} on hard hold.', {
@@ -250,8 +252,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
             <Label>{st('units', 'Units (optional: leave empty to take the oldest)')}</Label>
             <div className="max-h-40 overflow-y-auto rounded border p-2 space-y-fact">
               {units.map((unit) => (
-                <Checkbox
-                  key={unit.unit_id}
+                <FormField key={unit.unit_id} layout="inline" label={unit.location_name ? `${unit.serial_number} (${unit.location_name})` : unit.serial_number}>
+                  <Checkbox
                   id={`staging-reserve-unit-${unit.unit_id}`}
                   checked={pickedUnits.has(unit.unit_id)}
                   onChange={(event) => {
@@ -260,8 +262,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
                     else next.delete(unit.unit_id);
                     setPickedUnits(next);
                   }}
-                  label={unit.location_name ? `${unit.serial_number} (${unit.location_name})` : unit.serial_number}
                 />
+                </FormField>
               ))}
             </div>
           </div>
@@ -270,9 +272,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
           <p className="text-xs text-muted-foreground">{st('noUnitPicker', 'You cannot see stock units, so the oldest units are taken.')}</p>
         )}
 
-        <div className="grid grid-cols-2 gap-field">
-          <div className="space-y-label">
-            <Label htmlFor="staging-reserve-quantity">{st('quantity', 'Quantity')}</Label>
+        <FormRow>
+          <FormField label={st('quantity', 'Quantity')}>
             <NumericInput
               id="staging-reserve-quantity"
               maxDecimals={0}
@@ -281,9 +282,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
               disabled={serialized && pickedUnits.size > 0}
               onChange={setQuantity}
             />
-          </div>
-          <div className="space-y-label">
-            <Label htmlFor="staging-reserve-task">{st('task', 'Task')}</Label>
+          </FormField>
+          <FormField label={st('task', 'Task')}>
             <CustomSelect
               id="staging-reserve-task"
               options={[
@@ -293,13 +293,12 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
               value={taskId}
               onValueChange={setTaskId}
             />
-          </div>
-        </div>
+          </FormField>
+        </FormRow>
 
         {productId && (
-          <div className="grid grid-cols-2 gap-field">
-            <div className="space-y-label">
-              <Label htmlFor="staging-reserve-currency">{st('currency', 'Currency')}</Label>
+          <FormRow>
+            <FormField label={st('currency', 'Currency')}>
               <CustomSelect
                 id="staging-reserve-currency"
                 options={prices.map((price) => ({ value: price.currency_code, label: price.currency_code }))}
@@ -311,9 +310,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
                 }}
                 placeholder={st('currencyPlaceholder', 'Tenant default')}
               />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="staging-reserve-rate">{st('rate', 'Planned rate (per unit)')}</Label>
+            </FormField>
+            <FormField label={st('rate', 'Planned rate (per unit)')}>
               <CurrencyInput
                 id="staging-reserve-rate"
                 currencyCode={currency || undefined}
@@ -321,8 +319,8 @@ export default function ReserveStagingDialog({ isOpen, onClose, onReserved, proj
                 value={fromMinorUnits(rate, undefined, currency || undefined)}
                 onChange={(amount) => setRate(toMinorUnits(amount ?? 0, undefined, currency || undefined))}
               />
-            </div>
-          </div>
+            </FormField>
+          </FormRow>
         )}
 
         {conflictMessage && (

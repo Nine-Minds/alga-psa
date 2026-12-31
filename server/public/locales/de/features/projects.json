@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Neues Projekt hinzufügen",
-    "projectNamePlaceholder": "Projektname *",
+    "projectNamePlaceholder": "Projektname",
     "descriptionPlaceholder": "Beschreibung",
     "statusLabel": "Status *",
     "statusPlaceholder": "Status auswählen",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Aufgabe hinzufügen",
     "editTitle": "Aufgabe bearbeiten",
-    "taskNameLabel": "Aufgabenname *",
+    "taskNameLabel": "Aufgabenname",
     "taskNameRequired": "Aufgabenname",
     "taskNamePlaceholder": "Aufgabenname eingeben...",
     "descriptionLabel": "Beschreibung",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Weitere Teammitglieder, die dieser Aufgabe zugewiesen werden",
       "assignedWhenApplied": "Dieser Benutzer wird zugewiesen, wenn die Vorlage angewendet wird",
       "dependenciesLabel": "Abhängigkeiten",
-      "newDependency": "Neu"
+      "newDependency": "Neu",
+      "checklistHelp": "Listen Sie die Schritte für diese Aufgabe auf."
     },
     "wizard": {
       "next": "Weiter",
@@ -1519,7 +1520,7 @@
   "projectPhases": {
     "addTask": "Aufgabe hinzufügen",
     "addPhase": "Phase hinzufügen",
-    "phaseNamePlaceholder": "Phasenname… *",
+    "phaseNamePlaceholder": "Phasenname",
     "descriptionPlaceholder": "Beschreibung",
     "serviceLabel": "Standard-Service (für Zeiterfassung)",
     "noService": "Kein Service",

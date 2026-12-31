@@ -14,11 +14,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
-  Dialog: ({ isOpen, children, title }: any) =>
+  Dialog: ({ isOpen, children, footer, title }: any) =>
     isOpen ? (
       <div data-testid="dialog">
         <div>{title}</div>
-        {children}
+        {children}{footer}
       </div>
     ) : null,
   DialogContent: ({ children }: any) => <div>{children}</div>,

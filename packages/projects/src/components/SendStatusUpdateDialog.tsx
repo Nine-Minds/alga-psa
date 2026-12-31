@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Building, CheckCircle, Loader2, Mail, User } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -134,7 +135,6 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
       onClose={onClose}
       title={t('statusUpdate.title', 'Send status update')}
       id="send-status-update-dialog"
-      className="max-w-2xl"
       footer={(
         <div className="flex justify-end space-x-toolbar">
           <Button id="send-status-update-cancel" variant="outline" onClick={onClose} disabled={sending}>
@@ -225,14 +225,15 @@ export default function SendStatusUpdateDialog({ isOpen, onClose, projectId }: S
               </div>
 
               <div className="space-y-field">
-                <TextArea
+                <FormField label={t('statusUpdate.additionalMessage', 'Additional message')}>
+                  <TextArea
                   id="send-status-update-message"
-                  label={t('statusUpdate.additionalMessage', 'Additional message')}
                   value={customMessage}
                   onChange={(e) => setCustomMessage(e.target.value)}
                   placeholder={t('statusUpdate.additionalMessagePlaceholder', 'Add a personal note to include in the update...')}
                   rows={3}
                 />
+                </FormField>
               </div>
 
               <div className="text-sm text-muted-foreground bg-muted rounded-lg p-tile">

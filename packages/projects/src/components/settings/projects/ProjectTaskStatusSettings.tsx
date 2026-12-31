@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
@@ -408,16 +409,8 @@ export const ProjectTaskStatusSettings = forwardRef<
   ];
 
   return (
-    <div className="space-y-3">
-      <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-          {t('settings.statuses.project.title')}
-        </label>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          {t('settings.statuses.arrange_hint')}
-        </p>
-      </div>
-
+    <div className="space-y-field">
+      <p className="text-sm text-muted-foreground">{t('settings.statuses.arrange_hint')}</p>
       {pendingSummaries.length > 0 && (
         <div
           id="project-status-pending-banner"
@@ -441,11 +434,8 @@ export const ProjectTaskStatusSettings = forwardRef<
       )}
 
       {phases.length > 0 && (
-        <div className="space-y-2 rounded-lg border bg-gray-50 dark:bg-[rgb(var(--color-border-50))] p-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-500 dark:text-gray-400">
-              {t('settings.statuses.scope_label')}
-            </label>
+        <div className="space-y-field">
+          <FormField label={t('settings.statuses.scope_label')}>
             <CustomSelect
               value={selectedScope}
               onValueChange={setSelectedScope}
@@ -453,7 +443,7 @@ export const ProjectTaskStatusSettings = forwardRef<
               placeholder={t('settings.statuses.scope_placeholder')}
               id="phase-status-scope-select"
             />
-          </div>
+          </FormField>
 
           {selectedPhaseId && (
             <div className="space-y-2">

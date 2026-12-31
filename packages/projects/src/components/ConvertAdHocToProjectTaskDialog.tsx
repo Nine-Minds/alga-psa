@@ -1,8 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import type { IProject, ProjectStatus, IProjectPhase, IUserWithRoles } from '@alga-psa/types';
 import { getProjects, getProjectDetails } from '../actions/projectActions';
@@ -175,31 +177,24 @@ export default function ConvertAdHocToProjectTaskDialog({
   };
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={onClose}
       title={t('dialogs.convertAdHocToTask.title', 'Convert to project task')}
-      className="max-w-lg"
       footer={
-        <div className="flex justify-end gap-toolbar">
-          <Button id="convert-adhoc-task-cancel" variant="ghost" onClick={onClose}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="convert-adhoc-task-confirm"
-            onClick={handleCreate}
-            disabled={!selectedProjectId || !selectedPhaseId || !selectedStatusId}
-          >
-            {t('common:actions.continue', 'Continue')}
-          </Button>
-        </div>
+        <FormActions
+          id="convert-ad-hoc-to-project-task-dialog"
+          form="convert-ad-hoc-to-project-task-dialog-form"
+          mode="create"
+          cancelId="convert-adhoc-task-cancel"
+          saveId="convert-adhoc-task-confirm"
+          saveLabel={t('common:actions.continue', 'Continue')}
+          onCancel={onClose}
+        />
       }
     >
-      <div className="space-y-field">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-label">
-            {t('dialogs.createTaskFromTicket.projectLabel', 'Project')}
-          </label>
+      <Form id="convert-ad-hoc-to-project-task-dialog-form" onSubmit={() => void (handleCreate)()}>
+        <FormField label={t('dialogs.createTaskFromTicket.projectLabel', 'Project')} required error={!selectedProjectId ? t('common:form.missing.selectOption') : null}>
           <SearchableSelect
             id="convert-adhoc-task-project"
             value={selectedProjectId}
@@ -212,12 +207,9 @@ export default function ConvertAdHocToProjectTaskDialog({
             placeholder={t('dialogs.createTaskFromTicket.projectPlaceholder', 'Select a project')}
             dropdownMode="overlay"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-label">
-            {t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')}
-          </label>
+        <FormField label={t('dialogs.createTaskFromTicket.phaseLabel', 'Phase')} required error={!selectedPhaseId ? t('common:form.missing.selectOption') : null}>
           <SearchableSelect
             id="convert-adhoc-task-phase"
             value={selectedPhaseId}
@@ -227,12 +219,9 @@ export default function ConvertAdHocToProjectTaskDialog({
             disabled={!selectedProjectId || phaseOptions.length === 0}
             dropdownMode="overlay"
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-label">
-            {t('dialogs.createTaskFromTicket.statusLabel', 'Status')}
-          </label>
+        <FormField label={t('dialogs.createTaskFromTicket.statusLabel', 'Status')} required error={!selectedStatusId ? t('common:form.missing.selectOption') : null}>
           <SearchableSelect
             id="convert-adhoc-task-status"
             value={selectedStatusId}
@@ -242,8 +231,8 @@ export default function ConvertAdHocToProjectTaskDialog({
             disabled={!selectedProjectId || statusOptions.length === 0}
             dropdownMode="overlay"
           />
-        </div>
-      </div>
+        </FormField>
+      </Form>
     </Dialog>
   );
 }

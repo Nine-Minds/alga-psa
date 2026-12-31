@@ -1,5 +1,8 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect, useImperativeHandle, forwardRef } from 'react';
 import { getCurrentUser, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { 
@@ -756,19 +759,20 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
           isOpen={showLinkTicketDialog}
           onClose={() => setShowLinkTicketDialog(false)}
           title={linkT('linkExistingTitle', 'Link existing ticket')}
-          className="max-w-xl"
           footer={
-            <div className="flex justify-end space-x-toolbar">
-              <Button id="cancel-link-dialog-button" variant="ghost" onClick={() => setShowLinkTicketDialog(false)}>
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button id="confirm-link-button" onClick={onLinkTicket} disabled={!selectedTicketId}>
-                {linkT('linkTicket', 'Link ticket')}
-              </Button>
-            </div>
+            <FormActions
+              id="task-ticket-links"
+              form="task-ticket-links-form"
+              mode="create"
+              cancelId="cancel-link-dialog-button"
+              saveId="confirm-link-button"
+              saveLabel={linkT('linkTicket', 'Link ticket')}
+              onCancel={() => setShowLinkTicketDialog(false)}
+            />
           }
         >
           <DialogContent>
+            <Form id="task-ticket-links-form" onSubmit={() => void (onLinkTicket)()}>
             <div className="relative">
               <div className="[&_select]:z-[200] [&_[role=listbox]]:z-[200] [&_[role=presentation]]:z-[200] [&_.radix-select-content]:z-[200] [&_.radix-select-portal]:z-[200] [&_.radix-select-viewport]:z-[200]">
                   <div className="space-y-field">
@@ -798,10 +802,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     {/* Rest of the filters */}
                     <div className="grid grid-cols-2 gap-x-field gap-y-field">
                       <div className="space-y-field">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-label">
-                            {linkT('assignedToLabel', 'Assigned to')}
-                          </label>
+                        <FormField label={linkT('assignedToLabel', 'Assigned to')}>
                           <UserPicker
                             value={selectedUser}
                             onValueChange={setSelectedUser}
@@ -809,7 +810,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                             size="sm"
                           />
-                        </div>
+                        </FormField>
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-label">
                             {linkT('boardLabel', 'Board')}
@@ -826,28 +827,22 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                       </div>
 
                       <div className="space-y-field">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-label">
-                            {linkT('statusLabel', 'Status')}
-                          </label>
+                        <FormField label={linkT('statusLabel', 'Status')}>
                           <CustomSelect
                             value={selectedTicketStatus}
                             onValueChange={setSelectedTicketStatus}
                             options={statusOptions}
                             placeholder={linkT('allStatuses', 'All statuses')}
                           />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-label">
-                            {linkT('priorityLabel', 'Priority')}
-                          </label>
+                        </FormField>
+                        <FormField label={linkT('priorityLabel', 'Priority')}>
                           <CustomSelect
                             value={selectedPriority}
                             onValueChange={setSelectedPriority}
                             options={priorityOptions}
                             placeholder={linkT('allPriorities', 'All priorities')}
                           />
-                        </div>
+                        </FormField>
                       </div>
                     </div>
 
@@ -918,7 +913,7 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                             variant="ghost"
                             size="sm"
                             onClick={clearAllFilters}
-                            className="text-sm text-gray-500"
+                            className="text-gray-500"
                           >
                             {t('resetFilters', 'Reset')}
                           </Button>
@@ -927,20 +922,22 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                     </div>
                     
                     {/* Billing choice — pre-ticked: the ticket's time bills as project time */}
-                    <Checkbox
+                    <FormField layout="inline" label={linkT('billUnderProjectLabel', "Bill this ticket's time as project time")}>
+                      <Checkbox
                       id="bill-under-project-checkbox"
                       checked={billUnderProject}
                       onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBillUnderProject(e.target.checked)}
-                      label={linkT('billUnderProjectLabel', "Bill this ticket's time as project time")}
                       containerClassName="mt-field"
                     />
+                    </FormField>
 
                     {/* Tickets Dropdown */}
                     <div className="mt-field">
                       <label className="block text-sm font-medium text-gray-700 mb-label">
                         {linkT('selectTicket', 'Select ticket')}
                       </label>
-                      <TicketSelect
+                      <FormField label={t('taskTicketLinks.title')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
+              <TicketSelect
                         value={selectedTicketId}
                         onValueChange={setSelectedTicketId}
                         options={filteredTicketOptions}
@@ -949,11 +946,13 @@ const TaskTicketLinks = forwardRef<TaskTicketLinksRef, TaskTicketLinksProps>(fun
                         searchValue={searchTerm}
                         onSearchChange={setSearchTerm}
                       />
+            </FormField>
                     </div>
 
                 </div>
               </div>
             </div>
+            </Form>
           </DialogContent>
         </Dialog>
       )}

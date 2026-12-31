@@ -1,5 +1,9 @@
 'use client';
 
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useState, useEffect } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -20,7 +24,7 @@ import { importReferenceData, getAvailableReferenceData, checkImportConflicts, t
 import type { DeletionValidationResult, IStatus, IStandardStatus } from '@alga-psa/types';
 import { ChevronUp, ChevronDown, Trash2, Edit2, Palette, Info, AlertTriangle } from 'lucide-react';
 import { getProjectStatusIconComponent } from '../../../lib/projectStatusIcons';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import ColorPicker from '@alga-psa/ui/components/ColorPicker';
 import { StatusImportDialog } from '@alga-psa/ui/components/settings/dialogs/StatusImportDialog';
 import { ConflictResolutionDialog } from '@alga-psa/reference-data/components/dialogs/ConflictResolutionDialog';
@@ -432,7 +436,7 @@ export function TenantProjectTaskStatusSettings() {
                     const IconComponent = getProjectStatusIconComponent(status.icon);
                     return IconComponent ? (
                       <div
-                        className="flex items-center justify-center w-8 h-8 rounded"
+                        className="flex items-center justify-center w-5 h-5 rounded"
                         style={{ backgroundColor: status.color || '#6B7280' }}
                       >
                         <IconComponent className="w-4 h-4 text-white" />
@@ -441,7 +445,7 @@ export function TenantProjectTaskStatusSettings() {
                   })()}
                   {!status.icon && status.color && (
                     <div
-                      className="w-8 h-8 rounded border border-gray-300"
+                      className="w-5 h-5 rounded border border-gray-300"
                       style={{ backgroundColor: status.color }}
                     />
                   )}
@@ -494,20 +498,30 @@ export function TenantProjectTaskStatusSettings() {
             ? t('settings.statuses.edit_status_title', 'Edit status')
             : t('settings.statuses.create_status_title', 'Create status')}
           id="status-form-dialog"
+          footer={
+            <FormActions
+              id="tenant-project-task-status-settings"
+              form="tenant-project-task-status-settings-form"
+              mode={editingStatus ? 'edit' : 'create'}
+              cancelId="cancel-button"
+              saveId="submit-button"
+              onCancel={() => setShowDialog(false)}
+              isSaving={submitting}
+            />
+          }
         >
-          <div className="space-y-field">
+          <Form id="tenant-project-task-status-settings-form" onSubmit={handleSubmit}>
             {/* Status Name */}
-            <Input
+            <FormField label={t('settings.statuses.status_name', 'Status name')} required error={formData.name.trim() ? null : t('common:form.missing.enterName')}>
+              <Input
               id="status-name"
-              label={t('settings.statuses.status_name', 'Status name')}
               type="text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               placeholder={t('settings.statuses.status_name_placeholder', 'e.g., In progress, Blocked, etc.')}
-              required
               autoFocus
-              containerClassName="mb-0"
             />
+            </FormField>
 
             {/* Where a rename actually lands — read-only, no data is changed. */}
             {editingStatus && renameImpact && (
@@ -561,9 +575,7 @@ export function TenantProjectTaskStatusSettings() {
 
             {/* Preview */}
             <div>
-              <label className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-label">
-                {t('settings.statuses.preview', 'Preview')}
-              </label>
+              <p className="text-sm font-medium">{t('settings.statuses.preview', 'Preview')}</p>
               <div
                 className="p-tile rounded-lg border min-h-[120px]"
                 style={{
@@ -609,12 +621,9 @@ export function TenantProjectTaskStatusSettings() {
             </div>
 
             {/* Color and Icon Selection */}
-            <div className="grid grid-cols-2 gap-field">
+            <FormRow>
               {/* Color Picker */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('settings.statuses.color', 'Color')}
-                </label>
+              <FormField label={t('settings.statuses.color', 'Color')}>
                 <ColorPicker
                   currentBackgroundColor={formData.color}
                   currentTextColor={null}
@@ -628,42 +637,36 @@ export function TenantProjectTaskStatusSettings() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                      className="w-full flex items-center gap-toolbar justify-start"
                       id="color-picker-trigger"
                     >
                       <div
-                        className="w-8 h-8 rounded-md border-2 border-white shadow-sm"
+                        className="w-5 h-5 rounded-md border-2 border-white shadow-sm"
                         style={{ backgroundColor: formData.color || '#6B7280' }}
                       />
                       <div className="flex-1 text-left">
-                        <div className="text-xs text-gray-500">
-                          {t('settings.statuses.selected_color', 'Selected color')}
-                        </div>
                         <div className="text-sm font-medium">{formData.color || '#6B7280'}</div>
                       </div>
                       <Palette className="w-4 h-4 text-gray-400" />
                     </Button>
                   }
                 />
-              </div>
+              </FormField>
 
               {/* Icon Selector */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('settings.statuses.icon', 'Icon')}
-                </label>
+              <FormField label={t('settings.statuses.icon', 'Icon')}>
                 <Button
                   type="button"
                   onClick={() => setShowIconPicker(true)}
                   variant="outline"
-                  className="w-full flex items-center gap-toolbar px-4 py-2.5 justify-start h-auto"
+                  className="w-full flex items-center gap-toolbar justify-start"
                   id="icon-picker-trigger"
                 >
                   {formData.icon && (() => {
                     const IconComponent = getProjectStatusIconComponent(formData.icon);
                     return IconComponent ? (
                       <div
-                        className="flex items-center justify-center w-8 h-8 rounded"
+                        className="flex items-center justify-center w-5 h-5 rounded"
                         style={{ backgroundColor: formData.color || '#6B7280' }}
                       >
                         <IconComponent className="w-4 h-4 text-white" />
@@ -671,26 +674,25 @@ export function TenantProjectTaskStatusSettings() {
                     ) : null;
                   })()}
                   <div className="flex-1 text-left">
-                    <div className="text-xs text-gray-500">
-                      {t('settings.statuses.selected_icon', 'Selected icon')}
-                    </div>
                     <div className="text-sm font-medium">{formData.icon}</div>
                   </div>
                   <ChevronDown className="w-4 h-4 text-gray-400" />
                 </Button>
 
-                {/* Icon picker */}
-                <Dialog
+              </FormField>
+            </FormRow>
+
+            {/* Icon picker */}
+                <Dialog width="small"
                   id="status-icon-picker"
                   isOpen={showIconPicker}
                   onClose={() => setShowIconPicker(false)}
                   title={t('settings.statuses.choose_icon', 'Choose icon')}
-                  className="max-w-md"
                 >
                   <div className="space-y-block">
                     {Object.entries(iconCategories).map(([category, icons]) => (
                       <div key={category}>
-                        <h4 className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</h4>
+                        <p className="text-xs font-semibold text-gray-600 mb-head">{t(`settings.statuses.icon_categories.${category}`, category)}</p>
                         <div className="grid grid-cols-9 gap-1">
                           {icons.map((iconName) => {
                             const IconComponent = getProjectStatusIconComponent(iconName);
@@ -723,48 +725,19 @@ export function TenantProjectTaskStatusSettings() {
                     ))}
                   </div>
                 </Dialog>
-              </div>
-            </div>
 
-            {/* Is Closed Checkbox */}
-            <div className="flex items-start gap-toolbar p-tile bg-gray-50 rounded-lg border border-gray-200">
+            <FormField
+              layout="inline"
+              label={t('settings.statuses.mark_closed', 'Mark as closed status')}
+              help={t('settings.statuses.mark_closed_help', 'Tasks with this status will be considered complete')}
+            >
               <Checkbox
                 id="is-closed"
                 checked={formData.is_closed}
                 onChange={(e) => setFormData({ ...formData, is_closed: e.target.checked })}
-                containerClassName="mt-0.5"
-                label={
-                  <div className="flex-1">
-                    <span className="text-sm font-medium text-gray-700 cursor-pointer block">
-                      {t('settings.statuses.mark_closed', 'Mark as closed status')}
-                    </span>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {t('settings.statuses.mark_closed_help', 'Tasks with this status will be considered complete')}
-                    </p>
-                  </div>
-                }
               />
-            </div>
-
-            {/* Action Buttons */}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setShowDialog(false)} id="cancel-button">
-                {t('common:actions.cancel', 'Cancel')}
-              </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={submitting || !formData.name.trim()}
-                id="submit-button"
-                variant="default"
-              >
-                {submitting
-                  ? t('common:actions.saving')
-                  : editingStatus
-                    ? t('settings.statuses.update_status', 'Update status')
-                    : t('settings.statuses.create_status_title', 'Create status')}
-              </Button>
-            </DialogFooter>
-          </div>
+            </FormField>
+          </Form>
         </Dialog>
       )}
 

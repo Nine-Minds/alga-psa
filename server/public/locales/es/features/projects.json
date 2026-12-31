@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Agregar nuevo proyecto",
-    "projectNamePlaceholder": "Nombre del proyecto *",
+    "projectNamePlaceholder": "Nombre del proyecto",
     "descriptionPlaceholder": "Descripción",
     "statusLabel": "Estado *",
     "statusPlaceholder": "Seleccionar estado",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Agregar tarea",
     "editTitle": "Editar tarea",
-    "taskNameLabel": "Nombre de la tarea *",
+    "taskNameLabel": "Nombre de la tarea",
     "taskNameRequired": "Nombre de la tarea",
     "taskNamePlaceholder": "Ingrese el nombre de la tarea...",
     "descriptionLabel": "Descripción",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Miembros adicionales del equipo asignados a esta tarea",
       "assignedWhenApplied": "Este usuario se asignará cuando se aplique la plantilla",
       "dependenciesLabel": "Dependencias",
-      "newDependency": "Nueva"
+      "newDependency": "Nueva",
+      "checklistHelp": "Enumera los pasos para completar la tarea."
     },
     "wizard": {
       "next": "Siguiente",
@@ -1519,7 +1520,7 @@
   "projectPhases": {
     "addTask": "Agregar tarea",
     "addPhase": "Agregar fase",
-    "phaseNamePlaceholder": "Nombre de la fase… *",
+    "phaseNamePlaceholder": "Nombre de la fase",
     "descriptionPlaceholder": "Descripción",
     "serviceLabel": "Servicio predeterminado (para partes de tiempo)",
     "noService": "Sin servicio",

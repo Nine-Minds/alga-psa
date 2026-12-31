@@ -1,9 +1,11 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { ActionTrigger } from '@alga-psa/ui/components/ActionSurface';
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { SearchableSelect } from '@alga-psa/ui/components/SearchableSelect';
 import { Link } from 'lucide-react';
 import type { IProject, IProjectPhase, IProjectTask } from '@alga-psa/types';
@@ -162,17 +164,28 @@ export default function LinkTicketToTaskDialog({
         label={t('dialogs.linkTicketToTask.button', 'Link to task')}
       />
 
-      <Dialog
+      <Dialog width="small"
         isOpen={open}
         onClose={() => setOpen(false)}
         title={t('dialogs.linkTicketToTask.title', 'Link ticket to task')}
-        className="max-w-lg"
+        footer={
+          <FormActions
+            id="link-ticket-to-task-dialog"
+            form="link-ticket-to-task-dialog-form"
+            mode="create"
+            cancelId="link-task-cancel"
+            saveId="link-task-confirm"
+            saveLabel={isLinking
+              ? t('dialogs.linkTicketToTask.linking', 'Linking...')
+              : t('dialogs.linkTicketToTask.confirm', 'Link')}
+            onCancel={() => setOpen(false)}
+            isSaving={isLinking}
+          />
+        }
       >
+        <Form id="link-ticket-to-task-dialog-form" onSubmit={() => void (handleLink)()}>
         <div className="space-y-field">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.linkTicketToTask.projectLabel', 'Project')}
-            </label>
+          <FormField label={t('dialogs.linkTicketToTask.projectLabel', 'Project')} required error={!selectedProjectId ? t('common:form.missing.selectOption') : null}>
             <SearchableSelect
               id="link-task-project"
               value={selectedProjectId}
@@ -185,12 +198,9 @@ export default function LinkTicketToTaskDialog({
               placeholder={t('dialogs.linkTicketToTask.projectPlaceholder', 'Select a project')}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.linkTicketToTask.phaseLabel', 'Phase (optional filter)')}
-            </label>
+          <FormField label={t('dialogs.linkTicketToTask.phaseLabel', 'Phase (optional filter)')}>
             <SearchableSelect
               id="link-task-phase"
               value={selectedPhaseId}
@@ -203,12 +213,9 @@ export default function LinkTicketToTaskDialog({
               disabled={!selectedProjectId || phaseOptions.length === 0}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {t('dialogs.linkTicketToTask.taskLabel', 'Task')}
-            </label>
+          <FormField label={t('dialogs.linkTicketToTask.taskLabel', 'Task')} required error={!selectedTaskId ? t('common:form.missing.selectOption') : null}>
             <SearchableSelect
               id="link-task-select"
               value={selectedTaskId}
@@ -218,22 +225,9 @@ export default function LinkTicketToTaskDialog({
               disabled={!selectedProjectId || taskOptions.length === 0}
               dropdownMode="overlay"
             />
-          </div>
+          </FormField>
         </div>
-        <DialogFooter>
-          <Button id="link-task-cancel" variant="ghost" onClick={() => setOpen(false)}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="link-task-confirm"
-            onClick={handleLink}
-            disabled={!selectedProjectId || !selectedTaskId || isLinking}
-          >
-            {isLinking
-              ? t('dialogs.linkTicketToTask.linking', 'Linking...')
-              : t('dialogs.linkTicketToTask.confirm', 'Link')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </Dialog>
     </>
   );

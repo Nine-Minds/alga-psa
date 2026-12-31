@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Adicionar novo projeto",
-    "projectNamePlaceholder": "Nome do projeto *",
+    "projectNamePlaceholder": "Nome do projeto",
     "descriptionPlaceholder": "Descrição",
     "statusLabel": "Status *",
     "statusPlaceholder": "Selecione o status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Adicionar nova tarefa",
     "editTitle": "Editar tarefa",
-    "taskNameLabel": "Nome da tarefa *",
+    "taskNameLabel": "Nome da tarefa",
     "taskNameRequired": "Nome da tarefa",
     "taskNamePlaceholder": "Digite o nome da tarefa...",
     "descriptionLabel": "Descrição",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Membros adicionais da equipe para atribuir a esta tarefa",
       "assignedWhenApplied": "Este usuário será atribuído quando o modelo for aplicado",
       "dependenciesLabel": "Dependências",
-      "newDependency": "Nova"
+      "newDependency": "Nova",
+      "checklistHelp": "Liste as etapas necessárias para concluir a tarefa."
     },
     "wizard": {
       "next": "Próximo",
@@ -1552,7 +1553,7 @@
     "title": "Fases do projeto",
     "addTask": "Adicionar tarefa",
     "addPhase": "Adicionar fase",
-    "phaseNamePlaceholder": "Nome da fase... *",
+    "phaseNamePlaceholder": "Nome da fase",
     "descriptionPlaceholder": "Descrição",
     "serviceLabel": "Serviço padrão (para entradas de horas)",
     "noService": "Sem serviço",

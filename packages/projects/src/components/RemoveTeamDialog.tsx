@@ -1,9 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 
@@ -81,27 +82,20 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
         : tr('removeTeamAssignment', 'Remove team assignment')}
       id={id}
       footer={
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id={`${id}-cancel`}
-            variant="outline"
-            onClick={onClose}
-            disabled={submitting}
-          >
-            {t('actions.cancel', { defaultValue: 'Cancel' })}
-          </Button>
-          <Button
-            id={`${id}-confirm`}
-            variant="default"
-            onClick={handleConfirm}
-            disabled={submitting}
-          >
-            {t('actions.confirm', { defaultValue: 'Confirm' })}
-          </Button>
-        </div>
+        <FormActions
+          id="remove-team-dialog"
+          form="remove-team-dialog-form"
+          mode="create"
+          cancelId={`${id}-cancel`}
+          saveId={`${id}-confirm`}
+          saveLabel={t('actions.confirm', { defaultValue: 'Confirm' })}
+          onCancel={onClose}
+          isSaving={submitting}
+        />
       }
     >
       <DialogContent className="space-y-field">
+        <Form id="remove-team-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <RadioGroup
           name={`${id}-mode`}
           id={`${id}-mode`}
@@ -154,6 +148,7 @@ export const RemoveTeamDialog: React.FC<RemoveTeamDialogProps> = ({
             )}
           </div>
         )}
+        </Form>
       </DialogContent>
     </Dialog>
   );

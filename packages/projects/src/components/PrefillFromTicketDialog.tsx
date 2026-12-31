@@ -1,7 +1,10 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -275,9 +278,21 @@ export default function PrefillFromTicketDialog({
       isOpen={open}
       onClose={() => onOpenChange(false)}
       title={t('dialogs.prefillFromTicket.title', 'Prefill from ticket')}
-      className="max-w-xl"
+      footer={
+        <FormActions
+          id="prefill-from-ticket-dialog"
+          form="prefill-from-ticket-dialog-form"
+          mode="create"
+          cancelId="prefill-cancel-button"
+          saveId="prefill-confirm-button"
+          saveLabel={t('dialogs.prefillFromTicket.confirm', 'Prefill')}
+          onCancel={() => onOpenChange(false)}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="prefill-from-ticket-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <div className="space-y-field">
           {/* Search and Category on same line */}
           <div className="flex gap-toolbar">
@@ -305,10 +320,7 @@ export default function PrefillFromTicketDialog({
           {/* Filters grid */}
           <div className="grid grid-cols-2 gap-x-field gap-y-field">
             <div className="space-y-field">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('taskTicketLinks.assignedToLabel', 'Assigned to')}
-                </label>
+              <FormField label={t('taskTicketLinks.assignedToLabel', 'Assigned to')}>
                 <UserPicker
                   value={selectedUser}
                   onValueChange={setSelectedUser}
@@ -316,7 +328,7 @@ export default function PrefillFromTicketDialog({
                   getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
                   size="sm"
                 />
-              </div>
+              </FormField>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-label">
                   {t('taskTicketLinks.boardLabel', 'Board')}
@@ -336,28 +348,22 @@ export default function PrefillFromTicketDialog({
             </div>
 
             <div className="space-y-field">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('taskTicketLinks.statusLabel', 'Status')}
-                </label>
+              <FormField label={t('taskTicketLinks.statusLabel', 'Status')}>
                 <CustomSelect
                   value={selectedTicketStatus}
                   onValueChange={setSelectedTicketStatus}
                   options={statusOptions}
                   placeholder={t('dialogs.prefillFromTicket.allStatuses', 'All statuses')}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">
-                  {t('taskTicketLinks.priorityLabel', 'Priority')}
-                </label>
+              </FormField>
+              <FormField label={t('taskTicketLinks.priorityLabel', 'Priority')}>
                 <CustomSelect
                   value={selectedPriority}
                   onValueChange={setSelectedPriority}
                   options={priorityOptions}
                   placeholder={t('dialogs.prefillFromTicket.allPriorities', 'All priorities')}
                 />
-              </div>
+              </FormField>
             </div>
           </div>
 
@@ -425,7 +431,7 @@ export default function PrefillFromTicketDialog({
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-sm text-gray-500"
+                className="text-gray-500"
               >
                 {t('resetFilters', 'Reset')}
               </Button>
@@ -437,31 +443,27 @@ export default function PrefillFromTicketDialog({
             <label className="block text-sm font-medium text-gray-700 mb-label">
               {t('dialogs.prefillFromTicket.selectTicket', 'Select ticket')}
             </label>
-            <TicketSelect
+            <FormField label={t('taskTicketLinks.title')} required error={!selectedTicketId ? t('common:form.missing.selectOption') : null}>
+              <TicketSelect
               options={filteredOptions}
               value={selectedTicketId}
               onValueChange={setSelectedTicketId}
               searchValue={searchValue}
               onSearchChange={setSearchValue}
             />
+            </FormField>
           </div>
 
-          <Checkbox
+          <FormField layout="inline" label={t('dialogs.prefillFromTicket.linkTicketLabel', 'Link this ticket to the task')}>
+            <Checkbox
             id="prefill-link-checkbox"
             checked={shouldLink}
             onChange={(event: React.ChangeEvent<HTMLInputElement>) => setShouldLink(event.target.checked)}
-            label={t('dialogs.prefillFromTicket.linkTicketLabel', 'Link this ticket to the task')}
           />
+          </FormField>
         </div>
 
-        <DialogFooter>
-          <Button id="prefill-cancel-button" type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button id="prefill-confirm-button" type="button" onClick={handleConfirm} disabled={!selectedTicketId || isSubmitting}>
-            {t('dialogs.prefillFromTicket.confirm', 'Prefill')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

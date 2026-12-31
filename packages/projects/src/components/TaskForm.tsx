@@ -41,6 +41,8 @@ import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter, DrawerHeader } from '@alga-psa/ui/components/Drawer';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { TextEditor } from '@alga-psa/ui/editor';
@@ -1997,10 +1999,9 @@ export default function TaskForm({
           isSaving={isSubmitting}
           saveDisabled={descriptionUploads.isBusy}
           onCancel={inDrawer ? undefined : handleCancelClick}
-          onSave={outsideForm ? () => (document.getElementById('task-form') as HTMLFormElement | null)?.requestSubmit() : undefined}
-        >
-          {addTimeEntryButton}
-        </FormActions>
+          form={outsideForm ? 'task-form' : undefined}
+          extra={addTimeEntryButton}
+        />
       )}
     </div>
   );
@@ -2019,7 +2020,7 @@ export default function TaskForm({
           users={users}
         />
       )}
-      <form id="task-form" onSubmit={handleSubmit} className={`flex flex-col h-full ${inDrawer ? '' : 'overflow-hidden'}`} noValidate>
+      <Form id="task-form" onSubmit={handleSubmit}>
         {inDrawer && <DrawerHeader title={formTitle} />}
         {hasAttemptedSubmit && validationErrors.length > 0 && (
           <Alert variant="destructive" className="mb-block">
@@ -2097,7 +2098,6 @@ export default function TaskForm({
           <div>
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-toolbar">
-                <label className="block text-sm font-medium text-gray-700">{taskFormT('taskNameLabel', 'Task name *')}</label>
                 {mode === 'edit' && task?.task_id && activityCrossFeature?.renderActivityGroupControl
                   ? activityCrossFeature.renderActivityGroupControl({
                       id: 'task-form-activity-group',
@@ -2139,6 +2139,8 @@ export default function TaskForm({
                 />
               </div>
             </div>
+            <FormField label={taskFormT('taskNameLabel', 'Task name')} required
+              error={!taskName.trim() ? t('common:form.missing.enterName') : null}>
             <TextArea
               value={taskName}
               onChange={(e) => {
@@ -2146,18 +2148,15 @@ export default function TaskForm({
                 clearErrorIfSubmitted();
               }}
               placeholder={taskFormT('taskNamePlaceholder', 'Enter task name...')}
-              className={`w-full text-2xl font-bold p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] ${
-                hasAttemptedSubmit && !taskName.trim() ? 'border-destructive' : 'border-gray-300'
-              }`}
               rows={1}
               disabled={frozen('task_name')}
             />
+            </FormField>
           </div>
 
           {/* Full width Description */}
-          {fieldGate('description', <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('descriptionLabel', 'Description')}</label>
-            <GatedTextEditor
+          {fieldGate('description', <FormField label={taskFormT('descriptionLabel', 'Description')}>
+                                      <GatedTextEditor
               key={descriptionEditorKey}
               id={`task-description-${task?.task_id || 'new'}`}
               initialContent={descriptionContent}
@@ -2168,14 +2167,12 @@ export default function TaskForm({
               editable={!isSubmitting && !isFinalizingDelete && !descriptionUploads.isBusy}
               placeholder={taskFormT('descriptionPlaceholder', 'Add task description...')}
             />
-          </div>)}
+                                    </FormField>)}
 
           {/* Service (for time entry prefill) - right under description */}
           {!sharedMode && fieldGate('service_id', <div>
-            <label className="block text-sm font-medium text-gray-700 mb-label">
-              {taskFormT('serviceLabel', 'Service (for time entries)')}
-            </label>
-            <SearchableSelect
+            <FormField label={taskFormT('serviceLabel', 'Service (for time entries)')} help={taskFormT('serviceHelp', 'When set, this service will be automatically selected when creating time entries from this task.')}>
+              <SearchableSelect
               id="task-service-select"
               value={selectedServiceId || ''}
               onChange={(value) => setSelectedServiceId(value || null)}
@@ -2190,9 +2187,7 @@ export default function TaskForm({
               className="w-full"
               dropdownMode="overlay"
             />
-            <p className="text-xs text-gray-500 mt-help">
-              {taskFormT('serviceHelp', 'When set, this service will be automatically selected when creating time entries from this task.')}
-            </p>
+            </FormField>
             {!selectedServiceId && applicableInheritedService && (
               <p className="text-xs text-gray-500 mt-fact" id="task-service-inherited-hint">
                 {applicableInheritedService.source === 'phase'
@@ -2285,38 +2280,30 @@ export default function TaskForm({
             )}
 
             {/* Row 3: Start Date and Due Date */}
-            {fieldGate('start_date', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('startDateLabel', 'Start date')}</label>
-              <DatePicker
+            {fieldGate('start_date', <FormField label={taskFormT('startDateLabel', 'Start date')}>
+                                       <DatePicker
                 value={startDate}
                 onChange={setStartDate}
                 id="task-start-date-picker"
-                label={taskFormT('taskStartDateLabel', 'Task start date')}
                 placeholder={taskFormT('startDatePlaceholder', 'Select start date')}
                 maxDate={dueDate}
                 clearable
                 disabled={isSubmitting || frozen('start_date')}
               />
-            </div>)}
-            {fieldGate('due_date', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('dueDateLabel', 'Due date')}</label>
-              <DatePicker
+                                     </FormField>)}
+            {fieldGate('due_date', <FormField label={taskFormT('dueDateLabel', 'Due date')} required={true}>
+                                     <DatePicker
                 value={dueDate}
                 onChange={setDueDate}
                 id="task-due-date-picker"
-                label={taskFormT('taskDueDateLabel', 'Task due date')}
                 placeholder={taskFormT('dueDatePlaceholder', 'Select due date')}
-                required={true}
                 disabled={isSubmitting || frozen('due_date')}
               />
-            </div>)}
+                                   </FormField>)}
 
             {/* Row 4: Estimated Hours and Actual Hours */}
-            {fieldGate('estimated_hours', <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {taskFormT('estimatedHoursLabel', 'Estimated hours')}
-              </label>
-              <NumericInput
+            {fieldGate('estimated_hours', <FormField label={taskFormT('estimatedHoursLabel', 'Estimated hours')}>
+                                            <NumericInput
                 id="task-estimated-hours-input"
                 min={0}
                 step={0.5}
@@ -2325,7 +2312,7 @@ export default function TaskForm({
                 className="w-full"
                 disabled={frozen('estimated_hours')}
               />
-            </div>)}
+                                          </FormField>)}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-label">
                 {taskFormT('actualHoursLabel', 'Actual hours')}
@@ -2358,9 +2345,8 @@ export default function TaskForm({
               <div className="grid grid-cols-2 gap-block">
                 {/* Shared mode: the assignee is the MSP reference row, shown and changed in the aside. A native picker here would read "Not assigned" beside "Assigned to <name>". */}
                 {!sharedMode && fieldGate('assigned_to', <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('assignedToLabel', 'Assigned to')}</label>
-                  <UserAndTeamPicker
-                    label=""
+                  <FormField label={taskFormT('assignedToLabel', 'Assigned to')}>
+                    <UserAndTeamPicker
                     value={assignedUser ?? ''}
                     onValueChange={(value) => {
                       setAssignedUser(value === '' ? null : value);
@@ -2378,6 +2364,7 @@ export default function TaskForm({
                     getTeamAvatarUrlsBatch={sharedMode ? undefined : getTeamAvatarUrlsBatchAction}
                     disabled={frozen('assigned_to')}
                   />
+                  </FormField>
                   {assignedTeamId && (() => {
                     const assignedTeam = teams.find(t => t.team_id === assignedTeamId);
                     return assignedTeam ? (
@@ -2405,9 +2392,8 @@ export default function TaskForm({
                     ) : null;
                   })()}
                 </div>)}
-                {!sharedMode && fieldGate('resources', <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{taskFormT('additionalAgentsLabel', 'Additional agents')}</label>
-                  <MultiUserAndTeamPicker
+                {!sharedMode && fieldGate('resources', <FormField label={taskFormT('additionalAgentsLabel', 'Additional agents')}>
+                                                         <MultiUserAndTeamPicker
                     id="task-additional-agents"
                     values={([...taskResources, ...tempTaskResources]).map(r => r.additional_user_id)}
                     getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
@@ -2459,7 +2445,7 @@ export default function TaskForm({
                     size="sm"
                     placeholder={taskFormT('additionalAgentsPlaceholder', 'Select additional agents...')}
                   />
-                </div>)}
+                                                       </FormField>)}
               </div>
             </div>
           </div>
@@ -2780,7 +2766,7 @@ export default function TaskForm({
             {renderActionButtons(false)}
           </DrawerFooter>
         )}
-      </form>
+      </Form>
     </div>
   );
 
@@ -2792,7 +2778,6 @@ export default function TaskForm({
         <Dialog
           isOpen={true}
           onClose={handleCancelClick}
-          className="max-w-3xl"
           title={formTitle}
           disableFocusTrap
           footer={renderActionButtons(true)}
@@ -2816,7 +2801,7 @@ export default function TaskForm({
         cancelLabel={taskFormT('continueEditing', 'Continue editing')}
       />
 
-      <Dialog
+      <Dialog width="small"
         isOpen={isFinalizingCancel}
         onClose={() => {}}
         hideCloseButton

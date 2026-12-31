@@ -1,10 +1,12 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -83,19 +85,29 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
       isOpen={isOpen}
       onClose={onClose}
       title={box ? st('editTitle', 'Edit box {{identifier}}', { identifier: box.identifier }) : st('createTitle', 'New box')}
+      footer={
+        <FormActions
+          id="box-form-dialog"
+          form="box-form-dialog-form"
+          mode={box ? 'edit' : 'create'}
+          cancelId="staging-box-form-cancel"
+          saveId="staging-box-form-submit"
+          onCancel={onClose}
+          isSaving={isSaving}
+        />
+      }
     >
+      <Form id="box-form-dialog-form" onSubmit={() => void (handleSave)()}>
       <DialogContent className="space-y-field">
         {!box && (
           <p className="text-sm text-muted-foreground">
             {st('numbering', 'Boxes are numbered in order on this project; a number is never reused.')}
           </p>
         )}
-        <div className="space-y-label">
-          <Label htmlFor="staging-box-name">{st('name', 'Name (optional)')}</Label>
+        <FormField label={st('name', 'Name (optional)')}>
           <Input id="staging-box-name" value={name} maxLength={500} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-label">
-          <Label htmlFor="staging-box-task">{st('task', 'Task')}</Label>
+        </FormField>
+        <FormField label={st('task', 'Task')}>
           <CustomSelect
             id="staging-box-task"
             options={[
@@ -105,41 +117,30 @@ export default function BoxFormDialog({ isOpen, onClose, onSaved, projectId, box
             value={taskId}
             onValueChange={setTaskId}
           />
-        </div>
-        <div className="grid grid-cols-2 gap-field">
-          <div className="space-y-label">
-            <Label htmlFor="staging-box-location">{st('location', 'Where the box is')}</Label>
+        </FormField>
+        <FormRow>
+          <FormField label={st('location', 'Where the box is')}>
             <CustomSelect
               id="staging-box-location"
               options={[{ value: NONE, label: st('noLocation', 'Not set') }, ...locations.map((l) => ({ value: l.location_id, label: l.name }))]}
               value={locationId}
               onValueChange={setLocationId}
             />
-          </div>
-          <div className="space-y-label">
-            <Label htmlFor="staging-box-location-note">{st('locationNote', 'Shelf / bay')}</Label>
+          </FormField>
+          <FormField label={st('locationNote', 'Shelf / bay')}>
             <Input id="staging-box-location-note" value={locationNote} maxLength={500} onChange={(e) => setLocationNote(e.target.value)} />
-          </div>
-        </div>
-        <div className="space-y-label">
-          <Label htmlFor="staging-box-notes">{st('notes', 'Notes (printed on the manifest)')}</Label>
+          </FormField>
+        </FormRow>
+        <FormField label={st('notes', 'Notes (printed on the manifest)')}>
           <Input id="staging-box-notes" value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
-        </div>
+        </FormField>
         {error && (
           <Alert variant="destructive" id="staging-box-form-error">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
       </DialogContent>
-      <DialogFooter>
-        <Button id="staging-box-form-cancel" variant="outline" onClick={onClose}>
-          {t('common:actions.cancel', 'Cancel')}
-        </Button>
-        <Button id="staging-box-form-submit" onClick={handleSave} disabled={isSaving}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-          {box ? t('common:actions.saveChanges') : st('create', 'Create box')}
-        </Button>
-      </DialogFooter>
+      </Form>
     </Dialog>
   );
 }

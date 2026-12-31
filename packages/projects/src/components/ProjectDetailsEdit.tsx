@@ -536,12 +536,11 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
         </div>
 
         <DrawerFooter>
-          <Dialog
+          <Dialog width="small"
             isOpen={showCancelConfirm}
             onClose={() => setShowCancelConfirm(false)}
             title={t('projectEdit.unsavedTitle', 'Unsaved changes')}
             id="cancel-confirm-dialog"
-            className="max-w-md"
             draggable={false}
             footer={
               <div className="flex justify-end space-x-toolbar">
@@ -574,7 +573,6 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             onClose={() => setShowSaveConfirm(false)}
             title={t('common:actions.saveChanges')}
             id="save-confirm-dialog"
-            className="max-w-md"
             draggable={false}
             footer={
               <div className="flex justify-end space-x-toolbar">

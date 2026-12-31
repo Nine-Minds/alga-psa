@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "⟦Ȧḓḓ ƞḗẇ ƥřȯĵḗƈŧ⟧",
-    "projectNamePlaceholder": "⟦Ƥřȯĵḗƈŧ ƞȧḿḗ *⟧",
+    "projectNamePlaceholder": "⟦Ƥřȯĵḗƈŧ ƞȧḿḗ⟧",
     "descriptionPlaceholder": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
     "statusLabel": "⟦Şŧȧŧŭş *⟧",
     "statusPlaceholder": "⟦Şḗŀḗƈŧ şŧȧŧŭş⟧",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "⟦Ȧḓḓ ƞḗẇ ŧȧşķ⟧",
     "editTitle": "⟦Ḗḓīŧ ŧȧşķ⟧",
-    "taskNameLabel": "⟦Ŧȧşķ ƞȧḿḗ *⟧",
+    "taskNameLabel": "⟦Ŧȧşķ ƞȧḿḗ⟧",
     "taskNameRequired": "⟦Ŧȧşķ ƞȧḿḗ⟧",
     "taskNamePlaceholder": "⟦Ḗƞŧḗř ŧȧşķ ƞȧḿḗ...⟧",
     "descriptionLabel": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "⟦Ȧḓḓīŧīȯƞȧŀ ŧḗȧḿ ḿḗḿƀḗřş ŧȯ ȧşşīɠƞ ŧȯ ŧħīş ŧȧşķ⟧",
       "assignedWhenApplied": "⟦Ŧħīş ŭşḗř ẇīŀŀ ƀḗ ȧşşīɠƞḗḓ ẇħḗƞ ŧħḗ ŧḗḿƥŀȧŧḗ īş ȧƥƥŀīḗḓ⟧",
       "dependenciesLabel": "⟦Ḓḗƥḗƞḓḗƞƈīḗş⟧",
-      "newDependency": "⟦Ƞḗẇ⟧"
+      "newDependency": "⟦Ƞḗẇ⟧",
+      "checklistHelp": "⟦Ŀīşŧ ŧħḗ şŧḗƥş ƞḗḗḓḗḓ ŧȯ ƒīƞīşħ ŧħīş ŧȧşķ.⟧"
     },
     "wizard": {
       "next": "⟦Ƞḗẋŧ⟧",
@@ -1552,7 +1553,7 @@
     "title": "⟦Ƥřȯĵḗƈŧ ƥħȧşḗş⟧",
     "addTask": "⟦Ȧḓḓ ŧȧşķ⟧",
     "addPhase": "⟦Ȧḓḓ ƥħȧşḗ⟧",
-    "phaseNamePlaceholder": "⟦Ƥħȧşḗ ƞȧḿḗ... *⟧",
+    "phaseNamePlaceholder": "⟦Ƥħȧşḗ ƞȧḿḗ⟧",
     "descriptionPlaceholder": "⟦Ḓḗşƈřīƥŧīȯƞ⟧",
     "serviceLabel": "⟦Ḓḗƒȧŭŀŧ şḗřṽīƈḗ (ƒȯř ŧīḿḗ ḗƞŧřīḗş)⟧",
     "noService": "⟦Ƞȯ şḗřṽīƈḗ⟧",

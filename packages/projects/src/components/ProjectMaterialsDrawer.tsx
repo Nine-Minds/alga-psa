@@ -1,5 +1,7 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSWRConfig } from 'swr';
 import { matchEntityAssetsCacheKeys } from '@alga-psa/core/assetCacheKeys';
@@ -895,27 +897,29 @@ export default function ProjectMaterialsDrawer({
                 </div>
               </div>
               <div className="space-y-label">
-                <Label htmlFor={`${id}-edit-sale-price`}>{materialsT('salePrice', 'Sale price')}</Label>
-                <CurrencyInput
+                <FormField label={materialsT('salePrice', 'Sale price')}>
+                  <CurrencyInput
                   id={`${id}-edit-sale-price`}
                   currencyCode={editingMaterial.currency_code}
                   min={0}
                   value={fromMinorUnits(editRate, undefined, editingMaterial.currency_code)}
                   onChange={(amount) => setEditRate(toMinorUnits(amount ?? 0, undefined, editingMaterial.currency_code))}
                 />
+                </FormField>
                 <div className="text-xs text-gray-500">
                   {materialsT('salePriceOverrideHelp', 'This price applies only to this project product row.')}
                 </div>
               </div>
               <div className="space-y-label">
-                <Label htmlFor={`${id}-edit-invoice-destination`}>{materialsT('invoiceDestination', 'Invoice')}</Label>
-                <CustomSelect
+                <FormField label={materialsT('invoiceDestination', 'Invoice')}>
+                  <CustomSelect
                   id={`${id}-edit-invoice-destination`}
                   options={billingDestinationOptions}
                   value={billingSelectValue(editDestination, editScheduleEntryId)}
                   onValueChange={(value) => applyBillingSelectValue(value, setEditDestination, setEditScheduleEntryId)}
                   disabled={Boolean(projectCurrency && editingMaterial.currency_code !== projectCurrency)}
                 />
+                </FormField>
                 {projectCurrency && editingMaterial.currency_code !== projectCurrency && (
                   <div className="text-xs text-amber-700">
                     {materialsT('currencySeparateHelp', 'Products in a different currency use a separate product invoice.')}
@@ -980,9 +984,8 @@ export default function ProjectMaterialsDrawer({
             <div className="space-y-field">
               {(invoiceReview?.rows ?? []).map((row) => (
                 <label key={row.project_material_id} className="flex items-center gap-toolbar rounded border p-tile">
-                  <input
+                  <Checkbox
                     id={`${id}-invoice-row-${row.project_material_id}`}
-                    type="checkbox"
                     checked={selectedInvoiceRows.has(row.project_material_id)}
                     onChange={(event) => setSelectedInvoiceRows((current) => {
                       const next = new Set(current);

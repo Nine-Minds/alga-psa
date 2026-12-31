@@ -1,8 +1,10 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import TreeSelect, { TreeSelectOption, TreeSelectPath } from '@alga-psa/ui/components/TreeSelect';
 import { toast } from 'react-hot-toast';
 import { moveTaskToPhase } from '../actions/projectTaskActions';
@@ -77,13 +79,28 @@ export default function MoveTaskDialog({
   };
 
   return (
-    <Dialog 
+    <Dialog width="small"
       isOpen={isOpen} 
       onClose={onClose}
       title={t('dialogs.moveTask.title', 'Move task')}
-      className="max-w-lg max-h-[90vh] overflow-y-auto"
+      className="max-h-[90vh] overflow-y-auto"
+      footer={
+        <FormActions
+          id="move-task-dialog"
+          form="move-task-dialog-form"
+          mode="create"
+          cancelId='cancel-move-button'
+          saveId='confirm-move-button'
+          saveLabel={isSubmitting
+              ? t('dialogs.moveTask.moving', 'Moving...')
+              : t('dialogs.moveTask.confirm', 'Confirm move')}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="move-task-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <div className="mb-head text-sm text-gray-600">
           {t('dialogs.moveTask.message', 'Move task "{{taskName}}" to a new phase/status:', {
             taskName: task.task_name,
@@ -91,7 +108,9 @@ export default function MoveTaskDialog({
         </div>
 
           <div className="mb-block"> {/* Increased bottom margin */}
-            <TreeSelect<'project' | 'phase' | 'status'>
+            <FormField label={t('taskForm.moveToLabel')} required error={!selectedTargetPath?.['phase'] || (selectedTargetPath?.['phase'] === task.phase_id &&
+                (!selectedTargetPath?.['status'] || selectedTargetPath?.['status'] === task.project_status_mapping_id)) ? t('common:form.missing.selectOption') : null}>
+              <TreeSelect<'project' | 'phase' | 'status'>
                 // Use status if selected, otherwise phase, to show full path including status
                 value={selectedTargetPath?.['status'] || selectedTargetPath?.['phase'] || ''}
                 selectedPath={selectedTargetPath ?? undefined}
@@ -104,29 +123,12 @@ export default function MoveTaskDialog({
                 showReset={false}
                 allowEmpty={false}
             />
+            </FormField>
           </div>
 
         {/* No switches needed for move */}
 
-        <DialogFooter>
-          <Button id='cancel-move-button' variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id='confirm-move-button'
-            onClick={handleConfirm}
-            disabled={
-              !selectedTargetPath?.['phase'] ||
-              (selectedTargetPath?.['phase'] === task.phase_id &&
-                (!selectedTargetPath?.['status'] || selectedTargetPath?.['status'] === task.project_status_mapping_id)) ||
-              isSubmitting
-            }
-          >
-            {isSubmitting
-              ? t('dialogs.moveTask.moving', 'Moving...')
-              : t('dialogs.moveTask.confirm', 'Confirm move')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -1,8 +1,9 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 
@@ -56,59 +57,13 @@ export function DeleteStatusColumnDialog({
   const blocked = needsTarget && moveTargets.length === 0;
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen
       onClose={onCancel}
       title={t('settings.statuses.confirm_delete_title', 'Delete status')}
-      className="max-w-sm"
       id={`${idPrefix}-delete-dialog`}
-    >
-      <div className="space-y-field">
-        {needsTarget ? (
-          <>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {t('settings.statuses.delete_has_tasks', {
-                statusName: request.name,
-                count: request.taskCount,
-                defaultValue: '"{{statusName}}" has {{count}} task(s). Move them to:',
-              })}
-            </p>
-            {blocked ? (
-              <p className="text-sm text-destructive">
-                {t(
-                  'settings.statuses.delete_no_move_target',
-                  'There is no other status column to move these tasks into. Add another column first.'
-                )}
-              </p>
-            ) : (
-              <CustomSelect
-                value={moveToId}
-                onValueChange={(value) => setPick({ requestId: request.id, moveToId: value })}
-                options={moveTargets.map((target) => ({
-                  value: target.id,
-                  label: target.isClosed
-                    ? `${target.name} ${t('settings.statuses.closed_badge', '(Closed)')}`
-                    : target.name,
-                }))}
-                id={`${idPrefix}-move-target-select`}
-              />
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-gray-600 dark:text-gray-400">
-            {t('settings.statuses.confirm_delete', {
-              statusName: request.name,
-              defaultValue: 'Remove "{{statusName}}"?',
-            })}
-          </p>
-        )}
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          {t(
-            'settings.statuses.delete_scope_help',
-            'This removes the column from this scope only. The status stays in your task status library.'
-          )}
-        </p>
-        <DialogFooter>
+      footer={
+        <>
           <Button
             id={`${idPrefix}-cancel-delete`}
             variant="outline"
@@ -129,7 +84,57 @@ export function DeleteStatusColumnDialog({
               ? t('settings.statuses.delete_and_move', { defaultValue: 'Move & delete' })
               : t('common:actions.delete', 'Delete')}
           </Button>
-        </DialogFooter>
+        </>
+      }
+    >
+      <div className="space-y-field">
+        {needsTarget ? (
+          <>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {t('settings.statuses.delete_has_tasks', {
+                statusName: request.name,
+                count: request.taskCount,
+                defaultValue: '"{{statusName}}" has {{count}} task(s). Move them to:',
+              })}
+            </p>
+            {blocked ? (
+              <p className="text-sm text-destructive">
+                {t(
+                  'settings.statuses.delete_no_move_target',
+                  'There is no other status column to move these tasks into. Add another column first.'
+                )}
+              </p>
+            ) : (
+              <FormField label={t('settings.statuses.choose_status', 'Choose a status')}>
+              <CustomSelect
+                value={moveToId}
+                onValueChange={(value) => setPick({ requestId: request.id, moveToId: value })}
+                options={moveTargets.map((target) => ({
+                  value: target.id,
+                  label: target.isClosed
+                    ? `${target.name} ${t('settings.statuses.closed_badge', '(Closed)')}`
+                    : target.name,
+                }))}
+                id={`${idPrefix}-move-target-select`}
+              />
+            </FormField>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {t('settings.statuses.confirm_delete', {
+              statusName: request.name,
+              defaultValue: 'Remove "{{statusName}}"?',
+            })}
+          </p>
+        )}
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          {t(
+            'settings.statuses.delete_scope_help',
+            'This removes the column from this scope only. The status stays in your task status library.'
+          )}
+        </p>
+
       </div>
     </Dialog>
   );

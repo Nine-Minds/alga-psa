@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -97,8 +98,13 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
           <div className="max-h-56 overflow-y-auto rounded border p-2 space-y-fact">
             {boxes.length === 0 && <p className="text-sm text-muted-foreground">{st('noBoxes', 'No boxes yet.')}</p>}
             {boxes.map((box) => (
-              <Checkbox
-                key={box.container_id}
+              <FormField key={box.container_id} layout="inline" label={st('boxOption', '{{identifier}} (box {{n}} of {{total}}){{name}}', {
+                  identifier: box.identifier,
+                  n: box.position.n,
+                  total: box.position.total,
+                  name: box.name ? `: ${box.name}` : '',
+                })}>
+                <Checkbox
                 id={`staging-print-box-${box.container_id}`}
                 checked={chosen.has(box.container_id)}
                 onChange={(event) => {
@@ -107,24 +113,19 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
                   else next.delete(box.container_id);
                   setChosen(next);
                 }}
-                label={st('boxOption', '{{identifier}} (box {{n}} of {{total}}){{name}}', {
-                  identifier: box.identifier,
-                  n: box.position.n,
-                  total: box.position.total,
-                  name: box.name ? `: ${box.name}` : '',
-                })}
               />
+              </FormField>
             ))}
           </div>
-          <Checkbox
+          <FormField layout="inline" label={st('includeUnboxed', 'Also print staged items that are not in a box')}>
+            <Checkbox
             id="staging-print-unboxed"
             checked={includeUnboxed}
             onChange={(event) => setIncludeUnboxed((event.target as HTMLInputElement).checked)}
-            label={st('includeUnboxed', 'Also print staged items that are not in a box')}
           />
+          </FormField>
         </div>
-        <div className="space-y-label">
-          <Label htmlFor="staging-print-layout">{st('layout', 'Layout')}</Label>
+        <FormField label={st('layout', 'Layout')}>
           <CustomSelect
             id="staging-print-layout"
             options={Object.entries(LABEL_LAYOUT_PRESETS).map(([value, p]) => ({
@@ -134,7 +135,7 @@ export default function StagingBulkPrintDialog({ isOpen, onClose, boxes, lines, 
             value={preset}
             onValueChange={(value) => isLabelLayoutPresetId(value) && setPreset(value)}
           />
-        </div>
+        </FormField>
         <p className="text-sm" id="staging-print-count">
           {st('count', '{{count}} label(s) in one PDF.', { count: plan.labels.length })}
         </p>

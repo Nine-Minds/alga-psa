@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Nieuw project toevoegen",
-    "projectNamePlaceholder": "Projectnaam *",
+    "projectNamePlaceholder": "Projectnaam",
     "descriptionPlaceholder": "Beschrijving",
     "statusLabel": "Status *",
     "statusPlaceholder": "Selecteer status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Nieuwe taak toevoegen",
     "editTitle": "Taak bewerken",
-    "taskNameLabel": "Taaknaam *",
+    "taskNameLabel": "Taaknaam",
     "taskNameRequired": "Taaknaam",
     "taskNamePlaceholder": "Voer de taaknaam in...",
     "descriptionLabel": "Beschrijving",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Extra teamleden om aan deze taak toe te wijzen",
       "assignedWhenApplied": "Deze gebruiker wordt toegewezen wanneer het sjabloon wordt toegepast",
       "dependenciesLabel": "Afhankelijkheden",
-      "newDependency": "Nieuw"
+      "newDependency": "Nieuw",
+      "checklistHelp": "Vermeld de stappen om deze taak af te ronden."
     },
     "wizard": {
       "next": "Volgende",
@@ -1519,7 +1520,7 @@
   "projectPhases": {
     "addTask": "Taak toevoegen",
     "addPhase": "Fase toevoegen",
-    "phaseNamePlaceholder": "Fasenaam… *",
+    "phaseNamePlaceholder": "Fasenaam",
     "descriptionPlaceholder": "Beschrijving",
     "serviceLabel": "Standaardservice (voor tijdinvoer)",
     "noService": "Geen service",

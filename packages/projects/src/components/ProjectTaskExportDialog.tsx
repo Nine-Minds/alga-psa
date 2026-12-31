@@ -1,5 +1,6 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -205,7 +206,6 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title={exportT('title', 'Export project tasks')}
-      className="max-w-lg"
       footer={footer}
     >
       <DialogContent>
@@ -249,15 +249,15 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                 <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {phases.map((phase) => (
-                    <Checkbox
-                      key={phase.phase_id}
+                    <FormField key={phase.phase_id} layout="inline" label={phase.phase_name}>
+                      <Checkbox
                       id={`export-phase-${phase.phase_id}`}
-                      label={phase.phase_name}
                       checked={selectedPhaseIds.has(phase.phase_id)}
                       onChange={() => togglePhase(phase.phase_id)}
                       size="sm"
                       skipRegistration
                     />
+                    </FormField>
                   ))}
                 </div>
               </div>
@@ -290,10 +290,7 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
               <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
                 <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
                   {EXPORT_FIELDS.map((field) => (
-                    <Checkbox
-                      key={field.key}
-                      id={`export-field-${field.key}`}
-                      label={exportT(`fields.${field.key === 'task_name' ? 'taskName'
+                    <FormField key={field.key} layout="inline" label={exportT(`fields.${field.key === 'task_name' ? 'taskName'
                         : field.key === 'is_closed' ? 'isClosed'
                         : field.key === 'task_type' ? 'taskType'
                         : field.key === 'assigned_to' ? 'assignedTo'
@@ -305,12 +302,15 @@ const ProjectTaskExportDialog: React.FC<ProjectTaskExportDialogProps> = ({
                         : field.key === 'checklist_progress' ? 'checklistProgress'
                         : field.key === 'created_at' ? 'createdAt'
                         : field.key === 'updated_at' ? 'updatedAt'
-                        : field.key}`, field.label)}
+                        : field.key}`, field.label)}>
+                      <Checkbox
+                      id={`export-field-${field.key}`}
                       checked={selectedFields.has(field.key)}
                       onChange={() => toggleField(field.key)}
                       size="sm"
                       skipRegistration
                     />
+                    </FormField>
                   ))}
                 </div>
               </div>

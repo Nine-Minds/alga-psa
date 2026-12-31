@@ -1,8 +1,10 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -217,26 +219,18 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
   }
 
   const footer = (
-    <div className="flex gap-toolbar justify-end">
-      <Button
-        id="apply-template-cancel"
-        type="button"
-        variant="outline"
-        onClick={onClose}
-      >
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="apply-template-submit"
-        type="button"
-        disabled={loading}
-        onClick={() => (document.getElementById('apply-template-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {loading
+    <FormActions
+      id="apply-template-dialog"
+      form="apply-template-dialog-form"
+      mode="create"
+      cancelId="apply-template-cancel"
+      saveId="apply-template-submit"
+      saveLabel={loading
           ? t('templates.apply.creating', 'Creating...')
           : t('templates.apply.create', 'Create project')}
-      </Button>
-    </div>
+      onCancel={onClose}
+      isSaving={loading}
+    />
   );
 
   return (
@@ -245,11 +239,10 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
       isOpen={open}
       onClose={onClose}
       title={t('templates.apply.title', 'Create project from template')}
-      className="max-w-3xl"
       disableFocusTrap
       footer={footer}
     >
-      <form id="apply-template-dialog-form" onSubmit={handleSubmit} className="space-y-field">
+      <Form id="apply-template-dialog-form" onSubmit={handleSubmit}>
           {submitError && (
             <Alert variant="destructive">
               <AlertDescription>
@@ -277,10 +270,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               </AlertDescription>
             </Alert>
           )}
-          <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.apply.templateLabel', 'Template *')}
-            </label>
+          <FormField label={t('templates.apply.templateLabel', 'Template')} required error={String((formData.template_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
               id="apply-template-select"
               value={formData.template_id}
@@ -292,12 +282,9 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               placeholder={t('templates.apply.templatePlaceholder', 'Select a template')}
               className={hasAttemptedSubmit && !formData.template_id ? 'ring-1 ring-red-500' : ''}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.apply.projectNameLabel', 'Project name *')}
-            </label>
+          <FormField label={t('templates.apply.projectNameLabel', 'Project name')} required error={String((formData.project_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
             <Input
               id="apply-template-project-name"
               value={formData.project_name}
@@ -305,12 +292,9 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               placeholder={t('templates.apply.projectNamePlaceholder', 'Enter project name')}
               className={hasAttemptedSubmit && !formData.project_name.trim() ? 'ring-1 ring-red-500' : ''}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.apply.clientLabel', 'Client *')}
-            </label>
+          <FormField label={t('templates.apply.clientLabel', 'Client')} required>
             <ClientPicker
               id="apply-template-client"
               selectedClientId={formData.client_id || null}
@@ -323,12 +307,9 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               className={hasAttemptedSubmit && !formData.client_id ? 'ring-1 ring-red-500' : ''}
               onAddNew={() => setIsQuickAddClientOpen(true)}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.apply.statusLabel', 'Status *')}
-            </label>
+          <FormField label={t('templates.apply.statusLabel', 'Status')} required error={String((formData.status_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
             <CustomSelect
               id="apply-template-status"
               value={formData.status_id}
@@ -342,12 +323,9 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               addNewLabel={t('settings.statuses.create_new', 'New status')}
               className={hasAttemptedSubmit && !formData.status_id ? 'ring-1 ring-red-500' : ''}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label className="block text-sm font-medium mb-label">
-              {t('templates.apply.startDateLabel', 'Start date (optional)')}
-            </label>
+          <FormField label={t('templates.apply.startDateLabel', 'Start date (optional)')}>
             <DatePicker
               id="apply-template-start-date"
               value={startDate}
@@ -355,7 +333,7 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
               placeholder={t('templates.apply.startDatePlaceholder', 'Select start date')}
               clearable
             />
-          </div>
+          </FormField>
 
           {/* Customization Options Section */}
           <div className="border-t pt-field">
@@ -370,23 +348,25 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                   {t('templates.apply.elementsToCopy', 'Template elements to copy')}
                 </Label>
                 <div className="space-y-field ml-2">
-                  <Checkbox
+                  <FormField layout="inline" label={t('templates.apply.copyPhases', 'Copy phases')}>
+                    <Checkbox
                     id="copy-phases-checkbox"
-                    label={t('templates.apply.copyPhases', 'Copy phases')}
                     checked={options.copyPhases}
                     onChange={(e) => setOptions({ ...options, copyPhases: e.target.checked })}
                     containerClassName="mb-2"
                   />
-                  <Checkbox
+                  </FormField>
+                  <FormField layout="inline" label={t('templates.apply.copyStatuses', 'Copy statuses')}>
+                    <Checkbox
                     id="copy-statuses-checkbox"
-                    label={t('templates.apply.copyStatuses', 'Copy statuses')}
                     checked={options.copyStatuses}
                     onChange={(e) => setOptions({ ...options, copyStatuses: e.target.checked })}
                     containerClassName="mb-2"
                   />
-                  <Checkbox
+                  </FormField>
+                  <FormField layout="inline" label={t('templates.apply.copyTasks', 'Copy tasks')}>
+                    <Checkbox
                     id="copy-tasks-checkbox"
-                    label={t('templates.apply.copyTasks', 'Copy tasks')}
                     checked={options.copyTasks}
                     onChange={(e) => {
                       setOptions({
@@ -400,38 +380,39 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                     }}
                     containerClassName="mb-2"
                   />
-                  <Checkbox
+                  </FormField>
+                  <FormField layout="inline" label={t('templates.apply.copyDependencies', 'Copy dependencies')}>
+                    <Checkbox
                     id="copy-dependencies-checkbox"
-                    label={t('templates.apply.copyDependencies', 'Copy dependencies')}
                     checked={options.copyDependencies}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyDependencies: e.target.checked })}
                     containerClassName="mb-2"
                   />
-                  <Checkbox
+                  </FormField>
+                  <FormField layout="inline" label={t('templates.apply.copyChecklists', 'Copy checklists')}>
+                    <Checkbox
                     id="copy-checklists-checkbox"
-                    label={t('templates.apply.copyChecklists', 'Copy checklists')}
                     checked={options.copyChecklists}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyChecklists: e.target.checked })}
                     containerClassName="mb-2"
                   />
-                  <Checkbox
+                  </FormField>
+                  <FormField layout="inline" label={t('templates.apply.copyTaskServices', 'Copy task services')}>
+                    <Checkbox
                     id="copy-services-checkbox"
-                    label={t('templates.apply.copyTaskServices', 'Copy task services')}
                     checked={options.copyServices}
                     disabled={!options.copyTasks}
                     onChange={(e) => setOptions({ ...options, copyServices: e.target.checked })}
                     containerClassName="mb-2"
                   />
+                  </FormField>
                 </div>
               </div>
 
               {/* Assignment Options */}
-              <div>
-                <Label className="block text-sm font-medium mb-label">
-                  {t('templates.apply.taskAssignments', 'Task assignments')}
-                </Label>
+              <FormField label={t('templates.apply.taskAssignments', 'Task assignments')}>
                 <RadioGroup
                   id="task-assignment-option"
                   name="task-assignment-option"
@@ -443,11 +424,11 @@ export function ApplyTemplateDialog({ open, onClose, onSuccess, initialTemplateI
                     { value: 'all', label: t('templates.apply.assignmentOptions.all', 'Copy all agents (primary + additional)') },
                   ]}
                 />
-              </div>
+              </FormField>
             </div>
           </div>
 
-        </form>
+        </Form>
     </Dialog>
     {renderQuickAddClient({
       open: isQuickAddClientOpen,

@@ -1,8 +1,9 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Circle } from 'lucide-react';
@@ -287,7 +288,6 @@ export function TemplateStatusManager({
         isOpen={open}
         onClose={onClose}
         title={t('templates.statuses.manage_title')}
-        className="max-w-lg"
         id="template-status-manager-dialog"
       >
         <DialogContent>
@@ -297,10 +297,7 @@ export function TemplateStatusManager({
             </p>
 
             {phases.length > 0 && (
-              <div className="space-y-label">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t('settings.statuses.scope_label')}
-                </label>
+              <FormField label={t('settings.statuses.scope_label')}>
                 <CustomSelect
                   value={selectedScope}
                   onValueChange={setSelectedScope}
@@ -312,7 +309,7 @@ export function TemplateStatusManager({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
             )}
 
             {selectedTemplatePhaseId && (
@@ -422,8 +419,7 @@ export function TemplateStatusManager({
 
             {/* Add Status */}
             {editableMappings && (
-              <div className="border-t pt-field">
-                <h4 className="text-sm font-medium mb-head">{t('templates.statuses.add_title')}</h4>
+              <FormField label={t('templates.statuses.add_title')}>
                 <div className="flex gap-toolbar">
                   {unusedStatuses.length > 0 ? (
                     <>
@@ -457,15 +453,9 @@ export function TemplateStatusManager({
                     label={t('templates.statuses.create_new')}
                   />
                 </div>
-              </div>
+              </FormField>
             )}
           </div>
-
-          <DialogFooter>
-            <Button id="close-status-manager" onClick={onClose}>
-              {t('common:actions.done', { defaultValue: 'Done' })}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Voeg nuwe projek by",
-    "projectNamePlaceholder": "Projeknaam *",
+    "projectNamePlaceholder": "Projeknaam",
     "descriptionPlaceholder": "Beskrywing",
     "statusLabel": "Status *",
     "statusPlaceholder": "Kies status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Voeg nuwe taak by",
     "editTitle": "Wysig taak",
-    "taskNameLabel": "Taaknaam *",
+    "taskNameLabel": "Taaknaam",
     "taskNameRequired": "Taaknaam",
     "taskNamePlaceholder": "Voer taaknaam in...",
     "descriptionLabel": "Beskrywing",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Bykomende spanlede om aan hierdie taak toe te wys",
       "assignedWhenApplied": "Hierdie gebruiker sal toegewys word wanneer die sjabloon toegepas word.",
       "dependenciesLabel": "Afhanklikhede",
-      "newDependency": "Nuut"
+      "newDependency": "Nuut",
+      "checklistHelp": "Lys die stappe om hierdie taak te voltooi."
     },
     "wizard": {
       "next": "Volgende",
@@ -1552,7 +1553,7 @@
     "title": "Projekfases",
     "addTask": "Voeg taak by",
     "addPhase": "Voeg fase by",
-    "phaseNamePlaceholder": "Fasenaam... *",
+    "phaseNamePlaceholder": "Fasenaam",
     "descriptionPlaceholder": "Beskrywing",
     "serviceLabel": "Verstekdiens (vir tydinskrywings)",
     "noService": "Geen diens",

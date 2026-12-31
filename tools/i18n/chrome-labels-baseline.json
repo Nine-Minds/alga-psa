@@ -37,7 +37,7 @@
     "arrow": 1,
     "addNew": 2,
     "createNew": 4,
-    "requiredStar": 17
+    "requiredStar": 14
   },
   "features/tickets": {
     "cancel": 10,

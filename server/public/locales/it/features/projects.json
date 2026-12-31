@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Aggiungi nuovo progetto",
-    "projectNamePlaceholder": "Nome progetto *",
+    "projectNamePlaceholder": "Nome progetto",
     "descriptionPlaceholder": "Descrizione",
     "statusLabel": "Stato *",
     "statusPlaceholder": "Seleziona stato",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Aggiungi attività",
     "editTitle": "Modifica attività",
-    "taskNameLabel": "Nome attività *",
+    "taskNameLabel": "Nome attività",
     "taskNameRequired": "Nome attività",
     "taskNamePlaceholder": "Inserisci il nome dell’attività...",
     "descriptionLabel": "Descrizione",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Altri membri del team da assegnare a questa attività",
       "assignedWhenApplied": "Questo utente verrà assegnato quando il modello sarà applicato",
       "dependenciesLabel": "Dipendenze",
-      "newDependency": "Nuova"
+      "newDependency": "Nuova",
+      "checklistHelp": "Elenca i passaggi necessari per completare l’attività."
     },
     "wizard": {
       "next": "Avanti",
@@ -1519,7 +1520,7 @@
   "projectPhases": {
     "addTask": "Aggiungi attività",
     "addPhase": "Aggiungi fase",
-    "phaseNamePlaceholder": "Nome fase… *",
+    "phaseNamePlaceholder": "Nome fase",
     "descriptionPlaceholder": "Descrizione",
     "serviceLabel": "Servizio predefinito (per registrazioni ore)",
     "noService": "Nessun servizio",

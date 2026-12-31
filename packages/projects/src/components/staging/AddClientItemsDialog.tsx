@@ -1,11 +1,12 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -97,13 +98,24 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
   };
 
   return (
-    <Dialog id="staging-client-items-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Add client-provided item')}>
+    <Dialog id="staging-client-items-dialog" isOpen={isOpen} onClose={onClose} title={st('title', 'Add client-provided item')}  footer={
+        <FormActions
+          id="add-client-items-dialog"
+          form="add-client-items-dialog-form"
+          mode="create"
+          cancelId="staging-client-items-cancel"
+          saveId="staging-client-items-submit"
+          onCancel={onClose}
+          isSaving={isSaving}
+        />
+      }
+    >
+      <Form id="add-client-items-dialog-form" onSubmit={() => void (handleAdd)()}>
       <DialogContent className="space-y-field">
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Track equipment the client provides through staging and boxes. It never becomes stock and is never billed.')}
         </p>
-        <div className="space-y-label">
-          <Label htmlFor="staging-client-items-kind">{st('kind', 'What is it?')}</Label>
+        <FormField label={st('kind', 'What is it?')}>
           <CustomSelect
             id="staging-client-items-kind"
             options={[
@@ -113,10 +125,9 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             value={mode}
             onValueChange={(value) => setMode(value as typeof mode)}
           />
-        </div>
+        </FormField>
         {mode === 'client_asset' ? (
-          <div className="space-y-label">
-            <Label htmlFor="staging-client-items-asset">{st('asset', 'Asset')}</Label>
+          <FormField label={st('asset', 'Asset')}>
             <AsyncSearchableSelect
               id="staging-client-items-asset"
               value={assetId}
@@ -134,20 +145,20 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
               dropdownMode="overlay"
               maxListHeight="200px"
             />
-          </div>
+          </FormField>
         ) : (
           <div className="grid grid-cols-3 gap-field">
             <div className="col-span-2 space-y-label">
-              <Label htmlFor="staging-client-items-description">{st('description', 'Description')}</Label>
-              <Input
+              <FormField label={st('description', 'Description')}>
+                <Input
                 id="staging-client-items-description"
                 value={description}
                 maxLength={500}
                 onChange={(event) => setDescription(event.target.value)}
               />
+              </FormField>
             </div>
-            <div className="space-y-label">
-              <Label htmlFor="staging-client-items-quantity">{st('quantity', 'Quantity')}</Label>
+            <FormField label={st('quantity', 'Quantity')}>
               <NumericInput
                 id="staging-client-items-quantity"
                 maxDecimals={0}
@@ -155,11 +166,10 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
                 value={quantity}
                 onChange={setQuantity}
               />
-            </div>
+            </FormField>
           </div>
         )}
-        <div className="space-y-label">
-          <Label htmlFor="staging-client-items-task">{st('task', 'Task')}</Label>
+        <FormField label={st('task', 'Task')}>
           <CustomSelect
             id="staging-client-items-task"
             options={[
@@ -169,22 +179,14 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             value={taskId}
             onValueChange={setTaskId}
           />
-        </div>
+        </FormField>
         {error && (
           <Alert variant="destructive" id="staging-client-items-error">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
       </DialogContent>
-      <DialogFooter>
-        <Button id="staging-client-items-cancel" variant="outline" onClick={onClose}>
-          {t('common:actions.cancel', 'Cancel')}
-        </Button>
-        <Button id="staging-client-items-submit" onClick={handleAdd} disabled={isSaving}>
-          {isSaving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
-          {st('submit', 'Add')}
-        </Button>
-      </DialogFooter>
+      </Form>
     </Dialog>
   );
 }

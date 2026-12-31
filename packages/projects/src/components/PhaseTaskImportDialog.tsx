@@ -818,11 +818,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
   }
 
   return (
-    <Dialog
+    <Dialog width="sections"
       isOpen={isOpen}
       onClose={handleClose}
       title={importT('title', 'Import phases & tasks')}
-      className="max-w-5xl"
       footer={notifyChoice ? <div className="space-y-block">{notifyChoice}{footer}</div> : footer}
     >
       <DialogContent>
@@ -1585,12 +1584,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           <Alert variant="warning" className="mt-block">
             <AlertDescription>
               <label className="flex items-start gap-toolbar cursor-pointer">
-                <input
+                <Checkbox
                   id="phase-task-import-repeat-confirm"
-                  type="checkbox"
                   checked={repeatConfirmed}
                   onChange={(e) => setRepeatConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
                 />
                 <div>
                   <span className="font-medium">
@@ -1608,12 +1605,10 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
           <Alert variant="warning" className="mt-block">
             <AlertDescription>
               <label className="flex items-start gap-toolbar cursor-pointer">
-                <input
+                <Checkbox
                   id="phase-task-import-large-confirm"
-                  type="checkbox"
                   checked={importConfirmed}
                   onChange={(e) => setImportConfirmed(e.target.checked)}
-                  className="mt-1 text-primary-500"
                 />
                 <div>
                   <span className="font-medium">

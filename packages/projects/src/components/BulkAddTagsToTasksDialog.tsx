@@ -1,8 +1,10 @@
 'use client';
 
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { QuickAddTagPicker } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
@@ -45,14 +47,31 @@ export default function BulkAddTagsToTasksDialog({
   };
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={t('bulk.tags.dialogTitle', 'Add tags to selected tasks')}
-      className="max-w-md"
+      footer={
+        <FormActions
+          id="bulk-add-tags-to-tasks-dialog"
+          form="bulk-add-tags-to-tasks-dialog-form"
+          mode="create"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          saveLabel={isSubmitting
+              ? t('bulk.tags.submitting', 'Adding tags...')
+              : t('bulk.tags.confirm', {
+                  count: taskCount,
+                  defaultValue: taskCount === 1 ? 'Add tags to {{count}} task' : 'Add tags to {{count}} tasks',
+                })}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="bulk-add-tags-to-tasks-dialog-form" onSubmit={() => void (handleConfirm)()}>
         {failed.length > 0 && (
           <Alert variant="destructive" className="mb-block">
             <AlertDescription>
@@ -77,7 +96,8 @@ export default function BulkAddTagsToTasksDialog({
           )}
         </div>
         <div className="mb-block">
-          <QuickAddTagPicker
+          <FormField label={t('taskForm.tagsTitle')} required error={!hasTags ? t('common:form.missing.addTag') : null}>
+              <QuickAddTagPicker
             id={`${idPrefix}-picker`}
             entityType="project_task"
             pendingTags={pendingTags}
@@ -85,20 +105,9 @@ export default function BulkAddTagsToTasksDialog({
             placeholder={t('bulk.tags.placeholder', 'Type a tag and press Enter')}
             disabled={isSubmitting}
           />
+            </FormField>
         </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || !hasTags}>
-            {isSubmitting
-              ? t('bulk.tags.submitting', 'Adding tags...')
-              : t('bulk.tags.confirm', {
-                  count: taskCount,
-                  defaultValue: taskCount === 1 ? 'Add tags to {{count}} task' : 'Add tags to {{count}} tasks',
-                })}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

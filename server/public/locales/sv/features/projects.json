@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Lägg till nytt projekt",
-    "projectNamePlaceholder": "Projektnamn *",
+    "projectNamePlaceholder": "Projektnamn",
     "descriptionPlaceholder": "Beskrivning",
     "statusLabel": "Status *",
     "statusPlaceholder": "Välj status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Lägg till ny uppgift",
     "editTitle": "Redigera uppgift",
-    "taskNameLabel": "Uppgiftsnamn *",
+    "taskNameLabel": "Uppgiftsnamn",
     "taskNameRequired": "Uppgiftsnamn",
     "taskNamePlaceholder": "Ange uppgiftsnamn…",
     "descriptionLabel": "Beskrivning",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Ytterligare teammedlemmar att tilldela uppgiften",
       "assignedWhenApplied": "Den här användaren tilldelas när mallen tillämpas",
       "dependenciesLabel": "Beroenden",
-      "newDependency": "Nytt"
+      "newDependency": "Nytt",
+      "checklistHelp": "Ange stegen som krävs för att slutföra uppgiften."
     },
     "wizard": {
       "next": "Nästa",
@@ -1552,7 +1553,7 @@
     "title": "Projektfaser",
     "addTask": "Lägg till uppgift",
     "addPhase": "Lägg till fas",
-    "phaseNamePlaceholder": "Fasnamn… *",
+    "phaseNamePlaceholder": "Fasnamn",
     "descriptionPlaceholder": "Beskrivning",
     "serviceLabel": "Standardtjänst (för tidposter)",
     "noService": "Ingen tjänst",

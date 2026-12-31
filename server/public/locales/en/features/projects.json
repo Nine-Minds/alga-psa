@@ -135,7 +135,7 @@
   },
   "quickAdd": {
     "title": "Add new project",
-    "projectNamePlaceholder": "Project name *",
+    "projectNamePlaceholder": "Project name",
     "descriptionPlaceholder": "Description",
     "statusLabel": "Status *",
     "statusPlaceholder": "Select status",
@@ -316,7 +316,7 @@
   "taskForm": {
     "addTitle": "Add new task",
     "editTitle": "Edit task",
-    "taskNameLabel": "Task name *",
+    "taskNameLabel": "Task name",
     "taskNameRequired": "Task name",
     "taskNamePlaceholder": "Enter task name...",
     "descriptionLabel": "Description",
@@ -1312,7 +1312,8 @@
       "additionalAgentsHelp": "Additional team members to assign to this task",
       "assignedWhenApplied": "This user will be assigned when the template is applied",
       "dependenciesLabel": "Dependencies",
-      "newDependency": "New"
+      "newDependency": "New",
+      "checklistHelp": "List the steps needed to finish this task."
     },
     "wizard": {
       "next": "Next",
@@ -1552,7 +1553,7 @@
     "title": "Project phases",
     "addTask": "Add task",
     "addPhase": "Add phase",
-    "phaseNamePlaceholder": "Phase name... *",
+    "phaseNamePlaceholder": "Phase name",
     "descriptionPlaceholder": "Description",
     "serviceLabel": "Default service (for time entries)",
     "noService": "No service",

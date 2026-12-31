@@ -1,5 +1,8 @@
 // server/src/components/projects/PhaseQuickAdd.tsx
 'use client'
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useEffect, useState } from 'react';
 import { IProjectPhase } from '@alga-psa/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -98,7 +101,7 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
       mode="create"
       isSaving={isSubmitting}
       onCancel={handleCancel}
-      onSave={() => (document.getElementById('phase-quick-add-form') as HTMLFormElement | null)?.requestSubmit()}
+      form="phase-quick-add-form"
     />
   );
 
@@ -110,56 +113,47 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
         onClose();
       }}
       title={t('projectPhases.addPhase', 'Add phase')}
-      className="max-w-2xl"
       footer={footer}
     >
       <DialogContent>
-          {hasAttemptedSubmit && !phaseName.trim() && (
-            <Alert variant="destructive" className="mb-block">
-              <AlertDescription>
-                {t('projectDetail.phaseNameRequired', 'Phase name cannot be empty')}
-              </AlertDescription>
-            </Alert>
-          )}
-          <form id="phase-quick-add-form" onSubmit={handleSubmit} className="flex flex-col">
-            <div className="space-y-field mb-field">
-              <TextArea
+          <Form id="phase-quick-add-form" onSubmit={handleSubmit}>
+            <div className="space-y-field">
+              <FormField label={t("projectPhases.phaseNamePlaceholder")} required error={!phaseName.trim() ? t("projectDetail.phaseNameRequired") : null}>
+                <TextArea
                 value={phaseName}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setPhaseName(e.target.value)}
-                placeholder={t('projectPhases.phaseNamePlaceholder', 'Phase name... *')}
-                className={`w-full px-3 py-3 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] text-lg font-semibold ${hasAttemptedSubmit && !phaseName.trim() ? 'border-destructive' : 'border-gray-300'}`}
+                placeholder={t('projectPhases.phaseNamePlaceholder', 'Phase name...')}
                 rows={1}
               />
-              <TextArea
+              </FormField>
+              <FormField label={t('fields.description', 'Description')}>
+                <TextArea
                 value={description}
                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
                 placeholder={t('projectPhases.descriptionPlaceholder', 'Description')}
-                className="w-full p-2 border border-gray-300 rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))]"
                 rows={3}
               />
-              <div className="grid grid-cols-2 gap-field">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('startDate', 'Start date')}</label>
+              </FormField>
+              <FormRow>
+                <FormField label={t('startDate', 'Start date')}>
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
                     placeholder={t('quickAdd.startDatePlaceholder', 'Select start date')}
                     clearable={true}
                   />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-label">{t('endDate', 'End date')}</label>
+                </FormField>
+                <FormField label={t('endDate', 'End date')}>
                   <DatePicker
                     value={endDate}
                     onChange={setEndDate}
                     placeholder={t('quickAdd.endDatePlaceholder', 'Select end date')}
                     clearable={true}
                   />
-                </div>
-              </div>
+                </FormField>
+              </FormRow>
               {/* Default service for time entries logged against this phase's tasks */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-label">{t('projectPhases.serviceLabel', 'Default service (for time entries)')}</label>
+              <FormField label={t('projectPhases.serviceLabel', 'Default service (for time entries)')} help={t('projectPhases.serviceHelp', "Used for time entries on this phase's tasks when the task itself sets no service.")}>
                 <SearchableSelect
                   id="phase-quick-add-service-select"
                   value={serviceId || ''}
@@ -175,10 +169,9 @@ const PhaseQuickAdd: React.FC<PhaseQuickAddProps> = ({
                   className="w-full"
                   dropdownMode="overlay"
                 />
-                <p className="text-xs text-gray-500 mt-help">{t('projectPhases.serviceHelp', "Used for time entries on this phase's tasks when the task itself sets no service.")}</p>
-              </div>
+              </FormField>
             </div>
-          </form>
+          </Form>
         </DialogContent>
     </Dialog>
   );

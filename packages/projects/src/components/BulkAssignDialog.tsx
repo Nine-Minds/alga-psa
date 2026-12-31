@@ -1,8 +1,9 @@
 'use client';
 
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions';
@@ -71,13 +72,27 @@ export default function BulkAssignDialog({
   };
 
   return (
-    <Dialog
+    <Dialog width="small"
       isOpen={isOpen}
       onClose={onClose}
       title={t('dialogs.bulkAssign.title', 'Assign tasks')}
-      className="max-w-md"
+      footer={
+        <FormActions
+          id="bulk-assign-dialog"
+          form="bulk-assign-dialog-form"
+          mode="create"
+          cancelId="cancel-bulk-assign-button"
+          saveId="confirm-bulk-assign-button"
+          saveLabel={isSubmitting
+              ? t('dialogs.bulkAssign.assigning', 'Assigning...')
+              : t('dialogs.bulkAssign.confirm', 'Assign tasks')}
+          onCancel={onClose}
+          isSaving={isSubmitting}
+        />
+      }
     >
       <DialogContent>
+        <Form id="bulk-assign-dialog-form" onSubmit={() => void (handleConfirm)()}>
         <div className="mb-block text-sm text-gray-600">
           {t('dialogs.bulkAssign.message', 'Assign {{count}} selected task(s) to:', { count: taskCount })}
         </div>
@@ -106,16 +121,7 @@ export default function BulkAssignDialog({
           </p>
         )}
 
-        <DialogFooter>
-          <Button id="cancel-bulk-assign-button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('common:actions.cancel', 'Cancel')}
-          </Button>
-          <Button id="confirm-bulk-assign-button" onClick={handleConfirm} disabled={isSubmitting}>
-            {isSubmitting
-              ? t('dialogs.bulkAssign.assigning', 'Assigning...')
-              : t('dialogs.bulkAssign.confirm', 'Assign tasks')}
-          </Button>
-        </DialogFooter>
+        </Form>
       </DialogContent>
     </Dialog>
   );

@@ -1,8 +1,10 @@
 'use client';
 
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -143,27 +145,15 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
   };
 
   const footer = (
-    <div className="flex w-full justify-between">
-      <Button
-        id="cancel-button"
-        variant="ghost"
-        onClick={guard.requestClose}
-        disabled={isSubmitting}
-      >
-        {t('common:actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id="create-button"
-        type="button"
-        disabled={isSubmitting}
-        className={!formData.project_id || !formData.template_name.trim() ? 'opacity-50' : ''}
-        onClick={() => (document.getElementById('create-template-dialog-form') as HTMLFormElement | null)?.requestSubmit()}
-      >
-        {isSubmitting
-          ? t('templates.create.creating', 'Creating...')
-          : t('templates.create.create', 'Create template')}
-      </Button>
-    </div>
+    <FormActions
+      id="create-template-dialog"
+      form="create-template-dialog-form"
+      mode="create"
+      cancelId="cancel-button"
+      saveId="create-button"
+      onCancel={guard.requestClose}
+      isSaving={isSubmitting}
+    />
   );
 
   return (
@@ -171,16 +161,12 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
       isOpen={true}
       onClose={guard.requestClose}
       title={t('templates.create.title', 'Create template from project')}
-      className="max-w-[600px]"
       footer={footer}
     >
       <DialogContent>
-        <form id="create-template-dialog-form" onSubmit={handleSubmit} className="flex flex-col">
+        <Form id="create-template-dialog-form" onSubmit={handleSubmit}>
           <div className="space-y-field">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.create.sourceProjectLabel', 'Source project *')}
-              </label>
+            <FormField label={t('templates.create.sourceProjectLabel', 'Source project')} required error={String((formData.project_id) ?? '').trim() ? null : t('common:form.missing.enterValue')}>
               <CustomSelect
                 id="source-project"
                 value={formData.project_id}
@@ -192,12 +178,9 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 placeholder={t('templates.create.sourceProjectPlaceholder', 'Select a project')}
                 className={hasAttemptedSubmit && !formData.project_id ? 'ring-1 ring-red-500' : ''}
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.create.templateNameLabel', 'Template name *')}
-              </label>
+            <FormField label={t('templates.create.templateNameLabel', 'Template name')} required error={String((formData.template_name) ?? '').trim() ? null : t('common:form.missing.enterName')}>
               <Input
                 id="template-name"
                 value={formData.template_name}
@@ -208,12 +191,9 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 className={hasAttemptedSubmit && !formData.template_name.trim() ? 'ring-1 ring-red-500' : ''}
                 autoFocus
               />
-            </div>
+            </FormField>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.create.descriptionLabel', 'Description')}
-              </label>
+            <FormField label={t('templates.create.descriptionLabel', 'Description')}>
               <TextArea
                 id="template-description"
                 value={formData.description}
@@ -223,13 +203,11 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 placeholder={t('templates.create.descriptionPlaceholder', 'Enter template description')}
                 rows={3}
               />
-            </div>
+            </FormField>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-label">
-                {t('templates.create.categoryLabel', 'Category')}
-              </label>
-              <Input
+              <FormField label={t('templates.create.categoryLabel', 'Category')}>
+                <Input
                 id="template-category"
                 value={formData.category}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
@@ -238,6 +216,7 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 placeholder={t('templates.create.categoryPlaceholder', 'e.g., Software development, Network setup')}
                 list="category-suggestions"
               />
+              </FormField>
               <datalist id="category-suggestions">
                 {categories.map(cat => (
                   <option key={cat} value={cat} />
@@ -250,21 +229,23 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                 {t('templates.create.whatToInclude', 'What to include from the project:')}
               </label>
               <div className="space-y-field">
-                <Checkbox
+                <FormField layout="inline" label={t('templates.create.copyPhases', 'Copy project phases')}>
+                  <Checkbox
                   id="copy-phases"
-                  label={t('templates.create.copyPhases', 'Copy project phases')}
                   checked={copyOptions.copyPhases}
                   onChange={(e) => setCopyOptions({ ...copyOptions, copyPhases: e.target.checked })}
                 />
-                <Checkbox
+                </FormField>
+                <FormField layout="inline" label={t('templates.create.copyStatuses', 'Copy project columns/statuses')}>
+                  <Checkbox
                   id="copy-statuses"
-                  label={t('templates.create.copyStatuses', 'Copy project columns/statuses')}
                   checked={copyOptions.copyStatuses}
                   onChange={(e) => setCopyOptions({ ...copyOptions, copyStatuses: e.target.checked })}
                 />
-                <Checkbox
+                </FormField>
+                <FormField layout="inline" label={t('templates.create.copyTasks', 'Copy project tasks')}>
+                  <Checkbox
                   id="copy-tasks"
-                  label={t('templates.create.copyTasks', 'Copy project tasks')}
                   checked={copyOptions.copyTasks}
                   onChange={(e) => {
                     setCopyOptions({
@@ -277,32 +258,36 @@ const CreateTemplateDialog: React.FC<CreateTemplateDialogProps> = ({ onClose, on
                     });
                   }}
                 />
-                <Checkbox
+                </FormField>
+                <FormField layout="inline" label={t('templates.create.copyChecklists', 'Copy task checklists')}>
+                  <Checkbox
                   id="copy-checklists"
-                  label={t('templates.create.copyChecklists', 'Copy task checklists')}
                   checked={copyOptions.copyChecklists}
                   disabled={!copyOptions.copyTasks}
                   onChange={(e) => setCopyOptions({ ...copyOptions, copyChecklists: e.target.checked })}
                 />
-                <Checkbox
+                </FormField>
+                <FormField layout="inline" label={t('templates.create.copyServices', 'Copy task services')}>
+                  <Checkbox
                   id="copy-services"
-                  label={t('templates.create.copyServices', 'Copy task services')}
                   checked={copyOptions.copyServices}
                   disabled={!copyOptions.copyTasks}
                   onChange={(e) => setCopyOptions({ ...copyOptions, copyServices: e.target.checked })}
                 />
-                <Checkbox
+                </FormField>
+                <FormField layout="inline" label={t('templates.create.copyAssignments', 'Copy task assignments')}>
+                  <Checkbox
                   id="copy-assignments"
-                  label={t('templates.create.copyAssignments', 'Copy task assignments')}
                   checked={copyOptions.copyAssignments}
                   disabled={!copyOptions.copyTasks}
                   onChange={(e) => setCopyOptions({ ...copyOptions, copyAssignments: e.target.checked })}
                 />
+                </FormField>
               </div>
             </div>
 
           </div>
-        </form>
+        </Form>
         {/* Rendered inside the Dialog so it uses the nested-dialog overlay; its
             own Escape/X/overlay dismissal maps to "keep editing" and can never
             cascade into closing the underlying form. */}

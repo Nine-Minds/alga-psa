@@ -1271,18 +1271,6 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
           onClose={() => setShowClientPortalConfig(false)}
           title={t('templates.editor.clientPortalVisibility', 'Client portal visibility')}
           id="template-client-portal-config-dialog"
-          className="max-w-lg"
-          footer={
-            <div className="flex justify-end">
-              <Button
-                id="close-template-client-portal-config"
-                type="button"
-                onClick={() => setShowClientPortalConfig(false)}
-              >
-                {t('templates.editor.done', 'Done')}
-              </Button>
-            </div>
-          }
         >
           <div>
             <ClientPortalConfigEditor
