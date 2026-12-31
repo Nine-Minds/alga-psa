@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import { RemoveScroll } from 'react-remove-scroll';
 import { Input } from './Input';
 import { CreateButton } from './CreateButton';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { ChevronDown, Search } from 'lucide-react';
 import ContactAvatar from './ContactAvatar';
 import { EntityTagBadges } from './EntityChip';
@@ -118,6 +119,9 @@ export const ContactPicker = ({
   "data-automation-type": dataAutomationType = 'picker',
 }: ContactPickerProps & AutomationProps) => {
   const { t } = useTranslation('common');
+  const generatedId = useId();
+  const triggerId = id || generatedId;
+  const field = useFormFieldButton(triggerId);
   const placeholder = placeholderProp ?? t('pickers.selectContact', { defaultValue: 'Select contact' });
   const noneLabel = t('pickers.none', { defaultValue: 'None' });
   const remoteLabel = t('pickers.contactRemoteLocation', { defaultValue: 'Remote' });
@@ -462,7 +466,8 @@ export const ContactPicker = ({
           data-automation-type={dataAutomationType}
         >
           <button
-            id={id}
+            id={field.inField ? triggerId : id}
+            {...field.aria}
             ref={buttonRef}
             type="button"
             onClick={toggleDropdown}
@@ -513,7 +518,9 @@ export const ContactPicker = ({
           </button>
 
           {isOpen && typeof document !== 'undefined' && (
-            modal ? createPortal(dropdownContent, document.body) : dropdownContent
+            <FormFieldBoundary>
+              {modal ? createPortal(dropdownContent, document.body) : dropdownContent}
+            </FormFieldBoundary>
           )}
         </div>
       </div>

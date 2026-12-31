@@ -2,6 +2,8 @@
 
 import React, { useMemo } from 'react';
 import CustomSelect, { type SelectOption } from './CustomSelect';
+import { useInForm } from './FormContext';
+import { FormField } from './FormField';
 import {
   useClientBillingProfiles,
   type BillingProfileLoader,
@@ -63,6 +65,8 @@ export const BillingProfilePicker: React.FC<BillingProfilePickerProps> = ({
     loadProfiles,
   );
 
+  const isInForm = useInForm();
+
   const options = useMemo<SelectOption[]>(() => {
     const assigned = profiles.map((profile) => ({
       value: profile.billing_profile_id,
@@ -77,19 +81,27 @@ export const BillingProfilePicker: React.FC<BillingProfilePickerProps> = ({
     return null;
   }
 
+  const select = (
+    <CustomSelect
+      id={id}
+      label={isInForm ? undefined : label}
+      options={options}
+      value={value ?? UNASSIGNED_BILLING_PROFILE_VALUE}
+      onValueChange={(next) =>
+        onChange(next === UNASSIGNED_BILLING_PROFILE_VALUE ? null : next)
+      }
+      disabled={disabled || isLoading}
+      placeholder={unassignedLabel}
+    />
+  );
+
+  if (isInForm) {
+    return <FormField label={label} help={hint} className={className}>{select}</FormField>;
+  }
+
   return (
     <div className={className}>
-      <CustomSelect
-        id={id}
-        label={label}
-        options={options}
-        value={value ?? UNASSIGNED_BILLING_PROFILE_VALUE}
-        onValueChange={(next) =>
-          onChange(next === UNASSIGNED_BILLING_PROFILE_VALUE ? null : next)
-        }
-        disabled={disabled || isLoading}
-        placeholder={unassignedLabel}
-      />
+      {select}
       {hint ? <p className="mt-1 text-xs text-gray-500">{hint}</p> : null}
     </div>
   );
