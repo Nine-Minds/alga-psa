@@ -293,9 +293,14 @@ async function claim(knex: Knex, op: AccountingSyncOperation) {
     const row = await lockedRow(trx, op);
     if (row.leased || row.pending_inbound.some(issue => issue.ownershipConflict)) return;
     const token = randomUUID();
+    // Read the database clock after acquiring the row lock. Citus requires
+    // the distributed update to use the resulting value as a parameter.
+    const { rows: [{ expires_at: expiresAt }] } = await trx.raw<{ rows: { expires_at: Date }[] }>(
+      "SELECT clock_timestamp() + interval '2 minutes' AS expires_at",
+    );
     await context(trx, op).row().update({
       state: 'syncing', revision: token, lease_token: token,
-      lease_until: trx.raw("clock_timestamp() + interval '2 minutes'"),
+      lease_until: expiresAt,
     });
     return token;
   });
