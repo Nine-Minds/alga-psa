@@ -152,20 +152,33 @@ function SubmitOnBehalfFlow({
       />
 
       {outcome?.status === 'success' ? (
-        <Alert variant="success">
+        <Alert variant={outcome.executionStatus === 'failed' ? 'warning' : outcome.executionStatus === 'pending' ? 'info' : 'success'}>
           <AlertTitle>
-            {outcome.replayed
-              ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
-              : t('submit.submitted', { defaultValue: 'Service request submitted' })}
+            {outcome.executionStatus === 'failed'
+              ? t('submit.failedTitle', { defaultValue: 'Request saved, but processing failed' })
+              : outcome.executionStatus === 'pending'
+                ? t('submit.pendingTitle', { defaultValue: 'Request saved' })
+                : outcome.replayed
+                  ? t('submit.alreadySubmitted', { defaultValue: 'This request was already submitted' })
+                  : t('submit.submitted', { defaultValue: 'Service request submitted' })}
           </AlertTitle>
           <AlertDescription>
+            {outcome.executionStatus === 'failed' ? (
+              <p>
+                {t('submit.failedBody', {
+                  defaultValue: "The request was saved, but processing it failed. See the request's submission details for the reason.",
+                })}
+              </p>
+            ) : outcome.executionStatus === 'pending' ? (
+              <p>{t('submit.pendingBody', { defaultValue: 'The request was saved and is still being processed.' })}</p>
+            ) : null}
             {outcome.ticketId ? (
               <Link id="service-request-submit-ticket-link" href={`/msp/tickets/${outcome.ticketId}`} className="underline">
                 {t('submit.viewTicket', { defaultValue: 'View the ticket' })}
               </Link>
-            ) : (
+            ) : outcome.executionStatus === 'succeeded' ? (
               t('submit.noTicket', { defaultValue: 'No ticket was created for this request.' })
-            )}
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : (

@@ -1573,7 +1573,11 @@
     "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
     "selected": "Selezionato",
     "selectedOption": "{{label}} selezionato",
-    "useCustomValue": "Usa \"{{value}}\""
+    "useCustomValue": "Usa \"{{value}}\"",
+    "attention_one": "{{count}} campo da correggere",
+    "attention_many": "{{count}} campi da correggere",
+    "attention_other": "{{count}} campi da correggere",
+    "helpFor": "Aiuto per {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuovo cliente",

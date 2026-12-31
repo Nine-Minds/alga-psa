@@ -1020,6 +1020,10 @@
     "noAccess": {
       "title": "No puede enviar solicitudes de servicio",
       "description": "Enviar una solicitud para un contacto de cliente requiere permiso para crear tickets y para ver clientes y contactos. Pida a un administrador que le conceda acceso."
-    }
+    },
+    "failedTitle": "Solicitud guardada, pero falló el procesamiento",
+    "failedBody": "La solicitud se guardó, pero falló su procesamiento. Consulte los detalles del envío de la solicitud para ver el motivo.",
+    "pendingTitle": "Solicitud guardada",
+    "pendingBody": "La solicitud se guardó y todavía se está procesando."
   }
 }

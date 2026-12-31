@@ -1,11 +1,13 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useId, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Command } from 'cmdk';
 import { Check, ChevronsUpDown, Search } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { Button } from './Button';
+import { FIELD_LABEL_CLASS, RequiredMark } from './FieldParts';
+import { useFormFieldControl } from './FormFieldContext';
 import { FormFieldComponent, AutomationProps } from '../ui-reflection/types';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '../lib/i18n/client';
@@ -210,9 +212,9 @@ export function SearchableSelect({
   className = '',
   containerClassName,
   disabled = false,
-  label,
+  label: ownLabel,
   id,
-  required = false,
+  required: ownRequired = false,
   emptyMessage,
   dropdownMode = 'inline',
   searchPlaceholder,
@@ -226,6 +228,11 @@ export function SearchableSelect({
   dropdownMinWidth,
 }: SearchableSelectProps & AutomationProps): React.JSX.Element {
   const { t } = useTranslation();
+  const generatedId = useId();
+  const triggerId = id || generatedId;
+  const field = useFormFieldControl(triggerId);
+  const label = field.labelText ?? ownLabel;
+  const required = ownRequired || field.required;
   const resolvedPlaceholder = placeholder ?? t('form.selectPlaceholder', { defaultValue: 'Select...' });
   const resolvedEmptyMessage = emptyMessage ?? t('form.noResults', { defaultValue: 'No results found' });
   const [open, setOpen] = useState(defaultOpen && !disabled);
@@ -296,7 +303,7 @@ export function SearchableSelect({
 
   // Find the selected option label
   const selectedOption = options.find((option: SelectOption) => option.value === value);
-  const labelId = label ? `${automationIdProps.id}-label` : undefined;
+  const labelId = field.labelId ?? (label ? `${automationIdProps.id}-label` : undefined);
   const listboxId = `${automationIdProps.id}-listbox`;
   const inputId = `${automationIdProps.id}-search`;
 
@@ -535,9 +542,10 @@ export function SearchableSelect({
   );
 
   return (
-    <div className={cn(label && 'mb-field', containerClassName)} data-automation-type="searchable-select">
-      {label && (
-        <label id={labelId} className="block text-sm font-medium text-foreground mb-label">
+    <div className={cn(label && !field.inField && 'mb-field', containerClassName)} data-automation-type="searchable-select">
+      {label && !field.inField && (
+        <label id={labelId} className={cn(FIELD_LABEL_CLASS, 'mb-label')}>
+          {required && <RequiredMark />}
           {label}
         </label>
       )}
@@ -577,6 +585,8 @@ export function SearchableSelect({
           }}
           disabled={disabled}
           {...automationIdProps}
+          id={triggerId}
+          {...field.aria}
         >
           <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>
             {selectedOption ? selectedOption.triggerLabel ?? selectedOption.label : value || resolvedPlaceholder}
