@@ -45,7 +45,10 @@ export interface DrawerProps {
   hideCloseButton?: boolean;
   closeButtonId?: string;
   drawerVariant?: string;
-  /** Width of the drawer (e.g., '50vw', '50%', '600px'). Defaults to responsive fixed widths */
+  /**
+   * Width of the drawer (e.g., '50vw', '50%', '600px'), as wide as its content by default. In a
+   * window narrower than 640 px every drawer fills the window, as a dialog does.
+   */
   width?: string;
   /**
    * When true, every dismiss path (Escape, overlay click, the X button) asks
@@ -120,13 +123,13 @@ const Drawer = ({
     return () => window.clearTimeout(handle);
   }, [isOpen]);
 
-  // Determine width classes and styles based on width prop or default behavior
+  // A phone window has no room to spare beside the panel, so a width asked for counts from `sm` on.
   const widthClasses = width
-    ? '' // Use inline style when width is specified
-    : `w-fit max-w-[60vw]`;
+    ? 'w-full max-w-full sm:w-[var(--drawer-width)]'
+    : 'w-full max-w-full sm:w-fit sm:max-w-[60vw]';
 
   const widthStyle = width
-    ? { width: width, maxWidth: width }
+    ? ({ '--drawer-width': width } as React.CSSProperties)
     : undefined;
 
   // Detect when this Drawer is nested inside another Drawer or Dialog.

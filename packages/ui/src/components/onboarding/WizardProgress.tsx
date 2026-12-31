@@ -144,7 +144,7 @@ export function WizardProgress({
               {index < resolved.length - 1 && (
                 <div
                   className={cn(
-                    "flex-1 h-0.5 mx-toolbar mt-[calc(var(--ui-control-height)/2)]",
+                    "flex-1 h-0.5 sm:mx-toolbar mt-[calc(var(--ui-control-height)/2)]",
                     step.isComplete ? "bg-[rgb(var(--color-primary-500))]" : "bg-[rgb(var(--color-border-300))]"
                   )}
                 />

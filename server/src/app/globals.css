@@ -3380,10 +3380,12 @@ html.dark[data-theme-pair="high-contrast"] .editor-paper {
 }
 
 
-/* Wider drawer for ticket documents */
-.ticket-document-drawer {
-  min-width: 40vw !important;
-  max-width: 60vw !important;
+/* Wider drawer for ticket documents. In a phone window it fills the window, as every drawer does. */
+@media (min-width: 640px) {
+  .ticket-document-drawer {
+    min-width: 40vw !important;
+    max-width: 60vw !important;
+  }
 }
 
 /* Smooth focus treatment for custom checkboxes */

@@ -81,6 +81,16 @@ describe('overlay frame', () => {
     );
   });
 
+  it('fills a phone window, whatever width it asks for', () => {
+    render(<Drawer isOpen onClose={() => {}} title="By content"><p>A</p></Drawer>);
+    render(<Drawer isOpen onClose={() => {}} title="By width" width="480px"><p>B</p></Drawer>);
+    const [byContent, byWidth] = ['A', 'B'].map((text) => screen.getByText(text).closest<HTMLElement>('.fixed')!);
+    expect(classesOf(byContent)).toEqual(expect.arrayContaining(['w-full', 'max-w-full', 'sm:w-fit', 'sm:max-w-[60vw]']));
+    expect(classesOf(byWidth)).toEqual(expect.arrayContaining(['w-full', 'max-w-full', 'sm:w-[var(--drawer-width)]']));
+    expect(byWidth.style.getPropertyValue('--drawer-width')).toBe('480px');
+    expect(byWidth.style.width).toBe('');
+  });
+
   it('is a plain heading and a plain row of buttons outside a drawer', () => {
     render(<><DrawerHeader title="Edit contact" /><DrawerFooter><button type="button">Save</button></DrawerFooter></>);
     expect(screen.getByRole('heading', { name: 'Edit contact' }).closest('.mb-head')).toBeTruthy();
