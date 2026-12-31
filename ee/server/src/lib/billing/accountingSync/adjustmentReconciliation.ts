@@ -246,7 +246,9 @@ async function quarantineRecoveredClaims(
   return conflicts.size ? 'held' : 'clear';
 }
 
-async function inboundTaskKey(trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue) {
+async function inboundTaskKey(
+  trx: Knex.Transaction, scope: Pick<Destination, 'tenantId' | 'adapterType' | 'targetRealm'>, issue: InboundIssue,
+) {
   // Standalone tasks have no operation row to serialize updates. Use the
   // incoming destination and record for both filing and resolution.
   const key = createHash('sha256').update(JSON.stringify([
@@ -280,12 +282,16 @@ async function fileStandaloneObservation(
 }
 
 async function resolveStandaloneObservation(
-  trx: Knex.Transaction, scope: AdjustmentSyncScope, issue: InboundIssue, evidence: object,
+  trx: Knex.Transaction, issue: InboundIssue, evidence: object,
+  canResolve: (observation: StandaloneObservation) => boolean = () => true,
 ) {
-  const key = await inboundTaskKey(trx, scope, issue);
-  await new WorkflowTaskSyncExceptionService(trx, scope.tenantId).resolve(EXCEPTION, INBOUND_ENTITY, key, current => {
+  const { destination } = issue;
+  if (!destination) return;
+  // A repair can run through a different realm alias from the poll.
+  const key = await inboundTaskKey(trx, destination, issue);
+  await new WorkflowTaskSyncExceptionService(trx, destination.tenantId).resolve(EXCEPTION, INBOUND_ENTITY, key, current => {
     const observations = standaloneObservations(current);
-    const resolved = observations.filter(({ remote }) => sameProviderChange(remote, issue));
+    const resolved = observations.filter(observation => sameProviderChange(observation.remote, issue) && canResolve(observation));
     if (!resolved.length) return;
     const unresolved = observations.filter(observation => !resolved.includes(observation));
     const previousEvidence = current.resolution_evidence as object[] | undefined;
@@ -424,6 +430,12 @@ async function clearVerifiedObservations(
     inbound: confirmed, ...evidence, records: evidence.observed.records, economics: evidence.observed.economics,
     remainingCreditMinor: evidence.observed.economics.remainingCreditMinor,
   });
+  for (const issue of confirmed) {
+    if (issue.reference !== undefined || pending.some(other => sameProviderChange(other, issue))) continue;
+    await resolveStandaloneObservation(trx, issue, evidence, ({ remote, reason }) =>
+      reason === 'inbound_adjustment_orphaned_mapping' && !remote.ownershipConflict &&
+      observationMatches(remote, evidence.observed.records));
+  }
   await ctx.row().update({ pending_inbound: JSON.stringify(pending) });
   return pending;
 }
@@ -1448,7 +1460,7 @@ async function resolveOwnershipDisputes(
           (isCorrection(pending) && mapped.outstanding.length > 0));
       }
       for (const disputed of disproven) {
-        await resolveStandaloneObservation(trx, { ...scope, targetRealm: disputed.destination!.targetRealm }, disputed, proof);
+        await resolveStandaloneObservation(trx, disputed, proof);
       }
     }
     if (remaining === disputes.length) return false;

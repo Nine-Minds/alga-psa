@@ -4134,11 +4134,13 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       ordinaryPayments: after.payments.filter(row => row.invoice_id === ordinary).length });
   }, 60_000);
 
-  it.each((['Payment', 'CreditMemo', 'Invoice', 'RefundReceipt'] as const)
-    .flatMap(entityType => [false, true].flatMap(deleted =>
-      (['missing', 'orphaned'] as const).map(mappingState => ({ entityType, deleted, mappingState })))))(
-    'T025 routes an unreferenced durable $entityType observation (deleted=$deleted, mapping=$mappingState)',
-    async ({ entityType, deleted, mappingState }) => {
+  it.each([
+    ...(['Payment', 'CreditMemo', 'Invoice', 'RefundReceipt'] as const).flatMap(entityType => [false, true].flatMap(deleted =>
+      (['missing', 'orphaned'] as const).map(mappingState => ({ entityType, deleted, mappingState, retainUnrelated: false })))),
+    { entityType: 'Payment', deleted: false, mappingState: 'orphaned', retainUnrelated: true } as const,
+  ])(
+    'T025 routes an unreferenced durable $entityType observation (deleted=$deleted, mapping=$mappingState, unrelated=$retainUnrelated)',
+    async ({ entityType, deleted, mappingState, retainUnrelated }) => {
       const f = await reconciliationFixture('split');
       const [cash, credit] = f.operations;
       const owner = entityType === 'CreditMemo' ? credit : cash;
@@ -4157,6 +4159,8 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
       const mapping = () => db('tenant_external_entity_mappings').where({
         tenant: f.tenant, alga_entity_type: 'algapay_adjustment_effect', alga_entity_id: record.effectId,
       });
+      const originalMapping = await mapping().first();
+      expect(originalMapping).toBeDefined();
       const orphanId = randomUUID();
       if (mappingState === 'orphaned') expect(await mapping().update({ alga_entity_id: orphanId })).toBe(1);
       else expect(await mapping().delete()).toBe(1);
@@ -4191,20 +4195,59 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
         expect(await f.rows().where({ op_id: owner.op_id }).first())
           .toMatchObject({ state: 'review', pending_inbound: [pending] });
       }
-      expect(await new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm))
-        .toBe(mappingState === 'orphaned' ? 2 : 1);
+      const openCount = () => new WorkflowTaskSyncExceptionService(db, f.tenant).countOpen(f.scope.targetRealm);
+      expect(await openCount()).toBe(mappingState === 'orphaned' ? 2 : 1);
+      const orphanTask = () => db('workflow_tasks').where({ tenant: f.tenant })
+        .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']);
+      const row = () => f.rows().where({ op_id: owner.op_id }).first();
       if (mappingState === 'orphaned') {
         expect(await db('tenant_external_entity_mappings').where({ tenant: f.tenant, alga_entity_id: orphanId }).first())
           .toMatchObject({ external_entity_id: record.remoteId });
-        expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
-          .whereRaw("context_data->>'entity_type' = ?", ['algapay_adjustment_inbound']))
-          .toMatchObject([{ context_data: { reason: 'inbound_adjustment_orphaned_mapping',
+        expect(await orphanTask().where({ status: 'pending' })).toMatchObject([{ context_data: { reason: 'inbound_adjustment_orphaned_mapping',
             unresolved_observations: [{ remote: pending }] } }]);
       }
       expect(await mapping().first()).toBeUndefined();
       expect(await genericMapping()).toEqual(genericBefore);
       expect(f.writes).toEqual(writes);
       expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+      if (mappingState === 'orphaned') {
+        const unrelated = { reference: randomUUID(), version: 'unrelated-revision' };
+        if (retainUnrelated) await pollReconciliation(f, [{
+          ...change, adjustmentReference: unrelated.reference, syncToken: unrelated.version,
+        }], provider);
+        const task = await orphanTask().first('task_id');
+        expect(await db('tenant_external_entity_mappings').where({ tenant: f.tenant, alga_entity_id: orphanId })
+          .update({ alga_entity_id: originalMapping.alga_entity_id })).toBe(1);
+
+        if (deleted) {
+          // Restoring the local mapping cannot by itself disprove a provider deletion.
+          await concurrentlyRepair(f, provider);
+          expect(await row()).toMatchObject({ state: 'review', pending_inbound: [pending] });
+          expect(await orphanTask().first()).toMatchObject({ status: 'pending',
+            context_data: { unresolved_observations: [{ remote: pending }] } });
+          f.remote.set(record.reference, { ...record, version: '3' });
+        }
+
+        await concurrentlyRepair(f, provider);
+        expect(await pollReconciliation(f, [change], provider)).toMatchObject({
+          status: 'succeeded', stats: { paymentsApplied: 0, refundReceiptsSeen: 0 },
+        });
+        expect(await row()).toMatchObject({ state: 'synced', pending_inbound: [] });
+        expect(await openCount()).toBe(retainUnrelated ? 1 : 0);
+        expect(await orphanTask()).toMatchObject([{
+          task_id: task.task_id, status: retainUnrelated ? 'pending' : 'completed',
+          context_data: {
+            unresolved_observations: retainUnrelated ? [{ remote: unrelated }] : [],
+            resolution_evidence: [{
+              differences: [], observed: { records: [{ remoteId: record.remoteId, version: deleted ? '3' : '2' }] },
+              observations: [{ remote: pending }],
+            }],
+          },
+        }]);
+        expect(await genericMapping()).toEqual(genericBefore);
+        expect(f.writes).toEqual(writes);
+        expect(await reconciliationPostingSnapshot(f.tenant)).toEqual(before);
+      }
       // The same external ID in another entity namespace remains generic.
       if (entityType !== 'RefundReceipt') expect(await pollReconciliation(f, [{ ...change, entityType: 'RefundReceipt' }], provider))
         .toMatchObject({ status: 'succeeded', stats: { refundReceiptsSeen: 1 } });
