@@ -50,8 +50,8 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
     (dateStr ? formatDate(dateStr) : '');
 
   return (
-    <div className={`border rounded-lg p-4 shadow-sm ${meterColors.bgLight} ${meterColors.border}`}>
-      <div className="flex justify-between items-start mb-2">
+    <div className={`border rounded-lg p-card shadow-sm ${meterColors.bgLight} ${meterColors.border}`}>
+      <div className="flex justify-between items-start mb-head">
         <div>
           <h4 className="font-medium text-gray-900">{bucketData.service_name || bucketData.display_label || unnamedPoolLabel(bucketData, t)}</h4>
         </div>
@@ -62,9 +62,9 @@ const BucketUsageChart: React.FC<BucketUsageChartProps> = React.memo(({ bucketDa
         )}
       </div>
 
-      <div className="mt-3">
+      <div className="mt-block">
         {isOver ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-toolbar">
             <span className={`text-lg font-semibold ${meterColors.text}`}>
               {t('bucket.overageSummary', {
                 hours: formatBucketHours(overHours),

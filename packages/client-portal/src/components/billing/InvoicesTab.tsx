@@ -340,7 +340,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
       render: (value, record) => {
         const algaPayAuto = algaPayEnabled && !isVoidedInvoice(record) ? algaPayContexts[record.invoice_id]?.autopay : null;
         return (
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex items-center gap-toolbar">
             <span>
               {value}
               {!isVoidedInvoice(record) && autopayContexts[record.invoice_id] && (
@@ -445,7 +445,7 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
             <Button
               id={`invoice-${record.invoice_number}-actions-menu`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{tCommon('actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -530,8 +530,8 @@ const InvoicesTab: React.FC<InvoicesTabProps> = React.memo(({
   if (isLoading) {
     return (
       <div id="invoices-loading" className="py-4">
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+        <div className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}

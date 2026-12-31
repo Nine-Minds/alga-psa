@@ -113,14 +113,14 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
 
   // Memoize the date filter card to prevent unnecessary re-renders
   const dateFilterCard = useMemo(() => (
-    <Card id="hours-date-filter-card" className="mb-6">
+    <Card id="hours-date-filter-card" className="mb-block">
       <CardHeader>
         <CardTitle className="text-lg font-medium">{t('billing.filters.dateRange', { defaultValue: 'Date range' })}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-field">
           <div className="flex flex-col">
-            <label htmlFor="hours-start-date" className="text-sm font-medium text-gray-500 mb-1">
+            <label htmlFor="hours-start-date" className="text-sm font-medium text-gray-500 mb-label">
               {t('billing.filters.startDate', { defaultValue: 'Start date' })}
             </label>
             <DatePicker
@@ -139,7 +139,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
             />
           </div>
           <div className="flex flex-col">
-            <label htmlFor="hours-end-date" className="text-sm font-medium text-gray-500 mb-1">
+            <label htmlFor="hours-end-date" className="text-sm font-medium text-gray-500 mb-label">
               {t('billing.filters.endDate', { defaultValue: 'End date' })}
             </label>
             <DatePicker
@@ -157,7 +157,7 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
               }
             />
           </div>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-toolbar">
             <Button
               id="apply-date-filter-button"
               variant="outline"
@@ -192,19 +192,19 @@ const HoursByServiceTab: React.FC<HoursByServiceTabProps> = React.memo(({
       {dateFilterCard}
       
       {isHoursLoading ? (
-        <div id="hours-loading-skeleton" className="space-y-3">
-          <Skeleton className="h-10 w-full" />
+        <div id="hours-loading-skeleton" className="space-y-block">
+          <Skeleton className="h-control w-full" />
           {[...Array(5)].map((_, i) => (
             <Skeleton key={i} className="h-16 w-full" />
           ))}
         </div>
       ) : hoursByService.length === 0 ? (
-        <Card id="hours-empty-state" className="p-6">
-          <div className="flex items-center justify-center py-8">
+        <Card id="hours-empty-state" className="p-card">
+          <div className="flex items-center justify-center py-empty">
             <div className="text-center">
               <Clock className="mx-auto h-12 w-12 text-gray-400" />
               <h3 className="mt-2 text-lg font-medium text-gray-900">{t('billing.hoursByService.empty.title', { defaultValue: 'No hours data available' })}</h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-title text-sm text-gray-500">
                 {t('billing.hoursByService.empty.description', { defaultValue: 'There are no billable hours recorded for the selected date range.' })}
               </p>
             </div>

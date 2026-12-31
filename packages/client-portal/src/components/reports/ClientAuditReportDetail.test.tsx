@@ -17,6 +17,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({
   default: ({ children, ...rest }: any) => <a {...rest}>{children}</a>,
 }));
+const recordMock = vi.hoisted(() => vi.fn());
+vi.mock('./ClientReportsShell', () => ({ useReportRecord: recordMock }));
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getClientSharedAudit: (...args: unknown[]) => auditMock(...args),
 }));
@@ -125,8 +127,8 @@ describe('ClientAuditReportDetail', () => {
       expect(container.querySelector(`#client-audit-report-segments-${section}`)).toBeTruthy();
     }
     expect(screen.getAllByText('Devices not found').length).toBeGreaterThan(0);
-    // The audit date is on the page, which is what the report is about.
-    expect(screen.getAllByText('Audited 2026-12-01T11:30:00.000Z').length).toBeGreaterThan(0);
+    // The page is named after the audited site, with the audit date under it.
+    expect(recordMock).toHaveBeenLastCalledWith('Emerald City HQ', 'Audited 2026-12-01T11:30:00.000Z');
   });
 
   it('switches to the devices that were not found', async () => {

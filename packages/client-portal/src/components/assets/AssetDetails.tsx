@@ -46,9 +46,9 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
   const renderExtensionData = () => {
     if (asset.workstation) {
       return (
-        <div className="mt-4">
+        <div className="mt-block">
           <h3 className="text-sm font-medium text-gray-500">{t('assets.details.workstationTitle', { defaultValue: 'Workstation details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
               <p className="mt-1">{asset.workstation.os_type} {asset.workstation.os_version}</p>
@@ -72,9 +72,9 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
 
     if (asset.network_device) {
       return (
-        <div className="mt-4">
+        <div className="mt-block">
           <h3 className="text-sm font-medium text-gray-500">{t('assets.details.networkDeviceTitle', { defaultValue: 'Network device details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.deviceType', { defaultValue: 'Device type' })}</p>
               <p className="mt-1">{asset.network_device.device_type}</p>
@@ -98,9 +98,9 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
 
     if (asset.server) {
       return (
-        <div className="mt-4">
+        <div className="mt-block">
           <h3 className="text-sm font-medium text-gray-500">{t('assets.details.serverTitle', { defaultValue: 'Server details' })}</h3>
-          <div className="mt-2 grid grid-cols-2 gap-4">
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.os', { defaultValue: 'OS' })}</p>
               <p className="mt-1">{asset.server.os_type} {asset.server.os_version}</p>
@@ -128,12 +128,12 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
   };
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-field">
       {/* Basic Information */}
       <Card>
-        <div className="p-4">
+        <div className="p-card">
           <h2 className="text-lg font-medium text-gray-900">{t('assets.details.basicInformation', { defaultValue: 'Basic information' })}</h2>
-          <div className="mt-4 grid grid-cols-2 gap-4">
+          <div className="mt-head grid grid-cols-2 gap-block">
             <div>
               <p className="text-sm text-gray-500">{t('assets.details.assetTag', { defaultValue: 'Asset tag' })}</p>
               <p className="mt-1">{asset.asset_tag}</p>
@@ -187,7 +187,7 @@ export function AssetDetails({ asset, statusLabel, statusKind, onCreateTicket }:
       {/* Extension Data — only render the card when we actually have type-specific details. */}
       {renderExtensionData() && (
         <Card>
-          <div className="p-4">{renderExtensionData()}</div>
+          <div className="p-card">{renderExtensionData()}</div>
         </Card>
       )}
 

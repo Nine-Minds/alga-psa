@@ -11,10 +11,8 @@ export default async function AppointmentRequestPage() {
   }
 
   return (
-    <div className="w-full">
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <AppointmentRequestDetailsPage />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Skeleton className="h-96" />}>
+      <AppointmentRequestDetailsPage />
+    </Suspense>
   );
 }

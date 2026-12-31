@@ -307,11 +307,11 @@ export function ClientEquipmentPage() {
         }
       >
         {deciding && (
-          <div className="space-y-4">
+          <div className="space-y-field">
             <div>
               <div className="mb-1 text-sm font-medium">{t('equipment.dialog.agreementLabel', 'Agreement')}</div>
               <div
-                className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded border border-[rgb(var(--color-border-200))] p-3 text-sm"
+                className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded border border-[rgb(var(--color-border-200))] p-tile text-sm"
                 data-testid="client-portal-equipment-agreement"
               >
                 {deciding.item.agreement_text}
@@ -337,7 +337,7 @@ export function ClientEquipmentPage() {
               />
             )}
             {dialogError && <Alert variant="destructive">{dialogError}</Alert>}
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-toolbar">
               <Button id="client-portal-equipment-cancel" variant="outline" onClick={closeDialog} disabled={submitting}>
                 {t('equipment.dialog.cancel', 'Cancel')}
               </Button>

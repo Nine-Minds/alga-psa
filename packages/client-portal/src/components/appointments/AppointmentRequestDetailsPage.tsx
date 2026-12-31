@@ -16,6 +16,7 @@ import { handleError } from '@alga-psa/ui/lib/errorHandling';
 import { getAppointmentRequestDetails, cancelAppointmentRequest } from '@alga-psa/client-portal/actions';
 import { useSetClientPortalHeader } from '../layout/ClientPortalPageContext';
 import type { OnlineMeetingAppointmentArtifact } from './types';
+import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 /** Safely convert a PG DATE (may be JS Date object) or string to YYYY-MM-DD */
 function normalizeDateValue(value: unknown): string | null {
@@ -146,7 +147,7 @@ export function AppointmentRequestDetailsPage() {
     }
 
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-block flex flex-wrap gap-toolbar">
         {artifacts.map((artifact) => {
           if (artifact.artifact_type === 'transcript' && !artifact.document_id) {
             return null;
@@ -202,7 +203,7 @@ export function AppointmentRequestDetailsPage() {
     return (
       <div className="flex justify-center items-center min-h-[400px]">
         <Spinner size="sm" />
-        <span className="ml-3 text-gray-600">{tCommon('common.loading', 'Loading...')}</span>
+        <span className="ml-block text-gray-600">{tCommon('common.loading', 'Loading...')}</span>
       </div>
     );
   }
@@ -211,8 +212,8 @@ export function AppointmentRequestDetailsPage() {
     return (
       <div className="w-full">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 text-red-600">
+          <CardContent className="pt-card-y">
+            <div className="flex items-center gap-toolbar text-red-600">
               <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
               <AlertCircle className="h-6 w-6" />
               <p>{error || t('errors.notFound', 'Appointment request not found')}</p>
@@ -232,29 +233,32 @@ export function AppointmentRequestDetailsPage() {
     : undefined;
 
   return (
-    <div className="w-full space-y-4">
+    <RecordPage edge="shell">
+      <RecordHeading
+        back={<BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />}
+        title={appointment.service_name}
+        badges={getStatusBadge(appointment.status)}
+        actions={(appointment.status === 'pending' || appointment.status === 'approved') && (
+          <Button
+            id="cancel-appointment-button"
+            variant="destructive"
+            onClick={() => setShowCancelConfirmation(true)}
+          >
+            {t('details.cancelButton', 'Cancel appointment')}
+          </Button>
+        )}
+      />
       <Card>
-        <CardContent className="p-6">
-          <div className="space-y-6">
-            {/* Header with status */}
-            <div className="flex items-center justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <BackNav id="back-to-appointments-button" onBack={handleClose} backTo="appointments" />
-                <h1 className="min-w-0 text-2xl font-semibold text-[rgb(var(--color-text-900))]">
-                  {appointment.service_name}
-                </h1>
-              </div>
-              {getStatusBadge(appointment.status)}
-            </div>
-
+        <CardContent className="pt-card-y">
+          <div className="space-y-block">
             {/* Status Banner */}
-            <div className={`p-4 rounded-lg ${
+            <div className={`p-tile rounded-lg ${
               appointment.status === 'approved' ? 'bg-success/10 border border-success/30' :
               appointment.status === 'declined' ? 'bg-error/10 border border-error/30' :
               appointment.status === 'cancelled' ? 'bg-[rgb(var(--color-border-100))] border border-[rgb(var(--color-border-200))]' :
               'bg-warning/10 border border-warning/30'
             }`}>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-toolbar">
                 <span className="text-sm font-medium">
                   {appointment.status === 'approved' && t('details.statusApproved', 'This appointment has been confirmed')}
                   {appointment.status === 'pending' && t('details.statusPending', 'This appointment is pending approval')}
@@ -270,8 +274,8 @@ export function AppointmentRequestDetailsPage() {
             </div>
 
             {/* Appointment Details */}
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
+            <div className="space-y-block">
+              <div className="flex items-start gap-toolbar">
                 <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
@@ -283,7 +287,7 @@ export function AppointmentRequestDetailsPage() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-toolbar">
                 <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
                 <div className="flex-1">
                   <div className="text-sm font-medium text-gray-700">
@@ -300,7 +304,7 @@ export function AppointmentRequestDetailsPage() {
               </div>
 
               {appointment.online_meeting_url && (
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -321,7 +325,7 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {preferredTechnicianName && (
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <User className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -335,7 +339,7 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {appointment.ticket_title && (
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -347,7 +351,7 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {appointment.description && (
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -361,7 +365,7 @@ export function AppointmentRequestDetailsPage() {
               )}
 
               {/* Timestamps */}
-              <div className="pt-4 border-t border-gray-200">
+              <div className="pt-block border-t border-gray-200">
                 {appointment.created_at && (() => {
                   try {
                     const date = new Date(appointment.created_at);
@@ -394,19 +398,6 @@ export function AppointmentRequestDetailsPage() {
                 })()}
               </div>
             </div>
-
-            {/* Actions */}
-            {(appointment.status === 'pending' || appointment.status === 'approved') && (
-              <div className="pt-4 border-t border-gray-200 flex justify-end">
-                <Button
-                  id="cancel-appointment-button"
-                  variant="destructive"
-                  onClick={() => setShowCancelConfirmation(true)}
-                >
-                  {t('details.cancelButton', 'Cancel appointment')}
-                </Button>
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -423,6 +414,6 @@ export function AppointmentRequestDetailsPage() {
         confirmLabel={t('cancel.confirm', 'Yes, cancel')}
         cancelLabel={tCommon('common.cancel', 'Cancel')}
       />
-    </div>
+    </RecordPage>
   );
 }

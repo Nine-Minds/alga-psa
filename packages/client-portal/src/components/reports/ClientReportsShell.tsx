@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Card } from '@alga-psa/ui/components/Card';
 import { CsvExportButton } from '@alga-psa/ui/components/CsvExportButton';
@@ -16,6 +16,23 @@ import {
   type ClientPortalReportKey,
 } from './clientPortalReports';
 
+interface ReportRecord {
+  title: string;
+  subtitle?: string;
+}
+
+const ReportRecordContext = createContext<((record: ReportRecord | null) => void) | null>(null);
+
+/** Names the page after the one record a report shows, once it has loaded. */
+export function useReportRecord(title: string | null, subtitle?: string) {
+  const setRecord = useContext(ReportRecordContext);
+  useEffect(() => {
+    if (!setRecord || !title) return;
+    setRecord({ title, subtitle });
+    return () => setRecord(null);
+  }, [setRecord, title, subtitle]);
+}
+
 export interface ClientReportsShellProps extends ClientPortalReportAccess {
   /** Which report is open; its entry titles the pane and marks the list. */
   selectedKey: ClientPortalReportKey;
@@ -23,7 +40,9 @@ export interface ClientReportsShellProps extends ClientPortalReportAccess {
   title?: string;
   /** Replaces the entry's description under the title: the day or window the figures cover. */
   subtitle?: string;
-  /** Rendered at the right of the header, before Print and Export: a back link, a filter. */
+  /** The back control of a screen inside a report, such as one audit of the audit report. */
+  back?: ReactNode;
+  /** Rendered at the right of the header, before Print and Export: a filter. */
   actions?: ReactNode;
   children: ReactNode;
   id?: string;
@@ -43,6 +62,7 @@ export function ClientReportsShell({
   selectedKey,
   title,
   subtitle,
+  back,
   actions,
   children,
   id = 'client-reports',
@@ -55,6 +75,7 @@ export function ClientReportsShell({
   const csvBuilder = useRef<CsvBuilder | null>(null);
   const [hasCsv, setHasCsv] = useState(false);
   const [canPrint, setCanPrint] = useState(false);
+  const [record, setRecord] = useState<ReportRecord | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
 
   useSetClientPortalHeader({ title: t('nav.reports', { defaultValue: 'Reports' }) });
@@ -95,8 +116,9 @@ export function ClientReportsShell({
   return (
     <ListPage edge="shell" id={id}>
       <ListPageHeading
-        title={title ?? t(selected.titleKey, { defaultValue: selected.titleDefault })}
-        subtitle={subtitle ?? t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
+        back={back}
+        title={record?.title ?? title ?? t(selected.titleKey, { defaultValue: selected.titleDefault })}
+        subtitle={record?.subtitle ?? subtitle ?? t(selected.descriptionKey, { defaultValue: selected.descriptionDefault })}
         actions={
           <>
             {actions}
@@ -143,7 +165,9 @@ export function ClientReportsShell({
 
         <Card>
           <div className="p-card" ref={paneRef}>
-            <ReportCsvProvider register={register}>{children}</ReportCsvProvider>
+            <ReportRecordContext.Provider value={setRecord}>
+              <ReportCsvProvider register={register}>{children}</ReportCsvProvider>
+            </ReportRecordContext.Provider>
           </div>
         </Card>
       </div>

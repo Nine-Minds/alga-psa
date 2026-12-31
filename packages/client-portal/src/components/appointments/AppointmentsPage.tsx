@@ -434,16 +434,16 @@ export default function AppointmentsPage() {
           className="max-w-2xl"
         >
           <DialogContent>
-            <div className="space-y-6">
+            <div className="space-y-block">
               {/* Status Banner */}
-              <div className={`p-4 rounded-lg ${
+              <div className={`p-tile rounded-lg ${
                 selectedAppointment.status === 'approved' ? 'bg-success/10 border border-success/30' :
                 selectedAppointment.status === 'declined' ? 'bg-destructive/10 border border-destructive/30' :
                 selectedAppointment.status === 'cancelled' ? 'bg-gray-50 border border-gray-200' :
                 'bg-warning/10 border border-warning/30'
               }`}>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-toolbar">
                     {getStatusBadge(selectedAppointment.status)}
                     <span className="text-sm font-medium">
                       {selectedAppointment.status === 'approved' && t('details.statusApproved')}
@@ -461,8 +461,8 @@ export default function AppointmentsPage() {
               </div>
 
               {/* Appointment Details */}
-              <div className="space-y-4">
-                <div className="flex items-start gap-3">
+              <div className="space-y-block">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -472,7 +472,7 @@ export default function AppointmentsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -482,7 +482,7 @@ export default function AppointmentsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-toolbar">
                   <Calendar className="h-5 w-5 text-gray-500 mt-0.5" />
                   <div className="flex-1">
                     <div className="text-sm font-medium text-gray-700">
@@ -510,7 +510,7 @@ export default function AppointmentsPage() {
                 </div>
 
                 {selectedAppointment.online_meeting_url && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <ExternalLink className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -534,7 +534,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.preferred_assigned_user_name && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <User className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -548,7 +548,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.ticket_number && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -560,7 +560,7 @@ export default function AppointmentsPage() {
                 )}
 
                 {selectedAppointment.description && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-toolbar">
                     <FileText className="h-5 w-5 text-gray-500 mt-0.5" />
                     <div className="flex-1">
                       <div className="text-sm font-medium text-gray-700">
@@ -573,7 +573,7 @@ export default function AppointmentsPage() {
                   </div>
                 )}
 
-                <div className="pt-4 border-t border-gray-200">
+                <div className="pt-field border-t border-gray-200">
                   {selectedAppointment.created_at && (() => {
                     try {
                       const date = new Date(selectedAppointment.created_at);
@@ -604,7 +604,7 @@ export default function AppointmentsPage() {
               </div>
             </div>
 
-            <DialogFooter className="mt-6">
+            <DialogFooter>
               {(selectedAppointment.status === 'pending' || selectedAppointment.status === 'approved') && (
                 <Button
                   id="cancel-appointment-details-button"
