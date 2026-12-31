@@ -11,6 +11,12 @@ import type {
   ProjectMaterialBillingDestination,
 } from '@alga-psa/types';
 import type { Knex } from 'knex';
+import { authorizeReadableAssets, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import {
+  ASSET_CUSTODY_QUEUE_SOURCE,
+  ASSET_RECORD_SOURCE,
+  createRecordProjectionPolicy,
+} from '@alga-psa/authorization/recordProjection';
 import {
   addClientLines,
   adjustReservation,
@@ -187,17 +193,56 @@ export const getProjectStaging = withAuth(async (
     hasPermission(user, 'project', 'update'),
     hasPermission(user, 'asset', 'read'),
   ]);
-  // Where a client asset is held is asset data: project readers without asset:read do not get it.
-  const lines = canReadAssets
-    ? rawLines
-    : rawLines.map((line) => ({
+  // Where a client asset is held is asset data: project readers without asset:read do not get it, and a reader
+  // with asset:read gets it only for assets the per-asset read decision lets them see (one batch decision).
+  const noCustody = { custody_id: null, custody_state: null, custody_purpose: null, custody_location_name: null, custody_bin: null };
+  let lines: StagingLineView[] = rawLines.map(({ asset_client_id: _assetClientId, ...line }) => ({ ...line, custody_visible: false }));
+  if (!canReadAssets) {
+    lines = lines.map((line) => ({ ...line, ...noCustody }));
+  } else {
+    const candidates = rawLines
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.kind === 'client_asset' && line.asset_id);
+    const readable = new Map<number, readonly string[]>();
+    if (candidates.length > 0) {
+      const readContext = await createAssetReadContext(g.db, tenant, user as Parameters<typeof createAssetReadContext>[2]);
+      const authorized = await authorizeReadableAssets(
+        g.db,
+        tenant,
+        readContext,
+        candidates.map(({ line }) => ({ asset_id: line.asset_id as string, client_id: line.asset_client_id ?? null })),
+      );
+      for (const { index, redactedFields } of authorized) readable.set(candidates[index].index, redactedFields);
+    }
+    // LEVERAGE: pattern asset-read-custody-projection — same authorize-then-project shape as projectReadableAssetRecords and listCustodyQueue
+    lines = lines.map((line, index) => {
+      if (line.kind !== 'client_asset' || !line.asset_id) return { ...line, custody_visible: true };
+      const redactedFields = readable.get(index);
+      if (!redactedFields) return { ...line, ...noCustody, custody_visible: false };
+      // Staging names -> the queue source's names (custody_id, state, purpose, location_name, bin).
+      const projected = createRecordProjectionPolicy(redactedFields, ASSET_RECORD_SOURCE).project(
+        {
+          custody_id: line.custody_id,
+          asset_id: line.asset_id,
+          state: line.custody_state,
+          purpose: line.custody_purpose,
+          location_name: line.custody_location_name,
+          bin: line.custody_bin,
+        },
+        ASSET_CUSTODY_QUEUE_SOURCE,
+      ) as Record<string, unknown> | null;
+      if (projected === null) return { ...line, ...noCustody, custody_visible: false };
+      return {
         ...line,
-        custody_id: null,
-        custody_state: null,
-        custody_purpose: null,
-        custody_location_name: null,
-        custody_bin: null,
-      }));
+        custody_id: (projected.custody_id as string | null | undefined) ?? null,
+        custody_state: (projected.state as StagingLineView['custody_state'] | undefined) ?? null,
+        custody_purpose: (projected.purpose as string | null | undefined) ?? null,
+        custody_location_name: (projected.location_name as string | null | undefined) ?? null,
+        custody_bin: (projected.bin as string | null | undefined) ?? null,
+        custody_visible: true,
+      };
+    });
+  }
   return {
     lines: projectStagingLines(lines, g.redactedFields),
     containers: projectStagingBoxes(containers, g.redactedFields),

@@ -141,7 +141,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
   const lineById = useMemo(() => new Map(lines.map((l) => [l.staging_line_id, l])), [lines]);
   const selectedLines = [...selected].map((id) => lineById.get(id)).filter(Boolean) as StagingLineView[];
   const canUpdate = Boolean(state?.canUpdate);
-  // Without asset:read the custody fields are redacted, so a null state means "unknown", not "not in custody".
+  // Without asset:read, or for an asset the reader may not read, the custody fields are redacted (custody_visible is false): a null state means "unknown", not "not in custody".
   const canReadAssets = Boolean(state?.canReadAssets);
 
   const counts = useMemo(() => {
@@ -425,7 +425,7 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
                                 {line.serial_number && <span className="font-mono">S/N {line.serial_number}</span>}
                                 {line.asset_tag && <span className="font-mono">{line.asset_tag}</span>}
                               </div>
-                              {canReadAssets && line.kind === 'client_asset' && line.asset_id && (line.custody_state || isActiveLine(line)) && (
+                              {canReadAssets && line.custody_visible && line.kind === 'client_asset' && line.asset_id && (line.custody_state || isActiveLine(line)) && (
                                 <div className="text-xs mt-1" id={`staging-custody-${line.staging_line_id}`}>
                                   <Link
                                     href={`/msp/assets/${line.asset_id}`}

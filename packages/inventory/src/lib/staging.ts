@@ -981,6 +981,13 @@ export interface StagingLineView extends IProjectStagingLine {
   asset_tag: string | null;
   asset_name: string | null;
   asset_serial_number: string | null;
+  /** The asset's owning client; the read decision needs it. Callers that return lines to a reader strip it. */
+  asset_client_id?: string | null;
+  /**
+   * Whether the reader may see this line's custody fields. listStaging reads without authorization, so it
+   * reports true; the project action sets it per line from asset:read and the per-asset read decision.
+   */
+  custody_visible: boolean;
   /** Open custody episode of a client asset (null for other lines, and once installed): where it is now. */
   custody_id: string | null;
   custody_state: 'in_office' | 'with_vendor' | null;
@@ -1044,6 +1051,7 @@ export async function listStaging(db: Knex | Knex.Transaction, tenant: string, p
       'a.asset_tag',
       'a.name as asset_name',
       'a.serial_number as asset_serial_number',
+      'a.client_id as asset_client_id',
       'ac.custody_id',
       'ac.state as custody_state',
       'ac.purpose as custody_purpose',
@@ -1089,6 +1097,7 @@ export async function listStaging(db: Knex | Knex.Transaction, tenant: string, p
       packed_quantity: packed.get(line.staging_line_id)?.q ?? 0,
       container_ids: packed.get(line.staging_line_id)?.boxes ?? [],
       stock_shortfall: shortfall,
+      custody_visible: true,
     } as StagingLineView;
   });
 }
