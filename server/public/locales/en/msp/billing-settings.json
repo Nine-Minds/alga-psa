@@ -1579,7 +1579,8 @@
       "warnings": {
         "no-payment-methods": "Customer has no payment methods",
         "customer-currency-mismatch": "Stripe customer currency differs from the billing currency",
-        "no-importable-method": "No payment methods are eligible for import"
+        "no-importable-method": "No payment methods are eligible for import",
+        "no-billing-email": "No billing email found. Payment links will fail until you add one."
       },
       "resultStatus": {
         "imported": "Imported",
