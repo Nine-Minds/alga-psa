@@ -16,6 +16,8 @@ describe('time entry service validation contract', () => {
     expect(dialogSource).not.toContain("toast.error(t('messages.serviceRequired'));");
     expect(formSource).toContain("defaultValue: 'Service is required for time entries'");
     expect(formSource).toContain("defaultValue: 'Service'");
-    expect(formSource).toContain('<span className="text-red-500">*</span>');
+    expect(formSource).toMatch(
+      /<FormField\s+label=\{t\('timeEntryForm\.labels\.service', [^>]+?\s+required=\{!serviceOptional\}\s+error=\{validationErrors\.service\}/,
+    );
   });
 });
