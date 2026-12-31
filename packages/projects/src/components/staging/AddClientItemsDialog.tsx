@@ -4,15 +4,14 @@ import { Form } from '@alga-psa/ui/components/Form';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
 import { addProjectClientItems, listProjectClientAssets } from '../../actions/stagingActions';
 import { stagingTaskLabel, type StagingTaskOption } from './stagingTypes';
 
@@ -68,19 +67,20 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
     return { options, total: options.length };
   }, [projectId]);
 
+  const submitting = React.useRef(false);
+  const assetError = assetId ? null : st('chooseAsset', 'Choose an asset.');
+  const descriptionError = description.trim() ? null : st('describeItem', 'Describe the item.');
+  const quantityError = quantity === undefined || quantity < 1
+    ? t('staging.reserve.quantityMin', { defaultValue: 'Quantity must be at least 1.' })
+    : null;
+
   const handleAdd = async () => {
-    setError(null);
-    if (mode === 'client_item' && (quantity === undefined || quantity < 1)) {
-      setError(t('staging.reserve.quantityMin', { defaultValue: 'Quantity must be at least 1.' }));
-      return;
-    }
+    if (submitting.current || (mode === 'client_asset' ? assetError : descriptionError || quantityError)) return;
     const item = mode === 'client_asset'
-      ? (assetId ? { kind: 'client_asset' as const, asset_id: assetId } : null)
-      : (description.trim() ? { kind: 'client_item' as const, description: description.trim(), quantity: quantity ?? 1 } : null);
-    if (!item) {
-      setError(mode === 'client_asset' ? st('chooseAsset', 'Choose an asset.') : st('describeItem', 'Describe the item.'));
-      return;
-    }
+      ? { kind: 'client_asset' as const, asset_id: assetId }
+      : { kind: 'client_item' as const, description: description.trim(), quantity: quantity ?? 1 };
+    submitting.current = true;
+    setError(null);
     setIsSaving(true);
     try {
       const result = await addProjectClientItems(projectId, { task_id: taskId === NO_TASK ? null : taskId, items: [item] });
@@ -93,6 +93,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
     } catch (e) {
       setError(e instanceof Error ? e.message : st('failed', 'Could not add the item.'));
     } finally {
+      submitting.current = false;
       setIsSaving(false);
     }
   };
@@ -110,8 +111,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
         />
       }
     >
-      <Form id="add-client-items-dialog-form" onSubmit={() => void (handleAdd)()}>
-      <DialogContent className="space-y-field">
+      <Form id="add-client-items-dialog-form" onSubmit={handleAdd} error={error}>
         <p className="text-sm text-muted-foreground">
           {st('intro', 'Track equipment the client provides through staging and boxes. It never becomes stock and is never billed.')}
         </p>
@@ -127,7 +127,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
           />
         </FormField>
         {mode === 'client_asset' ? (
-          <FormField label={st('asset', 'Asset')}>
+          <FormField label={st('asset', 'Asset')} required error={assetError}>
             <AsyncSearchableSelect
               id="staging-client-items-asset"
               value={assetId}
@@ -147,18 +147,16 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             />
           </FormField>
         ) : (
-          <div className="grid grid-cols-3 gap-field">
-            <div className="col-span-2 space-y-label">
-              <FormField label={st('description', 'Description')}>
-                <Input
+          <FormRow columns={3}>
+            <FormField className="sm:col-span-2" label={st('description', 'Description')} required error={descriptionError}>
+              <Input
                 id="staging-client-items-description"
                 value={description}
                 maxLength={500}
                 onChange={(event) => setDescription(event.target.value)}
               />
-              </FormField>
-            </div>
-            <FormField label={st('quantity', 'Quantity')}>
+            </FormField>
+            <FormField label={st('quantity', 'Quantity')} required error={quantityError}>
               <NumericInput
                 id="staging-client-items-quantity"
                 maxDecimals={0}
@@ -167,7 +165,7 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
                 onChange={setQuantity}
               />
             </FormField>
-          </div>
+          </FormRow>
         )}
         <FormField label={st('task', 'Task')}>
           <CustomSelect
@@ -180,12 +178,6 @@ export default function AddClientItemsDialog({ isOpen, onClose, onAdded, project
             onValueChange={setTaskId}
           />
         </FormField>
-        {error && (
-          <Alert variant="destructive" id="staging-client-items-error">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-      </DialogContent>
       </Form>
     </Dialog>
   );
