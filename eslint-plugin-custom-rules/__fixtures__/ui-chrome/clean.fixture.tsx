@@ -1,7 +1,10 @@
+import { Alert, AlertTitle } from '@alga-psa/ui/components/Alert';
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
 import {
   ListFilterPanel,
   ListFilterRow,
@@ -11,17 +14,27 @@ import {
   ListToolbarSearchInput,
 } from '@alga-psa/ui/components/ListToolbar';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
-import { DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
+import { DatePicker } from '@alga-psa/ui/components/DatePicker';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@alga-psa/ui/components/DropdownMenu';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { PageHeader } from '@alga-psa/ui/components/PageHeader';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import ViewSwitcher from '@alga-psa/ui/components/ViewSwitcher';
+import { TextEditor } from '@alga-psa/ui/editor';
+import { ListViewMenu } from '@alga-psa/list-views/components';
 import { cn } from '@alga-psa/ui/lib/utils';
 import { SettingsPart, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { ArrowLeft, ChevronLeft, ListFilter, Plus, UserPlus } from 'lucide-react';
 
-export function Clean({ t, dateNavigator, density, rows, columns, row, id, setHours, setName, setOpen }) {
+const columns = [
+  { title: 'Client', dataIndex: 'client_name', kind: 'name' },
+  { title: 'Paid', dataIndex: 'paid', 'kind': 'number', keep: 1, render: (value) => <b style={{ width: '40%' }}>{value}</b> },
+];
+const chart = { title: 'Revenue', width: '50%', minWidth: '200px' };
+
+export function Clean({ t, dateNavigator, density, rows, row, id, errors, start, setHours, setName, setOpen, setStart, onClose }) {
   return (
     <>
       <BackNav href="/msp/tickets">
@@ -70,6 +83,25 @@ export function Clean({ t, dateNavigator, density, rows, columns, row, id, setHo
           <SettingsPart title="Rounding" />
         </SettingsSection>
       </SettingsSections>
+      {row.isOverdue && <span className="text-red-600">{t('overdue')}</span>}
+      {errors.name && <p className="text-sm">{errors.name}</p>}
+      {errors.name && <Badge className="text-red-600">{errors.name}</Badge>}
+      <Input label={t('name')} required error={errors.name} />
+      <Label htmlFor="client" required>{t('client')}</Label>
+      <p>{Number(row.rate) * Number(row.quantity)} {'**'} {t('hint', { defaultValue: '*' })}</p>
+      <Dialog title={t('client')} footer={<FormActions id="client" mode="create" onCancel={onClose} />}>
+        <DatePicker id="start" value={start} onChange={setStart} />
+        <TextEditor className="w-full" />
+        <div className="flex justify-end"><Button id="add-line">{t('addLine')}</Button></div>
+        <Alert><AlertTitle>{t('attention')}</AlertTitle></Alert>
+      </Dialog>
+      <div className="flex justify-end"><Button id="cancel-import">{t('actions.cancel')}</Button></div>
+      <XAxis type="time" />
+      <ListViewMenu id="tickets-view-picker" controller={row.views} columns={row.columns} density={density} />
+      <DropdownMenu><DropdownMenuTrigger asChild><Button id="row-menu">{t('projectList.columns.actions', 'Actions')}</Button></DropdownMenuTrigger></DropdownMenu>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label="View background jobs" /></DropdownMenuTrigger></DropdownMenu>
+      <Button id="add-column">{t('addColumn', 'Add column')}</Button>
+      <Input id="kind" type={row.type === 'date' ? 'text' : 'email'} />
     </>
   );
 }

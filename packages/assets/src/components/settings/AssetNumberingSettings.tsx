@@ -93,20 +93,20 @@ export default function AssetNumberingSettings() {
     {
       title: t('assets.numbering.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (name: string, row) => <span>{name}{row.is_inactive && <span className="ml-2 text-xs text-[rgb(var(--color-text-500))]">{t('assets.numbering.inactive', { defaultValue: 'Inactive' })}</span>}</span>,
     },
     {
       title: t('assets.numbering.columns.prefix', { defaultValue: 'Prefix' }),
       dataIndex: 'asset_prefix',
-      minWidth: '120px',
+      kind: 'identifier',
       render: (prefix: string) => <span className="font-mono">{prefix}</span>,
     },
     ...(canManage ? [{
       title: '',
       id: 'actions',
       dataIndex: 'client_id',
-      width: '64px',
+      kind: 'actions',
       sortable: false,
       render: (_: string, row: ClientPrefix) => <DropdownMenu>
         <DropdownMenuTrigger asChild>

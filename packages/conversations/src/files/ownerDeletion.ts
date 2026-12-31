@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import logger from '@alga-psa/core/logger';
 import { FILES, PUBLICATIONS } from './access';
-import { CONVERSATION_FILE_OWNER_TYPE } from './owners';
+import { CONVERSATION_FILE_OWNER_TYPE, MAIN_STREAM_SHARE_FILE_OWNER_TYPE } from './owners';
 import { claimedConversationFileIds } from './retention';
 
 // Loaded on use: the storage providers must not enter the module graph of every delete helper.
@@ -33,11 +33,13 @@ async function scheduleRowObjects(trx: Knex.Transaction, tenant: string, rows: r
  * rolled-back delete keeps its bytes. Lock the conversations first: an upload reserving a row then
  * waits for this delete and is refused. Returns the records for `removeDeletedConversationFiles`.
  */
-export async function deleteConversationFileRows(trx: Knex.Transaction, tenant: string, conversationIds: readonly string[]): Promise<string[]> {
-  if (conversationIds.length === 0) return [];
+export async function deleteConversationFileRows(trx: Knex.Transaction, tenant: string, conversationIds: readonly string[], mainStreamTicketId?: string): Promise<string[]> {
+  if (conversationIds.length === 0 && !mainStreamTicketId) return [];
   const scoped = tenantDb(trx, tenant);
-  const owned = (table: string) => scoped.table(table)
-    .where('owner_type', CONVERSATION_FILE_OWNER_TYPE).whereIn('owner_id', [...conversationIds]);
+  const owned = (table: string) => scoped.table(table).where(query => {
+    query.where({ owner_type: CONVERSATION_FILE_OWNER_TYPE }).whereIn('owner_id', [...conversationIds]);
+    if (mainStreamTicketId) query.orWhere({ owner_type: MAIN_STREAM_SHARE_FILE_OWNER_TYPE, owner_id: mainStreamTicketId });
+  });
   const rows: StoredRow[] = await owned(FILES).forUpdate().select(...STORED_COLUMNS);
   const sessions = await scheduleRowObjects(trx, tenant, rows);
   // Files first: they reference their receipt.
@@ -59,28 +61,36 @@ export async function deleteConversationMessageFileRows(trx: Knex.Transaction, t
     .where({ owner_type: 'ticket', owner_id: message.ticketId, comment_id: message.commentId })
     .first('operation_id');
   if (!published) return [];
+  const share = await scoped.table('conversation_lineage').where({
+    ticket_id: message.ticketId, destination_comment_id: message.commentId,
+  }).first('file_operation_id');
   const operationId: string = published.operation_id;
-  const copies: Array<StoredRow & { source_file_id: string }> = await scoped.table(FILES)
-    .where('publication_operation_id', operationId).forUpdate().select(...STORED_COLUMNS, 'source_file_id');
+  const operationIds = [...new Set<string>([operationId, ...(share?.file_operation_id ? [share.file_operation_id] : [])])];
+  const copies: Array<StoredRow & { source_file_id: string; publication_operation_id: string }> = await scoped.table(FILES)
+    .whereIn('publication_operation_id', operationIds).orderBy('file_id').forUpdate()
+    .select(...STORED_COLUMNS, 'source_file_id', 'publication_operation_id');
   if (copies.length === 0) return [];
 
   // Locked before asking who else used them: a delete of the other message waits here, then sees
   // these copies gone. Another message's copy used as a source belongs to that message.
-  const sourceIds = copies.map((copy) => copy.source_file_id);
+  const sourceIds = copies.filter(copy => copy.publication_operation_id !== share?.file_operation_id)
+    .map(copy => copy.source_file_id);
   const sources: StoredRow[] = await scoped.table(FILES).whereIn('file_id', sourceIds)
     .whereNull('publication_operation_id').orderBy('file_id').forUpdate().select(...STORED_COLUMNS);
   const usedElsewhere = new Set<string>(await scoped.table(FILES).whereIn('source_file_id', sourceIds)
-    .whereNot('publication_operation_id', operationId).whereNull('discarded_at').pluck('source_file_id'));
+    .whereNotIn('publication_operation_id', operationIds).whereNull('discarded_at').pluck('source_file_id'));
   const claimed = await claimedConversationFileIds(trx, tenant, sourceIds);
   const rows = [...copies, ...sources.filter((row) => !usedElsewhere.has(row.file_id) && !claimed.has(row.file_id))];
 
   const sessions = await scheduleRowObjects(trx, tenant, rows);
   await scoped.table(FILES).whereIn('file_id', rows.map((row) => row.file_id)).delete();
-  const receipt = await scoped.table(PUBLICATIONS).where('operation_id', operationId).first('manifest');
-  const manifest = typeof receipt.manifest === 'string' ? JSON.parse(receipt.manifest) : receipt.manifest;
-  await scoped.table(PUBLICATIONS).where('operation_id', operationId).update({
-    manifest: JSON.stringify(manifest.map((entry: object) => ({ ...entry, fileName: 'Removed file' }))),
-  });
+  for (const id of new Set(copies.map(copy => copy.publication_operation_id))) {
+    const receipt = await scoped.table(PUBLICATIONS).where('operation_id', id).first('manifest');
+    const manifest = typeof receipt.manifest === 'string' ? JSON.parse(receipt.manifest) : receipt.manifest;
+    await scoped.table(PUBLICATIONS).where('operation_id', id).update({
+      manifest: JSON.stringify(manifest.map((entry: object) => ({ ...entry, fileName: 'Removed file' }))),
+    });
+  }
   return sessions;
 }
 

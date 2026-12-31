@@ -2,11 +2,12 @@
 
 import { isSupportedContractCadenceFrequency } from "@alga-psa/shared/billingClients/clientCadenceFrequencyRule";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { CurrencyInput } from "@alga-psa/ui/components/CurrencyInput";
 import { NumericInput } from "@alga-psa/ui/components/NumericInput";
 import { Badge } from "@alga-psa/ui/components/Badge";
+import { Label } from "@alga-psa/ui/components/Label";
 import { Button } from "@alga-psa/ui/components/Button";
 import { CreateButton } from "@alga-psa/ui/components/CreateButton";
 import { DatePicker } from "@alga-psa/ui/components/DatePicker";
@@ -33,7 +34,11 @@ import type {
   ScenarioPricingSchedule,
   ScenarioServiceConfig,
 } from "@alga-psa/types";
-import { resolveScenarioUnitPricing } from "../../../lib/billing/simulator/scenarioUnitPricing";
+import {
+  baselineFixedRateCents,
+  resolveScenarioUnitPricing,
+  scenarioUsageRateCents,
+} from "../../../lib/billing/simulator/scenarioUnitPricing";
 
 interface ScenarioPanelProps {
   lines: ScenarioLine[];
@@ -181,6 +186,29 @@ const shownUnitPricing = (service: ScenarioLineService, currencyCode: string) =>
     ? resolveScenarioUnitPricing(service, service.unit_pricing.display_date, currencyCode)
     : null;
 
+const isUnitService = (service: ScenarioLineService) =>
+  service.configuration.configuration_type === "Fixed" &&
+  service.configuration.pricing_basis === "unit";
+
+/** What a per-unit service bills per unit; null when nothing prices it. */
+const unitRateCents = (service: ScenarioLineService, currencyCode: string) => {
+  const effective = shownUnitPricing(service, currencyCode);
+  return effective ? effective.rateCents : baselineFixedRateCents(service);
+};
+
+/** The terms a service bills on while it is part of the bundle. */
+type BundleTerms = Pick<
+  ScenarioLineService,
+  "configuration" | "quantity" | "configuration_quantity"
+>;
+
+/** Drops the per-unit quantity and saved unit schedule from a service leaving per-unit pricing. */
+const leaveUnitPricing = (service: ScenarioLineService, terms: BundleTerms) => {
+  service.quantity = terms.quantity;
+  service.configuration_quantity = terms.configuration_quantity;
+  delete service.unit_pricing;
+};
+
 const serviceRateEditor = (
   line: ScenarioLine,
   service: ScenarioLineService,
@@ -208,18 +236,19 @@ const serviceRateEditor = (
     );
   }
   if (configuration.configuration_type === "Usage") {
+    const shownUsageRate = scenarioUsageRateCents(service) ?? service.default_rate;
     return (
       <InlineRateEditor
         id={`edit-rate-${line.key}-${service.service_id}`}
         label={label}
-        cents={
-          configuration.base_rate ?? service.custom_rate ?? service.default_rate
-        }
+        cents={shownUsageRate}
         suffix={`/${configuration.unit_of_measure}`}
         currencyCode={currencyCode}
-        onCommit={(cents) =>
-          onRateChange(line.key, service.service_id, "Usage", cents)
-        }
+        onCommit={(cents) => {
+          // An untouched field must not store the catalog price as an override.
+          if (cents === shownUsageRate) return;
+          onRateChange(line.key, service.service_id, "Usage", cents);
+        }}
       />
     );
   }
@@ -238,9 +267,7 @@ const serviceRateEditor = (
     );
   }
   const effective = shownUnitPricing(service, currencyCode);
-  const shown = effective
-    ? effective.rateCents
-    : (configuration.base_rate ?? service.custom_rate ?? service.default_rate);
+  const shown = effective ? effective.rateCents : baselineFixedRateCents(service);
   return (
     <InlineRateEditor
       id={`edit-rate-${line.key}-${service.service_id}`}
@@ -248,9 +275,10 @@ const serviceRateEditor = (
       cents={shown}
       currencyCode={currencyCode}
       onCommit={(cents) => {
-        // Leaving the field untouched must not count as a what-if edit, or
-        // it would flatten the saved schedule.
-        if (service.unit_pricing && cents === shown) return;
+        // Leaving the field untouched must not count as a what-if edit: it
+        // would flatten a saved schedule, or turn the shown rate into a base
+        // rate that reprices the line.
+        if (cents === shown) return;
         onRateChange(line.key, service.service_id, "Fixed", cents);
       }}
     />
@@ -316,6 +344,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
   onAdjustmentsChange,
 }) => {
   const { t } = useTranslation("msp/contracts");
+  const { t: tCatalog } = useTranslation("msp/service-catalog");
   const formatClientBillingCycleLabel = useFormatClientBillingCycleLabel();
   const { money } = useCurrencyFormat();
   const scheduleRateFactor = 10 ** currencyFractionDigits(currencyCode);
@@ -374,6 +403,80 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
       if (next.has(lineKey)) next.delete(lineKey);
       else next.add(lineKey);
       return next;
+    });
+  };
+
+  // What each service billed before it was switched to per unit, so switching
+  // back simulates as if it had never been switched. Reset all clears it, and so
+  // does a new scenario: the workspace keeps `pristineLines` identical until then.
+  const bundleTermsRef = useRef(new Map<string, BundleTerms>());
+  useEffect(() => {
+    bundleTermsRef.current.clear();
+  }, [pristineLines]);
+  const termsKey = (lineKey: string, service: ScenarioLineService) =>
+    `${lineKey}:${service.configuration_id ?? service.service_id}`;
+  const savedFixedService = (lineKey: string, service: ScenarioLineService) =>
+    pristineLines
+      .find((line) => line.key === lineKey)
+      ?.services.find(
+        (candidate) =>
+          candidate.configuration.configuration_type === "Fixed" &&
+          (service.configuration_id
+            ? candidate.configuration_id === service.configuration_id
+            : candidate.service_id === service.service_id),
+      );
+
+  const bundleTerms = (lineKey: string, service: ScenarioLineService): BundleTerms => {
+    const remembered = bundleTermsRef.current.get(termsKey(lineKey, service));
+    if (remembered) return structuredClone(remembered);
+    const saved = savedFixedService(lineKey, service);
+    if (saved && !isUnitService(saved)) return structuredClone(saved);
+    // No bundle terms ever existed: a plain member following the catalog.
+    const quantity = Math.max(1, saved?.quantity ?? 1);
+    return {
+      configuration: defaultConfiguration("Fixed"),
+      quantity,
+      configuration_quantity: quantity,
+    };
+  };
+
+  const setPricingBasis = (
+    lineKey: string,
+    serviceIndex: number,
+    basis: "bundle" | "unit",
+  ) => {
+    updateLine(lineKey, (draft) => {
+      const service = draft.services[serviceIndex];
+      const configuration = service.configuration;
+      if (configuration.configuration_type !== "Fixed") return;
+      if (basis === "bundle") {
+        const terms = bundleTerms(lineKey, service);
+        service.configuration = terms.configuration;
+        leaveUnitPricing(service, terms);
+        return;
+      }
+      bundleTermsRef.current.set(
+        termsKey(lineKey, service),
+        structuredClone({
+          configuration,
+          quantity: service.quantity,
+          configuration_quantity: service.configuration_quantity,
+        }),
+      );
+      const saved = savedFixedService(lineKey, service);
+      if (saved && isUnitService(saved)) {
+        draft.services[serviceIndex] = structuredClone(saved);
+        return;
+      }
+      // A share is a slice of the line fee, never a price per unit.
+      const ownRate =
+        configuration.base_rate_basis === "share" ? null : configuration.base_rate;
+      service.configuration = {
+        ...configuration,
+        pricing_basis: "unit",
+        base_rate_basis: "per_unit",
+        base_rate: ownRate ?? service.default_rate,
+      };
     });
   };
 
@@ -479,7 +582,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
           variant="ghost"
           size="xs"
           className="ml-auto"
-          onClick={onResetAll}
+          onClick={() => {
+            bundleTermsRef.current.clear();
+            onResetAll();
+          }}
           disabled={!hasModifications}
         >
           {t("contractSimulator.scenario.resetAll", {
@@ -679,16 +785,21 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               type,
                               draft.billing_timing,
                             );
-                            draft.services = draft.services.map((service) =>
-                              service.item_kind === "product" ||
-                              service.configuration.configuration_type ===
-                                "Bucket"
-                                ? service
-                                : {
-                                    ...service,
-                                    configuration: defaultConfiguration(type),
-                                  },
-                            );
+                            draft.services = draft.services.map((service) => {
+                              if (
+                                service.item_kind === "product" ||
+                                service.configuration.configuration_type ===
+                                  "Bucket"
+                              )
+                                return service;
+                              if (isUnitService(service)) {
+                                leaveUnitPricing(service, bundleTerms(line.key, service));
+                              }
+                              return {
+                                ...service,
+                                configuration: defaultConfiguration(type),
+                              };
+                            });
                           })
                         }
                       >
@@ -1046,8 +1157,17 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       updateLine(line.key, (draft) =>
                         update(draft.services[serviceIndex]),
                       );
-                    const rateLabel =
-                      service.item_kind === "product"
+                    // Per-unit pricing only bills on a Fixed line.
+                    const offersPricingBasis =
+                      service.item_kind !== "product" &&
+                      config.configuration_type === "Fixed" &&
+                      line.contract_line_type === "Fixed";
+                    const billsPerUnit = offersPricingBasis && isUnitService(service);
+                    const rateLabel = billsPerUnit
+                      ? tCatalog("fixedConfig.fields.unitRate.label", {
+                          defaultValue: "Unit rate",
+                        })
+                      : service.item_kind === "product"
                         ? t("contractSimulator.scenario.productUnitPrice", {
                             defaultValue: "Unit price",
                           })
@@ -1074,6 +1194,10 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                       line.contract_line_type === "Fixed" &&
                       line.custom_rate !== null;
                     const effective = shownUnitPricing(service, currencyCode);
+                    const unitQuantity =
+                      effective?.quantity ??
+                      service.configuration_quantity ??
+                      service.quantity;
                     const shownProductRate = effective
                       ? effective.rateCents
                       : (service.custom_rate ?? service.default_rate);
@@ -1142,6 +1266,7 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                         <div
                           className={cn(
                             "mt-1.5 grid gap-1.5",
+                            // Pricing basis labels are too long to share a row.
                             service.item_kind === "product"
                               ? "grid-cols-2"
                               : "grid-cols-1",
@@ -1162,6 +1287,9 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               value={config.configuration_type}
                               onChange={(event) =>
                                 updateService((draft) => {
+                                  if (isUnitService(draft)) {
+                                    leaveUnitPricing(draft, bundleTerms(line.key, draft));
+                                  }
                                   draft.configuration = defaultConfiguration(
                                     event.target
                                       .value as ScenarioServiceConfig["configuration_type"],
@@ -1191,6 +1319,72 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                               </option>
                             </select>
                           </label>
+                          {offersPricingBasis && (
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {tCatalog("fixedConfig.pricingBasis.label", {
+                                  defaultValue: "How does this service price?",
+                                })}
+                              </Label>
+                              <select
+                                id={`scenario-pricing-basis-${line.key}-${serviceIndex}`}
+                                className={fieldClass}
+                                value={billsPerUnit ? "unit" : "bundle"}
+                                onChange={(event) =>
+                                  setPricingBasis(
+                                    line.key,
+                                    serviceIndex,
+                                    event.target.value as "bundle" | "unit",
+                                  )
+                                }
+                              >
+                                <option value="bundle">
+                                  {tCatalog("fixedConfig.pricingBasis.bundle.label", {
+                                    defaultValue: "Bundle price",
+                                  })}
+                                </option>
+                                <option value="unit">
+                                  {tCatalog("fixedConfig.pricingBasis.unit.label", {
+                                    defaultValue: "Recurring seats/units",
+                                  })}
+                                </option>
+                              </select>
+                            </div>
+                          )}
+                          {billsPerUnit && (
+                            <div className={fieldLabelClass}>
+                              <Label
+                                htmlFor={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
+                                className="!text-[11px] !leading-normal"
+                              >
+                                {t("wizardFixed.services.recurringQuantityLabel", {
+                                  defaultValue: "Recurring quantity",
+                                })}
+                              </Label>
+                              <NumericInput
+                                id={`scenario-unit-quantity-${line.key}-${serviceIndex}`}
+                                maxDecimals={0}
+                                min={0}
+                                size="sm"
+                                containerClassName="min-w-0"
+                                value={unitQuantity}
+                                onChange={(value) => {
+                                  // An emptied field changes nothing.
+                                  if (value === undefined) return;
+                                  const quantity = Math.max(0, value);
+                                  if (quantity === unitQuantity) return;
+                                  updateService((draft) => {
+                                    if (draft.unit_pricing) draft.unit_pricing.quantity_edited = true;
+                                    draft.quantity = quantity;
+                                    draft.configuration_quantity = quantity;
+                                  });
+                                }}
+                              />
+                            </div>
+                          )}
                           {service.item_kind === "product" && (
                             <label className="flex flex-col gap-1 text-[11px] text-[rgb(var(--color-text-500))]">
                               {t(
@@ -1219,6 +1413,18 @@ const ScenarioPanel: React.FC<ScenarioPanelProps> = ({
                             </label>
                           )}
                         </div>
+                        {billsPerUnit && unitRateCents(service, currencyCode) === null && (
+                          <p
+                            className="mt-1 text-[10px] text-warning"
+                            data-testid={`scenario-no-unit-price-${line.key}-${serviceIndex}`}
+                          >
+                            {t("wizardFixed.services.noCurrencyPrice", {
+                              defaultValue:
+                                "No {{currency}} price in the catalog. Enter a unit rate.",
+                              currency: currencyCode,
+                            })}
+                          </p>
+                        )}
                         {config.configuration_type === "Hourly" && (
                           <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                             <label className={fieldLabelClass}>

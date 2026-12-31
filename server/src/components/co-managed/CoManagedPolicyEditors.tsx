@@ -54,11 +54,11 @@ function EntryEditor({ id, title, relationshipId, kind, entries, accessOptions, 
   }, [relationshipId, kind, search, page, disabled]);
 
   const columns: ColumnDefinition<Entry>[] = [
-    { title: t('coManaged.policy.name', { defaultValue: 'Name' }), dataIndex: 'name', sortable: false },
-    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'access', keep: 1, sortable: false,
+    { title: t('coManaged.policy.name', { defaultValue: 'Name' }), dataIndex: 'name', kind: 'name', sortable: false },
+    { title: t('coManaged.policy.access', { defaultValue: 'Access' }), dataIndex: 'access', kind: 'control', keep: 1, sortable: false,
       render: (_v, row) => <CustomSelect id={`${id}-access-${row.id}`} value={row.access} disabled={disabled} options={accessOptions}
         onValueChange={value => onChange(entries.map(entry => entry.id === row.id ? { ...entry, access: value } : entry))} /> },
-    { title: t('coManaged.policy.actions', { defaultValue: 'Actions' }), dataIndex: 'id', keep: 'always', sortable: false,
+    { title: t('coManaged.policy.actions', { defaultValue: 'Actions' }), dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
       render: (_v, row) => <Button id={`${id}-remove-${row.id}`} variant="outline" size="sm" disabled={disabled}
         aria-label={t('coManaged.policy.removeNamed', { name: row.name, defaultValue: 'Remove {{name}}' })}
         onClick={() => onChange(entries.filter(entry => entry.id !== row.id))}>{t('coManaged.policy.remove', { defaultValue: 'Remove' })}</Button> },

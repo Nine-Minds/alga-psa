@@ -56,7 +56,7 @@ vi.mock('@alga-psa/projects/actions/projectActions', () => ({ deleteProject: vi.
 vi.mock('@alga-psa/user-composition/actions', () => ({ findUserById: vi.fn(), getAllUsersBasic: vi.fn().mockResolvedValue([]), getUserAvatarUrlsBatchAction: vi.fn() }));
 vi.mock('@alga-psa/tags/actions', () => ({ findTagsByEntityIds: vi.fn().mockResolvedValue([]), findAllTagsByType: vi.fn().mockResolvedValue([]), isTagActionError: () => false }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: vi.fn() }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useListTagPermissions: () => ({ permissions: undefined, loading: false }) }));
 vi.mock('react-hot-toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@alga-psa/ui/components/SmartSearchResults', () => ({}));
 vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: vi.fn() }));
@@ -70,7 +70,7 @@ vi.mock('../context/ClientIntegrationContext', () => ({ useClientIntegration: ()
   renderClientDetails: () => null,
 }) }));
 vi.mock('@alga-psa/list-views/hooks', () => ({ useListViews: () => ({ views: [], isLoading: false }), useOpenedListViews: () => ({ hasFilters: false }) }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+vi.mock('@alga-psa/list-views/components', () => ({ ListViewMenu: () => null }));
 vi.mock('@enterprise/components/smartSearch/SmartSearchResults', () => ({ SmartSearchResults: () => null }));
 
 import Projects from './Projects';

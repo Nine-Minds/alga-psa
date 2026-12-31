@@ -307,15 +307,13 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
     }
   };
 
-  // The minimum widths keep all seven columns on screen in a 1440 px window.
   const columns: ColumnDefinition<MarketplacePricingPolicyWithVersions>[] = useMemo(
     () => [
       {
         title: t('marketplace.policies.columns.name', { defaultValue: 'Policy' }),
         dataIndex: 'policy',
+        kind: 'name',
         id: 'policy-name',
-        width: '200px',
-        minWidth: '160px',
         render: (_: unknown, row) => (
           <div>
             <div className="font-medium text-[rgb(var(--color-text-900))]">{row.policy.displayName}</div>
@@ -328,10 +326,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.mode', { defaultValue: 'Rule' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
         keep: 1,
         id: 'policy-rule',
-        width: '150px',
-        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -359,10 +356,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.timing', { defaultValue: 'Repricing timing' }),
         dataIndex: 'effectiveVersion',
+        kind: 'text',
         keep: 3,
         id: 'policy-timing',
-        width: '220px',
-        minWidth: '160px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           if (!eff) return '—';
@@ -374,10 +370,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.authority', { defaultValue: 'Cost authority' }),
         dataIndex: 'effectiveVersion',
+        kind: 'status',
         keep: 4,
         id: 'policy-authority',
-        width: '180px',
-        minWidth: '140px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff?.cost_authority_policy ? (
@@ -392,10 +387,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.version', { defaultValue: 'Version' }),
         dataIndex: 'versions',
+        kind: 'identifier',
         keep: 5,
         id: 'policy-version',
-        width: '150px',
-        minWidth: '130px',
         render: (_: unknown, row) => {
           const eff = row.effectiveVersion ?? row.versions[0];
           return eff ? `v${eff.version_number} (${formatIsoDateShort(String(eff.effective_start))})` : '—';
@@ -404,10 +398,9 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.status', { defaultValue: 'Status' }),
         dataIndex: 'policy',
+        kind: 'status',
         keep: 2,
         id: 'policy-status',
-        width: '180px',
-        minWidth: '165px',
         render: (_: unknown, row) => (
           <div className="flex items-center gap-1.5">
             <Badge variant={row.policy.status === 'active' ? 'success' : 'default-muted'}>
@@ -422,14 +415,17 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {
         title: t('marketplace.policies.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'policy',
+        kind: 'actions',
         keep: 'always',
         id: 'policy-actions',
-        width: '205px',
-        minWidth: '195px',
+        // Row buttons cannot end in "…": wide enough for them in every language. In a narrower window
+        // they do not shrink, so "New version" shows its plus alone.
+        width: '240px',
+        minWidth: '210px',
         sortable: false,
         render: (_: unknown, row) =>
           row.policy.status === 'active' ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 [&>*]:shrink-0">
               <CreateButton
                 id={`marketplace-policy-new-version-${row.policy.policyKey}`}
                 type="button"
@@ -513,7 +509,7 @@ export default function MarketplacePricingPoliciesPanel(): React.JSX.Element {
       {loading ? (
         <LoadingIndicator
           layout="stacked"
-          className="py-8"
+          className="py-card"
           text={t('marketplace.policies.loading', { defaultValue: 'Loading pricing policies...' })}
           spinnerProps={{ size: 'sm' }}
         />

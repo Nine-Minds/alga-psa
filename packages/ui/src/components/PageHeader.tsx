@@ -5,6 +5,8 @@ import { PageHeaderCrumb } from './RecordCrumb';
 export interface PageHeaderProps {
   /** The back control, normally `<BackNav …/>`. First in the title row, before the title. */
   back?: React.ReactNode;
+  /** The record's logo or photo, between the back control and the title; as tall as a control. */
+  media?: React.ReactNode;
   title: React.ReactNode;
   /**
    * The open record's name in the top bar's breadcrumb. A text title is handed over by itself; pass
@@ -26,7 +28,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * The one page header, in one row: back control, title with its subtitle, then
+ * The one page header, in one row: back control, logo, title with its subtitle, then
  * the actions on the right. When the row is too narrow for both, a `CreateButton`
  * gives up its text first, then the actions drop under the title; the back control
  * stays beside the title. It owns no strings and uses no hooks, so server components can render it. Its title also names
@@ -35,7 +37,7 @@ export interface PageHeaderProps {
  * A `<div>`, not a `<header>`: globals.css paints every dark-theme `<header>` as
  * the app's top bar.
  */
-export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
+export function PageHeader({ back, media, title, crumb, crumbUnder, badges, subtitle, actions, id, titleId, className }: PageHeaderProps) {
   return (
     <div id={id} className={cn(className)} data-page-header>
       <PageHeaderCrumb
@@ -47,6 +49,7 @@ export function PageHeader({ back, title, crumb, crumbUnder, badges, subtitle, a
         {/* The basis keeps a long title or subtitle from pushing the actions to the next line. */}
         <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-block">
           {back}
+          {media}
           <div className="min-w-0 flex-1">
             <div className="flex min-h-control flex-wrap items-center gap-x-block gap-y-label">
               <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold text-[rgb(var(--color-text-900))]">

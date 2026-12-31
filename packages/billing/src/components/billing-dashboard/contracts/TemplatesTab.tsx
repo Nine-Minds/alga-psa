@@ -132,10 +132,12 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
     {
       title: t('templatesTab.columns.templateName', { defaultValue: 'Template name' }),
       dataIndex: 'contract_name',
+      kind: 'name',
     },
     {
       title: t('templatesTab.columns.description', { defaultValue: 'Description' }),
       dataIndex: 'contract_description',
+      kind: 'longText',
       keep: 2,
       render: (value: string | null) =>
         typeof value === 'string' && value.trim().length > 0
@@ -145,12 +147,14 @@ const TemplatesTab: React.FC<TemplatesTabProps> = ({ onRefreshNeeded, refreshTri
     {
       title: t('templatesTab.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: renderStatusBadge,
     },
     {
       title: t('templatesTab.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>

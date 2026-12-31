@@ -94,6 +94,8 @@ const ticketAvatarActionsModule = actionModule(() => import('../actions/ticketAv
 const ticketLayoutPreferenceModule = actionModule(() => import('../actions/ticketLayoutPreference'));
 const ticketDisplaySettingsModule = actionModule(() => import('../actions/ticketDisplaySettings'));
 const ticketConversationActionsModule = actionModule(() => import('../actions/ticketConversationActions'));
+const ticketConversationDraftActionsModule = actionModule(() => import('../actions/ticketConversationDraftActions'));
+const ticketConversationComposerActionsModule = actionModule(() => import('../actions/ticketConversationComposerActions'));
 
 /**
  * Stable module-level singleton. Never recreate it per render: components put
@@ -262,6 +264,14 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
   }),
 
   namedConversations: Object.freeze({
+    sharing: Object.freeze({
+      prepareTicketConversationShare: lazy(ticketConversationDraftActionsModule, 'prepareTicketConversationShare'),
+      listTicketConversationShareDetails: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareDetails'),
+      consumePreparedTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'consumePreparedTicketConversationDraft'),
+      listTicketConversationShareFiles: lazy(ticketConversationDraftActionsModule, 'listTicketConversationShareFiles'),
+    }),
+    canReadTicketConversationAnchor: lazy(ticketConversationActionsModule, 'canReadTicketConversationAnchor'),
+    getTicketConversationActivity: lazy(ticketConversationActionsModule, 'getTicketConversationActivity'),
     getTicketConversationAttention: lazy(ticketConversationActionsModule, 'getTicketConversationAttention'),
     acknowledgeTicketConversationMessages: lazy(ticketConversationActionsModule, 'acknowledgeTicketConversationMessages'),
     setTicketConversationFollowing: lazy(ticketConversationActionsModule, 'setTicketConversationFollowing'),
@@ -279,6 +289,13 @@ export const nativeTicketDataSource: TicketDataSource = Object.freeze({
     getTicketConversation: lazy(ticketConversationActionsModule, 'getTicketConversation'),
     getTicketConversationCreationAudiences: lazy(ticketConversationActionsModule, 'getTicketConversationCreationAudiences'),
     createTicketConversation: lazy(ticketConversationActionsModule, 'createTicketConversation'),
+    getTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'getTicketConversationDraft'),
+    saveTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'saveTicketConversationDraft'),
+    discardTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'discardTicketConversationDraft'),
+    publishTicketConversationDraft: lazy(ticketConversationDraftActionsModule, 'publishTicketConversationDraft'),
+    uploadTicketConversationFile: lazy(ticketConversationComposerActionsModule, 'uploadTicketConversationFile'),
+    describeTicketConversationFiles: lazy(ticketConversationComposerActionsModule, 'describeTicketConversationFiles'),
+    searchTicketConversationMentions: lazy(ticketConversationComposerActionsModule, 'searchTicketConversationMentions'),
   }),
 
   avatars: Object.freeze({

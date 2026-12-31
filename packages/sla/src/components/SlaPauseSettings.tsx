@@ -276,7 +276,7 @@ export function SlaPauseSettings() {
           <>
             <div className="divide-y divide-border">
               {statusPauseStates.map((state) => (
-                <div key={state.statusId} className="flex items-center gap-3 py-line first:pt-0">
+                <div key={state.statusId} className="flex items-center gap-toolbar py-line first:pt-0">
                   <Checkbox
                     id={`status-pause-${state.statusId}`}
                     checked={state.pausesSla}

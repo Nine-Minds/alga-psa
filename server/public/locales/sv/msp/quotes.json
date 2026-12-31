@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Duplicera",
       "back": "Tillbaka",
-      "moreActions": "Fler åtgärder",
       "cancel": "Avbryt",
       "previewPdf": "Förhandsgranska PDF",
       "convertToSalesOrder": "Konvertera till försäljningsorder",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Redigera offert",
-      "editTemplate": "Redigera offertmall",
       "newQuote": "Ny offert",
       "newTemplate": "Ny offertmall",
       "quote": "Offert",
@@ -278,15 +276,13 @@
       "newTemplate": "Ny offertmall",
       "editQuote": "Redigera offert",
       "newQuote": "Ny offert",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Offertens totalsumma"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Ny offert",
       "newQuoteTemplate": "Ny offertmall"
     },
     "subtitle": {
-      "template": "Mall · {{description}}",
       "forClient": "För {{clientName}}",
       "expires": "Går ut {{date}}"
     },
@@ -393,7 +389,8 @@
       "standardLayout": "Standard",
       "customLayout": "Anpassad",
       "tenantDefault": "Organisationens standardinställning",
-      "changeLayout": "Ändra"
+      "changeLayout": "Ändra",
+      "totalsError": "Moms och totaler kunde inte beräknas och är dolda tills nästa lyckade uppdatering – redigera raderna igen eller ladda om sidan."
     },
     "sectionTitles": {
       "title": "Avsnittsrubriker för grupperad offert",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "Rubrik för engångsavsnitt",
       "monthlyPlaceholder": "Månadsvis",
       "oneTimePlaceholder": "Engångsdebitering"
+    },
+    "taxAreas": {
+      "changed_one": "Skatteområdet ändrades på {{count}} rad för att matcha {{clientName}}.",
+      "changed_other": "Skatteområdet ändrades på {{count}} rader för att matcha {{clientName}}.",
+      "kept_one": "{{count}} rad behåller sitt eget skatteområde ({{areas}}). Kontrollera att det stämmer för {{clientName}}.",
+      "kept_other": "{{count}} rader behåller sina egna skatteområden ({{areas}}). Kontrollera att de stämmer för {{clientName}}.",
+      "useClientArea": "Använd skatteområdet för {{clientName}}",
+      "newClient": "den nya kunden"
     }
   },
   "quoteDetail": {
@@ -644,6 +649,18 @@
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "allLocationsInUse": "Varje aktiv plats för den här kunden har redan en grupp i den här offerten.",
       "emptyGroup": "Inga rader för den här platsen ännu."
+    },
+    "productDescription": {
+      "edited": "Redigerad för denna offert",
+      "label": "Produktbeskrivning",
+      "matchesProduct": "Matchar produkten",
+      "productGone": "Produkten finns inte längre i katalogen",
+      "useCurrent": "Använd aktuell produktbeskrivning"
+    },
+    "taxUnresolved": {
+      "badge": "Ingen skattesats för {{region}}",
+      "badgeNoRegion": "Standardskattesats är inte tillgänglig",
+      "totalsNote": "Skatten kunde inte beräknas för vissa rader. Dessa rader visar 0 i skatt."
     },
     "image": {
       "afterSave": "Den aktuella produktbilden används efter att du har sparat.",

@@ -367,7 +367,7 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.console.lastRun.columns.client'),
       dataIndex: 'clientName',
-      minWidth: '200px',
+      kind: 'name',
       render: (_value, mapping) => {
         const isShared = isSharedManagedTenant(mapping.managedTenantId);
         const directorySubtitle =
@@ -399,7 +399,7 @@ export function EntraClientsTab({
       title: t('integrations.entra.console.clients.columns.users'),
       dataIndex: 'userCount',
       keep: 3,
-      width: '96px',
+      kind: 'number',
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
       render: (_value, mapping) => {
@@ -421,7 +421,7 @@ export function EntraClientsTab({
       title: t('integrations.entra.console.clients.columns.lastSync'),
       dataIndex: 'lastSyncedAt',
       keep: 2,
-      width: '140px',
+      kind: 'date',
       render: (_value, mapping) =>
         // The badge beside this already says "Never synced"; repeating it here
         // spends a column on a fact the next column carries.
@@ -435,7 +435,7 @@ export function EntraClientsTab({
       title: t('integrations.entra.console.lastRun.columns.result'),
       dataIndex: 'lastRunStatus',
       keep: 1,
-      width: '130px',
+      kind: 'status',
       render: (_value, mapping) => {
         const health = entraClientHealth(mapping);
         return (
@@ -448,8 +448,11 @@ export function EntraClientsTab({
     {
       title: t('integrations.entra.tenantMapping.columns.actions'),
       dataIndex: 'managedTenantId',
+      kind: 'actions',
       keep: 'always',
-      width: sharedDirectoryWrites ? '310px' : '250px',
+      // Wide enough for the buttons in every language. Their labels wrap, so measuring them on one
+      // line would ask for more.
+      minWidth: sharedDirectoryWrites ? '470px' : '390px',
       sortable: false,
       headerClassName: 'sr-only',
       render: (_value, mapping) => {

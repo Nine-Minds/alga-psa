@@ -33,6 +33,7 @@
     },
     "setup": {
       "title": "Konfigurationsanvisningar",
+      "description": "Vad du förbereder hos Microsoft eller Google innan du lägger till en postlåda här.",
       "microsoft": {
         "title": "Konfiguration av Microsoft 365",
         "ownApp": "Använd din egen Microsoft-app – registrera den i Azure AD (Microsoft Entra ID), ge den e-postbehörigheter och anslut den till din Microsoft 365-postlåda.",
@@ -71,48 +72,26 @@
   },
   "selector": {
     "header": {
-      "title": "Välj din e-postleverantör",
-      "description": "Välj den e-posttjänst du vill använda för att behandla inkommande e-post. Du kan konfigurera flera e-postanslutningar per konto."
+      "title": "Välj din e-postleverantör"
     },
     "cards": {
       "google": {
         "title": "Gmail",
-        "description": "Integration med Google Workspace / Gmail",
-        "features": {
-          "accounts": "✓ Gmail- och Google Workspace-konton",
-          "filtering": "✓ Etikettbaserad e-postfiltrering",
-          "processing": "✓ E-postbehandling i realtid",
-          "authentication": "✓ Automatisk OAuth-autentisering"
-        },
-        "action": "Konfigurera Gmail"
+        "description": "Integration med Google Workspace / Gmail"
       },
       "microsoft": {
         "title": "Microsoft 365",
-        "description": "Integration med Microsoft 365 / Outlook",
-        "features": {
-          "accounts": "✓ Microsoft 365- och Outlook-konton",
-          "filtering": "✓ Mappbaserad e-postfiltrering",
-          "processing": "✓ E-postbehandling i realtid",
-          "authentication": "✓ OAuth-integration med Azure AD"
-        },
-        "action": "Konfigurera Microsoft 365"
+        "description": "Integration med Microsoft 365 / Outlook"
       },
       "imap": {
         "title": "IMAP",
-        "description": "Integration med en egen IMAP-server",
-        "features": {
-          "accounts": "✓ Valfri IMAP-kompatibel postlåda",
-          "filtering": "✓ Mappbaserad e-postfiltrering",
-          "authentication": "✓ Autentisering med OAuth2 eller lösenord",
-          "listener": "✓ IDLE-lyssnare i realtid"
-        },
-        "action": "Konfigurera IMAP"
+        "description": "Integration med en egen IMAP-server"
       }
     },
+    "help": "Välj den leverantör som din organisation redan använder. Om du använder Google Workspace väljer du Gmail. Om du använder Microsoft 365 väljer du Microsoft 365. Du kan ändra detta senare genom att ta bort och konfigurera om din e-postanslutning.",
     "actions": {
-      "cancel": "Avbryt"
-    },
-    "help": "Välj den leverantör som din organisation redan använder. Om du använder Google Workspace väljer du Gmail. Om du använder Microsoft 365 väljer du Microsoft 365. Du kan ändra detta senare genom att ta bort och konfigurera om din e-postanslutning."
+      "setUp": "Konfigurera"
+    }
   },
   "wizard": {
     "title": {
@@ -278,7 +257,8 @@
     },
     "microsoft": {
       "hostedOauth": {
-        "sectionTitle": "Anslut Microsoft 365"
+        "sectionTitle": "Anslut Microsoft 365",
+        "sectionDescription": "Logga in med Microsoft för att ge AlgaPSA åtkomst till den här postlådan."
       },
       "validation": {
         "providerNameRequired": "Konfigurationsnamn krävs",
@@ -887,6 +867,7 @@
         "saved": "Avsändarpostlådan för utgående e-post har uppdaterats."
       },
       "diagnosticsButton": "Kör diagnostik för utgående e-post",
+      "diagnosticsDescription": "Kontrollera de sparade utgående inställningarna steg för steg. Du kan också skicka ett testmeddelande.",
       "saveSettings": "Spara utgående inställningar",
       "discardChanges": "Ignorera ändringar",
       "unsaved": "Osparade ändringar",
@@ -1076,7 +1057,8 @@
         "order": "• Reglerna körs uppifrån och ned för ny inkommande e-post. Den första matchande regeln tillämpas.",
         "replies": "• Svar på befintliga ärenden blir alltid kommentarer – reglerna påverkar dem aldrig."
       },
-      "title": "Så fungerar det"
+      "title": "Så fungerar det",
+      "description": "Vad reglerna gör med ett e-postmeddelande och vad de lämnar orört."
     },
     "loading": "Läser in regler för inkommande e-post…",
     "menu": {

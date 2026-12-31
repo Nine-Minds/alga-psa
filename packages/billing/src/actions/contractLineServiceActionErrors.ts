@@ -1,4 +1,8 @@
 import {
+  BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY,
+  isBundledServiceRateNotAllowedError,
+} from '@alga-psa/shared/billingClients/bundledServiceRateError';
+import {
   actionError,
   permissionError,
   getActionErrorMessageKey,
@@ -9,10 +13,15 @@ import { FixedMemberRatePairError } from '@alga-psa/shared/billingClients/fixedM
 import { TEMPLATE_RATE_TIERS_UNSUPPORTED } from '../lib/billing/contractLineMembership';
 import { FixedServiceBasisError } from '../lib/fixedServiceBasis';
 import { isRecurringUnitRevisionError } from '../lib/billing/recurringUnitRevisionError';
+import { fixedServiceBasisActionError } from './fixedServiceBasisActionError';
 
 export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
 
 export function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
+  if (isBundledServiceRateNotAllowedError(error)) {
+    return actionError(error.message, BUNDLED_SERVICE_RATE_NOT_ALLOWED_KEY, { service: error.serviceName });
+  }
+
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
     return permissionError(error.message, getActionErrorMessageKey(error));
   }
@@ -22,14 +31,7 @@ export function contractLineServiceActionErrorFrom(error: unknown): ContractLine
   }
 
   if (error instanceof FixedServiceBasisError) {
-    const key = {
-      quantity_invalid: 'unitQuantityInvalid',
-      unit_quantity_not_whole: 'unitQuantityNotWhole',
-      unit_rate_required: 'unitRateInvalid',
-      pricing_basis_invalid: 'pricingBasisInvalid',
-      unit_rate_zero: 'unitRateZero',
-    }[error.issue];
-    return actionError(error.message, `msp/contract-lines:errors.service.${key}`, { service: error.serviceName });
+    return fixedServiceBasisActionError(error);
   }
 
   if (error instanceof Error) {

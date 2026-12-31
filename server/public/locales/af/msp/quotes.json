@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliseer",
       "back": "Terug",
-      "moreActions": "Meer aksies",
       "cancel": "Kanselleer",
       "previewPdf": "Bekyk PDF-voorskou",
       "convertToSalesOrder": "Skakel om na verkoopsbestelling",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Wysig kwotasie",
-      "editTemplate": "Wysig kwotasiesjabloon",
       "newQuote": "Nuwe kwotasie",
       "newTemplate": "Nuwe kwotasiesjabloon",
       "quote": "Kwotasie",
@@ -278,15 +276,13 @@
       "newTemplate": "Nuwe kwotasiesjabloon",
       "editQuote": "Wysig kwotasie",
       "newQuote": "Nuwe kwotasie",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Kwotasietotaal"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nuwe kwotasie",
       "newQuoteTemplate": "Nuwe kwotasiesjabloon"
     },
     "subtitle": {
-      "template": "Sjabloon · {{description}}",
       "forClient": "Vir {{clientName}}",
       "expires": "Verval op {{date}}"
     },
@@ -393,7 +389,8 @@
       "standardLayout": "Standaard",
       "customLayout": "Pasgemaak",
       "tenantDefault": "Huurderverstek",
-      "changeLayout": "Verander"
+      "changeLayout": "Verander",
+      "totalsError": "Belasting en totale kon nie bereken word nie en is versteek tot die volgende suksesvolle opdatering: wysig die reëls weer of herlaai die bladsy."
     },
     "sectionTitles": {
       "title": "Afdelingstitels vir gegroepeerde kwotasies",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "Afdelingstitel vir eenmalige items",
       "monthlyPlaceholder": "Maandeliks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied op {{count}} reël verander om by {{clientName}} te pas.",
+      "changed_other": "Belastinggebied op {{count}} reëls verander om by {{clientName}} te pas.",
+      "kept_one": "{{count}} reël behou sy eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "kept_other": "{{count}} reëls behou hul eie belastinggebied ({{areas}}). Maak seker dit is reg vir {{clientName}}.",
+      "useClientArea": "Gebruik {{clientName}} se belastinggebied",
+      "newClient": "die nuwe kliënt"
     }
   },
   "quoteDetail": {
@@ -644,6 +649,18 @@
       "needMoreLocations": "Hierdie kliënt het net een aktiewe ligging. Voeg ’n tweede ligging in die kliëntinstellings by om kwotasies vir meer as een ligging te kan opstel.",
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
+    },
+    "productDescription": {
+      "edited": "Vir hierdie kwotasie gewysig",
+      "label": "Produkbeskrywing",
+      "matchesProduct": "Stem ooreen met die produk",
+      "productGone": "Produk is nie meer in die katalogus nie",
+      "useCurrent": "Gebruik huidige produkbeskrywing"
+    },
+    "taxUnresolved": {
+      "badge": "Geen belastingkoers vir {{region}}",
+      "badgeNoRegion": "Verstekbelastingkoers onbeskikbaar",
+      "totalsNote": "Belasting kon nie vir sommige reëls bereken word nie. Daardie reëls wys 0 belasting."
     },
     "image": {
       "afterSave": "Die huidige produkbeeld word ná stoor gebruik.",

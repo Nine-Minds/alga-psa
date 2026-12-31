@@ -14,7 +14,6 @@ import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { SettingsField, SettingsRow, SettingsSection, SettingsSections } from '@alga-psa/ui/components/SettingsSection';
 import { FeatureUpgradeNotice } from '@alga-psa/ui/components/tier-gating/FeatureUpgradeNotice';
 import { McpAgentCreateGate } from '@enterprise/components/service-principals/McpAgentCreateGate';
-import ConnectedClientsCard from './ConnectedClientsCard';
 import AllowedDownloadHostsCard from './AllowedDownloadHostsCard';
 import McpEventsCard from './McpEventsCard';
 import type { ColumnDefinition } from '@alga-psa/types';
@@ -125,9 +124,6 @@ export default function McpServerSettings() {
   const [busy, setBusy] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<Agent | null>(null);
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
-  // Bumped by either card that changes MCP event subscriptions, so the other one reloads.
-  const [subscriptionsVersion, setSubscriptionsVersion] = useState(0);
-  const handleSubscriptionsChanged = useCallback(() => setSubscriptionsVersion((version) => version + 1), []);
 
   // Add-IdP form
   const [idpForm, setIdpForm] = useState({ kind: 'microsoft', entraTenantId: '', issuer: '', jwksUri: '', audience: '', subjectClaim: '' });
@@ -425,12 +421,13 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.providers.table.provider', { defaultValue: 'Provider' }),
       dataIndex: 'kind',
-      width: '28%',
+      kind: 'name',
       render: (_v, p) => <span className="font-medium text-[rgb(var(--color-text-900))]">{providerLabel(p.kind)}</span>,
     },
     {
       title: t('mcpServer.providers.table.directory', { defaultValue: 'Directory' }),
       dataIndex: 'issuer',
+      kind: 'text',
       keep: 2,
       render: (_v, p) => (
         <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{providerDirectory(p)}</span>
@@ -439,8 +436,8 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.providers.table.status', { defaultValue: 'Status' }),
       dataIndex: 'active',
+      kind: 'status',
       keep: 1,
-      width: '120px',
       sortable: false,
       render: (_v, p) => <Badge variant={p.active ? 'success' : 'default-muted'}>{statusLabel(p.active)}</Badge>,
     },
@@ -458,19 +455,20 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.agents.table.name', { defaultValue: 'Name' }),
       dataIndex: 'name',
-      width: '20%',
+      kind: 'name',
       render: (_v, a) => <span className="font-medium text-[rgb(var(--color-text-900))]">{a.name}</span>,
     },
     {
       title: t('mcpServer.agents.table.provider', { defaultValue: 'Provider' }),
       dataIndex: 'idp_issuer',
+      kind: 'text',
       keep: 3,
-      width: '15%',
       render: (_v, a) => <span className="text-[rgb(var(--color-text-700))]">{agentProvider(a)}</span>,
     },
     {
       title: t('mcpServer.agents.table.agentId', { defaultValue: 'Agent ID' }),
       dataIndex: 'idp_subject',
+      kind: 'identifier',
       keep: 2,
       render: (_v, a) => (
         <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{a.idp_subject ?? '—'}</span>
@@ -480,7 +478,7 @@ export default function McpServerSettings() {
       title: t('mcpServer.agents.table.status', { defaultValue: 'Status' }),
       dataIndex: 'active',
       keep: 1,
-      width: '96px',
+      kind: 'status',
       sortable: false,
       render: (_v, a) => <Badge variant={a.active ? 'success' : 'default-muted'}>{statusLabel(a.active)}</Badge>,
     },
@@ -488,7 +486,7 @@ export default function McpServerSettings() {
       title: '',
       dataIndex: 'agent_id',
       keep: 'always',
-      width: '64px',
+      kind: 'actions',
       sortable: false,
       render: (_v, a) => (
         <div className="flex justify-end">
@@ -526,20 +524,21 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.audit.table.when', { defaultValue: 'When' }),
       dataIndex: 'created_at',
-      width: '26%',
+      kind: 'date',
       render: (_v, r) => <span className="text-[rgb(var(--color-text-700))]">{new Date(r.created_at).toLocaleString()}</span>,
     },
     {
       title: t('mcpServer.audit.table.action', { defaultValue: 'Action' }),
       dataIndex: 'tool',
+      kind: 'name',
       keep: 1,
       render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-700))]">{r.tool}</span>,
     },
     {
       title: t('mcpServer.audit.table.result', { defaultValue: 'Result' }),
       dataIndex: 'decision',
+      kind: 'status',
       keep: 2,
-      width: '130px',
       sortable: false,
       render: (_v, r) =>
         r.decision ? (
@@ -555,8 +554,8 @@ export default function McpServerSettings() {
     {
       title: t('mcpServer.audit.table.status', { defaultValue: 'Status' }),
       dataIndex: 'status_code',
+      kind: 'number',
       keep: 3,
-      width: '90px',
       sortable: false,
       render: (_v, r) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{r.status_code ?? '—'}</span>,
     },
@@ -872,17 +871,7 @@ export default function McpServerSettings() {
           </SettingsSection>
         )}
 
-        {/* Connected MCP clients (interactive OAuth — Alga as Authorization Server) */}
-        <ConnectedClientsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
-        <McpEventsCard
-          onEditionGate={setEditionGate}
-          subscriptionsVersion={subscriptionsVersion}
-          onSubscriptionsChanged={handleSubscriptionsChanged}
-        />
+        <McpEventsCard onEditionGate={setEditionGate} />
         <AllowedDownloadHostsCard />
       </SettingsSections>
 

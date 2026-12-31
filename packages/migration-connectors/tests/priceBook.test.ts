@@ -2,9 +2,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import ExcelJS from 'exceljs';
 import { AmpSqliteReader } from '@alga-psa/migration-sdk';
 import {
   convertPriceBookSpreadsheet,
+  extractMarketplaceRowsFromSpreadsheet,
   inferPriceBookMapping,
   inspectSpreadsheet,
   isPriceBookTarget,
@@ -63,6 +65,40 @@ describe('price book mapping (T17)', () => {
     expect(isPriceBookTarget('price:CAD')).toBe(true);
     expect(isPriceBookTarget('price:ZZZ')).toBe(false);
     expect(isPriceBookTarget('rate_minor')).toBe(false);
+  });
+
+  it('uses the last repeated Excel cell in price book preview, conversion and marketplace extraction', async () => {
+    const path = join(workDir, 'repeated-prices.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    workbook.addWorksheet('Price book').addRows([
+      ['SKU', 'Name', 'Name', 'Price USD', 'Price USD'],
+      ['A1', 'First label', 'Last label', '5.20', '13.40'],
+    ]);
+    await workbook.xlsx.writeFile(path);
+    const mapping = { SKU: 'sku', Name: 'name', 'Price USD': 'price:USD' };
+    expect(await inferPriceBookMapping(path)).toEqual(mapping);
+    const inspection = await inspectSpreadsheet(path, { includeMarketplace: true });
+    expect(inspection).toMatchObject({
+      headers: ['SKU', 'Name', 'Price USD'],
+      sampleRows: [{ SKU: 'A1', Name: 'Last label', 'Price USD': '13.40' }],
+      mapping,
+    });
+    const outputPath = join(workDir, 'repeated-prices.amp');
+    const result = await convertPriceBookSpreadsheet({
+      path, outputPath, namespace: 'csv:test', sourceSystem: 'csv-upload', mapping,
+    }, workDir);
+    expect(result.valid).toBe(true);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.allRows('products')).toMatchObject([{ name: 'Last label', sku: 'A1' }]);
+      expect(reader.allRows('catalog_prices')).toMatchObject([{ rate_minor: 1340, currency: 'USD' }]);
+    } finally {
+      reader.close();
+    }
+    const marketplace = await extractMarketplaceRowsFromSpreadsheet(path, inspection.mapping);
+    expect(marketplace.rows).toMatchObject([{
+      sku: 'A1', name: 'Last label', sellPrices: [{ amountText: '13.40', currency: 'USD', error: null }],
+    }]);
   });
 
   it('the confirmed mapping replaces the inferred one', async () => {

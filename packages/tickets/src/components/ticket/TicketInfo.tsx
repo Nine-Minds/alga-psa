@@ -125,7 +125,6 @@ interface TicketInfoProps {
   resolveTicketAttachmentViewUrl?: (document: { document_id?: string; file_id?: string }) => string;
   onOpenEmailNotificationLogs?: () => void;
   onOpenActivityLog?: () => void;
-  titleRef?: React.Ref<HTMLHeadingElement>;
   hideSlaStatus?: boolean;
   onLiveDirtyFieldsChange?: (fields: string[]) => void;
   liveHighlightedFields?: string[];
@@ -178,7 +177,6 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
   resolveTicketAttachmentViewUrl,
   onOpenEmailNotificationLogs,
   onOpenActivityLog,
-  titleRef,
   hideSlaStatus = false,
   onLiveDirtyFieldsChange,
   liveHighlightedFields = [],
@@ -1324,13 +1322,12 @@ const TicketInfo: React.FC<TicketInfoProps> = ({
                 </div>
               ) : (
                 <>
-                  <h2
-                    ref={titleRef}
+                  <h1
                     className="text-2xl font-bold break-words max-w-full min-w-0 flex-1"
                     style={{ overflowWrap: 'break-word', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}
                   >
                     {ticket.title}
-                  </h2>
+                  </h1>
                   <button
                     onClick={() => setIsEditingTitle(true)}
                     className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors duration-200 flex-shrink-0"

@@ -432,7 +432,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
       >
         <div className="flex flex-wrap gap-field">
           {providers.map((provider) => (
-            <label key={provider.id} className="flex items-center gap-2 text-sm">
+            <label key={provider.id} className="flex items-center gap-toolbar text-sm">
               <Checkbox
                 id={`rule-mailbox-${provider.id}`}
                 checked={providerIds.includes(provider.id)}
@@ -633,7 +633,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
                 ['contact_email', t('inboundRules.form.matchContactEmail', { defaultValue: 'Contact email' })],
                 ['asset_name', t('inboundRules.form.matchAssetName', { defaultValue: 'Device (asset) name' })],
               ] as Array<[MatchTarget, string]>).map(([target, label]) => (
-                <label key={target} className="flex items-center gap-2 text-sm">
+                <label key={target} className="flex items-center gap-toolbar text-sm">
                   <Checkbox id={`rule-match-${target}`} checked={matchTargets.includes(target)} onChange={(event) => {
                     const checked = (event.target as HTMLInputElement).checked;
                     setMatchTargets((current) => checked
@@ -679,7 +679,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
             />
           </SettingsField>
           <div className="flex flex-wrap gap-field">
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-toolbar text-sm">
               <Checkbox
                 id="rule-ai-allow-skip"
                 checked={aiAllowSkip}
@@ -687,7 +687,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
               />
               {t('inboundRules.form.aiAllowSkip', { defaultValue: 'May skip emails' })}
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-toolbar text-sm">
               <Checkbox
                 id="rule-ai-allow-assign"
                 checked={aiAllowAssign}
@@ -808,7 +808,7 @@ export function InboundEmailRuleForm({ rule, onSuccess, onCancel }: InboundEmail
           <div className="space-y-head text-sm">
             <div className="space-y-fact">
               {(testTrace.conditionResults ?? []).map((result: any, index: number) => (
-                <div key={index} className="flex items-center gap-2">
+                <div key={index} className="flex items-center gap-toolbar">
                   {result.passed ? (
                     <CheckCircle className="h-4 w-4 text-green-600" />
                   ) : (

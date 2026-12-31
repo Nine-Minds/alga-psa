@@ -283,8 +283,32 @@ export async function copyPresetToContractLineInTransaction(
             updated_at: trx.fn.now()
         });
 
-    // 4. Copy services and their configurations
     const presetServices = await ContractLinePresetService.getByPresetId(trx, presetId);
+
+    // 4. Copy type-specific config. Before the services: the line rate decides
+    // whether a bundled service's custom rate is allowed.
+    if (preset.contract_line_type === 'Fixed') {
+        if (presetFixedConfig) {
+            // The line base rate is the bundle total for allocation members only. A
+            // preset whose every service is a per-seat unit has no bundle, so a stale
+            // base rate must not be billed on top of quantity x unit rate.
+            const presetHasBundleService =
+                presetServices.length === 0 || hasBundleFixedService(presetServices);
+            const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
+                contract_line_id: contractLineId,
+                base_rate: !presetHasBundleService
+                    ? null
+                    : overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig.base_rate,
+                enable_proration: recurringAuthoringPolicy.enableProration,
+                billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
+                tenant: tenantId
+            };
+            const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
+            await fixedConfigModel.upsert(fixedConfigData);
+        }
+    }
+
+    // 5. Copy services and their configurations
     console.log(`[copyPresetToContractLine] Found ${presetServices.length} services for preset ${presetId}:`, presetServices);
 
     if (presetServices.length > 0) {
@@ -403,28 +427,6 @@ export async function copyPresetToContractLineInTransaction(
         }
     } else {
         console.log(`[copyPresetToContractLine] No services found for preset ${presetId}, skipping service copy`);
-    }
-
-    // 5. Copy type-specific config
-    if (preset.contract_line_type === 'Fixed') {
-        if (presetFixedConfig) {
-            // The line base rate is the bundle total for allocation members only. A
-            // preset whose every service is a per-seat unit has no bundle, so a stale
-            // base rate must not be billed on top of quantity x unit rate.
-            const presetHasBundleService =
-                presetServices.length === 0 || hasBundleFixedService(presetServices);
-            const fixedConfigData: Omit<IContractLineFixedConfig, 'created_at' | 'updated_at'> = {
-                contract_line_id: contractLineId,
-                base_rate: !presetHasBundleService
-                    ? null
-                    : overrides?.base_rate !== undefined ? overrides.base_rate : presetFixedConfig.base_rate,
-                enable_proration: recurringAuthoringPolicy.enableProration,
-                billing_cycle_alignment: recurringAuthoringPolicy.billingCycleAlignment,
-                tenant: tenantId
-            };
-            const fixedConfigModel = new ContractLineFixedConfig(trx, tenantId);
-            await fixedConfigModel.upsert(fixedConfigData);
-        }
     }
 
     // Track analytics. Deferred to the caller when it has a sink: a line this

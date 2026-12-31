@@ -18,6 +18,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@alga-psa/billing": "*",
+    "@alga-psa/core": "*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

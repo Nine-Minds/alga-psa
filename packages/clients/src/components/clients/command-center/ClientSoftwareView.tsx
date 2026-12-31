@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Download } from 'lucide-react';
+import { Card } from '@alga-psa/ui/components/Card';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
@@ -135,12 +136,14 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       id: 'title',
       render: (title: string) => title,
     },
     {
       title: t('clientSoftware.columns.versions', { defaultValue: 'Versions' }),
       dataIndex: 'versions',
+      kind: 'text',
       keep: 3,
       id: 'versions',
       sortable: false,
@@ -149,6 +152,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.assets', { defaultValue: 'Assets' }),
       dataIndex: 'asset_count',
+      kind: 'number',
       keep: 1,
       id: 'asset_count',
       render: (count: number) => <span className="tabular-nums">{count}</span>,
@@ -156,6 +160,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
     {
       title: t('clientSoftware.columns.lastSeen', { defaultValue: 'Last seen' }),
       dataIndex: 'last_seen',
+      kind: 'date',
       keep: 2,
       id: 'last_seen',
       sortable: false,
@@ -200,7 +205,7 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
   const isEmpty = !loading && !error && data !== null && data.total === 0 && !search;
 
   return (
-    <div id={id} className="bg-white p-6 rounded-lg shadow-sm space-y-4">
+    <Card id={id} className="p-6 space-y-4">
       <ListFilterToolbar
         controller={list}
         end={
@@ -254,6 +259,6 @@ export default function ClientSoftwareView({ id, clientId, getSummary, onOpenAss
           expandedRowRender={renderExpanded}
         />
       )}
-    </div>
+    </Card>
   );
 }

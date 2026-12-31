@@ -2477,13 +2477,16 @@
         "callbackUri": "Callback-URI van postvak",
         "complete": {
           "consentDone": "Goedgekeurd door uw Microsoft 365-beheerder. U kunt nu een postvak verbinden.",
+          "consentDoneCalendar": "Goedgekeurd door uw Microsoft 365-beheerder. U kunt nu een postvak of een agenda verbinden.",
           "consentPending": "Een Microsoft 365-beheerder van uw organisatie moet de toegang goedkeuren voordat postvakken kunnen worden verbonden.",
+          "consentPendingCalendar": "Een Microsoft 365-beheerder van uw organisatie moet toegang goedkeuren voordat postvakken en agenda's kunnen worden verbonden.",
           "profileCreated": "Microsoft-e-mailprofiel aangemaakt en gekoppeld",
           "ready": "Microsoft is gereed",
           "waiting": "Wachten op goedkeuring van de beheerder"
         },
         "consent": {
           "confirmedDescription": "De Microsoft-app is gereed voor postvakautorisatie.",
+          "confirmedDescriptionCalendar": "De Microsoft-app is klaar voor autorisatie van postvakken en agenda's.",
           "confirmedTitle": "Beheerderstoestemming bevestigd",
           "url": "URL voor beheerderstoestemming",
           "urlLabel": "Toestemmings-URL",
@@ -2491,6 +2494,7 @@
         },
         "copied": "{{label}} gekopieerd",
         "description": "Kies hoe AlgaPSA verbinding maakt met Microsoft. U verbindt postvakken afzonderlijk.",
+        "descriptionCalendar": "Kies hoe AlgaPSA verbinding maakt met Microsoft. U verbindt postvakken en agenda's afzonderlijk.",
         "errors": {
           "automated": "Kan het automatisch maken van de Microsoft-app niet starten.",
           "generic": "De configuratie van Microsoft-e-mail is niet voltooid.",
@@ -2551,6 +2555,11 @@
           "description": "Verbind Microsoft 365 met de toepassing die AlgaPSA levert. Er is geen Entra-appregistratie nodig.",
           "readyDescription": "De Microsoft-app is goedgekeurd en gereed voor aanmelding bij het postvak.",
           "connectAction": "Een postvak verbinden →",
+          "suppliedTitle": "Microsoft kan worden gekoppeld",
+          "suppliedReadyDescriptionCalendar": "De Microsoft-app die AlgaPSA levert is goedgekeurd. U kunt er Outlook-postvakken en -agenda's mee verbinden.",
+          "connectCalendarAction": "Een agenda verbinden →",
+          "approveCalendarAction": "Agendatoegang goedkeuren",
+          "approveCalendarHint": "Gebruik \"Agendatoegang goedkeuren\" als uw Microsoft-beheerder deze app heeft goedgekeurd voordat de agenda erbij zat.",
           "unavailableTitle": "Microsoft-platformreferenties zijn niet beschikbaar",
           "unavailableDescription": "Voor deze implementatie is een door uw organisatie beheerde app vereist. Gebruik de geavanceerde configuratie hieronder om er een toe te voegen."
         },
@@ -5134,7 +5143,54 @@
           "title": "Teams-app-pakket is verouderd",
           "warning": "Uw Teams-app-pakket is verouderd — genereer het opnieuw en upload het opnieuw.",
           "regenerate": "Pakket opnieuw genereren",
-          "regenerating": "Opnieuw genereren..."
+          "regenerating": "Opnieuw genereren...",
+          "brandingWarning": "De huisstijl van de app is gewijzigd nadat het laatste pakket is gegenereerd. Genereer het pakket opnieuw en upload het opnieuw naar Teams, anders blijft Teams de oude naam, het oude pictogram en de oude kleur tonen."
+        },
+        "branding": {
+          "title": "Huisstijl van de app",
+          "description": "Toon de Teams-app onder uw eigen naam, pictogram en kleur. De uitgever en de links naar privacy en voorwaarden blijven AlgaPSA.",
+          "enabled": {
+            "label": "Mijn huisstijl gebruiken",
+            "help": "Als dit uit staat, toont Teams AlgaPSA. Uw waarden blijven bewaard.",
+            "notConfigured": "Sla eerst hierboven de Teams-installatie op."
+          },
+          "name": {
+            "label": "Naam van de app",
+            "help": "{{used}} van {{max}} tekens. Wordt gebruikt voor de app, het tabblad en de teksten van de bot."
+          },
+          "color": {
+            "label": "Accentkleur",
+            "help": "Teams kan deze achter het pictogram tonen."
+          },
+          "icon": {
+            "label": "Pictogram",
+            "help": "Een vierkante afbeelding van minstens 192 x 192 pixels werkt het best. PNG, JPEG, GIF, WebP of SVG, tot 5 MB.",
+            "tenantLogo": "Tenantlogo",
+            "upload": "Geüploade afbeelding",
+            "default": "AlgaPSA-pictogram",
+            "choose": "Afbeelding kiezen",
+            "unavailable": "Het opgeslagen pictogram kan niet worden gelezen, dus het pakket gebruikt het AlgaPSA-pictogram. Kies het pictogram opnieuw.",
+            "outlineFallback": "Teams heeft ook een klein wit pictogram op een transparante achtergrond nodig. Dat kan niet van deze afbeelding worden gemaakt, dus wordt daar een eenvoudig tekstballonnetje gebruikt. Met een logo met een transparante achtergrond voorkomt u dit."
+          },
+          "preview": {
+            "label": "Voorbeeld",
+            "icon": "App-pictogram",
+            "outline": "Klein app-pictogram"
+          },
+          "reset": "Terugzetten naar tenanthuisstijl",
+          "save": "Huisstijl opslaan",
+          "saved": "Teams-huisstijl opgeslagen.",
+          "errors": {
+            "load": "Teams-huisstijl laden mislukt",
+            "save": "Teams-huisstijl opslaan mislukt",
+            "icon": "De afbeelding kan niet worden gelezen",
+            "nameRequired": "Voer een naam in.",
+            "nameTooLong": "Teams staat maximaal {{max}} tekens toe. Kort de naam in.",
+            "color": "Voer een kleur in als #RRGGBB.",
+            "iconTooLarge": "De afbeelding is te groot. Gebruik er een van maximaal 5 MB.",
+            "iconUnsupported": "Dit bestand kan niet worden gebruikt. Kies een PNG-, JPEG-, GIF-, WebP- of SVG-afbeelding.",
+            "iconMissing": "De huisstijl van uw tenant heeft geen logo meer. Kies een ander pictogram."
+          }
         }
       },
       "unavailable": {

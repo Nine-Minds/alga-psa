@@ -4,16 +4,22 @@ import { tenantDb } from '@alga-psa/db';
 import { isTicketConversationsProAvailable } from '@alga-psa/licensing';
 import {
   CONVERSATION_AUDIENCES, ConversationError, createConversation, isConversationUuid, registerConversationKind,
+  registerConversationDraftExtensionField,
   type ConversationActor, type ConversationKindRegistration, type CreateConversationInput,
 } from '@alga-psa/conversations/server';
 import { hasLiveTicketSeatArrangement } from '@alga-psa/tickets/lib/conversations/seatEligibility';
 import { EmailConversationError } from './errors';
 import { hasEmailConversationMatcher } from './matcherAvailability';
 import { CHANNELS } from './storage';
+import { EMAIL_RECIPIENTS_DRAFT_FIELD, registerEmailConversationSendWriter, validateEmailRecipients } from './sendReview';
 
 export { EmailConversationError } from './errors';
 export { registerEmailConversationMatcherAvailability } from './matcherAvailability';
 export { addEmailConversationCorrespondents } from './storage';
+export {
+  EMAIL_RECIPIENTS_DRAFT_FIELD, prepareEmailConversationSend, confirmEmailConversationSend, hashEmailConversationEnvelope,
+  type EmailConversationEnvelope, type EmailConversationSendReview, type ConfirmEmailConversationSendResult,
+} from './sendReview';
 
 interface EmailCreationInput {
   mailboxId: string;
@@ -71,7 +77,10 @@ const emailKind: ConversationKindRegistration = {
 };
 
 export function registerEmailConversationKind(): void {
-  if (isEnterprise) registerConversationKind(emailKind);
+  if (!isEnterprise) return;
+  registerConversationDraftExtensionField(EMAIL_RECIPIENTS_DRAFT_FIELD, validateEmailRecipients);
+  registerConversationKind(emailKind);
+  registerEmailConversationSendWriter(emailKind);
 }
 
 export function createTicketEmailConversation(
@@ -83,3 +92,5 @@ export function createTicketEmailConversation(
     ...base, kind: emailKind.kind, kindInput: { mailboxId, subject },
   });
 }
+
+export { deliverEmailConversationSend, reconcileEmailConversationSends, type EmailConversationDeliveryResult } from './delivery';

@@ -200,7 +200,7 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.columns.roleNameRequired'),
       dataIndex: 'role_name',
-      minWidth: '160px',
+      kind: 'name',
       render: (_: unknown, record: IRole) => (
         <span className="flex items-center gap-2">
           {record.role_name}
@@ -211,15 +211,14 @@ export default function RoleManagement() {
     {
       title: t('roleManagement.fields.description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 2,
-      minWidth: '180px',
     },
     {
       title: t('roleManagement.columns.portal'),
       dataIndex: 'role_id',
+      kind: 'text',
       keep: 1,
-      width: '150px',
-      minWidth: '120px',
       render: (_, record) => {
         const portals: string[] = [];
         if (record.msp) portals.push(t('roleManagement.portal.mspShort'));
@@ -235,8 +234,10 @@ export default function RoleManagement() {
       title: t('common:common.actions'),
       id: 'actions',
       dataIndex: 'role_id',
+      kind: 'actions',
       sortable: false,
-      width: '64px',
+      // "View details" of a managed role cannot end in "…": wide enough for it in every language.
+      minWidth: roles.some(isManagedRole) ? '230px' : undefined,
       render: (roleId: string, role: IRole) => {
         const isAdminRole = role.role_name.toLowerCase() === 'admin';
         if (isManagedRole(role)) {

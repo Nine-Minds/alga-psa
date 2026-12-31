@@ -329,6 +329,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_name',
+      kind: 'name',
       render: (value, record) => {
         // Check for bucket billing period mismatch
         const isBucket = record.configurationType === 'Bucket';
@@ -350,10 +351,11 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       }
     },
-    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name', keep: 4 }, // Changed title and dataIndex
+    { title: t('services.generic.columns.serviceType', { defaultValue: 'Service type' }), dataIndex: 'service_type_name', kind: 'text', keep: 4 }, // Changed title and dataIndex
     {
       title: t('services.generic.columns.billingMethod', { defaultValue: 'Billing method' }),
       dataIndex: 'billing_method',
+      kind: 'text',
       keep: 5,
       render: (value) => {
         const option = BILLING_METHOD_OPTIONS.find(opt => opt.value === value);
@@ -367,6 +369,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
       title: t('services.generic.columns.derivedConfigType', { defaultValue: 'Derived config type' }), // Changed title slightly for clarity
       id: 'derived_config_type',
       dataIndex: 'billing_method',
+      kind: 'status',
       keep: 6, // Use billing_method and unit_of_measure from record
       sortable: false,
       render: (_, record) => { // Use record instead of value
@@ -396,11 +399,12 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
         );
       },
     },
-    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', keep: 1, render: (value) => value ?? 1 }, // Default to 1 if null/undefined
-    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure', keep: 3 },
+    { title: t('services.generic.columns.quantity', { defaultValue: 'Quantity' }), dataIndex: 'quantity', kind: 'number', keep: 1, render: (value) => value ?? 1 }, // Default to 1 if null/undefined
+    { title: t('services.generic.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }), dataIndex: 'unit_of_measure', kind: 'text', keep: 3 },
     {
       title: t('services.generic.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      kind: 'status',
       keep: 2,
       render: (value, record) => {
         if (isTemplate && record.configurationType === 'Fixed' && record.typeConfig?.pricing_basis === 'unit') {
@@ -455,6 +459,7 @@ const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contr
     {
       title: t('services.generic.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>

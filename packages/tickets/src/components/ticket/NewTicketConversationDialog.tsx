@@ -49,8 +49,11 @@ export function NewTicketConversationDialog({ id, ticketId, audiences, createCon
         lastAttempt.current = { name: trimmed, audience, creationOperationId: generateUUID() };
       }
       const result = await createConversation(ticketId, lastAttempt.current);
-      if (result.ok) onCreated(result.conversation.conversationId);
-      else setError(result.code === 'INVALID_CONVERSATION' ? 'name' : 'create');
+      if (result.ok === false) {
+        setError(result.code === 'INVALID_CONVERSATION' ? 'name' : 'create');
+        return;
+      }
+      onCreated(result.conversation.conversationId);
     } catch {
       setError('create');
     } finally {

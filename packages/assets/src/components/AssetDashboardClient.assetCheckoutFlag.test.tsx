@@ -16,6 +16,7 @@ import userEvent from '@testing-library/user-event';
 
 import AssetDashboardClient from './AssetDashboardClient';
 import type { AssetListResponse, AssetQueryParams } from '@alga-psa/types';
+import type { ListColumnsController } from '@alga-psa/list-views/hooks';
 
 const mockListAssets = vi.fn();
 const mockGetClientMaintenanceSummaries = vi.fn();
@@ -85,11 +86,19 @@ vi.mock('../context/AssetCrossFeatureContext', () => ({
 
 // Named views have their own tests; here they only need to stay out of the way
 // (the real hook reaches the server actions and the auth stack).
-vi.mock('@alga-psa/list-views/hooks', () => ({
+vi.mock('@alga-psa/list-views/actions/listViewActions', () => ({}));
+vi.mock('@alga-psa/list-views/hooks', async (original) => ({
+  ...(await original<object>()),
   useListViews: () => ({ isLoading: false, views: [] }),
   useOpenedListViews: () => ({ address: new URLSearchParams(window.location.search), hasFilters: false }),
 }));
-vi.mock('@alga-psa/list-views/components', () => ({ ListViewPicker: () => null }));
+const menu = vi.hoisted(() => ({}) as { columns: ListColumnsController });
+vi.mock('@alga-psa/list-views/components', () => ({
+  ListViewMenu: ({ columns }: { columns: ListColumnsController }) => {
+    menu.columns = columns;
+    return null;
+  },
+}));
 vi.mock('./QuickAddAsset', () => ({ QuickAddAsset: () => null }));
 vi.mock('./AssetCommandPalette', () => ({ AssetCommandPalette: () => null }));
 vi.mock('./AssetDetailDrawerClient', () => ({ AssetDetailDrawerClient: () => null }));
@@ -383,10 +392,10 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
 
   it('flag off: keeps Assigned to and bulk Assign, with no Held by, Due, filters or Check out', async () => {
     await renderDashboard();
-    // Assigned to is a column-picker choice today, not a default column; the library offers it, not Held by / Due.
-    expect(document.getElementById('column-toggle-contact_name')).not.toBeNull();
-    expect(document.getElementById('column-toggle-held_by')).toBeNull();
-    expect(document.getElementById('column-toggle-due')).toBeNull();
+    // Assigned to is a choice, not a default column; Held by and Due are not offered.
+    expect(menu.columns.value.columnVisibility).toMatchObject({ contact_name: false });
+    expect(menu.columns.value.columnVisibility).not.toHaveProperty('held_by');
+    expect(menu.columns.value.columnVisibility).not.toHaveProperty('due');
     expect(screen.queryByText('Held by')).not.toBeInTheDocument();
     expect(document.getElementById('assets-filter-holder-kind')).toBeNull();
     expect(document.getElementById('assets-filter-overdue')).toBeNull();
@@ -407,8 +416,8 @@ describe('AssetDashboardClient asset-checkout flag (S36)', () => {
     setFlag(true);
     await renderDashboard();
 
-    expect(document.getElementById('column-toggle-contact_name')).toBeNull();
-    expect(document.getElementById('column-toggle-held_by')).not.toBeNull();
+    expect(menu.columns.value.columnVisibility).not.toHaveProperty('contact_name');
+    expect(menu.columns.value.columnVisibility).toMatchObject({ held_by: true, due: true });
 
     const kindOf = (id: string) => screen.getByTestId(`asset-held-by-${id}`).querySelector('[data-holder-kind]')?.getAttribute('data-holder-kind');
     expect(kindOf('a1')).toBe('contact');

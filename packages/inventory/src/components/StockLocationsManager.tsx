@@ -314,6 +314,7 @@ export function StockLocationsManager({
     {
       title: t('common.name', 'Name'),
       dataIndex: 'name',
+      kind: 'name',
       // The row's identity — give it weight so it out-ranks the data beside it (matches siblings).
       // The single default is marked here as a badge rather than burning a near-empty column on it,
       // and the address (where to drive) sits beneath as a muted second line when present.
@@ -337,6 +338,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.type', 'Type'),
       dataIndex: 'location_type',
+      kind: 'text',
       keep: 3,
       render: (v: any, rec: IStockLocation) => (
         <div>
@@ -350,6 +352,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.stock', 'Stock'),
       dataIndex: 'item_type_count',
+      kind: 'status',
       keep: 1,
       render: (_: any, rec: IStockLocation) =>
         isLocationOccupied(rec) ? (
@@ -368,6 +371,7 @@ export function StockLocationsManager({
     {
       title: t('locations.columns.assignedTo', 'Assigned to'),
       dataIndex: 'assigned_user_id',
+      kind: 'person',
       keep: 4,
       render: (_: any, rec: IStockLocation) => {
         const name = userDisplayName(users, rec.assigned_user_id);
@@ -377,6 +381,7 @@ export function StockLocationsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 2,
       render: (v: any) => (
         <Badge variant={(v ? 'success' : 'secondary') as BadgeVariant} size="sm">
@@ -387,10 +392,11 @@ export function StockLocationsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'location_id',
+      kind: 'actions',
       keep: 'always',
-      // Width matches the sibling managers (PO 230 / SO 260) so the action cluster aligns and labels
-      // never clip — here sized for the three-verb active row (Edit · Set default · Deactivate).
-      width: '260px',
+      // Row buttons cannot end in "…": wide enough in every language for the three-verb active
+      // row (Edit · Set default · Deactivate).
+      minWidth: '460px',
       render: (_: any, rec: IStockLocation) => (
         <div className="flex gap-2">
           <Button id={`edit-location-${rec.location_id}`} variant="outline" size="sm" onClick={() => openEdit(rec)}>
@@ -443,10 +449,10 @@ export function StockLocationsManager({
 
   // Drill-in: the itemized stock at the selected location, filtered by product / SKU.
   const stockColumns: ColumnDefinition<LocationStockRow>[] = [
-    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
-    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', keep: 2 },
-    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', keep: 1 },
+    { title: t('locations.columns.product', 'Product'), dataIndex: 'service_name', kind: 'name', render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.sku', 'SKU'), dataIndex: 'sku', kind: 'identifier', keep: 3, render: (v: any) => v || <span className="text-gray-400">{t('common.emptyValue', '—')}</span> },
+    { title: t('locations.columns.onHand', 'On hand'), dataIndex: 'quantity_on_hand', kind: 'number', keep: 2 },
+    { title: t('locations.columns.available', 'Available'), dataIndex: 'available', kind: 'number', keep: 1 },
   ];
 
   return (

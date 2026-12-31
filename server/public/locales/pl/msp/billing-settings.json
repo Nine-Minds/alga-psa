@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Domyślna stawka podatku",
-      "tooltip": "Wybierz stawkę dziedziczoną przez nowych klientów, produkty i usługi.",
-      "description": "Ustaw stawkę dla nowych klientów i pozycji katalogu. Istniejące rekordy nie ulegną zmianie.",
+      "description": "Wybierz stawkę dziedziczoną przez nowych klientów, produkty i usługi. Istniejące rekordy nie ulegną zmianie.",
       "loading": "Wczytywanie domyślnej stawki...",
       "empty": "Utwórz aktywną stawkę przed wyborem domyślnej.",
       "invalid": "Skonfigurowana stawka nie jest już aktywna lub prawidłowa. Wybierz inną.",
@@ -239,9 +238,6 @@
         "none": "Brak domyślnej stawki organizacji"
       },
       "help": "Bez stawki domyślnej nowe pozycje katalogu pozostają nieopodatkowane, a klienci używają najstarszej aktywnej stawki, jeśli istnieje.",
-      "actions": {
-        "save": "Zapisz domyślną"
-      },
       "toast": {
         "saved": "Zapisano domyślną stawkę."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Źródło obliczenia podatku",
-      "tooltip": "Wybierz, czy podatki są obliczane przez AlgaPSA, czy przekazywane do Twojego zewnętrznego systemu księgowego",
-      "description": "Skonfiguruj sposób obliczania kwot podatku dla faktur.",
+      "description": "Wybierz, czy podatki na fakturach oblicza AlgaPSA, czy Twój zewnętrzny system księgowy.",
       "fields": {
         "defaultMethod": {
           "label": "Domyślna metoda obliczania podatku"
@@ -308,10 +303,6 @@
         "warning": "Ważne: faktury dla klientów korzystających z podatku zewnętrznego nie mogą zostać sfinalizowane, dopóki ich podatek nie zostanie zaimportowany z powrotem z systemu księgowego. Wymaga to połączonej integracji księgowej (QuickBooks lub Xero) oraz wcześniejszego wyeksportowania faktury do niej. Bez tego faktury te pozostaną zablokowane w stanie Wersja robocza — przełącz pojedynczą fakturę z powrotem na podatek wewnętrzny, aby sfinalizować ją w Alga."
       },
       "loading": "Ładowanie ustawień...",
-      "actions": {
-        "cancel": "Anuluj",
-        "save": "Zapisz ustawienia"
-      },
       "toast": {
         "saved": "Ustawienia źródła podatku zostały zapisane pomyślnie."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Regiony i stawki podatkowe",
+      "description": "Miejsca, w których naliczasz podatek, oraz stawki obowiązujące w każdym z nich.",
       "loading": "Ładowanie regionów...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progresywne progi podatkowe",
-      "tooltip": "Zdefiniuj progresywne progi podatkowe, w przypadku których różne stawki mają zastosowanie do różnych części kwoty. Każdy nawias dotyczy tylko kwoty mieszczącej się w jego zakresie.",
+      "help": "Zdefiniuj progresywne progi podatkowe, w przypadku których różne stawki mają zastosowanie do różnych części kwoty. Każdy nawias dotyczy tylko kwoty mieszczącej się w jego zakresie.",
       "loading": "Ładowanie nawiasów...",
       "empty": "Nie określono progów podatkowych. Dodaj nawiasy, aby zastosować opodatkowanie progresywne.",
       "noLimit": "Bez limitu",
@@ -437,7 +429,7 @@
       "issueOverlap": "Nakładanie się nawiasów w {{at}}",
       "preview": {
         "title": "Podgląd obliczeń",
-        "amount": "Kwota:",
+        "amount": "Kwota",
         "taxable": "{{amount}} podlegający opodatkowaniu = {{tax}}",
         "totalTax": "Całkowity podatek:",
         "effective": "Efektywne: {{rate}}%"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Składniki podatku",
-      "tooltip": "Komponenty są stosowane w kolejności. Składniki złożone obliczają podatek od kwoty bazowej powiększonej o poprzednie podatki.",
+      "help": "Komponenty są stosowane w kolejności. Składniki złożone obliczają podatek od kwoty bazowej powiększonej o poprzednie podatki.",
       "loading": "Ładowanie komponentów...",
       "empty": "Nie zdefiniowano składników podatku. Dodaj składniki, aby utworzyć podatek złożony.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Wakacje podatkowe",
       "titleWithName": "Wakacje podatkowe dla {{name}}",
-      "tooltip": "Wakacje podatkowe to okresy przejściowe, w których podatek ten nie jest stosowany. Używaj ich do promocji, zwolnień sezonowych lub nałożonych przez rząd wakacji podatkowych.",
+      "help": "Wakacje podatkowe to okresy przejściowe, w których podatek ten nie jest stosowany. Używaj ich do promocji, zwolnień sezonowych lub nałożonych przez rząd wakacji podatkowych.",
       "loading": "Ładowanie wakacji...",
       "empty": "Nie zdefiniowano wakacji podatkowych. Dodaj święta, aby tymczasowo zwolnić ten podatek w określonych okresach.",
       "summary": {
@@ -1519,6 +1511,8 @@
       "reset": "Zacznij od nowa",
       "default": "domyślna",
       "done": "Import zakończony",
+      "doneWithFailures": "Import zakończony z błędami. Powodzenie: {{succeeded}}. Niepowodzenie: {{failed}}.",
+      "noneImported": "Import nie powiódł się. Nie zaimportowano żadnych klientów. Niepowodzenie: {{failed}}.",
       "methodAttest": "Klient autoryzował płatności cykliczne tą metodą płatności",
       "alreadyEnrolled": "Już zapisano",
       "scaRisk": "Ryzyko SCA: brak dowodu, że karta została zapisana do użycia bez obecności klienta",
@@ -1591,7 +1585,8 @@
       "warnings": {
         "no-payment-methods": "Klient nie ma metod płatności",
         "customer-currency-mismatch": "Waluta klienta Stripe różni się od waluty rozliczeniowej",
-        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu"
+        "no-importable-method": "Żadna metoda płatności nie kwalifikuje się do importu",
+        "no-billing-email": "Nie znaleziono adresu e-mail do rozliczeń. Linki do płatności nie będą działać, dopóki go nie dodasz."
       },
       "resultStatus": {
         "imported": "Zaimportowano",
@@ -1713,9 +1708,6 @@
       "paymentLinkExpiration": {
         "label": "Wygaśnięcie linku płatności",
         "description": "Jak długo działa link do płatności w e-mailach z fakturą (od 1 godziny do 30 dni). Każde kliknięcie otwiera nową, bezpieczną płatność, dopóki faktura jest nieopłacona."
-      },
-      "actions": {
-        "save": "Zapisz ustawienia"
       },
       "autopay": {
         "label": "Zezwalaj na płatność automatyczną",

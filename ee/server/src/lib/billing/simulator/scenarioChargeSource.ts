@@ -51,6 +51,7 @@ import {
 } from "@alga-psa/billing/lib/billing/chargeResolution";
 import { toISODate, toPlainDate } from "@alga-psa/core";
 import { selectActivePricingSchedule } from "@alga-psa/billing/lib/billing/pricing/resolveFixedLineRate";
+import { isScheduledUnitRateValid } from "@alga-psa/shared/billingClients/resolveFixedLineRate";
 import {
   buildHourlyServiceConfigMap,
   buildSyntheticTimeEntry,
@@ -62,6 +63,7 @@ import {
   syntheticConfigId,
 } from "./syntheticActivity";
 import {
+  baselineFixedRateCents,
   isUnitPricingResolved,
   resolveScenarioUnitPricing,
 } from "./scenarioUnitPricing";
@@ -543,20 +545,34 @@ export class ScenarioChargeSource implements ContractChargeSource {
         this.reportUnpriced(service, timing);
         return [];
       }
+      // Per-unit members keep their raw quantity (0 is an explicit zero);
+      // every other fixed member keeps the >= 1 clamped quantity.
+      const configurationQuantity = effective
+        ? effective.quantity
+        : isUnit(service)
+          ? (service.configuration_quantity ?? service.quantity)
+          : service.quantity;
+      // A per-unit member nothing prices is reported but still supplied: the
+      // engine skips its charge, and dropping it could leave the line with no
+      // members and block the whole result.
+      if (
+        !effective &&
+        line.contract_line_type === "Fixed" &&
+        isUnit(service) &&
+        !isScheduledUnitRateValid(configurationQuantity, baselineFixedRateCents(service))
+      ) {
+        this.reportUnpriced(service, timing);
+      }
       return [{
         service_id: service.service_id,
         service_name: service.service_name,
         default_rate: effective ? null : service.default_rate,
         tax_rate_id: service.tax_rate_id,
         config_id: syntheticConfigId(line.key, service.service_id),
-        // Per-unit members keep their raw quantity (0 is an explicit zero);
-        // every other fixed member keeps the >= 1 clamped quantity.
-        configuration_quantity: effective
-          ? effective.quantity
-          : isUnit(service)
-            ? (service.configuration_quantity ?? service.quantity)
-            : service.quantity,
+        configuration_quantity: configurationQuantity,
         service_base_rate: effective ? effective.rateCents : config.base_rate,
+        // A revision is authoritative, so the engine drops the custom rate too.
+        configuration_custom_rate: effective ? null : service.configuration_custom_rate,
         base_rate_basis: effective ? ("per_unit" as const) : (config.base_rate_basis ?? null),
         pricing_basis: isUnit(service) ? ("unit" as const) : null,
       }];
@@ -589,6 +605,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
           taxRateId: service.tax_rate_id,
           configurationId: service.config_id,
           configurationQuantity: service.configuration_quantity,
+          configurationCustomRate: service.configuration_custom_rate,
           baseRate: service.service_base_rate,
           baseRateBasis: service.base_rate_basis,
           pricingBasis: service.pricing_basis,
@@ -615,8 +632,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
     timing: ResolvedBillingTiming,
     exclusion: PooledTimeExclusion | null,
   ): Promise<SuppliedCharge<"hourly"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const pooled = new Set(exclusion?.serviceIds ?? []);
     const hourlyServices = line.services.filter(
@@ -639,21 +655,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       if (!(assumedHours > 0)) continue;
 
       if (!hasResolvableHourlyRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} hourly rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} hourly rate, so its hours are omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "hourly");
         continue;
       }
 
@@ -722,8 +724,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
 
   // LEVERAGE: pattern usage-pooled-exclusion — neither source excludes pool-absorbed usage from the plain usage charge the way hourly excludes pooled time (PooledTimeExclusion is hourly-only); a Usage-line pool and its plain usage charge can both bill.
   async usage(timing: ResolvedBillingTiming): Promise<SuppliedCharge<"usage"> | null> {
-    const { scenario, line, lineFacts, client, billingPeriod, currencyCode, lineCycle, diagnostics } =
-      this.input;
+    const { scenario, line, lineFacts, client, billingPeriod, lineCycle } = this.input;
     const periodIndex = this.input.periodIndex;
     const usageServices = line.services.filter(
       (service) =>
@@ -741,21 +742,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       );
       if (!(assumedQuantity > 0)) continue;
       if (!hasResolvableUsageRate(service)) {
-        if (
-          !diagnostics.some(
-            (diagnostic) =>
-              diagnostic.line_key === line.key &&
-              diagnostic.message.startsWith(
-                `${service.service_name} has no ${currencyCode} usage rate`,
-              ),
-          )
-        ) {
-          diagnostics.push({
-            severity: "warning",
-            line_key: line.key,
-            message: `${service.service_name} has no ${currencyCode} usage rate, so its activity is omitted. Add a catalog or service rate to include it.`,
-          });
-        }
+        this.reportMissingRate(service, "usage");
         continue;
       }
       usageRecords.push(
@@ -798,6 +785,29 @@ export class ScenarioChargeSource implements ContractChargeSource {
     };
   }
 
+  /** An unrated hourly or usage service is said so once per line, however many periods it spans. */
+  private reportMissingRate(service: ScenarioLineService, kind: "hourly" | "usage"): void {
+    const { line, diagnostics, currencyCode } = this.input;
+    const messageKey =
+      kind === "hourly"
+        ? "contractSimulator.diagnostics.missingHourlyRate"
+        : "contractSimulator.diagnostics.missingUsageRate";
+    if (diagnostics.some(
+      (d) => d.line_key === line.key && d.service_id === service.service_id && d.message_key === messageKey,
+    )) return;
+
+    const omitted = kind === "hourly" ? "hours are" : "activity is";
+    diagnostics.push({
+      severity: "warning",
+      line_key: line.key,
+      service_id: service.service_id,
+      service_name: service.service_name,
+      message: `${service.service_name} has no ${currencyCode} ${kind} rate, so its ${omitted} omitted. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: service.service_name, currencyCode },
+    });
+  }
+
   /**
    * A period with no resolvable price is omitted and said so, never billed at
    * zero. Consecutive unpriced periods extend one warning. The warnings live in
@@ -822,7 +832,7 @@ export class ScenarioChargeSource implements ContractChargeSource {
       line_key: line.key,
       service_id: service.service_id,
       service_name: service.service_name,
-      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+      message: `${service.service_name} has no ${currencyCode} price for ${start} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
       message_key: messageKey,
       message_params: { serviceName: service.service_name, currencyCode, periodStart: start, periodEnd },
     };

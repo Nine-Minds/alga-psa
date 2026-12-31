@@ -121,17 +121,20 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.time'),
         dataIndex: 'sent_at',
+        kind: 'date',
         render: (value) => formatSentAt(value, uiLocale),
       },
       {
         title: t('emailLogs.table.ticket'),
         dataIndex: 'ticket_number',
+        kind: 'identifier',
         keep: 4,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.recipient'),
         dataIndex: 'to_addresses',
+        kind: 'text',
         keep: 1,
         render: (value) => {
           const list = parseEmailList(value);
@@ -141,12 +144,14 @@ export default function EmailLogsClient({ title, initialMetrics, initialLogs }: 
       {
         title: t('emailLogs.table.subject'),
         dataIndex: 'subject',
+        kind: 'longText',
         keep: 3,
         render: (value) => String(value || '—'),
       },
       {
         title: t('emailLogs.table.status'),
         dataIndex: 'status',
+        kind: 'status',
         keep: 2,
         render: (value) => {
           const v = String(value || '').toLowerCase();

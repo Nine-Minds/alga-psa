@@ -133,7 +133,7 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.name'),
       dataIndex: 'name',
-      width: '25%',
+      kind: 'name',
       render: (value: string) => (
         <div className="flex items-center gap-2">
           <Key className="h-4 w-4 text-gray-400" />
@@ -144,8 +144,8 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 3,
-      width: '30%',
       render: (value: string | undefined) => (
         <span className="text-gray-600">{value || t('secrets.list.table.empty')}</span>
       ),
@@ -153,21 +153,21 @@ export default function SecretsManagement() {
     {
       title: t('secrets.list.table.lastUpdated'),
       dataIndex: 'updatedAt',
+      kind: 'date',
       keep: 1,
-      width: '20%',
       render: (value: string) => new Date(value).toLocaleString(),
     },
     {
       title: t('secrets.list.table.lastAccessed'),
       dataIndex: 'lastAccessedAt',
+      kind: 'date',
       keep: 2,
-      width: '15%',
       render: (value: string | undefined) => value ? new Date(value).toLocaleString() : t('secrets.list.table.never'),
     },
     {
       title: t('secrets.list.table.actions'),
       dataIndex: 'actions',
-      width: '10%',
+      kind: 'actions',
       render: (_: unknown, record: TenantSecretMetadata) => (
         <div className="flex items-center gap-2">
           <Button

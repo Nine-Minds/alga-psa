@@ -772,7 +772,7 @@ const ServiceCatalogManager: React.FC = () => {
         </div>
       ),
       dataIndex: 'selection',
-      width: '4%',
+      kind: 'selection',
       sortable: false,
       render: (_value, record) => {
         const serviceId = record.service_id;
@@ -803,10 +803,12 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.serviceName', { defaultValue: 'Service name' }),
         dataIndex: 'service_name',
+        kind: 'name',
       },
       {
         title: t('serviceCatalog.table.serviceType', { defaultValue: 'Service type' }),
         dataIndex: 'service_type_name',
+        kind: 'text',
         keep: 3, // Use the service_type_name field that comes from the join
         // Rendered from the client-side service-type lookup; see SORTABLE_COLUMN_IDS.
         sortable: false,
@@ -818,6 +820,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('common.columns.billingMethod', { defaultValue: 'Billing method' }),
         dataIndex: 'billing_method',
+        kind: 'text',
         keep: 2,
         render: (value) => {
           if (value === 'fixed') {
@@ -835,6 +838,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.pricing', { defaultValue: 'Pricing' }),
         dataIndex: 'prices',
+        kind: 'status',
         keep: 1,
         // Multi-currency: the displayed primary rate is not one orderable column.
         sortable: false,
@@ -883,6 +887,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.unit', { defaultValue: 'Unit' }),
         dataIndex: 'unit_of_measure',
+        kind: 'text',
         keep: 4,
         sortable: false,
         render: (value, record) =>
@@ -894,6 +899,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.taxRate', { defaultValue: 'Tax rate' }),
         dataIndex: 'tax_rate_id',
+        kind: 'text',
         keep: 5, // Use the new field from the DB
         sortable: false,
         render: (tax_rate_id) => {
@@ -917,6 +923,7 @@ const ServiceCatalogManager: React.FC = () => {
       {
         title: t('serviceCatalog.table.contractUsage', { defaultValue: 'Contracts' }),
         dataIndex: 'contract_usage',
+        kind: 'status',
         keep: 6,
         sortable: false,
         render: (_value, record, index) => {
@@ -967,8 +974,8 @@ const ServiceCatalogManager: React.FC = () => {
     baseColumns.push({
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'service_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       sortable: false,
       render: (_, record) => (
         <DropdownMenu>

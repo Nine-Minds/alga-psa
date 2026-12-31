@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Um Steuerkomponenten zu verwenden, markieren Sie diesen Satz beim Bearbeiten als zusammengesetzt."
     },
     "brackets": {
-      "intro": "Progressive Steuerklassen wenden unterschiedliche Steuersätze auf unterschiedliche Teile eines Betrags an.",
       "precedence": "Bei Festlegung von Tarifen haben diese Vorrang vor dem Pauschalprozentsatz."
     }
   },

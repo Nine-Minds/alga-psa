@@ -10,6 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
+import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -212,26 +213,25 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
   const skipSentence = migrationSkipSentence(skipProvenance, t);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
-          <h3 className="text-sm font-semibold text-foreground">{t('importExport.migration.results.title', { defaultValue: 'Results' })}</h3>
-          <p className="text-sm text-muted-foreground">
-            {details.completedAt
-              ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt, i18n.language) })
-              : t('importExport.migration.results.noLongerRunning', { defaultValue: 'The job is no longer running.' })}{' '}
-            {skipSentence ?? ''}
-          </p>
-        </div>
+    <SettingsSection
+      title={t('importExport.migration.results.title', { defaultValue: 'Results' })}
+      description={(
+        <>
+          {details.completedAt
+            ? t('importExport.migration.results.finishedAt', { defaultValue: 'Finished {{timestamp}}.', timestamp: formatMigrationTimestamp(details.completedAt, i18n.language) })
+            : t('importExport.migration.results.noLongerRunning', { defaultValue: 'The job is no longer running.' })}{' '}
+          {skipSentence ?? ''}
+        </>
+      )}
+      actions={(
         <Button
           id="amp-download-outcome-csv-button"
           variant="outline"
           onClick={() => void handleDownloadCsv()}
           disabled={isDownloading}
-          className="w-full md:w-auto"
         >
           {isDownloading ? (
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-toolbar">
               <Spinner size="sm" />
               {t('importExport.migration.results.preparing', { defaultValue: 'Preparing…' })}
             </span>
@@ -239,8 +239,8 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
             t('importExport.migration.results.downloadCsv', { defaultValue: 'Download outcome CSV' })
           )}
         </Button>
-      </div>
-
+      )}
+    >
       {details.state === 'failed' && details.error && (
         <Alert variant="destructive">
           <AlertDescription>
@@ -282,21 +282,19 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           <AlertDescription>{migrationDisplayErrorMessage(summaryError, t)}</AlertDescription>
         </Alert>
       ) : isLoadingSummary ? (
-        <div className="flex h-24 items-center justify-center">
-          <Spinner size="md" />
-        </div>
+        <Spinner size="sm" />
       ) : summary.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {t('importExport.migration.results.noRecordsWritten', { defaultValue: 'No outcome records were written for this job.' })}
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-field sm:grid-cols-2 lg:grid-cols-3">
           {summary.map((row) => (
-            <div key={row.entityType} className="rounded-md border border-border bg-card p-3">
+            <div key={row.entityType} className="rounded-md border border-border bg-card p-tile">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {migrationEntityLabel(row.entityType, t)}
               </p>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <div className="mt-title flex flex-wrap gap-x-field gap-y-fact text-sm">
                 <span className="text-foreground">
                   <span className="text-lg font-semibold tabular-nums">{row.created}</span> {t('importExport.migration.results.counts.created', { defaultValue: 'created' })}
                 </span>
@@ -314,7 +312,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
 
       <MigrationCarriedSummary carried={carried} retained />
 
-      <div className="space-y-3">
+      <div className="space-y-field">
         <ListFilterToolbar controller={list} />
 
         {recordsError ? (
@@ -322,9 +320,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
             <AlertDescription>{migrationDisplayErrorMessage(recordsError, t)}</AlertDescription>
           </Alert>
         ) : isLoadingRecords ? (
-          <div className="flex h-24 items-center justify-center">
-            <Spinner size="md" />
-          </div>
+          <Spinner size="sm" />
         ) : (
           <>
             <div className="overflow-x-auto rounded-md border border-border">
@@ -341,7 +337,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                 <TableBody>
                   {records.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center text-sm text-muted-foreground">
                         {t('importExport.migration.results.noRecordsMatch', { defaultValue: 'No outcome records match these filters.' })}
                       </TableCell>
                     </TableRow>
@@ -378,7 +374,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
                             )}
                             {/* A record that applied but lost something says what. */}
                             {record.warnings.length > 0 && (
-                              <p className="mt-1 break-words text-xs text-warning">
+                              <p className="mt-help break-words text-xs text-warning">
                                 {record.warnings.map((warning) => translateMigrationMessage(warning, t)).join('; ')}
                               </p>
                             )}
@@ -401,7 +397,7 @@ const MigrationResultsPanel = ({ details }: MigrationResultsPanelProps): React.J
           </>
         )}
       </div>
-    </div>
+    </SettingsSection>
   );
 };
 

@@ -17,7 +17,9 @@ import {
   PauseCircle,
   PlayCircle,
   Paperclip,
+  PencilLine,
   RefreshCcw,
+  Timer,
   User2,
   Users,
 } from 'lucide-react';
@@ -41,6 +43,7 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -52,21 +55,6 @@ interface TicketActivityTimelineProps {
 }
 
 const TIMELINE_NS = 'features/tickets';
-
-// DataTable's responsive fit hides any column it cannot shrink, and only a column
-// that declares `minWidth` is shrinkable (dataTableColumnFit). With a width on the
-// fixed columns and none on Event, the 620px of fixed columns left too little room
-// in the drawer and Event — the one column carrying each row's description and its
-// notification annotation — was the column dropped. Declaring a minimum on every
-// column lets the fit narrow them all instead, so the description always renders.
-// Pinned by TicketActivityTimeline.columnFit.test.ts.
-export const ACTIVITY_TIMELINE_COLUMN_SIZES = {
-  when: { width: '180px', minWidth: '150px' },
-  event: { width: '720px', minWidth: '200px' },
-  source: { width: '130px', minWidth: '96px' },
-  actor: { width: '170px', minWidth: '110px' },
-  details: { width: '120px', minWidth: '90px' },
-} as const;
 
 /** The slice of i18next's `t` the timeline formatters need. */
 type TimelineT = (key: string, options: Record<string, unknown> & { defaultValue: string }) => string;
@@ -91,7 +79,7 @@ interface FormattedEntry {
   actor: string;
   rawActivity?: TicketActivityRow;
   // Indexable filter fields kept separately from the rendered cells.
-  entryType: 'activity' | 'comment';
+  entryType: 'activity' | 'comment' | 'sla_event';
   eventType: string;
   actorType: string;
 }
@@ -447,6 +435,7 @@ export function formatEntries(
     ? fallbackT('externalLinks.visibility.shared', { defaultValue: 'Visible in client portal' })
     : fallbackT('externalLinks.visibility.internal', { defaultValue: 'Internal only' }),
   t: TimelineT = fallbackT,
+  formatInstant: (iso: string) => string = (iso) => iso,
 ): FormattedEntry[] {
   return entries.map((entry) => {
     if (entry.type === 'activity' && entry.activity) {
@@ -464,6 +453,32 @@ export function formatEntries(
         entryType: 'activity',
         eventType: entry.activity.event_type,
         actorType: entry.activity.actor_type,
+      };
+    }
+
+    if (entry.type === 'sla_event' && entry.slaEvent) {
+      // The alert, the recorded outcome and any later correction are separate rows in time order:
+      // a correction never rewrites the row of the alert it explains.
+      const sla = describeSlaTimelineEvent(
+        entry.slaEvent,
+        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        formatInstant,
+      );
+      const reason = sla.reason
+        ? t('slaHistory.correction.reason', { defaultValue: 'Reason: {{reason}}', reason: sla.reason })
+        : null;
+      const subtitle = [...sla.changes.map((change) => change.text), ...(reason ? [reason] : [])].join(' · ');
+      return {
+        key: `sla-${entry.sortId}`,
+        occurredAt: entry.occurredAt,
+        icon: sla.isCorrection ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        title: sla.title,
+        subtitle: subtitle || undefined,
+        source: sla.actorIsUser ? 'ui' : 'system',
+        actor: sla.actor,
+        entryType: 'sla_event',
+        eventType: entry.slaEvent.event_type,
+        actorType: sla.actorIsUser ? 'user' : 'system',
       };
     }
 
@@ -575,6 +590,7 @@ const entryTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.entries.all', { defaultValue: 'All entries' }) },
   { value: 'activity', label: t('activityTimeline.filters.entries.activity', { defaultValue: 'Activity only' }) },
   { value: 'comment', label: t('activityTimeline.filters.entries.comments', { defaultValue: 'Comments only' }) },
+  { value: 'sla_event', label: t('activityTimeline.filters.entries.sla', { defaultValue: 'SLA only' }) },
 ];
 
 function sourceBadge(source: string, t: TimelineT): { label: string; className: string } {
@@ -610,7 +626,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getTicketTimelineEntries(ticketId, { order: 'desc' })
+    getTicketTimelineEntries(ticketId, { order: 'desc', includeSlaEvents: true })
       .then((rows) => {
         if (cancelled) return;
         if (isActionMessageError(rows) || isActionPermissionError(rows)) {
@@ -637,7 +653,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   // above the loading/error early returns to satisfy the rules of hooks.
   const formatted = useMemo(() => formatEntries(entries ?? [], (visible) => visible
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
-    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
+    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets,
+    (iso) => formatTimestamp(iso, formatDate)), [entries, tTickets, formatDate]);
 
   const list = useListController({
     id: 'ticket-activity',
@@ -688,8 +705,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.when', { defaultValue: 'When' }),
         dataIndex: 'occurredAt',
+        kind: 'date',
         keep: 1,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.when,
         render: (value: unknown) => (
           <time
             className="whitespace-nowrap text-xs text-[rgb(var(--color-text-700))]"
@@ -703,8 +720,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'title',
+        kind: 'name',
         keep: 'always',
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.event,
         render: (_value: unknown, record: FormattedEntry) => (
           <div className="flex items-start gap-2">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
@@ -729,8 +746,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.source', { defaultValue: 'Source' }),
         dataIndex: 'source',
+        kind: 'status',
         keep: 3,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.source,
         render: (value: unknown) => {
           const badge = sourceBadge(String(value ?? ''), tTickets);
           return (
@@ -745,8 +762,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: tTickets('activityTimeline.columns.actor', { defaultValue: 'Actor' }),
         dataIndex: 'actor',
+        kind: 'person',
         keep: 2,
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.actor,
         render: (value: unknown, record: FormattedEntry) => (
           <span className="inline-flex items-center gap-1 text-xs text-[rgb(var(--color-text-700))]">
             <User2 className="h-3 w-3" />
@@ -758,8 +775,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
       {
         title: '',
         dataIndex: 'key',
+        kind: 'actions',
         keep: 'always',
-        ...ACTIVITY_TIMELINE_COLUMN_SIZES.details,
         render: (_value: unknown, record: FormattedEntry) => {
           if (!record.rawActivity) return null;
           const isOpen = expandedKey === record.key;

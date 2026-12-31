@@ -199,13 +199,6 @@
     "searchTasksPlaceholder": "Search tasks...",
     "caseSensitive": "Case sensitive",
     "wholeWord": "Whole word",
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Spacious",
-      "decrease": "Decrease list spacing",
-      "increase": "Increase list spacing",
-      "reset": "Reset list spacing"
-    },
     "selectPhaseToViewKanban": "Please select or create a phase to view the Kanban board.",
     "selectPhaseToAddCard": "Please select a phase before adding a card.",
     "selectPhaseToAddTask": "Please select a phase before adding a task.",
@@ -250,13 +243,7 @@
     "completionSummary": "{{completed}} / {{total}} done",
     "selectedPhaseCompletionHelp": "Shows the percentage of completed tasks for the selected phase \"{{phaseName}}\" only",
     "showStickyStatusNames": "Show sticky status names",
-    "hideStickyStatusNames": "Hide sticky status names",
     "pinHeader": "Pin header to top",
-    "unpinHeader": "Unpin header",
-    "showHideColumns": "Show/hide columns",
-    "columns": "Columns",
-    "showAll": "Show all",
-    "noColumns": "No columns available",
     "allColumnsHidden": "All columns are hidden",
     "allColumnsHiddenHint": "Show one or more columns to see your tasks.",
     "showAllColumns": "Show all columns",
@@ -2010,7 +1997,6 @@
     "zoomMonth": "Month",
     "today": "Today",
     "dragHint": "Drag a bar to reschedule, or its edges to change the duration.",
-    "displayOptions": "Display options",
     "showBlocking": "Blocking links",
     "showBlockingHint": "Arrows between tasks that must finish in order",
     "showRelated": "Related links",
@@ -2112,6 +2098,7 @@
     "cancel": "Cancel"
   },
   "kanbanZoom": {
+    "label": "Column width",
     "compact": {
       "label": "Compact"
     },

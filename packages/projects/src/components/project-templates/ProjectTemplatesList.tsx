@@ -146,7 +146,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.name', 'Name'),
       dataIndex: 'template_name',
-      width: '25%',
+      kind: 'name',
       render: (value, row) => (
         <Link
           id={`view-template-${row.template_id}`}
@@ -161,8 +161,8 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.description', 'Description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 2,
-      width: '30%',
       render: (value) => (
         <span className="block truncate" title={(value as string) || ''}>
           {(value as string) || '-'}
@@ -172,18 +172,21 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.category', 'Category'),
       dataIndex: 'category',
+      kind: 'text',
       keep: 1,
       render: (value) => (value as string) || '-'
     },
     {
       title: t('templates.list.columns.timesUsed', 'Times used'),
       dataIndex: 'use_count',
+      kind: 'number',
       keep: 3,
       render: (value) => value as number
     },
     {
       title: t('templates.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
+      kind: 'date',
       keep: 4,
       render: (value) =>
         value
@@ -193,6 +196,7 @@ export default function ProjectTemplatesList({ initialTemplates, initialCategori
     {
       title: t('templates.list.columns.actions', 'Actions'),
       dataIndex: 'template_id',
+      kind: 'actions',
       keep: 'always',
       render: (_value, row) => (
         <DropdownMenu>

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { TicketConversationViewContext } from './TicketConversationViewContext';
 import { PartialBlock } from '@blocknote/core';
 import { ServiceAuthorBadge } from '@enterprise/components/service-principals/ServiceAuthorBadge';
 import { ViaPrincipalLabel } from '@enterprise/components/service-principals/ViaPrincipalLabel';
@@ -45,6 +46,7 @@ import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
 import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { TicketMessageSharing } from './conversation/TicketMessageSharing';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
 
 interface CommentItemProps {
@@ -535,21 +537,24 @@ const CommentItem: React.FC<CommentItemProps> = ({
     }
   }, [canEdit, isEditing, currentComment?.comment_id, conversation.comment_id, conversation.note, conversation.is_internal, conversation.is_resolution]);
 
+  const { managesAnchors, focus, sharing: canViewSharing } = useContext(TicketConversationViewContext);
+  const linked = focus?.commentId === conversation.comment_id && Boolean(focus);
+
   // A #comment-<id> deep link (search, notification) to a collapsed opener opens it, so the
   // linked comment is readable rather than a one-line stand-in.
   useEffect(() => {
     if (
-      conversation.comment_id &&
+      !managesAnchors && conversation.comment_id &&
       typeof window !== 'undefined' &&
       window.location.hash === `#comment-${conversation.comment_id}` &&
       isTicketOpenerComment(conversation)
     ) {
       setOpenerExpanded(true);
     }
-  }, [conversation]);
+  }, [conversation, managesAnchors]);
 
   useEffect(() => {
-    if (!conversation.comment_id || typeof window === 'undefined') {
+    if (managesAnchors || !conversation.comment_id || typeof window === 'undefined') {
       return;
     }
 
@@ -580,30 +585,46 @@ const CommentItem: React.FC<CommentItemProps> = ({
       window.removeEventListener('pointerdown', dismiss);
       window.removeEventListener('keydown', dismiss);
     };
-  }, [commentId, conversation.comment_id]);
+  }, [commentId, conversation.comment_id, managesAnchors]);
 
   const isOpenerComment = useMemo(() => isTicketOpenerComment(conversation), [conversation]);
-  if (isOpenerComment && !openerExpanded && !isEditingThisComment) {
+  const isCurrentTicketComment = !conversation.ticket_id || conversation.ticket_id === ticketId;
+  const publishedShareTicketId = isCurrentTicketComment && conversation.has_published_share_files
+    ? conversation.ticket_id
+    : undefined;
+  const sharing = isCurrentTicketComment && canViewSharing &&
+    (canViewSharing.hasNamedConversations || canViewSharing.ticketId === publishedShareTicketId) &&
+    !hideInternalTab && !isDeleted && !conversation.is_system_generated &&
+    (!conversation.publish_state || conversation.publish_state === 'published') && conversation.comment_id ? (
+      <TicketMessageSharing id={commentId} commentId={conversation.comment_id} publishedShareTicketId={publishedShareTicketId}
+        readOnly={dataSource.screen.readOnly} />
+    ) : null;
+  if (isOpenerComment && !linked && !openerExpanded && !isEditingThisComment) {
     // metadata.email is stripped for client principals, so its presence is what makes the
     // sender address (and the original-email switcher) an MSP-only detail.
     const hasEmailProvenance = Boolean(conversation.metadata?.email);
     return (
-      <OpenerCommentRow
-        id={commentId}
-        senderName={getAuthorName()}
-        senderAddress={hasEmailProvenance ? authorEmail : null}
-        createdAt={conversation.created_at}
-        attachmentCount={getTicketOpenerAttachmentCount(conversation)}
-        variant={variant}
-        accentBorderClassName={accentBorderClassName}
-        onExpand={() => setOpenerExpanded(true)}
-      />
+      <>
+        <OpenerCommentRow
+          id={commentId}
+          senderName={getAuthorName()}
+          senderAddress={hasEmailProvenance ? authorEmail : null}
+          createdAt={conversation.created_at}
+          attachmentCount={getTicketOpenerAttachmentCount(conversation)}
+          variant={variant}
+          accentBorderClassName={accentBorderClassName}
+          onExpand={() => setOpenerExpanded(true)}
+        />
+        {sharing}
+      </>
     );
   }
 
   return (
     <div
       {...withDataAutomationId({ id: commentId })}
+      aria-current={linked ? 'true' : undefined}
+      tabIndex={linked ? -1 : undefined}
       className={`group/comment w-full max-w-full min-w-0 ${
         // Compact (timeline) entries are a left accent rule, not a boxed card.
         isCompact ? 'border-l-2 rounded-r-md pl-3 pr-2 py-[calc(var(--ui-space-comment)/2-3px)] hover:bg-[rgb(var(--color-border-50))]' : 'rounded-lg border bg-white dark:bg-[rgb(var(--color-card))] p-2 mb-2 shadow-sm'
@@ -611,7 +632,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
         accentBorderClassName ??
         'border-gray-200 dark:border-[rgb(var(--color-border-200))] hover:border-gray-300 dark:hover:border-[rgb(var(--color-border-300))]'
       } ${
-        isSearchHighlighted ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
+        (linked || (!managesAnchors && isSearchHighlighted)) ? 'search-highlight ring-2 ring-yellow-400 bg-yellow-50' : ''
       }`}
     >
       <div className={`flex items-start min-w-0 max-w-full ${isCompact ? '' : 'mb-1'}`}>
@@ -813,6 +834,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     )}
                   </span>
                 ))}
+                {sharing}
                 {canViewCommentMetadataDebug && isNonEmptyCommentMetadata(conversation.metadata) && (
                   <>
                     <Tooltip content={t('conversation.metadataDebug', 'View metadata (debug)')}>

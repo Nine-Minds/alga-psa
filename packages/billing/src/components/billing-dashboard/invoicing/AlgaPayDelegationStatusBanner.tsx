@@ -285,10 +285,10 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
     <div
       id="algapay-delegation-status-banner"
       data-testid="algapay-delegation-status-banner"
-      className="mb-4 space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
+      className="mb-block space-y-head rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-toolbar">
+        <div className="flex flex-wrap items-center gap-toolbar">
           <span className="text-sm font-semibold text-[rgb(var(--color-text-900))]">
             {t('invoicePreview.algapay.title', { defaultValue: 'AlgaPay collection' })}
           </span>
@@ -300,7 +300,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs text-[rgb(var(--color-text-600))]">
+        <div className="flex flex-wrap items-center gap-block text-xs text-[rgb(var(--color-text-600))]">
           <span id="algapay-delegation-effective-balance">
             {t('invoicePreview.algapay.effectiveBalance', {
               defaultValue: 'Effective balance (AlgaPay):',
@@ -340,7 +340,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
 
       {summary.reconciliationRequired ? (
         <Alert variant={alertVariant} id="algapay-delegation-reconciliation-alert">
-          <AlertDescription className="space-y-1 text-xs">
+          <AlertDescription className="space-y-fact text-xs">
             <p className="font-medium">
               {t('invoicePreview.algapay.reconciliationRequired', {
                 defaultValue:
@@ -412,7 +412,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
       ) : null}
 
       {!readOnly ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-toolbar pt-1">
           <Button
             id="algapay-delegation-refresh-button"
             type="button"

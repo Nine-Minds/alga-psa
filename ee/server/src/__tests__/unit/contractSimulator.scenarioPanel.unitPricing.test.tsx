@@ -1,11 +1,35 @@
 // @vitest-environment jsdom
 // The editor shows saved unit pricing (not the stale stored $1.00) and marks a
-// what-if edit only when the user really changes a value.
+// what-if edit only when the user really changes a value. A usage rate shows the
+// rate the simulation calculates with.
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ScenarioLine, ScenarioLineService } from "@alga-psa/types";
 import ScenarioPanel from "@ee/components/billing/simulator/ScenarioPanel";
+import { draftContractToScenario } from "@ee/lib/billing/simulator/draftContractToScenario";
+import { buildUsageServiceConfigMap } from "@ee/lib/billing/simulator/syntheticActivity";
+
+// Draft scenarios are built without a database: one $2.00 catalog service.
+vi.mock("@alga-psa/db", () => {
+  const catalog = [
+    { service_id: "backup", service_name: "backup", default_rate: 200, currency_rate: 200, tax_rate_id: null, item_kind: "service", is_license: false },
+  ];
+  const query: any = {
+    where: () => query,
+    first: async () => ({ client_id: "client-1", client_name: "Client" }),
+    select: async () => catalog,
+  };
+  return { tenantDb: () => ({ table: () => query, tenantJoin: () => undefined }) };
+});
+
+vi.mock("@alga-psa/shared/billingClients/billingSchedule", () => ({
+  getClientBillingCycleAnchor: async () => ({
+    billingCycle: "monthly",
+    anchor: { dayOfMonth: 1, monthOfYear: null, dayOfWeek: null, referenceDate: null },
+  }),
+  loadClientBillingCycleHistory: async () => [],
+}));
 
 vi.mock("@alga-psa/ui/lib", () => ({
   useCurrencyFormat: () => ({ symbol: () => "$" }),
@@ -195,5 +219,138 @@ describe("ScenarioPanel on a line with its own recurring price", () => {
     renderPanel(pricedLine(flatMember("support")));
     expect(screen.getByText(replaced)).toBeTruthy();
     expect(rateButton("support")).toBeNull();
+  });
+});
+
+describe("ScenarioPanel Fixed rate without saved pricing", () => {
+  const fixed = (
+    serviceId: string,
+    pricingBasis: "unit" | undefined,
+    overrides: Partial<ScenarioLineService> = {},
+  ): ScenarioLineService => ({
+    ...member(serviceId, "service"),
+    unit_pricing: undefined,
+    default_rate: 15_000,
+    custom_rate: 9_000,
+    configuration_custom_rate: 9_000,
+    configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: pricingBasis },
+    ...overrides,
+  });
+  const lineOf = (...services: ScenarioLineService[]): ScenarioLine => ({ ...line, services });
+
+  it.each([
+    ["a per-unit service's configuration custom rate", "unit", {}, "$90.00"],
+    ["a per-unit service's base rate over its custom rate", "unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    }, "$80.00"],
+    ["the catalog price for a service-row rate", "unit", {
+      configuration_custom_rate: null, service_custom_rate: 9_000,
+    }, "$150.00"],
+    ["the catalog price for a bundle member's custom rate", undefined, {}, "$150.00"],
+  ] as const)("shows %s", (_label, basis, overrides, shown) => {
+    renderPanel(lineOf(fixed("seat", basis, overrides)));
+    expect(rateButton("seat").textContent).toBe(shown);
+  });
+
+  it.each([
+    ["a per-unit service", [fixed("seat", "unit")]],
+    ["a bundle with several members", [fixed("seat", undefined), fixed("support", undefined)]],
+    ["a service with no rate", [fixed("seat", undefined, { default_rate: null })]],
+  ] as const)("records no edit when %s is opened and left unchanged", (_label, services) => {
+    const { onRateChange } = renderPanel(lineOf(...services));
+    for (const service of services) editRate(service.service_id);
+    expect(onRateChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["changed", "80", 8_000],
+    ["cleared", "", null],
+  ] as const)("records a %s rate", (_label, value, cents) => {
+    const { onRateChange } = renderPanel(lineOf(fixed("seat", "unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 7_000, pricing_basis: "unit" },
+    })));
+    editRate("seat", value);
+    expect(onRateChange).toHaveBeenCalledWith("line-1", "seat", "Fixed", cents);
+  });
+});
+
+describe("ScenarioPanel usage rate", () => {
+  const usage = (configurationRate: number | null, baseRate: number | null, rowRate: number | null): ScenarioLineService => ({
+    configuration_id: "cfg-backup",
+    service_id: "backup",
+    service_name: "backup",
+    quantity: 1,
+    custom_rate: configurationRate ?? rowRate,
+    default_rate: 200,
+    configuration_custom_rate: configurationRate,
+    service_custom_rate: rowRate,
+    tax_rate_id: null,
+    item_kind: "service",
+    is_license: false,
+    configuration: {
+      configuration_type: "Usage",
+      unit_of_measure: "GB",
+      enable_tiered_pricing: false,
+      minimum_usage: null,
+      base_rate: baseRate,
+      tiers: [],
+    },
+  });
+  const usageLine = (service: ScenarioLineService): ScenarioLine => ({
+    ...line,
+    contract_line_type: "Usage",
+    services: [service],
+  });
+  const calculated = (rendered: ScenarioLine) =>
+    buildUsageServiceConfigMap(rendered).get("backup")!.config.custom_rate ??
+    rendered.services[0].default_rate;
+  const draftLine = async (unitRate: number | null) => {
+    const scenario = await draftContractToScenario({} as any, "tenant-1", {
+      client_id: "client-1",
+      contract_name: "Draft",
+      start_date: "2027-01-01T00:00:00Z",
+      billing_frequency: "monthly",
+      currency_code: "USD",
+      fixed_lines: [],
+      product_services: [],
+      hourly_services: [],
+      usage_services: [{ service_id: "backup", unit_rate: unitRate ?? undefined }],
+    } as any);
+    return { ...scenario.lines[0], key: "line-1" };
+  };
+  const expectShown = (rendered: ScenarioLine, cents: number) => {
+    const { onRateChange } = renderPanel(rendered);
+    expect(calculated(rendered)).toBe(cents);
+    // The amount only: the unit label differs between saved and draft lines.
+    expect(rateButton("backup").textContent?.split("/")[0]).toBe(`$${(cents / 100).toFixed(2)}`);
+    editRate("backup");
+    expect(onRateChange).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ["stored in both fields", 500, 500, null, 500],
+    ["stored only in base_rate", null, 500, null, 200],
+    ["stored only on the service row", null, null, 500, 200],
+    ["stored as 0", 0, 500, null, 200],
+  ] as const)("shows the calculated rate for a saved rate %s", (_label, custom, base, row, shown) => {
+    expectShown(usageLine(usage(custom, base, row)), shown);
+  });
+
+  it.each([
+    ["a rate", 700, 700],
+    ["a $0 rate", 0, 200],
+    ["no rate", null, 200],
+  ] as const)("shows the calculated rate for a draft with %s", async (_label, unitRate, shown) => {
+    expectShown(await draftLine(unitRate), shown);
+  });
+
+  it.each([
+    ["changed", "9", 900],
+    ["cleared", "", null],
+    ["zeroed", "0", 0],
+  ] as const)("records a %s rate", (_label, value, cents) => {
+    const { onRateChange } = renderPanel(usageLine(usage(500, 500, null)));
+    editRate("backup", value);
+    expect(onRateChange).toHaveBeenCalledWith("line-1", "backup", "Usage", cents);
   });
 });

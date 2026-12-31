@@ -182,14 +182,14 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.organization', { defaultValue: 'Huntress organization' }),
       dataIndex: 'external_organization_name',
-      minWidth: '150px',
+      kind: 'name',
       render: (_v, mapping) => mapping.external_organization_name,
     },
     {
       title: t('integrations.rmm.huntress.columns.client', { defaultValue: 'Alga client' }),
       dataIndex: 'client_id',
+      kind: 'control',
       keep: 1,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ClientPicker
@@ -209,8 +209,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // FR-D8: what sync does with the device's signed-in user.
       title: t('integrations.rmm.peopleMode.label', { defaultValue: 'People' }),
       dataIndex: 'contact_assignment_mode',
+      kind: 'control',
       keep: 4,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <CustomSelect
@@ -225,8 +225,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
       // F090: which profile this organization's alert tickets bill to.
       title: t('integrations.rmm.billingProfile.label', { defaultValue: 'Billing profile' }),
       dataIndex: 'billing_profile_id',
+      kind: 'control',
       keep: 6,
-      minWidth: '150px',
       sortable: false,
       render: (_v, mapping) => (
         <RmmOrganizationBillingProfileSelect
@@ -240,8 +240,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.defaultContact', { defaultValue: 'Default contact' }),
       dataIndex: 'default_contact_id',
+      kind: 'control',
       keep: 5,
-      minWidth: '220px',
       sortable: false,
       render: (_v, mapping) => (
         <ContactPicker
@@ -269,8 +269,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.createTickets', { defaultValue: 'Create tickets' }),
       dataIndex: 'auto_create_tickets',
+      kind: 'selection',
       keep: 2,
-      minWidth: '80px',
       sortable: false,
       render: (_v, mapping) => (
         <input
@@ -284,8 +284,8 @@ const HuntressOrganizationMappingManager: React.FC<Props> = ({ refreshKey, onMap
     {
       title: t('integrations.rmm.huntress.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'mapping_id',
+      kind: 'status',
       keep: 3,
-      minWidth: '110px',
       sortable: false,
       render: (_v, mapping) =>
         mapping.client_id ? (

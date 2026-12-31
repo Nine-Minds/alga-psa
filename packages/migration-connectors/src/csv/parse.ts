@@ -27,6 +27,8 @@ import { withFileRow } from './fileRows';
  */
 export interface ParsedSheet {
   headers: string[];
+  /** Ordered physical labels before display suffixes, including empty positions. */
+  sourceHeaders: string[];
   rows: Array<Record<string, string>>;
   encoding?: CsvEncoding;
   encodingAssumed?: boolean;
@@ -73,8 +75,7 @@ export async function parseSpreadsheet(path: string): Promise<ParsedSheet> {
   return parseCsv(path);
 }
 
-export interface StreamingSheet {
-  headers: string[];
+export interface StreamingSheet extends Pick<ParsedSheet, 'headers' | 'sourceHeaders'> {
   /** Replayable: lookup feeds may need a second pass without retaining rows. */
   rows: AsyncIterable<Record<string, string>>;
   /** How a CSV file was read. A workbook has none of this. */
@@ -208,22 +209,23 @@ export async function requireRows(sheet: StreamingSheet, path: string): Promise<
 
 /**
  * CSV stays on disk; XLSX keeps its existing workbook parsing behaviour. `chosen` is what the user says about a CSV file,
- * the rest is detected.
+ * the rest is detected. Named feeds keep the historical last-cell lookup for repeated XLSX names.
  */
 export async function streamSpreadsheet(
   path: string,
   chosen: Partial<CsvFormat> = {},
-  mode: 'feed' | 'spreadsheet' = 'feed',
+  mode: 'feed' | 'spreadsheet' | 'named-feed' = 'feed',
 ): Promise<StreamingSheet> {
   if (path.toLowerCase().endsWith('.xlsx')) {
-    const sheet = await parseXlsx(path);
-    return { headers: sheet.headers, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
+    const sheet = await parseXlsx(path, mode === 'named-feed' ? 'last-value' : 'independent');
+    return { headers: sheet.headers, sourceHeaders: sheet.sourceHeaders, rows: { async *[Symbol.asyncIterator]() { yield* sheet.rows; } } };
   }
   const spreadsheet = mode === 'spreadsheet';
   const { encoding, assumed, delimiter, newline, unsupported } = await csvFormatProbe(path, chosen, spreadsheet);
   const source: CsvSource = { path, encoding, delimiter, newline, spreadsheet };
   const header = await headerRecord(csvCells(source));
-  const headersByColumn = csvHeaders(header?.cells ?? []);
+  const sourceHeaders = withoutHeaderBom(header?.cells ?? []);
+  const headersByColumn = uniqueHeaders(sourceHeaders);
   const headers = headersByColumn.filter(Boolean);
   if (!headers.length) {
     if (spreadsheet) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
@@ -234,7 +236,7 @@ export async function streamSpreadsheet(
     throw new SpreadsheetParseError({ code: 'UNDETECTABLE_DELIMITER', params: {} });
   }
   const format: CsvFormat = { encoding, delimiter, decimalMark: chosen.decimalMark ?? defaultDecimalMark(delimiter) };
-  return { headers, format, ...(assumed ? { encodingAssumed: true } : {}), rows: { async *[Symbol.asyncIterator]() {
+  return { headers, sourceHeaders, format, ...(assumed ? { encodingAssumed: true } : {}), rows: { async *[Symbol.asyncIterator]() {
     for await (const { cells, row } of csvCells(source)) {
       if (row <= header!.row) continue;
       if (cells.length !== headersByColumn.length) {
@@ -266,10 +268,13 @@ async function headerRecord(records: Iterable<CsvRecord> | AsyncIterable<CsvReco
   return first;
 }
 
-function csvHeaders(headerRow: string[]): string[] {
+function withoutHeaderBom(headers: string[]): string[] {
+  return headers.map((header) => header.replace(/^\uFEFF/, ''));
+}
+
+function uniqueHeaders(headerRow: string[]): string[] {
   const seenHeaders = new Set<string>();
-  return headerRow.map(raw => {
-    const normalized = String(raw ?? '').replace(/^\uFEFF/, '');
+  return headerRow.map(normalized => {
     if (!normalized.trim()) return '';
     let header = normalized, suffix = 0;
     while (seenHeaders.has(header)) header = `${normalized}_${++suffix}`;
@@ -383,7 +388,8 @@ async function parseCsv(path: string): Promise<ParsedSheet> {
   const header = await headerRecord(records);
   if (!header) throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
 
-  const headersByColumn = csvHeaders(header.cells);
+  const sourceHeaders = withoutHeaderBom(header.cells);
+  const headersByColumn = uniqueHeaders(sourceHeaders);
   const rows = records.slice(records.indexOf(header) + 1).map(({ cells, row }) => {
     if (cells.length !== headersByColumn.length) throw new SpreadsheetParseError({
       code: 'ROW_WIDTH', params: { row, expected: headersByColumn.length, actual: cells.length },
@@ -395,6 +401,7 @@ async function parseCsv(path: string): Promise<ParsedSheet> {
   }
   return {
     headers: headersByColumn.filter(Boolean),
+    sourceHeaders,
     rows,
     encoding,
     encodingAssumed: assumed,
@@ -402,7 +409,9 @@ async function parseCsv(path: string): Promise<ParsedSheet> {
   };
 }
 
-async function parseXlsx(path: string): Promise<ParsedSheet> {
+type WorkbookHeaderMode = 'independent' | 'last-value';
+
+async function parseXlsx(path: string, headerMode: WorkbookHeaderMode = 'independent'): Promise<ParsedSheet> {
   const workbook = new ExcelJS.Workbook();
   // Keep filesystem failures separate from ExcelJS reporting a broken workbook.
   const bytes = await readFile(path);
@@ -420,7 +429,7 @@ async function parseXlsx(path: string): Promise<ParsedSheet> {
     if (!workbook.calcProperties) throw new SpreadsheetParseError({ code: 'UNREADABLE_WORKBOOK', params: {} });
     throw new SpreadsheetParseError({ code: 'NO_WORKSHEET', params: {} });
   }
-  const sheet = worksheetToSheet(worksheet);
+  const sheet = worksheetToSheet(worksheet, headerMode);
   if (!sheet) {
     throw new SpreadsheetParseError({ code: 'NO_HEADER', params: {} });
   }
@@ -433,28 +442,31 @@ export interface ParsedWorksheet extends ParsedSheet {
 }
 
 /** Every worksheet with a header row, in workbook order; sheets without one are skipped. */
-export async function parseXlsxSheets(path: string): Promise<ParsedWorksheet[]> {
+export async function parseXlsxSheets(
+  path: string,
+  headerMode: WorkbookHeaderMode = 'independent',
+): Promise<ParsedWorksheet[]> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.readFile(path);
   const sheets: ParsedWorksheet[] = [];
   for (const worksheet of workbook.worksheets) {
-    const sheet = worksheetToSheet(worksheet);
+    const sheet = worksheetToSheet(worksheet, headerMode);
     if (sheet) sheets.push({ name: worksheet.name, ...sheet });
   }
   return sheets;
 }
 
 /** Null when the first row has no headers. */
-function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
+function worksheetToSheet(worksheet: ExcelJS.Worksheet, headerMode: WorkbookHeaderMode): ParsedSheet | null {
   const headerRow = worksheet.getRow(1);
-  const headersByColumn = new Map<number, string>();
-  for (let column = 1; column <= headerRow.cellCount; column += 1) {
-    const header = cellString(headerRow.getCell(column)).trim();
-    if (header.length > 0) {
-      headersByColumn.set(column, header);
-    }
-  }
-  if (headersByColumn.size === 0) {
+  const sourceHeaders = Array.from({ length: headerRow.cellCount },
+    (_, index) => cellString(headerRow.getCell(index + 1)));
+  const labels = sourceHeaders.map((header) => header.trim());
+  // Fixed-schema consumers historically read the last cell written under an exact
+  // name. Keep that view for them and retain every column for spreadsheet mapping.
+  const headersByColumn = headerMode === 'last-value' ? labels : uniqueHeaders(labels);
+  const headers = [...new Set(headersByColumn.filter(Boolean))];
+  if (headers.length === 0) {
     return null;
   }
 
@@ -464,13 +476,13 @@ function worksheetToSheet(worksheet: ExcelJS.Worksheet): ParsedSheet | null {
       return;
     }
     const record: Record<string, string> = Object.create(null) as Record<string, string>;
-    for (const [column, header] of headersByColumn) {
-      record[header] = cellString(row.getCell(column));
-    }
+    headersByColumn.forEach((header, index) => {
+      if (header) record[header] = cellString(row.getCell(index + 1));
+    });
     rows.push(withFileRow(record, rowNumber));
   });
 
-  return { headers: [...headersByColumn.values()], rows };
+  return { headers, sourceHeaders, rows };
 }
 
 function cellString(cell: ExcelJS.Cell): string {

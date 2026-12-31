@@ -1,4 +1,53 @@
 {
+  "synthesis": {
+    "action": "Samenvatten",
+    "description": "Kies waar u een privéconcept van het volledige gesprek {{source}} wilt bekijken en bewerken.",
+    "ticketDestination": "{{ticket}} · Zichtbaar voor de klant na verzending",
+    "generate": "Concept genereren",
+    "replaceAndGenerate": "Concept vervangen en genereren",
+    "reading": "Concept op de bestemming controleren…",
+    "generating": "Het volledige gesprek samenvatten…",
+    "savedDraft": "Huidig opgeslagen concept",
+    "replaceMessage": "Het genereren vervangt dit opgeslagen concept.",
+    "replaceFiles": "Bij vervanging van dit concept vervalt de bestandsselectie.",
+    "replaceReply": "Bij vervanging van dit concept vervalt de verwijzing naar het bericht waarop u reageert.",
+    "refused": "Het volledige gesprek kon niet worden gebruikt voor deze bestemming. Controleer de doelgroep van de bestemming of bekijk de bron.",
+    "unavailable": "Samenvatten is momenteel niet beschikbaar. Controleer uw toegangsrechten en de AI-instellingen van de werkruimte.",
+    "failed": "Het concept kon niet worden gegenereerd of geopend. Controleer het concept op de bestemming en probeer het opnieuw.",
+    "discarded": "Het gesprek of de toegangsrechten zijn gewijzigd tijdens het genereren. Bekijk het gesprek en probeer het opnieuw.",
+    "conflict": "Het concept op de bestemming is gewijzigd. Bekijk de huidige versie voordat u opnieuw genereert.",
+    "editorBusy": "De editor op de bestemming bevat openstaande wijzigingen. Sluit dit venster, sla de wijzigingen op of los ze op en probeer het opnieuw.",
+    "draftSaved": "Het resultaat is opgeslagen, maar het concept of de editor op de bestemming is gewijzigd. Sluit dit venster om verder te werken."
+  },
+  "sharing": {
+    "action": "Delen",
+    "title": "Bericht delen",
+    "destination": "Bestemming",
+    "chooseDestination": "Kies een bestemming",
+    "loadingFiles": "Beschikbare bestanden worden gecontroleerd…",
+    "files": "Toe te voegen bestanden",
+    "filesFailed": "De bestanden bij dit bericht konden niet worden gecontroleerd. Sluit het venster en probeer het opnieuw.",
+    "prepare": "Concept voorbereiden",
+    "prepareFailed": "Het concept kon niet worden voorbereid. Controleer de bestemming en probeer het opnieuw.",
+    "draftChanged": "Het bericht of concept is gewijzigd. Controleer uw keuze opnieuw voordat u doorgaat.",
+    "replaceSaved": "Opgeslagen concept vervangen",
+    "replaceSavedMessage": "U hebt al een opgeslagen concept op deze bestemming. Wilt u het vervangen door het gedeelde bericht?",
+    "insert": "Voorbereid concept invoegen",
+    "replaceEditorTitle": "Niet-opgeslagen tekst in de editor vervangen?",
+    "replaceEditorMessage": "Het voorbereide concept vervangt de tekst in deze editor.",
+    "replaceEditor": "Tekst in editor vervangen",
+    "insertedFiles_one": "{{count}} geselecteerd bestand is na publicatie beschikbaar in de ticketgeschiedenis.",
+    "insertedFiles_other": "{{count}} geselecteerde bestanden zijn na publicatie beschikbaar in de ticketgeschiedenis.",
+    "scheduledFiles": "Alleen de publicatie van de tekst wordt gepland. Het voorbereide concept en de geselecteerde bestanden blijven privé.",
+    "originTicket": "Gedeeld vanuit de ticketgeschiedenis",
+    "originNamed": "Gedeeld vanuit een gesprek",
+    "consumeFailed": "De tekst is geplaatst. Het kon niet worden bevestigd dat het voorbereide concept is leeggemaakt.",
+    "consumeFailedFiles": "De tekst is geplaatst. Het kon niet worden bevestigd dat de geselecteerde bestanden zijn gepubliceerd.",
+    "consumeConflict": "De tekst is geplaatst. Het opgeslagen concept is gewijzigd en behouden.",
+    "consumeConflictFiles": "De tekst is geplaatst. De geselecteerde bestanden zijn niet gepubliceerd en het gewijzigde concept is behouden.",
+    "retryConsumption": "Opnieuw proberen het concept leeg te maken",
+    "retryFilePublication": "Opnieuw proberen de bestanden te publiceren"
+  },
   "importDialog": {
     "unmatchedPriorities_one": "{{count}} prioriteit",
     "unmatchedPriorities_other": "{{count}} prioriteiten",
@@ -743,13 +792,6 @@
       "selectAllMatching_few": "Selecteer alle {{count}} tickets die aan uw filters voldoen",
       "selectAllMatching_many": "Selecteer alle {{count}} tickets die aan uw filters voldoen"
     },
-    "spacing": {
-      "compact": "Compact",
-      "spacious": "Ruim",
-      "decrease": "Afstand ticketlijst verkleinen",
-      "increase": "Afstand ticketlijst vergroten",
-      "reset": "Afstand ticketlijst herstellen"
-    },
     "print": {
       "action": "Afdrukken",
       "selectedAction_one": "Geselecteerde afdrukken ({{count}})",
@@ -811,16 +853,9 @@
       "sla": "SLA"
     },
     "viewMenu": {
-      "label": "Weergave",
-      "columns": "Kolommen",
-      "density": "Dichtheid",
-      "saveBoardDefault": "Opslaan als standaardweergave van dit bord",
-      "saveTenantDefault": "Opslaan als standaardweergave voor iedereen",
-      "resetToTenant": "Terugzetten naar de tenantstandaard",
-      "unsavedChanges": "Deze weergave wijkt af van de opgeslagen standaard",
       "saved": "Standaardweergave opgeslagen",
       "saveFailed": "Opslaan van de standaardweergave is mislukt",
-      "reset": "Terugzetten naar de tenantstandaard",
+      "reset": "Dit bord gebruikt nu de standaard voor iedereen",
       "resetFailed": "Terugzetten van de weergave is mislukt"
     },
     "allMatchingSelected_few": "Alle {{count}} tickets die aan uw filters voldoen zijn geselecteerd.",
@@ -1120,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket toevoegen",
+    "dialogTitle": "Nieuw ticket",
     "dialogLabel": "Dialoog ticket toevoegen",
     "formLabel": "Formulier ticket toevoegen",
-    "requiredFieldsTitle": "Vul de verplichte velden in:",
     "descriptionLabel": "Beschrijving",
-    "clientPlaceholder": "Klant selecteren *",
+    "clientPlaceholder": "Bedrijf selecteren",
     "noContactsForSelectedClient": "Geen contacten voor geselecteerde klant",
     "noLocationsForSelectedClient": "Geen locaties voor geselecteerde klant",
     "locationNone": "Geen",
     "selectLocation": "Locatie selecteren",
-    "selectBoard": "Bord selecteren *",
     "assignedTo": "Toegewezen aan",
     "assignToPlaceholder": "Toewijzen aan",
     "additionalAgents": "Extra medewerkers",
     "additionalAgentsPlaceholder": "Extra medewerkers...",
     "selectCategory": "Categorie selecteren",
     "selectItilCategory": "ITIL-categorie selecteren",
-    "selectStatus": "Status selecteren *",
-    "selectPriority": "Prioriteit selecteren *",
+    "selectPriority": "Prioriteit selecteren",
     "dueDate": "Vervaldatum",
     "selectDate": "Datum selecteren",
     "timePlaceholder": "Tijd",
@@ -1147,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket aangemaakt, maar teamtoewijzing is mislukt",
     "tagCreationFailed_one": "{{count}} tag kon niet worden aangemaakt",
     "tagCreationFailed_other": "{{count}} tags konden niet worden aangemaakt",
-    "requiredFieldsHeading": "Vul de verplichte velden in:",
-    "titlePlaceholder": "Tickettitel *",
+    "titlePlaceholder": "Tickettitel",
     "descriptionPlaceholder": "Beschrijving",
     "noContactsForClient": "Geen contacten voor geselecteerde klant",
     "selectContact": "Contact selecteren",
@@ -1156,15 +1187,13 @@
     "defaultSuffix": "(Standaard)",
     "noLocationsForClient": "Geen locaties voor geselecteerde klant",
     "unnamedLocation": "Naamloze locatie",
-    "boardPlaceholder": "Bord selecteren *",
+    "boardPlaceholder": "Bord selecteren",
     "assignTo": "Toewijzen aan",
     "addTeamMembers": "Teamleden toevoegen",
-    "statusPlaceholder": "Status selecteren *",
+    "statusPlaceholder": "Status selecteren",
     "priorityCalculated": "Prioriteit (berekend)",
     "showPriorityMatrix": "ITIL-prioriteitenmatrix tonen",
-    "submit": "Ticket toevoegen",
-    "submitting": "Bezig met toevoegen...",
-    "createAndView": "Aanmaken + ticket bekijken",
+    "saveAndOpen": "Opslaan en openen",
     "openingTicket": "Ticket openen…",
     "continueEditing": "Doorgaan met bewerken",
     "clipboardDraftMessage": "Deze snelle beschrijving bevat geplakte afbeeldingen die nog niet aan een opgeslagen ticket zijn gekoppeld. Wilt u doorgaan met bewerken of de klaargezette afbeeldingen verwijderen en sluiten?",
@@ -1440,7 +1469,7 @@
       "copySuccess": "{{created}} categorieën gekopieerd; {{skipped}} bestaande categorieën overgeslagen.",
       "copyFailed": "Categorieën kopiëren mislukt",
       "editCategory": "Categorie bewerken",
-      "categoryName": "Categorienaam *",
+      "categoryName": "Categorienaam",
       "enterCategoryName": "Categorienaam invoeren",
       "selectBoard": "Kies een bord",
       "displayOrder": "Weergavevolgorde",
@@ -1493,11 +1522,10 @@
       "noBoard": "Geen bord",
       "loadingBoards": "Borden laden…",
       "boardRequiredHelp": "Vereist voor categorieën op het hoogste niveau",
-      "parentCategoryOptional": "Bovenliggende categorie (optioneel)",
+      "parentCategory": "Bovenliggende categorie",
       "selectParentCategory": "Selecteer bovenliggende categorie",
       "parentHelpWithBoard": "Selecteer een bovenliggende categorie om een subcategorie te maken, of laat leeg voor het hoogste niveau",
       "parentHelpWithoutBoard": "Selecteer eerst een bord of kies een bovenliggende categorie om het bord daarvan over te nemen",
-      "creating": "Bezig met aanmaken...",
       "copySourceLabel": "Selecteer bronbord",
       "copyTargetLabel": "Selecteer doelbord",
       "copyEmpty": "Geen categorieën op dit bord.",
@@ -1767,16 +1795,17 @@
     "selectBoardForImport": "Selecteer een bord voor de geïmporteerde categorieën",
     "importParentCategoriesRequired": "Subcategorieën kunnen niet worden geïmporteerd zonder hun bovenliggende categorieën. Selecteer ook: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Selecteer een klant",
-      "boardRequired": "Selecteer een bord",
-      "statusRequired": "Selecteer een status",
-      "priorityRequired": "Selecteer een prioriteit",
-      "impactRequired": "Selecteer een impact",
-      "urgencyRequired": "Selecteer een urgentie"
+      "clientRequired": "Selecteer een bedrijf.",
+      "boardRequired": "Selecteer een bord.",
+      "statusRequired": "Selecteer een status.",
+      "priorityRequired": "Selecteer een prioriteit.",
+      "impactRequired": "Selecteer een impact.",
+      "urgencyRequired": "Selecteer een urgentie.",
+      "titleRequired": "Voer een titel in."
     },
     "category": {
-      "nameRequired": "Categorienaam is verplicht",
-      "boardRequiredForTopLevel": "Een bord is vereist voor categorieën op het hoogste niveau"
+      "nameRequired": "Voer een categorienaam in.",
+      "boardRequiredForTopLevel": "Selecteer een bord of een bovenliggende categorie."
     },
     "materials": {
       "productRequired": "Selecteer een product",
@@ -3314,20 +3343,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket bijgewerkt",
-    "updatedMany": "{{count}} tickets bijgewerkt",
-    "newOne": "1 nieuw ticket",
-    "newMany": "{{count}} nieuwe tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nieuw ticket en 1 bijgewerkt ticket",
-        "manyUpdated": "1 nieuw ticket en {{updatedCount}} bijgewerkte tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nieuwe tickets en 1 bijgewerkt ticket",
-        "manyUpdated": "{{newCount}} nieuwe tickets en {{updatedCount}} bijgewerkte tickets"
-      }
-    },
+    "newCount_one": "{{count}} nieuw ticket",
+    "newCount_few": "{{count}} nieuwe tickets",
+    "newCount_many": "{{count}} nieuwe tickets",
+    "newCount_other": "{{count}} nieuwe tickets",
+    "updatedCount_one": "{{count}} ticket bijgewerkt",
+    "updatedCount_few": "{{count}} tickets bijgewerkt",
+    "updatedCount_many": "{{count}} tickets bijgewerkt",
+    "updatedCount_other": "{{count}} tickets bijgewerkt",
+    "refresh": "Lijst vernieuwen",
+    "focusNew_one": "{{count}} nieuw ticket wordt getoond",
+    "focusNew_few": "{{count}} nieuwe tickets worden getoond",
+    "focusNew_many": "{{count}} nieuwe tickets worden getoond",
+    "focusNew_other": "{{count}} nieuwe tickets worden getoond",
+    "focusUpdated_one": "{{count}} bijgewerkt ticket wordt getoond",
+    "focusUpdated_few": "{{count}} bijgewerkte tickets worden getoond",
+    "focusUpdated_many": "{{count}} bijgewerkte tickets worden getoond",
+    "focusUpdated_other": "{{count}} bijgewerkte tickets worden getoond",
+    "focusNewCapped_one": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_few": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_many": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_other": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_one": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_few": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_many": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_other": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "showAll": "Alle tickets tonen",
     "updatedBadge": "Bijgewerkt",
     "boardActivity": "Nieuwe activiteit op dit bord"
   },
@@ -3569,7 +3610,8 @@
       "entries": {
         "all": "Alle items",
         "activity": "Alleen activiteit",
-        "comments": "Alleen opmerkingen"
+        "comments": "Alleen opmerkingen",
+        "sla": "Alleen SLA"
       },
       "entryType": "Type",
       "eventType": "Gebeurtenis",
@@ -3749,8 +3791,123 @@
     "audiencesFailed": "De beschikbare doelgroepen konden niet worden geladen.",
     "loadingMessages": "Berichten laden…",
     "noMessages": "Nog geen berichten.",
+    "allActivity": "Alle activiteit",
+    "reply": "Beantwoorden",
+    "messagesFailed": "De berichten konden niet worden geladen.",
     "readFailed": "Dit gesprek is niet beschikbaar.",
     "choice": "{{name}} · {{kind}} · {{audience}}",
-    "metadata": "{{kind}} · {{audience}}"
+    "metadata": "{{kind}} · {{audience}}",
+    "askAi": {
+      "mode": "Vraag het AI",
+      "audience": "De vraag en het antwoord zijn zichtbaar voor {{audience}}.",
+      "sources": "Brongesprekken",
+      "sourceCreated": "Aangemaakt op {{date}}",
+      "sourceOccurrence": "Bron {{number}}",
+      "noSources": "Er zijn geen gesprekken beschikbaar als bron.",
+      "question": "Vraag",
+      "tooLong": "Maak de vraag korter.",
+      "pending": "Antwoord wordt gegenereerd…",
+      "running": "Het antwoord wordt nog gegenereerd.",
+      "unconfirmed": "Het verzoek kon niet worden bevestigd. Controleer de status van het antwoord.",
+      "refused": "Deze vraag kon niet worden beantwoord met de geselecteerde gesprekken.",
+      "conflict": "Dit verzoek is in strijd met een eerder verzoek. Probeer het opnieuw.",
+      "failed": "AI kon geen antwoord genereren. Probeer het opnieuw.",
+      "discarded": "Het antwoord kon niet worden geplaatst. Probeer het opnieuw met de huidige gesprekken.",
+      "succeeded": "De vraag en het antwoord zijn geplaatst.",
+      "check": "Status van het antwoord controleren"
+    },
+    "composer": {
+      "loading": "Uw concept wordt geladen…",
+      "loadFailed": "Uw concept kon niet worden geladen. De opgeslagen tekst is niet gewijzigd.",
+      "placeholder": "Schrijf een bericht…",
+      "post": "Plaatsen",
+      "posting": "Bezig met plaatsen…",
+      "attach": "Bestanden bijvoegen",
+      "uploading": "Bezig met uploaden…",
+      "files": "Bijgevoegde bestanden",
+      "removeFile": "Verwijderen",
+      "removeFileNamed": "Bestand {{name}} verwijderen",
+      "unnamedFile": "Bijgevoegd bestand",
+      "fileGone": "Dit bestand is niet meer beschikbaar. Verwijder het om te plaatsen.",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyTargetMissing": "Antwoord op een bericht dat niet meer beschikbaar is.",
+      "removeReply": "Antwoordverwijzing verwijderen",
+      "discard": "Concept weggooien",
+      "discardTitle": "Dit concept weggooien?",
+      "discardMessage": "Uw niet-verzonden tekst en bijgevoegde bestanden worden uit dit concept verwijderd.",
+      "conflict": "Dit concept is elders opgeslagen, geplaatst of weggegooid. Uw tekst staat er nog en is niet opgeslagen.",
+      "keepMine": "Mijn tekst behouden",
+      "useSaved": "Opgeslagen versie gebruiken",
+      "clearMine": "Mijn tekst wissen",
+      "saveFailed": "Uw concept kon niet worden opgeslagen. Houd deze pagina open en probeer het opnieuw.",
+      "retrySave": "Opnieuw opslaan",
+      "keptNewText": "Uw bericht is geplaatst. Wat u tijdens het verzenden typte, staat er nog.",
+      "keptAllText": "Uw bericht is geplaatst. U typte tijdens het verzenden, dus de editor bevat nog alles, ook wat geplaatst is."
+    },
+    "errors": {
+      "parentMissing": "Het bericht waarop u antwoordt is niet meer beschikbaar. Verwijder de antwoordverwijzing om te plaatsen.",
+      "mentionRefused": "Iemand die u noemde, kan dit gesprek niet lezen. Verwijder die vermelding om te plaatsen.",
+      "forbidden": "U hebt geen toestemming meer om in dit gesprek te schrijven.",
+      "unavailable": "Dit gesprek is niet beschikbaar. Uw tekst is bewaard.",
+      "invalidMessage": "Dit bericht kon niet worden geaccepteerd. Controleer de tekst en probeer het opnieuw.",
+      "fileGone": "Een bijgevoegd bestand is niet meer beschikbaar. Verwijder het en probeer het opnieuw.",
+      "fileDamaged": "Een bijgevoegd bestand kon niet goed worden gelezen. Verwijder het en voeg het opnieuw bij.",
+      "fileRefused": "Dat bestand kon niet worden bijgevoegd. Controleer het type, de naam en de grootte.",
+      "tooManyFiles": "Een bericht kan maximaal 20 bestanden bevatten.",
+      "fileTooLarge": "Dat bestand is te groot om bij te voegen.",
+      "uploadFailed": "Het uploaden van het bestand is mislukt. Probeer het opnieuw bij te voegen.",
+      "general": "Dat is niet gelukt. Uw tekst is bewaard; probeer het opnieuw."
+    },
+    "messages": {
+      "aiAuthor": "AI",
+      "unknownAuthor": "Onbekende gebruiker",
+      "reply": "Beantwoorden",
+      "replyingTo": "Antwoord aan {{name}}",
+      "replyParentUnavailable": "Antwoord op een bericht dat niet meer beschikbaar is.",
+      "replyAttachmentOnly": "Bijlage",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "editFailed": "De wijziging kon niet worden opgeslagen. Als u iemand hebt genoemd, controleer dan of die persoon dit gesprek kan lezen.",
+      "deleteFailed": "Het bericht kon niet worden verwijderd.",
+      "reactFailed": "De reactie kon niet worden bijgewerkt.",
+      "deleteTitle": "Dit bericht verwijderen?",
+      "deleteMessage": "Het bericht en de bijbehorende bestanden worden verwijderd."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Reactie-SLA",
+      "resolution": "Oplossings-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultaat",
+      "at": "Voltooid",
+      "dueAt": "Deadline"
+    },
+    "value": {
+      "none": "Niet ingesteld",
+      "met": "Gehaald",
+      "breached": "Overschreden"
+    },
+    "actor": {
+      "engine": "SLA-bewaking",
+      "unknownUser": "Een gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} heeft de {{phase}} gecorrigeerd",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reden: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: overschrijdingsmelding verzonden",
+      "warning": "{{phase}}: waarschuwing verzonden bij {{percent}}%",
+      "generic": "{{phase}}: melding verzonden"
+    },
+    "outcome": {
+      "met": "{{phase}}: vastgelegd als gehaald",
+      "breached": "{{phase}}: vastgelegd als overschreden",
+      "recorded": "{{phase}}: resultaat vastgelegd"
+    }
   }
 }

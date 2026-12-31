@@ -91,31 +91,35 @@ const QuoteTemplatesList: React.FC<QuoteTemplatesListProps> = ({ onEdit, onCreat
     {
       title: t('common.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title' as const,
+      kind: 'name' as const,
       render: (value: string | null | undefined) => value || '—',
     },
     {
       title: t('common.columns.items', { defaultValue: 'Items' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 1,
       render: (_: unknown, record: IQuoteListItem) => formatCurrency(Number(record.total_amount ?? 0) / 100, record.currency_code || 'USD'),
     },
     {
       title: t('common.columns.currency', { defaultValue: 'Currency' }),
       dataIndex: 'currency_code',
+      kind: 'identifier',
       keep: 2,
       render: (value: string | null | undefined) => value || 'USD',
     },
     {
       title: t('common.columns.created', { defaultValue: 'Created' }),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 3,
       render: (value: string | null | undefined) => value ? formatDate(value) : '—',
     },
     {
       title: t('common.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'quote_id',
+      kind: 'actions',
       keep: 'always',
-      width: '5%',
       render: (_: unknown, record: IQuoteListItem) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>

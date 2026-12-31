@@ -227,8 +227,7 @@
   "tax": {
     "defaultRate": {
       "title": "Default tax rate",
-      "tooltip": "Choose the tax rate inherited by new clients, products, and services.",
-      "description": "Set the tax rate assigned to new clients and catalog items. Existing records are unchanged.",
+      "description": "Choose the tax rate that new clients, products, and services inherit. Existing records are unchanged.",
       "loading": "Loading default tax rate...",
       "empty": "Create an active tax rate before choosing a default.",
       "invalid": "The configured default is no longer active or valid. Choose another rate.",
@@ -239,9 +238,6 @@
         "none": "No tenant default"
       },
       "help": "When unset, new catalog items remain non-taxable and new clients use the oldest active rate when one exists.",
-      "actions": {
-        "save": "Save default"
-      },
       "toast": {
         "saved": "Default tax rate saved."
       },
@@ -280,8 +276,7 @@
     },
     "source": {
       "title": "Tax calculation source",
-      "tooltip": "Choose whether taxes are calculated by AlgaPSA or delegated to your external accounting system",
-      "description": "Configure how tax amounts are calculated for invoices.",
+      "description": "Choose whether taxes on invoices are calculated by AlgaPSA or by your external accounting system.",
       "fields": {
         "defaultMethod": {
           "label": "Default tax calculation method"
@@ -308,10 +303,6 @@
         "warning": "Important: invoices for clients using external tax cannot be finalized until their tax has been imported back from your accounting system. This requires a connected accounting integration (QuickBooks or Xero) and exporting the invoice there first. Without it, these invoices will stay stuck in Draft — switch an individual invoice back to internal tax to finalize it in Alga."
       },
       "loading": "Loading settings...",
-      "actions": {
-        "cancel": "Cancel",
-        "save": "Save settings"
-      },
       "toast": {
         "saved": "Tax source settings saved successfully."
       },
@@ -322,6 +313,7 @@
     },
     "regions": {
       "title": "Tax regions and rates",
+      "description": "The places where you charge tax, and the rates that apply in each of them.",
       "loading": "Loading regions...",
       "fields": {
         "code": {
@@ -422,7 +414,7 @@
     },
     "thresholds": {
       "title": "Progressive tax brackets",
-      "tooltip": "Define progressive tax brackets where different rates apply to different portions of the amount. Each bracket applies only to the amount within its range.",
+      "help": "Define progressive tax brackets where different rates apply to different portions of the amount. Each bracket applies only to the amount within its range.",
       "loading": "Loading brackets...",
       "empty": "No tax brackets defined. Add brackets to use progressive taxation.",
       "noLimit": "No limit",
@@ -437,7 +429,7 @@
       "issueOverlap": "Overlap between brackets at {{at}}",
       "preview": {
         "title": "Calculation preview",
-        "amount": "Amount:",
+        "amount": "Amount",
         "taxable": "{{amount}} taxable = {{tax}}",
         "totalTax": "Total tax:",
         "effective": "Effective: {{rate}}%"
@@ -489,7 +481,7 @@
     },
     "components": {
       "title": "Tax components",
-      "tooltip": "Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.",
+      "help": "Components are applied in sequence order. Compound components calculate tax on the base amount plus previous taxes.",
       "loading": "Loading components...",
       "empty": "No tax components defined. Add components to create a composite tax.",
       "preview": {
@@ -562,7 +554,7 @@
     "holidays": {
       "title": "Tax holidays",
       "titleWithName": "Tax holidays for {{name}}",
-      "tooltip": "Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.",
+      "help": "Tax holidays are temporary periods where this tax is not applied. Use them for promotions, seasonal exemptions, or government-mandated tax holidays.",
       "loading": "Loading holidays...",
       "empty": "No tax holidays defined. Add holidays to temporarily exempt this tax during specific periods.",
       "summary": {
@@ -1517,6 +1509,8 @@
       "reset": "Start over",
       "default": "default",
       "done": "Import finished",
+      "doneWithFailures": "Import finished with failures. Succeeded: {{succeeded}}. Failed: {{failed}}.",
+      "noneImported": "Import failed. No customers were imported. Failed: {{failed}}.",
       "methodAttest": "The client has authorized recurring payments with this payment method",
       "alreadyEnrolled": "Already enrolled",
       "scaRisk": "SCA risk: no proof it was saved for off-session use",
@@ -1587,7 +1581,8 @@
       "warnings": {
         "no-payment-methods": "Customer has no payment methods",
         "customer-currency-mismatch": "Stripe customer currency differs from the billing currency",
-        "no-importable-method": "No payment methods are eligible for import"
+        "no-importable-method": "No payment methods are eligible for import",
+        "no-billing-email": "No billing email found. Payment links will fail until you add one."
       },
       "resultStatus": {
         "imported": "Imported",
@@ -1705,9 +1700,6 @@
       "paymentLinkExpiration": {
         "label": "Payment link expiration",
         "description": "How long the payment link in invoice emails keeps working (1 hour to 30 days). Each click opens a fresh secure checkout while the invoice is unpaid."
-      },
-      "actions": {
-        "save": "Save settings"
       },
       "autopay": {
         "label": "Allow auto-pay",

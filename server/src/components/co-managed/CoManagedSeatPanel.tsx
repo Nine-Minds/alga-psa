@@ -66,19 +66,20 @@ export default function CoManagedSeatPanel({ panel, canManage, poolAvailable = 0
     : t('coManaged.seat.technicians.notSent', { defaultValue: 'The seat is held, but the email did not send. Resend it.' });
 
   const columns: ColumnDefinition<CoManagedSeatTechnicianRow>[] = [
-    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', sortable: false,
+    { title: t('coManaged.seat.technicians.name', { defaultValue: 'Name' }), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => row.contactId
         ? <Link id={`${idPrefix}-contact-${row.assignmentId}`} href={`/msp/contacts/${row.contactId}`} className="text-primary hover:underline">{row.name}</Link>
         : row.name },
-    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', keep: 2, sortable: false },
-    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', keep: 1, sortable: false,
+    { title: t('coManaged.seat.technicians.email', { defaultValue: 'Email' }), dataIndex: 'email', kind: 'text', keep: 2, sortable: false },
+    { title: t('coManaged.seat.technicians.status', { defaultValue: 'Status' }), dataIndex: 'state', kind: 'status', keep: 1, sortable: false,
       render: (_value, row) => row.state === 'active'
         ? t('coManaged.seat.technicians.active', { defaultValue: 'Active' })
         : row.expired ? t('coManaged.seat.technicians.expired', { defaultValue: 'Invitation expired' })
           : t('coManaged.seat.technicians.invited', { defaultValue: 'Invited' }) },
-    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', id: 'actions', sortable: false,
+    ...(canManage ? [{ title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'assignmentId', kind: 'actions', id: 'actions', sortable: false,
       // Two buttons side by side: without a floor the table squeezed them to "esen" and "ithdra".
-      minWidth: '200px',
+      // Wide enough for them in every language.
+      minWidth: '290px',
       render: (_value: unknown, row: CoManagedSeatTechnicianRow) => row.state === 'invited' ? (
         <div className="flex gap-2 whitespace-nowrap">
           <Button id={`${idPrefix}-resend-${row.assignmentId}`} size="sm" variant="outline" disabled={busy}

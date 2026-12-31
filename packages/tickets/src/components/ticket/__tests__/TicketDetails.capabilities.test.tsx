@@ -512,10 +512,11 @@ it.each([false, true])('Entry shows attention and preserves the composer (drawer
   expect(await screen.findByRole('button', { name: 'navigator.unfollow' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'navigator.reopen' })).toBeVisible();
   expect(composer).not.toBeVisible();
+  expect(new URL(window.location.href).searchParams.get('conversation')).toBe(isInDrawer ? null : row.conversationId);
   fireEvent.click(screen.getByRole('button', { name: 'navigator.ticket' }));
   expect(screen.getByRole('textbox', { name: 'Entry draft' })).toBe(composer);
   expect(composer).toHaveValue('Unsent native draft');
   expect(window.location.href).toBe(url);
-  expect(window.history.length).toBe(historyLength);
+  expect(window.history.length).toBe(historyLength + (isInDrawer ? 0 : 2));
   expect(listTicketConversations).toHaveBeenCalledWith(ticket.ticket_id);
 });

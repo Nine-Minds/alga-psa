@@ -276,22 +276,26 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.contractLineName', { defaultValue: 'Contract line name' }),
       dataIndex: 'contract_line_name',
+      kind: 'name',
     },
     {
       title: t('list.columns.billingFrequency', { defaultValue: 'Billing frequency' }),
       dataIndex: 'billing_frequency',
+      kind: 'text',
       keep: 2,
       render: (value) => formatBillingFrequency(value),
     },
     {
       title: t('list.columns.contractLineType', { defaultValue: 'Contract line type' }),
       dataIndex: 'contract_line_type',
+      kind: 'text',
       keep: 1,
       render: (value) => formatContractLineType(value),
     },
     {
       title: t('list.columns.isCustom', { defaultValue: 'Is custom' }),
       dataIndex: 'is_custom',
+      kind: 'status',
       keep: 3,
       render: (value) => value
         ? t('common.labels.yes', { defaultValue: 'Yes' })
@@ -300,6 +304,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'contract_line_id',
+      kind: 'actions',
       keep: 'always',
       render: (value, record) => (
         <DropdownMenu>
@@ -346,6 +351,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.serviceName', { defaultValue: 'Service name' }),
       dataIndex: 'service_id',
+      kind: 'name',
       render: (value, record) => {
         const service = initialServices.find(s => s.service_id === value);
         return (
@@ -358,6 +364,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'quantity',
+      kind: 'number',
       keep: 1,
       render: (value, record) => (
           <NumericInput
@@ -376,6 +383,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       title: t('list.planServices.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       id: 'unit_of_measure',
       dataIndex: 'service_id',
+      kind: 'control',
       keep: 3,
       sortable: false,
       render: (value) => {
@@ -396,6 +404,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
     {
       title: t('list.planServices.columns.customRate', { defaultValue: 'Custom rate' }),
       dataIndex: 'custom_rate',
+      kind: 'number',
       keep: 2,
       render: (value, record) => (
         <NumericInput
@@ -410,6 +419,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
       title: t('list.planServices.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: 'service_id',
+      kind: 'actions',
       sortable: false,
       render: (value, record) => (
         <DropdownMenu>

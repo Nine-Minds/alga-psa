@@ -53,7 +53,8 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyScope, BentoTileSkeleton, BentoCollapseEmptyTiles } from '@alga-psa/ui/components/bento/BentoTile';
 import { BentoBoard, type BentoBoardTile } from '@alga-psa/ui/components/bento/BentoBoard';
 import { BentoHero } from './BentoHero';
-import { BentoTimelineTile } from './BentoTimelineTile';
+import { BentoTimelineTile, type AggregatedChildClientComment } from './BentoTimelineTile';
+import type { OnPreparedDraftPublished } from '../useAddTicketComment';
 import { TicketConversationNavigator } from '../TicketConversationNavigator';
 import { SlaClocksTile } from './SlaClocksTile';
 import { ScheduledWorkTile, AppointmentRequestsTile, CallsEmailsTile, BillingSummary } from './dataTiles';
@@ -70,8 +71,6 @@ import { useContactCreatePermission } from '../../../hooks/useContactCreatePermi
 
 export interface TicketBentoLayoutProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket &
     TicketSlaFields & {
       tenant?: string;
@@ -150,6 +149,7 @@ export interface TicketBentoLayoutProps {
   scheduleRefreshKey?: number;
   // Timeline
   conversations: IComment[];
+  externalComments?: AggregatedChildClientComment[];
   userMap: Record<string, CommentUserAuthor>;
   contactMap: Record<string, CommentContactAuthor>;
   timelineRefreshKey: number | string;
@@ -166,6 +166,7 @@ export interface TicketBentoLayoutProps {
     emailRecipients?: CommentEmailRecipientsPayload,
     audienceId?: ComposerAudience | null,
     timeEntry?: TicketCommentTimeEntryInput,
+    onPreparedDraftPublished?: OnPreparedDraftPublished,
   ) => Promise<boolean>;
   /** Every status of the ticket's board (open and closed), minus the current one. Backs the composer's "status after posting" picker. */
   statusAfterPostingOptions?: { value: string; label: string; is_closed?: boolean }[];
@@ -1112,7 +1113,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
       <div className="mb-block">
         <BentoHero
           id={`${id}-hero`}
-          titleRef={props.titleRef}
           ticket={ticket}
           statusOptions={props.statusOptions}
           priorityOptions={props.priorityOptions}
@@ -1178,7 +1178,6 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
           { key: 'who', label: t('bento.groups.who', 'People') },
           { key: 'linked', label: t('bento.groups.linked', 'Linked items') },
         ]}
-        breakpoints={{ medium: 760, wide: 1440 }}
         emptyShelfLabel={t('bento.groups.empty', 'Nothing here yet')}
         narrowTabs={{ main: t('bento.board.conversation', 'Conversation'), side: t('bento.board.details', 'Details') }}
         main={
@@ -1196,6 +1195,7 @@ export function TicketBentoLayout(props: TicketBentoLayoutProps) {
             id={`${id}-timeline-tile`}
             ticketId={ticketId}
             conversations={props.conversations}
+            externalComments={props.externalComments}
             userMap={props.userMap}
             contactMap={props.contactMap}
             contactFirstName={props.contactInfo?.full_name?.split(' ')[0] ?? null}

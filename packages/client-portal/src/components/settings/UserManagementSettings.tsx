@@ -413,29 +413,25 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.firstName'),
       dataIndex: 'first_name',
-      width: '15%',
-      minWidth: '130px',
+      kind: 'person',
     },
     {
       title: tProfile('clientSettings.users.lastName'),
       dataIndex: 'last_name',
+      kind: 'person',
       keep: 1,
-      width: '15%',
-      minWidth: '130px',
     },
     {
       title: tProfile('clientSettings.users.email'),
       dataIndex: 'email',
+      kind: 'text',
       keep: 2,
-      width: '20%',
-      minWidth: '210px',
     },
     {
       title: tProfile('clientSettings.users.phone'),
       dataIndex: 'phone',
+      kind: 'identifier',
       keep: 6,
-      width: '12%',
-      minWidth: '140px',
       render: (value, record) => (
         <PhoneText value={record.phone} fallback={tProfile('account.notAvailable', { defaultValue: 'N/A' })} />
       ),
@@ -443,9 +439,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.roles'),
       dataIndex: 'user_id',
+      kind: 'text',
       keep: 4,
-      width: '13%',
-      minWidth: '140px',
       render: (userId) => {
         const roles = userRoles[userId] || [];
         return (
@@ -460,9 +455,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.lastLogin', 'Last login'),
       dataIndex: 'last_login_at',
+      kind: 'date',
       keep: 5,
-      width: '15%',
-      minWidth: '130px',
       render: (lastLoginAt: string | null, record: IUser) => {
         if (!lastLoginAt) {
           return <span className="text-gray-400 text-sm">{tProfile('clientSettings.users.never', 'Never')}</span>;
@@ -485,9 +479,8 @@ export function UserManagementSettings() {
     {
       title: tProfile('clientSettings.users.status'),
       dataIndex: 'is_inactive',
+      kind: 'status',
       keep: 3,
-      width: '10%',
-      minWidth: '100px',
       render: (value, record) => (
         <Badge variant={record.is_inactive ? 'error' : 'success'}>
           {record.is_inactive ? tProfile('clientSettings.users.inactive') : tProfile('clientSettings.users.active')}
@@ -498,9 +491,8 @@ export function UserManagementSettings() {
       title: tProfile('clientSettings.users.actions'),
       // LEVERAGE: friction datatable-column-id — DataTable derives column id solely from dataIndex; duplicate dataIndex silently aliases renderers
       dataIndex: 'actions',
+      kind: 'actions',
       sortable: false,
-      width: '5%',
-      minWidth: '80px',
       render: (_, record) => (
         <div className="flex justify-center">
           <DropdownMenu>

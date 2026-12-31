@@ -24,7 +24,7 @@ describe('asset group surfaces', () => {
     expect(tile).toMatch(/user_count|assetGroups\.people/);
     expect(tile).toContain('id="asset-bento-group-open"');
     // Guarded on asset.group, so an ungrouped asset shows no tile.
-    expect(text).toMatch(/\{asset\.group \?[\s\S]{0,200}id="asset-bento-group"/);
+    expect(text).toMatch(/asset\.group \?[\s\S]{0,200}id="asset-bento-group"/);
 
     // The siblings are links, and the people are named — the summary on the
     // asset only counts them, so the tile fetches the group itself.

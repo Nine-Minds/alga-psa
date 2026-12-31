@@ -144,6 +144,38 @@ describe('schedule diagnostic localization', () => {
       { serviceName: 'Managed seat', currencyCode: 'USD', periodStart: '2026-03-01', periodEnd: '2026-04-01' }, 'de');
     const rendered = de.contractSimulator.diagnostics.missingPrice
       .replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
-    expect(rendered).toBe('Managed seat hat keinen Preis in USD für den Zeitraum 1. März 2026 – 31. März 2026 und wird dort daher ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.');
+    expect(rendered).toBe('Managed seat hat keinen Preis in USD für den Zeitraum 1. März 2026 – 31. März 2026 und wird dort daher ausgelassen, sodass der Gesamtbetrag unvollständig ist. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.');
+  });
+
+  const rateKeys = ['missingHourlyRate', 'missingUsageRate', 'missingProductPrice', 'missingLicensePrice'] as const;
+  const render = (template: string) => template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+    ({ serviceName: 'Managed seat', currencyCode: 'USD' })[name as 'serviceName' | 'currencyCode']);
+
+  it.each(Object.entries({ af, de, en, es, fr, it: itLocale, nl, pl, pt, sv, xx, yy }))(
+    'ships the missing rate and price warnings in %s', (locale, resource) => {
+      for (const key of rateKeys) {
+        const template = resource.contractSimulator.diagnostics[key];
+        expect(template).toContain('{{serviceName}}');
+        expect(template).toContain('{{currencyCode}}');
+        if (locale !== 'en') expect(template).not.toBe(en.contractSimulator.diagnostics[key]);
+      }
+    });
+
+  it('renders the English templates as the fallback messages', () => {
+    expect(rateKeys.map((key) => render(en.contractSimulator.diagnostics[key]))).toEqual([
+      'Managed seat has no USD hourly rate, so its hours are omitted. Add a catalog or service rate to include it.',
+      'Managed seat has no USD usage rate, so its activity is omitted. Add a catalog or service rate to include it.',
+      'Managed seat has no USD product price. Add a catalog or service rate to include it.',
+      'Managed seat has no USD license price. Add a catalog or service rate to include it.',
+    ]);
+  });
+
+  it('renders the missing rate and price warnings in German', () => {
+    expect(rateKeys.map((key) => render(de.contractSimulator.diagnostics[key]))).toEqual([
+      'Managed seat hat keinen Stundensatz in USD, daher werden die zugehörigen Stunden ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.',
+      'Managed seat hat keinen Nutzungssatz in USD, daher wird die zugehörige Aktivität ausgelassen. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.',
+      'Managed seat hat keinen Produktpreis in USD. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.',
+      'Managed seat hat keinen Lizenzpreis in USD. Fügen Sie einen Katalog- oder Servicesatz hinzu, um die Position einzubeziehen.',
+    ]);
   });
 });

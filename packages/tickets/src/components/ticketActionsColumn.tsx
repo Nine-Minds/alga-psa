@@ -27,8 +27,8 @@ export function createTicketActionsColumn({
   return {
     title: <span className="sr-only">{t('actions.rowActions', 'Actions')}</span>,
     dataIndex: 'actions',
+    kind: 'actions',
     keep: 'always',
-    width: '4%',
     headerClassName: 'text-center px-2',
     cellClassName: 'text-center px-2',
     sortable: false,

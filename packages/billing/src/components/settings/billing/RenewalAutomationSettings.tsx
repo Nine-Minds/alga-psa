@@ -328,7 +328,6 @@ const RenewalAutomationSettings = (): React.JSX.Element => {
         isSaving={saving}
         saveDisabled={loading}
         onSave={handleSave}
-        className="justify-start"
       />
     </div>
   );

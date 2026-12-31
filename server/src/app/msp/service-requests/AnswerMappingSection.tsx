@@ -410,7 +410,7 @@ export function AnswerMappingSection({
         />
       ),
       dataIndex: 'selection',
-      width: '48px',
+      kind: 'selection',
       sortable: false,
       render: (_value: unknown, record) => (
         <Checkbox
@@ -425,23 +425,27 @@ export function AnswerMappingSection({
     {
       title: t('editor.answerMapping.columns.question'),
       dataIndex: 'questionKey',
+      kind: 'name',
       render: (value: string) => questionLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.destination'),
       dataIndex: 'destinationKind',
+      kind: 'text',
       keep: 2,
       render: (value: string) => kindLabel(value),
     },
     {
       title: t('editor.answerMapping.columns.field'),
       dataIndex: 'targetFieldKey',
+      kind: 'text',
       keep: 1,
       render: (value: string, record) => fieldLabel(record.destinationKind, value),
     },
     {
       title: t('editor.answerMapping.columns.selector'),
       dataIndex: 'ruleId',
+      kind: 'text',
       keep: 3,
       sortable: false,
       render: (_value: string, record) => selectorSummary(record),
@@ -451,7 +455,7 @@ export function AnswerMappingSection({
       // DataTable keys columns by dataIndex; a second 'ruleId' column would
       // collide with the selector column and render its cell instead.
       dataIndex: 'actions',
-      width: '72px',
+      kind: 'actions',
       sortable: false,
       render: (_value: unknown, record) => (
         <DropdownMenu>

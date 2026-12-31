@@ -71,6 +71,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
       {
         title: t('devices.columns.location', { defaultValue: 'Location' }),
         dataIndex: 'location',
+        kind: 'name',
         render: (value: string | null) => (
           <span className="font-medium text-[rgb(var(--color-text-900))]">
             {value || t('reports.audits.noLocation', { defaultValue: 'All locations' })}
@@ -80,6 +81,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
       {
         title: t('reports.audits.columns.audited', { defaultValue: 'Audited' }),
         dataIndex: 'completed_at',
+        kind: 'date',
         keep: 1,
         render: (_value: string | null, row: ClientSharedAuditSummary) =>
           formatDate(row.completed_at ?? row.started_at, { dateStyle: 'medium', timeStyle: 'short' }),
@@ -87,11 +89,13 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
       {
         title: t('reports.audits.sections.present', { defaultValue: 'Devices found' }),
         dataIndex: 'present_count',
+        kind: 'number',
         keep: 3,
       },
       {
         title: t('reports.audits.sections.missing', { defaultValue: 'Devices not found' }),
         dataIndex: 'missing_count',
+        kind: 'number',
         keep: 2,
         render: (value: number) => (
           <span className={value > 0 ? 'font-medium text-[rgb(var(--color-accent-700))]' : undefined}>{value}</span>
@@ -100,6 +104,7 @@ export function ClientAuditReportList({ id = 'client-audit-report-list' }: { id?
       {
         title: t('reports.audits.sections.unexpected', { defaultValue: 'Devices not expected here' }),
         dataIndex: 'unexpected_count',
+        kind: 'number',
         keep: 4,
       },
     ],

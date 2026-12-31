@@ -1295,7 +1295,7 @@ export default function TemplateEditor({ template: initialTemplate, onTemplateUp
         </div>
 
         <div
-          className={styles.mainContent}
+          className={`${styles.mainContent} p-4`}
           style={viewMode !== 'kanban' ? { flex: '0 0 auto', minHeight: 'auto' } : undefined}
         >
           {viewMode === 'list' ? (

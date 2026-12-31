@@ -4,10 +4,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
+import { BentoBoard, BentoTile, type BentoBoardTile } from '@alga-psa/ui/components/bento';
 import BackNav, { type BackToKey } from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { PageActions, RecordHeading, type PageAction } from '@alga-psa/ui/components/RecordPage';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -21,13 +22,7 @@ import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@alga-psa/ui/components/DropdownMenu';
-import { ChevronDown, ChevronRight, MoreVertical } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { IClient, IContact, IQuote, IQuoteDocumentTemplate, IQuoteListItem, QuoteConversionPreview, QuoteStatus } from '@alga-psa/types';
 import { isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { getDefaultBillingSettings } from '@alga-psa/billing/actions/billingSettingsActions';
@@ -43,6 +38,10 @@ import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoi
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
 import QuoteLineItemsEditor from './QuoteLineItemsEditor';
+import { QuoteTaxUnresolvedNote } from './QuoteTaxUnresolvedNote';
+import { QuoteTaxAreaNotice } from './QuoteTaxAreaNotice';
+import { useQuoteDraftTax } from './useQuoteDraftTax';
+import { getTaxRegions } from '../../../actions/taxSettingsActions';
 import {
   pickDefaultLocation,
   collectDistinctLocationIds,
@@ -55,12 +54,13 @@ import QuoteSoleApproverNotice from './QuoteSoleApproverNotice';
 import QuoteStatusBadge from './QuoteStatusBadge';
 import { quoteBillingMethodLabel } from './quoteBillingMethodLabel';
 import { warnAboutImagesLeftOut } from './quoteImagesLeftOut';
-import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, calculateDraftQuoteTotals, createDraftQuoteItemFromQuoteItem, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
+import { buildDraftLocalId, calculateDraftCadenceSummary, calculateDraftMonthlyRecurringNet, createDraftQuoteItemFromQuoteItem, draftBaseItemId, formatDraftQuoteMoney, type DraftQuoteItem } from './quoteLineItemDraft';
 import { QuoteTermsContent, TextEditor } from '@alga-psa/ui/editor';
 import type { PartialBlock } from '@blocknote/core';
 import { flattenBlockContentToPlainText } from '@alga-psa/formatting/blocknoteUtils';
 import { getQuoteValidityDays } from '../../../constants/billing';
 import { isQuoteItemIncluded } from '../../../lib/quoteItemInclusion';
+import { normalizeCatalogDescription } from '../../../lib/quoteItemCatalogDescription';
 
 // Cadence key -> the `quoteForm.sidebar.cadence.*` leaf. Unknown cadences fall
 // back to the adapter's English `entry.name` so a new cadence never renders a
@@ -225,6 +225,11 @@ const buildQuoteItemWritePayload = (item: DraftQuoteItem, appliesToItemId: strin
   location_id: item.location_id ?? null,
   cost: item.cost ?? null,
   cost_currency: item.cost_currency ?? null,
+  // Explicit product-description write: only for lines the user edited or
+  // refreshed. Leaving the key out always means "no change".
+  ...(item.catalog_description_dirty
+    ? { catalog_description: normalizeCatalogDescription(item.catalog_description) }
+    : {}),
   image_choice: item.image_choice,
 });
 
@@ -324,9 +329,10 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const newRecordCrumb = isTemplate
     ? t('quoteForm.breadcrumb.newQuoteTemplate', { defaultValue: 'New quote template' })
     : t('quoteForm.breadcrumb.newQuote', { defaultValue: 'New quote' });
-  const savedRecordCrumb = quote && (quote.is_template ? quote.title : quote.quote_number);
+  const savedRecordCrumb = quote && (quote.title || quote.quote_number);
   // A template opens on the Quotes address, so it names its own list.
   useRecordCrumb(savedRecordCrumb ?? (isEditMode ? null : newRecordCrumb), {
+    number: quote?.title ? quote.quote_number : null,
     under: isTemplate ? '/msp/billing?tab=quote-business-templates' : undefined,
   });
   const [isWorking, setIsWorking] = useState(false);
@@ -370,6 +376,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   useEffect(() => {
     void loadFormData();
   }, [quoteId]);
+
+  // Region names for the "No tax rate for <region>" badge: a line stores its
+  // region code, the badge shows the region's name.
+  const [taxRegionNames, setTaxRegionNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const regions = await getTaxRegions();
+        if (cancelled || !Array.isArray(regions)) return;
+        setTaxRegionNames(Object.fromEntries(regions.map((region) => [region.region_code, region.region_name])));
+      } catch (regionError) {
+        console.error('Failed to load tax regions:', regionError);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load locations whenever the selected client changes so the picker is fresh.
   // The previous client's list is dropped first: until the new one arrives the
@@ -639,7 +665,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     return contacts.filter((contact) => contact.client_id === form.client_id);
   }, [contacts, form.client_id]);
 
-  const draftTotals = useMemo(() => calculateDraftQuoteTotals(lineItems), [lineItems]);
+  // Tax and totals come from the server's tax engine (caps, brackets, composite
+  // rates, unresolved regions), debounced on every line-item change. The browser
+  // computes no tax: while a request is in flight the last engine result stays
+  // on screen (dimmed), and before the first one arrives a placeholder shows.
+  const draftTax = useQuoteDraftTax({
+    items: lineItems,
+    clientId: form.client_id || null,
+    quoteId: isEditMode ? quoteId : null,
+    quoteDate: form.quote_date || null,
+    currencyCode: form.currency_code || null,
+    enabled: !isLoading,
+  });
+  // A failed engine call leaves the previous result in the hook. The screen must
+  // not read it: every engine-backed figure (totals, optional total, per-row tax
+  // for badges and the totals note) derives from this one usable result.
+  const draftTaxFailed = Boolean(draftTax.error);
+  const usableDraftTax = draftTax.result && !draftTaxFailed ? draftTax.result : null;
+  const draftTotals = usableDraftTax?.totals ?? null;
+  const draftRowTaxById = usableDraftTax?.rows ?? null;
 
   // Derived: recurring per-month figure after the shared discount allocation,
   // expressed in the quote's minor currency units. Used for the sidebar "$X
@@ -780,6 +824,11 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           ...createDraftQuoteItemFromQuoteItem(item),
           local_id: localIdByTemplateItemId.get(item.quote_item_id) ?? buildDraftLocalId(),
           quote_item_id: undefined,
+          // These drafts replace the template's rows on create, so the server
+          // would recapture the live catalog text. A template line the author
+          // edited must keep that wording: send it as an explicit write (the
+          // server re-derives the flag). Unedited lines keep recapturing.
+          catalog_description_dirty: Boolean(item.catalog_description_edited && item.service_id),
           // A new line follows its product, so only the choice to show no picture is passed on.
           image_choice: item.image_hidden ? 'none' as const : undefined,
           // An unmatched target keeps its original id so the discount stays
@@ -884,13 +933,27 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       // Skip client-side item persistence to avoid duplicates.
       const createdFromTemplate = !isEditMode && Boolean(form.source_template_id);
 
+      // The client changed: every saved line not reported as kept is resolved
+      // again, from the location it now has, so its old area must not be written
+      // back. Kept in state too: a retry after a failed line write is no longer a
+      // client change and would otherwise send the old area as the user's own.
+      let draftLines = lineItems;
+      const areaChanges = isEditMode ? (result as IQuote).tax_area_changes : undefined;
+      if (areaChanges) {
+        const kept = new Set(areaChanges.kept.map((line) => line.quote_item_id));
+        draftLines = lineItems.map((item) => item.quote_item_id && !kept.has(item.quote_item_id)
+          ? { ...item, tax_region: null }
+          : item);
+        setLineItems(draftLines);
+      }
+
       let nextLineItems = createdFromTemplate
         ? (result.quote_items || []).map(createDraftQuoteItemFromQuoteItem)
-        : lineItems;
+        : draftLines;
 
       if (!createdFromTemplate) {
         const quoteItemIdMap = new Map<string, string>(
-          lineItems
+          draftLines
             .filter((item) => Boolean(item.quote_item_id))
             .map((item) => [item.local_id, item.quote_item_id as string])
         );
@@ -939,8 +1002,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
           quoteItemIdMap.set(item.local_id, createdItem.quote_item_id);
         };
 
-        const nonDiscountItems = lineItems.filter((item) => !item.is_discount);
-        const discountItems = lineItems.filter((item) => item.is_discount);
+        const nonDiscountItems = draftLines.filter((item) => !item.is_discount);
+        const discountItems = draftLines.filter((item) => item.is_discount);
 
         for (const item of nonDiscountItems) {
           await persistItem(item);
@@ -1667,17 +1730,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   if (isLoading) {
     return (
-      <Card>
-        <div className="p-4">
-          <LoadingIndicator
-            className="py-12 text-muted-foreground"
-            layout="stacked"
-            spinnerProps={{ size: 'md' }}
-            text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
-            textClassName="text-muted-foreground"
-          />
-        </div>
-      </Card>
+      <LoadingIndicator
+        className="py-12 text-muted-foreground"
+        layout="stacked"
+        spinnerProps={{ size: 'md' }}
+        text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
+        textClassName="text-muted-foreground"
+      />
     );
   }
 
@@ -1685,15 +1744,26 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // Render helpers
   // ---------------------------------------------------------------------------
 
-  const formattedTotal = formatDraftQuoteMoney(draftTotals.total_amount, form.currency_code);
-  const formattedSubtotal = formatDraftQuoteMoney(draftTotals.subtotal, form.currency_code);
-  const formattedDiscount = formatDraftQuoteMoney(draftTotals.discount_total, form.currency_code);
-  const formattedTax = formatDraftQuoteMoney(draftTotals.tax, form.currency_code);
+  const PENDING_TAX_PLACEHOLDER = '—';
+  // Until there is a usable engine result (none yet, or the last call failed)
+  // engine figures show the placeholder; a failure also shows an alert.
+  const formatEngineMoney = (minorUnits: number | undefined, prefix = ''): string =>
+    draftTotals && minorUnits !== undefined
+      ? `${prefix}${formatDraftQuoteMoney(minorUnits, form.currency_code)}`
+      : PENDING_TAX_PLACEHOLDER;
+  const formattedTotal = formatEngineMoney(draftTotals?.total_amount);
+  const formattedSubtotal = formatEngineMoney(draftTotals?.subtotal);
+  const formattedDiscount = formatEngineMoney(
+    draftTotals?.discount_total,
+    draftTotals && draftTotals.discount_total > 0 ? '−' : '',
+  );
+  const formattedTax = formatEngineMoney(draftTotals?.tax);
   const formattedRecurringMonthly = recurringMonthlySubtotal > 0
     ? formatDraftQuoteMoney(recurringMonthlySubtotal, form.currency_code)
     : null;
-  const formattedOptionalTotal = draftTotals.optional_total > 0
-    ? formatDraftQuoteMoney(draftTotals.optional_total, form.currency_code)
+  // No row at all (rather than a placeholder) without a usable result or optional total.
+  const formattedOptionalTotal = draftTotals && draftTotals.optional_total > 0
+    ? formatEngineMoney(draftTotals.optional_total)
     : null;
   const formattedCadenceSummary = cadenceSummary
     .filter((entry) => entry.net > 0)
@@ -1705,15 +1775,13 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
     }));
 
   const headerTitle = isTemplate
-    ? (isEditMode
-        ? t('quoteForm.headings.editTemplate', { defaultValue: 'Edit quote template' })
-        : t('quoteForm.headings.newTemplate', { defaultValue: 'New quote template' }))
+    ? ((isEditMode && (form.title || quote?.title)) || t('quoteForm.headings.newTemplate', { defaultValue: 'New quote template' }))
     : (form.title || (isEditMode
         ? t('quoteForm.headings.editQuote', { defaultValue: 'Edit quote' })
         : t('quoteForm.headings.newQuote', { defaultValue: 'New quote' })));
 
   const subtitleLine = isTemplate
-    ? t('quoteForm.subtitle.template', { defaultValue: 'Template · {{description}}', description: form.description || '' })
+    ? undefined
     : (() => {
         const parts: string[] = [];
         if (quote?.quote_number) parts.push(quote.quote_number);
@@ -1724,102 +1792,567 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         return parts.join(' · ');
       })();
 
-  return (
-    <Card>
-      <div className="p-4 space-y-6">
-        {/* ============ TOP HEADER BAR ============ */}
-        <header className="flex flex-col gap-3 border-b border-border pb-4 md:flex-row md:items-start md:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex items-start gap-3">
-              <BackNav
-                id="quote-form-back-to-list"
-                onBack={onCancel}
-                backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+  const canConvert = isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (canConvertToContract || canConvertToInvoice || canConvertToSalesOrder);
+  const rowActions: PageAction[] = [
+    ...(isEditMode && quote && !isTemplate ? [
+      { id: 'quote-form-download-pdf', label: t('quoteForm.actions.pdf', { defaultValue: 'PDF' }), onSelect: () => void handleDownloadPdf(), disabled: isWorking },
+      { id: 'quote-form-duplicate', label: t('quoteForm.actions.duplicate', { defaultValue: 'Duplicate' }), onSelect: () => void handleDuplicateQuote(), disabled: isWorking },
+    ] : []),
+    ...[...overflowItems, ...(secondaryAction ? [secondaryAction] : [])].map(({ onClick, ...action }) => ({ ...action, onSelect: onClick })),
+  ];
+
+  const mainColumn = (
+    <div className="flex flex-col gap-block">
+      {/* --- Essentials card --- */}
+      <BentoTile
+        id="quote-form-essentials"
+        title={t('quoteForm.essentials.title', { defaultValue: 'Essentials' })}
+        subtitle={t('quoteForm.essentials.subtitle', { defaultValue: 'Shown to the client on the quote document.' })}
+      >
+        <div className="grid gap-field md:grid-cols-3">
+          <label className="flex flex-col gap-label text-sm font-medium md:col-span-3">
+            {t('quoteForm.essentials.titleField', { defaultValue: 'Title' })}
+            <Input value={form.title} onChange={(event) => handleChange('title', event.target.value)} disabled={isReadOnly} />
+          </label>
+
+          <label className="flex flex-col gap-label text-sm font-medium md:col-span-3">
+            {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / scope' })}
+            <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={4} disabled={isReadOnly} />
+            <span className="text-xs font-normal text-muted-foreground">
+              {t('quoteForm.essentials.descriptionHelp', { defaultValue: 'A short paragraph that appears just under the title on the PDF.' })}
+            </span>
+          </label>
+
+          {!isTemplate && (
+            <div className="flex flex-col gap-label text-sm font-medium md:col-span-2">
+              <label htmlFor="quote-client">{t('quoteForm.essentials.client', { defaultValue: 'Client' })}</label>
+              <ClientPicker
+                id="quote-client"
+                selectedClientId={form.client_id || null}
+                onSelect={(clientId) => {
+                  if (isReadOnly) return;
+                  const nextClientId = clientId || '';
+                  const clientChanged = nextClientId !== form.client_id;
+                  handleChange('client_id', nextClientId);
+                  if (clientChanged) {
+                    handleChange('contact_id', '');
+                    // Locations belong to a client, so every id the items
+                    // still carry is foreign to the new one. Clear them
+                    // (and any seeded empty groups) and let the
+                    // auto-assign effect stamp the new client's primary
+                    // location once its locations load; keeping them
+                    // would render groups with no resolvable address.
+                    // The marker lets that effect also discard any
+                    // foreign id re-stamped while the lookup was in
+                    // flight.
+                    pendingClientSwitchRef.current = true;
+                    setLineItems((current) => current.map((item) =>
+                      item.location_id ? { ...item, location_id: null } : item
+                    ));
+                    setExtraGroupLocationIds([]);
+                    // Grouping belonged to the previous client's sites;
+                    // the new client starts flat until asked otherwise.
+                    setMultiLocationMode(false);
+                    // A new quote re-defaults from the client, but a
+                    // source template still owns the currency (create
+                    // precedence: template, then client, then tenant).
+                    // Editing keeps the saved currency.
+                    if (!isEditMode && !form.source_template_id) {
+                      void applyClientCurrency(nextClientId);
+                    }
+                  }
+                }}
+                filterState={clientFilterState}
+                onFilterStateChange={setClientFilterState}
+                clientTypeFilter={clientTypeFilter}
+                onClientTypeFilterChange={setClientTypeFilter}
+                placeholder={t('quoteForm.essentials.clientPlaceholder', { defaultValue: 'Select client' })}
+                disabled={isReadOnly}
+                onAddNew={!isReadOnly ? () => setIsQuickAddClientOpen(true) : undefined}
               />
-              <div className="flex min-h-control min-w-0 flex-1 flex-wrap items-center gap-2">
-                <h2 className="min-w-0 text-xl font-semibold text-foreground">{headerTitle}</h2>
-                {isEditMode && quote && !isTemplate && (
-                  <>
-                    <QuoteStatusBadge status={quoteStatus} />
-                    {quote.version > 1 && (
-                      <span className="text-xs text-muted-foreground">
-                        {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
             </div>
-            {subtitleLine && (
-              <p className="text-sm text-muted-foreground">{subtitleLine}</p>
+          )}
+
+          {!isTemplate && (
+            <div className="flex flex-col gap-label text-sm font-medium">
+              <label htmlFor="quote-contact">{t('quoteForm.essentials.contact', { defaultValue: 'Contact' })}</label>
+              <ContactPicker
+                id="quote-contact"
+                contacts={availableContacts}
+                value={form.contact_id || ''}
+                onValueChange={(value) => { if (!isReadOnly) handleChange('contact_id', value); }}
+                clientId={form.client_id || undefined}
+                placeholder={t('quoteForm.essentials.contactPlaceholder', { defaultValue: 'Select contact' })}
+                buttonWidth="full"
+                disabled={isReadOnly}
+              />
+            </div>
+          )}
+
+          <div className="flex flex-col gap-label text-sm font-medium">
+            <label htmlFor="quote-currency">{t('quoteForm.essentials.currency', { defaultValue: 'Currency' })}</label>
+            <CurrencyPicker
+              id="quote-currency"
+              value={form.currency_code}
+              onValueChange={(value) => {
+                if (isReadOnly) return;
+                handleChange('currency_code', value);
+                setCurrencySource('manual');
+              }}
+              placeholder={t('quoteForm.essentials.currencyPlaceholder', { defaultValue: 'Select currency' })}
+              disabled={isReadOnly}
+            />
+            <span
+              id="quote-currency-source"
+              className="text-xs font-normal text-muted-foreground"
+            >
+              {currencySourceLabel}
+            </span>
+          </div>
+
+          {!isTemplate && (
+            <div className="flex flex-col gap-label text-sm font-medium">
+              <label htmlFor="quote-date">{t('quoteForm.essentials.quoteDate', { defaultValue: 'Quote date' })}</label>
+              <DatePicker
+                id="quote-date"
+                value={form.quote_date ? new Date(form.quote_date + 'T00:00:00') : undefined}
+                onChange={(date) => { if (!isReadOnly) handleChange('quote_date', date ? date.toISOString().slice(0, 10) : ''); }}
+                className="w-full"
+                disabled={isReadOnly}
+              />
+            </div>
+          )}
+
+          {!isTemplate && (
+            <div className="flex flex-col gap-label text-sm font-medium">
+              <label htmlFor="quote-valid-until">{t('quoteForm.essentials.validUntil', { defaultValue: 'Valid until' })}</label>
+              <DatePicker
+                id="quote-valid-until"
+                value={form.valid_until ? new Date(form.valid_until + 'T00:00:00') : undefined}
+                onChange={(date) => { if (!isReadOnly) handleChange('valid_until', date ? date.toISOString().slice(0, 10) : ''); }}
+                className="w-full"
+                disabled={isReadOnly}
+              />
+              <span className="text-xs font-normal text-muted-foreground">
+                {t('quoteForm.essentials.validUntilHelp', { defaultValue: 'Quote auto-expires on this date.' })}
+              </span>
+            </div>
+          )}
+        </div>
+      </BentoTile>
+
+      {/* --- Line items card --- */}
+      <BentoTile
+        id="quote-form-line-items"
+        title={t('quoteForm.lineItems.title', { defaultValue: 'Line items' })}
+        subtitle={lineItemCount === 0
+                ? t('quoteForm.lineItems.subtitleEmpty', { defaultValue: 'No items yet.' })
+                : t('quoteForm.lineItems.subtitleCount', {
+                    defaultValue: '{{count}} items · {{mix}}',
+                    count: lineItemCount,
+                    mix: hasRecurring && hasOneTime
+                      ? t('quoteForm.lineItems.mixBoth', { defaultValue: 'recurring and one-time' })
+                      : hasRecurring
+                        ? t('quoteForm.lineItems.mixRecurring', { defaultValue: 'recurring' })
+                        : t('quoteForm.lineItems.mixOneTime', { defaultValue: 'one-time' }),
+                  })}
+        action={!isReadOnly && (
+            <div className="flex flex-wrap items-center gap-toolbar">
+              {!isTemplate && clientLocations.length >= 2 && !showLocationGroups && (
+                <CreateButton
+                  id="quote-form-add-location"
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddLocationGroup}
+                  disabled={isSaving}
+                  label={t('quoteForm.lineItems.addLocation', { defaultValue: 'Add location' })}
+                />
+              )}
+              {!isEditMode && businessTemplates.length > 0 && (
+                <CustomSelect
+                  id="quote-form-template-picker"
+                  value={form.source_template_id || undefined}
+                  onValueChange={(value) => void handleTemplateChange(value)}
+                  placeholder={t('quoteForm.fields.createFromTemplate', { defaultValue: 'Create from template' })}
+                  allowClear
+                  options={businessTemplates.map((template) => ({
+                    value: template.quote_id,
+                    label: template.title,
+                  }))}
+                />
+              )}
+            </div>
+          )}
+      >
+        {!isReadOnly && !isTemplate && usableDraftTax?.tax_area_changes && (
+          <QuoteTaxAreaNotice
+            changes={usableDraftTax.tax_area_changes}
+            clientName={selectedClient?.client_name ?? t('quoteForm.taxAreas.newClient', { defaultValue: 'the new client' })}
+            areaNames={taxRegionNames}
+            disabled={isSaving}
+            onUseClientArea={(quoteItemIds) => {
+              const released = new Set(quoteItemIds);
+              setLineItems((current) => current.map((item) =>
+                released.has(draftBaseItemId(item)) ? { ...item, tax_region: null } : item
+              ));
+            }}
+          />
+        )}
+        <QuoteLineItemsEditor
+          items={lineItems}
+          currencyCode={form.currency_code}
+          taxRegionNames={taxRegionNames}
+          rowTaxById={draftRowTaxById}
+          onChange={setLineItems}
+          lineImages={lineImages}
+          disabled={isSaving || isReadOnly}
+          locations={clientLocations}
+          showLocationGroups={showLocationGroups}
+          extraGroupLocationIds={extraGroupLocationIds}
+          onAddLocationGroup={
+            !isTemplate && !isReadOnly ? handleAddLocationGroup : undefined
+          }
+          onChangeLocationGroup={handleChangeLocationGroup}
+          onRemoveLocationGroup={handleRemoveLocationGroup}
+        />
+      </BentoTile>
+
+      <BentoTile
+        id="quote-form-section-titles"
+        title={t('quoteForm.sectionTitles.title', { defaultValue: 'Grouped quote section titles' })}
+        subtitle={t('quoteForm.sectionTitles.description', { defaultValue: 'Optional headings used by the Standard Quote Grouped layout.' })}
+      >
+        <div className="grid gap-field sm:grid-cols-2">
+          <label className="flex flex-col gap-label text-sm font-medium">
+            {t('quoteForm.sectionTitles.monthlyLabel', { defaultValue: 'Monthly section title' })}
+            <Input id="quote-monthly-section-title" value={form.recurring_section_title} maxLength={255} placeholder={t('quoteForm.sectionTitles.monthlyPlaceholder')} onChange={(event) => handleChange('recurring_section_title', event.target.value)} disabled={isReadOnly} />
+          </label>
+          <label className="flex flex-col gap-label text-sm font-medium">
+            {t('quoteForm.sectionTitles.oneTimeLabel', { defaultValue: 'One-time section title' })}
+            <Input id="quote-onetime-section-title" value={form.onetime_section_title} maxLength={255} placeholder={t('quoteForm.sectionTitles.oneTimePlaceholder')} onChange={(event) => handleChange('onetime_section_title', event.target.value)} disabled={isReadOnly} />
+          </label>
+        </div>
+      </BentoTile>
+
+      {/* --- Client-facing text card --- */}
+      <BentoTile
+        id="quote-form-client-text"
+        title={t('quoteForm.clientFacing.title', { defaultValue: 'Client-facing text' })}
+        subtitle={t('quoteForm.clientFacing.subtitle', { defaultValue: 'Appears on the PDF, below the totals.' })}
+      >
+        <div className="grid gap-field">
+          <label className="flex flex-col gap-label text-sm font-medium">
+            {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (optional)' })}
+            <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={3} disabled={isReadOnly} />
+          </label>
+
+          <div className="flex flex-col gap-label text-sm font-medium">
+            <label htmlFor="quote-terms-editor">{t('quoteForm.clientFacing.terms', { defaultValue: 'Terms & conditions (optional)' })}</label>
+            {isReadOnly ? (
+              <QuoteTermsContent
+                id="quote-terms-readonly"
+                block={hasTermsContent(termsBlock) ? termsBlock : null}
+                text={form.terms_and_conditions}
+                textClassName="text-sm text-foreground"
+                richClassName="text-sm text-foreground"
+                emptyFallback="—"
+              />
+            ) : (
+              <div id="quote-terms-editor" className="rounded-md border border-border bg-background">
+                <TextEditor
+                  key={`quote-terms-editor-${termsEditorKey}`}
+                  id="quote-terms-editor-input"
+                  initialContent={termsBlock}
+                  onContentChange={(blocks) => {
+                    setTermsBlock(blocks);
+                    setForm((current) => ({
+                      ...current,
+                      terms_and_conditions: flattenBlockContentToPlainText(blocks),
+                    }));
+                  }}
+                  placeholder={t('quoteForm.clientFacing.termsPlaceholder', {
+                    defaultValue: 'Add terms, links and paragraphs…',
+                  })}
+                />
+              </div>
             )}
-            {isReadOnly && (
+          </div>
+        </div>
+      </BentoTile>
+
+      {/* --- More details (collapsible) --- */}
+      {!isTemplate && (
+        <BentoTile id="quote-form-more-details">
+          <button
+            id="quote-form-more-details-toggle"
+            type="button"
+            onClick={() => setIsMoreDetailsOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-toolbar text-left"
+            aria-expanded={isMoreDetailsOpen}
+          >
+            <div>
+              <h3 className="text-sm font-semibold text-[rgb(var(--color-text-800))]">{t('quoteForm.moreDetails.title', { defaultValue: 'More details' })}</h3>
               <p className="text-xs text-muted-foreground">
-                {t('quoteForm.readOnlyNotice', { defaultValue: 'This quote is read-only. To make changes, create a new revision.' })}
+                {t('quoteForm.moreDetails.subtitle', { defaultValue: 'PO number, opportunity, PDF layout' })}
               </p>
-            )}
-          </div>
+            </div>
+            {isMoreDetailsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          </button>
+          {isMoreDetailsOpen && (
+            <div className="mt-block grid gap-field border-t border-border pt-block md:grid-cols-2">
+              <label className="flex flex-col gap-label text-sm font-medium">
+                {t('quoteForm.moreDetails.poNumber', { defaultValue: 'PO number' })}
+                <Input value={form.po_number} onChange={(event) => handleChange('po_number', event.target.value)} disabled={isReadOnly} />
+              </label>
 
-          <div className="flex flex-col items-stretch gap-2 md:items-end">
-            {!isTemplate && (
-              <div className="text-right">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('quoteForm.header.quoteTotalLabel', { defaultValue: 'Quote total' })}
-                </div>
-                <div className="text-2xl font-semibold text-foreground">{formattedTotal}</div>
+              <div className="flex flex-col gap-label text-sm font-medium">
+                <label htmlFor="quote-document-layout">{t('quoteForm.moreDetails.pdfLayout', { defaultValue: 'PDF layout' })}</label>
+                <CustomSelect
+                  id="quote-document-layout"
+                  value={documentTemplateId || undefined}
+                  onValueChange={(value) => setDocumentTemplateId(value || '')}
+                  placeholder={t('quoteForm.moreDetails.pdfLayoutPlaceholder', { defaultValue: 'Use default layout' })}
+                  allowClear
+                  options={documentTemplates.map((dt) => ({
+                    value: dt.template_id,
+                    label: dt.isStandard
+                      ? `${dt.name} (${t('quoteForm.sidebar.standardLayout', { defaultValue: 'Standard' })})`
+                      : dt.name,
+                  }))}
+                  disabled={isReadOnly}
+                />
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t('quoteForm.moreDetails.pdfLayoutHelp', { defaultValue: 'Choose which layout the client will see. Leave default to use tenant default.' })}
+                </span>
+              </div>
+            </div>
+          )}
+        </BentoTile>
+      )}
+
+      {/* --- Footer row --- */}
+      <div className="flex flex-col gap-toolbar border-t border-border pt-block md:flex-row md:items-center md:justify-between">
+        <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
+          {lastSavedAt
+            ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t, formatDate) ?? '' })
+            : isSaving
+              ? t('common:actions.saving')
+              : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-toolbar">
+          <Button id="quote-form-cancel-bottom" variant="outline" onClick={onCancel}>
+            {t('quoteForm.actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          {isEditMode && quote && !isTemplate && (
+            <Button id="quote-form-preview-pdf" variant="outline" onClick={() => void handleDownloadPdf()} disabled={isWorking}>
+              {t('quoteForm.actions.previewPdf', { defaultValue: 'Preview PDF' })}
+            </Button>
+          )}
+          {canConvert && (
+            <Button id="quote-form-convert-footer" onClick={() => void handleOpenConversionDialog()} disabled={isWorking || isPreviewLoading}>
+              {t('quoteForm.actions.convert', { defaultValue: 'Convert to…' })}
+            </Button>
+          )}
+          {primaryAction && (
+            <Button id={`${primaryAction.id}-footer`} onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
+              {primaryAction.label}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const sideTiles: BentoBoardTile[] = [
+    {
+      key: 'total',
+      zone: 'end' as const,
+      rank: 1,
+      // On a narrow page the total stands above the form, not under it.
+      pinned: true,
+      node: (
+        <BentoTile id="quote-form-total" title={t('quoteForm.sidebar.quoteTotal', { defaultValue: 'Quote total' })}>
+          <div
+            id="quote-form-sidebar-total"
+            className={`text-2xl font-semibold${draftTax.isLoading ? ' opacity-60' : ''}`}
+            aria-busy={draftTax.isLoading}
+          >
+            {formattedTotal}
+          </div>
+          {draftTaxFailed && (
+            <Alert id="quote-form-sidebar-total-error" variant="destructive" className="mt-line">
+              <AlertDescription>
+                {t('quoteForm.sidebar.totalsError', {
+                  defaultValue: 'Tax and totals could not be calculated and are hidden until the next successful update — try editing the line items again or reload.',
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
+          {formattedRecurringMonthly && (
+            <div className="mt-line text-sm text-muted-foreground">
+              {t('quoteForm.sidebar.recurringPerMonth', { defaultValue: '{{amount}} recurring / month', amount: formattedRecurringMonthly })}
+            </div>
+          )}
+          <dl className="mt-block space-y-line text-sm">
+            <div className="flex items-center justify-between">
+              <dt className="text-muted-foreground">{t('quoteForm.sidebar.subtotal', { defaultValue: 'Subtotal' })}</dt>
+              <dd>{formattedSubtotal}</dd>
+            </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-muted-foreground">{t('quoteForm.sidebar.discounts', { defaultValue: 'Discounts' })}</dt>
+              <dd>{formattedDiscount}</dd>
+            </div>
+            <div className="flex items-center justify-between">
+              <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
+              <dd>{formattedTax}</dd>
+            </div>
+            <QuoteTaxUnresolvedNote items={lineItems} rowTaxById={draftRowTaxById} />
+            {formattedCadenceSummary.map((entry) => (
+              <div key={entry.cadence_key} className="flex items-center justify-between">
+                <dt className="text-muted-foreground">
+                  {entry.labelKey
+                    ? t(`quoteForm.sidebar.cadence.${entry.labelKey}`, { defaultValue: entry.name })
+                    : entry.name}
+                </dt>
+                <dd>{entry.amount}</dd>
+              </div>
+            ))}
+            {formattedOptionalTotal && (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted-foreground">{t('quoteForm.sidebar.optionalIfSelected', { defaultValue: 'Optional if selected' })}</dt>
+                <dd>{formattedOptionalTotal}</dd>
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {isEditMode && quote && !isTemplate && (
-                <>
-                  <Button id="quote-form-download-pdf" variant="outline" onClick={() => void handleDownloadPdf()} disabled={isWorking}>
-                    {t('quoteForm.actions.pdf', { defaultValue: 'PDF' })}
-                  </Button>
-                  <Button id="quote-form-duplicate" variant="outline" onClick={() => void handleDuplicateQuote()} disabled={isWorking}>
-                    {t('quoteForm.actions.duplicate', { defaultValue: 'Duplicate' })}
-                  </Button>
-                </>
-              )}
-              {secondaryAction && (
-                <Button id={secondaryAction.id} variant="outline" onClick={secondaryAction.onClick} disabled={secondaryAction.disabled}>
-                  {secondaryAction.label}
-                </Button>
-              )}
-              {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (canConvertToContract || canConvertToInvoice || canConvertToSalesOrder) && (
-                <Button id="quote-form-convert" onClick={() => void handleOpenConversionDialog()} disabled={isWorking || isPreviewLoading}>
-                  {t('quoteForm.actions.convert', { defaultValue: 'Convert to…' })}
-                </Button>
-              )}
-              {primaryAction && (
-                <Button id={primaryAction.id} onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
-                  {primaryAction.label}
-                </Button>
-              )}
-              {overflowItems.length > 0 && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      id="quote-form-overflow"
-                      variant="outline"
-                      className="h-control w-control p-0"
-                      aria-label={t('quoteForm.actions.moreActions', { defaultValue: 'More actions' })}
-                    >
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {overflowItems.map((item) => (
-                      <DropdownMenuItem key={item.id} id={`${item.id}-menu-item`} onClick={item.onClick} disabled={item.disabled}>
-                        {item.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
+          </dl>
+        </BentoTile>
+      ),
+    },
+    ...(isEditMode && quote ? [{
+      key: 'status',
+      zone: 'end' as const,
+      rank: 2,
+      node: (
+        <BentoTile id="quote-form-status" title={t('quoteForm.sidebar.statusLabel', { defaultValue: 'Status' })}>
+          <div className="flex items-center gap-toolbar">
+            <QuoteStatusBadge status={quoteStatus} />
+            {quote.version > 1 && (
+              <span className="text-xs text-muted-foreground">
+                {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
+              </span>
+            )}
           </div>
-        </header>
+        </BentoTile>
+      ),
+    }] : []),
+    ...(isEditMode && quote && approvalRequired && (quoteStatus === 'draft' || quoteStatus === 'pending_approval') ? [{
+      key: 'approval',
+      zone: 'end' as const,
+      rank: 3,
+      node: (
+        <BentoTile id="quote-form-approval" title={t('quoteForm.sidebar.approvalLabel', { defaultValue: 'Approval' })}>
+          <p className="text-sm text-muted-foreground">
+            {t('quoteForm.sidebar.approvalMessage', { defaultValue: 'Quotes need sales lead approval before sending.' })}
+          </p>
+          {isSoleApprover && (
+            <div className="mt-block">
+              <QuoteSoleApproverNotice
+                id="quote-form-sole-approver-notice"
+                context={quoteStatus === 'pending_approval' ? 'pending' : 'draft'}
+              />
+            </div>
+          )}
+          {quoteStatus === 'draft' && (
+            <Button
+              id="quote-form-sidebar-submit-approval"
+              variant="outline"
+              size="sm"
+              className="mt-block w-full"
+              onClick={() => void handleSubmitForApproval()}
+              disabled={isWorking}
+            >
+              {t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' })}
+            </Button>
+          )}
+        </BentoTile>
+      ),
+    }] : []),
+    {
+      key: 'layout',
+      zone: 'end' as const,
+      rank: 4,
+      node: (
+        <BentoTile id="quote-form-layout" title={t('common.labels.quoteLayout', { defaultValue: 'Quote layout' })}>
+          <div className="text-sm font-medium text-foreground">
+            {selectedDocTemplate?.name ?? t('quoteForm.sidebar.defaultLayout', { defaultValue: 'Tenant default' })}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {selectedDocTemplate
+              ? (selectedDocTemplate.isStandard
+                  ? t('quoteForm.sidebar.standardLayout', { defaultValue: 'Standard' })
+                  : t('quoteForm.sidebar.customLayout', { defaultValue: 'Custom' }))
+              : t('quoteForm.sidebar.tenantDefault', { defaultValue: 'Tenant default' })}
+          </div>
+          <Button
+            id="quote-form-sidebar-change-layout"
+            variant="outline"
+            size="sm"
+            className="mt-block self-start"
+            onClick={openMoreDetails}
+            disabled={isReadOnly}
+          >
+            {t('quoteForm.sidebar.changeLayout', { defaultValue: 'Change' })}
+          </Button>
+        </BentoTile>
+      ),
+    },
+  ];
 
+  return (
+    <>
+      <RecordHeading
+        back={(
+          <BackNav
+            id="quote-form-back-to-list"
+            onBack={onCancel}
+            backTo={backTo ?? (isTemplate ? 'quoteTemplates' : 'quotes')}
+          />
+        )}
+        title={headerTitle}
+        subtitle={subtitleLine || undefined}
+        badges={isEditMode && quote && !isTemplate ? (
+          <>
+            <QuoteStatusBadge status={quoteStatus} />
+            {quote.version > 1 && (
+              <span className="text-xs text-muted-foreground">
+                {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
+              </span>
+            )}
+          </>
+        ) : undefined}
+        actions={(
+          <PageActions
+            id="quote-form-actions"
+            secondary={rowActions}
+            primary={canConvert ? (
+              <Button id="quote-form-convert" onClick={() => void handleOpenConversionDialog()} disabled={isWorking || isPreviewLoading}>
+                {t('quoteForm.actions.convert', { defaultValue: 'Convert to…' })}
+              </Button>
+            ) : primaryAction ? (
+              <Button id={primaryAction.id} onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
+                {primaryAction.label}
+              </Button>
+            ) : undefined}
+          />
+        )}
+      />
+
+      <div className="mb-block space-y-block empty:hidden">
+        {isReadOnly && (
+          <p className="text-xs text-muted-foreground">
+            {t('quoteForm.readOnlyNotice', { defaultValue: 'This quote is read-only. To make changes, create a new revision.' })}
+          </p>
+        )}
         {/* ============ STATUS BANNERS ============ */}
         {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (
           <Alert>
@@ -1853,7 +2386,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {quote && !isTemplate && (quote.converted_contract_id || quote.converted_invoice_id || convertedSo) && (
           <Alert>
             <AlertTitle>{t('quoteForm.noticeTitle', { defaultValue: 'Quote' })}</AlertTitle>
-            <AlertDescription className="flex flex-wrap gap-x-4 gap-y-1">
+            <AlertDescription className="flex flex-wrap gap-x-block gap-y-fact">
               {quote.converted_contract_id && (
                 <a
                   id="quote-form-open-converted-contract"
@@ -1898,493 +2431,9 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-
-        {/* ============ TWO-COLUMN LAYOUT ============ */}
-        <div className={isTemplate ? '' : 'grid gap-6 lg:grid-cols-3'}>
-          {/* MAIN COLUMN */}
-          <div className={isTemplate ? 'space-y-6' : 'space-y-6 lg:col-span-2'}>
-            {/* --- Essentials card --- */}
-            <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-              <header className="mb-4 space-y-1">
-                <h3 className="text-base font-semibold">{t('quoteForm.essentials.title', { defaultValue: 'Essentials' })}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {t('quoteForm.essentials.subtitle', { defaultValue: 'Shown to the client on the quote document.' })}
-                </p>
-              </header>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                <label className="flex flex-col gap-1 text-sm font-medium md:col-span-3">
-                  {t('quoteForm.essentials.titleField', { defaultValue: 'Title' })}
-                  <Input value={form.title} onChange={(event) => handleChange('title', event.target.value)} disabled={isReadOnly} />
-                </label>
-
-                <label className="flex flex-col gap-1 text-sm font-medium md:col-span-3">
-                  {t('quoteForm.essentials.descriptionField', { defaultValue: 'Description / scope' })}
-                  <TextArea value={form.description} onChange={(event) => handleChange('description', event.target.value)} rows={4} disabled={isReadOnly} />
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {t('quoteForm.essentials.descriptionHelp', { defaultValue: 'A short paragraph that appears just under the title on the PDF.' })}
-                  </span>
-                </label>
-
-                {!isTemplate && (
-                  <div className="flex flex-col gap-1 text-sm font-medium md:col-span-2">
-                    <label htmlFor="quote-client">{t('quoteForm.essentials.client', { defaultValue: 'Client' })}</label>
-                    <ClientPicker
-                      id="quote-client"
-                      selectedClientId={form.client_id || null}
-                      onSelect={(clientId) => {
-                        if (isReadOnly) return;
-                        const nextClientId = clientId || '';
-                        const clientChanged = nextClientId !== form.client_id;
-                        handleChange('client_id', nextClientId);
-                        if (clientChanged) {
-                          handleChange('contact_id', '');
-                          // Locations belong to a client, so every id the items
-                          // still carry is foreign to the new one. Clear them
-                          // (and any seeded empty groups) and let the
-                          // auto-assign effect stamp the new client's primary
-                          // location once its locations load; keeping them
-                          // would render groups with no resolvable address.
-                          // The marker lets that effect also discard any
-                          // foreign id re-stamped while the lookup was in
-                          // flight.
-                          pendingClientSwitchRef.current = true;
-                          setLineItems((current) => current.map((item) =>
-                            item.location_id ? { ...item, location_id: null } : item
-                          ));
-                          setExtraGroupLocationIds([]);
-                          // Grouping belonged to the previous client's sites;
-                          // the new client starts flat until asked otherwise.
-                          setMultiLocationMode(false);
-                          // A new quote re-defaults from the client, but a
-                          // source template still owns the currency (create
-                          // precedence: template, then client, then tenant).
-                          // Editing keeps the saved currency.
-                          if (!isEditMode && !form.source_template_id) {
-                            void applyClientCurrency(nextClientId);
-                          }
-                        }
-                      }}
-                      filterState={clientFilterState}
-                      onFilterStateChange={setClientFilterState}
-                      clientTypeFilter={clientTypeFilter}
-                      onClientTypeFilterChange={setClientTypeFilter}
-                      placeholder={t('quoteForm.essentials.clientPlaceholder', { defaultValue: 'Select client' })}
-                      disabled={isReadOnly}
-                      onAddNew={!isReadOnly ? () => setIsQuickAddClientOpen(true) : undefined}
-                    />
-                  </div>
-                )}
-
-                {!isTemplate && (
-                  <div className="flex flex-col gap-1 text-sm font-medium">
-                    <label htmlFor="quote-contact">{t('quoteForm.essentials.contact', { defaultValue: 'Contact' })}</label>
-                    <ContactPicker
-                      id="quote-contact"
-                      contacts={availableContacts}
-                      value={form.contact_id || ''}
-                      onValueChange={(value) => { if (!isReadOnly) handleChange('contact_id', value); }}
-                      clientId={form.client_id || undefined}
-                      placeholder={t('quoteForm.essentials.contactPlaceholder', { defaultValue: 'Select contact' })}
-                      buttonWidth="full"
-                      disabled={isReadOnly}
-                    />
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1 text-sm font-medium">
-                  <label htmlFor="quote-currency">{t('quoteForm.essentials.currency', { defaultValue: 'Currency' })}</label>
-                  <CurrencyPicker
-                    id="quote-currency"
-                    value={form.currency_code}
-                    onValueChange={(value) => {
-                      if (isReadOnly) return;
-                      handleChange('currency_code', value);
-                      setCurrencySource('manual');
-                    }}
-                    placeholder={t('quoteForm.essentials.currencyPlaceholder', { defaultValue: 'Select currency' })}
-                    disabled={isReadOnly}
-                  />
-                  <span
-                    id="quote-currency-source"
-                    className="text-xs font-normal text-muted-foreground"
-                  >
-                    {currencySourceLabel}
-                  </span>
-                </div>
-
-                {!isTemplate && (
-                  <div className="flex flex-col gap-1 text-sm font-medium">
-                    <label htmlFor="quote-date">{t('quoteForm.essentials.quoteDate', { defaultValue: 'Quote date' })}</label>
-                    <DatePicker
-                      id="quote-date"
-                      value={form.quote_date ? new Date(form.quote_date + 'T00:00:00') : undefined}
-                      onChange={(date) => { if (!isReadOnly) handleChange('quote_date', date ? date.toISOString().slice(0, 10) : ''); }}
-                      className="w-full"
-                      disabled={isReadOnly}
-                    />
-                  </div>
-                )}
-
-                {!isTemplate && (
-                  <div className="flex flex-col gap-1 text-sm font-medium">
-                    <label htmlFor="quote-valid-until">{t('quoteForm.essentials.validUntil', { defaultValue: 'Valid until' })}</label>
-                    <DatePicker
-                      id="quote-valid-until"
-                      value={form.valid_until ? new Date(form.valid_until + 'T00:00:00') : undefined}
-                      onChange={(date) => { if (!isReadOnly) handleChange('valid_until', date ? date.toISOString().slice(0, 10) : ''); }}
-                      className="w-full"
-                      disabled={isReadOnly}
-                    />
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {t('quoteForm.essentials.validUntilHelp', { defaultValue: 'Quote auto-expires on this date.' })}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* --- Line items card --- */}
-            <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-              <header className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                <div className="space-y-1">
-                  <h3 className="text-base font-semibold">{t('quoteForm.lineItems.title', { defaultValue: 'Line items' })}</h3>
-                  <p className="text-xs text-muted-foreground">
-                    {lineItemCount === 0
-                      ? t('quoteForm.lineItems.subtitleEmpty', { defaultValue: 'No items yet.' })
-                      : t('quoteForm.lineItems.subtitleCount', {
-                          defaultValue: '{{count}} items · {{mix}}',
-                          count: lineItemCount,
-                          mix: hasRecurring && hasOneTime
-                            ? t('quoteForm.lineItems.mixBoth', { defaultValue: 'recurring and one-time' })
-                            : hasRecurring
-                              ? t('quoteForm.lineItems.mixRecurring', { defaultValue: 'recurring' })
-                              : t('quoteForm.lineItems.mixOneTime', { defaultValue: 'one-time' }),
-                        })}
-                  </p>
-                </div>
-                {!isReadOnly && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!isTemplate && clientLocations.length >= 2 && !showLocationGroups && (
-                      <CreateButton
-                        id="quote-form-add-location"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAddLocationGroup}
-                        disabled={isSaving}
-                        label={t('quoteForm.lineItems.addLocation', { defaultValue: 'Add location' })}
-                      />
-                    )}
-                    {!isEditMode && businessTemplates.length > 0 && (
-                      <CustomSelect
-                        id="quote-form-template-picker"
-                        value={form.source_template_id || undefined}
-                        onValueChange={(value) => void handleTemplateChange(value)}
-                        placeholder={t('quoteForm.fields.createFromTemplate', { defaultValue: 'Create from template' })}
-                        allowClear
-                        options={businessTemplates.map((template) => ({
-                          value: template.quote_id,
-                          label: template.title,
-                        }))}
-                      />
-                    )}
-                  </div>
-                )}
-              </header>
-
-              <QuoteLineItemsEditor
-                items={lineItems}
-                currencyCode={form.currency_code}
-                onChange={setLineItems}
-                lineImages={lineImages}
-                disabled={isSaving || isReadOnly}
-                locations={clientLocations}
-                showLocationGroups={showLocationGroups}
-                extraGroupLocationIds={extraGroupLocationIds}
-                onAddLocationGroup={
-                  !isTemplate && !isReadOnly ? handleAddLocationGroup : undefined
-                }
-                onChangeLocationGroup={handleChangeLocationGroup}
-                onRemoveLocationGroup={handleRemoveLocationGroup}
-              />
-            </section>
-
-            <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-              <header className="mb-4 space-y-1">
-                <h3 className="text-base font-semibold">{t('quoteForm.sectionTitles.title', { defaultValue: 'Grouped quote section titles' })}</h3>
-                <p className="text-xs text-muted-foreground">{t('quoteForm.sectionTitles.description', { defaultValue: 'Optional headings used by the Standard Quote Grouped layout.' })}</p>
-              </header>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  {t('quoteForm.sectionTitles.monthlyLabel', { defaultValue: 'Monthly section title' })}
-                  <Input id="quote-monthly-section-title" value={form.recurring_section_title} maxLength={255} placeholder={t('quoteForm.sectionTitles.monthlyPlaceholder')} onChange={(event) => handleChange('recurring_section_title', event.target.value)} disabled={isReadOnly} />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  {t('quoteForm.sectionTitles.oneTimeLabel', { defaultValue: 'One-time section title' })}
-                  <Input id="quote-onetime-section-title" value={form.onetime_section_title} maxLength={255} placeholder={t('quoteForm.sectionTitles.oneTimePlaceholder')} onChange={(event) => handleChange('onetime_section_title', event.target.value)} disabled={isReadOnly} />
-                </label>
-              </div>
-            </section>
-
-            {/* --- Client-facing text card --- */}
-            <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-              <header className="mb-4 space-y-1">
-                <h3 className="text-base font-semibold">{t('quoteForm.clientFacing.title', { defaultValue: 'Client-facing text' })}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {t('quoteForm.clientFacing.subtitle', { defaultValue: 'Appears on the PDF, below the totals.' })}
-                </p>
-              </header>
-
-              <div className="grid gap-4">
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  {t('quoteForm.clientFacing.notes', { defaultValue: 'Notes to client (optional)' })}
-                  <TextArea value={form.client_notes} onChange={(event) => handleChange('client_notes', event.target.value)} rows={3} disabled={isReadOnly} />
-                </label>
-
-                <div className="flex flex-col gap-1 text-sm font-medium">
-                  <label htmlFor="quote-terms-editor">{t('quoteForm.clientFacing.terms', { defaultValue: 'Terms & conditions (optional)' })}</label>
-                  {isReadOnly ? (
-                    <QuoteTermsContent
-                      id="quote-terms-readonly"
-                      block={hasTermsContent(termsBlock) ? termsBlock : null}
-                      text={form.terms_and_conditions}
-                      textClassName="text-sm text-foreground"
-                      richClassName="text-sm text-foreground"
-                      emptyFallback="—"
-                    />
-                  ) : (
-                    <div id="quote-terms-editor" className="rounded-md border border-border bg-background">
-                      <TextEditor
-                        key={`quote-terms-editor-${termsEditorKey}`}
-                        id="quote-terms-editor-input"
-                        initialContent={termsBlock}
-                        onContentChange={(blocks) => {
-                          setTermsBlock(blocks);
-                          setForm((current) => ({
-                            ...current,
-                            terms_and_conditions: flattenBlockContentToPlainText(blocks),
-                          }));
-                        }}
-                        placeholder={t('quoteForm.clientFacing.termsPlaceholder', {
-                          defaultValue: 'Add terms, links and paragraphs…',
-                        })}
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* --- More details (collapsible) --- */}
-            {!isTemplate && (
-              <section id="quote-form-more-details" className="rounded-lg border border-border bg-background shadow-sm">
-                <button
-                  id="quote-form-more-details-toggle"
-                  type="button"
-                  onClick={() => setIsMoreDetailsOpen((open) => !open)}
-                  className="flex w-full items-center justify-between gap-3 p-5 text-left"
-                  aria-expanded={isMoreDetailsOpen}
-                >
-                  <div className="space-y-1">
-                    <h3 className="text-base font-semibold">{t('quoteForm.moreDetails.title', { defaultValue: 'More details' })}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {t('quoteForm.moreDetails.subtitle', { defaultValue: 'PO number, opportunity, PDF layout' })}
-                    </p>
-                  </div>
-                  {isMoreDetailsOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                </button>
-                {isMoreDetailsOpen && (
-                  <div className="grid gap-4 border-t border-border p-5 md:grid-cols-2">
-                    <label className="flex flex-col gap-1 text-sm font-medium">
-                      {t('quoteForm.moreDetails.poNumber', { defaultValue: 'PO number' })}
-                      <Input value={form.po_number} onChange={(event) => handleChange('po_number', event.target.value)} disabled={isReadOnly} />
-                    </label>
-
-                    <div className="flex flex-col gap-1 text-sm font-medium">
-                      <label htmlFor="quote-document-layout">{t('quoteForm.moreDetails.pdfLayout', { defaultValue: 'PDF layout' })}</label>
-                      <CustomSelect
-                        id="quote-document-layout"
-                        value={documentTemplateId || undefined}
-                        onValueChange={(value) => setDocumentTemplateId(value || '')}
-                        placeholder={t('quoteForm.moreDetails.pdfLayoutPlaceholder', { defaultValue: 'Use default layout' })}
-                        allowClear
-                        options={documentTemplates.map((dt) => ({
-                          value: dt.template_id,
-                          label: dt.isStandard
-                            ? `${dt.name} (${t('quoteForm.sidebar.standardLayout', { defaultValue: 'Standard' })})`
-                            : dt.name,
-                        }))}
-                        disabled={isReadOnly}
-                      />
-                      <span className="text-xs font-normal text-muted-foreground">
-                        {t('quoteForm.moreDetails.pdfLayoutHelp', { defaultValue: 'Choose which layout the client will see. Leave default to use tenant default.' })}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* --- Footer row --- */}
-            <div className="flex flex-col gap-3 border-t border-border pt-4 md:flex-row md:items-center md:justify-between">
-              <div className="text-xs text-muted-foreground" id="quote-form-autosave-indicator">
-                {lastSavedAt
-                  ? t('quoteForm.footer.savedAgo', { defaultValue: 'Changes saved · {{ago}}', ago: formatRelativeMinutes(lastSavedAt, t, formatDate) ?? '' })
-                  : isSaving
-                    ? t('common:actions.saving')
-                    : t('quoteForm.footer.unsaved', { defaultValue: 'Unsaved changes' })}
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <Button id="quote-form-cancel-bottom" variant="outline" onClick={onCancel}>
-                  {t('quoteForm.actions.cancel', { defaultValue: 'Cancel' })}
-                </Button>
-                {isEditMode && quote && !isTemplate && (
-                  <Button id="quote-form-preview-pdf" variant="outline" onClick={() => void handleDownloadPdf()} disabled={isWorking}>
-                    {t('quoteForm.actions.previewPdf', { defaultValue: 'Preview PDF' })}
-                  </Button>
-                )}
-                {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (canConvertToContract || canConvertToInvoice || canConvertToSalesOrder) && (
-                  <Button id="quote-form-convert-footer" onClick={() => void handleOpenConversionDialog()} disabled={isWorking || isPreviewLoading}>
-                    {t('quoteForm.actions.convert', { defaultValue: 'Convert to…' })}
-                  </Button>
-                )}
-                {primaryAction && (
-                  <Button id={`${primaryAction.id}-footer`} onClick={primaryAction.onClick} disabled={primaryAction.disabled}>
-                    {primaryAction.label}
-                  </Button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT SIDEBAR */}
-          {!isTemplate && (
-            <aside className="space-y-4 lg:sticky lg:top-4 lg:h-fit lg:self-start">
-              {/* Quote Total card */}
-              <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('quoteForm.sidebar.quoteTotal', { defaultValue: 'Quote total' })}
-                </div>
-                <div className="mt-1 text-2xl font-semibold">{formattedTotal}</div>
-                {formattedRecurringMonthly && (
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    {t('quoteForm.sidebar.recurringPerMonth', { defaultValue: '{{amount}} recurring / month', amount: formattedRecurringMonthly })}
-                  </div>
-                )}
-                <dl className="mt-4 space-y-1.5 text-sm">
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t('quoteForm.sidebar.subtotal', { defaultValue: 'Subtotal' })}</dt>
-                    <dd>{formattedSubtotal}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t('quoteForm.sidebar.discounts', { defaultValue: 'Discounts' })}</dt>
-                    <dd>{draftTotals.discount_total > 0 ? `−${formattedDiscount}` : formattedDiscount}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">{t('quoteForm.sidebar.tax', { defaultValue: 'Tax' })}</dt>
-                    <dd>{formattedTax}</dd>
-                  </div>
-                  {formattedCadenceSummary.map((entry) => (
-                    <div key={entry.cadence_key} className="flex items-center justify-between">
-                      <dt className="text-muted-foreground">
-                        {entry.labelKey
-                          ? t(`quoteForm.sidebar.cadence.${entry.labelKey}`, { defaultValue: entry.name })
-                          : entry.name}
-                      </dt>
-                      <dd>{entry.amount}</dd>
-                    </div>
-                  ))}
-                  {formattedOptionalTotal && (
-                    <div className="flex items-center justify-between">
-                      <dt className="text-muted-foreground">{t('quoteForm.sidebar.optionalIfSelected', { defaultValue: 'Optional if selected' })}</dt>
-                      <dd>{formattedOptionalTotal}</dd>
-                    </div>
-                  )}
-                </dl>
-              </section>
-
-              {/* Status card */}
-              {isEditMode && quote && (
-                <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {t('quoteForm.sidebar.statusLabel', { defaultValue: 'Status' })}
-                  </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <QuoteStatusBadge status={quoteStatus} />
-                    {quote.version > 1 && (
-                      <span className="text-xs text-muted-foreground">
-                        {t('quoteForm.header.version', { defaultValue: 'v{{version}}', version: quote.version })}
-                      </span>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* Approval card */}
-              {isEditMode && quote && approvalRequired && (quoteStatus === 'draft' || quoteStatus === 'pending_approval') && (
-                <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {t('quoteForm.sidebar.approvalLabel', { defaultValue: 'Approval' })}
-                  </div>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {t('quoteForm.sidebar.approvalMessage', { defaultValue: 'Quotes need sales lead approval before sending.' })}
-                  </p>
-                  {isSoleApprover && (
-                    <div className="mt-3">
-                      <QuoteSoleApproverNotice
-                        id="quote-form-sole-approver-notice"
-                        context={quoteStatus === 'pending_approval' ? 'pending' : 'draft'}
-                      />
-                    </div>
-                  )}
-                  {quoteStatus === 'draft' && (
-                    <Button
-                      id="quote-form-sidebar-submit-approval"
-                      variant="outline"
-                      size="sm"
-                      className="mt-3 w-full"
-                      onClick={() => void handleSubmitForApproval()}
-                      disabled={isWorking}
-                    >
-                      {t('common.actions.submitForApproval', { defaultValue: 'Submit for approval' })}
-                    </Button>
-                  )}
-                </section>
-              )}
-
-              {/* Document Layout card */}
-              <section className="rounded-lg border border-border bg-background p-5 shadow-sm">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('common.labels.quoteLayout', { defaultValue: 'Quote layout' })}
-                </div>
-                <div className="mt-2">
-                  <div className="text-sm font-medium text-foreground">
-                    {selectedDocTemplate?.name ?? t('quoteForm.sidebar.defaultLayout', { defaultValue: 'Tenant default' })}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {selectedDocTemplate
-                      ? (selectedDocTemplate.isStandard
-                          ? t('quoteForm.sidebar.standardLayout', { defaultValue: 'Standard' })
-                          : t('quoteForm.sidebar.customLayout', { defaultValue: 'Custom' }))
-                      : t('quoteForm.sidebar.tenantDefault', { defaultValue: 'Tenant default' })}
-                  </div>
-                  <Button
-                    id="quote-form-sidebar-change-layout"
-                    variant="outline"
-                    size="sm"
-                    className="mt-3"
-                    onClick={openMoreDetails}
-                    disabled={isReadOnly}
-                  >
-                    {t('quoteForm.sidebar.changeLayout', { defaultValue: 'Change' })}
-                  </Button>
-                </div>
-              </section>
-            </aside>
-          )}
-        </div>
       </div>
+
+      {isTemplate ? mainColumn : <BentoBoard id="quote-form-board" main={mainColumn} tiles={sideTiles} />}
 
       {/* Send dialog */}
       <Dialog
@@ -2793,7 +2842,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         },
         skipSuccessDialog: true,
       })}
-    </Card>
+    </>
   );
 };
 

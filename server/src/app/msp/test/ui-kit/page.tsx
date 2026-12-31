@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTheme } from 'next-themes';
+import { FormSample } from './FormSample';
 import { THEME_PAIRS } from '@alga-psa/tenancy/lib/themePairs';
 
 // Buttons
@@ -356,14 +357,14 @@ const demoRows: DemoRow[] = [
 ];
 
 const demoColumns: ColumnDefinition<DemoRow>[] = [
-  { title: 'Ticket', dataIndex: 'id', width: '20%' },
-  { title: 'Title', dataIndex: 'title', keep: 1 },
-  { title: 'Client', dataIndex: 'client', keep: 3, width: '22%' },
+  { title: 'Ticket', dataIndex: 'id', kind: 'identifier' },
+  { title: 'Title', dataIndex: 'title', kind: 'name', keep: 1 },
+  { title: 'Client', dataIndex: 'client', kind: 'text', keep: 3 },
   {
     title: 'Status',
     dataIndex: 'status',
+    kind: 'status',
     keep: 2,
-    width: '16%',
     render: (value: string) => <Badge variant="default">{value}</Badge>,
   },
 ];
@@ -374,20 +375,49 @@ const narrowRows = [
 ];
 
 const narrowColumns: ColumnDefinition<(typeof narrowRows)[number]>[] = [
-  { title: 'Service', dataIndex: 'service' },
-  { title: 'Kind', dataIndex: 'kind', keep: 1 },
-  { title: 'Target', dataIndex: 'target', keep: 2 },
+  { title: 'Service', dataIndex: 'service', kind: 'name' },
+  { title: 'Kind', dataIndex: 'kind', kind: 'text', keep: 1 },
+  { title: 'Target', dataIndex: 'target', kind: 'text', keep: 2 },
   {
     title: 'Ignore',
     dataIndex: 'ignored',
+    kind: 'selection',
     keep: 'always',
-    width: '72px',
-    minWidth: '72px',
     render: (value: boolean, row) => (
       <Checkbox id={`sizes-ignore-${row.service}`} checked={value} onChange={() => {}} aria-label={`Ignore ${row.service}`} />
     ),
   },
-  { title: 'Status', dataIndex: 'status', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 3 },
+];
+
+/** One column of each kind: the width comes from the content, inside the limits of the kind. */
+interface KindRow {
+  id: string; name: string; note: string; group: string; code: string; owner: string;
+  status: string; due: string; amount: string; label: string; plan: string;
+}
+const kindRows: KindRow[] = [
+  { id: 'k1', name: 'Quarterly server maintenance', note: 'Patch the hosts, then check the backups of the last week.', group: 'Servers', code: 'TIC-1041', owner: 'Priya Shah', status: 'Open', due: 'Jan 14, 2027', amount: '$1,250.00', label: 'Urgent', plan: 'one' },
+  { id: 'k2', name: 'New laptop', note: 'Same model as before.', group: 'Hardware', code: 'TIC-1042', owner: 'Marcus Reed', status: 'Waiting on client', due: 'Feb 2, 2027', amount: '$980.00', label: 'Order', plan: 'two' },
+];
+const kindColumns: ColumnDefinition<KindRow>[] = [
+  { title: '', dataIndex: 'id', id: 'pick', kind: 'selection', keep: 'always', sortable: false, render: (_v, row) => <Checkbox id={`kind-pick-${row.id}`} aria-label={row.name} containerClassName="mb-0" /> },
+  { title: 'Name', dataIndex: 'name', kind: 'name', keep: 'always' },
+  { title: 'Long text', dataIndex: 'note', kind: 'longText', keep: 9 },
+  { title: 'Text', dataIndex: 'group', kind: 'text', keep: 8 },
+  { title: 'Identifier', dataIndex: 'code', kind: 'identifier', keep: 7 },
+  { title: 'Person', dataIndex: 'owner', kind: 'person', keep: 3 },
+  { title: 'Status', dataIndex: 'status', kind: 'status', keep: 1, render: (v) => <Badge variant="info">{v}</Badge> },
+  { title: 'Date', dataIndex: 'due', kind: 'date', keep: 2 },
+  { title: 'Number', dataIndex: 'amount', kind: 'number', keep: 4 },
+  { title: 'Tags', dataIndex: 'label', kind: 'tags', keep: 6, render: (v) => <Badge variant="secondary">{v}</Badge> },
+  {
+    title: 'Control', dataIndex: 'plan', kind: 'control', keep: 5, sortable: false,
+    render: (v, row) => <CustomSelect id={`kind-plan-${row.id}`} value={v} onValueChange={() => {}} options={[{ value: 'one', label: 'Option one' }, { value: 'two', label: 'Option two' }]} />,
+  },
+  {
+    title: 'Actions', dataIndex: 'id', kind: 'actions', keep: 'always', sortable: false,
+    render: (_v, row) => <Button id={`kind-menu-${row.id}`} variant="ghost" className="h-8 w-8 p-0" aria-label={`Open menu for ${row.name}`}><MoreVertical className="h-4 w-4" /></Button>,
+  },
 ];
 
 const sidebarItems = [
@@ -1412,71 +1442,10 @@ export default function ComponentShowcasePage() {
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        {/* COMBINED FORM EXAMPLE */}
+        {/* FORM */}
         {/* ═══════════════════════════════════════════════════════════════════ */}
-        <Section title="Combined Form Example">
-          <Card className="max-w-2xl">
-            <CardHeader>
-              <CardTitle>Create New Ticket</CardTitle>
-              <CardDescription>Fill in the details below to create a new support ticket.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="form-title" required>Title</Label>
-                  <Input id="form-title" placeholder="Ticket title" />
-                </div>
-                <div>
-                  <Label htmlFor="form-category">Category</Label>
-                  <CustomSelect
-                    options={[
-                      { value: 'bug', label: 'Bug Report' },
-                      { value: 'feature', label: 'Feature Request' },
-                      { value: 'support', label: 'Support' },
-                    ]}
-                    value=""
-                    onValueChange={() => {}}
-                    placeholder="Select category..."
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="form-desc">Description</Label>
-                <TextArea id="form-desc" placeholder="Describe the issue in detail..." />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Priority</Label>
-                  <RadioGroup
-                    options={[
-                      { value: 'low', label: 'Low' },
-                      { value: 'medium', label: 'Medium' },
-                      { value: 'high', label: 'High' },
-                    ]}
-                    value="medium"
-                    onChange={() => {}}
-                    name="form-priority"
-                    orientation="horizontal"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Checkbox id="form-urgent" label="Mark as urgent" checked={false} onChange={() => {}} />
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  id="form-notify"
-                  checked={true}
-                  onCheckedChange={() => {}}
-                  label="Send email notification"
-                />
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end gap-2">
-              <Button id="form-cancel" variant="outline">Cancel</Button>
-              <Button id="form-submit">Create Ticket</Button>
-            </CardFooter>
-          </Card>
+        <Section title="Form with sections">
+          <FormSample />
         </Section>
 
         {/* ═══════════════════════════════════════════════════════════════════ */}
@@ -1519,6 +1488,11 @@ export default function ComponentShowcasePage() {
             pagination={false}
             rowClassName={(r) => (r.state === 'selected' ? 'bg-[rgb(var(--color-table-selected))]' : '')}
           />
+          <p className="text-sm text-[rgb(var(--color-text-500))]">
+            One column of each <code>kind</code>. Each is as wide as its content, inside the limits of its
+            kind; text takes the spare room and narrows first, and the table ends where its columns end.
+          </p>
+          <DataTable id="uikit-column-kinds" data={kindRows} columns={kindColumns} pagination={false} />
         </Section>
 
         {/* Everything below exists so the theming work can be inspected in one

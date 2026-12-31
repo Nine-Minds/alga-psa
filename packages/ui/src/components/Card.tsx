@@ -6,6 +6,7 @@ import { ReflectionParentContext } from '../ui-reflection/ReflectionParentContex
 import { AutomationProps } from '../ui-reflection/types';
 import { cn } from '../lib/utils';
 
+/** The shared card. One that holds a table ends with it (`data-card`, styles/data-table.css). */
 export function Card({
   className,
   id,
@@ -22,6 +23,7 @@ export function Card({
       id={id}
       data-automation-id={dataAutomationId}
       data-automation-type={dataAutomationType}
+      data-card=""
       {...props}
     >
       {children}

@@ -22,6 +22,7 @@ import {
   ScenarioChargeSource,
   createScenarioRunState,
 } from "@ee/lib/billing/simulator/scenarioChargeSource";
+import { simulateLineDiagnostics } from "@ee/lib/billing/simulator/loadSimulationCalculationInput";
 
 const NO_TAX: ChargeComputeTaxContext = {
   getTaxInfoFromService: () => ({ taxRegion: null, isTaxable: false }),
@@ -90,6 +91,8 @@ interface BillOptions {
   diagnostics?: SimulationDiagnostic[];
   /** Overrides the default period within `month`. */
   period?: { start: string; endExclusive: string };
+  /** Further members of the same line. */
+  siblings?: ScenarioLineService[];
 }
 
 async function bill(
@@ -113,7 +116,7 @@ async function bill(
     enable_overtime: false,
     overtime_threshold: null,
     overtime_rate: null,
-    services: [member],
+    services: [member, ...(options.siblings ?? [])],
   };
   const { start, endExclusive } = options.period ?? { start: `${month}-01`, endExclusive: `${month}-28` };
   const timing: ResolvedBillingTiming = {
@@ -284,7 +287,7 @@ describe.each([
     line_key: "line",
     service_id: "svc",
     service_name: "Managed seat",
-    message: `Managed seat has no USD price for ${periodStart} – ${lastDay}, so it is omitted there. Add a catalog or service rate to include it.`,
+    message: `Managed seat has no USD price for ${periodStart} – ${lastDay}, so it is omitted there and the total is incomplete. Add a catalog or service rate to include it.`,
     message_key: "contractSimulator.diagnostics.missingPrice",
     message_params: { serviceName: "Managed seat", currencyCode: "USD", periodStart, periodEnd },
   });
@@ -330,5 +333,183 @@ describe("unit pricing on a line with its own recurring price", () => {
       { configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" } },
     );
     expect(await totalAt(edited, 50_000)).toBe(80_000);
+  });
+});
+
+describe("a Fixed service with a custom rate and no saved pricing", () => {
+  const CATALOG = 15_000;
+  const CUSTOM = 9_000;
+  const custom = (
+    pricingBasis: "unit" | undefined,
+    overrides: Partial<ScenarioLineService> = {},
+  ) =>
+    service("service", pricing([]), {
+      unit_pricing: undefined,
+      quantity: 3,
+      configuration_quantity: 3,
+      custom_rate: CUSTOM,
+      configuration_custom_rate: CUSTOM,
+      default_rate: CATALOG,
+      legacy_default_rate: CATALOG,
+      configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: pricingBasis },
+      ...overrides,
+    });
+  const totalOf = async (member: ScenarioLineService, siblings: ScenarioLineService[] = []) =>
+    (await bill(member, "2027-01", "cc-1", { siblings })).total;
+
+  it("bills a per-unit member quantity times its configuration custom rate", async () => {
+    expect(await totalOf(custom("unit"))).toBe(27_000);
+  });
+
+  it("bills the custom rate when there is no catalog price", async () => {
+    expect(await totalOf(custom("unit", { default_rate: null, legacy_default_rate: null }))).toBe(27_000);
+  });
+
+  it("ignores a rate stored only on the service row", async () => {
+    const member = custom("unit", { configuration_custom_rate: null, service_custom_rate: CUSTOM });
+    expect(await totalOf(member)).toBe(45_000);
+  });
+
+  it("lets the base rate beat the custom rate", async () => {
+    const member = custom("unit", {
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    });
+    expect(await totalOf(member)).toBe(24_000);
+  });
+
+  it("lets an applicable saved revision beat both", async () => {
+    const member = custom("unit", {
+      unit_pricing: pricing([revision({ quantity: 2 })]),
+      configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" },
+    });
+    expect(await totalOf(member)).toBe(15_000);
+  });
+
+  it("prices a catalog-policy revision from the catalog, not the custom rate", async () => {
+    // The revision, not the baseline columns, prices the period.
+    const member = custom("unit", {
+      unit_pricing: pricing(
+        [revision({ quantity: 2, price_policy: "catalog", unit_rate_cents: null })],
+        {
+          catalog_prices: [{
+            price_id: "price", service_id: "svc", currency_code: "USD", rate: CATALOG,
+            effective_date: "2026-01-01", created_at: null, display_order: 0, is_retired: false,
+          }],
+        },
+      ),
+    });
+    expect(await totalOf(member)).toBe(30_000);
+  });
+
+  it("leaves a bundle member at the catalog price, as real billing does", async () => {
+    expect(await totalOf(custom(undefined))).toBe(45_000);
+  });
+
+  it("leaves a multi-member bundle at its members' catalog prices", async () => {
+    const sibling = custom(undefined, {
+      configuration_id: "cfg-b",
+      service_id: "svc-b",
+      custom_rate: null,
+      configuration_custom_rate: null,
+      default_rate: 2_000,
+    });
+    expect(await totalOf(custom(undefined), [sibling])).toBe(51_000);
+  });
+});
+
+describe("the missing-price warning for a per-unit service without saved revisions", () => {
+  const added = (overrides: Partial<ScenarioLineService> = {}) =>
+    service("service", pricing([]), {
+      unit_pricing: undefined,
+      quantity: 3,
+      configuration_quantity: 3,
+      custom_rate: null,
+      configuration_custom_rate: null,
+      default_rate: null,
+      legacy_default_rate: null,
+      configuration: { configuration_type: "Fixed", base_rate: null, pricing_basis: "unit" },
+      ...overrides,
+    });
+
+  it("warns once, merged across consecutive periods", async () => {
+    const diagnostics: SimulationDiagnostic[] = [];
+    for (const [month, next] of [["01", "02"], ["02", "03"], ["02", "03"]]) {
+      const result = await bill(added(), `2027-${month}`, "cc-1", {
+        diagnostics,
+        period: { start: `2027-${month}-01`, endExclusive: `2027-${next}-01` },
+      });
+      expect(result.total).toBe(0);
+    }
+    expect(diagnostics).toEqual([expect.objectContaining({
+      severity: "warning",
+      service_id: "svc",
+      message_key: "contractSimulator.diagnostics.missingPrice",
+      message_params: {
+        serviceName: "Managed seat", currencyCode: "USD",
+        periodStart: "2027-01-01", periodEnd: "2027-03-01",
+      },
+    })]);
+  });
+
+  it.each([
+    ["an entered rate", { configuration: { configuration_type: "Fixed", base_rate: 8_000, pricing_basis: "unit" } }, 24_000],
+    ["a rate of 0", { configuration: { configuration_type: "Fixed", base_rate: 0, pricing_basis: "unit" } }, 0],
+    ["quantity 0", { quantity: 0, configuration_quantity: 0 }, 0],
+  ] as const)("stays quiet for %s", async (_label, overrides, expected) => {
+    const result = await bill(added(overrides), "2027-01");
+    expect(result.total).toBe(expected);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it("stays quiet for a bundle member", async () => {
+    const member = added({ configuration: { configuration_type: "Fixed", base_rate: null } });
+    const result = await bill(member, "2027-01", "cc-1", {}, 50_000);
+    expect(result.total).toBe(50_000);
+    expect(result.diagnostics).toEqual([]);
+  });
+});
+
+describe.each([
+  ["product", false, "contractSimulator.diagnostics.missingProductPrice"],
+  ["license", true, "contractSimulator.diagnostics.missingLicensePrice"],
+] as const)("the line warning for a %s with no price", (chargeType, isLicense, messageKey) => {
+  const unpriced = service("product", pricing([]), {
+    is_license: isLicense,
+    custom_rate: null,
+    default_rate: null,
+    unit_pricing: undefined,
+  });
+  const lineWarnings = (member: ScenarioLineService) => {
+    const diagnostics: SimulationDiagnostic[] = [];
+    simulateLineDiagnostics(
+      {
+        key: "line",
+        cadence_owner: "client",
+        billing_frequency: "monthly",
+        services: [member],
+      } as unknown as ScenarioLine,
+      diagnostics,
+      "USD",
+    );
+    return diagnostics;
+  };
+
+  it("names the item and currency under its own message key", () => {
+    expect(lineWarnings(unpriced)).toEqual([{
+      severity: "warning",
+      line_key: "line",
+      service_id: "svc",
+      service_name: "Managed seat",
+      message: `Managed seat has no USD ${chargeType} price. Add a catalog or service rate to include it.`,
+      message_key: messageKey,
+      message_params: { serviceName: "Managed seat", currencyCode: "USD" },
+    }]);
+  });
+
+  it.each([
+    ["a price", { default_rate: 100 }],
+    ["saved unit pricing", { unit_pricing: pricing([]) }],
+  ])("stays quiet for an item with %s", (_label, overrides) => {
+    expect(lineWarnings({ ...unpriced, ...overrides })).toEqual([]);
   });
 });

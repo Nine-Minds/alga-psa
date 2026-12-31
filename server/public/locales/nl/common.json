@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialDaysRemaining_many": "Pro-proefperiode actief — nog {{count}} dagen.",
     "trialExpiresIn_few": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
-    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden."
+    "trialExpiresIn_many": "De Pro-proefperiode verloopt over {{count}} dagen. Voer een licentiesleutel in om Pro-functies te behouden.",
+    "trialWithWrongTenantLicense": "Pro-proefperiode actief tot {{date}}. De opgeslagen licentie is voor een andere appliance uitgegeven en neemt het daarna niet over. Activeer de juiste licentie om Pro te behouden."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1573,7 +1574,10 @@
     "showingOfTotal": "{{shown}} van {{total}} weergegeven — typ om te verfijnen",
     "selected": "Geselecteerd",
     "selectedOption": "{{label}} geselecteerd",
-    "useCustomValue": "Gebruik \"{{value}}\""
+    "useCustomValue": "Gebruik \"{{value}}\"",
+    "attention_one": "{{count}} veld vraagt aandacht",
+    "attention_other": "{{count}} velden vragen aandacht",
+    "helpFor": "Hulp bij {{label}}"
   },
   "pickers": {
     "addNewClient": "Nieuwe klant",
@@ -1725,7 +1729,7 @@
     "teamsTab": {
       "signedInAs": "Aangemeld als {{name}}",
       "openInFullPsa": "Openen in volledige PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA openen",
+      "iframeTitle": "{{destination}} in {{appName}} openen",
       "fullPsaHint": "Gebruik 'Openen in volledige PSA' voor meer context dan een Teams-kaart kan tonen.",
       "fallback": {
         "label": "Gevraagd record niet beschikbaar:",
@@ -1779,7 +1783,7 @@
       "documentTitle": "{{client}} autoriseren",
       "consentTitle": "Toegang autoriseren",
       "consentRequest": "<strong>{{client}}</strong> vraagt toegang tot AlgaPSA <em>namens u</em>.",
-      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Instellingen → MCP.",
+      "consentScope": "De app kan de MCP-tools met uw eigen machtigingen in deze werkruimte gebruiken. U kunt de verbinding op elk gewenst moment verbreken via Profiel → API & MCP.",
       "approve": "Goedkeuren",
       "deny": "Weigeren"
     },
@@ -2151,13 +2155,31 @@
     "removeFilter": "Filter verwijderen: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Kolommen",
-      "moveUp": "Verplaats {{column}} omhoog",
-      "moveDown": "Verplaats {{column}} omlaag"
+      "hidden": "Verborgen",
+      "someHidden": "Sommige kolommen zijn verborgen",
+      "alwaysShown": "Altijd zichtbaar",
+      "move": "{{column}} verplaatsen: sleep of gebruik de pijltoetsen omhoog en omlaag",
+      "moved": "{{column}}, positie {{position}} van {{total}}"
+    },
+    "density": "Dichtheid",
+    "display": {
+      "title": "Weergaveopties"
     },
     "defaultView": "Standaardweergave",
-    "unsavedChanges": "Deze weergave heeft niet-opgeslagen wijzigingen",
+    "view": "Weergave",
+    "changed": {
+      "view": "Gewijzigd sinds deze weergave is opgeslagen",
+      "default": "Wijkt af van de standaardweergave"
+    },
+    "defaults": {
+      "board": "Standaard van dit bord",
+      "everyone": "Standaard voor iedereen",
+      "saveBoard": "Opslaan als standaard van dit bord",
+      "saveEveryone": "Opslaan als standaard voor iedereen",
+      "resetBoard": "Dit bord terugzetten naar de standaard voor iedereen"
+    },
     "searchPlaceholder": "Weergaven zoeken",
     "noMatches": "Geen overeenkomende weergaven",
     "sections": {
@@ -2167,7 +2189,7 @@
       "sharedEmpty": "Nog geen gedeelde weergaven"
     },
     "labels": {
-      "myDefault": "Mijn standaard",
+      "startView": "Mijn startweergave",
       "sharedByYou": "Door u gedeeld"
     },
     "visibility": {
@@ -2177,8 +2199,8 @@
     "actions": {
       "delete": "Verwijderen",
       "manage": "Beheren",
-      "setDefault": "Als mijn standaard instellen",
-      "clearDefault": "Mijn standaard wissen",
+      "setStartView": "Als mijn startweergave instellen",
+      "clearStartView": "Niet meer als mijn startweergave gebruiken",
       "copyLink": "Link kopiëren",
       "saveChangesTo": "Wijzigingen opslaan in \"{{name}}\"",
       "saveAsNew": "Opslaan als nieuwe weergave…",
@@ -2213,8 +2235,8 @@
       "saved": "\"{{name}}\" opgeslagen",
       "updated": "\"{{name}}\" bijgewerkt",
       "deleted": "Weergave verwijderd",
-      "defaultSet": "Standaardweergave ingesteld",
-      "defaultCleared": "Standaardweergave gewist",
+      "startViewSet": "Startweergave ingesteld",
+      "startViewCleared": "Startweergave gewist",
       "linkCopied": "Link gekopieerd",
       "droppedReferences": "Sommige items in \"{{name}}\" bestaan niet meer en zijn overgeslagen: {{fields}}"
     },
@@ -2230,7 +2252,7 @@
       "cannotReadList": "U hebt geen toestemming om deze lijst te bekijken.",
       "saveFailed": "De weergave kon niet worden opgeslagen.",
       "deleteFailed": "De weergave kon niet worden verwijderd.",
-      "defaultFailed": "Uw standaardweergave kon niet worden gewijzigd.",
+      "startViewFailed": "Uw startweergave kon niet worden gewijzigd.",
       "copyFailed": "De link kon niet worden gekopieerd."
     },
     "searchNotSavedNote": "Weergaven bewaren uw zoektekst niet."
@@ -2621,6 +2643,7 @@
   },
   "backTo": {
     "previous": "Terug",
+    "ticket": "Terug naar ticket",
     "tickets": "Terug naar tickets",
     "cannedResponses": "Terug naar standaardantwoorden",
     "ticketTemplates": "Terug naar ticketsjablonen",

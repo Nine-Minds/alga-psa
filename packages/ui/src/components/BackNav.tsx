@@ -13,6 +13,7 @@ import { cn } from '../lib/utils';
 /** Every destination a back control can name; each is one full string under `common:backTo.*`. */
 export const BACK_TO_KEYS = [
   'previous',
+  'ticket',
   'tickets',
   'cannedResponses',
   'ticketTemplates',

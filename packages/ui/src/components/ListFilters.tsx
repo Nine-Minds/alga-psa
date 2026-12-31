@@ -8,7 +8,7 @@ import { dateFromString, dateToString } from '../lib/dateInput';
 import { numberToText, textToNumber } from '../lib/numberText';
 import { useFormatters, useTranslation } from '../lib/i18n/client';
 import { cn } from '../lib/utils';
-import type { ClientPickerStatusFilter } from './AsyncClientPicker';
+import { AsyncClientPicker, type ClientPickerStatusFilter } from './AsyncClientPicker';
 import { Button } from './Button';
 import { ClientPicker } from './ClientPicker';
 import { ContactPicker } from './ContactPicker';
@@ -530,6 +530,22 @@ export function clientFilter<const K extends string>({ key, name, offers = 'acti
     // The name of a client can have any length: room for a usual one.
     texts: [name, '0000000000000000'],
     render: (control) => <ClientFilterControl {...control} offers={offers} />,
+  };
+}
+
+/** Several clients; a record of any of them matches. The screen stands inside a `ClientPickerSearchProvider`. */
+export function clientsFilter<const K extends string>({ key, name }: { key: K; name: string }): ListFilter<K, string[]> {
+  return {
+    ...textListParam,
+    key,
+    name,
+    defaultValue: [],
+    valueText: (value, { clientName }) => value.map((id) => clientName(id) || '…').join(', '),
+    clientIds: (value) => value,
+    texts: [name, '0000000000000000'],
+    render: ({ id, value, onChange }) => (
+      <AsyncClientPicker id={id} selectedClientIds={value} onSelectedClientIdsChange={onChange} placeholder={name} />
+    ),
   };
 }
 

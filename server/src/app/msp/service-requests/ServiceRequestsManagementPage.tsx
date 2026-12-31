@@ -135,6 +135,7 @@ export default function ServiceRequestsManagementPage() {
       {
         title: t('management.columns.name'),
         dataIndex: 'name',
+        kind: 'name',
         render: (value, row) => (
           <Link
             href={`/msp/service-requests/${row.definition_id}`}
@@ -147,24 +148,28 @@ export default function ServiceRequestsManagementPage() {
       {
         title: t('management.columns.description'),
         dataIndex: 'description',
+        kind: 'longText',
         keep: 3,
         render: (value) => (value as string | null) ?? '-',
       },
       {
         title: t('management.columns.state'),
         dataIndex: 'lifecycle_state',
+        kind: 'status',
         keep: 1,
         render: (_value, row) => lifecycleLabel(row, t),
       },
       {
         title: t('management.columns.updated'),
         dataIndex: 'updated_at',
+        kind: 'date',
         keep: 2,
         render: (value) => formatDate(new Date(value as string), { dateStyle: 'medium', timeStyle: 'short' }),
       },
       {
         title: t('management.columns.actions'),
         dataIndex: 'definition_id',
+        kind: 'actions',
         keep: 'always',
         render: (_value, row) => (
           <DropdownMenu>

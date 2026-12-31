@@ -2,7 +2,7 @@
 /** @vitest-environment jsdom */
 
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const actionMocks = vi.hoisted(() => ({
@@ -160,10 +160,20 @@ describe('WorkflowList row actions and draft badge', () => {
   });
 
   it('takes the filters along in the link to a workflow', async () => {
-    render(<WorkflowList />);
-    fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
-    await waitFor(() => expect(document.getElementById('workflow-list-open-wf-edited'))
-      .toHaveAttribute('href', `/msp/workflow-editor/wf-edited?returnFilters=${encodeURIComponent(encodeURIComponent('search=edited'))}`));
+    vi.useFakeTimers();
+    try {
+      render(<WorkflowList />);
+      fireEvent.change(screen.getByPlaceholderText('Search workflows...'), { target: { value: 'edited' } });
+      await act(async () => { await vi.runOnlyPendingTimersAsync(); });
+
+      expect(actionMocks.listWorkflowDefinitionsPagedAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: 'edited' }),
+      );
+      expect(screen.getByRole('link', { name: 'Edited after publish' }))
+        .toHaveAttribute('href', `/msp/workflow-editor/wf-edited?returnFilters=${encodeURIComponent(encodeURIComponent('search=edited'))}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers Run for published workflows when the host can start runs, disabled while paused', async () => {

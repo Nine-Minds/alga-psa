@@ -15,7 +15,7 @@ import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { useAddressView } from '@alga-psa/ui/hooks/useAddressView';
 import { useListController, type ListRows } from '@alga-psa/ui/hooks/useListController';
-import { SettingsSection } from '@alga-psa/ui/components/SettingsSection';
+import { SettingsList, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   confirmSalesbuildrMatches,
@@ -192,7 +192,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
 
   const columns: ColumnDefinition<SalesbuildrRecordRow>[] = [
     {
-      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.name'), dataIndex: 'name', kind: 'name', sortable: false,
       render: (_value, row) => (
         <div>
           <div className="font-medium">{row.name}{outcomeBadge(row.outcome)}</div>
@@ -201,7 +201,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       ),
     },
     {
-      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', keep: 1, minWidth: '200px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.match'), dataIndex: 'externalId', kind: 'longText', keep: 1, sortable: false,
       render: (_value, row) => {
         if (row.status === 'proposed') {
           return (
@@ -230,7 +230,7 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', keep: 2, minWidth: '170px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.status'), dataIndex: 'status', kind: 'status', keep: 2, sortable: false,
       render: (_value, row) => {
         const reason = problem(row);
         return (
@@ -249,7 +249,9 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
       },
     },
     {
-      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', keep: 'always', minWidth: '210px', sortable: false,
+      title: t('integrations.salesbuildr.records.columns.actions'), dataIndex: 'algaId', kind: 'actions', keep: 'always', sortable: false,
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '430px',
       render: (_value, row) => (
         <div className="flex flex-wrap gap-1">
           {row.conflict && !row.conflict.applying && (
@@ -297,26 +299,28 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
           {t('integrations.salesbuildr.records.counts', counts)}
         </p>
       )}
-      <ListFilterToolbar
-        controller={list}
-        end={(counts?.review ?? 0) > 0 && (
-          <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
-            {t('integrations.salesbuildr.records.confirmAll')}
-          </Button>
-        )}
-      />
-      {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
-      {!list.loading && !loadError && list.rows.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
-      )}
-      {list.rows.length > 0 && (
-        <DataTable
-          id={`salesbuildr-records-${entity}`}
-          columns={columns}
-          pagination
-          {...list.table}
+      <SettingsList>
+        <ListFilterToolbar
+          controller={list}
+          end={(counts?.review ?? 0) > 0 && (
+            <Button id={`salesbuildr-confirm-all-${entity}`} variant="outline" disabled={busy} onClick={() => void confirmAll()}>
+              {t('integrations.salesbuildr.records.confirmAll')}
+            </Button>
+          )}
         />
-      )}
+        {entity === 'client' && <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.records.companyNumberNote')}</p>}
+        {!list.loading && !loadError && list.rows.length === 0 && (
+          <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.records.empty')}</p>
+        )}
+        {list.rows.length > 0 && (
+          <DataTable
+            id={`salesbuildr-records-${entity}`}
+            columns={columns}
+            pagination
+            {...list.table}
+          />
+        )}
+      </SettingsList>
       {review && (
         <SalesbuildrOpportunityConflictDialog
           linkId={review.linkId}

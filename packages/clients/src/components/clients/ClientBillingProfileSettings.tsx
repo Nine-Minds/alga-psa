@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { isValidEmail } from '@alga-psa/core';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
@@ -514,6 +515,14 @@ export function ClientBillingProfileSettings({
           <p id="profile-card-on-file" className="text-sm">
             {cardOnFileText}
           </p>
+          {cardOnFile?.type === 'credit_card' && cardOnFile.status === 'requires_update' && (
+            <p className="flex items-center gap-1 text-sm text-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('clientBillingProfileSettings.cardOnFileStopped', {
+                defaultValue: "This card can't be charged. The client must add this card again or use another one in the client portal.",
+              })}
+            </p>
+          )}
           <p className="text-xs text-gray-500">
             {t('clientBillingProfileSettings.cardOnFileHint', {
               defaultValue: 'Saved cards are managed by the client in the client portal.',

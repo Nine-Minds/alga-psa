@@ -33,6 +33,7 @@ import {
   snapshotContractToScenario,
 } from "@ee/lib/billing/simulator";
 import { assumptionKey } from "@ee/lib/billing/simulator/syntheticActivity";
+import { ContractLineServiceConfigurationService } from "@alga-psa/billing/services/contractLineServiceConfigurationService";
 import { generateInvoiceForNormalizedSelectionInputs } from "@alga-psa/billing/actions/invoiceGeneration";
 import { buildContractCadenceDueSelectionInput } from "@alga-psa/shared/billingClients/recurringRunExecutionIdentity";
 import { fingerprintTenantTables } from "../utils/tableFingerprint";
@@ -997,6 +998,123 @@ describe("Contract simulator – migrated-schema integration", () => {
       .sort(compareSemanticLines);
     expect(liveDetail).toEqual(simulationDetail);
   }, 120_000);
+
+  it.each([
+    { pricingBasis: "unit", expected: 27_000 },
+    // The app now refuses this state, but lines saved before the refusal still
+    // hold it, and billing charges the $100.00 catalog price, not the member's
+    // $90.00 custom rate.
+    { pricingBasis: "bundle", expected: 10_000 },
+  ])(
+    "matches production for a $pricingBasis Fixed service priced only by its custom rate",
+    async ({ pricingBasis, expected }) => {
+      const lineId = fixture.lines.fixed;
+      const member = { tenant: context.tenantId, contract_line_id: lineId };
+      const config = await context
+        .db("contract_line_service_configuration")
+        .where(member)
+        .first("config_id");
+      for (const table of [
+        "contract_line_service_fixed_config",
+        "contract_line_service_configuration",
+      ]) {
+        await context
+          .db(table)
+          .where({ tenant: context.tenantId, config_id: config.config_id })
+          .delete();
+      }
+      await context.db("contract_line_services").where(member).delete();
+      await context
+        .db("contract_lines")
+        .where(member)
+        .update({ custom_rate: null, cadence_owner: "contract" });
+      await context
+        .db("contract_pricing_schedules")
+        .where({ tenant: context.tenantId, contract_id: fixture.contractId })
+        .delete();
+      // The writes POST /contract-lines/{id}/services makes for a custom_rate. The
+      // bundled rate goes in directly afterwards, as the service refuses it.
+      await context
+        .db("contract_line_services")
+        .insert({ ...member, service_id: fixture.services.fixed });
+      const added = await new ContractLineServiceConfigurationService(
+        context.db,
+        context.tenantId,
+      ).createConfiguration(
+        {
+          ...member,
+          service_id: fixture.services.fixed,
+          configuration_type: "Fixed",
+          custom_rate: pricingBasis === "unit" ? 9_000 : undefined,
+          quantity: pricingBasis === "unit" ? 3 : 1,
+        },
+        { pricing_basis: pricingBasis as "unit" | "bundle" },
+      );
+      expect(added).toEqual(expect.any(String));
+      if (pricingBasis === "bundle") {
+        await context
+          .db("contract_line_service_configuration")
+          .where({ tenant: context.tenantId, config_id: added })
+          .update({ custom_rate: 9_000 });
+      }
+      const stored = await context
+        .db("contract_line_service_configuration as c")
+        .join("contract_line_service_fixed_config as f", function () {
+          this.on("f.tenant", "c.tenant").andOn("f.config_id", "c.config_id");
+        })
+        .where({ "c.tenant": context.tenantId, "c.config_id": added })
+        .first("c.custom_rate", "f.base_rate");
+      expect(Number(stored.custom_rate)).toBe(9_000);
+      expect(stored.base_rate).toBeNull();
+
+      const scenario = await snapshotContractToScenario(
+        context.db,
+        context.tenantId,
+        {
+          contractId: fixture.contractId,
+          clientContractId: fixture.clientContractId,
+        },
+      );
+      scenario.lines = scenario.lines.filter((line) => line.key === lineId);
+      for (const line of scenario.lines) line.cadence_owner = "contract";
+      scenario.horizon = { start_date: "2025-02-15T00:00:00Z", period_count: 2 };
+      await persistScenarioServicePeriods(context, scenario);
+      const simulated = await simulateContractScenario(
+        context.db,
+        context.tenantId,
+        scenario,
+      );
+      const invoice = await generateInvoiceForNormalizedSelectionInputs({
+        user: {
+          user_id: context.userId,
+          user_type: "internal",
+          tenant: context.tenantId,
+        } as never,
+        tenant: context.tenantId,
+        knex: context.db,
+        normalizedSelectorInputs: [
+          buildContractCadenceDueSelectionInput({
+            clientId: context.clientId,
+            contractId: fixture.contractId,
+            contractLineId: lineId,
+            windowStart: "2025-02-15T00:00:00Z",
+            windowEnd: "2025-03-15T00:00:00Z",
+          }),
+        ],
+      });
+      const persisted = await context
+        .db("invoice_charges")
+        .where({ tenant: context.tenantId, invoice_id: invoice?.invoice_id })
+        .select("net_amount");
+      const net = (charges: Array<{ net_amount?: unknown }>) =>
+        charges.reduce((sum, charge) => sum + Number(charge.net_amount), 0);
+      expect(net(persisted)).toBe(expected);
+      expect(
+        net(simulated.periods.find((period) => period.lines.length > 0)?.lines ?? []),
+      ).toBe(expected);
+    },
+    120_000,
+  );
 
   it("rejects cross-tenant contract, client, service, and replay references", async () => {
     const otherTenant = await createTenant(

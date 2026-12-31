@@ -2,7 +2,8 @@ import { mainStreamCommentSql } from '../../../../lib/commentAudience';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { getActionRegistryV2 } from '../../registries/actionRegistry';
+import { authorizeAssetsForAction, createAssetReadContext } from '@alga-psa/authorization/assetReadAuthorization';
+import { getActionRegistryV2, type ActionContext } from '../../registries/actionRegistry';
 import { getWorkflowEmailProvider } from '../../registries/workflowEmailRegistry';
 import { TicketModel } from '../../../../models/ticketModel';
 import { ticketStatusClockPatch } from '../../../../lib/ticketStatusClock';
@@ -445,6 +446,41 @@ function workflowTicketAssignmentScope(assignment: WorkflowTicketAssignmentInput
     teamIds: assignment.primary?.type === 'team' && assignment.primary.id ? [assignment.primary.id] : []
   };
 }
+
+/**
+ * The rule every way of attaching an asset to a ticket shares, applied to `tickets.link_entities` for an asset:
+ * the acting user is internal, may read the asset at record level (an unreadable asset answers as not found, the
+ * same as a missing one) and the asset belongs to the ticket's client. A missing ticket or asset is left to
+ * linkTicketEntity, which reports it.
+ */
+async function assertWorkflowAssetLinkAllowed(
+  ctx: ActionContext,
+  tx: Pick<TenantTxContext, 'tenantId' | 'trx' | 'actorUserId'>,
+  ticketId: string,
+  assetId: string
+): Promise<void> {
+  const db = tenantDb(tx.trx, tx.tenantId);
+  const actor = await db.table('users').where({ user_id: tx.actorUserId }).first('user_type');
+  if (actor?.user_type !== 'internal') {
+    throwActionError(ctx, { category: 'ActionError', code: 'FORBIDDEN', message: 'Permission denied: Cannot link assets to tickets' });
+  }
+  const ticket = await db.table('tickets').where({ ticket_id: ticketId }).first('client_id');
+  const asset = await db.table('assets').where({ asset_id: assetId }).first('asset_id', 'client_id');
+  if (!ticket || !asset) return;
+
+  const readContext = await createAssetReadContext(tx.trx, tx.tenantId, {
+    user_id: tx.actorUserId,
+    user_type: 'internal',
+  });
+  const [decision] = await authorizeAssetsForAction(tx.trx, tx.tenantId, readContext, [asset], 'read');
+  if (!decision.allowed) {
+    throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Asset not found' });
+  }
+  if (!ticket.client_id || !asset.client_id || ticket.client_id !== asset.client_id) {
+    throwActionError(ctx, { category: 'ActionError', code: 'VALIDATION_ERROR', message: 'Asset does not belong to the ticket\'s client' });
+  }
+}
+
 
 export function registerTicketActions(): void {
   const registry = getActionRegistryV2();
@@ -1533,6 +1569,9 @@ export function registerTicketActions(): void {
     handler: async (input, ctx, tx) => {
       // Asset links are canonical in asset_associations (shared with the UI/REST/RMM paths);
       // other types live in ticket_entity_links. See shared/services/tickets/ticketLinks.ts.
+      if (input.entity_type === 'asset') {
+        await assertWorkflowAssetLinkAllowed(ctx, tx, input.ticket_id, input.entity_id);
+      }
       let result;
       try {
         result = await linkTicketEntity(tx.trx, tx.tenantId, {

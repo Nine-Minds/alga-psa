@@ -407,7 +407,7 @@ export const ticketConversationMessageAddedEventPayloadSchema = TicketDomainEven
   kind: z.enum(['internal', 'email']).describe('Conversation kind'),
   audience: z.enum(['organization_private', 'shared_it']).describe('Conversation audience'),
   direction: z.enum(['internal', 'inbound', 'outbound']).describe('Message direction'),
-  authorType: z.enum(['internal', 'client', 'contact', 'system', 'unknown']).describe('Comment author type'),
+  authorType: z.enum(['internal', 'client', 'contact', 'system', 'unknown', 'ai']).describe('Comment author type'),
 }).strict().describe('A message was published in a named ticket conversation');
 
 export type TicketConversationMessageAddedEventPayload = z.infer<typeof ticketConversationMessageAddedEventPayloadSchema>;

@@ -79,6 +79,21 @@ describe('ListPage', () => {
 });
 
 describe('ListPageActions', () => {
+  it('puts a destructive action first in the row and last in the menu', async () => {
+    render(
+      <ListPageActions
+        id="client"
+        secondary={[{ id: 'merge', label: 'Merge', onSelect: vi.fn() }, { id: 'delete', label: 'Delete', onSelect: vi.fn(), destructive: true }]}
+        primary={<button>Edit details</button>}
+      />,
+    );
+    expect(screen.getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual([
+      'Delete', 'Merge', 'More actions', 'Edit details',
+    ]);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Merge', 'Delete']);
+  });
+
   it('keeps the primary button last and offers the secondary ones in a menu for a narrow row', () => {
     const onSelect = vi.fn();
     render(
@@ -96,6 +111,13 @@ describe('ListPageActions', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(document.getElementById('import')!.parentElement).toHaveClass('hidden', '@3xl:contents');
     expect(document.getElementById('projects-more')!.parentElement).toHaveClass('@3xl:hidden');
+  });
+
+  it('folds more than four secondary buttons earlier, so the name keeps its line', () => {
+    const secondary = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id, onSelect: vi.fn() }));
+    render(<ListPageActions id="project" secondary={secondary} />);
+    expect(document.getElementById('a')!.parentElement).toHaveClass('hidden', '@7xl:contents');
+    expect(document.getElementById('project-more')!.parentElement).toHaveClass('@7xl:hidden');
   });
 
   it('keeps a create action out of the menu, beside the primary button', () => {

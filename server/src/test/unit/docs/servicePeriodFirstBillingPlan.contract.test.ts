@@ -143,6 +143,9 @@ const billingCycleAlignmentPostInventoryRefs = new Set([
   // Per-seat recurring services (feature/contract-services-per-seat-recurring-quantities)
   // seed billing_cycle_alignment in their preset fixtures after the snapshot.
   'server/src/test/integration/contractServicesPerSeatPreset.integration.test.ts',
+  // Bundled-service rate refusal coverage seeds billing_cycle_alignment in its
+  // preset fixtures; it landed after the pass-0 snapshot.
+  'server/src/test/integration/bundledServiceRate.writePaths.integration.test.ts',
   // Hourly minimum/rounding defaults moved onto the contract line
   // (fix/contract_hourly_defaults); the detailed-projection regression test
   // seeds billing_cycle_alignment on its row fixtures and landed after the
@@ -198,6 +201,9 @@ const billingCycleAlignmentPostInventoryRemovals = new Set([
 // pass-0 inventory snapshot was taken (recurring service-period ledger work
 // landed after the inventory was captured).
 const servicePeriodPostInventoryRefs = new Set([
+  // alga-2026-0003874: the mixed fixed line suite supplies a service period so the
+  // engine can settle prorated coverage.
+  'packages/billing/tests/contractBilling.mixedFixedLine.test.ts',
   // alga-2026-0003876: the contract line save suite seeds a service period to prove
   // which boundary view mode reads saved unit pricing at.
   'packages/billing/tests/contractLineSave.db.test.ts',

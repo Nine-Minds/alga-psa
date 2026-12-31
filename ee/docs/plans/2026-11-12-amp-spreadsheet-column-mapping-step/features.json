@@ -1,0 +1,8 @@
+[
+  { "id": "F001", "description": "One signature function over the ordered headers, ignoring case and surrounding whitespace", "implemented": false, "prdRefs": ["1. Reuse a confirmed mapping"] },
+  { "id": "F002", "description": "Starting an import with a confirmed mapping saves it as the automatic profile for the tenant, record type and signature in the existing migration_mapping_profiles table", "implemented": false, "prdRefs": ["1. Reuse a confirmed mapping"] },
+  { "id": "F003", "description": "Main's existing inspect endpoint proposes the saved mapping for a matching signature, drops entries that are no longer valid, and falls back to the inferred mapping", "implemented": false, "prdRefs": ["1. Reuse a confirmed mapping"] },
+  { "id": "F004", "description": "Main's existing mapping step says when the proposal is a saved mapping and offers Reset to automatic, translated in every locale", "implemented": false, "prdRefs": ["1. Reuse a confirmed mapping"] },
+  { "id": "F005", "description": "Repeated workbook headers are made unique with the CSV rule, so every column can be mapped and its values are kept", "implemented": false, "prdRefs": ["2. Keep repeated Excel columns"] },
+  { "id": "F006", "description": "docs/reference/amp describes saved mapping reuse and repeated headers", "implemented": false, "prdRefs": ["Scope"] }
+]

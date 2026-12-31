@@ -1,7 +1,9 @@
 'use client';
 
 import React from 'react';
-import { Copy, CheckCircle2, AlertTriangle, XCircle, Clock, Info } from 'lucide-react';
+import { Copy, CheckCircle2, AlertTriangle, XCircle, Clock } from 'lucide-react';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { SettingsFact, SettingsFacts } from '@alga-psa/ui/components/SettingsSection';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -21,26 +23,26 @@ type DetectionStatus = 'matched' | 'mismatch' | 'missing' | 'unknown';
 
 const STATUS_STYLES: Record<
   DetectionStatus,
-  { labelKey: string; className: string; icon: React.ReactNode }
+  { labelKey: string; variant: BadgeVariant; icon: React.ReactNode }
 > = {
   matched: {
     labelKey: 'managed.dnsRecords.status.matched',
-    className: 'text-emerald-600 bg-emerald-500/10 border border-emerald-500/30',
+    variant: 'success',
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
   },
   mismatch: {
     labelKey: 'managed.dnsRecords.status.mismatch',
-    className: 'text-amber-600 bg-amber-500/10 border border-amber-500/30',
+    variant: 'warning',
     icon: <AlertTriangle className="h-3.5 w-3.5" />,
   },
   missing: {
     labelKey: 'managed.dnsRecords.status.missing',
-    className: 'text-destructive bg-red-500/10 border border-red-500/30',
+    variant: 'error',
     icon: <XCircle className="h-3.5 w-3.5" />,
   },
   unknown: {
     labelKey: 'managed.dnsRecords.status.unknown',
-    className: 'text-gray-600 bg-gray-500/10 border border-gray-500/30',
+    variant: 'default-muted',
     icon: <Clock className="h-3.5 w-3.5" />,
   },
 };
@@ -125,11 +127,11 @@ function CopyField({
   muted?: boolean;
 }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-label">
       <Label className="text-xs text-gray-500">{label}</Label>
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-toolbar">
         <code
-          className={`flex-1 break-all rounded bg-gray-100 px-2 py-1 text-xs ${muted ? 'text-gray-500' : 'text-gray-800'}`}
+          className={`flex min-h-control flex-1 items-center break-all rounded bg-gray-100 px-control-x py-fact text-xs ${muted ? 'text-gray-500' : 'text-gray-800'}`}
         >
           {value}
         </code>
@@ -155,12 +157,12 @@ function DetectedValues({ values }: { values: string[] }) {
   }
 
   return (
-    <div className="text-xs text-gray-600 space-y-1">
+    <div className="text-xs text-gray-600 space-y-fact">
       <span className="font-medium text-gray-700">{t('managed.dnsRecords.detectedValues')}</span>
-      <ul className="list-disc pl-5 space-y-1">
+      <ul className="list-inside list-disc space-y-fact">
         {values.map((value, valueIndex) => (
           <li key={`${value}-${valueIndex}`}>
-            <code className="rounded bg-gray-100 px-1 py-0.5 text-[11px]">{value}</code>
+            <code className="break-all">{value}</code>
           </li>
         ))}
       </ul>
@@ -210,10 +212,11 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
       ) : null}
 
       {zone ? (
-        <div className="flex gap-2 rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
-          <Info className="h-4 w-4 shrink-0 mt-0.5" />
-          <p>{t('managed.dnsRecords.hostHint', { domain: zone })}</p>
-        </div>
+        <Alert variant="info">
+          <AlertDescription>
+            <p className="break-words">{t('managed.dnsRecords.hostHint', { domain: zone })}</p>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
       {records.map((record, index) => {
@@ -230,9 +233,7 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
             data-record-type={record.type}
             data-dns-status={status}
           >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase text-gray-500">{record.type}</span>
-              </div>
+              <div className="text-xs font-semibold uppercase text-gray-500">{record.type}</div>
 
               <CopyField
                 label={t('managed.dnsRecords.hostLabel')}
@@ -264,15 +265,16 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
                 automationId="managed-domain-copy-dns"
               />
 
-            <div className="flex flex-wrap gap-2 items-center">
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle.className}`}
+            <div className="flex flex-wrap items-center gap-toolbar">
+              <Badge
+                variant={statusStyle.variant}
+                className="gap-fact"
                 data-automation-id="managed-domain-dns-status"
                 data-status={status}
               >
                 {statusStyle.icon}
                 {t(statusStyle.labelKey)}
-              </span>
+              </Badge>
               {detection?.checkedAt ? (
                 <span className="text-[11px] text-gray-500">
                   {t('managed.dnsRecords.checkedAt', { checkedAt: formatTimestamp(detection.checkedAt) ?? detection.checkedAt })}
@@ -294,14 +296,14 @@ export default function DnsRecordInstructions({ records, emptyMessage, detection
             ) : null}
 
             {status === 'mismatch' && detection ? (
-              <div className="text-xs text-warning space-y-1">
+              <div className="text-xs text-warning space-y-fact">
                 <p>{t('managed.dnsRecords.mismatchHelp')}</p>
                 <DetectedValues values={detection.values} />
               </div>
             ) : null}
 
             {status === 'matched' && detection ? (
-              <div className="text-xs text-emerald-700 space-y-1">
+              <div className="text-xs text-emerald-700 space-y-fact">
                 <p>{t('managed.dnsRecords.matchedHelp')}</p>
                 <DetectedValues values={detection.values} />
               </div>

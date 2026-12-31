@@ -601,8 +601,7 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.name'),
       dataIndex: 'name',
-      width: '20%',
-      minWidth: '150px',
+      kind: 'name',
       render: (value: string) => (
         <span className="text-gray-700 font-medium">{value}</span>
       ),
@@ -610,9 +609,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.description'),
       dataIndex: 'description',
+      kind: 'longText',
       keep: 4,
-      width: '25%',
-      minWidth: '170px',
       render: (value: string | null) => (
         <span className="text-gray-600">{value || '-'}</span>
       ),
@@ -620,9 +618,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.scope'),
       dataIndex: 'client_id',
+      kind: 'text',
       keep: 3,
-      width: '12%',
-      minWidth: '110px',
       render: (_value: string | null, record: IChecklistTemplate) => (
         <span className="text-gray-600">
           {record.client_id
@@ -634,9 +631,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.items'),
       dataIndex: 'items',
+      kind: 'number',
       keep: 2,
-      width: '12%',
-      minWidth: '90px',
       render: (value: IChecklistTemplateItem[] | undefined) => (
         <span className="text-gray-600">{value?.length || 0}</span>
       ),
@@ -644,9 +640,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.status'),
       dataIndex: 'is_active',
+      kind: 'status',
       keep: 1,
-      width: '15%',
-      minWidth: '140px',
       render: (value: boolean, record: IChecklistTemplate) => (
         <div className="flex items-center space-x-2">
           <span className="text-sm text-gray-600">
@@ -674,9 +669,8 @@ const ChecklistTemplatesSettings: React.FC = () => {
     {
       title: t('ticketing.checklistTemplates.table.actions'),
       dataIndex: 'template_id',
+      kind: 'actions',
       keep: 'always',
-      width: '8%',
-      minWidth: '90px',
       render: (value: string, record: IChecklistTemplate) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

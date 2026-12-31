@@ -192,7 +192,6 @@ export default function OpportunitiesSettingsBody() {
       mode="edit"
       isSaving={saving}
       onSave={save}
-      className="justify-start"
     />
   );
 
@@ -415,7 +414,6 @@ export default function OpportunitiesSettingsBody() {
                   setSavingVoice(false);
                 }
               }}
-              className="justify-start"
             />
           </SettingsSection>
         </SettingsSections>

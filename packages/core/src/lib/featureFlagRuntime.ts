@@ -32,6 +32,7 @@ const DEFAULT_BOOLEAN_FLAGS: Record<string, boolean> = {
   'alga-pay': false,
   'marketplace-core': false,
   'marketplace-subscriptions': false,
+  'tax-provider-engine': false,
 };
 
 const DEFAULT_VARIANT_FLAGS: Record<string, string> = {

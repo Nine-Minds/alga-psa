@@ -130,6 +130,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.stage', 'Stage'),
         dataIndex: 'stage',
+        kind: 'name',
         render: (_value: unknown, stageRow: IOpportunityPipelineReportStage) => {
           const label = OPPORTUNITY_STAGE_LABELS[stageRow.stage];
           return (
@@ -157,6 +158,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.reports.deals', 'Deals'),
         dataIndex: 'opportunity_count',
+        kind: 'number',
         keep: 2,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
@@ -167,6 +169,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.mrr', 'Recurring'),
         dataIndex: 'mrr_cents',
+        kind: 'number',
         keep: 3,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
@@ -177,6 +180,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.list.oneTime', 'One-time'),
         dataIndex: 'one_time_cents',
+        kind: 'number',
         keep: 4,
         headerClassName: 'text-right',
         cellClassName: 'text-right',
@@ -187,6 +191,7 @@ export function OpportunityReportsView({
       {
         title: t('opportunities.reports.weighted', 'Weighted forecast'),
         dataIndex: 'weighted_mrr_cents',
+        kind: 'number',
         keep: 1,
         headerClassName: 'text-right',
         cellClassName: 'text-right',

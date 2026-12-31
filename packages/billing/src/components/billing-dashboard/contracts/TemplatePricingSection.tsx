@@ -94,14 +94,26 @@ export function TemplatePricingSection({ templateId, reloadToken }: TemplatePric
   const setAmount = (currency: string, slotKey: string, cents: number | undefined) =>
     setDrafts((prev) => ({ ...prev, [currency]: { ...prev[currency], [slotKey]: cents } }));
 
-  const save = (currency: string) =>
-    run(() => {
-      const amounts: Record<string, number> = {};
+  const save = (currency: string) => {
+    const free = rows.find((slot) => slot.per_unit_fixed_rate && drafts[currency]?.[slot.slot_key] === 0);
+    if (free) {
+      setError(t('templateDetail.pricing.unitRateZero', {
+        defaultValue: 'Enter a price above zero for "{{service}}", or leave it blank and set the price when you create the contract.',
+        service: free.service_name ?? free.label,
+      }));
+      return Promise.resolve();
+    }
+    return run(() => {
+      const stored = pricing.sets.find((set) => set.currency_code === currency)?.amounts;
+      const amounts: Record<string, number | null> = {};
       for (const [key, value] of Object.entries(drafts[currency] ?? {})) {
         if (value !== undefined) amounts[key] = value;
+        // Blanked: clear the stored price. A blank that was never stored is omitted.
+        else if (stored?.[key] !== undefined) amounts[key] = null;
       }
       return saveContractTemplatePriceSet(templateId, currency, amounts);
     });
+  };
 
   const remove = (currency: string) => {
     const persisted = pricing.sets.some((set) => set.currency_code === currency);

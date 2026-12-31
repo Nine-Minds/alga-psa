@@ -240,8 +240,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.admin.columns.user'),
       dataIndex: 'username',
-      width: '15%',
-      minWidth: '130px',
+      kind: 'name',
       render: (_: string, record: AdminApiKey) => {
         const name = [record.first_name, record.last_name].filter(Boolean).join(' ');
         const displayName = name || record.username;
@@ -257,39 +256,36 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.description'),
       dataIndex: 'description',
+      kind: 'text',
       keep: 1,
-      width: '20%',
-      minWidth: '140px',
     },
     {
       title: t('security.apiKeys.list.columns.created'),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 6,
-      width: '15%',
-      minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('security.apiKeys.list.columns.lastUsed'),
       dataIndex: 'last_used_at',
+      kind: 'date',
       keep: 4,
-      width: '15%',
-      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
     },
     {
       title: t('security.apiKeys.list.columns.expires'),
       dataIndex: 'expires_at',
+      kind: 'date',
       keep: 3,
-      width: '15%',
-      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never'),
     },
     {
       title: t('security.apiKeys.rateLimit.columnTitle'),
       dataIndex: 'api_key_id',
+      kind: 'longText',
       keep: 5,
-      width: '25%',
+      // Holds number fields and up to three buttons, which cannot end in "…".
       minWidth: '230px',
       render: (_: string, record: AdminApiKey) => {
         const view = rateLimitsByKey[record.api_key_id];
@@ -404,9 +400,8 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.status'),
       dataIndex: 'active',
+      kind: 'status',
       keep: 2,
-      width: '10%',
-      minWidth: '96px',
       render: (value: boolean) => (
         <Badge variant={value ? 'success' : 'error'}>
           {value ? t('security.apiKeys.list.status.active') : t('security.apiKeys.list.status.inactive')}
@@ -416,8 +411,7 @@ export default function AdminApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.actions'),
       dataIndex: 'actions',
-      width: '10%',
-      minWidth: '130px',
+      kind: 'actions',
       render: (_: any, record: AdminApiKey) => (
         record.active ? (
           <Button

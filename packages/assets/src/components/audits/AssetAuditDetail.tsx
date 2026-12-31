@@ -282,7 +282,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.asset', { defaultValue: 'Asset' }),
         dataIndex: 'asset_name',
-        minWidth: '160px',
+        kind: 'name',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
           <button
             id={`${id}-asset-link-${row.asset_id}`}
@@ -300,15 +300,15 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.type', { defaultValue: 'Type' }),
         dataIndex: 'asset_type',
+        kind: 'text',
         keep: 4,
-        minWidth: '110px',
         render: (value: unknown) => typeLabel(value as string | null),
       },
       {
         title: t('assetAudits.items.columns.serial', { defaultValue: 'Serial / tag' }),
         dataIndex: 'serial_number',
+        kind: 'identifier',
         keep: 2,
-        minWidth: '120px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
           <span className="font-mono text-xs">
             {[row.serial_number, row.asset_tag].filter(Boolean).join(' / ') || '—'}
@@ -318,8 +318,8 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.result', { defaultValue: 'Result' }),
         dataIndex: 'result',
+        kind: 'status',
         keep: 1,
-        minWidth: '104px',
         render: (value: unknown) => (
           <BentoChip tone={auditResultTone(value as AssetAuditItemResult)}>
             {auditResultLabel(t, value as AssetAuditItemResult)}
@@ -329,33 +329,35 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
       {
         title: t('assetAudits.items.columns.method', { defaultValue: 'Method' }),
         dataIndex: 'method',
+        kind: 'text',
         keep: 5,
-        minWidth: '96px',
         render: (value: unknown) => auditMethodLabel(t, value as string | null),
       },
       {
         title: t('assetAudits.items.columns.markedBy', { defaultValue: 'Marked by' }),
         dataIndex: 'marked_by_name',
+        kind: 'person',
         keep: 3,
-        minWidth: '120px',
         render: (value: unknown) => (value as string) || '—',
       },
       {
         title: t('assetAudits.items.columns.markedAt', { defaultValue: 'Marked at' }),
         dataIndex: 'marked_at',
+        kind: 'date',
         keep: 6,
-        minWidth: '130px',
         render: (value: unknown) => formatAuditDateTime(value as string | null, i18n?.language),
       },
       {
         title: t('assetAudits.items.columns.actions', { defaultValue: 'Actions' }),
         dataIndex: 'asset_id',
+        kind: 'actions',
         keep: 'always',
         sortable: false,
-        width: '18%',
-        minWidth: '180px',
+        // Row buttons cannot end in "…": wide enough for "Mark present" in every language. Where "Undo"
+        // and "Add ticket" are longer they do not shrink, so "Add ticket" shows its plus alone.
+        minWidth: '260px',
         render: (_value: unknown, row: AssetAuditItemRecord) => (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 [&>*]:shrink-0">
             {mayAct && row.result === 'expected' ? (
               <Button
                 id={`${id}-mark-present-button-${row.asset_id}`}

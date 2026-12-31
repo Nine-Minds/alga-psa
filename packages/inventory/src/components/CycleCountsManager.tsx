@@ -253,10 +253,11 @@ export function CycleCountsManager({
   };
 
   const columns: ColumnDefinition<SessionRow>[] = [
-    { title: t('counts.fields.location', 'Location'), dataIndex: 'location_name', render: (v: any, rec) => v || rec.location_id },
+    { title: t('counts.fields.location', 'Location'), dataIndex: 'location_name', kind: 'name', render: (v: any, rec) => v || rec.location_id },
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 1,
       render: (v: any) => {
         const meta = STATUS_BADGES[v] ?? { label: String(v), variant: 'secondary' as BadgeVariant };
@@ -270,20 +271,22 @@ export function CycleCountsManager({
     {
       title: t('counts.columns.progress', 'Progress'),
       dataIndex: 'line_count',
+      kind: 'number',
       keep: 2,
       render: (_: any, rec) => t('counts.progressValue', '{{counted}} of {{total}} counted', { counted: rec.counted_count, total: rec.line_count }),
     },
     {
       title: t('counts.columns.started', 'Started'),
       dataIndex: 'started_at',
+      kind: 'date',
       keep: 3,
       render: (v: any) => (v ? new Date(v).toLocaleDateString() : t('common.emptyValue', '—')),
     },
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'session_id',
+      kind: 'actions',
       keep: 'always',
-      width: '120px',
       render: (_: any, rec) => (
         <Button id={`open-count-${rec.session_id}`} variant="outline" size="sm" onClick={() => openDetail(rec.session_id)}>
           {t('counts.open', 'Open')}

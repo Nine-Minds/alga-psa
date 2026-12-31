@@ -559,12 +559,14 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.serialNumber', 'Serial number'),
       dataIndex: 'serial_number',
+      kind: 'identifier',
       render: (value: string | null | undefined) =>
         value ? <span className="font-mono">{value}</span> : emptyCell,
     },
     {
       title: t('stockUnits.columns.product', 'Product'),
       dataIndex: 'product_name',
+      kind: 'text',
       keep: 1,
       render: (_value: unknown, record: IStockUnit) =>
         record.product_name ? <span>{record.product_name}</span> : emptyCell,
@@ -572,6 +574,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.macAddress', 'MAC address'),
       dataIndex: 'mac_address',
+      kind: 'identifier',
       keep: 7,
       render: (value: string | null | undefined) => {
         const mac = fmtMac(value);
@@ -581,6 +584,7 @@ export function StockUnitsManager({
     {
       title: t('common.status', 'Status'),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (v: any, record: IStockUnit) => (
         <div className="flex flex-col items-start gap-0.5">
@@ -600,6 +604,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.location', 'Location'),
       dataIndex: 'location_id',
+      kind: 'text',
       keep: 3,
       render: (_value: unknown, record: IStockUnit) =>
         record.location_name ? <span>{record.location_name}</span> : emptyCell,
@@ -607,6 +612,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.client', 'Client'),
       dataIndex: 'client_id',
+      kind: 'person',
       keep: 4,
       render: (_value: unknown, record: IStockUnit) => (
         <ClientNameCell clientId={record.client_id} clientName={record.client_name} />
@@ -615,6 +621,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.warrantyExpires', 'Warranty expires'),
       dataIndex: 'warranty_expires_at',
+      kind: 'date',
       keep: 5,
       render: (value: string | Date | null | undefined) => {
         const d = fmtDate(value);
@@ -624,6 +631,7 @@ export function StockUnitsManager({
     {
       title: t('stockUnits.columns.unitCost', 'Unit cost'),
       dataIndex: 'unit_cost',
+      kind: 'number',
       keep: 6,
       headerClassName: 'text-right',
       cellClassName: 'text-right tabular-nums',
@@ -635,8 +643,10 @@ export function StockUnitsManager({
     {
       title: t('common.actions', 'Actions'),
       dataIndex: 'unit_id',
+      kind: 'actions',
       keep: 'always',
-      width: '300px',
+      // Row buttons cannot end in "…": wide enough for them in every language.
+      minWidth: '500px',
       headerClassName: 'text-right',
       sortable: false,
       render: (_value: unknown, rec: IStockUnit) => (

@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Pro trial active — {{count}} days remaining.",
     "trialDaysRemaining_many": "Pro trial active — {{count}} days remaining.",
     "trialExpiresIn_few": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
-    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features."
+    "trialExpiresIn_many": "Pro trial expires in {{count}} days. Enter a license key to keep Pro features.",
+    "trialWithWrongTenantLicense": "Pro trial active until {{date}}. The stored license was issued for a different appliance and will not take over after that. Activate the correct license to keep Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -176,7 +177,10 @@
     "showingOfTotal": "Showing {{shown}} of {{total}} — type to narrow",
     "selected": "Selected",
     "selectedOption": "Selected {{label}}",
-    "useCustomValue": "Use \"{{value}}\""
+    "useCustomValue": "Use \"{{value}}\"",
+    "attention_one": "{{count}} field needs attention",
+    "attention_other": "{{count}} fields need attention",
+    "helpFor": "Help for {{label}}"
   },
   "pickers": {
     "addNewClient": "New client",
@@ -1725,7 +1729,7 @@
     "teamsTab": {
       "signedInAs": "Signed in as {{name}}",
       "openInFullPsa": "Open in full PSA",
-      "iframeTitle": "{{destination}} in AlgaPSA",
+      "iframeTitle": "{{destination}} in {{appName}}",
       "fullPsaHint": "Use \"Open in full PSA\" for richer context than a Teams card can show.",
       "fallback": {
         "label": "Requested record unavailable:",
@@ -1779,7 +1783,7 @@
       "documentTitle": "Authorize {{client}}",
       "consentTitle": "Authorize access",
       "consentRequest": "<strong>{{client}}</strong> is requesting access to AlgaPSA <em>as you</em>.",
-      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Settings → MCP.",
+      "consentScope": "It will be able to use the MCP tools with your own permissions in this workspace. You can disconnect it anytime from Profile → API & MCP.",
       "approve": "Approve",
       "deny": "Deny"
     },
@@ -2151,13 +2155,31 @@
     "removeFilter": "Remove filter: {{label}}"
   },
   "listViews": {
-    "columnChooser": {
+    "columns": {
       "title": "Columns",
-      "moveUp": "Move {{column}} up",
-      "moveDown": "Move {{column}} down"
+      "hidden": "Hidden",
+      "someHidden": "Some columns are hidden",
+      "alwaysShown": "Always shown",
+      "move": "Move {{column}}: drag, or use the up and down arrow keys",
+      "moved": "{{column}}, position {{position}} of {{total}}"
+    },
+    "density": "Density",
+    "display": {
+      "title": "Display"
     },
     "defaultView": "Default view",
-    "unsavedChanges": "This view has unsaved changes",
+    "view": "View",
+    "changed": {
+      "view": "Changed since this view was saved",
+      "default": "Changed from the default view"
+    },
+    "defaults": {
+      "board": "This board's default",
+      "everyone": "Default for everyone",
+      "saveBoard": "Save as this board's default",
+      "saveEveryone": "Save as the default for everyone",
+      "resetBoard": "Reset this board to the default for everyone"
+    },
     "searchPlaceholder": "Search views",
     "noMatches": "No matching views",
     "sections": {
@@ -2167,7 +2189,7 @@
       "sharedEmpty": "No shared views yet"
     },
     "labels": {
-      "myDefault": "My default",
+      "startView": "My start view",
       "sharedByYou": "Shared by you"
     },
     "visibility": {
@@ -2177,8 +2199,8 @@
     "actions": {
       "delete": "Delete",
       "manage": "Manage",
-      "setDefault": "Set as my default",
-      "clearDefault": "Clear my default",
+      "setStartView": "Set as my start view",
+      "clearStartView": "Stop using as my start view",
       "copyLink": "Copy link",
       "saveChangesTo": "Save changes to \"{{name}}\"",
       "saveAsNew": "Save as new view…",
@@ -2213,8 +2235,8 @@
       "saved": "Saved \"{{name}}\"",
       "updated": "Updated \"{{name}}\"",
       "deleted": "View deleted",
-      "defaultSet": "Default view set",
-      "defaultCleared": "Default view cleared",
+      "startViewSet": "Start view set",
+      "startViewCleared": "Start view cleared",
       "linkCopied": "Link copied",
       "droppedReferences": "Some items in \"{{name}}\" no longer exist and were skipped: {{fields}}"
     },
@@ -2230,7 +2252,7 @@
       "cannotReadList": "You do not have permission to view this list.",
       "saveFailed": "The view could not be saved.",
       "deleteFailed": "The view could not be deleted.",
-      "defaultFailed": "Your default view could not be changed.",
+      "startViewFailed": "Your start view could not be changed.",
       "copyFailed": "The link could not be copied."
     },
     "searchNotSavedNote": "Views do not keep your search text."
@@ -2621,6 +2643,7 @@
   },
   "backTo": {
     "previous": "Back",
+    "ticket": "Back to ticket",
     "tickets": "Back to tickets",
     "cannedResponses": "Back to canned responses",
     "ticketTemplates": "Back to ticket templates",

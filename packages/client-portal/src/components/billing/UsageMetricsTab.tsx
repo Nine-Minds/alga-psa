@@ -109,17 +109,20 @@ const UsageMetricsTab: React.FC<UsageMetricsTabProps> = React.memo(({
   const usageMetricsColumns: ColumnDefinition<ClientUsageMetricResult>[] = useMemo(() => [
     {
       title: t('billing.columns.service', { defaultValue: 'Service' }),
-      dataIndex: 'service_name'
+      dataIndex: 'service_name',
+      kind: 'name',
     },
     {
       title: t('billing.usageMetrics.columns.unitOfMeasure', { defaultValue: 'Unit of measure' }),
       dataIndex: 'unit_of_measure',
+      kind: 'text',
       keep: 2,
       render: (value: string | null) => value || t('billing.columns.notAvailable', { defaultValue: 'N/A' })
     },
     {
       title: t('billing.usageMetrics.columns.quantity', { defaultValue: 'Quantity' }),
       dataIndex: 'total_quantity',
+      kind: 'number',
       keep: 1,
       render: (value: number) => value.toFixed(2)
     }

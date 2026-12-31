@@ -58,6 +58,7 @@ import SimulationTimeline from "./SimulationTimeline";
 import SimulatedInvoiceDetail from "./SimulatedInvoiceDetail";
 import ChargeExplanationPanel from "./ChargeExplanationPanel";
 import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
+import { applyScenarioUsageRate } from "@ee/lib/billing/simulator/scenarioUnitPricing";
 import { BillingTermsSection } from "@alga-psa/billing/components/billing-dashboard/contracts/BillingTermsSection";
 import { getClientInvoiceTemplate } from "@alga-psa/billing/actions/invoiceTemplates";
 import { isActionPermissionError } from "@alga-psa/ui/lib/errorHandling";
@@ -292,7 +293,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           configuration.base_rate = cents;
           if (service.unit_pricing) service.unit_pricing.rate_edited = true;
         } else if (configuration.configuration_type === "Usage") {
-          configuration.base_rate = cents;
+          applyScenarioUsageRate(service, cents);
         } else if (configuration.configuration_type === "Bucket") {
           configuration.overage_rate = cents ?? 0;
         }

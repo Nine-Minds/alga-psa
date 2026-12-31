@@ -400,7 +400,7 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.name', 'Name'),
       dataIndex: 'category_name',
-      minWidth: '220px',
+      kind: 'name',
       render: (value: string, record: ITicketCategory) => (
         <div className="flex items-center">
           {record.parent_category && (
@@ -420,8 +420,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('fields.board', 'Board'),
       dataIndex: 'board_id',
+      kind: 'text',
       keep: 1,
-      minWidth: '150px',
       render: (value: string) => {
         const board = boards.find(ch => ch.board_id === value);
         return <span className="text-gray-600">{board?.board_name || '-'}</span>;
@@ -430,8 +430,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.categories.orderColumn', 'Order'),
       dataIndex: 'display_order',
+      kind: 'number',
       keep: 2,
-      minWidth: '110px',
       render: (value: number, record: ITicketCategory) => {
         if (!record.parent_category) {
           // For parent categories, show their main order
@@ -458,9 +458,8 @@ const CategoriesSettings = (): React.JSX.Element => {
     {
       title: t('settings.display.columns.actions', 'Actions'),
       dataIndex: 'category_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
-      minWidth: '90px',
       render: (value: string, record: ITicketCategory) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -668,7 +667,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                 </Alert>
               )}
               <div>
-                <Label htmlFor="category_name">{t('settings.categories.categoryName', 'Category name *')}</Label>
+                <Label htmlFor="category_name" required>{t('settings.categories.categoryName', 'Category name')}</Label>
                 <Input
                   id="category_name"
                   value={formData.category_name}

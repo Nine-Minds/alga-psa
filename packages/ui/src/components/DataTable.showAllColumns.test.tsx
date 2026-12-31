@@ -100,6 +100,9 @@ describe('DataTable "Show all" persistence', () => {
     expect(document.querySelector('table')).toBe(table);
     // all columns still rendered, and the sort indicator moved to the sorted column
     expect(headers()).toEqual(['A', 'B', 'C', 'D↓']);
+    // The caller has no sort any more.
+    rerender(ui({ ...props, currentPage: 1 }));
+    expect(headers()).toEqual(['A', 'B', 'C', 'D']);
   });
 
   it('puts the control in the header row instead of a row above the table', () => {

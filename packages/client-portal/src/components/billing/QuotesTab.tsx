@@ -73,23 +73,27 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
     {
       title: t('billing.quotes.columns.quoteNumber', { defaultValue: 'Quote #' }),
       dataIndex: 'quote_number',
+      kind: 'identifier',
       render: (value, record) =>
         value || t('billing.quotes.draftQuote', { defaultValue: 'Draft {{quoteId}}', quoteId: record.quote_id }),
     },
     {
       title: t('billing.quotes.columns.title', { defaultValue: 'Title' }),
       dataIndex: 'title',
+      kind: 'name',
       keep: 3,
     },
     {
       title: t('billing.quotes.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: 'total_amount',
+      kind: 'number',
       keep: 1,
       render: (value, record) => formatCurrency(Number(value) || 0, record.currency_code),
     },
     {
       title: t('billing.quotes.columns.status', { defaultValue: 'Status' }),
       dataIndex: 'status',
+      kind: 'status',
       keep: 2,
       render: (value) => {
         const status = (value || 'draft') as QuoteStatus;
@@ -103,6 +107,7 @@ const QuotesTab: React.FC<QuotesTabProps> = React.memo(({ formatCurrency }) => {
     {
       title: t('billing.quotes.columns.date', { defaultValue: 'Date' }),
       dataIndex: 'quote_date',
+      kind: 'date',
       keep: 4,
       render: (value) => (value ? formatCalendarDate(value) : '—'),
     },

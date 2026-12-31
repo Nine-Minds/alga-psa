@@ -155,7 +155,6 @@
       "pdf": "PDF",
       "duplicate": "Dupliquer",
       "back": "Retour",
-      "moreActions": "Plus d'actions",
       "cancel": "Annuler",
       "previewPdf": "Aperçu PDF",
       "convertToSalesOrder": "Convertir en commande client",
@@ -164,7 +163,6 @@
     },
     "headings": {
       "editQuote": "Modifier le devis",
-      "editTemplate": "Modifier le modèle de devis",
       "newQuote": "Nouveau devis",
       "newTemplate": "Nouveau modèle de devis",
       "quote": "Devis",
@@ -278,15 +276,13 @@
       "newTemplate": "Nouveau modèle de devis",
       "editQuote": "Modifier le devis",
       "newQuote": "Nouveau devis",
-      "version": "v{{version}}",
-      "quoteTotalLabel": "Total du devis"
+      "version": "v{{version}}"
     },
     "breadcrumb": {
       "newQuote": "Nouveau devis",
       "newQuoteTemplate": "Nouveau modèle de devis"
     },
     "subtitle": {
-      "template": "Modèle · {{description}}",
       "forClient": "Pour {{clientName}}",
       "expires": "Expire le {{date}}"
     },
@@ -393,7 +389,8 @@
       "standardLayout": "Standard",
       "customLayout": "Personnalisé",
       "tenantDefault": "Valeur par défaut du locataire",
-      "changeLayout": "Modifier"
+      "changeLayout": "Modifier",
+      "totalsError": "La taxe et les totaux n’ont pas pu être calculés et sont masqués jusqu’à la prochaine mise à jour réussie : modifiez à nouveau les lignes ou rechargez la page."
     },
     "sectionTitles": {
       "title": "Titres des sections du devis groupé",
@@ -402,6 +399,14 @@
       "oneTimeLabel": "Titre de la section ponctuelle",
       "monthlyPlaceholder": "Mensuel",
       "oneTimePlaceholder": "Unique"
+    },
+    "taxAreas": {
+      "changed_one": "Zone fiscale modifiée sur {{count}} ligne pour correspondre à {{clientName}}.",
+      "changed_other": "Zone fiscale modifiée sur {{count}} lignes pour correspondre à {{clientName}}.",
+      "kept_one": "{{count}} ligne conserve sa propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "kept_other": "{{count}} lignes conservent leur propre zone fiscale ({{areas}}). Vérifiez qu’elle convient à {{clientName}}.",
+      "useClientArea": "Utiliser la zone fiscale de {{clientName}}",
+      "newClient": "le nouveau client"
     }
   },
   "quoteDetail": {
@@ -644,6 +649,18 @@
       "needMoreLocations": "Ce client n'a qu'un seul emplacement actif. Ajoutez un deuxième emplacement dans les paramètres du client pour activer les devis multi-sites.",
       "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
+    },
+    "productDescription": {
+      "edited": "Modifiée pour ce devis",
+      "label": "Description du produit",
+      "matchesProduct": "Identique au produit",
+      "productGone": "Produit absent du catalogue",
+      "useCurrent": "Utiliser la description actuelle du produit"
+    },
+    "taxUnresolved": {
+      "badge": "Aucun taux de taxe pour {{region}}",
+      "badgeNoRegion": "Taux de taxe par défaut indisponible",
+      "totalsNote": "La taxe n'a pas pu être calculée pour certaines lignes. Ces lignes affichent 0 de taxe."
     },
     "image": {
       "afterSave": "L’image actuelle du produit sera utilisée après l’enregistrement.",

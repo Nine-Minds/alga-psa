@@ -169,9 +169,28 @@ Still in `Settings -> Integrations -> Microsoft Teams`:
 3. Upload it to Teams:
    - **Org-wide (recommended):** Teams admin center -> `Teams apps -> Manage apps -> Upload new app`. Then allow the app for the users who need it. Users find it under `Apps -> Built for your org`.
    - **Sideload (testing):** in the Teams client, `Apps -> Manage your apps -> Upload an app -> Upload a custom app`. This requires a custom-app policy that permits sideloading.
-   - **Team channels:** after the app is available in the organization, add it to each target team where you want proactive ticket cards or channel bot commands. When you install the app in a team, Teams sends an installation update event and AlgaPSA automatically captures the team's channel references for proactive ticket cards without requiring a prior `@mention`. With `Channel bot` enabled in AlgaPSA, technicians can also mention `@AlgaPSA` in a channel before a command.
+   - **Team channels:** after the app is available in the organization, add it to each target team where you want proactive ticket cards or channel bot commands. When you install the app in a team, Teams sends an installation update event and AlgaPSA automatically captures the team's channel references for proactive ticket cards without requiring a prior `@mention`. With `Channel bot` enabled in AlgaPSA, technicians can also mention `@AlgaPSA` in a channel before a command. With [your own branding](#use-your-own-branding), they mention the name you chose.
 
-Regenerate and re-upload the package whenever the deployment base URL or the selected Microsoft profile changes. A stale package points Teams at the wrong host or the wrong bot; the `package_metadata` and `bot_id_consistency` diagnostics steps flag this.
+Regenerate and re-upload the package whenever the deployment base URL, the selected Microsoft profile, or the app branding changes. A stale package points Teams at the wrong host or the wrong bot, or keeps showing the old branding. The `package_metadata` and `bot_id_consistency` diagnostics steps flag the first two, and the settings page shows a warning for all three.
+
+### Use your own branding
+
+By default the app is called AlgaPSA in Teams. To show it under your own name, icon and color, use `App branding` on the same settings page:
+
+1. Turn on `Use my branding`. The first time, the fields are filled from your tenant branding (`Settings -> Client portal -> Branding & appearance`): the name, the logo and the primary color. What is not set there gets the AlgaPSA value.
+2. Change any field for Teams only. This never changes your tenant branding, and a later change of the tenant branding does not reach Teams by itself. `Reset to tenant branding` fills the fields again; nothing is stored until you save.
+   - **App name:** up to 30 characters, a Microsoft limit. A longer name has to be shortened before you can save.
+   - **Icon:** the tenant logo, an uploaded image (PNG, JPEG, GIF, WebP or SVG, up to 5 MB), or the AlgaPSA icon. A square image of at least 192 x 192 pixels looks best.
+   - **Accent color:** Teams can show it behind the icon.
+3. Click `Save branding`, then generate the package, download it, and upload it to Teams again. In the Teams admin center open the app and update it there; do not add it as a second app. The app ID stays the same and the package version goes up with each branding change, so Teams treats it as an update.
+
+Turning the switch off goes back to AlgaPSA and also needs a new upload. Your values are kept for the next time you turn it on.
+
+What changes and what does not:
+
+- The name is used for the app, its tab, the tab's sign-in screen, and the texts of the bot, such as the help message and ticket cards. The texts change as soon as you save; the app name, icon and color change with the upload.
+- Teams also asks for a small white icon on a transparent background. AlgaPSA draws it from your image. When that is not possible, for example with a logo on a solid background, a plain speech bubble is used and the settings page says so.
+- The publisher and the privacy and terms links stay AlgaPSA, and so do the texts on the settings and diagnostics pages.
 
 ## 6. Configure the recordings webhook
 

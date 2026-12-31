@@ -13,6 +13,7 @@ import { useRadixEscapeOwner } from '../keyboard-shortcuts';
 import { editorPopupOwnsEscape } from '../keyboard-shortcuts/editable';
 import { DismissGuardProvider, useDismissGuard } from './DismissGuard';
 import { useTranslation } from '../lib/i18n/client';
+import { OverlayFormScope } from './FormContext';
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -159,7 +160,7 @@ const Drawer = ({
               <div className="flex-1 min-h-0 flex flex-col">
                 <div className={`p-6 flex-1 min-h-0 ${footer ? 'overflow-y-auto' : ''}`}>
                   <DismissGuardProvider value={dismissGuard.registry}>
-                    {children}
+                    <OverlayFormScope>{children}</OverlayFormScope>
                   </DismissGuardProvider>
                 </div>
               </div>

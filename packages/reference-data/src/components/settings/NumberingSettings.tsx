@@ -309,7 +309,6 @@ const NumberingSettings = ({ entityType, fieldsOnly = false }: NumberingSettings
           saveDisabled={!canEdit}
           onCancel={handleCancel}
           onSave={() => setShowConfirmation(true)}
-          className="justify-start"
         />
       )}
 

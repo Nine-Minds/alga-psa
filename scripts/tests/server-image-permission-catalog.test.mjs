@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,6 +20,10 @@ import YAML from 'yaml';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MIGRATION = '20261228120000_backfill_mcp_event_subscribe_permission.cjs';
+const EMAIL_CONVERSATION_MIGRATIONS = [
+  '20261230002000_create_email_conversation_outbound_routes.cjs',
+  '20261230002100_add_email_conversation_resend_correlation.cjs',
+];
 const CONTRIBUTED = [
   'mcp_event:subscribe',
   'service_principal:create',
@@ -148,7 +152,7 @@ describe('setup images', () => {
     .match(/^ *mkdir -p \/app\/server\/combined-migrations\n[\s\S]*?(?=^ *# Create a temporary knexfile)/m)?.[0];
 
   for (const dockerfile of ['setup/Dockerfile', 'setup/Dockerfile.ubuntu']) {
-    test(`${dockerfile} adds the contributions to Enterprise migrations only`, () => {
+    test(`${dockerfile} packages the Enterprise catalog and S23 migrations`, () => {
       assert.ok(mergeStep, 'setup/entrypoint.sh must build combined-migrations');
       const app = newApp();
       for (const { source, destination } of copies(dockerfile)) {
@@ -158,13 +162,30 @@ describe('setup images', () => {
       execFileSync('bash', ['-ec', `log() { :; }\n${mergeStep.replaceAll('/app/', `${app}/`)}`]);
 
       assert.deepEqual(contributedIn(path.join(app, 'server/combined-migrations')), CONTRIBUTED);
-      // Community runs migrate from here.
-      assert.deepEqual(contributedIn(path.join(app, 'server/migrations')), []);
+      const migrations = path.join(app, 'server/combined-migrations');
+      const community = path.join(app, 'server/migrations');
+      for (const filename of EMAIL_CONVERSATION_MIGRATIONS) {
+        const migration = require(path.join(migrations, filename));
+        assert.equal(typeof migration.up, 'function');
+        assert.equal(typeof migration.down, 'function');
+        assert.equal(existsSync(path.join(community, filename)), false);
+      }
+      assert.deepEqual(contributedIn(community), []);
     });
   }
 });
 
 describe('other Enterprise layouts', () => {
+  test('loads checkout migrations directly with helpers from the base migration tree', () => {
+    const enterprise = path.join(REPO_ROOT, 'ee/server/migrations');
+    assert.equal(existsSync(path.join(enterprise, 'utils')), false);
+    for (const filename of EMAIL_CONVERSATION_MIGRATIONS) {
+      const migration = require(path.join(enterprise, filename));
+      assert.equal(typeof migration.up, 'function');
+      assert.equal(typeof migration.down, 'function');
+    }
+  });
+
   test('scripts/merge-migrations.sh', () => {
     const app = newApp();
     const migrations = path.join(app, 'migrations');

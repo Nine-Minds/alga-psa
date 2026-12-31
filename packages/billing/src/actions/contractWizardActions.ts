@@ -66,6 +66,7 @@ import {
 } from '../repositories/contractLineRepository';
 import {
   allocateBundleBaseRate,
+  FixedServiceBasisError,
   getFixedServiceBasisIssue,
   hasBundleFixedService,
   isUnitFixedService,
@@ -136,15 +137,26 @@ export type { ContractWizardActionError } from './contractWizardActionErrors';
 /**
  * Reject fixed-service inputs that cannot be stored faithfully. A unit-priced
  * member without a whole quantity >= 0 and an explicit unit rate would
- * otherwise silently fall back to bundle or bill nothing.
+ * otherwise silently fall back to bundle or bill nothing. `rejectZeroUnitRate`
+ * is for templates, where contract creation reads $0 as "use the catalog price".
  */
 function assertFixedServiceBasisInputs(
   services: Array<{ service_id: string; service_name?: string; pricing_basis?: FixedPricingBasis | string | null; quantity?: number | null; unit_rate?: number | null }>,
-  options: { requireUnitRate?: boolean } = {},
+  options: { requireUnitRate?: boolean; rejectZeroUnitRate?: boolean } = {},
 ): void {
   for (const service of services) {
     if (service.pricing_basis != null && service.pricing_basis !== 'bundle' && service.pricing_basis !== 'unit') {
       throw new Error('Choose bundle or recurring unit pricing.');
+    }
+    // Ahead of the basis check, which would call 0.001 an invalid unit rate.
+    if (
+      options.rejectZeroUnitRate &&
+      isUnitFixedService(service) &&
+      service.unit_rate != null &&
+      service.unit_rate >= 0 &&
+      Math.round(service.unit_rate) === 0
+    ) {
+      throw new FixedServiceBasisError('unit_rate_zero', service.service_name || service.service_id);
     }
     const issue = getFixedServiceBasisIssue(service, options);
     const label = service.service_name ? `"${service.service_name}"` : service.service_id;
@@ -740,10 +752,10 @@ export const createContractTemplateFromWizard = withAuth(async (
     const templateCurrencyCode = submission.currency_code;
 
     // Validate before any write so a rejected per-seat submission leaves no
-    // half-built template behind. A template unit rate is optional.
+    // half-built template behind. A template unit rate is optional, but not $0.
     assertFixedServiceBasisInputs(
       (submission.fixed_services || []).filter((service) => service?.service_id),
-      { requireUnitRate: false },
+      { requireUnitRate: false, rejectZeroUnitRate: true },
     );
 
     await tenantDb(trx, tenant).table('contract_templates').insert({

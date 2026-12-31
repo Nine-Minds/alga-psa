@@ -126,7 +126,6 @@
       "enableCompositeMessage": "Aby skorzystać ze składników podatku należy podczas edycji zaznaczyć tę stawkę jako złożoną."
     },
     "brackets": {
-      "intro": "Progresywne progi podatkowe stosują różne stawki dla różnych części kwoty.",
       "precedence": "Kiedy nawiasy są zdefiniowane, mają one pierwszeństwo przed zryczałtowaną stawką procentową."
     }
   },

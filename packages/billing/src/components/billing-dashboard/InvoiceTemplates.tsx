@@ -237,6 +237,7 @@ const InvoiceTemplates: React.FC = () => {
         defaultValue: 'Template name',
       }),
       dataIndex: 'name',
+      kind: 'name',
       render: (value, record) => (
         <div className="flex items-center gap-2">
           {record.isStandard ? (
@@ -258,6 +259,7 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.type', { defaultValue: 'Type' }),
       dataIndex: 'isStandard',
+      kind: 'status',
       keep: 2,
       render: (value) => value
         ? t('templates.types.standard', { defaultValue: 'Standard' })
@@ -266,6 +268,7 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.default', { defaultValue: 'Default' }),
       dataIndex: 'isTenantDefault',
+      kind: 'status',
       keep: 1,
       headerClassName: 'text-center align-middle',
       cellClassName: 'text-center align-middle max-w-none',
@@ -279,8 +282,8 @@ const InvoiceTemplates: React.FC = () => {
     {
       title: t('templates.columns.actions', { defaultValue: 'Actions' }),
       dataIndex: 'template_id',
+      kind: 'actions',
       keep: 'always',
-      width: '10%',
       render: (_, record) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

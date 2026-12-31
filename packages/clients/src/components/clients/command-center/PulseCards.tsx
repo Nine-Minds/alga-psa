@@ -158,7 +158,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
           : null,
       ]}
     >
-      <div className="flex gap-6 mb-3">
+      <div className="flex gap-6 mb-head">
         <BentoStat value={data.openCount} label={t('clientCommandCenter.service.open', { defaultValue: 'open tickets' })} />
         <BentoStat
           value={data.oldestOpenDays != null ? `${data.oldestOpenDays}d` : '—'}
@@ -221,7 +221,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, onOpe
         id={`${id}-new-ticket`}
         variant="link"
         onClick={onNewTicket}
-        className="mt-3 text-xs font-semibold"
+        className="mt-head text-xs font-semibold"
         label={t('clientCommandCenter.service.newTicket', { defaultValue: 'Add ticket' })}
       />
     </CardShell>
@@ -244,7 +244,7 @@ function CurrencyAging({ data, formatMoney, t }: {
   const maxCents = Math.max(...buckets.map((bucket) => bucket.cents), 1);
   return (
     <>
-      <div className="flex items-end gap-2 h-16 mt-4 border-b border-[rgb(var(--color-border-200))]">
+      <div className="flex items-end gap-2 h-16 mt-block border-b border-[rgb(var(--color-border-200))]">
         {buckets.map((bucket) => (
           <div
             key={bucket.key}
@@ -265,12 +265,12 @@ function CurrencyAging({ data, formatMoney, t }: {
           </div>
         ))}
       </div>
-      <div className="flex gap-2 mb-1">
+      <div className="mb-fact flex gap-2">
         {buckets.map((bucket) => (
           <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
         ))}
       </div>
-      <p className="text-xs text-[rgb(var(--color-text-400))] mb-2">
+      <p className="text-xs text-[rgb(var(--color-text-400))] mb-head">
         {t('clientCommandCenter.money.agingNote', {
           defaultValue: '{{total}} outstanding · recorded payments deducted',
           total: formatMoney(data.outstandingTotalCents),
@@ -280,7 +280,7 @@ function CurrencyAging({ data, formatMoney, t }: {
           the client is segmented, and the rows sum to the total above —
           a collections call needs to name the entity, not the client. */}
       {data.agingByProfile && data.agingByProfile.length > 0 && (
-        <div className="mb-2 border-t border-[rgb(var(--color-border-100))] pt-1.5">
+        <div className="mb-head border-t border-[rgb(var(--color-border-100))] pt-line">
           {data.agingByProfile
             .filter((profile) => profile.outstandingTotalCents > 0)
             .map((profile) => (
@@ -338,7 +338,7 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
           {t('clientCommandCenter.money.nothingOutstanding', { defaultValue: 'Nothing outstanding on finalized invoices.' })}
         </BentoTileEmpty>
       )}
-      <BentoRowList className="mt-1 border-t border-[rgb(var(--color-border-100))] pt-1.5">
+      <BentoRowList className="mt-line border-t border-[rgb(var(--color-border-100))] pt-line">
         {data.draftInvoices.map((invoice) => (
           <BentoRow key={invoice.invoice_id} meta={formatMoney(invoice.totalCents, invoice.currencyCode)}>
             <button
@@ -441,7 +441,7 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudit
           : null,
       ]}
     >
-      <div className="flex gap-6 mb-3">
+      <div className="flex gap-6 mb-head">
         {data.managedAssetCount != null && (
           <BentoStat value={data.managedAssetCount} label={t('clientCommandCenter.installBase.assets', { defaultValue: 'managed assets' })} />
         )}
@@ -451,7 +451,7 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudit
       {/* Only for a reader who may see assets: `lastAudit` is absent (not null)
           without asset:read, and null means the site was never walked. */}
       {data.lastAudit !== undefined && (
-        <p id={`${id}-last-audit`} className="mb-2 text-xs text-[rgb(var(--color-text-600))]">
+        <p id={`${id}-last-audit`} className="mb-head text-xs text-[rgb(var(--color-text-600))]">
           {data.lastAudit === null
             ? t('clientCommandCenter.installBase.neverAudited', { defaultValue: 'Never audited' })
             : (
@@ -484,7 +484,7 @@ export function InstallBaseCard({ id, data, onOpen, onOpenAssetList, onOpenAudit
           type="button"
           onClick={onOpen ?? undefined}
           disabled={!onOpen}
-          className="mb-2 text-xs text-left text-[rgb(var(--color-text-600))] hover:text-primary-700 disabled:hover:text-[rgb(var(--color-text-600))]"
+          className="mb-head text-xs text-left text-[rgb(var(--color-text-600))] hover:text-primary-700 disabled:hover:text-[rgb(var(--color-text-600))]"
         >
           <span className={data.warranty.expiredCount > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
             {t('clientCommandCenter.installBase.warrantyExpired', {
@@ -568,7 +568,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
       ) : (
         <BentoRowList>
           {data.top.map((contact) => (
-            <BentoRow key={contact.contact_name_id} align="center" className="gap-2.5 py-2">
+            <BentoRow key={contact.contact_name_id} align="center" className="gap-2.5 py-list-row">
               <ContactAvatar
                 contactId={contact.contact_name_id}
                 contactName={contact.full_name}
@@ -623,7 +623,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
         </BentoRowList>
       )}
       {data.totalCount > data.top.length && (
-        <p id={`${id}-more`} className="mt-1.5 text-xs text-[rgb(var(--color-text-400))]">
+        <p id={`${id}-more`} className="mt-line text-xs text-[rgb(var(--color-text-400))]">
           {t('clientCommandCenter.people.more', { defaultValue: '+{{count}} more', count: data.totalCount - data.top.length })}
         </p>
       )}
@@ -632,7 +632,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
           id={`${id}-add-contact`}
           variant="link"
           onClick={onAddContact}
-          className="mt-3 text-xs font-semibold"
+          className="mt-head text-xs font-semibold"
           label={t('clientCommandCenter.people.addContact', { defaultValue: 'Add contact' })}
         />
       )}
@@ -664,7 +664,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
       ) : (
         <BentoRowList>
           {locations.slice(0, 3).map((location) => (
-            <BentoRow key={location.location_id} stacked className="py-2">
+            <BentoRow key={location.location_id} stacked className="py-list-row">
               <div className="font-semibold text-[rgb(var(--color-text-900))] flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[rgb(var(--color-text-500))] shrink-0" aria-hidden="true" />
                 <span className="truncate">
@@ -688,7 +688,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
                   )}
                 </div>
               )}
-              <div className="mt-1 flex gap-1">
+              <div className="mt-fact flex gap-1">
                 {location.contact_count > 0 && (
                   <BentoChip id={`${id}-contact-count-${location.location_id}`}>
                     {t('clientCommandCenter.locations.contactCount', {
@@ -726,7 +726,7 @@ export function LocationsCard({ id, locations, onManage, className, t }: {
         </BentoRowList>
       )}
       {locations.length > 3 && (
-        <p id={`${id}-more`} className="mt-1.5 text-xs text-[rgb(var(--color-text-400))]">
+        <p id={`${id}-more`} className="mt-line text-xs text-[rgb(var(--color-text-400))]">
           {t('clientCommandCenter.locations.more', { defaultValue: '+{{count}} more', count: locations.length - 3 })}
         </p>
       )}
@@ -765,7 +765,7 @@ export function DocumentsCard({ id, data, onOpen, className, t }: {
         </BentoRowList>
       )}
       {data.totalCount > data.recent.length && (
-        <p id={`${id}-more`} className="mt-1.5 text-xs text-[rgb(var(--color-text-400))]">
+        <p id={`${id}-more`} className="mt-line text-xs text-[rgb(var(--color-text-400))]">
           {t('clientCommandCenter.documents.more', { defaultValue: '+{{count}} more', count: data.totalCount - data.recent.length })}
         </p>
       )}
@@ -805,11 +805,11 @@ export function NotesCard({ id, data, onOpen, className, t }: {
         <>
           <div className="rounded-lg border border-amber-100 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-900/20 px-3 py-2 text-sm text-[rgb(var(--color-text-700))]">
             {data.previewLines.map((line, index) => (
-              <p key={index} className={`truncate ${index > 0 ? 'mt-1' : ''}`}>{line}</p>
+              <p key={index} className={`truncate ${index > 0 ? 'mt-fact' : ''}`}>{line}</p>
             ))}
           </div>
           {data.lastEditedAt && (
-            <p className="mt-2 text-xs text-[rgb(var(--color-text-400))]">
+            <p className="mt-head text-xs text-[rgb(var(--color-text-400))]">
               {t('clientCommandCenter.notes.lastEdited', {
                 defaultValue: 'Shared client note · edited {{days}}d ago',
                 days: timeAgoDays(data.lastEditedAt),

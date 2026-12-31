@@ -151,7 +151,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.received', { defaultValue: 'Received' }),
         dataIndex: 'createdAt',
-        width: '140px',
+        kind: 'date',
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span title={formatDate(record.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}>
             {formatRelativeTime(record.createdAt)}
@@ -161,14 +161,15 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.event', { defaultValue: 'Event' }),
         dataIndex: 'eventDisplayName',
+        kind: 'name',
         keep: 1,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => record.eventDisplayName || record.eventName,
       },
       {
         title: t('designer.launchSkips.drawer.columns.reason', { defaultValue: 'Reason' }),
         dataIndex: 'reason',
+        kind: 'status',
         keep: 2,
-        width: '180px',
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <Badge variant={record.intentional ? 'default-muted' : 'warning'} className="whitespace-normal text-left">
             {reasonLabel(record.reason)}
@@ -178,6 +179,7 @@ export default function WorkflowLaunchSkipsDrawer({ workflowId, isOpen, onClose 
       {
         title: t('designer.launchSkips.drawer.columns.message', { defaultValue: 'Message' }),
         dataIndex: 'message',
+        kind: 'longText',
         keep: 3,
         render: (_value: unknown, record: WorkflowLaunchSkipListItem) => (
           <span className="line-clamp-2 text-sm" title={record.message}>

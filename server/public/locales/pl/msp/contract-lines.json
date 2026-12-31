@@ -815,6 +815,7 @@
       "missingField": "Brakuje wymaganego pola linii umowy.",
       "missingFieldNamed": "Brakuje wymaganego pola linii umowy: {{field}}.",
       "advanceTimingNotAllowed": "Rozliczanie z góry jest dostępne tylko dla stałych pozycji umowy. Pozycje godzinowe i rozliczane według zużycia są zawsze rozliczane z dołu, po wykonaniu pracy.",
+      "bundledServiceRateNotAllowed": "„{{service}}” należy do pakietu ze stałą opłatą, więc nie może mieć własnej stawki niestandardowej. Cenę pakietu ustawia się na pozycji umowy. W istniejącej pozycji wpisz ją w polu „Stawka jednostkowa” usługi.",
       "clientCadenceFrequencyNotAllowed": "Cykl rozliczeniowy tej pozycji to {{cycle}}, więc jej stawka jest naliczana raz na okres {{cycle}}, a częstotliwość {{frequency}} zostałaby zignorowana. Wyceń pozycję na okres {{cycle}} albo przestaw ją na własny harmonogram umowy, aby rozliczać ją {{frequency}}.",
       "quoteCadenceFrequencyUnsupported": "{{item}}: Częstotliwość {{frequency}} nie może być tutaj rozliczana: cykl rozliczeniowy tej pozycji to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień ten cykl rozliczeniowy.",
       "clientCadenceFrequencyUnsupported": "Częstotliwość {{frequency}} nie może być tutaj rozliczana: cykl rozliczeniowy tej pozycji to {{cycle}}, a własny harmonogram umowy obsługuje wyłącznie częstotliwości rozliczeń miesięczną, kwartalną, półroczną i roczną. Wyceń pozycję na okres {{cycle}} albo zmień ten cykl rozliczeniowy.",

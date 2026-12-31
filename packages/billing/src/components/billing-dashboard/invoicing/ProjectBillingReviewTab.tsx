@@ -314,7 +314,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
       ),
       dataIndex: ['entry', 'schedule_entry_id'],
       keep: 'always',
-      width: '50px',
+      kind: 'selection',
       render: (_, record) => (
         <div className="flex items-center" onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -336,6 +336,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.project', { defaultValue: 'Project' }),
       dataIndex: 'project_name',
+      kind: 'name',
       keep: 'always',
       render: (_, record) => (
         <Link
@@ -353,6 +354,7 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.client', { defaultValue: 'Client' }),
       dataIndex: 'client_name',
+      kind: 'text',
       keep: 2,
       // Explicit render (same value DataTable would derive): the ee/server
       // typecheck runs with strictNullChecks off, where the render-less
@@ -362,24 +364,28 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
     {
       title: t('projectBilling.columns.description', { defaultValue: 'Description' }),
       dataIndex: ['entry', 'description'],
+      kind: 'longText',
       keep: 3,
       render: (_, record) => record.entry.description,
     },
     {
       title: t('projectBilling.columns.amount', { defaultValue: 'Amount' }),
       dataIndex: ['entry', 'computed_amount'],
+      kind: 'number',
       keep: 1,
       render: (_, record) => money(record.entry.computed_amount, record.currency ?? undefined),
     },
     {
       title: t('projectBilling.columns.trigger', { defaultValue: 'Trigger' }),
       dataIndex: ['entry', 'trigger_type'],
+      kind: 'text',
       keep: 5,
       render: (_, record) => triggerLabel(record),
     },
     {
       title: t('projectBilling.columns.daysWaiting', { defaultValue: 'Days waiting' }),
       dataIndex: 'days_waiting',
+      kind: 'number',
       keep: 4,
       render: (_, record) => record.days_waiting,
     },
@@ -387,9 +393,9 @@ const ProjectBillingReviewTab: React.FC<ProjectBillingReviewTabProps> = ({
       title: t('projectBilling.columns.actions', { defaultValue: 'Actions' }),
       id: 'actions',
       dataIndex: ['entry', 'schedule_entry_id'],
+      kind: 'actions',
       keep: 'always',
       sortable: false,
-      width: '5%',
       render: (_, record) => (
         <div onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>

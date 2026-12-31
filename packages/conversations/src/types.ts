@@ -118,6 +118,8 @@ export interface ConversationDraftPayload {
 }
 
 export interface ConversationDraft {
+  /** Set on request for an untouched prepared plain-text revision. */
+  contentFormat?: 'plain-text';
   /** Zero means no row. The first save or discard creates revision one. */
   revision: number;
   /** Null after discard or publish, or before the first save. */
@@ -145,6 +147,6 @@ export const CONVERSATION_ERROR_CODES = [
   'CONVERSATION_NOT_SUPPORTED', 'CONVERSATION_KIND_UNAVAILABLE', 'CONVERSATION_AUDIENCE_NOT_ALLOWED',
   'CONVERSATION_OPERATION_CONFLICT', 'INVALID_CONVERSATION_MESSAGE', 'CONVERSATION_PARENT_NOT_FOUND',
   'CONVERSATION_MENTION_NOT_ALLOWED', 'INVALID_CONVERSATION_DRAFT', 'CONVERSATION_DRAFT_CONFLICT',
-  'CONVERSATION_DRAFT_FILES_UNSUPPORTED', 'CONVERSATION_DRAFT_COMMENT_NOT_FOUND',
+  'CONVERSATION_DRAFT_COMMENT_NOT_FOUND',
 ] as const;
 export type ConversationErrorCode = (typeof CONVERSATION_ERROR_CODES)[number];

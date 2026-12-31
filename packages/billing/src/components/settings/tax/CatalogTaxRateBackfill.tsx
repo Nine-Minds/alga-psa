@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@alga-psa/ui/components/Card';
+import { SettingsRow, SettingsSection } from '@alga-psa/ui/components/SettingsSection';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -125,24 +125,19 @@ export function CatalogTaxRateBackfill() {
 
   return (
     <>
-      <Card id="catalog-tax-rate-backfill-card">
-        <CardHeader>
-          <CardTitle>
-            {t('tax.backfill.title', { defaultValue: 'Apply default to existing catalog items' })}
-          </CardTitle>
-          <CardDescription>
-            {t('tax.backfill.description', {
-              defaultValue:
-                'Preview products and services that currently have no tax rate.',
-            })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection
+        id="catalog-tax-rate-backfill-card"
+        title={t('tax.backfill.title', { defaultValue: 'Apply default to existing catalog items' })}
+        description={t('tax.backfill.description', {
+          defaultValue: 'Preview products and services that currently have no tax rate.',
+        })}
+      >
+        <SettingsRow>
           <Button id="preview-catalog-tax-backfill-button" variant="outline" onClick={open}>
             {t('tax.backfill.actions.preview', { defaultValue: 'Preview existing items' })}
           </Button>
-        </CardContent>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
 
       <Dialog
         isOpen={isOpen}

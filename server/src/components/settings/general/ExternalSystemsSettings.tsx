@@ -158,24 +158,21 @@ const ExternalSystemsSettings: React.FC = () => {
     {
       title: t('ticketing.externalSystems.table.label'),
       dataIndex: 'label',
-      width: '35%',
-      minWidth: '160px',
+      kind: 'name',
       render: (value: string) => <span className="font-medium">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.key'),
       dataIndex: 'key',
+      kind: 'identifier',
       keep: 2,
-      width: '30%',
-      minWidth: '150px',
       render: (value: string) => <span className="font-mono text-xs text-[rgb(var(--color-text-600))]">{value}</span>,
     },
     {
       title: t('ticketing.externalSystems.table.urlTemplate'),
       dataIndex: 'url_template',
+      kind: 'longText',
       keep: 1,
-      width: '27%',
-      minWidth: '180px',
       render: (value: string | null) => value ?? '-',
     },
     {
@@ -184,7 +181,7 @@ const ExternalSystemsSettings: React.FC = () => {
       // data column's dataIndex: DataTable resolves the first matching
       // renderer and would paint the Actions cell with the Key column.
       dataIndex: 'actions',
-      width: '8%',
+      kind: 'actions',
       render: (_value: unknown, record: ExternalSystemOption) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

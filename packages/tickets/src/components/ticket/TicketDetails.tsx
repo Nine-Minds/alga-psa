@@ -94,7 +94,6 @@ import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
-import { TicketStickyTitle } from './TicketStickyTitle';
 import LayoutToggle from './bento/LayoutToggle';
 import TicketBentoLayout from './bento/TicketBentoLayout';
 import type { TicketDetailLayout } from '../../actions/ticketLayoutPreference';
@@ -140,8 +139,10 @@ import { persistResolutionComment } from './resolutionCommentPersistence';
 import {
     useAddTicketComment,
     type AddTicketCommentHandler,
+    type OnPreparedDraftPublished,
     type TicketCommentStatusAfterPosting,
 } from './useAddTicketComment';
+
 
 interface PendingCommentDelete {
     commentId: string;
@@ -157,6 +158,7 @@ interface PendingResolutionClose {
     audienceId?: NativeComposerAudience | null;
     /** Typed in the conversation composer, whose draft is cleared once the write lands. */
     fromComposer?: boolean;
+    onPreparedDraftPublished?: OnPreparedDraftPublished;
     /** Time to log with the resolution; an override re-submit still carries it. */
     timeEntry?: TicketCommentTimeEntryInput;
 }
@@ -549,7 +551,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const tenant = initialTicket.tenant;
 
     const [ticket, setTicket] = useState(initialTicket);
-    useRecordCrumb(ticket.ticket_number && `#${ticket.ticket_number}`);
+    useRecordCrumb(ticket.title || ticket.ticket_number, { number: ticket.title ? ticket.ticket_number : null });
     const [bundle, setBundle] = useState<any>(capabilities.bundles ? initialBundle : null);
     // Children lock their workflow fields only under a sync_updates master;
     // bundle.mode is the master's ticket_bundle_settings.mode from the detail load.
@@ -557,8 +559,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         isBundledChild: Boolean(bundle?.isBundleChild),
         masterSettings: { mode: bundle?.mode },
     });
-    const [cardTitleVisible, setCardTitleVisible] = useState(true);
-    const cardTitleRef = useRef<HTMLHeadingElement>(null);
     const [isEmailNotificationLogsDrawerOpen, setIsEmailNotificationLogsDrawerOpen] = useState(false);
     const [isActivityLogDrawerOpen, setIsActivityLogDrawerOpen] = useState(false);
     const [activityLogRefreshKey, setActivityLogRefreshKey] = useState(0);
@@ -757,6 +757,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                         ...closeSuppressionAfterPosting(pendingResolution.suppression),
                     },
                     pendingResolution.timeEntry,
+                    pendingResolution.onPreparedDraftPublished,
                 );
                 refreshAfterCommentTime(pendingResolution.timeEntry, saved);
                 if (!saved) {
@@ -868,6 +869,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         audienceId?: NativeComposerAudience | null,
         statusAfterPosting?: AddTicketCommentStatusAfterPostingInput | null,
         timeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         const ticketId = ticket.ticket_id;
         if (!ticketId) {
@@ -896,6 +898,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                     if (isReturnedActionError(result)) {
                         throw result;
                     }
+                    if (result.comment_id) onPreparedDraftPublished?.(result.comment_id);
                 },
                 refreshComments: async () => {
                     const updatedComments = await findCommentsByTicketId(ticketId);
@@ -1080,22 +1083,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     }, []);
 
     const useGridLayout = layoutMode === 'grid' && !isInDrawer;
-
-    // Show title in sticky header only when the card title scrolls out of view.
-    // Entry and grid render different title nodes, so re-attach on layout flips.
-    useEffect(() => {
-        const el = cardTitleRef.current;
-        if (!el) {
-            setCardTitleVisible(true);
-            return;
-        }
-        const observer = new IntersectionObserver(
-            ([entry]) => setCardTitleVisible(entry.isIntersecting),
-            { threshold: 0 }
-        );
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [useGridLayout]);
     const [ticketPropertiesDirtyFields, setTicketPropertiesDirtyFields] = useState<string[]>([]);
     const [liveHighlightedFields, setLiveHighlightedFields] = useState<string[]>([]);
     const [liveFieldConflicts, setLiveFieldConflicts] = useState<Partial<Record<string, TicketLiveConflictState>>>({});
@@ -2325,6 +2312,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         emailRecipients?: CommentEmailRecipientsPayload,
         audienceId?: ComposerAudience | null,
         requestedTimeEntry?: TicketCommentTimeEntryInput,
+        onPreparedDraftPublished?: OnPreparedDraftPublished,
     ): Promise<boolean> => {
         // Time never rides with a scheduled comment, nor on a source whose writer drops it. An internal
         // note's text never becomes the entry's notes, so the typed work description goes along.
@@ -2448,6 +2436,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                                 // of its own values.
                                 audienceId: (audienceId ?? null) as NativeComposerAudience | null,
                                 fromComposer: true,
+                                onPreparedDraftPublished,
                                 timeEntry,
                             },
                         });
@@ -2489,6 +2478,8 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 }
                 : undefined;
 
+            const timeAndPrepared: [timeEntry?: TicketCommentTimeEntryInput, onPublished?: OnPreparedDraftPublished] =
+                onPreparedDraftPublished && !schedule ? [timeEntry, onPreparedDraftPublished] : timeEntry ? [timeEntry] : [];
             const confirmed = await publishComment(
                 JSON.stringify(newCommentContent),
                 isInternal,
@@ -2501,7 +2492,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
                 // A close carries its suppression on `statusAfterPosting`: the comment's own email
                 // is skipped entirely, so nothing is left for the comment flags to govern.
                 openStatusChangeRequested ? options : undefined,
-                ...(timeEntry ? [timeEntry] as const : []),
+                ...timeAndPrepared,
             );
             refreshAfterCommentTime(timeEntry, confirmed);
             // An unconfirmed publish (rejected or unknown outcome) has already been
@@ -4427,7 +4418,7 @@ const handleClose = () => {
     return (
         <ReflectionContainer id={id} label={`Ticket Details - ${ticket.ticket_number}`}>
             <div className="bg-[rgb(var(--color-app-ground))]">
-                <div className={`sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] ${isInDrawer ? 'pt-page-top' : ''} pb-page-head flex items-center gap-2`}>
+                <div className={`${isInDrawer ? 'pt-page-top' : ''} pb-page-head flex items-center gap-2`}>
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
                             <BackNav href={ticketsListHref} backTo={dataSource.screen.backTo ?? 'tickets'} />
@@ -4498,8 +4489,6 @@ const handleClose = () => {
                                 )
                             ) : null}
                         </div>
-
-                        <TicketStickyTitle title={ticket.title} visible={!cardTitleVisible} />
 
                         <div className="flex items-center gap-2">
                             {/* Popout button: first in the row and visually prominent, only in the drawer */}
@@ -5014,7 +5003,6 @@ const handleClose = () => {
                     }
                     heroMoreActions={moreActionsMenu}
                     id={`${id}-bento`}
-                    titleRef={cardTitleRef}
                     ticket={ticket as any}
                     statusOptions={statusOptions}
                     priorityOptions={priorityOptions}
@@ -5052,6 +5040,7 @@ const handleClose = () => {
                     onAgentClick={handleAgentClick}
                     locations={locations}
                     conversations={conversations}
+                    externalComments={bundle?.isBundleMaster ? aggregatedChildClientComments : []}
                     userMap={conversationUserMap}
                     contactMap={conversationContactMap}
                     timelineRefreshKey={`${conversations.length}-${activityLogRefreshKey}-${timeEntriesRefreshKey}`}
@@ -5159,7 +5148,6 @@ const handleClose = () => {
                             <div className="mb-6">
                                 <TicketInfo
                                     id={`${id}-info`}
-                                    titleRef={cardTitleRef}
                                     ticket={ticket}
                                     conversations={conversations}
                                     statusOptions={statusOptions}
@@ -5219,7 +5207,7 @@ const handleClose = () => {
                         </Suspense>
                         <Suspense fallback={<div id="ticket-conversation-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                             <div className="mb-6">
-                                <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticket.ticket_id ?? ''} readOnly={dataSource.screen.readOnly}>
+                                <TicketConversationNavigator id={`${id}-conversation-navigator`} ticketId={ticket.ticket_id ?? ''} readOnly={dataSource.screen.readOnly} isInDrawer={isInDrawer}>
                                 <TicketConversation
                                     id={`${id}-conversation`}
                                     ticket={ticket}
@@ -5547,7 +5535,7 @@ const handleClose = () => {
                 // 72rem. Drawer applies `width` inline on a `fixed right-0` panel with
                 // no clamp of its own, so a fixed 72rem would hang off the left edge of
                 // any window under ~1150px; the vw term keeps it on screen and the 48rem
-                // floor keeps every column visible (see TicketActivityTimeline.columnFit).
+                // floor hides Source alone (see TicketActivityTimeline.columnFit).
                 width="clamp(48rem, 92vw, 72rem)"
             >
                 <div className="space-y-4 pr-8">

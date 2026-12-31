@@ -74,8 +74,6 @@ const trackedHeroFields = [
 
 interface BentoHeroProps {
   id: string;
-  /** Observed by TicketDetails' sticky header to float the title on scroll. */
-  titleRef?: React.Ref<HTMLHeadingElement>;
   ticket: ITicket & TicketSlaFields & { source?: string | null; created_by_display_name?: string | null; escalated?: boolean; escalation_level?: number | null };
   statusOptions: HeroSelectOption[];
   priorityOptions: HeroSelectOption[];
@@ -175,7 +173,6 @@ interface BentoHeroProps {
  */
 export function BentoHero({
   id,
-  titleRef,
   ticket,
   statusOptions,
   priorityOptions,
@@ -908,7 +905,7 @@ export function BentoHero({
                   containerClassName="mb-0"
                 />
               ) : (
-                <h2 ref={titleRef} className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
+                <h1 className="min-h-control text-lg font-bold text-[rgb(var(--color-text-900))] flex items-center gap-2 min-w-0">
                   <span className="break-words">
                     {ticket.ticket_number ? (
                       <span className="mr-2 font-semibold text-[rgb(var(--color-text-400))]">#{ticket.ticket_number}</span>
@@ -925,7 +922,7 @@ export function BentoHero({
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>}
-                </h2>
+                </h1>
               )}
             </div>
             {editingCaption('title') ? (

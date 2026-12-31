@@ -201,6 +201,8 @@ type HeaderTranslator = (key: string, options?: Record<string, unknown>) => stri
 
 export interface BreadcrumbTrailItem {
   name: string;
+  /** The number of the open record, before its name. */
+  number?: string;
   /**
    * Absent on the current page, on a page the user's product does not include, and on a crumb whose
    * page a later crumb names too.
@@ -320,8 +322,10 @@ export const getBreadcrumbTrailByPath = (
 ): BreadcrumbTrailItem[] => {
   const label = (item: MenuItem): string =>
     item.translationKey ? t(item.translationKey, { defaultValue: item.name }) : item.name;
+  const number = page.record && page.number ? { number: page.number } : null;
   const fallback = [{
     name: page.record || page.title || t('header.breadcrumb.dashboard', { defaultValue: 'Dashboard' }),
+    ...number,
   }];
 
   if (!path) {
@@ -361,7 +365,7 @@ export const getBreadcrumbTrailByPath = (
     const isNamedAgain = crumbs.slice(index + 1).some((later) => later.target && isSamePage(later.target, target));
     return { name, href: isOpenPage || isNamedAgain ? undefined : href };
   });
-  return [...trail, ...[pageName, tab].flatMap((name) => (name ? [{ name }] : []))];
+  return [...trail, ...(pageName ? [{ name: pageName, ...number }] : []), ...(tab ? [{ name: tab }] : [])];
 };
 
 export const getMenuItemNameByPath = (
@@ -797,7 +801,7 @@ export default function Header({
     analytics.capture('ui.workflow_designer.quick_ask.opened', { source: 'header' });
     openQuickAsk();
   };
-  const { record, under, title, tab } = usePageCrumb();
+  const { record, number, under, title, tab } = usePageCrumb();
   const { productCode, surfaceKind, edition } = useProduct();
   const breadcrumbItems = useMemo(() => {
     const items: BreadcrumbItem[] = [{
@@ -812,9 +816,9 @@ export default function Header({
       { productCode, surfaceKind },
       [{ items: filterMenuItemsByEdition([item], edition) }],
     ).length > 0;
-    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, under, title, tab }, searchParams);
-    return [...items, ...trail.map(({ name, href }) => ({ label: name, href }))];
-  }, [pathname, searchParams, t, record, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
+    const trail = getBreadcrumbTrailByPath(pathname, t, isReachable, { record, number, under, title, tab }, searchParams);
+    return [...items, ...trail.map(({ name, number: recordNumber, href }) => ({ label: name, number: recordNumber, href }))];
+  }, [pathname, searchParams, t, record, number, under, title, tab, productCode, surfaceKind, edition, isOnPrem]);
 
   return (
     <header className="flex flex-wrap items-center justify-between min-h-topbar gap-y-2 border-b border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-4 py-1 shadow-sm md:flex-nowrap">

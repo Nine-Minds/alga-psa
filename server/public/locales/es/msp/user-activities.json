@@ -22,6 +22,10 @@
       "status": "Estado",
       "priority": "Prioridad",
       "dueDate": "Fecha de vencimiento",
+      "client": "Cliente",
+      "assignee": "Asignado a",
+      "boardOrProject": "Tablero / proyecto",
+      "created": "Creado",
       "actions": "Acciones"
     },
     "values": {

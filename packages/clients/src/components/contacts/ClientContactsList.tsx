@@ -398,8 +398,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         />
       ),
       dataIndex: 'contact_name_id',
+      kind: 'selection',
       id: 'select',
-      width: '3%',
       sortable: false,
       render: (value, record): React.ReactNode => (
         <Checkbox
@@ -423,9 +423,9 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.portalInvitation', { defaultValue: 'Portal invitation' }),
       dataIndex: 'contact_name_id',
+      kind: 'status',
       keep: 5,
       id: 'portal-invitation',
-      width: '15%',
       sortable: false,
       render: (value, record): React.ReactNode => invitationStateCell(record.contact_name_id),
     },
@@ -436,7 +436,7 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
     {
       title: t('clientContactsList.table.name', { defaultValue: 'Name' }),
       dataIndex: 'full_name',
-      width: '30%',
+      kind: 'name',
       render: (value, record): React.ReactNode => (
         <div className="flex items-center">
           <ContactAvatar
@@ -471,16 +471,16 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       // "who do I call for X" needs it.
       title: t('clientContactsList.table.role', { defaultValue: 'Role' }),
       dataIndex: 'role',
+      kind: 'text',
       keep: 3,
-      width: '15%',
       render: (value, record): React.ReactNode =>
         record.role || <span className="text-gray-400">—</span>,
     },
     {
       title: t('clientContactsList.table.email', { defaultValue: 'Email' }),
       dataIndex: 'email',
+      kind: 'text',
       keep: 1,
-      width: '22%',
       render: (value, record): React.ReactNode =>
         record.email || t('common.states.na', { defaultValue: 'N/A' }),
     },
@@ -489,8 +489,8 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
       title: t('clientContactsList.table.location', { defaultValue: 'Location' }),
       // The nested name, so the table sorts the column by it rather than by the object.
       dataIndex: ['primaryLocation', 'location_name'],
+      kind: 'text',
       keep: 4,
-      width: '15%',
       render: (value, record): React.ReactNode => {
         const cell = contactLocationCell(record);
         if (!cell.label) {
@@ -516,15 +516,15 @@ const ClientContactsList: React.FC<ClientContactsListProps> = ({ clientId, clien
         defaultValue: 'Phone number'
       }),
       dataIndex: 'default_phone_number',
+      kind: 'identifier',
       keep: 2,
-      width: '15%',
       render: (value, record): React.ReactNode =>
         <PhoneText value={record.default_phone_number || record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.phone_number} extension={record.phone_numbers?.find((phoneNumber: any) => phoneNumber.is_default)?.extension} defaultCountry={client.location_country_code} fallback={t('common.states.na', { defaultValue: 'N/A' })} />,
     },
     {
       title: '',
       dataIndex: 'actions',
-      width: '5%',
+      kind: 'actions',
       render: (value, record): React.ReactNode => (
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>

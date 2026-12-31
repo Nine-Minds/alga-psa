@@ -153,39 +153,34 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.description', 'Description'),
       dataIndex: 'description',
-      width: '20%',
-      minWidth: '120px',
+      kind: 'name',
     },
     {
       title: t('security.apiKeys.list.columns.created', 'Created'),
       dataIndex: 'created_at',
+      kind: 'date',
       keep: 4,
-      width: '20%',
-      minWidth: '110px',
       render: (value: Date) => formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }),
     },
     {
       title: t('security.apiKeys.list.columns.lastUsed', 'Last used'),
       dataIndex: 'last_used_at',
+      kind: 'date',
       keep: 3,
-      width: '20%',
-      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never', 'Never'),
     },
     {
       title: t('security.apiKeys.list.columns.expires', 'Expires'),
       dataIndex: 'expires_at',
+      kind: 'date',
       keep: 2,
-      width: '20%',
-      minWidth: '110px',
       render: (value: Date | null) => value ? formatDate(new Date(value), { dateStyle: 'medium', timeStyle: 'short' }) : t('security.apiKeys.list.never', 'Never'),
     },
     {
       title: t('security.apiKeys.list.columns.status', 'Status'),
       dataIndex: 'active',
+      kind: 'status',
       keep: 1,
-      width: '10%',
-      minWidth: '96px',
       render: (value: boolean) => (
         <Badge variant={value ? 'success' : 'error'}>
           {value ? t('security.apiKeys.list.status.active', 'Active') : t('security.apiKeys.list.status.inactive', 'Inactive')}
@@ -195,8 +190,7 @@ export default function ApiKeysSetup() {
     {
       title: t('security.apiKeys.list.columns.actions', 'Actions'),
       dataIndex: 'actions',
-      width: '10%',
-      minWidth: '120px',
+      kind: 'actions',
       render: (_: any, record: ApiKey) => (
         record.active ? (
           <Button

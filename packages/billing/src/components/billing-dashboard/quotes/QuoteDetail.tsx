@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { fromMinorUnits } from '@alga-psa/core';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { quoteActivityTypeLabel } from './quoteActivityTypeLabel';
@@ -113,7 +114,7 @@ function renderAvailabilityChip(
 function renderQuoteDetailRow(
   quote: IQuote,
   item: NonNullable<IQuote['quote_items']>[number],
-  formatCurrencyFn: (amount: number, currencyCode: string) => string,
+  formatMinorAmountFn: (minorUnits: number, currencyCode: string) => string,
   t: (key: string, options?: Record<string, unknown>) => string,
   formatBillingFrequency: (frequency: string) => string,
   availability?: ProductAvailability | null,
@@ -147,10 +148,12 @@ function renderQuoteDetailRow(
       <td className="px-3 py-3 align-top text-muted-foreground">{quoteBillingMethodLabel(item.billing_method, t) ?? '—'}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">{item.quantity}</td>
       <td className="px-3 py-3 align-top text-muted-foreground">
-        {formatCurrencyFn(item.unit_price, quote.currency_code || 'USD')}
+        {item.is_discount && item.discount_type === 'percentage'
+          ? `${item.discount_percentage ?? 0}%`
+          : formatMinorAmountFn(item.unit_price, quote.currency_code || 'USD')}
       </td>
       <td className="px-3 py-3 align-top font-medium text-foreground">
-        {formatCurrencyFn(item.total_price, quote.currency_code || 'USD')}
+        {item.is_discount ? '-' : ''}{formatMinorAmountFn(item.total_price, quote.currency_code || 'USD')}
       </td>
     </tr>
   );
@@ -175,10 +178,14 @@ function viewedViaEmailLinkRecipient(metadata: unknown): string | null {
 const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'quotes', onEdit, onSelectVersion }) => {
   const { t } = useTranslation('msp/quotes');
   const { formatCurrency, formatDate, formatCalendarDate } = useFormatters();
+  // Quote amounts are stored in minor units; formatCurrency takes major units.
+  const formatMinorAmount = (minorUnits: number | null | undefined, currencyCode: string): string =>
+    formatCurrency(fromMinorUnits(Number(minorUnits) || 0, undefined, currencyCode), currencyCode);
   const formatBillingFrequency = useFormatBillingFrequency();
   const router = useRouter();
   const [quote, setQuote] = useState<IQuote | null>(null);
-  useRecordCrumb(quote && (quote.is_template ? quote.title : formatQuoteNumber(quote, quote.title)), {
+  useRecordCrumb(quote && (quote.title || quote.quote_number), {
+    number: quote?.title && quote.quote_number ? formatQuoteNumber(quote, quote.title) : null,
     under: quote?.is_template ? '/msp/billing?tab=quote-business-templates' : undefined,
   });
   const [clientLocations, setClientLocations] = useState<BillingLocationSummary[]>([]);
@@ -1030,10 +1037,8 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
     );
   }
 
-  // Quote summary amounts are persisted in minor units; the major-unit
-  // formatter would inflate them 100x if passed directly, so convert once here.
   const formatSummaryAmount = (minorUnits: number | null | undefined): string =>
-    formatCurrency((Number(minorUnits) || 0) / 100, quote.currency_code || 'USD');
+    formatMinorAmount(minorUnits, quote.currency_code || 'USD');
 
   return (
     <Card>
@@ -1282,7 +1287,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                           <div className="text-xs uppercase tracking-wide text-muted-foreground">
                             {t('quoteDetail.locations.subtotal', { defaultValue: 'Location subtotal' })}
                           </div>
-                          <div className="mt-1 font-semibold">{formatCurrency(subtotal, quote.currency_code || 'USD')}</div>
+                          <div className="mt-1 font-semibold">{formatMinorAmount(subtotal, quote.currency_code || 'USD')}</div>
                         </div>
                       </div>
                       <div className="overflow-x-auto">
@@ -1297,7 +1302,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border bg-background">
-                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
+                            {group.items.map((item) => renderQuoteDetailRow(quote, item, formatMinorAmount, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                           </tbody>
                         </table>
                       </div>
@@ -1318,7 +1323,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-background">
-                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatCurrency, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
+                    {quoteItems.map((item) => renderQuoteDetailRow(quote, item, formatMinorAmount, t, formatBillingFrequency, item.service_id ? productAvailability.get(item.service_id) : null))}
                   </tbody>
                 </table>
               </div>
@@ -1497,7 +1502,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                           <div className="font-medium text-foreground">{item.description}</div>
                           <div className="text-sm text-muted-foreground">
-                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
                           </div>
                           {conversionPreview.existing_sales_order ? (
                             <div className="text-sm text-muted-foreground">
@@ -1524,7 +1529,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                       <div key={item.quote_item_id} className="rounded-md border border-border p-3">
                         <div className="font-medium text-foreground">{item.description}</div>
                         <div className="text-sm text-muted-foreground">
-                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                          {quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' })} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}
@@ -1541,7 +1546,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div className="text-sm text-muted-foreground">
                           {discount.line_description} {'\u2022'} {discount.discount_type === 'percentage' && discount.percentage !== null
                             ? `${discount.percentage}%`
-                            : `-${formatCurrency(discount.amount, quote.currency_code || 'USD')}`}
+                            : `-${formatMinorAmount(discount.amount, quote.currency_code || 'USD')}`}
                         </div>
                       </div>
                     ))}
@@ -1549,7 +1554,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                 )}
                 {conversionPreview.contract_items.length > 0 && (
                   <div className="text-sm font-medium text-foreground" data-testid="quote-conversion-contract-monthly-total">
-                    {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatCurrency(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
+                    {t('quoteConversion.summary.monthlyTotal', { defaultValue: 'Monthly total after discounts' })}: {formatMinorAmount(conversionPreview.contract_monthly_total, quote.currency_code || 'USD')}
                   </div>
                 )}
               </section>
@@ -1564,7 +1569,7 @@ const QuoteDetail: React.FC<QuoteDetailProps> = ({ quoteId, onBack, backTo = 'qu
                         <div className="text-sm text-muted-foreground">
                           {item.is_discount
                             ? t('quoteConversion.summary.discount', { defaultValue: 'Discount' })
-                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatCurrency(item.total_price, quote.currency_code || 'USD')}
+                            : (quoteBillingMethodLabel(item.billing_method, t) ?? t('quoteConversion.summary.fixed', { defaultValue: 'fixed' }))} • {t('quoteLineItems.columns.quantity', { defaultValue: 'Qty' })} {item.quantity} • {formatMinorAmount(item.total_price, quote.currency_code || 'USD')}
                         </div>
                       </div>
                     ))}

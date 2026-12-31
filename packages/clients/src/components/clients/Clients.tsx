@@ -7,12 +7,14 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { BulkActionBar } from '@alga-psa/ui/components/BulkActionBar';
 import {
+  ListCard,
   ListPage,
   ListPageActions,
   ListPageHeading,
   ListToolbarRow,
   ListToolbarSelectAll,
 } from '@alga-psa/ui/components/ListToolbar';
+import { cn } from '@alga-psa/ui/lib/utils';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter, tagsFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -50,7 +52,7 @@ import Drawer from '@alga-psa/ui/components/Drawer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import toast from 'react-hot-toast';
 import { DeleteEntityDialog, handleError, useClientDrawer } from '@alga-psa/ui';
-import { useListTagPermissions } from '../../hooks/useListTagPermissions';
+import { useListTagPermissions } from '@alga-psa/tags/hooks';
 import type { SharedTagChoices, TagManagerPermissions } from '@alga-psa/tags/components';
 import { useListTagChoices } from '../../hooks/useListTagChoices';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -61,11 +63,10 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
-import { ListViewPicker } from '@alga-psa/list-views/components';
-import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW } from '@alga-psa/list-views';
-import { ListColumnChooser } from '../ListColumnChooser';
-import { CLIENT_LIST_COLUMNS, normalizeListColumns, type ListColumnPreferences } from '../../lib/clientListColumns';
+import { useListColumns, useListViews, writeViewParam } from '@alga-psa/list-views/hooks';
+import { ListViewMenu } from '@alga-psa/list-views/components';
+import { keepSavedViewsInAddress, LIST_VIEW_URL_PARAM, listViewParam, listViewsAtAddress, NO_LIST_VIEW, type ListColumnState } from '@alga-psa/list-views';
+import { CLIENT_LIST_COLUMNS } from '../../lib/clientListColumns';
 import {
   createClientListViewAdapter,
   DEFAULT_CLIENT_LIST_SORT,
@@ -153,6 +154,7 @@ interface ClientResultsProps {
   clientTags: Record<string, ITag[]>;
   tagChoices: SharedTagChoices;
   tagPermissions: TagManagerPermissions;
+  tagPermissionsLoading: boolean;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange?: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
@@ -160,7 +162,7 @@ interface ClientResultsProps {
   onColumnSizingChange?: (columnSizing: Record<string, number>) => void;
   recordHref: (href: string) => string;
   openRecord: (href: string) => void;
-  tableColumns: ListColumnPreferences;
+  tableColumns: ListColumnState;
 }
 
 const ClientResults = memo(({
@@ -189,6 +191,7 @@ const ClientResults = memo(({
   clientTags,
   tagChoices,
   tagPermissions,
+  tagPermissionsLoading,
   sortBy,
   sortDirection,
   onSortChange,
@@ -204,6 +207,7 @@ const ClientResults = memo(({
   const totalCount = page?.totalCount ?? 0;
   const [isLoading, setIsLoading] = useState(!initial?.page);
   const [openTicketCounts, setOpenTicketCounts] = useState<Record<string, number>>({});
+  const [tagsLoading, setTagsLoading] = useState(true);
 
   const query = useMemo(() => ({
     page: currentPage,
@@ -251,6 +255,8 @@ const ClientResults = memo(({
       onClientTagsLoaded(byClient);
     }).catch((error) => {
       if (!cancelled) console.error('Error loading client tags:', error);
+    }).finally(() => {
+      if (!cancelled) setTagsLoading(false);
     });
     return () => { cancelled = true; };
   }, [page, onClientTagsLoaded]);
@@ -328,6 +334,7 @@ const ClientResults = memo(({
           onPageChange={onPageChange}
           onPageSizeChange={onPageSizeChange}
           clientTags={clientTags}
+          tagsLoading={tagsLoading || tagPermissionsLoading}
           tagChoices={tagChoices}
           tagPermissions={tagPermissions}
           onTagsChange={onTagsChange}
@@ -351,7 +358,7 @@ ClientResults.displayName = 'ClientResults';
 const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPageLoader }> = ({ initial: initialProp, loadPageAction = loadClientListPage }) => {
   const searchParams = useSearchParams();
   const [initial] = useState(() => openAtAddress(initialProp, new URLSearchParams(searchParams?.toString())));
-  const tagPermissions = useListTagPermissions('client', initial?.tagPermissions);
+  const { permissions: tagPermissions, loading: tagPermissionsLoading } = useListTagPermissions('client', initial?.tagPermissions);
   const { t } = useTranslation('msp/clients');
   const { formatDate } = useFormatters();
   
@@ -1000,7 +1007,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   // ── Named list views ──────────────────────────────────────────────────────
   // The list writes the address, `?view=` included, so a view and its filters go there in one step.
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(initial?.live.columnSizing);
-  const [tableColumns, setTableColumns] = useState(() => normalizeListColumns(CLIENT_LIST_COLUMNS, initial?.live));
+  const tableColumns = useListColumns(CLIENT_LIST_COLUMNS, initial?.live);
 
   const listViewLive = useMemo<ClientListLiveState>(() => ({
     filters: {
@@ -1012,8 +1019,8 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     sort: { by: sortBy, direction: sortDirection },
     pageSize: listPageSize ?? 10,
     columnSizing,
-    ...tableColumns,
-  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns]);
+    ...tableColumns.value,
+  }), [filterStatus, clientTypeFilter, lifecycleFilter, selectedTags, sortBy, sortDirection, listPageSize, columnSizing, tableColumns.value]);
 
   const clientListViewAdapter = useMemo(() => createClientListViewAdapter({
     defaultPageSize: 10,
@@ -1029,7 +1036,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
     );
     setListPageSize(next.pageSize);
     setColumnSizing(next.columnSizing);
-    setTableColumns(normalizeListColumns(CLIENT_LIST_COLUMNS, next));
+    tableColumns.onChange(next);
   };
 
   const listViews = useListViews({
@@ -1046,7 +1053,6 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   useEffect(() => {
     if (withoutDefault) writeViewParam(NO_LIST_VIEW);
   }, [withoutDefault]);
-  const viewPicker = keepSavedViewsInAddress(listViews, list);
 
   const confirmMultiDelete = async () => {
     try {
@@ -1481,7 +1487,10 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         {/* Grid view drops the card panel: the cards ARE card-surfaced, so a
             card-surfaced container behind them left nothing to see. The table
             keeps it — a table needs a surface to sit on. */}
-        <div className={`flex flex-col rounded-lg ${viewMode === 'grid' ? '' : 'bg-card shadow-sm p-card'}`}>
+        <ListCard
+          data-list-card={viewMode === 'grid' ? undefined : ''}
+          className={cn('flex flex-col', viewMode === 'grid' ? 'bg-transparent shadow-none' : 'p-card')}
+        >
         <ListFilterToolbar
           className="mb-head"
           controller={list}
@@ -1499,18 +1508,11 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
             />
           )}
           end={
-            <>
-              {viewMode === 'list' && (
-                <ListColumnChooser
-                  id="clients-column-chooser"
-                  namespace="msp/clients"
-                  catalog={CLIENT_LIST_COLUMNS}
-                  columns={tableColumns}
-                  onChange={setTableColumns}
-                />
-              )}
-              <ListViewPicker id="clients-view-picker" controller={viewPicker} />
-            </>
+            <ListViewMenu
+              id="clients-view-picker"
+              controller={keepSavedViewsInAddress(listViews, list)}
+              columns={viewMode === 'list' ? tableColumns : undefined}
+            />
           }
         />
 
@@ -1587,6 +1589,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         clientTags={clientTags}
         tagChoices={tagChoices}
         tagPermissions={tagPermissions}
+        tagPermissionsLoading={tagPermissionsLoading}
         sortBy={sortBy}
         sortDirection={sortDirection}
         onSortChange={list.table.onSortChange}
@@ -1594,9 +1597,9 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
         onColumnSizingChange={setColumnSizing}
         recordHref={list.recordHref}
         openRecord={list.openRecord}
-        tableColumns={tableColumns}
+        tableColumns={tableColumns.value}
       />
-        </div>
+        </ListCard>
 
       {/* Multi-delete confirmation dialog */}
       <Dialog
