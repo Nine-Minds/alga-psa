@@ -980,15 +980,21 @@ export default function TaskForm({
     }
   };
 
+  const hasAdditionalAgents = taskResources.length + tempTaskResources.length > 0;
+  const assignmentError = hasAdditionalAgents && !assignedUser
+    ? taskFormT('primaryAgentRequired', 'Primary agent is required when additional agents are assigned')
+    : null;
+  const canAssignPrimary = !sharedMode && !hidden('assigned_to') && !frozen('assigned_to');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setHasAttemptedSubmit(true);
 
     const errors: string[] = [];
     if (!taskName.trim()) errors.push(taskFormT('taskNameRequired', 'Task name'));
-    const currentAgents = [...taskResources, ...tempTaskResources];
-    if (currentAgents.length > 0 && !assignedUser) {
-      toast.error(taskFormT('primaryAgentRequired', 'Primary agent is required when additional agents are assigned'));
+    // Restricted screens may have neither picker available to explain the refusal.
+    if (assignmentError) {
+      if (sharedMode || (!canAssignPrimary && hidden('resources'))) toast.error(assignmentError);
       return;
     }
 
@@ -2345,7 +2351,11 @@ export default function TaskForm({
               <div className="grid grid-cols-2 gap-block">
                 {/* Shared mode: the assignee is the MSP reference row, shown and changed in the aside. A native picker here would read "Not assigned" beside "Assigned to <name>". */}
                 {!sharedMode && fieldGate('assigned_to', <div>
-                  <FormField label={taskFormT('assignedToLabel', 'Assigned to')}>
+                  <FormField
+                    label={taskFormT('assignedToLabel', 'Assigned to')}
+                    required={hasAdditionalAgents}
+                    error={canAssignPrimary || hidden('resources') ? assignmentError : null}
+                  >
                     <UserAndTeamPicker
                     value={assignedUser ?? ''}
                     onValueChange={(value) => {
@@ -2392,8 +2402,11 @@ export default function TaskForm({
                     ) : null;
                   })()}
                 </div>)}
-                {!sharedMode && fieldGate('resources', <FormField label={taskFormT('additionalAgentsLabel', 'Additional agents')}>
-                                                         <MultiUserAndTeamPicker
+                {!sharedMode && fieldGate('resources', <FormField
+                  label={taskFormT('additionalAgentsLabel', 'Additional agents')}
+                  error={!canAssignPrimary ? assignmentError : null}
+                >
+                  <MultiUserAndTeamPicker
                     id="task-additional-agents"
                     values={([...taskResources, ...tempTaskResources]).map(r => r.additional_user_id)}
                     getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
@@ -2839,9 +2852,9 @@ export default function TaskForm({
                 count: docsToShow.length,
                 cleanupType,
               })}</p>
-              <ul className="list-disc list-inside mt-head text-sm">
-                {docsToShow.slice(0, 5).map(doc => (
-                  <li key={doc.document_id} className="truncate">
+              <ul className="list-disc list-inside mt-head max-h-60 overflow-y-auto text-sm">
+                {docsToShow.map(doc => (
+                  <li key={doc.document_id} className="[overflow-wrap:anywhere]">
                     {doc.document_name}
                     <span className="text-gray-400 ml-1">
                       ({doc.type === 'block'
@@ -2850,9 +2863,6 @@ export default function TaskForm({
                     </span>
                   </li>
                 ))}
-                {docsToShow.length > 5 && (
-                  <li className="text-gray-500">{taskFormT('andMore', '...and {{count}} more', { count: docsToShow.length - 5 })}</li>
-                )}
               </ul>
               <p className="mt-block">{taskFormT('keepUploadedDocumentsMessage', 'Would you like to keep these documents in the Documents section or delete them?')}</p>
             </div>
@@ -2879,15 +2889,12 @@ export default function TaskForm({
               <p>{taskFormT('createdTicketsIntro', 'You created {{count}} tickets during this session:', {
                 count: sessionCreatedTickets.length,
               })}</p>
-              <ul className="list-disc list-inside mt-head text-sm">
-                {sessionCreatedTickets.slice(0, 5).map(ticket => (
-                  <li key={ticket.ticket_id} className="truncate">
+              <ul className="list-disc list-inside mt-head max-h-60 overflow-y-auto text-sm">
+                {sessionCreatedTickets.map(ticket => (
+                  <li key={ticket.ticket_id} className="[overflow-wrap:anywhere]">
                     {ticket.ticket_number} - {ticket.title}
                   </li>
                 ))}
-                {sessionCreatedTickets.length > 5 && (
-                  <li className="text-gray-500">{taskFormT('andMore', '...and {{count}} more', { count: sessionCreatedTickets.length - 5 })}</li>
-                )}
               </ul>
               <p className="mt-block">{taskFormT('keepCreatedTicketsMessage', 'Would you like to keep these tickets or delete them?')}</p>
             </div>

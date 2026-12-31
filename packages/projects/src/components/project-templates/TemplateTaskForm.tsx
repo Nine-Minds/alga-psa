@@ -32,7 +32,6 @@ import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { TaskTypeSelector } from '../TaskTypeSelector';
 import { ListChecks, Link2, Pencil, Plus, Trash2, Ban, GitBranch, GripVertical } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import {
@@ -405,6 +404,9 @@ export function TemplateTaskForm({
     };
   }, [open, task?.template_task_id, descriptionEditorKey]);
 
+  const primaryAgentError = additionalAgents.length > 0 && !assignedTo
+    ? t('templates.taskForm.primaryAgentRequired', 'Primary agent is required when additional agents are assigned')
+    : null;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -413,10 +415,7 @@ export function TemplateTaskForm({
       return;
     }
 
-    if (additionalAgents.length > 0 && !assignedTo) {
-      toast.error(t('templates.taskForm.primaryAgentRequired', 'Primary agent is required when additional agents are assigned'));
-      return;
-    }
+    if (isSubmitting || primaryAgentError) return;
 
     setIsSubmitting(true);
     setError(null);
@@ -864,7 +863,12 @@ export function TemplateTaskForm({
 
             {/* Assigned To + Additional Agents */}
             <div className="grid grid-cols-2 gap-field">
-            <FormField label={t('templates.taskForm.primaryAgentLabel', 'Primary agent')} help={t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}>
+            <FormField
+              label={t('templates.taskForm.primaryAgentLabel', 'Primary agent')}
+              required={additionalAgents.length > 0}
+              error={primaryAgentError}
+              help={t('templates.taskForm.assignedWhenApplied', 'This user will be assigned when the template is applied')}
+            >
               <UserAndTeamPicker
                 id="assigned-to"
                 value={assignedTo}

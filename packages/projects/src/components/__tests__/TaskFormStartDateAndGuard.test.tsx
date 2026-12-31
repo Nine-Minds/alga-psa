@@ -653,6 +653,20 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     expect(upload.mock.calls[1][1].sessionId).not.toBe(upload.mock.calls[0][1].sessionId);
   });
 
+  it('links a missing primary agent to the assignment field until an agent is chosen', async () => {
+    const { container } = renderForm({ mode: 'create', task: undefined, prefillData: {
+      additional_agents: [{ user_id: 'user-2', name: 'Additional Agent' }],
+    } as any });
+    await waitFor(() => expect(lastAgentPickerProps.values).toEqual(['user-2']));
+    fireEvent.change(screen.getByPlaceholderText('Enter task name...'), { target: { value: 'Assigned task' } });
+    submit(container);
+    expect(screen.getByText('Primary agent is required when additional agents are assigned')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Assigned to' })).toBeTruthy();
+    expect(projectTaskActions.addTaskToPhase).not.toHaveBeenCalled();
+    await act(async () => lastAssigneePickerProps.onValueChange('user-1'));
+    expect(screen.queryByText('Primary agent is required when additional agents are assigned')).toBeNull();
+  });
+
   it.each(['cleanup', 'lost response', 'permission denial'])('reconciles removed agents after a partially committed create: %s', async failure => {
     let savedResources: any[] = [];
     const discard = vi.fn().mockRejectedValueOnce(new Error('Cleanup response lost'))
