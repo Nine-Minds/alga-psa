@@ -34,6 +34,7 @@ const actions = vi.hoisted(() => ({
   getPurchaseOrder: vi.fn(),
   receivePoLine: vi.fn(),
   getTransfer: vi.fn(),
+  dispatchTransfer: vi.fn(),
   getSalesOrder: vi.fn(),
   listSalesOrderInvoices: vi.fn(),
   previewBackorder: vi.fn(),
@@ -63,7 +64,7 @@ vi.mock('../actions', () => ({
   cancelPurchaseOrder: vi.fn(),
   listVendors: vi.fn(async () => []),
   listTransfers: vi.fn(async () => []),
-  dispatchTransfer: vi.fn(),
+  dispatchTransfer: actions.dispatchTransfer,
   computeLoadList: vi.fn(),
   receiveTransfer: vi.fn(),
   cancelTransfer: vi.fn(),
@@ -427,6 +428,21 @@ describe('Sales order product labels', () => {
     expect(JSON.parse(el.getAttribute('data-quantities')!)).toEqual({ [PRODUCT_A]: 4 });
     expect(JSON.parse(el.getAttribute('data-context')!)).toEqual({ salesOrderId: SO_ID });
   });
+});
+
+it('links the matching destination and empty transfer lines on dispatch', async () => {
+  actions.listStockLocations.mockResolvedValue([{ location_id: LOCATION, name: 'Warehouse' }]);
+  const { container } = render(<TransfersManager initialTransfers={[]} initialLocations={[]} />);
+  await act(async () => { fireEvent.click(document.getElementById('transfers-add-button')!); });
+  for (const id of ['transfer-from-location', 'transfer-to-location']) {
+    fireEvent.change(document.getElementById(id)!, { target: { value: LOCATION } });
+  }
+  fireEvent.submit(document.getElementById('transfers-manager-form')!);
+  expect(actions.dispatchTransfer).not.toHaveBeenCalled();
+  expect(Array.from(container.querySelectorAll('[data-field-link]'), link => link.textContent))
+    .toEqual(['To location', 'Lines']);
+  expect(screen.getByText('Source and destination must differ')).toBeTruthy();
+  expect(screen.getByText('At least one line with a service is required')).toBeTruthy();
 });
 
 describe('Transfer product labels', () => {
