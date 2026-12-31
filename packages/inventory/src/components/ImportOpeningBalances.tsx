@@ -423,7 +423,7 @@ export function ImportOpeningBalances({
                       <td className="py-1 pr-2">{r.service_name || r.sku || r.service_id}</td>
                       <td className="py-1 px-2">{r.location_name}</td>
                       <td className="py-1 px-2 text-right tabular-nums">{r.quantity}</td>
-                      <td className="py-1 px-2 font-mono text-xs">{r.serial_number || t('common.emptyValue', '—')}</td>
+                      <td className="py-1 px-2 font-identifier text-xs">{r.serial_number || t('common.emptyValue', '—')}</td>
                       <td className="py-1 pl-2 text-right tabular-nums">
                         {r.unit_cost_cents != null ? money(r.unit_cost_cents, defaultCurrencyCode) : t('common.emptyValue', '—')}
                       </td>

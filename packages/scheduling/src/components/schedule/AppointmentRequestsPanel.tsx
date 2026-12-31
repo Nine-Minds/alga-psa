@@ -627,7 +627,7 @@ export default function AppointmentRequestsPanel({
               <div className="grid grid-cols-2 gap-block text-sm">
                 <div>
                   <div className="font-semibold text-gray-700">{t('requests.detail.labels.reference', { defaultValue: 'Reference' })}</div>
-                  <div className="font-mono">{selectedRequest.appointment_request_id.slice(0, 8).toUpperCase()}</div>
+                  <div className="font-identifier">{selectedRequest.appointment_request_id.slice(0, 8).toUpperCase()}</div>
                 </div>
                 <div>
                   <div className="font-semibold text-gray-700">{t('requests.detail.labels.client', { defaultValue: 'Client' })}</div>

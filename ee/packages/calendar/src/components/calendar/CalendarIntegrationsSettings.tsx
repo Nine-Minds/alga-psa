@@ -27,6 +27,7 @@ import {
 import { useToast } from '@alga-psa/ui/hooks/use-toast';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { Code } from '@alga-psa/ui/components/Code';
 
 type SyncFeedbackMap = Record<string, { variant: 'success' | 'error'; message: string }>;
 
@@ -281,7 +282,7 @@ export function CalendarIntegrationsSettings({ getMicrosoftAdminConsentUrl }: Ca
 
         <div className="text-sm text-muted-foreground">
           <span className="block font-semibold">{t('calendar.integrations.proTip.label', { defaultValue: 'Pro tip' })}</span>
-          {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium">@alga</code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
+          {t('calendar.integrations.proTip.body', { defaultValue: 'To import an event from your external calendar into Alga, simply add' })} <Code boxed className="text-xs font-medium">@alga</Code> {t('calendar.integrations.proTipSuffix', { defaultValue: 'to its title or description.' })}
         </div>
 
         {providers.length === 0 && (
