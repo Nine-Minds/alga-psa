@@ -187,17 +187,17 @@ describe('T002: duplicate emails are projected through contact read scope', () =
   });
 
   describe('unrestricted MSP user', () => {
-    it('still gets the named-client message on find-or-create', async () => {
+    it('gets the holder and client named on find-or-create', async () => {
       actAs(ids.unrestricted);
       const found = await viaFindOrCreate(emails.outOfScope, ids.clientA);
-      expect(found.error?.message).toBe(`EMAIL_EXISTS: This email is already associated with ${clientCName}`);
+      expect(found.error?.message).toBe(`EMAIL_EXISTS: This email address already belongs to Out ${mark} at ${clientCName}.`);
       expect((found.error as any).code).toBeUndefined();
     });
 
-    it('still gets the no-client message for a client-less holder, and the plain duplicate on create', async () => {
+    it('gets the no-client holder named on find-or-create, and the plain duplicate on create', async () => {
       actAs(ids.unrestricted);
       const found = await viaFindOrCreate(emails.clientless, ids.clientA);
-      expect(found.error?.message).toMatch(/without a client assignment/);
+      expect(found.error?.message).toBe(`EMAIL_EXISTS: This email address already belongs to Clientless ${mark}, a contact with no client.`);
       const created = await viaCommand(emails.outOfScope, ids.clientC);
       expect(created.error?.message).toMatch(/already exists/i);
     });

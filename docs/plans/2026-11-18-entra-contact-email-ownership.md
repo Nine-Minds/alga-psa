@@ -94,10 +94,13 @@ Reuse `entra_contact_reconciliation_queue` (`reconciliationQueueService.ts`). It
   kind, isInactive);
 - surface `reason` and `owner` on `EntraReconciliationQueueItem` (today the interface at
   `reconciliationQueueService.ts:22-35` drops `reason`, so the operator UI cannot tell the two kinds apart);
-- operator resolution: **link anyway** (explicit, audited: writes the `entra_contact_links` row and a note
-  naming the operator decision) or **dismiss/skip** (existing dismiss path, line ~174, reason noted).
+- operator resolution: **dismiss only** (existing dismiss path, reason noted). There is no operator action
+  that links across clients; the sync never links an email owned by another client or by no client.
+  A dismissed item is never reopened, and later runs count that identity as `dismissed`, not `conflict`.
 
-Dedupe stays as it is: one open item per `entra_tenant_id` + `entra_object_id`.
+Dedupe: one open item per tenant, `entra_tenant_id`, `entra_object_id` and reason, enforced by an advisory
+lock (`acquireEntraIdentityTransitionLock`) inside the queue write; no migration. This reason stays separate
+from main's `ownership_conflict`.
 
 ### D6 — Every path names the owner, within the caller's scope
 
@@ -141,9 +144,8 @@ conflict, race path, no-conflict still creates.
 `email_owned_by_other_client` and `{action:'conflict'}` return; same-client additional-email owner links;
 inactive same-client links + reactivates. Tests: each branch, plus "sync continues for the remaining users".
 
-**G4 — queue surfacing.** `reason` + `owner` on the item interface and the list API; "link anyway" resolution
-writing the link with an audit annotation; dismiss unaffected. Tests: round-trip, dedupe, link-anyway writes
-the link and closes the item.
+**G4 — queue surfacing.** `reason` + `owner` on the item interface and the list API; dismiss unaffected.
+Tests: round-trip, dedupe under reruns and overlapping runs, dismissed items stay dismissed.
 
 **G5 — message + manual paths.** Shared formatter, `contactActions.tsx` and `queryActions.ts` wired to it,
 read-scope redaction. Tests: cross-client named, cross-client redacted for an out-of-scope subject,
