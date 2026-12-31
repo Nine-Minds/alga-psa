@@ -3,15 +3,26 @@
  *
  * With VERIFY_EMAIL_ENABLED=true, sign-up sends a verification email and
  * defers account creation to verifyRegisterUser only when the system email
- * provider is configured. The gate uses the real resolver
- * (packages/email resolveSystemEmailState), registered into the auth email
- * registry the way server/src/lib/initializeApp.ts does, so these cases
- * exercise the same decision production makes from the environment.
+ * provider is configured. packages/auth must not import packages/email in any
+ * form (that is a project-graph cycle), so the provider registered into the
+ * auth email registry is a local stub of the resolver contract, which
+ * server/src/lib/initializeApp.ts wires to the real one. The real resolver is
+ * covered by packages/email's systemEmailState tests. The stub's contract:
+ * EMAIL_ENABLE=false (trimmed, case-insensitive) is the only off value;
+ * otherwise configured when RESEND_API_KEY exists (resend) or EMAIL_HOST
+ * exists (smtp).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Imported by relative path: packages/auth cannot depend on @alga-psa/email (cycle).
-import { isSystemEmailConfigured } from '../../../email/src/system/systemEmailState';
+const isSet = (value: string | undefined) => typeof value === 'string' && value.trim() !== '';
+
+/** Local stand-in for packages/email isSystemEmailConfigured(); same contract. */
+function isSystemEmailConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  if ((env.EMAIL_ENABLE ?? '').trim().toLowerCase() === 'false') return false;
+  const requested = (env.EMAIL_PROVIDER_TYPE ?? '').trim().toLowerCase();
+  const provider = requested === 'resend' ? 'resend' : requested !== '' ? 'smtp' : isSet(env.RESEND_API_KEY) ? 'resend' : 'smtp';
+  return provider === 'resend' ? isSet(env.RESEND_API_KEY) : isSet(env.EMAIL_HOST);
+}
 
 const userInsertMock = vi.fn();
 const tenantInsertMock = vi.fn();
