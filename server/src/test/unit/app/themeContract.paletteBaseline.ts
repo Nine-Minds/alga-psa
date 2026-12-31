@@ -329,7 +329,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/documents/src/components/DocumentPreview.tsx', 3],
   ['packages/documents/src/components/DocumentSelector.tsx', 2],
   ['packages/documents/src/components/DocumentStorageCard.tsx', 22],
-  ['packages/documents/src/components/Documents.tsx', 19],
+  ['packages/documents/src/components/Documents.tsx', 18],
   ['packages/documents/src/components/DocumentsPage.tsx', 5],
   ['packages/documents/src/components/FolderBreadcrumb.tsx', 7],
   ['packages/documents/src/components/FolderManager.tsx', 1],

@@ -925,7 +925,8 @@
       "edit": "Bewerken",
       "upload": "Uploaden",
       "closePreview": "Voorbeeld sluiten",
-      "cancel": "Annuleren"
+      "cancel": "Annuleren",
+      "close": "Sluiten"
     },
     "viewMode": {
       "grid": "Raster",

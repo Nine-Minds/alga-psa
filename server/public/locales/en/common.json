@@ -1157,7 +1157,8 @@
       "edit": "Edit",
       "upload": "Upload",
       "closePreview": "Close preview",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "close": "Close"
     },
     "viewMode": {
       "grid": "Grid",

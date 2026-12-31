@@ -1079,7 +1079,8 @@
       "edit": "Edytuj",
       "upload": "Prześlij",
       "closePreview": "Zamknij podgląd",
-      "cancel": "Anuluj"
+      "cancel": "Anuluj",
+      "close": "Zamknij"
     },
     "viewMode": {
       "grid": "Siatka",

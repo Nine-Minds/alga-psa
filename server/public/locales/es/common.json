@@ -1073,7 +1073,8 @@
       "edit": "Editar",
       "upload": "Subir",
       "closePreview": "Cerrar vista previa",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "close": "Cerrar"
     },
     "viewMode": {
       "grid": "Cuadrícula",
