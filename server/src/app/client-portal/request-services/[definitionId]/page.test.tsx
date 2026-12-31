@@ -29,6 +29,8 @@ vi.mock('next/link', () => ({
 
 vi.mock('next/navigation', () => ({
   notFound: () => notFound(),
+  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('./actions', () => ({
@@ -224,7 +226,8 @@ describe('RequestServiceDetailPage', () => {
       })
     );
 
-    expect(container.firstElementChild!.className).toContain('max-w-4xl');
+    // The page frame takes the shell's width; the column around the form card holds the measure.
+    expect(container.querySelector('section')!.parentElement!.className).toContain('max-w-4xl');
   });
 
   it('shows no initial values dump or version, while still prefilling from initialValues', async () => {

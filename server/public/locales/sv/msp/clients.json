@@ -1744,7 +1744,7 @@
       "transcriptPermissionDenied": "Microsoft nekade åtkomst till transkriptionen. Be din Teams-administratör att kontrollera behörigheterna."
     },
     "quickAdd": {
-      "clientRequired": "Välj en kund för interaktionen",
+      "clientRequired": "Välj en kund.",
       "contactPlaceholder": "Välj kontakt",
       "selectClientFirst": "Välj kund först",
       "teams": {
@@ -1774,7 +1774,7 @@
         "checkingCapability": "Kontrollerar tillgänglighet för Teams-möten…",
         "createFailed": "Det gick inte att skapa Teams-mötet",
         "createToggle": "Skapa Teams-möte",
-        "endRequired": "Sluttid krävs för att skapa ett Teams-möte",
+        "endRequired": "Ange en sluttid. Ett Teams-möte behöver en.",
         "invitesDisabled": "E-postinbjudningar är avstängda i Teams-integrationens inställningar – deltagarna får inga aviseringar från Microsoft.",
         "invitesSummary": "Microsoft skickar kalenderinbjudningar via e-post till: {{recipients}}.",
         "invitesSummaryYou": "dig (skapare)",
@@ -1785,7 +1785,7 @@
           "not_configured": "Teams-integrationen har inte konfigurerats."
         },
         "scheduleSummary": "En schemapost läggs till i din AlgaPSA-kalender.",
-        "startRequired": "Starttid krävs för att skapa ett Teams-möte",
+        "startRequired": "Ange en starttid. Ett Teams-möte behöver en.",
         "unavailable": "Det går inte att skapa Teams-möten för organisationen."
       },
       "loadFailed": "Det gick inte att läsa in interaktionsalternativen. Försök igen.",
@@ -1802,24 +1802,16 @@
         "placeholder": "Välj användare"
       },
       "endBeforeStart": "Sluttiden måste vara samma som eller senare än starttiden.",
-      "endBeforeStartShort": "Sluttiden måste vara samma som eller senare än starttiden",
       "rangeTooLong": "Interaktioner får inte vara längre än 24 timmar.",
       "reflectionLabel": "Snabbregistrering av interaktion",
-      "validationIntro": "Rätta följande fel:",
-      "typeRequired": "Välj en interaktionstyp",
-      "titleRequired": "Titel krävs",
+      "typeRequired": "Välj en interaktionstyp.",
+      "titleRequired": "Ange en titel.",
       "loadingEditor": "Läser in redigeraren…",
       "dialog": {
-        "createTitle": "Lägg till ny interaktion",
+        "createTitle": "Ny interaktion",
         "editTitle": "Redigera interaktion"
       },
       "actions": {
-        "cancel": "Avbryt",
-        "cancelHelper": "Avbryt skapandet eller redigeringen av interaktionen",
-        "save": "Spara interaktion",
-        "saveHelper": "Skapa den nya interaktionen",
-        "update": "Uppdatera interaktion",
-        "updateHelper": "Spara ändringar i interaktionen",
         "close": "Stäng dialogrutan",
         "closeHelper": "Stäng dialogrutan för interaktionen"
       },
@@ -1831,9 +1823,9 @@
         },
         "title": {
           "label": "Interaktionens titel",
-          "helper": "Ange en beskrivande titel för interaktionen",
-          "placeholder": "Titel"
+          "helper": "Ange en beskrivande titel för interaktionen"
         },
+        "titleShort": "Titel",
         "notes": {
           "label": "Interaktionsanteckningar",
           "helper": "Lägg till detaljerade anteckningar om interaktionen"

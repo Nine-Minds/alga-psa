@@ -275,7 +275,7 @@ const ExternalSystemsSettings: React.FC = () => {
         <DialogContent>
           <form
             id="external-system-form"
-            className="space-y-4"
+            className="space-y-field"
             onSubmit={(event) => {
               event.preventDefault();
               void handleSave();
@@ -287,7 +287,7 @@ const ExternalSystemsSettings: React.FC = () => {
               </Alert>
             ) : null}
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-key">{t('ticketing.externalSystems.fields.key')}</Label>
               <Input
                 id="external-system-key"
@@ -301,7 +301,7 @@ const ExternalSystemsSettings: React.FC = () => {
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-label">{t('ticketing.externalSystems.fields.label')}</Label>
               <Input
                 id="external-system-label"
@@ -310,7 +310,7 @@ const ExternalSystemsSettings: React.FC = () => {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-label">
               <Label htmlFor="external-system-url-template">
                 {t('ticketing.externalSystems.fields.urlTemplate')}
               </Label>

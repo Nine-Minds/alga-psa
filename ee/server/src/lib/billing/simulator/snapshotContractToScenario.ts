@@ -36,6 +36,7 @@ import {
   ClientContractServiceConfigurationService,
   type ClientContractServiceConfigDetails,
 } from "@alga-psa/billing/services/clientContractServiceConfigurationService";
+import { templateMemberRateCents } from "@alga-psa/shared/billingClients/templateAmounts";
 import { loadContractBillingTrace } from "@alga-psa/shared/billingClients/contractBillingTrace";
 import { hourlyMinutesOrNull } from "@alga-psa/billing/lib/billing/compute/hourlyTerms";
 import { storedDiscountValueToPolicyValue } from "@alga-psa/billing/lib/billing/compute/contractInvoiceAdjustments";
@@ -63,6 +64,9 @@ interface ContractRow {
 }
 
 interface ContractLineRow {
+  /** Saved contract lines only; template lines have no dates. */
+  start_date?: string | Date | null;
+  end_date?: string | Date | null;
   contract_line_id: string;
   is_active: boolean;
   contract_line_name: string;
@@ -349,6 +353,8 @@ export async function snapshotContractToScenario(
         "overtime_rate",
         "minimum_billable_time",
         "round_up_to_nearest",
+        "start_date",
+        "end_date",
       )) as ContractLineRow[];
   }
 
@@ -583,23 +589,30 @@ export async function snapshotContractToScenario(
     params.contractId,
     isTemplate,
   );
-  // Recurring discounts hang off a client-contract assignment, so the snapshot
-  // reads the assignment it is priced for. A template has no assignment and no
-  // discount rows of its own.
+  // The assignment this scenario is priced for. Everything that hangs off an
+  // assignment (dates, schedules, billing identity, discounts, unit pricing)
+  // reads this one id, whether or not the link that opened the simulator had it.
+  const clientContractId =
+    params.clientContractId ||
+    (isTemplate ? null : await findAssignmentId(db, params, contract));
+
+  // Recurring discounts hang off a client-contract assignment. A template has no
+  // assignment and no discount rows of its own.
+  const boundClientId =
+    params.clientId ?? (params.forceProfile ? null : contract.owner_client_id);
   const discounts = isTemplate
     ? []
-    : await loadScenarioDiscounts(
-        db,
-        params.contractId,
-        params.clientContractId,
-      );
+    : await loadScenarioDiscounts(db, params.contractId, clientContractId, {
+        // A client without an assignment must not inherit another client's.
+        excludeAssigned: !clientContractId && Boolean(boundClientId),
+      });
 
   const { clientBinding, contractStartDate, contractEndDate, invoiceSchedule, lineSchedules, billingIdentitySource } =
     await resolveClientBinding(
       knex,
       db,
       tenant,
-      params,
+      { ...params, clientContractId },
       contract,
       currencyCode,
     );
@@ -612,9 +625,19 @@ export async function snapshotContractToScenario(
   if (!isTemplate) {
     await loadScenarioUnitPricing(knex, tenant, {
       lines,
-      clientContractId: params.clientContractId,
+      clientContractId,
       contractStartDate,
     });
+  }
+
+  // Line dates bound coverage inside a real assignment only.
+  if (clientContractId) {
+    const rowsById = new Map(lineRows.map((row) => [row.contract_line_id, row]));
+    for (const line of lines) {
+      const row = rowsById.get(line.key);
+      if (row?.start_date) line.start_date = toMidnightIso(toCalendarDateString(row.start_date));
+      if (row?.end_date) line.end_date = toMidnightIso(toCalendarDateString(row.end_date));
+    }
   }
 
   const assumptions: Record<string, ScenarioAssumption> = {};
@@ -948,7 +971,16 @@ function buildTemplateScenarioLine(
       service_quantity: serviceQuantity,
       service_custom_rate: serviceCustomRate,
       configuration_quantity: configurationQuantity,
-      configuration_custom_rate: configurationCustomRate,
+      // Creating a contract from a template writes the resolved usage rate to
+      // the configuration, which is the only usage rate billing reads.
+      configuration_custom_rate:
+        configurationType === "Usage"
+          ? templateMemberRateCents(lineType, {
+              configuration: config,
+              service: membership,
+              usage: config ? usageByConfigId.get(config.config_id) : undefined,
+            })
+          : configurationCustomRate,
       tax_rate_id: catalog.tax_rate_id ?? null,
       item_kind: catalog.item_kind ?? null,
       is_license: Boolean(catalog.is_license),
@@ -1311,6 +1343,7 @@ async function loadScenarioDiscounts(
   db: ReturnType<typeof tenantDb>,
   contractId: string,
   clientContractId: string | null,
+  options: { excludeAssigned: boolean },
 ): Promise<ScenarioDiscount[]> {
   const assignmentQuery = db
     .table("client_contracts")
@@ -1318,11 +1351,13 @@ async function loadScenarioDiscounts(
   if (clientContractId) {
     assignmentQuery.where({ client_contract_id: clientContractId });
   }
-  const assignmentIds = (
-    (await assignmentQuery.select("client_contract_id")) as Array<{
-      client_contract_id: string;
-    }>
-  ).map((row) => row.client_contract_id);
+  const assignmentIds = options.excludeAssigned
+    ? []
+    : (
+        (await assignmentQuery.select("client_contract_id")) as Array<{
+          client_contract_id: string;
+        }>
+      ).map((row) => row.client_contract_id);
 
   const query = db.table("discounts as d");
   db.tenantJoin(
@@ -1337,7 +1372,7 @@ async function loadScenarioDiscounts(
     "cl.contract_line_id",
     "cld.contract_line_id",
   );
-  if (assignmentIds.length > 0) {
+  if (assignmentIds.length > 0 || options.excludeAssigned) {
     query.andWhere(function (this: Knex.QueryBuilder) {
       this.whereIn("cld.client_contract_id", assignmentIds).orWhereNull(
         "cld.client_contract_id",
@@ -1396,6 +1431,29 @@ async function loadScenarioDiscounts(
     grouped.set(identity, toScenarioDiscount(row, []));
   }
   return Array.from(grouped.values());
+}
+
+/**
+ * The requested (else owning) client's assignment of this contract, for callers
+ * that did not name one: active before ended, then the latest start. Null when
+ * the scenario is hypothetical or that client has no assignment.
+ */
+async function findAssignmentId(
+  db: ReturnType<typeof tenantDb>,
+  params: SnapshotContractToScenarioParams,
+  contract: ContractRow,
+): Promise<string | null> {
+  if (!params.clientId && params.forceProfile) return null;
+  const clientId = params.clientId || contract.owner_client_id;
+  if (!clientId) return null;
+  const assignment = await db
+    .table("client_contracts")
+    .where({ contract_id: params.contractId, client_id: clientId })
+    .orderBy("is_active", "desc", "last")
+    .orderBy("start_date", "desc")
+    .orderBy("client_contract_id", "asc")
+    .first("client_contract_id");
+  return assignment?.client_contract_id ?? null;
 }
 
 async function resolveClientBinding(
@@ -1528,15 +1586,9 @@ async function resolveClientBinding(
       );
     }
 
-    const assignment = await db
-      .table("client_contracts")
-      .where({ contract_id: params.contractId, client_id: client.client_id })
-      // An ended assignment of the same contract must not outvote the active one.
-      .orderBy("is_active", "desc")
-      .first("billing_profile_id");
-    const contractProfileId = assignment?.billing_profile_id ?? null;
+    // No assignment here: findAssignmentId would have supplied one.
     const invoiceSchedule = await loadClientInvoiceSchedule(
-      knex, tenant, client.client_id, { contractProfileId },
+      knex, tenant, client.client_id,
     );
     return {
       clientBinding: {
@@ -1548,7 +1600,7 @@ async function resolveClientBinding(
       contractEndDate: null,
       invoiceSchedule,
       lineSchedules: await loadLineInvoiceSchedules(
-        knex, tenant, client.client_id, params.contractId, contractProfileId, invoiceSchedule,
+        knex, tenant, client.client_id, params.contractId, null, invoiceSchedule,
       ),
       billingIdentitySource: {},
     };

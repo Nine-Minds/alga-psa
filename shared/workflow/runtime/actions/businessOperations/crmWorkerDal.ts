@@ -42,6 +42,8 @@ import {
 import { allocateIncludedQuoteDiscounts } from '../../../../billingClients/quoteDiscountAllocation';
 import { deriveServiceTaxTreatment } from '../../../../billingClients/serviceTaxTreatment';
 import { getEffectiveTaxSourceForClient } from '../../../../billingClients/taxSettings';
+import { markInvoiceTaxPending, providerQuoteLineTaxResolver } from '../../../../billingClients/taxProvider/invoiceTaxPending';
+import { resolveTaxProviderStamp } from '../../../../billingClients/taxProvider/resolveEffectiveTaxProvider';
 import { calculateTaxForAmount } from '../../../../billingClients/taxEngine';
 import { toQuoteTaxDate } from '../../../../billingClients/quoteTaxResolution';
 import { resolveQuoteConversionTax, type QuoteConversionTax } from '../../../../billingClients/quoteRowTax';
@@ -1321,7 +1323,19 @@ async function convertQuoteToDraftInvoiceRecords(
   const issueDate: unknown = quote.accepted_at || quote.quote_date || nowIso;
   const terms = await resolveInvoiceBillingTerms(knexOrTrx, tenant, quote.client_id,
     issueDate instanceof Date ? issueDate.toISOString() : String(issueDate));
+  // A provider invoice keeps none of the quote's tax: the provider calculates it.
+  const taxProviderStamp = await resolveTaxProviderStamp(
+    knexOrTrx,
+    tenant,
+    quote.client_id,
+    delegatesTax ? 'pending_external' : 'internal',
+  );
+  const providerLineTax = taxProviderStamp.tax_provider
+    ? await providerQuoteLineTaxResolver(knexOrTrx, tenant, oneTimeItems)
+    : null;
+  const noLocalTax = delegatesTax || providerLineTax !== null;
   await tenantScopedTable(knexOrTrx, tenant, 'invoices').insert({
+    ...taxProviderStamp,
     tenant,
     invoice_id: invoiceId,
     client_id: quote.client_id,
@@ -1355,7 +1369,7 @@ async function convertQuoteToDraftInvoiceRecords(
     const freshTax = !item.is_discount && item.tax_unresolved === true
       ? freshRowTaxes.get(item.quote_item_id)
       : undefined;
-    const taxAmount = item.is_discount || delegatesTax
+    const taxAmount = item.is_discount || noLocalTax
       ? 0
       : (freshTax ? freshTax.taxAmountIfIncluded : Number(item.tax_amount ?? 0));
 
@@ -1373,10 +1387,13 @@ async function convertQuoteToDraftInvoiceRecords(
       net_amount: netAmount,
       tax_amount: taxAmount,
       tax_region: item.tax_region ?? null,
-      tax_rate: delegatesTax ? 0 : (freshTax ? freshTax.taxRate : (item.tax_rate ?? 0)),
+      tax_rate: noLocalTax ? 0 : (freshTax ? freshTax.taxRate : (item.tax_rate ?? 0)),
       total_price: netAmount + taxAmount,
       is_manual: true,
-      is_taxable: item.is_discount ? false : (item.is_taxable ?? true),
+      is_taxable: item.is_discount ? false : (providerLineTax?.(item).is_taxable ?? item.is_taxable ?? true),
+      ...(providerLineTax
+        ? { tax_treatment: item.is_discount ? 'non_taxable' : providerLineTax(item).tax_treatment }
+        : {}),
       is_discount: item.is_discount ?? false,
       // Allocated discounts are written as fixed amounts (as the billing
       // service does) so invoice recalculation cannot re-derive a percentage.
@@ -1398,6 +1415,12 @@ async function convertQuoteToDraftInvoiceRecords(
   }));
 
   await insertRowsUsingExistingColumns(knexOrTrx, tenant, 'invoice_charges', invoiceChargeRows);
+  if (taxProviderStamp.tax_provider) {
+    await markInvoiceTaxPending(knexOrTrx as Knex.Transaction, tenant, {
+      invoiceId,
+      provider: taxProviderStamp.tax_provider,
+    });
+  }
 
   const invoiceSubtotal = invoiceChargeRows.reduce((sum, row) => sum + Number(row.net_amount), 0);
   const invoiceTax = invoiceChargeRows.reduce((sum, row) => sum + Number(row.tax_amount), 0);

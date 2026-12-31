@@ -78,6 +78,7 @@ interface TimeSheetProps {
 }
 
 import { Temporal } from '@js-temporal/polyfill';
+import { RecordPage } from '@alga-psa/ui/components/RecordPage';
 
 function toDateOnlyString(dateValue: unknown): string {
     if (typeof dateValue === 'string') {
@@ -999,9 +1000,10 @@ export function TimeSheet({
 
     return (
         <ReflectionContainer id="timesheet-main" label={t('timeSheet.reflectionLabel', { defaultValue: 'Time sheet management' })}>
-            <div className="h-full overflow-y-auto" {...timeSheetAutomationProps}>
+            <RecordPage>
+            <div {...timeSheetAutomationProps}>
                 {delegatedEditingBlocked && (
-                    <Alert variant="warning" className="mb-4">
+                    <Alert variant="warning" className="mb-block">
                         <AlertDescription>
                             {t('timeSheet.delegationDisabledPrefix', { defaultValue: 'Delegated time entry is currently disabled. Enable the' })} <span className="font-mono">delegated-time-entry</span> {t('timeSheet.delegationDisabledSuffix', { defaultValue: "feature flag to edit other users' time sheets." })}
                         </AlertDescription>
@@ -1027,7 +1029,7 @@ export function TimeSheet({
             />
 
             {(timeSheet.approval_status === 'CHANGES_REQUESTED' || comments.length > 0) && (
-                <div className="mb-8">
+                <div className="mb-block">
                     {isLoadingComments ? (
                         <div>{t('comments.loading', { defaultValue: 'Loading comments...' })}</div>
                     ) : (
@@ -1044,7 +1046,7 @@ export function TimeSheet({
             
             {/* Work-trail suggestions, shown only to a viewer who may edit this sheet */}
             {showSuggestions && suggestionsEnabled && timeSheet.time_period && (
-                <div className="mb-8">
+                <div className="mb-block">
                     <SuggestedEntriesSection
                         suggestions={suggestions}
                         isLoading={suggestionsLoading}
@@ -1130,6 +1132,7 @@ export function TimeSheet({
                 />
             )}
             </div>
+            </RecordPage>
         </ReflectionContainer>
     );
 }

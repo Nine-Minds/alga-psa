@@ -10,6 +10,8 @@ import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';
 import { maintainRecordsImports } from '@alga-psa/jobs/lib/migrations/recordsImport/maintenance';
+import { registerTaxProviderCalculateHandler } from '@alga-psa/billing/lib/tax-provider/registerCalculateHandler';
+import { tenantsWithDueTaxProviderOperations } from '@alga-psa/billing/lib/tax-provider/operationWorker';
 import { registerMaintenanceJob } from '@alga-psa/jobs/fanout';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
@@ -19,6 +21,7 @@ import { opportunityGeneratorsHandler } from './handlers/opportunityGeneratorsHa
 import { opportunityWeeklyDigestHandler } from './handlers/opportunityWeeklyDigestHandler';
 import { projectDateReadinessHandler } from './handlers/projectDateReadinessHandler';
 import { accountingSyncCycleHandler } from './handlers/accountingSyncCycleHandler';
+import { taxProviderOperationsHandler } from './handlers/taxProviderOperationsHandler';
 import { huduAutoSyncHandler } from './handlers/huduAutoSyncHandler';
 import { reconcileScheduledCommentPublications } from './handlers/publishScheduledCommentHandler';
 import { createClientContractLineCyclesForAllTenants, createNextTimePeriodForTenant } from './tenantPeriodMaintenance';
@@ -146,6 +149,15 @@ export function registerServerMaintenanceJobs(): void {
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.accountingSyncCycle, {
     scope: 'tenant',
     run: (tenantId) => accountingSyncCycleHandler({ tenantId }),
+    concurrency: 5,
+  });
+  // What performs each queued operation type is registered here, where the job runs.
+  registerTaxProviderCalculateHandler();
+  // Narrow to tenants with queued work: the job runs every minute, and without a provider there is none.
+  registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.taxProviderOperations, {
+    scope: 'tenant',
+    run: (tenantId) => taxProviderOperationsHandler({ tenantId }),
+    tenants: (db) => tenantsWithDueTaxProviderOperations(db),
     concurrency: 5,
   });
   registerMaintenanceJob(SERVER_MAINTENANCE_JOBS.huduAutoSync, {

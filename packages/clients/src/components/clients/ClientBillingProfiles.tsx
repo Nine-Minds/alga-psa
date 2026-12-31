@@ -156,7 +156,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
   const archivedProfiles = profiles.filter((profile) => !profile.is_active);
 
   return (
-    <Card className="mt-6">
+    <Card className="mt-block">
       <CardHeader>
         <CardTitle>{t('clientBillingProfiles.title', { defaultValue: 'Billing profiles' })}</CardTitle>
         <p className="text-sm text-gray-500">
@@ -166,7 +166,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           })}
         </p>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-field">
         {isLoading ? (
           <p className="text-sm text-gray-500">{t('clientBillingProfiles.loading', { defaultValue: 'Loading billing profiles…' })}</p>
         ) : (
@@ -175,9 +175,9 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
               const isBusy = busyProfileId === profile.billing_profile_id;
               const isEditing = editingProfileId === profile.billing_profile_id;
               return (
-                <li key={profile.billing_profile_id} className="px-4 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                <li key={profile.billing_profile_id} className="px-tile-x py-list-row">
+                  <div className="flex items-center justify-between gap-toolbar">
+                  <div className="flex min-w-0 flex-1 items-center gap-toolbar">
                     {isEditing ? (
                       <Input
                         id={`billing-profile-name-${profile.billing_profile_id}`}
@@ -323,7 +323,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
                   </div>
                   </div>
                   {settingsProfileId === profile.billing_profile_id && (
-                    <div className="mt-3">
+                    <div className="mt-block">
                       <ClientBillingProfileSettings
                         clientId={clientId}
                         billingProfileId={profile.billing_profile_id}
@@ -347,14 +347,14 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
 
         {archivedProfiles.length > 0 && (
           <div>
-            <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">
+            <h4 className="mb-head text-xs font-medium uppercase tracking-wide text-gray-500">
               {t('clientBillingProfiles.archivedHeading', { defaultValue: 'Archived' })}
             </h4>
             <ul className="divide-y divide-gray-200 rounded-md border border-gray-200">
               {archivedProfiles.map((profile) => (
                 <li
                   key={profile.billing_profile_id}
-                  className="flex items-center justify-between px-4 py-2"
+                  className="flex items-center justify-between px-tile-x py-list-row"
                 >
                   <span className="truncate text-sm text-gray-500">{profile.name}</span>
                   <Button
@@ -383,7 +383,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
           </div>
         )}
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-toolbar">
           <Input
             id="new-billing-profile-name"
             label={t('clientBillingProfiles.addLabel', { defaultValue: 'Add a billing profile' })}
@@ -407,7 +407,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId,
 
         {/* The other way a profile comes into existence: an existing client
             that was only ever separate because profiles did not exist yet. */}
-        <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-gray-300 px-4 py-3">
+        <div className="flex items-center justify-between gap-toolbar rounded-md border border-dashed border-gray-300 px-tile-x py-tile-y">
           <p className="text-sm text-gray-600">
             {t('clientBillingProfiles.mergeHelp', {
               defaultValue:

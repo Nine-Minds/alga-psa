@@ -399,6 +399,14 @@
       "oneTimeLabel": "Titel des einmaligen Abschnitts",
       "monthlyPlaceholder": "Monatlich",
       "oneTimePlaceholder": "Einmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Steuergebiet bei {{count}} Position an {{clientName}} angepasst.",
+      "changed_other": "Steuergebiet bei {{count}} Positionen an {{clientName}} angepasst.",
+      "kept_one": "{{count}} Position behält ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "kept_other": "{{count}} Positionen behalten ihr eigenes Steuergebiet ({{areas}}). Prüfen Sie, ob es für {{clientName}} richtig ist.",
+      "useClientArea": "Steuergebiet von {{clientName}} verwenden",
+      "newClient": "den neuen Kunden"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Werbebuchungen",
     "actions": {
       "addDiscount": "Rabatt hinzufügen",
       "collapse": "Zusammenbruch",

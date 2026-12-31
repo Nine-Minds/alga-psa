@@ -27,7 +27,8 @@ const WA = address('WA', '1 Branch Way');
 const SELLER = address('WA', '9 Seller Rd');
 
 const line = (lineId: string, amount: number, extra: Partial<TaxProviderLine> = {}): TaxProviderLine => ({
-  lineId, itemId: `item-${lineId}`, amount, quantity: 1, taxCode: null, isExempt: false, description: lineId, address: DC, ...extra,
+  lineId, itemId: `item-${lineId}`, amount, quantity: 1, taxCode: null, isExempt: false, isReverseCharge: false, taxRegion: null,
+  description: lineId, address: DC, ...extra,
 });
 const document = (extra: Partial<TaxProviderDocumentInput> = {}): TaxProviderDocumentInput => ({
   documentCode: 'INV-1', currencyCode: 'USD', documentDate: '2026-06-26',
@@ -205,6 +206,20 @@ describe('drafts and commits', () => {
     await provider.calculate(document({ lines: [line('a', 20000)] }));
     expect(held()).toEqual([['SalesInvoice', 'Saved']]);
     expect(h.sandbox.transactions[0].totalTax).toBe(12);
+  });
+
+  it('commits a sales draft that a committed return under the same code would hide', async () => {
+    const code = { documentCode: 'CM-1' };
+    await provider.calculate(document(code));
+    await provider.refund(refund());
+    expect(held()).toEqual([['SalesInvoice', 'Saved'], ['ReturnInvoice', 'Committed']]);
+
+    await provider.commit(code);
+    expect(held()).toEqual([['SalesInvoice', 'Committed'], ['ReturnInvoice', 'Committed']]);
+
+    h.sandbox.requests.length = 0;
+    await provider.commit(code);
+    expect(posts()).toHaveLength(0);
   });
 
   it('cannot commit what was never calculated', async () => {

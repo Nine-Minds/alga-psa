@@ -399,6 +399,14 @@
       "oneTimeLabel": "Titel van eenmalige sectie",
       "monthlyPlaceholder": "Maandelijks",
       "oneTimePlaceholder": "Eenmalig"
+    },
+    "taxAreas": {
+      "changed_one": "Belastinggebied van {{count}} regel aangepast aan {{clientName}}.",
+      "changed_other": "Belastinggebied van {{count}} regels aangepast aan {{clientName}}.",
+      "kept_one": "{{count}} regel behoudt een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "kept_other": "{{count}} regels behouden een eigen belastinggebied ({{areas}}). Controleer of dit klopt voor {{clientName}}.",
+      "useClientArea": "Belastinggebied van {{clientName}} gebruiken",
+      "newClient": "de nieuwe klant"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Regelitems",
     "actions": {
       "addDiscount": "Korting toevoegen",
       "collapse": "Instorten",

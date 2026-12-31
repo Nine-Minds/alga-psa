@@ -399,6 +399,14 @@
       "oneTimeLabel": "Titolo della sezione una tantum",
       "monthlyPlaceholder": "Mensile",
       "oneTimePlaceholder": "Una tantum"
+    },
+    "taxAreas": {
+      "changed_one": "Area fiscale modificata su {{count}} riga in base a {{clientName}}.",
+      "changed_other": "Area fiscale modificata su {{count}} righe in base a {{clientName}}.",
+      "kept_one": "{{count}} riga mantiene la propria area fiscale ({{areas}}). Verifica che sia corretta per {{clientName}}.",
+      "kept_other": "{{count}} righe mantengono la propria area fiscale ({{areas}}). Verifica che sia corretta per {{clientName}}.",
+      "useClientArea": "Usa l’area fiscale di {{clientName}}",
+      "newClient": "il nuovo cliente"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Elementi pubblicitari",
     "actions": {
       "addDiscount": "Aggiungi sconto",
       "collapse": "Crollo",

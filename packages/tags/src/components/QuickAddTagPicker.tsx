@@ -186,7 +186,7 @@ export const QuickAddTagPicker: React.FC<QuickAddTagPickerProps> = ({
       )}
 
       {/* Display pending tags */}
-      <div className="flex flex-wrap gap-2 items-center">
+      <div className="flex flex-wrap gap-toolbar items-center">
         {pendingTags.map((tag, index) => {
           const colors = tag.background_color && tag.text_color
             ? { background: tag.background_color, text: tag.text_color }

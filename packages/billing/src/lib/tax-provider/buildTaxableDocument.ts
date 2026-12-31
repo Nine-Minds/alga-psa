@@ -77,7 +77,7 @@ interface SourceLine {
   quantity: number;
   /** The line's own region; empty takes the client's default. */
   region: string | null;
-  /** Internal calculation would tax this line (given a positive amount). */
+  /** The saved line is taxable. On a provider invoice, false is a deliberate choice. */
   taxable: boolean;
   description: string | null;
 }
@@ -85,25 +85,20 @@ interface SourceLine {
 const text = (value: unknown): string | null =>
   (typeof value === 'string' && value.trim()) || null;
 
-/**
- * Whether a line that internal calculation would not tax was deliberately made
- * non-taxable, as opposed to merely having no Alga tax rate.
- *
- * Provider invoices keep `tax_source = 'internal'`, so a service without a tax
- * rate is saved `is_taxable = false` / `non_taxable`, exactly like a deliberate
- * exemption (`deriveGeneratedChargeTaxTreatment`). The saved flag therefore
- * counts only when a missing rate cannot explain it: the service has a
- * `tax_rate_id`, or the line has no service.
- *
- * KNOWN GAP: if an operator marks a line non-taxable and its service has no tax
- * rate, that choice is not recoverable from the saved rows, so the line is sent
- * as taxable. Closing it needs the intent persisted on the charge.
- */
-function isExplicitlyNonTaxable(line: SourceLine, service: ServiceRow | undefined): boolean {
-  return !line.taxable && (!line.serviceId || Boolean(service?.tax_rate_id));
+/** The client's own tax address: billing, then default, as the invoice view resolves it. */
+export async function fetchClientTaxAddressRow(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  clientId: string,
+): Promise<Record<string, unknown> | undefined> {
+  return tenantDb(knex, tenant).table('client_locations')
+    .where({ client_id: clientId })
+    .where((location) => location.where('is_billing_address', true).orWhere('is_default', true))
+    .orderByRaw('is_billing_address DESC NULLS LAST, is_default DESC NULLS LAST, location_id')
+    .first(...ADDRESS_COLUMNS);
 }
 
-function toAddress(row: Record<string, unknown> | undefined): TaxProviderAddress | null {
+export function toAddress(row: Record<string, unknown> | undefined): TaxProviderAddress | null {
   if (!row) return null;
   const address: TaxProviderAddress = {
     line1: text(row.address_line1),
@@ -128,9 +123,10 @@ const ADDRESS_COLUMNS = [
   'country_code',
 ];
 
-/** Exemption as one billing profile answers it. */
+/** Exemption and reverse charge as one billing profile answers them. */
 interface TaxIdentity {
   isExempt: boolean;
+  isReverseCharge: boolean;
   certificateNumber: string | null;
 }
 
@@ -150,6 +146,9 @@ interface ProfileRow {
  *
  * `calculateAndDistributeTax` checks only the client's flag, so it taxes a rated
  * line on an exempt profile that this document marks exempt.
+ *
+ * Reverse charge follows the same profile choice: that profile's tax settings
+ * row, else the default profile's. A missing row is not created.
  *
  * Read here rather than through `resolveEffectiveBillingIdentity`, which may
  * create the client's default profile.
@@ -183,6 +182,18 @@ async function loadCustomer(
   // A referenced profile may be a default too, so match the client as well.
   const defaultProfile = profiles.find((profile) => profile.is_default && profile.client_id === clientId);
 
+  const settings: Array<{ billing_profile_id: string; is_reverse_charge_applicable: boolean | null }> =
+    await db.table('client_tax_settings')
+      .where({ client_id: clientId })
+      .whereIn('billing_profile_id', profiles.map((profile) => profile.billing_profile_id))
+      .select('billing_profile_id', 'is_reverse_charge_applicable');
+  const reverseChargeByProfile = new Map(
+    settings.map((row) => [row.billing_profile_id, Boolean(row.is_reverse_charge_applicable)]),
+  );
+  const defaultReverseCharge = Boolean(
+    defaultProfile && reverseChargeByProfile.get(defaultProfile.billing_profile_id),
+  );
+
   return {
     name: client.client_name,
     identityFor: (chargeProfileId) => {
@@ -191,6 +202,7 @@ async function loadCustomer(
       const isExempt = Boolean(profile?.is_tax_exempt ?? client.is_tax_exempt);
       return {
         isExempt,
+        isReverseCharge: (profileId ? reverseChargeByProfile.get(profileId) : undefined) ?? defaultReverseCharge,
         certificateNumber: isExempt
           ? text(profile?.tax_exemption_certificate ?? client.tax_exemption_certificate)
           : null,
@@ -256,13 +268,11 @@ function toSourceLines(charges: ChargeRow[], fixedDetails: FixedDetailRow[]): So
  * Positive line amounts after discounts, by line id. Exempt lines absorb their
  * share. A discount larger than its lines floors them at zero.
  */
-async function discountedAmounts(
-  knex: Knex | Knex.Transaction,
-  tenant: string,
-  clientId: string,
+function discountedAmounts(
   charges: ChargeRow[],
   lines: SourceLine[],
-): Promise<Map<string, number>> {
+  defaultRegion: string,
+): Map<string, number> {
   const percentageAmounts = resolvePercentageDiscountAmounts(charges);
   const pools = charges
     .filter((charge) => charge.is_discount === true)
@@ -273,10 +283,6 @@ async function discountedAmounts(
     .filter((pool): pool is DiscountPool => pool !== null);
   if (pools.length === 0) return new Map();
 
-  // Only region-scoped discounts read regions, but they need every line's.
-  const defaultRegion = lines.some((line) => line.amount > 0 && !line.region)
-    ? (await getClientDefaultTaxRegionCode(knex, tenant, clientId)) ?? ''
-    : '';
   const entities = buildDiscountTaxEntities(
     lines.map((line) => ({
       id: line.lineId,
@@ -349,7 +355,10 @@ export async function buildTaxableDocument(
   const fixedDetails = (await fixedQuery) as unknown as FixedDetailRow[];
 
   const sourceLines = toSourceLines(charges, fixedDetails);
-  const amounts = await discountedAmounts(knex, tenant, invoice.client_id, charges, sourceLines);
+  const defaultRegion = sourceLines.some((line) => !line.region)
+    ? (await getClientDefaultTaxRegionCode(knex, tenant, invoice.client_id)) ?? ''
+    : '';
+  const amounts = discountedAmounts(charges, sourceLines, defaultRegion);
 
   const services: ServiceRow[] = await db.table('service_catalog')
     .whereIn('service_id', [...new Set(sourceLines.flatMap((line) => line.serviceId ?? []))])
@@ -369,12 +378,7 @@ export async function buildTaxableDocument(
   // A document with no lines takes the invoice's own answer.
   const exemption = documentExemption(identities.length ? identities : [identityFor(null)]);
 
-  // Billing address, then default, as the invoice view resolves it.
-  const customerAddress = toAddress(await db.table('client_locations')
-    .where({ client_id: invoice.client_id })
-    .where((location) => location.where('is_billing_address', true).orWhere('is_default', true))
-    .orderByRaw('is_billing_address DESC NULLS LAST, is_default DESC NULLS LAST, location_id')
-    .first(...ADDRESS_COLUMNS));
+  const customerAddress = toAddress(await fetchClientTaxAddressRow(knex, tenant, invoice.client_id));
 
   const locationIds = [...new Set(sourceLines.flatMap((line) => line.charge.location_id ?? []))];
   const locations: Array<Record<string, unknown>> = locationIds.length
@@ -398,7 +402,12 @@ export async function buildTaxableDocument(
       amount: amounts.get(line.lineId) ?? line.amount,
       quantity: line.quantity,
       taxCode: text(service?.provider_tax_code) ?? defaultTaxCode,
-      isExempt: identities[index].isExempt || line.amount < 0 || isExplicitlyNonTaxable(line, service),
+      isExempt: identities[index].isExempt
+        || identities[index].isReverseCharge
+        || line.amount < 0
+        || !line.taxable,
+      isReverseCharge: identities[index].isReverseCharge,
+      taxRegion: line.region || defaultRegion || null,
       // Components share the bundle's description, so name the service instead.
       description: (isFixedComponent ? service?.service_name : null) ?? line.description,
       address: lineAddress(line.charge.location_id),

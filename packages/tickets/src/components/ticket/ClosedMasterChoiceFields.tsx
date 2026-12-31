@@ -47,7 +47,7 @@ export function ClosedMasterChoiceFields({
     <label
       key={choice}
       htmlFor={`${idPrefix}-${choice}`}
-      className="flex cursor-pointer items-start gap-3 rounded-md border border-gray-200 p-3 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+      className="flex cursor-pointer items-start gap-toolbar rounded-md border border-gray-200 p-tile hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
     >
       <input
         id={`${idPrefix}-${choice}`}

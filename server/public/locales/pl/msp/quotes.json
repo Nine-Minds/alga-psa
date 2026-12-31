@@ -403,6 +403,18 @@
       "oneTimeLabel": "Tytuł sekcji jednorazowej",
       "monthlyPlaceholder": "Miesięcznie",
       "oneTimePlaceholder": "Jednorazowo"
+    },
+    "taxAreas": {
+      "changed_one": "Zmieniono obszar podatkowy w {{count}} pozycji, aby odpowiadał klientowi {{clientName}}.",
+      "changed_other": "Zmieniono obszar podatkowy w {{count}} pozycjach, aby odpowiadał klientowi {{clientName}}.",
+      "kept_one": "{{count}} pozycja zachowuje własny obszar podatkowy ({{areas}}). Sprawdź, czy jest właściwy dla klienta {{clientName}}.",
+      "kept_other": "{{count}} pozycji zachowuje własny obszar podatkowy ({{areas}}). Sprawdź, czy jest właściwy dla klienta {{clientName}}.",
+      "useClientArea": "Użyj obszaru podatkowego klienta {{clientName}}",
+      "newClient": "nowego klienta",
+      "changed_few": "Zmieniono obszar podatkowy w {{count}} pozycjach, aby odpowiadał klientowi {{clientName}}.",
+      "changed_many": "Zmieniono obszar podatkowy w {{count}} pozycjach, aby odpowiadał klientowi {{clientName}}.",
+      "kept_few": "{{count}} pozycje zachowują własny obszar podatkowy ({{areas}}). Sprawdź, czy jest właściwy dla klienta {{clientName}}.",
+      "kept_many": "{{count}} pozycji zachowuje własny obszar podatkowy ({{areas}}). Sprawdź, czy jest właściwy dla klienta {{clientName}}."
     }
   },
   "quoteDetail": {
@@ -556,7 +568,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Elementy zamówienia",
     "actions": {
       "addDiscount": "Dodaj rabat",
       "collapse": "Zawalić się",

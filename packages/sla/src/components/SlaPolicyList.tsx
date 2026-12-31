@@ -185,7 +185,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
             <Button
               id={`sla-policy-actions-menu-${record.sla_policy_id}`}
               variant="ghost"
-              className="h-8 w-8 p-0"
+              className="h-control w-control p-0"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="sr-only">{t('sla.policyList.actions.openMenu', { defaultValue: 'Open menu' })}</span>
@@ -232,7 +232,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-8">
+      <div className="flex items-center justify-center py-empty">
         <LoadingIndicator
           layout="stacked"
           text={t('sla.policyList.loading', { defaultValue: 'Loading SLA policies...' })}
@@ -294,7 +294,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
               name: policyToDelete?.policy_name ?? ''
             })}
             {policyToDelete?.is_default && (
-              <Alert variant="warning" className="mt-3">
+              <Alert variant="warning" className="mt-block">
                 <AlertDescription>
                   {t('sla.policyList.delete.defaultWarning', { defaultValue: 'This is the default policy. You may want to set another policy as default first.' })}
                 </AlertDescription>
@@ -304,7 +304,7 @@ export function SlaPolicyList({ onEditPolicy, onAddPolicy }: SlaPolicyListProps)
               <p className="mt-2 text-sm text-muted-foreground">{t('sla.policyList.delete.checkingUsage', { defaultValue: 'Checking usage...' })}</p>
             )}
             {policyUsage && (policyUsage.boards.length > 0 || policyUsage.clients.length > 0 || policyUsage.ticketCount > 0) && (
-              <Alert variant="warning" className="mt-3">
+              <Alert variant="warning" className="mt-block">
                 <AlertTitle>{t('sla.policyList.delete.inUseTitle', { defaultValue: 'This policy is currently in use' })}</AlertTitle>
                 <AlertDescription>
                   <ul className="list-disc list-inside space-y-0.5 mt-1">

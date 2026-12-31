@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Dialog, DialogContent, Input, Button, Alert, AlertDescription } from '@alga-psa/ui/components';
+import { Dialog, DialogContent, DialogFooter, Input, Button, Alert, AlertDescription } from '@alga-psa/ui/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import TwoFactorInput from './TwoFA';
 import type {
@@ -105,7 +105,7 @@ export default function PolicyTwoFactorFlow({
   return (
     <Dialog isOpen onClose={onCancel} className="max-w-md" id={`${idPrefix}-2fa-enroll-dialog`}>
       <DialogContent className="p-0">
-        <div className="p-8 space-y-4">
+        <div className="space-y-field">
           <h2 className="text-2xl font-bold text-center">{t('auth.twoFactor.enroll.title')}</h2>
           <p className="text-sm text-[rgb(var(--color-text-500))] text-center">
             {t('auth.twoFactor.enroll.instructions')}
@@ -137,7 +137,7 @@ export default function PolicyTwoFactorFlow({
               <AlertDescription>{t(`auth.twoFactor.enroll.errors.${errorCode}`)}</AlertDescription>
             </Alert>
           )}
-          <div className="flex gap-2 justify-end">
+          <DialogFooter>
             <Button id={`${idPrefix}-2fa-enroll-cancel`} type="button" variant="outline" onClick={onCancel}>
               {t('auth.twoFactor.enroll.cancel')}
             </Button>
@@ -149,7 +149,7 @@ export default function PolicyTwoFactorFlow({
             >
               {t('auth.twoFactor.verify')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

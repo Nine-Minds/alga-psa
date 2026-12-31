@@ -224,7 +224,7 @@ export function TicketStopwatchControls({
               {formatStopwatchClock(onThisTicket ? elapsedMs : 0)}
             </button>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 p-3 font-sans">
+          <PopoverContent align="end" className="w-80 p-tile font-sans">
             <Label htmlFor={`${id}-stopwatch-description`}>{t('stopwatch.workDescription', 'Work description')}</Label>
             <Input
               id={`${id}-stopwatch-description`}
@@ -312,12 +312,12 @@ export function TicketStopwatchControls({
 
 
   return (
-    <div id={`${id}-stopwatch`} className={isCard ? 'space-y-3' : 'mb-3 space-y-2'}>
+    <div id={`${id}-stopwatch`} className={isCard ? 'space-y-field' : 'mb-field space-y-2'}>
       {/* Notes body: the hero chip owns the clock, but "running elsewhere" still shows here. */}
       {variant === 'notes' && !elsewhere ? null : elsewhere && session ? (
         <div
           id={`${id}-stopwatch-elsewhere`}
-          className="flex items-center justify-between gap-2 rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-sm"
+          className="flex items-center justify-between gap-toolbar rounded-md bg-[rgb(var(--color-border-100))] px-3 py-2 text-sm"
         >
           <span className="min-w-0 truncate" title={sessionLabel}>
             {session.work_item_type === 'ticket'

@@ -1155,25 +1155,22 @@
     }
   },
   "quickAdd": {
-    "dialogTitle": "Ticket toevoegen",
+    "dialogTitle": "Nieuw ticket",
     "dialogLabel": "Dialoog ticket toevoegen",
     "formLabel": "Formulier ticket toevoegen",
-    "requiredFieldsTitle": "Vul de verplichte velden in:",
     "descriptionLabel": "Beschrijving",
-    "clientPlaceholder": "Klant selecteren *",
+    "clientPlaceholder": "Bedrijf selecteren",
     "noContactsForSelectedClient": "Geen contacten voor geselecteerde klant",
     "noLocationsForSelectedClient": "Geen locaties voor geselecteerde klant",
     "locationNone": "Geen",
     "selectLocation": "Locatie selecteren",
-    "selectBoard": "Bord selecteren *",
     "assignedTo": "Toegewezen aan",
     "assignToPlaceholder": "Toewijzen aan",
     "additionalAgents": "Extra medewerkers",
     "additionalAgentsPlaceholder": "Extra medewerkers...",
     "selectCategory": "Categorie selecteren",
     "selectItilCategory": "ITIL-categorie selecteren",
-    "selectStatus": "Status selecteren *",
-    "selectPriority": "Prioriteit selecteren *",
+    "selectPriority": "Prioriteit selecteren",
     "dueDate": "Vervaldatum",
     "selectDate": "Datum selecteren",
     "timePlaceholder": "Tijd",
@@ -1182,8 +1179,7 @@
     "teamAssignmentFailed": "Ticket aangemaakt, maar teamtoewijzing is mislukt",
     "tagCreationFailed_one": "{{count}} tag kon niet worden aangemaakt",
     "tagCreationFailed_other": "{{count}} tags konden niet worden aangemaakt",
-    "requiredFieldsHeading": "Vul de verplichte velden in:",
-    "titlePlaceholder": "Tickettitel *",
+    "titlePlaceholder": "Tickettitel",
     "descriptionPlaceholder": "Beschrijving",
     "noContactsForClient": "Geen contacten voor geselecteerde klant",
     "selectContact": "Contact selecteren",
@@ -1191,15 +1187,13 @@
     "defaultSuffix": "(Standaard)",
     "noLocationsForClient": "Geen locaties voor geselecteerde klant",
     "unnamedLocation": "Naamloze locatie",
-    "boardPlaceholder": "Bord selecteren *",
+    "boardPlaceholder": "Bord selecteren",
     "assignTo": "Toewijzen aan",
     "addTeamMembers": "Teamleden toevoegen",
-    "statusPlaceholder": "Status selecteren *",
+    "statusPlaceholder": "Status selecteren",
     "priorityCalculated": "Prioriteit (berekend)",
     "showPriorityMatrix": "ITIL-prioriteitenmatrix tonen",
-    "submit": "Ticket toevoegen",
-    "submitting": "Bezig met toevoegen...",
-    "createAndView": "Aanmaken + ticket bekijken",
+    "saveAndOpen": "Opslaan en openen",
     "openingTicket": "Ticket openen…",
     "continueEditing": "Doorgaan met bewerken",
     "clipboardDraftMessage": "Deze snelle beschrijving bevat geplakte afbeeldingen die nog niet aan een opgeslagen ticket zijn gekoppeld. Wilt u doorgaan met bewerken of de klaargezette afbeeldingen verwijderen en sluiten?",
@@ -1475,7 +1469,7 @@
       "copySuccess": "{{created}} categorieën gekopieerd; {{skipped}} bestaande categorieën overgeslagen.",
       "copyFailed": "Categorieën kopiëren mislukt",
       "editCategory": "Categorie bewerken",
-      "categoryName": "Categorienaam *",
+      "categoryName": "Categorienaam",
       "enterCategoryName": "Categorienaam invoeren",
       "selectBoard": "Kies een bord",
       "displayOrder": "Weergavevolgorde",
@@ -1528,11 +1522,10 @@
       "noBoard": "Geen bord",
       "loadingBoards": "Borden laden…",
       "boardRequiredHelp": "Vereist voor categorieën op het hoogste niveau",
-      "parentCategoryOptional": "Bovenliggende categorie (optioneel)",
+      "parentCategory": "Bovenliggende categorie",
       "selectParentCategory": "Selecteer bovenliggende categorie",
       "parentHelpWithBoard": "Selecteer een bovenliggende categorie om een subcategorie te maken, of laat leeg voor het hoogste niveau",
       "parentHelpWithoutBoard": "Selecteer eerst een bord of kies een bovenliggende categorie om het bord daarvan over te nemen",
-      "creating": "Bezig met aanmaken...",
       "copySourceLabel": "Selecteer bronbord",
       "copyTargetLabel": "Selecteer doelbord",
       "copyEmpty": "Geen categorieën op dit bord.",
@@ -1802,16 +1795,17 @@
     "selectBoardForImport": "Selecteer een bord voor de geïmporteerde categorieën",
     "importParentCategoriesRequired": "Subcategorieën kunnen niet worden geïmporteerd zonder hun bovenliggende categorieën. Selecteer ook: {{parents}}",
     "quickAdd": {
-      "clientRequired": "Selecteer een klant",
-      "boardRequired": "Selecteer een bord",
-      "statusRequired": "Selecteer een status",
-      "priorityRequired": "Selecteer een prioriteit",
-      "impactRequired": "Selecteer een impact",
-      "urgencyRequired": "Selecteer een urgentie"
+      "clientRequired": "Selecteer een bedrijf.",
+      "boardRequired": "Selecteer een bord.",
+      "statusRequired": "Selecteer een status.",
+      "priorityRequired": "Selecteer een prioriteit.",
+      "impactRequired": "Selecteer een impact.",
+      "urgencyRequired": "Selecteer een urgentie.",
+      "titleRequired": "Voer een titel in."
     },
     "category": {
-      "nameRequired": "Categorienaam is verplicht",
-      "boardRequiredForTopLevel": "Een bord is vereist voor categorieën op het hoogste niveau"
+      "nameRequired": "Voer een categorienaam in.",
+      "boardRequiredForTopLevel": "Selecteer een bord of een bovenliggende categorie."
     },
     "materials": {
       "productRequired": "Selecteer een product",
@@ -3613,7 +3607,8 @@
       "entries": {
         "all": "Alle items",
         "activity": "Alleen activiteit",
-        "comments": "Alleen opmerkingen"
+        "comments": "Alleen opmerkingen",
+        "sla": "Alleen SLA"
       },
       "entryType": "Type",
       "eventType": "Gebeurtenis",
@@ -3874,6 +3869,42 @@
       "reactFailed": "De reactie kon niet worden bijgewerkt.",
       "deleteTitle": "Dit bericht verwijderen?",
       "deleteMessage": "Het bericht en de bijbehorende bestanden worden verwijderd."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "Reactie-SLA",
+      "resolution": "Oplossings-SLA",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultaat",
+      "at": "Voltooid",
+      "dueAt": "Deadline"
+    },
+    "value": {
+      "none": "Niet ingesteld",
+      "met": "Gehaald",
+      "breached": "Overschreden"
+    },
+    "actor": {
+      "engine": "SLA-bewaking",
+      "unknownUser": "Een gebruiker"
+    },
+    "correction": {
+      "title": "{{actor}} heeft de {{phase}} gecorrigeerd",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Reden: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: overschrijdingsmelding verzonden",
+      "warning": "{{phase}}: waarschuwing verzonden bij {{percent}}%",
+      "generic": "{{phase}}: melding verzonden"
+    },
+    "outcome": {
+      "met": "{{phase}}: vastgelegd als gehaald",
+      "breached": "{{phase}}: vastgelegd als overschreden",
+      "recorded": "{{phase}}: resultaat vastgelegd"
     }
   }
 }

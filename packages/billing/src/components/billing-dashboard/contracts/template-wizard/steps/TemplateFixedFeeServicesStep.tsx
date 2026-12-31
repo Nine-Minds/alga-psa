@@ -179,7 +179,7 @@ export function TemplateFixedFeeServicesStep({
 
   return (
     <ReflectionContainer id="template-fixed-fee-services-step">
-      <div className="space-y-6">
+      <div className="space-y-field">
         <p className="text-xs text-[rgb(var(--color-text-400))]" data-automation-id="template-frequency-guidance">
           {t('templateBasics.help.billingFrequencyContractCadence', {
             defaultValue: "Applies when lines bill on the contract's own cadence.",
@@ -189,8 +189,8 @@ export function TemplateFixedFeeServicesStep({
           }) : null}
         </p>
 
-        <div className="mb-6">
-          <h3 className="text-lg font-semibold mb-2">
+        <div className="mb-block">
+          <h3 className="text-lg font-semibold mb-title">
             {t('templateFixed.heading', { defaultValue: 'Fixed fee services' })}
           </h3>
           <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -201,8 +201,8 @@ export function TemplateFixedFeeServicesStep({
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
+        <div className="grid gap-field sm:grid-cols-2">
+          <div className="space-y-label">
             <Label htmlFor="template-fixed-invoice-title" className="text-sm">
               {t('templateFixed.invoiceTitleLabel', { defaultValue: 'Invoice title (optional)' })}
             </Label>
@@ -213,7 +213,7 @@ export function TemplateFixedFeeServicesStep({
               placeholder={t('templateFixed.invoiceTitlePlaceholder', { defaultValue: 'Defaults to the line name' })}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-label">
             <Label htmlFor="template-fixed-invoice-subtitle" className="text-sm">
               {t('templateFixed.invoiceSubtitleLabel', { defaultValue: 'Invoice subtitle (optional)' })}
             </Label>
@@ -228,7 +228,7 @@ export function TemplateFixedFeeServicesStep({
           </div>
         </div>
 
-        <div className="p-4 bg-accent-50 border border-accent-200 rounded-md">
+        <div className="p-tile bg-accent-50 border border-accent-200 rounded-md">
           <p className="text-sm text-accent-900">
             <strong>
               {t('templateFixed.info.title', { defaultValue: 'What are fixed fee services?' })}
@@ -240,12 +240,12 @@ export function TemplateFixedFeeServicesStep({
           </p>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-field">
           <div>
             <Label className="text-sm font-medium">
               {t('templateFixed.cadenceOwner.label', { defaultValue: 'Cadence owner' })}
             </Label>
-            <p className="text-xs text-[rgb(var(--color-text-400))] mt-1">
+            <p className="text-xs text-[rgb(var(--color-text-400))] mt-label">
               {t('templateFixed.cadenceOwner.help', {
                 defaultValue:
                   'Choose which schedule should define recurring service periods for contracts created from this template.',
@@ -263,8 +263,8 @@ export function TemplateFixedFeeServicesStep({
           />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-2">
+        <div className="grid gap-field md:grid-cols-2">
+          <div className="space-y-label">
             <Label htmlFor="template-fixed-billing-timing" className="text-sm font-medium">
               {t('templateFixed.fields.billingTiming', { defaultValue: 'Billing timing for fixed-fee lines' })}
             </Label>
@@ -287,7 +287,7 @@ export function TemplateFixedFeeServicesStep({
             </p>
           </div>
 
-          <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))] space-y-3">
+          <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-field">
             <div className="flex items-center justify-between">
               <Label htmlFor="template-fixed-enable-proration" className="text-sm font-medium">
                 {t('templateFixed.fields.adjustPartialPeriods', {
@@ -309,7 +309,7 @@ export function TemplateFixedFeeServicesStep({
           </div>
         </div>
 
-        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-4 bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
+        <div className="border border-[rgb(var(--color-border-200))] rounded-md p-tile bg-[rgb(var(--color-border-50))] space-y-2 text-sm">
           <p>
             <strong>{t('templateFixed.preview.cadenceOwnerLabel', { defaultValue: 'Cadence owner:' })}</strong>{' '}
             {recurringPreview.cadenceOwnerLabel}
@@ -325,7 +325,7 @@ export function TemplateFixedFeeServicesStep({
             <strong>{recurringPreview.materializedPeriodsHeading}:</strong>
           </p>
           <p>{recurringPreview.materializedPeriodsSummary}</p>
-          <ul className="list-disc pl-5 space-y-1">
+          <ul className="list-disc pl-5 space-y-fact">
             {recurringPreview.materializedPeriods.map((period) => (
               <li key={`${period.servicePeriodLabel}:${period.invoiceWindowLabel}`}>
                 <span>
@@ -350,8 +350,8 @@ export function TemplateFixedFeeServicesStep({
           onRemoveService={handlePreviewRemoveService}
         />
 
-        <div className="space-y-4">
-          <Label className="flex items-center gap-2">
+        <div className="space-y-field">
+          <Label className="flex items-center gap-toolbar">
             <Package className="h-4 w-4" />
             {t('templateFixed.fields.services', { defaultValue: 'Services' })}
           </Label>
@@ -359,10 +359,10 @@ export function TemplateFixedFeeServicesStep({
           {data.fixed_services.map((service, index) => (
             <div
               key={index}
-              className="flex items-start gap-3 p-4 border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
+              className="flex items-start gap-field p-tile border border-[rgb(var(--color-border-200))] rounded-md bg-[rgb(var(--color-border-50))]"
             >
-              <div className="flex-1 space-y-3">
-                <div className="space-y-2">
+              <div className="flex-1 space-y-field">
+                <div className="space-y-label">
                   <Label htmlFor={`template-fixed-service-${index}`} className="text-sm">
                     {t('templateFixed.fields.serviceNumber', {
                       index: index + 1,
@@ -381,7 +381,7 @@ export function TemplateFixedFeeServicesStep({
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-label">
                   <Label htmlFor={`template-fixed-quantity-${index}`} className="text-sm">
                     {isUnitFixedService(service)
                       ? t('templateFixed.fields.recurringQuantity', {
@@ -442,7 +442,7 @@ export function TemplateFixedFeeServicesStep({
                 variant="ghost"
                 size="sm"
                 onClick={() => handleRemoveService(index)}
-                className="mt-8 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
+                className="mt-6 text-[rgb(var(--color-destructive))] hover:text-[rgb(var(--color-destructive))] hover:bg-[rgb(var(--color-destructive)/0.1)]"
               >
                 <X className="h-4 w-4" />
               </Button>

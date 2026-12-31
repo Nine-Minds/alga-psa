@@ -399,6 +399,14 @@
       "oneTimeLabel": "One-time section title",
       "monthlyPlaceholder": "Monthly",
       "oneTimePlaceholder": "One-time"
+    },
+    "taxAreas": {
+      "changed_one": "Tax area changed on {{count}} line to match {{clientName}}.",
+      "changed_other": "Tax area changed on {{count}} lines to match {{clientName}}.",
+      "kept_one": "{{count}} line keeps its own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "kept_other": "{{count}} lines keep their own tax area ({{areas}}). Check that it is right for {{clientName}}.",
+      "useClientArea": "Use {{clientName}}'s tax area",
+      "newClient": "the new client"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Line items",
     "actions": {
       "addDiscount": "Add discount",
       "collapse": "Collapse",

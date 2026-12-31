@@ -60,23 +60,19 @@ export function ProviderSetupWizardDialog({ isOpen, onClose, onComplete, tenant,
     reset();
   };
 
-  const footer = (
-    <div className="flex justify-end space-x-2">
-      {step === 'select' ? (
-        <Button id="provider-wizard-cancel" variant="outline" onClick={handleClose}>
-          {t('wizard.actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-      ) : (
-        <>
-          <Button id="provider-wizard-back" variant="outline" onClick={handleSetupCancel}>
-            {t('wizard.actions.back', { defaultValue: 'Back' })}
-          </Button>
-          <Button id="provider-wizard-close" variant="ghost" onClick={handleClose}>
-            {t('wizard.actions.close', { defaultValue: 'Close' })}
-          </Button>
-        </>
-      )}
-    </div>
+  const footer = step === 'select' ? (
+    <Button id="provider-wizard-cancel" variant="outline" onClick={handleClose}>
+      {t('wizard.actions.cancel', { defaultValue: 'Cancel' })}
+    </Button>
+  ) : (
+    <>
+      <Button id="provider-wizard-back" variant="outline" onClick={handleSetupCancel}>
+        {t('wizard.actions.back', { defaultValue: 'Back' })}
+      </Button>
+      <Button id="provider-wizard-close" variant="ghost" onClick={handleClose}>
+        {t('wizard.actions.close', { defaultValue: 'Close' })}
+      </Button>
+    </>
   );
 
   return (

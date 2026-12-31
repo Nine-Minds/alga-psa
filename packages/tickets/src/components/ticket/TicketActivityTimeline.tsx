@@ -17,7 +17,9 @@ import {
   PauseCircle,
   PlayCircle,
   Paperclip,
+  PencilLine,
   RefreshCcw,
+  Timer,
   User2,
   Users,
 } from 'lucide-react';
@@ -41,6 +43,7 @@ import type {
 } from '@alga-psa/shared/lib/ticketActivity';
 
 import { useTicketDataSource } from './TicketDataSourceContext';
+import { describeSlaTimelineEvent } from '../../lib/slaTimelineEvents';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
 import { useListController } from '@alga-psa/ui/hooks/useListController';
@@ -76,7 +79,7 @@ interface FormattedEntry {
   actor: string;
   rawActivity?: TicketActivityRow;
   // Indexable filter fields kept separately from the rendered cells.
-  entryType: 'activity' | 'comment';
+  entryType: 'activity' | 'comment' | 'sla_event';
   eventType: string;
   actorType: string;
 }
@@ -432,6 +435,7 @@ export function formatEntries(
     ? fallbackT('externalLinks.visibility.shared', { defaultValue: 'Visible in client portal' })
     : fallbackT('externalLinks.visibility.internal', { defaultValue: 'Internal only' }),
   t: TimelineT = fallbackT,
+  formatInstant: (iso: string) => string = (iso) => iso,
 ): FormattedEntry[] {
   return entries.map((entry) => {
     if (entry.type === 'activity' && entry.activity) {
@@ -449,6 +453,32 @@ export function formatEntries(
         entryType: 'activity',
         eventType: entry.activity.event_type,
         actorType: entry.activity.actor_type,
+      };
+    }
+
+    if (entry.type === 'sla_event' && entry.slaEvent) {
+      // The alert, the recorded outcome and any later correction are separate rows in time order:
+      // a correction never rewrites the row of the alert it explains.
+      const sla = describeSlaTimelineEvent(
+        entry.slaEvent,
+        (key, fallback, values) => t(key, { defaultValue: fallback, ...(values ?? {}) }),
+        formatInstant,
+      );
+      const reason = sla.reason
+        ? t('slaHistory.correction.reason', { defaultValue: 'Reason: {{reason}}', reason: sla.reason })
+        : null;
+      const subtitle = [...sla.changes.map((change) => change.text), ...(reason ? [reason] : [])].join(' · ');
+      return {
+        key: `sla-${entry.sortId}`,
+        occurredAt: entry.occurredAt,
+        icon: sla.isCorrection ? <PencilLine className="h-4 w-4" /> : <Timer className="h-4 w-4" />,
+        title: sla.title,
+        subtitle: subtitle || undefined,
+        source: sla.actorIsUser ? 'ui' : 'system',
+        actor: sla.actor,
+        entryType: 'sla_event',
+        eventType: entry.slaEvent.event_type,
+        actorType: sla.actorIsUser ? 'user' : 'system',
       };
     }
 
@@ -560,6 +590,7 @@ const entryTypeOptions = (t: TimelineT): { value: string; label: string }[] => [
   { value: ALL_FILTER_VALUE, label: t('activityTimeline.filters.entries.all', { defaultValue: 'All entries' }) },
   { value: 'activity', label: t('activityTimeline.filters.entries.activity', { defaultValue: 'Activity only' }) },
   { value: 'comment', label: t('activityTimeline.filters.entries.comments', { defaultValue: 'Comments only' }) },
+  { value: 'sla_event', label: t('activityTimeline.filters.entries.sla', { defaultValue: 'SLA only' }) },
 ];
 
 function sourceBadge(source: string, t: TimelineT): { label: string; className: string } {
@@ -595,7 +626,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
     let cancelled = false;
     setLoading(true);
     setError(null);
-    getTicketTimelineEntries(ticketId, { order: 'desc' })
+    getTicketTimelineEntries(ticketId, { order: 'desc', includeSlaEvents: true })
       .then((rows) => {
         if (cancelled) return;
         if (isActionMessageError(rows) || isActionPermissionError(rows)) {
@@ -622,7 +653,8 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
   // above the loading/error early returns to satisfy the rules of hooks.
   const formatted = useMemo(() => formatEntries(entries ?? [], (visible) => visible
     ? tTickets('externalLinks.visibility.shared', 'Visible in client portal')
-    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets), [entries, tTickets]);
+    : tTickets('externalLinks.visibility.internal', 'Internal only'), tTickets,
+    (iso) => formatTimestamp(iso, formatDate)), [entries, tTickets, formatDate]);
 
   const list = useListController({
     id: 'ticket-activity',
@@ -691,7 +723,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         kind: 'name',
         keep: 'always',
         render: (_value: unknown, record: FormattedEntry) => (
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-toolbar">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]">
               {record.icon}
             </span>
@@ -786,7 +818,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
 
   if (loading) {
     return (
-      <div id="ticket-activity-timeline-loading" className="p-4 text-sm text-[rgb(var(--color-text-500))]">
+      <div id="ticket-activity-timeline-loading" className="p-card text-sm text-[rgb(var(--color-text-500))]">
         {tCommon('status.loading', { defaultValue: 'Loading...' })}
       </div>
     );
@@ -794,7 +826,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
 
   if (error) {
     return (
-      <div id="ticket-activity-timeline-error" className="p-4 text-sm text-red-600 dark:text-red-400">
+      <div id="ticket-activity-timeline-error" className="p-card text-sm text-red-600 dark:text-red-400">
         {tTickets('activityTimeline.errors.loadFailedPrefix', { defaultValue: 'Failed to load activity timeline:' })} {error}
       </div>
     );
@@ -808,7 +840,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filterBar}
         <div
           id="ticket-activity-timeline-empty"
-          className="p-4 text-sm text-[rgb(var(--color-text-500))]"
+          className="p-card text-sm text-[rgb(var(--color-text-500))]"
         >
           {tTickets('activityTimeline.empty.noActivity', { defaultValue: 'No activity yet. New events will appear here as the ticket changes.' })}
         </div>
@@ -823,7 +855,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {filtered.length === 0 ? (
           <div
             id="ticket-activity-timeline-no-matches"
-            className="p-3 text-sm text-[rgb(var(--color-text-500))]"
+            className="p-tile text-sm text-[rgb(var(--color-text-500))]"
           >
             {tTickets('activityTimeline.empty.noMatches', { defaultValue: 'No entries match the current filters.' })}
           </div>
@@ -841,9 +873,9 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
         {selectedEntry?.rawActivity ? (
           <div
             id={`ticket-activity-entry-details-${selectedEntry.key}`}
-            className="mt-3 rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
+            className="mt-block rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] p-2"
           >
-            <div className="mb-1 flex items-center justify-between">
+            <div className="mb-fact flex items-center justify-between">
               <span className="text-xs font-medium uppercase tracking-wide text-[rgb(var(--color-text-500))]">
                 {selectedEntry.rawActivity.event_type}
               </span>
@@ -863,7 +895,7 @@ export function TicketActivityTimeline({ ticketId, refreshKey = 0 }: TicketActiv
             {selectedEntry.annotation ? (
               <div
                 id={`ticket-activity-entry-annotation-${selectedEntry.key}`}
-                className="mb-1 text-xs text-[rgb(var(--color-text-700))]"
+                className="mb-fact text-xs text-[rgb(var(--color-text-700))]"
               >
                 {selectedEntry.annotation}
               </div>

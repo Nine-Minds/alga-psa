@@ -399,6 +399,14 @@
       "oneTimeLabel": "Rubrik för engångsavsnitt",
       "monthlyPlaceholder": "Månadsvis",
       "oneTimePlaceholder": "Engångsdebitering"
+    },
+    "taxAreas": {
+      "changed_one": "Skatteområdet ändrades på {{count}} rad för att matcha {{clientName}}.",
+      "changed_other": "Skatteområdet ändrades på {{count}} rader för att matcha {{clientName}}.",
+      "kept_one": "{{count}} rad behåller sitt eget skatteområde ({{areas}}). Kontrollera att det stämmer för {{clientName}}.",
+      "kept_other": "{{count}} rader behåller sina egna skatteområden ({{areas}}). Kontrollera att de stämmer för {{clientName}}.",
+      "useClientArea": "Använd skatteområdet för {{clientName}}",
+      "newClient": "den nya kunden"
     }
   },
   "quoteDetail": {
@@ -552,7 +560,6 @@
     }
   },
   "quoteLineItems": {
-    "title": "Rader",
     "actions": {
       "addDiscount": "Lägg till rabatt",
       "collapse": "Fäll ihop",

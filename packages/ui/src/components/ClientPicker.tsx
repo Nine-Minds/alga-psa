@@ -10,6 +10,7 @@ import type { IClient, ITag } from '@alga-psa/types';
 
 import { Input } from './Input';
 import CustomSelect from './CustomSelect';
+import { FormFieldBoundary, useFormFieldButton } from './FormFieldContext';
 import { Button, buttonVariants } from './Button';
 import { CreateButton } from './CreateButton';
 import ClientAvatar from './ClientAvatar';
@@ -187,6 +188,8 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
   const disabledTooltip = disabledTooltipProp ?? t('pickers.hasActiveContract', { defaultValue: 'Has active contract' });
   const placeholder = placeholderProp ?? t('pickers.selectClient', { defaultValue: 'Select client' });
   const { fetchClientTags } = useClientTags();
+  const triggerId = `${id}-trigger`;
+  const field = useFormFieldButton(triggerId);
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [internalFilterState, setInternalFilterState] = useState<ClientFilterState>(filterState ?? 'active');
@@ -623,7 +626,8 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
       >
         <div ref={triggerRef}>
           <Button
-            id={`${id}-trigger`}
+            id={triggerId}
+            {...field.aria}
             type="button"
             variant={triggerVariant}
             size={triggerSize}
@@ -661,8 +665,9 @@ const InMemoryClientPicker: React.FC<ClientPickerProps & AutomationProps> = ({
             <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
           </Button>
         </div>
-        {isOpen && modal && createPortal(dropdown, document.body)}
-        {isOpen && !modal && dropdown}
+        {isOpen && (
+          <FormFieldBoundary>{modal ? createPortal(dropdown, document.body) : dropdown}</FormFieldBoundary>
+        )}
       </div>
     </ReflectionContainer>
   );

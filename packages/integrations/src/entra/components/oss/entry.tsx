@@ -10,7 +10,7 @@ const EnterpriseOnlyNotice = () => {
 
     return (
         <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
+            <CardContent className="p-empty text-center text-muted-foreground">
                 {t('integrations.entra.proFeature.notice')}
             </CardContent>
         </Card>

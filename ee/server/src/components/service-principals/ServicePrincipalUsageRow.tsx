@@ -73,7 +73,7 @@ export function ServicePrincipalUsageRow({ hasPro, className }: ServicePrincipal
           </span>
         )}
       </div>
-      <div className="flex flex-col items-end gap-1">
+      <div className="flex flex-col items-end gap-fact">
         <span className="font-medium">{value}</span>
         <Link className="text-xs text-primary underline-offset-4 hover:underline" href="/msp/security-settings?tab=service-principals">
           {t('servicePrincipals.usage.settingsLink', { defaultValue: 'Service principal settings' })}
