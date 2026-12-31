@@ -77653,7 +77653,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/quotes/{id}",
     "displayName": "Update quote",
     "summary": "Update quote",
-    "description": "Updates quote UUID via ApiQuoteController.update().",
+    "description": "Updates quote UUID via ApiQuoteController.update(). Changing client_id is allowed only while the quote is a draft (409 otherwise). It re-resolves the tax areas that belonged to the old client, clears line locations the new client does not own, and reports the outcome in tax_area_changes.",
     "tags": [
       "Quotes & Contracts v1"
     ],
@@ -77815,22 +77815,70 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       "type": "object",
       "properties": {
         "data": {
-          "anyOf": [
-            {
-              "type": "object",
-              "additionalProperties": {}
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": {}
-              }
-            }
-          ]
-        },
-        "meta": {
           "type": "object",
+          "properties": {
+            "tax_area_changes": {
+              "type": "object",
+              "properties": {
+                "changed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "from": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "from",
+                      "to"
+                    ]
+                  }
+                },
+                "kept": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "quote_item_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "tax_region": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "quote_item_id",
+                      "tax_region"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "changed",
+                "kept"
+              ],
+              "description": "Present only when client_id changed on a draft quote. changed: lines whose tax area was one of the old client's and was replaced. kept: lines whose own tax area was left as it was. To override either, update the line's tax_region; null means automatic. Values the caller may not see are null."
+            }
+          },
           "additionalProperties": {}
         }
       },

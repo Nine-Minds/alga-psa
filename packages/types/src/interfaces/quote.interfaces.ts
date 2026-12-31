@@ -174,6 +174,16 @@ export interface IQuote extends TenantEntity {
   updated_at?: ISO8601String;
   quote_items?: IQuoteItem[];
   quote_activities?: IQuoteActivity[];
+  /** Returned by an update that changed the client on a draft quote. Never stored on the quote. */
+  tax_area_changes?: IQuoteTaxAreaChanges;
+}
+
+/** What a client change did to the tax areas saved on a quote's non-discount lines. */
+export interface IQuoteTaxAreaChanges {
+  /** The old client's area was replaced; `to` is null when nothing resolves one. */
+  changed: Array<{ quote_item_id: string; from: string; to: string | null }>;
+  /** Not one of the old client's areas, so left as it was. */
+  kept: Array<{ quote_item_id: string; tax_region: string }>;
 }
 
 export interface IQuoteWithClient extends IQuote {
