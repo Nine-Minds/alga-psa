@@ -365,10 +365,12 @@ describeDb('co-managed seat tags on real Postgres', { shuffle: false }, () => {
     expect(await texts(ticketB)).toEqual(['urgent']);
   });
 
-  it('the importers, contact updates and the REST API are not open to a seat by role or by credential; contact create is granted', async () => {
+  it('the project importers, contact updates and the REST API are not open to a seat by role or by credential; contact create is granted', async () => {
     const grants = new Set<string>(CO_MANAGED_SEAT_ROLE_GRANTS);
-    // phaseTaskImportActions needs project:update; the contact import needs contact:update, which a seat does not hold.
-    // contact:create is granted by S7 and is fenced to the seat's own client by createContactAs.
+    // phaseTaskImportActions needs project:update, which a seat does not hold. A contact import that skips existing
+    // contacts needs only contact:create, so a seat technician now passes that gate (the contact:update closure below
+    // governs only the update-existing mode). contact:create is granted by S7 and the import's own-client fence is
+    // proven in coManagedSeatContactCreate.db.test.ts.
     for (const closed of ['project:update', 'project:create', 'contact:update', 'tag:delete']) {
       expect(grants.has(closed), closed).toBe(false);
     }

@@ -58,6 +58,7 @@ import { retainBuiltinResolverSubject } from '@alga-psa/authorization/subject';
 import { CO_MANAGED_SEAT_RESOLVER_ID } from '@alga-psa/co-managed/seatAuthority';
 import { tenantDb } from '@alga-psa/db';
 import { addContact } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
+import { importContactRows } from '../../../test-utils/recordsImportHarness';
 import { createCloseRulesFixture, type CloseRulesFixture } from './helpers/closeRulesFixture';
 
 const HOOK_TIMEOUT = 240_000;
@@ -206,6 +207,42 @@ describe('a seat technician creates a contact through the contact form action (F
     const result = await create(revokable.principal, { email: e, client_id: fixture.clientId });
     expect(result).toMatchObject({ success: false });
     expect(await contactCount(e)).toBe(0);
+  }, HOOK_TIMEOUT);
+});
+
+describe('a seat technician runs the contact CSV import (skip-existing mode)', () => {
+  it('creates the contact of the arrangement\'s client, and writes nothing for another client', async () => {
+    const own = email('import-own');
+    const other = email('import-other');
+    const seat = (await seedTechnician()).principal;
+    const otherTags = `s7-other-tag-${mark}`;
+    const rows = [
+      { full_name: `S7 import own ${mark}`, email: own, phone_number: '+12125550141', client_id: fixture.clientId },
+      { full_name: `S7 import other ${mark}`, email: other, phone_number: '+12125550142', client_id: otherClientId, tags: otherTags },
+    ];
+
+    // The real import (createRecordsImport, prepare, apply) as the seat; update-existing is off.
+    const results = await importContactRows(db, { tenant: tenant(), userId: seat.user_id }, rows, false);
+    expect(results).toHaveLength(2);
+
+    // The own-client row is written, at the arrangement's client.
+    expect(await db('contacts').where({ tenant: tenant(), email: own }).first()).toMatchObject({ client_id: fixture.clientId });
+
+    // The other-client row writes no contact, no phone row and no tag.
+    expect(await contactCount(other)).toBe(0);
+    expect(await db('contacts').where({ tenant: tenant(), client_id: otherClientId }).whereIn('full_name', [rows[1].full_name]).count('* as n').first())
+      .toMatchObject({ n: '0' });
+    expect(await db('contact_phone_numbers').where({ tenant: tenant(), phone_number: '+12125550142' }).count('* as n').first()).toMatchObject({ n: '0' });
+    expect(await db('tag_definitions').where({ tenant: tenant() }).whereIn('tag_text', [otherTags]).count('* as n').first()).toMatchObject({ n: '0' });
+
+    // The result reports that row as refused, and names neither the other client nor its id.
+    const refused = results.find((r) => !r.success && r.contact === null);
+    expect(refused, JSON.stringify(results.map((r) => r.message))).toBeTruthy();
+    expect(results.filter((r) => r.success)).toHaveLength(1);
+    const text = JSON.stringify(results.map((r) => r.message));
+    expect(text).not.toContain(otherClientId);
+    expect(text).not.toContain(otherClientName);
+    expect(text).not.toContain(holderName);
   }, HOOK_TIMEOUT);
 });
 
