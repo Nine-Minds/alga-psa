@@ -92,7 +92,8 @@
     "trialDaysRemaining_few": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialDaysRemaining_many": "Prova Pro attiva — {{count}} giorni rimanenti.",
     "trialExpiresIn_few": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
-    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro."
+    "trialExpiresIn_many": "La prova Pro scade tra {{count}} giorni. Inserisci una chiave di licenza per mantenere le funzionalità Pro.",
+    "trialWithWrongTenantLicense": "Prova Pro attiva fino al {{date}}. La licenza memorizzata è stata emessa per un’appliance diversa e non subentrerà dopo tale data. Attiva la licenza corretta per mantenere Pro."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -1573,7 +1574,11 @@
     "showingOfTotal": "Visualizzati {{shown}} di {{total}} — digita per restringere",
     "selected": "Selezionato",
     "selectedOption": "{{label}} selezionato",
-    "useCustomValue": "Usa \"{{value}}\""
+    "useCustomValue": "Usa \"{{value}}\"",
+    "attention_one": "{{count}} campo da correggere",
+    "attention_many": "{{count}} campi da correggere",
+    "attention_other": "{{count}} campi da correggere",
+    "helpFor": "Aiuto per {{label}}"
   },
   "pickers": {
     "addNewClient": "Nuovo cliente",
@@ -1779,7 +1784,7 @@
       "documentTitle": "Autorizza {{client}}",
       "consentTitle": "Autorizza l'accesso",
       "consentRequest": "<strong>{{client}}</strong> richiede di accedere ad AlgaPSA <em>a tuo nome</em>.",
-      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Impostazioni → MCP.",
+      "consentScope": "L'app potrà utilizzare gli strumenti MCP con le tue autorizzazioni in questo spazio di lavoro. Puoi disconnetterla in qualsiasi momento da Profilo → API e MCP.",
       "approve": "Approva",
       "deny": "Nega"
     },

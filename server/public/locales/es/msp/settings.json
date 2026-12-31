@@ -2585,20 +2585,22 @@
       }
     },
     "dialog": {
-      "createTitle": "Crear secreto",
+      "createTitle": "Nuevo secreto",
       "editTitle": "Editar secreto",
       "deleteTitle": "Eliminar secreto",
       "fields": {
         "name": {
-          "label": "Nombre *",
+          "label": "Nombre",
           "placeholder": "MY_API_KEY",
           "help": "Use solo letras mayúsculas, números y guiones bajos"
         },
         "value": {
-          "label": "Valor *",
+          "label": "Valor",
           "placeholder": "Ingrese el valor del secreto",
           "editPlaceholder": "Ingrese un nuevo valor para actualizar",
-          "editHelp": "Déjelo vacío para mantener el valor actual"
+          "editHelp": "Déjelo vacío para mantener el valor actual",
+          "show": "Mostrar valor",
+          "hide": "Ocultar valor"
         },
         "description": {
           "label": "Descripción",
@@ -2615,8 +2617,6 @@
       },
       "actions": {
         "cancel": "Cancelar",
-        "create": "Crear secreto",
-        "update": "Actualizar secreto",
         "delete": "Eliminar secreto",
         "deleting": "Eliminando..."
       }
@@ -2631,10 +2631,9 @@
         "loadFailed": "Error al cargar los secretos",
         "deleteFailed": "Error al eliminar el secreto",
         "saveFailed": "Error al guardar el secreto",
-        "nameRequired": "El nombre del secreto es obligatorio",
-        "valueRequired": "El valor del secreto es obligatorio",
-        "noChanges": "No hay cambios para guardar",
-        "fixValidation": "Corrija los errores de validación"
+        "nameRequired": "Ingrese un nombre para el secreto.",
+        "valueRequired": "Ingrese un valor para el secreto.",
+        "noChanges": "No ha cambiado nada. Ingrese un valor o una descripción nuevos, o cancele."
       },
       "permissionDenied": "No tiene permiso para ver secretos."
     }
@@ -6028,13 +6027,19 @@
       "empty": "No hay clientes conectados.",
       "meta": "{{host}} · conectado el {{date}}",
       "disconnect": "Desconectar",
+      "serverUrl": {
+        "label": "Dirección del servidor MCP",
+        "help": "Añada esta dirección en su aplicación de IA para conectarla.",
+        "copied": "Dirección copiada",
+        "copyFailed": "No se pudo copiar la dirección."
+      },
       "errors": {
         "load": "No se pudieron cargar las conexiones.",
         "disconnect": "No se pudo desconectar."
       },
       "dialog": {
         "title": "Desconectar cliente",
-        "message": "¿Desconectar \"{{name}}\"? Perderá el acceso de inmediato y deberá volver a autorizarse para reconectarse.",
+        "message": "¿Desconectar «{{name}}»? Se revocará el acceso de inmediato y se eliminarán sus suscripciones a eventos. Para volver a conectarlo, tendrá que autorizarlo de nuevo.",
         "confirm": "Desconectar",
         "cancel": "Cancelar"
       }

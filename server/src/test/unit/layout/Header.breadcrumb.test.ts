@@ -157,7 +157,7 @@ describe('getBreadcrumbTrailByPath', () => {
     expect(trailWithTitle('/msp/reports/sla', 'Reports')).toEqual([{ name: 'Reports', href: '/msp/reports' }]);
     expect(trailWithTitle('/msp/billing', 'Billing').map(({ name }) => name)).toEqual(['Billing', 'Quotes']);
     expect(trailWithTitle('/msp/settings/mcp-server', 'MCP Server'))
-      .toEqual([{ name: 'Settings', href: '/msp/settings' }, { name: 'MCP Server' }]);
+      .toEqual([{ name: 'Settings', href: '/msp/settings' }, { name: 'MCP server' }]);
     expect(trailWithTitle('/msp/extensions/ext-1', 'Backup'))
       .toEqual([{ name: 'Extensions', href: '/msp/extensions' }, { name: 'Backup' }]);
   });
