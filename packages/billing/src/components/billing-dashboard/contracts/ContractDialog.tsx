@@ -252,7 +252,8 @@ export function ContractDialog({
   useEffect(() => {
     if (!waitingSave || isLoadingSelectedClient) return;
     setWaitingSave(null);
-    void saveContract(waitingSave === 'active');
+    // The fields could be changed during the wait, and the client's cycle can ask for a preset choice.
+    if (formRef.current?.check()) void saveContract(waitingSave === 'active');
   }, [waitingSave, isLoadingSelectedClient]);
 
   const resetForm = () => {

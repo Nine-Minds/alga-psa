@@ -217,6 +217,22 @@ describe('ContractDialog save guard', () => {
     expect(actionMocks.saveQuickAddContract.mock.calls[0][0]).toMatchObject({ save_as_active: false });
   });
 
+  it('checks the form again before it goes on with a save that waited for the client', async () => {
+    let arrive: (client: unknown) => void = () => undefined;
+    actionMocks.getClientByIdForBilling.mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
+    render(<ContractDialog onContractSaved={vi.fn()} isOpen onOpenChange={vi.fn()} />);
+    await fillForm();
+
+    fireEvent.click(document.getElementById('save-contract-btn')!);
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.change(document.getElementById('contract-name')!, { target: { value: '' } });
+
+    await act(async () => arrive({ client_id: 'client-1', client_name: 'Emerald City', default_currency_code: 'USD', billing_cycle: 'monthly' }));
+    await waitFor(() => expect((document.getElementById('save-contract-btn') as HTMLButtonElement).disabled).toBe(false));
+    expect(Array.from(document.querySelectorAll('[data-field-link]')).map((link) => link.textContent)).toEqual(['Contract name']);
+    expect(actionMocks.saveQuickAddContract).not.toHaveBeenCalled();
+  });
+
   it('lets the operator save again after a refused save', async () => {
     actionMocks.saveQuickAddContract
       .mockResolvedValueOnce({ actionError: 'That billing profile belongs to a different client.' })
