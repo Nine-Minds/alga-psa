@@ -1,6 +1,7 @@
 'use client'
 
 
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import BackNav from '@alga-psa/ui/components/BackNav';
@@ -3586,30 +3587,19 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                         {t('ticketing.boards.dialog.nameConflict')}
                       </p>
                       <div className="space-y-field">
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'skip'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'skip' }
-                            })}
-                          />
-                          <span>{t('ticketing.boards.dialog.skipItem')}</span>
-                        </label>
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'rename'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'rename', newName: conflict.referenceItem.board_name + ' (2)' }
-                            })}
-                          />
-                          <span>{t('ticketing.boards.dialog.importNewName')}</span>
-                        </label>
+                        <RadioGroup
+                          name={`conflict-${itemId}`}
+                          value={resolution?.action}
+                          onChange={(value) => setConflictResolutions({
+                            ...conflictResolutions,
+                            [itemId]: value === 'rename' ? { action: 'rename', newName: conflict.referenceItem.board_name + ' (2)' } : { action: 'skip' },
+                          })}
+                          options={[
+                            { value: 'skip', label: t('ticketing.boards.dialog.skipItem') },
+                            { value: 'rename', label: t('ticketing.boards.dialog.importNewName') },
+                          ]}
+                        />
+
                         {resolution?.action === 'rename' && (
                           <Input
                             value={resolution.newName || ''}
@@ -3629,18 +3619,17 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
                       <p className="text-sm text-muted-foreground">
                         {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
                       </p>
-                      <label className="flex items-center space-x-toolbar">
-                        <input
-                          type="radio"
-                          name={`conflict-${itemId}`}
-                          checked={resolution?.action === 'reorder'}
-                          onChange={() => setConflictResolutions({
-                            ...conflictResolutions,
-                            [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
-                          })}
-                        />
-                        <span>{t('ticketing.boards.dialog.importWithOrder', { order: conflict.suggestedOrder })}</span>
-                      </label>
+                      <RadioGroup
+                        name={`conflict-${itemId}`}
+                        value={resolution?.action}
+                        onChange={() => setConflictResolutions({
+                          ...conflictResolutions,
+                          [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder },
+                        })}
+                        options={[
+                          { value: 'reorder', label: t('ticketing.boards.dialog.importWithOrder', { order: conflict.suggestedOrder }) },
+                        ]}
+                      />
                     </div>
                   )}
                 </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
@@ -883,23 +885,9 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
   const repeatConfirmation = looksRepeated && (
     <Alert variant="warning" className="mt-block">
       <AlertDescription>
-        <label className="flex items-start gap-toolbar cursor-pointer">
-          <input
-            id="ticket-import-repeat-confirm"
-            type="checkbox"
-            checked={repeatConfirmed}
-            onChange={(e) => setRepeatConfirmed(e.target.checked)}
-            className="mt-1 text-primary-500"
-          />
-          <div>
-            <span className="font-medium">
-              {t('importDialog.repeatedFile.title', { defaultValue: 'This looks like the file you imported last' })}
-            </span>
-            <p className="text-sm mt-fact">
-              {t('importDialog.repeatedFile.help', { defaultValue: 'It has the same name and the same number of tickets. I understand that every ticket will be created again.' })}
-            </p>
-          </div>
-        </label>
+        <FormField layout="inline" label={t('importDialog.repeatedFile.title', { defaultValue: 'This looks like the file you imported last' })} help={t('importDialog.repeatedFile.help', { defaultValue: 'It has the same name and the same number of tickets. I understand that every ticket will be created again.' })}>
+          <Checkbox id="ticket-import-repeat-confirm" checked={repeatConfirmed} onChange={(e) => setRepeatConfirmed(e.target.checked)} />
+        </FormField>
       </AlertDescription>
     </Alert>
   );
@@ -987,7 +975,7 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       onClose={handleClose}
       title={t('importDialog.title', { defaultValue: 'Import tickets' })}
       disableFocusTrap
-      className="max-w-5xl"
+      width="sections"
       footer={footer}
     >
       {(run.error || errors.length > 0) && (
@@ -1332,22 +1320,9 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
           {!hasAnyUnmatched && requiresConfirmation && (
             <Alert variant="warning" className="mt-block">
               <AlertDescription>
-                <label className="flex items-start gap-toolbar cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={importConfirmed}
-                    onChange={(e) => setImportConfirmed(e.target.checked)}
-                    className="mt-1 text-primary-500"
-                  />
-                  <div>
-                    <span className="font-medium">
-                      {t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}
-                    </span>
-                    <p className="text-sm mt-fact">
-                      {t('importDialog.confirmLargeImportHelp', { defaultValue: 'I understand this will create {{count}} ticket(s). This may take a while.', count: totalTickets })}
-                    </p>
-                  </div>
-                </label>
+                <FormField layout="inline" label={t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })} help={t('importDialog.confirmLargeImportHelp', { defaultValue: 'I understand this will create {{count}} ticket(s). This may take a while.', count: totalTickets })}>
+                  <Checkbox id="ticket-import-large-confirm" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} />
+                </FormField>
               </AlertDescription>
             </Alert>
           )}
@@ -1761,13 +1736,9 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
           {requiresConfirmation && (
             <Alert variant="warning" className="mt-block">
               <AlertDescription>
-                <label className="flex items-start gap-toolbar cursor-pointer">
-                  <input type="checkbox" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-1 text-primary-500" />
-                  <div>
-                    <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
-                    <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>
-                  </div>
-                </label>
+                <FormField layout="inline" label={t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })} help={t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}>
+                  <Checkbox id="ticket-import-large-confirm" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} />
+                </FormField>
               </AlertDescription>
             </Alert>
           )}

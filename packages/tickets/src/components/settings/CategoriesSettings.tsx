@@ -1,5 +1,6 @@
 'use client';
 
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useEffect, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
@@ -948,30 +949,19 @@ const CategoriesSettings = (): React.JSX.Element => {
                         {t('settings.categories.categoryNameConflict', 'A category with this name already exists.')}
                       </p>
                       <div className="space-y-field">
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'skip'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'skip' }
-                            })}
-                          />
-                          <span>{t('settings.categories.skipItem', 'Skip this item')}</span>
-                        </label>
-                        <label className="flex items-center space-x-toolbar">
-                          <input
-                            type="radio"
-                            name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'rename'}
-                            onChange={() => setConflictResolutions({
-                              ...conflictResolutions,
-                              [itemId]: { action: 'rename', newName: conflict.referenceItem.category_name + ' (2)' }
-                            })}
-                          />
-                          <span>{t('settings.categories.renameTo', 'Import with new name:')}</span>
-                        </label>
+                        <RadioGroup
+                          name={`conflict-${itemId}`}
+                          value={resolution?.action}
+                          onChange={(value) => setConflictResolutions({
+                            ...conflictResolutions,
+                            [itemId]: value === 'rename' ? { action: 'rename', newName: conflict.referenceItem.category_name + ' (2)' } : { action: 'skip' },
+                          })}
+                          options={[
+                            { value: 'skip', label: t('settings.categories.skipItem', 'Skip this item') },
+                            { value: 'rename', label: t('settings.categories.renameTo', 'Import with new name:') },
+                          ]}
+                        />
+
                         {resolution?.action === 'rename' && (
                           <Input
                             value={resolution.newName || ''}
@@ -995,22 +985,17 @@ const CategoriesSettings = (): React.JSX.Element => {
                           { order: conflict.referenceItem.display_order }
                         )}
                       </p>
-                      <label className="flex items-center space-x-toolbar">
-                        <input
-                          type="radio"
-                          name={`conflict-${itemId}`}
-                          checked={resolution?.action === 'reorder'}
-                          onChange={() => setConflictResolutions({
-                            ...conflictResolutions,
-                            [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
-                          })}
-                        />
-                        <span>
-                          {t('settings.categories.importWithOrder', 'Import with order {{order}}', {
-                            order: conflict.suggestedOrder,
-                          })}
-                        </span>
-                      </label>
+                      <RadioGroup
+                        name={`conflict-${itemId}`}
+                        value={resolution?.action}
+                        onChange={() => setConflictResolutions({
+                          ...conflictResolutions,
+                          [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder },
+                        })}
+                        options={[
+                          { value: 'reorder', label: t('settings.categories.importWithOrder', 'Import with order {{order}}', { order: conflict.suggestedOrder }) },
+                        ]}
+                      />
                     </div>
                   )}
                 </div>

@@ -3175,7 +3175,7 @@
     "ui-error-text": 1,
     "ui-overlay-spacing": 22,
     "ui-raw-button": 1,
-    "ui-raw-label": 7
+    "ui-raw-label": 2
   },
   "packages/projects/src/components/PrefillFromTicketDialog.tsx": {
     "ui-overlay-spacing": 18,
@@ -3379,8 +3379,7 @@
   },
   "packages/reference-data/src/components/dialogs/ConflictResolutionDialog.tsx": {
     "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 4,
-    "ui-raw-label": 3
+    "ui-overlay-spacing": 4
   },
   "packages/reference-data/src/components/settings/NumberingSettings.tsx": {
     "ui-page-spacing": 5
@@ -3682,10 +3681,8 @@
     "ui-dialog-footer": 1,
     "ui-dialog-heading": 4,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 24,
-    "ui-page-spacing": 1,
-    "ui-raw-button": 8,
-    "ui-raw-label": 3
+    "ui-overlay-spacing": 22,
+    "ui-raw-button": 8
   },
   "packages/tickets/src/components/TicketListSkeleton.tsx": {
     "ui-page-spacing": 5
@@ -3731,14 +3728,12 @@
     "ui-overlay-spacing": 44,
     "ui-page-spacing": 112,
     "ui-raw-button": 4,
-    "ui-raw-label": 3,
     "ui-required-mark": 1,
     "ui-settings-group": 2
   },
   "packages/tickets/src/components/settings/CategoriesSettings.tsx": {
     "ui-overlay-spacing": 8,
-    "ui-page-spacing": 10,
-    "ui-raw-label": 3
+    "ui-page-spacing": 10
   },
   "packages/tickets/src/components/settings/DisplaySettings.tsx": {
     "ui-settings-spacing": 1

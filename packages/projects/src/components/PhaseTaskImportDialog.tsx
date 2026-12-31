@@ -1,5 +1,6 @@
 'use client';
 
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -1390,18 +1391,18 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
 
                     <div className="space-y-2">
                       <div>
-                        <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
-                            name={`agent-${agentInfo.agentName}`}
-                            checked={resolution?.action === 'skip'}
-                            onChange={() => handleAgentResolutionChange(agentInfo.agentName, 'skip')}
-                            className="text-primary-500"
-                          />
-                          <span className="text-sm">
-                            {importT('skipAgent', 'Skip this agent')}
-                          </span>
-                        </label>
+                        <RadioGroup
+                          name={`agent-${agentInfo.agentName}`}
+                          value={resolution?.action}
+                          onChange={(value) => {
+                            if (value === 'skip') handleAgentResolutionChange(agentInfo.agentName, 'skip');
+                            else handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', referenceData?.users[0]?.user_id);
+                          }}
+                          options={[
+                            { value: 'skip', label: importT('skipAgent', 'Skip this agent') },
+                            { value: 'map_to_existing', label: importT('mapToExistingUser', 'Map to existing user:') },
+                          ]}
+                        />
                         {resolution?.action === 'skip' && (
                           <p className="ml-6 text-xs text-[rgb(var(--color-text-500))] mt-help">
                             {agentInfo.isPrimaryAgent
@@ -1412,19 +1413,7 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                       </div>
 
                       <div className="flex items-center gap-toolbar">
-                        <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
-                            name={`agent-${agentInfo.agentName}`}
-                            checked={resolution?.action === 'map_to_existing'}
-                            onChange={() => {
-                              const firstUser = referenceData?.users[0]?.user_id;
-                              handleAgentResolutionChange(agentInfo.agentName, 'map_to_existing', firstUser);
-                            }}
-                            className="text-primary-500"
-                          />
-                          <span className="text-sm">{importT('mapToExistingUser', 'Map to existing user:')}</span>
-                        </label>
+
                         <UserPicker
                           id={`agent-mapping-${agentInfo.agentName}`}
                           users={(referenceData?.users ?? []) as IUser[]}
@@ -1504,46 +1493,27 @@ const PhaseTaskImportDialog: React.FC<PhaseTaskImportDialogProps> = ({
                     </div>
 
                     <div className="space-y-field">
-                      <label className="flex items-center gap-toolbar cursor-pointer">
-                        <input
-                          type="radio"
-                          name={radioName}
-                          checked={resolution?.action === 'create'}
-                          onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'create')}
-                          className="text-primary-500"
-                        />
-                        <span className="text-sm">
-                          {importT('createNewStatus', 'Create new status column "{{statusName}}"', { statusName: statusInfo.statusName })}
-                        </span>
-                      </label>
+                      <RadioGroup
+                        name={radioName}
+                        value={resolution?.action}
+                        onChange={(value) => {
+                          if (value === 'map_to_existing') {
+                            handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, value, mapOptions[0]?.project_status_mapping_id);
+                          } else if (value === 'create' || value === 'use_default') {
+                            handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, value);
+                          }
+                        }}
+                        options={[
+                          { value: 'create', label: importT('createNewStatus', 'Create new status column "{{statusName}}"', { statusName: statusInfo.statusName }) },
+                          { value: 'use_default', label: importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)') },
+                          { value: 'map_to_existing', label: importT('mapToExistingStatus', 'Map to existing:') },
+                        ]}
+                      />
 
-                      <label className="flex items-center gap-toolbar cursor-pointer">
-                        <input
-                          type="radio"
-                          name={radioName}
-                          checked={resolution?.action === 'use_default'}
-                          onChange={() => handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'use_default')}
-                          className="text-primary-500"
-                        />
-                        <span className="text-sm">
-                          {importT('noStatusSpecified', 'Use "No Status Specified" column (will be created if needed)')}
-                        </span>
-                      </label>
+
 
                       <div className="flex items-center gap-toolbar">
-                        <label className="flex items-center gap-toolbar cursor-pointer">
-                          <input
-                            type="radio"
-                            name={radioName}
-                            checked={resolution?.action === 'map_to_existing'}
-                            onChange={() => {
-                              const firstStatus = mapOptions[0]?.project_status_mapping_id;
-                              handleStatusResolutionChange(statusInfo.phaseName, statusInfo.statusName, 'map_to_existing', firstStatus);
-                            }}
-                            className="text-primary-500"
-                          />
-                          <span className="text-sm">{importT('mapToExistingStatus', 'Map to existing:')}</span>
-                        </label>
+
                         <CustomSelect
                           options={mapOptions.map(mapping => ({
                             value: mapping.project_status_mapping_id,
