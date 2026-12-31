@@ -18,6 +18,7 @@ import uiPaddingName from "./ui-padding-name.js";
 import uiPageHeading from "./ui-page-heading.js";
 import uiPageSpacing from "./ui-page-spacing.js";
 import uiRawButton from "./ui-raw-button.js";
+import uiRawChoice from "./ui-raw-choice.js";
 import uiRawLabel from "./ui-raw-label.js";
 import uiRawNumberField from "./ui-raw-number-field.js";
 import uiRecordSpacing from "./ui-record-spacing.js";
@@ -27,6 +28,7 @@ import uiSettingsSpacing from "./ui-settings-spacing.js";
 import uiTableColumnFixedWidth from "./ui-table-column-fixed-width.js";
 import uiTableColumnKind from "./ui-table-column-kind.js";
 import uiTableColumnPercent from "./ui-table-column-percent.js";
+import uiTypeface from "./ui-typeface.js";
 import uiViewSwitcherClass from "./ui-view-switcher-class.js";
 
 export default {
@@ -51,6 +53,7 @@ export default {
     "ui-page-heading": uiPageHeading,
     "ui-page-spacing": uiPageSpacing,
     "ui-raw-button": uiRawButton,
+    "ui-raw-choice": uiRawChoice,
     "ui-raw-label": uiRawLabel,
     "ui-raw-number-field": uiRawNumberField,
     "ui-record-spacing": uiRecordSpacing,
@@ -60,6 +63,7 @@ export default {
     "ui-table-column-fixed-width": uiTableColumnFixedWidth,
     "ui-table-column-kind": uiTableColumnKind,
     "ui-table-column-percent": uiTableColumnPercent,
+    "ui-typeface": uiTypeface,
     "ui-view-switcher-class": uiViewSwitcherClass,
   },
 };

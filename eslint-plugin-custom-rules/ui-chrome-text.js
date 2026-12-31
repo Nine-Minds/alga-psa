@@ -45,6 +45,12 @@ export function canBe(value, text) {
   }
 }
 
+/** Whether an attribute of an opening element is `text`, or may be. */
+export const attributeCanBe = (element, name, text) =>
+  element.attributes.some(
+    (item) => item.type === "JSXAttribute" && item.name.name === name && canBe(item.value, text),
+  );
+
 /** A node and everything under it, in source order. `skip(node)` leaves out a node with its children. */
 export function nodesIn(node, visitorKeys, skip = () => false) {
   if (skip(node)) return [];

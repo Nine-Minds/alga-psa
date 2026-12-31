@@ -1,4 +1,4 @@
-import { canBe } from "./ui-chrome-text.js";
+import { attributeCanBe } from "./ui-chrome-text.js";
 
 const CONVERSIONS = new Set(["Number", "parseInt", "parseFloat"]);
 
@@ -8,12 +8,6 @@ function isNumberConversion({ callee }) {
     callee.type === "MemberExpression" &&
     callee.object.name === "Number" &&
     ["parseInt", "parseFloat"].includes(callee.property.name)
-  );
-}
-
-function hasAttribute(element, name, text) {
-  return element.attributes.some(
-    (attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name && canBe(attribute.value, text),
   );
 }
 
@@ -34,7 +28,7 @@ export default {
   create(context) {
     return {
       "JSXOpeningElement[name.name=/^[Ii]nput$/]"(node) {
-        if (hasAttribute(node, "type", "number") || hasAttribute(node, "inputMode", "decimal")) {
+        if (attributeCanBe(node, "type", "number") || attributeCanBe(node, "inputMode", "decimal")) {
           context.report({ node, messageId: "found" });
         }
       },
