@@ -269,7 +269,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   }, [open]);
 
   // Enterprise-grade field validation function (Microsoft/Meta/Salesforce style)
-  const validateField = (fieldName: string, value: string, additionalData?: any, isSubmitting: boolean = false) => {
+  const validateField = (fieldName: string, value: string, isSubmitting: boolean = false) => {
     let error: string | null = null;
     const trimmedValue = value.trim();
 
@@ -292,7 +292,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
         'industry': t('quickAddClient.industry', { defaultValue: 'Industry' }),
         'location_email': t('quickAddClient.emailPlaceholder', { defaultValue: 'Email address' }),
         'location_phone': t('quickAddClient.phonePlaceholder', { defaultValue: 'Phone number' }),
-        'postal_code': t('quickAddClient.postalCode', { defaultValue: 'Postal code' }),
         'city': t('quickAddClient.city', { defaultValue: 'City' }),
         'state_province': t('quickAddClient.stateProvince', { defaultValue: 'State/province' }),
         'address_line1': t('quickAddClient.address', { defaultValue: 'Address' }),
@@ -360,9 +359,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
         } else {
           clearWarnings();
         }
-        break;
-      case 'postal_code':
-        error = applyField(validatePostalCodeField(value, additionalData?.countryCode));
         break;
       case 'city':
         error = applyField(validateCityNameField(value));
@@ -604,7 +600,6 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
     const validationFieldMap: Record<string, string> = {
       'email': 'location_email',
       'phone': 'location_phone',
-      'postal_code': 'postal_code',
       'city': 'city',
       'state_province': 'state_province',
       'address_line1': 'address_line1'
@@ -645,14 +640,13 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
   };
 
   // The picker and a late tenant default can both change the postal code rules.
-  const recheckPostalCode = React.useEffectEvent(() => {
-    if (locationData.postal_code) {
-      validateField('postal_code', locationData.postal_code, { countryCode: locationData.country_code });
-    }
-  });
-  useEffect(() => {
-    recheckPostalCode();
-  }, [locationData.country_code]);
+  const postalCode = locationData.postal_code ?? '';
+  const postalCodeError = /^\s+$/.test(postalCode)
+    ? t('quickAddClient.validation.onlySpaces', {
+        field: t('quickAddClient.postalCode', { defaultValue: 'Postal code' }),
+        defaultValue: '{{field}} cannot contain only spaces',
+      })
+    : translateFieldValidation(validatePostalCodeField(postalCode, locationData.country_code), tValidation).error;
 
   const handleCountryChange = (countryCode: string, countryName: string) => {
     hasEditedCountryRef.current = true;
@@ -826,15 +820,12 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
                 </div>
 
                 <div>
-                  <FormField label={t('quickAddClient.zipCode', { defaultValue: 'Zip code' })} error={fieldErrors.postal_code}>
+                  <FormField label={t('quickAddClient.zipCode', { defaultValue: 'Zip code' })} error={postalCodeError}>
                     <Input
                     id="client-postal-code"
                     data-automation-id="client-postal-code"
-                    value={locationData.postal_code || ''}
+                    value={postalCode}
                     onChange={(e) => handleLocationChange('postal_code', e.target.value)}
-                    onBlur={() => {
-                      validateField('postal_code', locationData.postal_code || '', { countryCode: locationData.country_code });
-                    }}
                     disabled={isSubmitting}
                   />
                   </FormField>

@@ -180,15 +180,16 @@ it('rechecks a blurred US ZIP error when the country changes to Canada', async (
     <QuickAddClient open onOpenChange={vi.fn()} onClientAdded={vi.fn()} />
   );
   await waitFor(() => expect(mocks.getAllCountries).toHaveBeenCalled());
-  fireEvent.change(container.querySelector('#client-name')!, { target: { value: 'Acme Inc' } });
-  fireEvent.change(container.querySelector('#address-line-1')!, { target: { value: '123 Main Street' } });
-  const postal = container.querySelector('#client-postal-code')!;
+  fireEvent.change(container.querySelector('#client-name') as HTMLInputElement, { target: { value: 'Acme Inc' } });
+  fireEvent.change(container.querySelector('#address-line-1') as HTMLInputElement, { target: { value: '123 Main Street' } });
+  const postal = container.querySelector('#client-postal-code') as HTMLInputElement;
   fireEvent.change(postal, { target: { value: 'K1A 0A6' } });
+  expect(queryByText(/valid ZIP code/)).toBeNull();
   fireEvent.blur(postal);
   expect(await findByText(/valid ZIP code/)).toBeTruthy();
   fireEvent.click(getByText('Canada'));
   expect(queryByText(/valid ZIP code/)).toBeNull();
-  fireEvent.click(container.querySelector('#create-client-btn')!);
+  fireEvent.click(container.querySelector('#create-client-btn') as HTMLButtonElement);
   await waitFor(() => expect(mocks.createClientLocation).toHaveBeenCalledWith(
     'client-1', expect.objectContaining({ postal_code: 'K1A 0A6', country_code: 'CA' }),
   ));
