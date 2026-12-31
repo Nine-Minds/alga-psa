@@ -1579,6 +1579,7 @@ export async function createCommentFromEmail(
         author_type: ticketModelAuthorType,
         author_id: commentData.author_id,
         contact_id: commentData.contact_id,
+        reopenBundleMasterOnChildReply: !commentData.opensTicket,
         metadata: {
           ...buildInboundEmailCommentMetadata(
             commentData.metadata,
@@ -1594,6 +1595,8 @@ export async function createCommentFromEmail(
       }, tenant, trx, eventPublisher, analyticsTracker, userId);
 
       // Apply the shared response-state rules to the comment's final visibility.
+      // Bundle child→master reopen already ran inside TicketModel.createComment
+      // before response-state evaluation when ticket.master_ticket_id is set.
       // The announcer writes to the durable outbox on inbound-email paths.
       if (normalizedAuthorType === 'client' || normalizedAuthorType === 'internal') {
         const { applyCommentResponseState, announcerFor } = await import('../../lib/tickets/responseState');
