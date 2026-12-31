@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { readAlgaPayAdjustmentAction, submitAlgaPayAdjustmentAction } from '../../../actions/algapayAdjustmentActions';
+import { retireCompletedAdjustment } from './algaPayAdjustmentLocators';
 import type { AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 
 type ReceiptRead =
@@ -22,6 +23,7 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
   const latest = new Map<string, number>();
   const revoked = new Set<string>();
   const notified = new Set<string>();
+  const completedKeys = new Set<string>();
   // Keep the refresh callback across failed lookups until authorization confirms acceptance.
   const acceptanceCallbacks = new Map<string, () => void>();
   const settlementChecks = new Map<string, (receipt: AdjustmentReceipt) => boolean>();
@@ -126,6 +128,10 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
     const entries = newLocator || !previous || JSON.stringify(previous.receipt) !== JSON.stringify(result)
       ? new Map(snapshot.entries).set(result.adjustmentId, { key: previous?.key ?? key, receipt: result })
       : snapshot.entries;
+    if (result.outcome === 'complete') {
+      completedKeys.add(key);
+      retireCompletedAdjustment(key, result.source);
+    }
     publish(entries, clearFailures(key, result.adjustmentId, version));
     notifyOnce(key, result.adjustmentId);
     return { kind: 'authorized', receipt: result };
@@ -140,6 +146,7 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
         ids.clear();
         latest.clear();
         notified.clear();
+        completedKeys.clear();
         acceptanceCallbacks.clear();
         revoked.clear();
         settlementChecks.clear();
@@ -151,6 +158,7 @@ export function createAdjustmentReceipts(invoiceId: string, transactionReference
       return () => { listeners.delete(listener); };
     },
     getSnapshot: () => snapshot,
+    isComplete: (key: string) => completedKeys.has(key),
     idFor: (key: string) => ids.get(key),
     isRevoked: (key: string) => revoked.has(ids.get(key) ?? ''),
     read,

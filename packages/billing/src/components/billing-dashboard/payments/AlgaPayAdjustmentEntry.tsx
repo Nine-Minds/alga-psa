@@ -9,9 +9,8 @@ import {
   createAdjustmentAdmission, useAdjustmentEligibility, type AdjustmentAdmission, type AdjustmentDiscovery,
 } from './algaPayAdjustmentAdmission';
 import { createAdjustmentReceipts, useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
-import {
-  AlgaPayAdjustmentDialog, savedAdjustmentKeys,
-} from './AlgaPayAdjustmentDialog';
+import { AlgaPayAdjustmentDialog } from './AlgaPayAdjustmentDialog';
+import { savedAdjustmentKeys } from './algaPayAdjustmentLocators';
 import { AlgaPayAdjustmentReceipt, ReceiptRefreshWarning, type AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 import { formatAlgaPayTimestamp } from './algaPayFormatting';
 

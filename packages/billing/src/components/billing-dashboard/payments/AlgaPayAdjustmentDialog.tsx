@@ -18,6 +18,9 @@ import {
   useAdjustmentEligibility, type AdjustmentAdmission, type AdjustmentDiscovery, type DiscoveryFailure,
 } from './algaPayAdjustmentAdmission';
 import { useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
+import {
+  activeAdjustment, adjustmentSlot, retireRejectedAdjustment, saveActiveAdjustment, submissionDraftLocation,
+} from './algaPayAdjustmentLocators';
 import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
 
 export type AdjustmentSettlement = AdjustmentDiscovery['settlements'][number];
@@ -46,46 +49,6 @@ function paymentMethod(settlement: AdjustmentSettlement, label: (key: string) =>
   if (settlement.maskedMethodLabel) return settlement.maskedMethodLabel;
   const unavailable = label('maskedMethodUnavailable');
   return settlement.method ? `${label(settlement.method)} · ${unavailable}` : unavailable;
-}
-
-const receiptPrefix = (invoiceId: string) => `algapay-adjustment:${invoiceId}:`;
-
-function storageKey(actorId: string, { source }: AdjustmentSettlement) {
-  return receiptPrefix(source.invoiceId) + JSON.stringify([actorId, source.paymentId, source.allocationId]);
-}
-
-function receiptLocation(slot: string, submissionKey: string) {
-  return `${slot}:${submissionKey}`;
-}
-
-function receiptKeys(prefix: string) {
-  try {
-    const keys: string[] = [];
-    for (let index = localStorage.length - 1; index >= 0; index--) {
-      const location = localStorage.key(index);
-      const key = location?.startsWith(prefix) ? localStorage.getItem(location) : null;
-      if (key) keys.push(key);
-    }
-    return keys;
-  } catch {
-    return [];
-  }
-}
-
-function activeSubmissionKey(slot: string): string | null {
-  return receiptKeys(`${slot}:`)[0] ?? null;
-}
-
-export function savedAdjustmentKeys(invoiceId: string) {
-  return [...new Set(receiptKeys(receiptPrefix(invoiceId)))];
-}
-
-function retainCompletedReceipt(invoiceId: string, slot: string, key: string) {
-  const prefix = receiptPrefix(invoiceId);
-  const location = receiptLocation(slot, key);
-  // Keep the locator readable by invoice while retiring it from draft recovery.
-  localStorage.setItem(`${prefix}completed:${location.slice(prefix.length)}`, key);
-  localStorage.removeItem(location);
 }
 
 interface Props {
@@ -126,7 +89,7 @@ function AdjustmentDialogSession({
   const { t } = useTranslation('msp/billing');
   const label = (key: string) => t(`${namespace}.${key}`);
   const [selected, setSelected] = useState(() => initialDiscovery.settlements.find(
-    item => activeSubmissionKey(storageKey(initialDiscovery.actorId, item)),
+    item => activeAdjustment(adjustmentSlot(initialDiscovery.actorId, item.source)),
   ) ?? initialDiscovery.settlements[0]);
   const [selectionBlocked, setSelectionBlocked] = useState(false);
   const [switchFailure, setSwitchFailure] = useState<DiscoveryFailure>();
@@ -150,7 +113,7 @@ function AdjustmentDialogSession({
   if (!selected) return null;
   const current = snapshot?.discovery === discovery ? snapshot : undefined;
   const settlements = current?.settlements ?? authorizedSettlements;
-  const keyFor = (settlement: AdjustmentSettlement) => storageKey(initialDiscovery.actorId, settlement);
+  const keyFor = (settlement: AdjustmentSettlement) => adjustmentSlot(initialDiscovery.actorId, settlement.source);
   const selectedKey = keyFor(selected);
   const freshSettlement = settlements.find(item => sameSettlement(item.source, selected.source));
   // Keep the open allocation's receipt scope even if discovery stops offering it.
@@ -295,17 +258,18 @@ function AdjustmentAllocation({
   onReserved: () => void;
 }) {
   const { t } = useTranslation('msp/billing');
-  const [submissionKey, setSubmissionKey] = useState(() => activeSubmissionKey(slot));
+  // A completed receipt stays in view after the store retires its active locator.
+  const [viewedKey, setViewedKey] = useState(() => activeAdjustment(slot)?.key ?? null);
   const [reservation, setReservation] = useState<Reservation>();
   const { entries, failedKeys } = useAdjustmentReceipts(receipts);
-  const receiptId = submissionKey ? receipts.idFor(submissionKey) : undefined;
+  const receiptId = viewedKey ? receipts.idFor(viewedKey) : undefined;
   function matchesSettlement(value: AdjustmentReceipt) {
     const { source } = settlement;
     return value.source.paymentId === source.paymentId && value.source.allocationId === source.allocationId
       && value.source.connectionId === source.connectionId && value.currency === source.currency;
   }
   const candidate = receiptId ? entries.get(receiptId)?.receipt : undefined;
-  const [openingReceipt, setOpeningReceipt] = useState(Boolean(submissionKey));
+  const [openingReceipt, setOpeningReceipt] = useState(Boolean(viewedKey));
   const [receiptDenied, setReceiptDenied] = useState(false);
   const receipt = !openingReceipt && !receiptDenied && candidate && matchesSettlement(candidate) ? candidate : undefined;
   const [recoveredEarlier, setRecoveredEarlier] = useState(false);
@@ -313,15 +277,16 @@ function AdjustmentAllocation({
   const [recovery, setRecovery] = useState<{ phase: 'refreshing' | 'blocked' | 'ready'; restore?: ReviewedAdjustment }>();
   const lifetime = useRef<AbortController>(null);
   const [busy, setBusy] = useState(false);
-  const [checkingReceipt, setCheckingReceipt] = useState(Boolean(submissionKey));
-  const receiptRefreshMissed = submissionKey !== null && failedKeys.has(submissionKey);
+  const [checkingReceipt, setCheckingReceipt] = useState(Boolean(viewedKey));
+  const receiptRefreshMissed = viewedKey !== null && failedKeys.has(viewedKey);
   const [draftLookupMissed, setDraftLookupMissed] = useState(false);
   const inFlight = useRef(false);
   const readVersion = useRef(0);
   const conflicted = useRef(false);
+  const rejectedKey = useRef<string>(null);
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
-  const showReceipt = Boolean(submissionKey && (admissionClosed || !recovery || recovery.phase === 'blocked'));
+  const showReceipt = Boolean(viewedKey && (receipt || admissionClosed || !recovery || recovery.phase === 'blocked'));
   const actionsBusy = busy || checkingReceipt || (!admissionClosed && recovery?.phase === 'refreshing');
 
   // Closing the dialog or changing allocations retires dialog-local updates.
@@ -348,7 +313,7 @@ function AdjustmentAllocation({
 
   function onAccepted(key: string) {
     return () => {
-      sessionStorage.removeItem(receiptLocation(slot, key));
+      sessionStorage.removeItem(submissionDraftLocation(slot, key));
       onReserved();
     };
   }
@@ -363,7 +328,7 @@ function AdjustmentAllocation({
     setOpeningReceipt(false);
     setCheckingReceipt(false);
     if (result.kind === 'authorized') {
-      sessionStorage.removeItem(receiptLocation(slot, key));
+      sessionStorage.removeItem(submissionDraftLocation(slot, key));
       setRecovery(undefined);
       setMessage(undefined);
       setReceiptDenied(false);
@@ -377,7 +342,7 @@ function AdjustmentAllocation({
   }
 
   useEffect(() => {
-    if (submissionKey) void checkReceipt(submissionKey);
+    if (viewedKey) void checkReceipt(viewedKey);
     // Read the original key when this allocation is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slot]);
@@ -386,15 +351,15 @@ function AdjustmentAllocation({
     if (showReceipt) phaseHeading.current?.focus();
   }, [showReceipt, receipt?.adjustmentId]);
 
-  function getRetry(): StoredSubmission | undefined {
+  function getRetry(key: string | null): StoredSubmission | undefined {
     try {
-      const saved = submissionKey && sessionStorage.getItem(receiptLocation(slot, submissionKey));
+      const saved = key && sessionStorage.getItem(submissionDraftLocation(slot, key));
       if (!saved) return;
       const stored = JSON.parse(saved) as StoredSubmission | Submission;
       const retry = 'payload' in stored ? stored : { payload: stored, currency: settlement.source.currency };
       const { payload, currency } = retry;
       const { source } = settlement;
-      if (!adjustmentSubmissionInput.safeParse(payload).success || payload.submissionKey !== submissionKey
+      if (!adjustmentSubmissionInput.safeParse(payload).success || payload.submissionKey !== key
         || payload.source.invoiceId !== source.invoiceId || payload.source.paymentId !== source.paymentId
         || payload.source.allocationId !== source.allocationId || payload.source.connectionId !== source.connectionId
         || currency !== source.currency) return;
@@ -404,20 +369,28 @@ function AdjustmentAllocation({
     }
   }
 
-  function submissionIssue(payload: ReviewedAdjustment) {
+  function submissionIssue(payload: Pick<ReviewedAdjustment, 'mode'> & Partial<Pick<ReviewedAdjustment, 'gross' | 'source'>>) {
     const latest = admission.getEligibility();
     if (latest.closed) return `${namespace}.disabled`;
     if (latest.checking) return `${namespace}.checkingEligibility`;
     if (latest.failure) return `${namespace}.${latest.failure}`;
     const target = latest.discovery?.actorId === discovered.actorId
       && latest.discovery.settlements.find(item => sameSettlement(item.source, settlement.source));
-    if (!target) return `${namespace}.sourceUnavailable`;
+    if (!target || (payload.source && (
+      payload.source.invoiceId !== target.source.invoiceId || payload.source.paymentId !== target.source.paymentId
+      || payload.source.allocationId !== target.source.allocationId || payload.source.connectionId !== target.source.connectionId
+    ))) return `${namespace}.sourceUnavailable`;
 
     const choices = latest.discovery === discovered ? settlement.choices : target.choices;
     const choice = choices.find(item => item.mode === payload.mode);
     if (!choice) return `${namespace}.requestPermission`;
     if (choice.unavailableMessageKey) return choice.unavailableMessageKey;
-    if (payload.gross > choice.maximumGross) return `${namespace}.capacityExceeded`;
+    if (payload.gross !== undefined && payload.gross > choice.maximumGross) return `${namespace}.capacityExceeded`;
+  }
+
+  function matchesActiveRoute(active: NonNullable<ReturnType<typeof activeAdjustment>>) {
+    return !active.route || (active.route.connectionId === settlement.source.connectionId
+      && active.route.currency === settlement.source.currency);
   }
 
   async function send(payload: Submission, retry: boolean) {
@@ -431,7 +404,11 @@ function AdjustmentAllocation({
       if (retry && await checkReceipt(key, true) !== 'denied') return;
       // A denied lookup may mean the original request is still unrecorded.
       // Only current discovery can establish whether this payload may be retried.
-      if (!signal || signal.aborted || submissionIssue(payload)) return;
+      const active = activeAdjustment(slot);
+      if (!signal || signal.aborted || !active || active.key !== key || receipts.isComplete(key)
+        || !matchesActiveRoute(active) || (active.mode && active.mode !== payload.mode)
+        || getRetry(key)?.payload.mode !== payload.mode
+        || submissionIssue(payload)) return;
       const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
       if (outcome.kind === 'superseded') return;
       if (outcome.kind === 'rejected' && getActionErrorMessageKey(outcome.result) === `msp/billing:${namespace}.disabled`) {
@@ -455,12 +432,18 @@ function AdjustmentAllocation({
       }
       const error = resolveAlgaPayActionError(outcome.result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
       if (outcome.kind === 'stale') {
+        if (!retry) rejectedKey.current = key;
         await refreshRecovery(payload, error);
         return;
       }
-      const errorKey = 'messageKey' in outcome.result ? outcome.result.messageKey : undefined;
+      const errorKey = getActionErrorMessageKey(outcome.result);
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
-      if (await checkReceipt(key, false, outcome.recovery) === 'authorized' || signal.aborted) return;
+      const result = await checkReceipt(key, false, outcome.recovery);
+      if (result === 'authorized' || signal.aborted) return;
+      if (!retry && result === 'denied' && !receipts.idFor(key) && errorKey
+        && !['submissionFailed', 'submissionConflict', 'sourceUnavailable'].some(code => errorKey.endsWith(`.${code}`))) {
+        rejectedKey.current = key;
+      }
       // Revalidate the saved payload against current discovery without retiring
       // its locator. A delayed acceptance can still be recovered under this key.
       await admission.refresh(signal);
@@ -473,43 +456,65 @@ function AdjustmentAllocation({
 
   function confirm(reviewed: ReviewedAdjustment, projectedAmountDue: number) {
     if (inFlight.current || submissionIssue(reviewed) || (recovery && recovery.phase !== 'ready')) return;
-    const previousKey = activeSubmissionKey(slot);
-    if (previousKey && (!recovery || previousKey !== submissionKey)) {
+    const active = activeAdjustment(slot);
+    const previousKey = active?.key;
+    if (previousKey && (!recovery || previousKey !== viewedKey)) {
       setRecovery(undefined);
-      setSubmissionKey(previousKey);
+      setViewedKey(previousKey);
       void checkReceipt(previousKey);
       return;
     }
-    const recoveryKey = recovery ? submissionKey : null;
-    if (recovery && !recoveryKey) return;
-    // An absent read can race a delayed submit. Keep the key even when staff
-    // reconstruct the payload or explicitly confirm a refreshed quote.
+    if (recovery && !active) return;
+    if (active && !matchesActiveRoute(active)) {
+      setMessage(t(`${namespace}.sourceUnavailable`));
+      return;
+    }
+
+    const draft = active && getRetry(active.key);
+    const originalMode = active?.mode ?? draft?.payload.mode;
+    const modeChanged = originalMode && originalMode !== reviewed.mode;
+    const replaceRejected = Boolean(modeChanged && previousKey && previousKey === rejectedKey.current
+      && !receipts.idFor(previousKey));
+    if (originalMode && modeChanged && !replaceRejected) {
+      const issue = submissionIssue({ mode: originalMode });
+      setMessage(`${t(`${namespace}.mode.${originalMode}`)} · ${t(issue ?? `${namespace}.recoveryUsesOriginalKey`)}`);
+      return;
+    }
+    // A missing receipt can race a delayed submit. Reconfirm under the same
+    // key and mode unless this dialog received an explicit initial rejection.
+    const recoveryKey = replaceRejected ? undefined : previousKey;
     const key = recoveryKey ?? `s28-${Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('x')}`;
     const payload = { ...reviewed, submissionKey: key };
     try {
       // Keep the reviewed payload in this tab only until a definitive response.
-      // Other tabs and later sessions store only the opaque receipt locator.
-      const location = receiptLocation(slot, key);
+      // Other tabs can recover through the saved locator and its routing metadata.
+      const location = submissionDraftLocation(slot, key);
       const saved: StoredSubmission = {
         payload,
         currency: settlement.source.currency,
         ...(payload.mode === 'repayment' && { repaymentDue: projectedAmountDue }),
       };
       sessionStorage.setItem(location, JSON.stringify(saved));
-      localStorage.setItem(location, key);
+      if (active && replaceRejected) retireRejectedAdjustment(invoiceId, active);
+      if (!active || replaceRejected) saveActiveAdjustment(slot, key, payload.mode, settlement.source);
     } catch {
       setMessage(t(`${namespace}.storageUnavailable`));
       return;
     }
-    setSubmissionKey(key);
+    ++readVersion.current;
+    setViewedKey(key);
     setRecovery(undefined);
     void send(payload, Boolean(recoveryKey));
   }
 
-  const saved = submissionKey && !receiptId && !receiptDenied && !reservation ? getRetry() : undefined;
-  const savedIssue = saved && submissionIssue(saved.payload);
-  const retry = saved && !savedIssue && !recovery ? saved : undefined;
+  const saved = viewedKey && !receiptId && !receiptDenied && !reservation ? getRetry(viewedKey) : undefined;
+  const active = viewedKey && !receiptId && !receiptDenied && !reservation ? activeAdjustment(slot) : undefined;
+  const savedMode = active?.key === viewedKey ? active.mode ?? saved?.payload.mode : undefined;
+  const compatibleDraft = saved?.payload.mode === savedMode ? saved : undefined;
+  const savedIssue = savedMode && (active && !matchesActiveRoute(active) ? `${namespace}.sourceUnavailable`
+    : submissionIssue(compatibleDraft?.payload ?? { mode: savedMode }));
+  const retry = compatibleDraft && !savedIssue && !recovery ? compatibleDraft : undefined;
   const repaymentRetry = retry?.payload.mode === 'repayment';
   const retryHeading = `retry-request-${id}`;
   const retryDetails = `retry-details-${id}`;
@@ -517,11 +522,11 @@ function AdjustmentAllocation({
   const label = (key: string) => t(`${namespace}.${key}`);
   const money = (minor: number, currency = settlement.source.currency) => formatExactCurrencyFromMinorUnits(minor, currency, locale);
 
-  const savedRemedy = saved && savedIssue && showReceipt && !admissionClosed && !checkingEligibility && !checkingReceipt
-    ? `${label(`mode.${saved.payload.mode}`)} · ${t(savedIssue)}` : undefined;
+  const savedRemedy = savedMode && savedIssue && showReceipt && !admissionClosed && !checkingEligibility && !checkingReceipt
+    ? `${label(`mode.${savedMode}`)} · ${t(savedIssue)}` : undefined;
   const visibleMessage = admissionClosed && !receipt ? label('disabled')
     : !checkingReceipt ? [message, savedRemedy].filter(Boolean).join(' ') : undefined;
-  const accessLost = receiptDenied || Boolean(submissionKey && receipts.isRevoked(submissionKey));
+  const accessLost = receiptDenied || Boolean(viewedKey && receipts.isRevoked(viewedKey));
   if (accessLost) return <p role="alert">{label('permissionDenied')}</p>;
 
   return (
@@ -593,9 +598,9 @@ function AdjustmentAllocation({
             )}
           </section>
         )}
-        {submissionKey && (showReceipt || savedIssue) && <div className="flex flex-wrap gap-2">
+        {viewedKey && (showReceipt || savedIssue) && <div className="flex flex-wrap gap-2">
           <Button id={`refresh-adjustment-${id}`} variant="outline" disabled={actionsBusy} onClick={async () => {
-            const result = await checkReceipt(submissionKey);
+            const result = await checkReceipt(viewedKey);
             setDraftLookupMissed(result === 'unavailable' || result === 'denied');
           }}>
             {label('refreshReceipt')}
@@ -634,10 +639,11 @@ function AdjustmentAllocation({
                   setMessage(label(failure ?? 'disabled'));
                   return;
                 }
-                retainCompletedReceipt(invoiceId, slot, submissionKey);
-                const activeKey = activeSubmissionKey(slot);
-                setSubmissionKey(activeKey);
+                const activeKey = activeAdjustment(slot)?.key ?? null;
+                ++readVersion.current;
+                setViewedKey(activeKey);
                 setDraftLookupMissed(false);
+                setRecovery(undefined);
                 setReservation(undefined);
                 setRecoveredEarlier(false);
                 conflicted.current = false;
