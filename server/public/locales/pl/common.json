@@ -96,7 +96,8 @@
     "paymentFailedEnded": "Pro zakończono — płatność nie powiodła się. Twoje urządzenie działa w wersji Essentials.",
     "paymentFailedEndedEnding": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Pro pozostaje aktywne do {{date}}. Wznów subskrypcję, aby zachować Pro.",
     "paymentFailedEndedEndingNoDate": "Twoja subskrypcja Pro zakończyła się — płatność nie powiodła się. Wznów subskrypcję, aby zachować Pro.",
-    "updatePaymentMethod": "Zaktualizuj metodę płatności"
+    "updatePaymentMethod": "Zaktualizuj metodę płatności",
+    "trialWithWrongTenantLicense": "Okres próbny Pro aktywny do {{date}}. Zapisana licencja została wydana dla innego urządzenia i nie zacznie potem obowiązywać. Aktywuj właściwą licencję, aby zachować Pro."
   },
   "nav": {
     "dashboard": "Panel",
@@ -1792,7 +1793,7 @@
       "documentTitle": "Autoryzuj {{client}}",
       "consentTitle": "Autoryzuj dostęp",
       "consentRequest": "<strong>{{client}}</strong> prosi o dostęp do AlgaPSA <em>w twoim imieniu</em>.",
-      "consentScope": "Aplikacja będzie mogła korzystać z narzędzi MCP przy użyciu twoich uprawnień w tym obszarze roboczym. Możesz ją odłączyć w dowolnym momencie w sekcji Ustawienia → MCP.",
+      "consentScope": "Aplikacja będzie mogła korzystać z narzędzi MCP przy użyciu twoich uprawnień w tym obszarze roboczym. Możesz ją odłączyć w dowolnym momencie w sekcji Profil → API i MCP.",
       "approve": "Zatwierdź",
       "deny": "Odrzuć"
     },
@@ -2679,7 +2680,9 @@
     "boards": "Wróć do tablic",
     "clients": "Wróć do klientów",
     "contacts": "Wróć do kontaktów",
+    "contact": "Wróć do kontaktu",
     "assets": "Wróć do zasobów",
+    "asset": "Wróć do zasobu",
     "siteAudits": "Wróć do audytów lokalizacji",
     "licenses": "Wróć do licencji",
     "projects": "Wróć do projektów",
@@ -2705,6 +2708,8 @@
     "taxRates": "Wróć do stawek podatkowych",
     "quickBooksSettings": "Wróć do ustawień QuickBooks",
     "serviceRequests": "Wróć do zgłoszeń serwisowych",
+    "serviceRequest": "Wróć do zgłoszenia serwisowego",
+    "surveyTemplates": "Wróć do szablonów ankiet",
     "myRequests": "Wróć do moich zgłoszeń",
     "knowledgeBase": "Wróć do bazy wiedzy",
     "articles": "Wróć do artykułów",

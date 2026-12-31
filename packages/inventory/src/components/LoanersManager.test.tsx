@@ -115,6 +115,7 @@ vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ id, isOpen, title, children }: any) =>
     isOpen ? <section id={id}><h2>{title}</h2>{children}</section> : null,
 }));

@@ -296,6 +296,10 @@
         "title": "Du använder nu den kostnadsfria utgåvan",
         "description": "Din Pro-prenumeration har upphört. Dina data finns kvar och Pro-funktionerna aktiveras igen när du tecknar prenumerationen på nytt.",
         "badge": "Kostnadsfri utgåva"
+      },
+      "storedLicenseWrongTenant": {
+        "title": "Den sparade licensen hör till en annan registrering",
+        "description": "Din provperiod för Pro fortsätter till {{date}}, men den sparade licensen tar inte över efter det. Aktivera rätt licens innan provperioden är slut för att behålla Pro."
       }
     },
     "trialCta": {
@@ -371,7 +375,20 @@
       "subscriptionEndingPaymentFailedNoDate": "Din Pro-prenumeration har upphört — betalningen misslyckades.",
       "subscriptionEndedPaymentFailed": "Pro har upphört — betalningen misslyckades. Din apparat använder Essentials.",
       "resubscribeAt": "Teckna igen på {{url}}.",
-      "resubscribeToRestore": "Teckna prenumerationen igen för att återställa Pro."
+      "resubscribeToRestore": "Teckna prenumerationen igen för att återställa Pro.",
+      "claimCodeTenantMismatch": "Den här aktiveringskoden hör till en annan registrering, så inget har ändrats i den här installationen. Öppna registreringen för den här installationen i licensportalen och skapa en aktiveringskod där. Om Pro köptes under den andra registreringen kontaktar du Nine Minds support för att flytta köpet.",
+      "installCodeNotActivation": "Det här är en installationskod, inte en aktiveringskod, så inget har aktiverats. När du har köpt Pro hämtar du en aktiveringskod i licensportalen och anger den här.",
+      "claimCodeSuperseded": "Den här aktiveringskoden har ersatts av en nyare. Använd den senaste koden från licensportalen.",
+      "claimCodeInvalid": "Ogiltig aktiveringskod. Kontrollera koden och försök igen.",
+      "claimCodeExpired": "Den här aktiveringskoden har gått ut. Begär en ny i licensportalen.",
+      "claimCodeConsumed": "Den här aktiveringskoden har redan använts.",
+      "claimCodeLicenseUnusable": "Licenstjänsten returnerade en licens som inte kan användas i den här installationen, så inget har ändrats. Kontakta Nine Minds support.",
+      "licenseServiceUnavailable": "Licenstjänsten är inte tillgänglig just nu. Försök igen om en stund.",
+      "claimCodeRejected": "Registreringen misslyckades. Kontrollera aktiveringskoden och försök igen.",
+      "otherRegistrationEnded": "Pro-prenumerationen som har upphört hör till en annan registrering, inte till den här installationen.",
+      "trialNotAffected": "Din provperiod för Pro påverkas inte och fortsätter till {{date}}.",
+      "activateCorrectLicense": "Aktivera rätt licens för att få tillgång till betalfunktioner.",
+      "licenseServiceUnreachable": "Den här installationen kunde inte nå licenstjänsten. Kontrollera installationens internetanslutning och försök igen."
     },
     "lapse": {
       "lapsedTitle": "Du använder nu den kostnadsfria utgåvan. Teckna prenumerationen igen för att återställa Pro.",

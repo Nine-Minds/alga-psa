@@ -17,7 +17,7 @@ describe('UserProfile calendar edition contract', () => {
     // Calendar tab availability is derived from the shared edition helper (now
     // additionally gated off for AlgaDesk alongside the Equipment tab).
     expect(source).toContain('const isCalendarTabAvailable = isCalendarEnterpriseEdition()');
-    expect(source).toContain('resolveEligibleProfileTab(tabParam, { surfaceKind, isCalendarTabAvailable, isEquipmentTabAvailable })');
+    expect(source).toContain('resolveEligibleProfileTab(tabParam, tabEligibility)');
     expect(source).toContain('...(isCalendarTabAvailable ? [{');
     // The Calendar tab label is now internationalized.
     expect(source).toContain("label: t('profile.tabs.calendar', { defaultValue: 'Calendar' })");

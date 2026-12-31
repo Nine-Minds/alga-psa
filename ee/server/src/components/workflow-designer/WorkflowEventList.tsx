@@ -422,7 +422,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
             }
           />
           {summary && (
-            <div className="mt-head flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <div className="mt-head flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
               <span>{t('eventList.summary.total', { defaultValue: 'Total' })}: {summary.total}</span>
               <Badge variant="success">{t('eventList.summary.matched', { defaultValue: 'Matched' })}: {summary.matched}</Badge>
               <Badge variant="warning">{t('eventList.summary.unmatched', { defaultValue: 'Unmatched' })}: {summary.unmatched}</Badge>
@@ -435,7 +435,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
           {isLoading && <div className="text-sm text-gray-500 py-2">{t('eventList.states.loading', { defaultValue: 'Loading events...' })}</div>}
 
           {!isLoading && events.length === 0 && (
-            <div className="text-center text-sm text-gray-500 py-6">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
+            <div className="text-center text-sm text-gray-500 py-empty">{t('eventList.states.empty', { defaultValue: 'No workflow events found.' })}</div>
           )}
 
           <DataTable
@@ -458,7 +458,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
       }
       detail={selectedEventId ? (
         <>
-          <Card id="workflow-event-detail-panel" className="p-4 space-y-3">
+          <Card id="workflow-event-detail-panel" className="p-card space-y-field">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold">{t('eventList.detail.title', { defaultValue: 'Event detail' })}</div>
               <Button id="workflow-event-detail-close" variant="ghost" onClick={() => selectEvent(null)}>
@@ -509,17 +509,17 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   })}</div>
                 )}
                 {launchSkips.length > 0 && (
-                  <div id="workflow-event-detail-launch-skips" className="space-y-2">
+                  <div id="workflow-event-detail-launch-skips" className="space-y-head">
                     <div className="text-xs text-gray-500">
                       {t('eventList.detail.launchSkips.title', { defaultValue: 'Workflows not launched' })}
                     </div>
-                    <ul className="space-y-2">
+                    <ul className="space-y-board-card">
                       {launchSkips.map((skip, index) => (
                         <li
                           key={`${skip.workflowKey ?? skip.workflowName ?? 'workflow'}-${skip.reason}-${index}`}
-                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-1"
+                          className="rounded border border-[rgb(var(--color-border-200))] p-2 space-y-fact"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-toolbar">
                             <span className="text-sm font-medium">
                               {skip.workflowName ?? t('eventList.detail.launchSkips.unknownWorkflow', { defaultValue: 'Deleted workflow' })}
                             </span>
@@ -541,7 +541,7 @@ const WorkflowEventList: React.FC<WorkflowEventListProps> = ({ isActive, canAdmi
                   </div>
                 )}
                 {eventDetail.wait && (
-                  <div className="space-y-1">
+                  <div className="space-y-fact">
                     <div className="text-xs text-gray-500">{t('eventList.detail.waitLabel', { defaultValue: 'Wait' })}</div>
                     <div id="workflow-event-detail-wait-id" className="text-xs font-mono">
                       {t('eventList.detail.waitIdLine', { defaultValue: 'Wait ID: {{waitId}}', waitId: eventDetail.wait.wait_id })}

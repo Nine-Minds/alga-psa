@@ -230,8 +230,8 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
   };
 
   const headerContent = (
-    <div className="flex flex-row items-center justify-between pb-2 px-6 pt-6">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-row items-center justify-between px-card-x pb-card-head pt-card-y">
+      <div className="flex items-center gap-toolbar">
         {!noCard && <h3 className="text-lg font-semibold">{t('sections.notifications.title', { defaultValue: 'Notifications' })}</h3>}
         {realTimeHook.unreadCount > 0 && (
           <Badge variant="primary">
@@ -239,7 +239,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
           </Badge>
         )}
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-toolbar">
         <Button
           id="refresh-notifications-button"
           variant="outline"
@@ -290,7 +290,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
       }
 
       return (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-block">
           {activities.map(activity => (
             <NotificationCard
               key={activity.id}
@@ -359,7 +359,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
   };
 
   const bodyContent = (
-    <div className="px-6 pb-6">
+    <div className="px-card-x pb-card-y">
       <CustomTabs
         tabs={tabContent}
         defaultTab={activeTab}
@@ -381,7 +381,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
   return (
     <Card id="notifications-activities-card">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <CardTitle>{t('sections.notifications.title', { defaultValue: 'Notifications' })}</CardTitle>
           {realTimeHook.unreadCount > 0 && (
             <Badge variant="primary">
@@ -389,7 +389,7 @@ export function NotificationsSection({ limit = 5, onViewAll, noCard = false, ful
             </Badge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-toolbar">
           <Button
             id="refresh-notifications-button"
             variant="outline"

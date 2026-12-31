@@ -16,7 +16,7 @@ export interface TotpCodeProps {
 export function TotpCode({ code, secondsRemaining, isRefreshing = false, onCopy, idPrefix = 'credentials-totp' }: TotpCodeProps) {
   const { t } = useTranslation('msp/credentials');
   return (
-    <span id={`${idPrefix}-countdown`} data-code={code} data-seconds-remaining={secondsRemaining} className="flex items-center gap-2 rounded bg-[rgb(var(--color-background))] px-2 py-1 text-sm">
+    <span id={`${idPrefix}-countdown`} data-code={code} data-seconds-remaining={secondsRemaining} className="flex items-center gap-toolbar rounded bg-[rgb(var(--color-background))] px-2 py-1 text-sm">
       <Timer className="h-3.5 w-3.5" />
       <code id={`${idPrefix}-code`} className="font-mono">{code}</code>
       <span className="text-xs text-[rgb(var(--color-text-500))]">

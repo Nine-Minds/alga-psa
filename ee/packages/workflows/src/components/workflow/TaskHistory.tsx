@@ -164,7 +164,7 @@ export function TaskHistory({
   // Render loading state
   if (loading) {
     return (
-      <div className={`flex justify-center items-center p-4 ${className}`}>
+      <div className={`flex justify-center items-center p-empty ${className}`}>
         <Spinner size="md" />
       </div>
     );
@@ -182,7 +182,7 @@ export function TaskHistory({
   // Render empty state
   if (history.length === 0) {
     return (
-      <div className={`p-4 text-center ${className}`}>
+      <div className={`p-empty text-center ${className}`}>
         <p className="text-gray-500">{t('taskHistory.empty', { defaultValue: 'No history available for this task.' })}</p>
       </div>
     );
@@ -190,24 +190,24 @@ export function TaskHistory({
 
   return (
     <div className={className}>
-      <div className="space-y-4">
+      <div className="space-y-block">
         {history.map((entry) => (
-          <Card key={entry.historyId} className="p-4">
+          <Card key={entry.historyId} className="p-card">
             <div className="flex justify-between items-start">
               <div>
                 <div className="flex items-center">
                   <span className="font-medium">{getActionLabel(entry.action)}</span>
                   {entry.toStatus && getStatusBadge(entry.toStatus)}
                 </div>
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-gray-500 mt-fact">
                   {t('taskHistory.byPrefix', { defaultValue: 'By:' })}{' '}
                   {entry.userId === 'system' ? t('taskHistory.system', { defaultValue: 'System' }) : entry.userId}
                 </p>
                 {entry.details && Object.keys(entry.details).length > 0 && (
-                  <div className="mt-2 text-sm">
+                  <div className="mt-head text-sm">
                     <details>
                       <summary className="cursor-pointer text-blue-600">{t('taskHistory.detailsLabel', { defaultValue: 'Details' })}</summary>
-                      <pre className="mt-2 bg-gray-50 p-2 rounded text-xs overflow-auto">
+                      <pre className="mt-head bg-gray-50 p-2 rounded text-xs overflow-auto">
                         {JSON.stringify(entry.details, null, 2)}
                       </pre>
                     </details>

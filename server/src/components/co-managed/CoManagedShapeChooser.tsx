@@ -75,21 +75,21 @@ export default function CoManagedShapeChooser({ clientId, idPrefix, enable, work
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-block">
       <Card id={`${idPrefix}-chooser`} aria-labelledby={`${idPrefix}-chooser-title`}>
         <CardHeader>
           <CardTitle id={`${idPrefix}-chooser-title`}>{t('coManaged.provisioning.create', { defaultValue: 'Enable co-managed IT' })}</CardTitle>
           <CardDescription>{t('coManaged.seat.chooser.description', { defaultValue: 'Choose how this client\'s IT team works with you.' })}</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div role="radiogroup" aria-label={t('coManaged.seat.chooser.shape', { defaultValue: 'Co-managed shape' })} className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="space-y-block">
+          <div role="radiogroup" aria-label={t('coManaged.seat.chooser.shape', { defaultValue: 'Co-managed shape' })} className="grid gap-block sm:grid-cols-2">
             {options.map((option) => (
               <button key={option.shape} id={`${idPrefix}-choose-${option.shape}`} type="button" role="radio"
                 aria-checked={choice === option.shape} disabled={option.disabled} onClick={() => setChoice(option.shape)}
-                className={`rounded-md border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${choice === option.shape
+                className={`rounded-md border p-tile text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${choice === option.shape
                   ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]' : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-primary-300))]'}`}>
                 <span className="block font-semibold">{option.label}</span>
-                <span className="mt-1 block text-sm text-[rgb(var(--color-text-600))]">{option.hint}</span>
+                <span className="mt-title block text-sm text-[rgb(var(--color-text-600))]">{option.hint}</span>
               </button>
             ))}
           </div>

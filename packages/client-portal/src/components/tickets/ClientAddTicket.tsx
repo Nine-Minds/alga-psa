@@ -390,7 +390,7 @@ export function ClientAddTicket({
   );
 
   const footer = !isLoading ? (
-    <div className="flex justify-end space-x-2">
+    <div className="flex justify-end space-x-toolbar">
       <Button
         id="cancel-ticket-button"
         type="button"
@@ -421,7 +421,7 @@ export function ClientAddTicket({
     >
       <DialogContent className="max-w-2xl">
         {isLoading ? (
-          <div className="flex items-center justify-center p-6">
+          <div className="flex items-center justify-center p-empty">
             <Spinner size="sm" />
           </div>
         ) : (
@@ -433,7 +433,7 @@ export function ClientAddTicket({
             )}
 
             {assetId && (
-              <div className="flex pb-2">
+              <div className="flex">
                 <Badge
                   variant="secondary"
                   className="inline-flex items-center gap-1.5 rounded-full"
@@ -452,7 +452,7 @@ export function ClientAddTicket({
               </div>
             )}
 
-            <form id="client-add-ticket-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form id="client-add-ticket-form" onSubmit={handleSubmit} className="space-y-field" noValidate>
               <Input
                 id="client-ticket-title"
                 value={title}
@@ -511,7 +511,7 @@ export function ClientAddTicket({
 
               <div
                 id="client-add-ticket-attachments-section"
-                className="space-y-2"
+                className="space-y-field"
                 data-testid="client-add-ticket-attachments"
               >
                 <div className="text-sm font-medium text-gray-700">
@@ -539,11 +539,11 @@ export function ClientAddTicket({
                   label={t('quickAdd.attachments.add', 'Add files')}
                 />
                 {attachments.length > 0 && (
-                  <ul className="space-y-1" id="client-add-ticket-attachments-list">
+                  <ul className="space-y-fact" id="client-add-ticket-attachments-list">
                     {attachments.map((file, index) => (
                       <li
                         key={`${index}-${file.name}-${file.size}`}
-                        className="flex items-center gap-2 text-sm text-gray-700"
+                        className="flex items-center gap-toolbar text-sm text-gray-700"
                       >
                         <span className="truncate">{file.name}</span>
                         <Button

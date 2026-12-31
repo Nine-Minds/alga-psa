@@ -40,6 +40,7 @@ vi.mock('@alga-psa/ui/components/DataTable', () => ({
 vi.mock('@alga-psa/ui/components/Badge', () => ({ Badge: ({ children }: React.PropsWithChildren) => <span>{children}</span> }));
 vi.mock('@alga-psa/ui/components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
+  DialogFooter: ({ children }: any) => <div>{children}</div>,
   Dialog: ({ isOpen, children, footer }: React.PropsWithChildren<{ isOpen: boolean; footer?: React.ReactNode }>) =>
     isOpen ? <div role="dialog">{children}<footer>{footer}</footer></div> : null,
 }));

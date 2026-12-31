@@ -71,7 +71,6 @@
     "loadFailed": "Nie udało się załadować kredytów. Spróbuj ponownie."
   },
   "application": {
-    "title": "Zastosuj kredyt",
     "applyToInvoice": "Zastosuj dostępne kredyty do tej faktury",
     "applyToBalance": "Zastosuj kredyty, aby zmniejszyć saldo klienta",
     "totalAvailableCredit": "Łącznie dostępny kredyt:",
