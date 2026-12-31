@@ -54,7 +54,9 @@ import {
   findProjectByExternalLink,
   findTaskByExternalLink,
   getProjectExternalLinks,
+  getProjectTaskLinkChips,
   getTaskExternalLinks,
+  listProjectExternalSystems,
   removeProjectExternalLink,
   updateProjectExternalLink,
 } from '../../../../packages/projects/src/actions/externalLinks/externalLinkActions';
@@ -211,6 +213,41 @@ describe('project and task external links', () => {
     ok(await addTaskExternalLink({ task_id: other, ...jira('OPS-1', { relationship: 'reference' }) }));
   });
 
+  it('gives a board the origin and mirror links of its tasks', async () => {
+    await db('tenant_external_systems').insert({
+      tenant: world.tenant, key: 'custom:acme', label: 'Acme', url_template: 'https://acme.example/i/{external_id}',
+    });
+    const other = await seedProjectTask(db, world);
+    ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-9', { relationship: 'reference' }) }));
+    const mirror = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1', { relationship: 'mirror', external_status: 'Done' }) }));
+    const origin = ok(await addTaskExternalLink({ task_id: taskId, system: 'custom:acme', external_id: '77', relationship: 'origin' }));
+    const onOther = ok(await addTaskExternalLink({ task_id: other, ...jira('OPS-2', { relationship: 'mirror' }) }));
+    ok(await addTaskExternalLink({ task_id: other, entity_type: 'project_task_comment', comment_id: await comment(other), ...jira('OPS-2-1', { relationship: 'origin' }) }));
+    ok(await addProjectExternalLink({ project_id: world.projectId, ...jira('OPS', { relationship: 'mirror', url: `https://${SITE}/jira/software/projects/OPS` }) }));
+
+    const chips = ok(await getProjectTaskLinkChips(world.projectId));
+    expect(Object.fromEntries(Object.entries(chips).map(([id, links]) => [id, links.map((link) => link.link_id)])))
+      .toEqual({ [taskId]: [origin.link_id, mirror.link_id], [other]: [onOther.link_id] });
+    expect(chips[taskId][0].display).toEqual({ label: 'Acme', icon: expect.any(String), href: 'https://acme.example/i/77' });
+    expect(chips[taskId][1]).toEqual({
+      link_id: mirror.link_id, system: 'jira', external_id: 'OPS-1', realm: SITE, title: null, external_status: 'Done',
+      display: { label: 'Jira', icon: expect.any(String), href: `https://${SITE}/browse/OPS-1` },
+    });
+
+    await narrow([{ action: 'read', redactedFields: ['external_links'] }]);
+    expect(await getProjectTaskLinkChips(world.projectId)).toEqual({});
+  });
+
+  it('lists the systems for whoever may change links, custom ones among them', async () => {
+    await db('tenant_external_systems').insert({ tenant: world.tenant, key: 'custom:acme', label: 'Acme', url_template: null });
+    const systems = ok(await listProjectExternalSystems());
+    expect(systems).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'jira', isCustom: false }), expect.objectContaining({ key: 'custom:acme', label: 'Acme', isCustom: true }),
+    ]));
+    hasPermission.mockImplementation(async (_user, _resource, action) => action === 'read');
+    expect(await listProjectExternalSystems()).toEqual(denied);
+  });
+
   it('refuses a ticket action a project link', async () => {
     const link = ok(await addTaskExternalLink({ task_id: taskId, ...jira('OPS-1') }));
     expect(await removeTicketLink(link.link_id)).toMatchObject({ code: 'link_not_found' });
@@ -250,7 +287,7 @@ describe('project and task external links', () => {
       updateProjectExternalLink(link.link_id, { title: 'x' }), removeProjectExternalLink(link.link_id),
     ];
     session.user = { ...world.user, user_type: 'client' };
-    for (const attempt of attempts()) expect(await attempt).toEqual(denied);
+    for (const attempt of [...attempts(), getProjectTaskLinkChips(world.projectId), listProjectExternalSystems()]) expect(await attempt).toEqual(denied);
 
     session.user = { ...world.user, user_type: 'service' };
     hasPermission.mockImplementation(async (_user, _resource, action) => action === 'read');

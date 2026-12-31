@@ -6,8 +6,11 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import { areProjectExternalLinksReadable } from '@alga-psa/authorization/recordProjectionDescriptors';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import {
+  EXTERNAL_LINK_IDENTITY_RELATIONSHIPS,
   TASK_LINK_ENTITY_TYPES,
   isMspPrincipalUserType,
+  toExternalSystemOptions,
+  type ExternalSystemOption,
   type IExternalEntityLink,
   type ITenantExternalSystem,
   type IUserWithRoles,
@@ -34,6 +37,7 @@ import { queueExternalLinkEvent } from '@alga-psa/shared/services/externalLinks/
 import ProjectModel from '../../models/project';
 import { assertProjectMutationAllowed, createProjectReadAuthorizer } from '../../lib/projectReadAuthorization';
 import { withTaskCommentAccess, withTaskCommentBatchReadAccess } from '../../lib/taskComments/taskCommentAuthorization';
+import { toTaskLinkChips, type TaskLinkChip } from '../../lib/taskLinkChips';
 import { projectExternalLinkErrorFrom, type ProjectExternalLinkActionError } from './externalLinkErrors';
 
 /**
@@ -295,6 +299,36 @@ export const getProjectExternalLinks = withAuth(
 export const getTaskExternalLinks = withAuth(
   async (user, { tenant }, taskId: string): Promise<IProjectExternalLinkView[] | ProjectExternalLinkActionError> =>
     listLinks(user, tenant, (trx) => resolveTaskProjectId(trx, tenant, taskId), { task_id: taskId }),
+);
+
+/** The origin and mirror links of every task in the project, by task, for its board and list. */
+export const getProjectTaskLinkChips = withAuth(
+  async (user, { tenant }, projectId: string): Promise<Record<string, TaskLinkChip[]> | ProjectExternalLinkActionError> =>
+    runLinkAction(user, tenant, 'read', async (trx) => {
+      try {
+        await assertLinksReadable(user, trx, tenant, projectId);
+      } catch (error) {
+        if (error === LINKS_HIDDEN) return {};
+        throw error;
+      }
+      const rows: ProjectLinkRow[] = await tenantDb(trx, tenant).table('external_entity_links')
+        .where({ project_id: projectId, entity_type: 'project_task' })
+        .whereIn('relationship', [...EXTERNAL_LINK_IDENTITY_RELATIONSHIPS])
+        .orderBy('created_at', 'asc');
+      const systems = await loadTenantExternalSystems(trx, tenant);
+      const byTask = new Map<string, IProjectExternalLinkView[]>();
+      for (const row of rows) {
+        const taskId = row.task_id as string;
+        byTask.set(taskId, [...(byTask.get(taskId) ?? []), toView(row, systems)]);
+      }
+      return Object.fromEntries([...byTask].map(([taskId, links]) => [taskId, toTaskLinkChips(links)]));
+    }),
+);
+
+/** The systems a link can point to, for whoever may change project links. */
+export const listProjectExternalSystems = withAuth(
+  async (user, { tenant }): Promise<ExternalSystemOption[] | ProjectExternalLinkActionError> =>
+    runLinkAction(user, tenant, 'update', async (trx) => toExternalSystemOptions(await loadTenantExternalSystems(trx, tenant))),
 );
 
 export const addProjectExternalLink = withAuth(
