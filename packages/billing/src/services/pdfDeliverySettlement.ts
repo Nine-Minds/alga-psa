@@ -81,6 +81,7 @@ export type PreparedPdfSendResult = EmailSendResult & {
   finalizationPending?: true;
   manualReconciliationReference?: string;
   deliveryAttemptId?: string;
+  observesPriorAlgaPayAttempt?: true;
 };
 
 type ScheduledOutcome = 'accepted' | 'finalizing' | 'refused' | 'exhausted' | 'unconfirmed' | 'manual';
@@ -289,8 +290,16 @@ function replayPdfOutcome(
 
 export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId: string) {
   const attempt = await getPdfOperation(tenant, operationId);
-  if (attempt && attempt.state !== 'dispatching' && attempt.state !== 'uncertain') return replayAttempt(attempt);
-  const operation = await DelayedEmailQueue.getInstance().readPdfOperation(tenant, operationId).catch((error: unknown) => {
+  const receiptOperationId = attempt?.operation_id ?? operationId;
+  // An observing job aliases the original operation without becoming its dispatcher.
+  const observesPriorAlgaPayAttempt = attempt &&
+    receiptOperationId.startsWith('algapay:') && operationId !== receiptOperationId &&
+    'invoiceId' in attempt.reservation && operationId !== attempt.reservation.job?.operationId;
+  const observerContext = observesPriorAlgaPayAttempt ? { observesPriorAlgaPayAttempt: true as const } : {};
+  const replay = attempt && { ...replayAttempt(attempt), ...observerContext };
+  if (attempt && attempt.state !== 'dispatching' && attempt.state !== 'uncertain') return replay;
+
+  const operation = await DelayedEmailQueue.getInstance().readPdfOperation(tenant, receiptOperationId).catch((error: unknown) => {
     if (!attempt) throw error;
     // The database still proves dispatch is fenced if Redis is unavailable.
     return undefined;
@@ -299,9 +308,9 @@ export async function readPreparedPdfDeliveryOutcome(tenant: string, operationId
   // The callback can retain a verdict in Redis while PostgreSQL is unavailable.
   if (operation?.attemptId === attempt.attempt_id &&
       (operation.status === 'accepted' || operation.status === 'finalizing' || operation.status === 'manual')) {
-    return replayPdfOutcome(operation.status, operation.attemptId);
+    return { ...replayPdfOutcome(operation.status, operation.attemptId), ...observerContext };
   }
-  return replayAttempt(attempt);
+  return replay;
 }
 
 /** Journal a terminal outcome before doing any work that depends on PostgreSQL. */

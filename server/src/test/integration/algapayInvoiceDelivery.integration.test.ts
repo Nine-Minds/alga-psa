@@ -554,6 +554,53 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     }
   }, 60_000);
 
+  it('replays a scheduled resend with a Redis manual acceptance receipt', async () => {
+    const tenant = await createTenant(db, 'Scheduled manual acceptance replay');
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+    await seedLocalSmtpSender(tenant);
+    const { connectionId } = await connectTenant(tenant);
+    const { invoiceId, invoiceNumber } = await seedDraftInvoice(tenant, { billingEmail: 'replay@example.test' });
+    const delegation = await finalizeAndPublish(tenant, connectionId, invoiceId);
+
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({ success: false, queued: false });
+    await expect(sendInvoiceEmailAction([invoiceId])).resolves.toMatchObject({ uncertainCount: 1 });
+    const record = () => db('algapay_delivery_records').where({ tenant, delegation_id: delegation.delegation_id }).first();
+    const { send_reference: sendReference } = await record();
+    const attemptId = testRuntime.sentEmails[0].invoicePdfReservation.attemptId;
+    const attempt = () => db('pdf_delivery_attempts').where({ tenant, attempt_id: attemptId }).first();
+    expect(await attempt()).toMatchObject({ state: 'dispatching', operation_id: `algapay:${sendReference}` });
+    const receiptKey = `alga-psa:email-ratelimit:data:${tenant}:pdf-delivery:algapay:${sendReference}`;
+    await redis.set(receiptKey, `manual:${attemptId}`);
+    onTestFinished(async () => { await redis.del(receiptKey); });
+
+    const job = buildJobData(tenant, userId, [invoiceId], { isResend: true });
+    const jobRow = () => db('jobs').where({ tenant, job_id: job.jobServiceId }).first();
+    await db('jobs').insert({ tenant, job_id: job.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+    const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+    const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+    const jobModule = await import('server/src/services/job.service');
+
+    const expected = {
+      successCount: 1, pendingCount: 0, uncertainCount: 0, failureCount: 0,
+      results: [{ invoiceId, invoiceNumber, status: 'sent', deliveryAttemptId: attemptId, manualReconciliationReference: attemptId }],
+    };
+    for (let replay = 0; replay < 2; replay++) {
+      vi.mocked(jobModule.JobService.create).mockResolvedValueOnce(service);
+      await expect(InvoiceEmailHandler.handle('manual-resend', job)).resolves.toMatchObject(expected);
+      expect((await jobRow()).metadata.deliverySummary).toMatchObject(expected);
+      expect(testRuntime.sentEmails).toHaveLength(1);
+      expect(await record()).toMatchObject({ send_reference: sendReference, resend_count: 0 });
+    }
+
+    // A receipt under the right operation key still belongs to a specific attempt.
+    await redis.set(receiptKey, `manual:${randomUUID()}`);
+    const { readPreparedPdfDeliveryOutcome } = await import('@alga-psa/billing/services');
+    await expect(readPreparedPdfDeliveryOutcome(tenant, `job:manual-resend:${invoiceId}`))
+      .resolves.toMatchObject({ success: false, deliveryAttemptId: attemptId });
+  }, 60_000);
+
   it.each(['uncertain', 'refusing'] as const)(
     'keeps an explicit local resend of an attempt in %s state unconfirmed in a mixed batch',
     async (state) => {
@@ -1003,8 +1050,24 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       }
       await expect(sendInvoiceEmailAction([invoiceId], undefined, undefined, { isResend: true }))
         .resolves.toMatchObject({ pendingCount: 1 });
-      await expect(InvoiceEmailHandler.handle('intervening-resend', { ...job, isResend: true }))
-        .resolves.toMatchObject({ pendingCount: 1 });
+      const resend = buildJobData(tenant, userId, [invoiceId], { isResend: true });
+      await db('jobs').insert({ tenant, job_id: resend.jobServiceId, type: 'invoice_email', status: 'pending', user_id: userId });
+      const { JobService } = await vi.importActual<typeof import('server/src/services/job.service')>('server/src/services/job.service');
+      const service = new JobService({} as ConstructorParameters<typeof JobService>[0]);
+      const jobModule = await import('server/src/services/job.service');
+      const pending = {
+        pendingCount: 1, successCount: 0, uncertainCount: 0, failureCount: 0,
+        results: [{ invoiceId, status: 'pending', deliveryAttemptId: params.invoicePdfReservation.attemptId }],
+      };
+      for (let replay = 0; replay < 2; replay++) {
+        vi.mocked(jobModule.JobService.create).mockResolvedValueOnce(service);
+        const summary = await InvoiceEmailHandler.handle('intervening-resend', resend);
+        expect(summary).toMatchObject(pending);
+        expect(summary.results[0]).not.toHaveProperty('manualReconciliationReference');
+        const stored = await db('jobs').where({ tenant, job_id: resend.jobServiceId }).first();
+        expect(stored.metadata.deliverySummary).toMatchObject(pending);
+        expect(testRuntime.sentEmails).toHaveLength(1);
+      }
       expect(testRuntime.sentEmails).toHaveLength(1);
       expect(await record()).toMatchObject({ send_reference: sendReference, resend_count: 0 });
       expect(await worker.getStats()).toMatchObject({ pendingCount: 1 });

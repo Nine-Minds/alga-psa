@@ -195,7 +195,9 @@ export class InvoiceEmailHandler {
           const recordReplay = async (id: string, deferred = false) => {
             const replay = await readPreparedPdfDeliveryOutcome(tenantId, id);
             if (!replay) return false;
-            await recordObservedOutcome(replay, deferred);
+            await recordObservedOutcome(
+              replay, deferred || Boolean(data.isResend && replay.observesPriorAlgaPayAttempt),
+            );
             return true;
           };
           if (await recordReplay(jobOperationId)) continue;
