@@ -5,7 +5,7 @@ import {
   type AlgapayInvoiceDelegationRow, type AlgapayTransactionIdentityRow,
 } from '@alga-psa/db';
 import {
-  adjustmentRefundCommandKey, ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
+  adjustmentRefundCommandKey, hasUnacknowledgedRefundDispatch, ALGAPAY_OPERATION_REFUND_CREATE, REFUND_ACK_IDENTITY_CONFLICT, RefundCreateCommandPayloadSchema,
   type RefundCreateCommandPayload,
 } from './refundHandlers';
 
@@ -35,7 +35,7 @@ export interface MatchedRefund {
 type Correlation =
   | { kind: 'conflict' }
   | { kind: 'legacy'; verifiedCommand: boolean }
-  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow; acknowledgmentCommandId?: string }
+  | { kind: 'awaiting_identity'; delegation: AlgapayInvoiceDelegationRow; pinnedAttempt?: AlgapayAdjustmentAttemptRow }
   | { kind: 'matched'; match: MatchedRefund };
 
 interface RefundCommandClaim {
@@ -52,7 +52,8 @@ interface RefundHoldCandidate {
   commandId: string;
   unresolved: boolean;
   strong: boolean;
-  canHaveMovedMoney: boolean;
+  neverDispatched: boolean;
+  mayReplayAcknowledgment: boolean;
 }
 
 /**
@@ -127,6 +128,7 @@ export async function findConflictingRefundScopes(
         original_transaction_id: settlement.transaction_id, delegation_id: settlement.delegation_id,
       }).whereNotNull('applied_at').first()
       : undefined;
+    const parsed = RefundCreateCommandPayloadSchema.safeParse(command.payload);
     candidates.push({
       settlement, adjustment, failure, commandId: command.command_id,
       allocationId: failure && typeof prior?.allocation_id === 'string' ? prior.allocation_id : undefined,
@@ -134,9 +136,13 @@ export async function findConflictingRefundScopes(
       strong: Object.entries(strongAnchors).some(([field, value]) => value && command.payload[field] === value) ||
         prior?.transaction_id === evidence.transactionId || prior?.allocation_id === evidence.allocationId ||
         (evidence.refundId !== null && attempt.remote_ref === evidence.refundId),
-      // Reserved commands have never produced cash. They can make an anchor
-      // ambiguous, but do not need a processor outcome to resolve no effect.
-      canHaveMovedMoney: attempt.state !== 'reserved' || command.attempt_count > 0,
+      // Claiming a lease can precede transport authorization. The attempt's
+      // transition out of reserved is committed before the worker may send.
+      neverDispatched: attempt.state === 'reserved' && command.attempt_count === 0 &&
+        !attempt.remote_ref && !attempt.outcome_evidence && parsed.success &&
+        !parsed.data.remote_transaction_id && !parsed.data.remote_refund_id && !parsed.data.remote_allocation_id &&
+        !parsed.data.remote_request_id && !parsed.data.remote_external_reference,
+      mayReplayAcknowledgment: parsed.success && hasUnacknowledgedRefundDispatch(attempt, command, parsed.data),
     });
   }
 
@@ -149,16 +155,20 @@ export async function findConflictingRefundScopes(
     const anchored = inScope.filter(candidate => candidate.strong);
     // Strong anchors can narrow the financial candidates within each held
     // settlement. They cannot cancel a surviving anchor on another settlement.
-    const possible = (anchored.some(candidate => candidate.canHaveMovedMoney) ? anchored : inScope)
-      .filter(candidate => candidate.canHaveMovedMoney);
+    const possible = (anchored.some(candidate => !candidate.neverDispatched) ? anchored : inScope)
+      .filter(candidate => !candidate.neverDispatched);
+    const replay = possible.filter(candidate => candidate.mayReplayAcknowledgment);
     const bound = owner?.settlement.transaction_id === scope.settlement.transaction_id ? owner : undefined;
     return {
       ...scope,
       failure: bound?.failure,
+      boundCommandId: bound?.commandId,
       allocationId: bound?.allocationId,
       // An unassigned review can close on a complete snapshot only when it
       // explicitly proves no effect for every financially possible command.
       possibleCommandIds: possible.map(candidate => candidate.commandId),
+      neverDispatchedCommandIds: inScope.filter(candidate => candidate.neverDispatched).map(candidate => candidate.commandId),
+      acknowledgmentReplayCommandId: replay.length === 1 ? replay[0].commandId : undefined,
       failureTransactionIds: possible.flatMap(candidate => candidate.failure?.transaction_id ?? []),
       hasUnresolvedAttempt: inScope.some(candidate => candidate.unresolved),
     };
@@ -274,10 +284,7 @@ export async function correlateAdjustmentRefund(
         allocation_id: adjustment.source_allocation_id, invoice_id: adjustment.source_invoice_id,
         alga_payment_id: adjustment.source_payment_id, currency_code: evidence.currency,
       }).first();
-      if (allocation?.applied_at) return {
-        kind: 'awaiting_identity', delegation: originalDelegation, pinnedAttempt,
-        acknowledgmentCommandId: !pinnedAttempt && candidates.length === 1 ? command.command_id : undefined,
-      };
+      if (allocation?.applied_at) return { kind: 'awaiting_identity', delegation: originalDelegation, pinnedAttempt };
     }
     return { kind: 'conflict' };
   }

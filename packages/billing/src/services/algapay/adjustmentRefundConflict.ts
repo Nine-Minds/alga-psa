@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { algapayAdjustmentTables, algapayTables, type AlgapayAdjustmentLegRow, type AlgapayAdjustmentRow } from '@alga-psa/db';
+import { algapayAdjustmentTables, algapayTables, type AlgapayDiscrepancyHistoryEntry, type AlgapayAdjustmentLegRow, type AlgapayAdjustmentRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
 export const REFUND_ENTITLEMENT_ALREADY_PAID = 'refund_entitlement_already_paid';
@@ -29,6 +29,18 @@ export function refundIdentityDiscrepancies(trx: Knex.Transaction, tenant: strin
       [REFUND_IDENTITY_PREFIX, LEGACY_REFUND_IDENTITY_PREFIX]);
 }
 
+export const REFUND_OBSERVATION_VERIFIED = 'refund_observation_verified';
+
+/** A review can retain several independent observations with different outcomes. */
+export function activeRefundIdentityDetections(history: AlgapayDiscrepancyHistoryEntry[]) {
+  const lastResolution = history.findLastIndex(entry => entry.action === REFUND_IDENTITY_VERIFIED);
+  const verified = new Set(history.slice(lastResolution + 1)
+    .filter(entry => entry.action === REFUND_OBSERVATION_VERIFIED)
+    .flatMap(entry => Array.isArray(entry.metadata?.detection_indexes) ? entry.metadata.detection_indexes : []));
+  return history.flatMap((entry, index) =>
+    index > lastResolution && entry.action === 'detected' && !verified.has(index) ? [{ entry, index }] : []);
+}
+
 /** Staff acknowledgment cannot overturn quarantined financial evidence. */
 export async function hasUnresolvedRefundIdentity(
   trx: Knex.Transaction, tenant: string, connectionId: string, sourceTransactionId: string,
@@ -43,9 +55,16 @@ export async function hasUnresolvedRefundIdentity(
   // any other command or an unassigned conflict still fences transport.
   return (await unresolved.select('history')).some(({ history }) => {
     if (!Array.isArray(history)) return true;
-    const latestVerification = history.findLastIndex(entry => entry.action === REFUND_IDENTITY_VERIFIED);
-    const active = history.slice(latestVerification + 1).filter(entry => entry.action === 'detected');
-    return !active.length || active.some(entry => entry.metadata?.acknowledgment_replay_command !== acknowledgmentReplayCommandId);
+    const active = activeRefundIdentityDetections(history);
+    return !active.length || active.some(({ entry: { metadata } }) => {
+      if (metadata?.acknowledgment_replay_command === acknowledgmentReplayCommandId) return false;
+      // Older single-observation reviews retained the possible command list
+      // but omitted its replay marker. A singleton still identifies the
+      // same dispatch. The worker checks that it remains unacknowledged.
+      const candidates = metadata?.refund_scope_commands;
+      return Boolean(metadata?.refund_observation_id || !Array.isArray(candidates) ||
+        candidates.length !== 1 || candidates[0] !== acknowledgmentReplayCommandId);
+    });
   });
 }
 

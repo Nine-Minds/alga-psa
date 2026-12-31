@@ -143,6 +143,19 @@ export function isRefundCommandAwaitingIngestion(
   return true;
 }
 
+export function hasUnacknowledgedRefundDispatch(
+  attempt: AlgapayAdjustmentAttemptRow,
+  command: AlgapayCommandOutboxRow,
+  payload: RefundCreateCommandPayload,
+) {
+  // The worker commits 'unknown' before transport, including on its first lease.
+  return attempt.state === 'unknown' && !attempt.remote_ref && !attempt.outcome_evidence &&
+    command.idempotency_key === adjustmentRefundCommandKey(attempt) &&
+    payload.initiator_reference === command.idempotency_key &&
+    !payload.remote_refund_id && !payload.remote_transaction_id && !payload.remote_allocation_id &&
+    !payload.remote_request_id && !payload.remote_external_reference;
+}
+
 /**
  * Builds a bounded opaque `Idempotency-Key` for a staff-initiated refund request.
  */
@@ -220,7 +233,7 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
           }
           if (await hasUnresolvedRefundIdentity(
             tx.knexTx, ctx.tenant, adjustment.connection_id, adjustment.source_transaction_id,
-            attempt.state === 'unknown' ? current?.command_id : undefined,
+            current && hasUnacknowledgedRefundDispatch(attempt, current, pinned.data) ? current.command_id : undefined,
           )) return 'blocked' as const;
 
           // Commit before the network call so a crash at any point during
