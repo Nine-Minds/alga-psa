@@ -1548,9 +1548,6 @@
   "packages/billing/src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.tsx": {
     "ui-page-spacing": 4
   },
-  "packages/billing/src/components/billing-dashboard/service-configurations/ServiceConfigurationPanel.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/billing/src/components/billing-dashboard/service-configurations/UsageServiceConfigPanel.tsx": {
     "ui-page-spacing": 2
   },
@@ -3485,8 +3482,7 @@
     "ui-raw-button": 3
   },
   "packages/scheduling/src/components/time-management/time-entry/time-sheet/WorkItemPicker.tsx": {
-    "ui-error-text": 2,
-    "ui-page-spacing": 3
+    "ui-page-spacing": 1
   },
   "packages/sla/src/components/BusinessHoursSettings.tsx": {
     "ui-overlay-spacing": 6

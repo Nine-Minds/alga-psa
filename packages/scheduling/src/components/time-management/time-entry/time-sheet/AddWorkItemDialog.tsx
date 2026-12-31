@@ -56,17 +56,13 @@ export function AddWorkItemDialog({ isOpen, onClose, onAdd, availableWorkItems, 
       title={t('addWorkItemDialog.title', { defaultValue: 'Add work item' })}
       {...dialogProps}
     >
-      <DialogContent className="z-[500]">
-        <div className="max-w-2xl max-h-[80vh] flex flex-col overflow-visible">
-          <div className="flex-1 min-h-0 overflow-visible">
-            <WorkItemPicker 
-              onSelect={handleSelect} 
-              availableWorkItems={availableWorkItems}
-              initialWorkItemId={initialWorkItemId}
-              timePeriod={timePeriod}
-            />
-          </div>
-        </div>
+      <DialogContent>
+        <WorkItemPicker
+          onSelect={handleSelect}
+          availableWorkItems={availableWorkItems}
+          initialWorkItemId={initialWorkItemId}
+          timePeriod={timePeriod}
+        />
       </DialogContent>
     </Dialog>
   );

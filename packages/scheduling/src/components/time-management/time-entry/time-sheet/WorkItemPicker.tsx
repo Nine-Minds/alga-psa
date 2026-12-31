@@ -4,6 +4,10 @@ import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { WorkItemList } from './WorkItemList';
 import { Filter, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Input } from '@alga-psa/ui/components/Input';
 import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { SwitchWithLabel } from '@alga-psa/ui/components/SwitchWithLabel';
@@ -65,10 +69,7 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
     date.setHours(date.getHours() + 1); // Default to 1 hour duration
     return date;
   });
-  const [dateErrors, setDateErrors] = useState<{
-    start?: string;
-    end?: string;
-  }>({});
+  const [savingAdHoc, setSavingAdHoc] = useState(false);
   const [searchType, setSearchType] = useState<WorkItemType | 'all'>('all');
   // What this viewer may be offered, decided by the server (a seat technician: tickets and project tasks only).
   // Narrowest until it resolves, so a control is never shown to a viewer who may not use it.
@@ -101,7 +102,9 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
     } as WorkItemWithStatus;
   }, [availableWorkItems, initialWorkItemId]);
 
-  const validateDates = useCallback((start: Date, end: Date) => {
+  const dateErrors = useMemo(() => {
+    const start = startTime;
+    const end = endTime;
     const errors: { start?: string; end?: string } = {};
 
     // First check if end is after start
@@ -157,14 +160,8 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
       }
     }
 
-    setDateErrors(errors);
-    return Object.keys(errors).length === 0;
-  }, [formatDate, t, timePeriod]);
-
-  // Validate dates whenever they change
-  useEffect(() => {
-    validateDates(startTime, endTime);
-  }, [startTime, endTime, validateDates]);
+    return errors;
+  }, [startTime, endTime, formatDate, t, timePeriod]);
 
   useEffect(() => {
     const loadData = async () => {
@@ -304,121 +301,99 @@ export function WorkItemPicker({ onSelect, availableWorkItems, initialWorkItemId
     onSelect(workItem);
   }, [onSelect]);
 
+  const createAdHoc = async () => {
+    if (savingAdHoc) return;
+    setSavingAdHoc(true);
+    try {
+      const newItem = await createWorkItem({
+        type: 'ad_hoc',
+        name: adHocTitle,
+        title: adHocTitle,
+        description: '',
+        startTime,
+        endTime,
+        scheduled_start: startTime.toISOString(),
+        scheduled_end: endTime.toISOString()
+      });
+
+      if (isReturnedActionError(newItem)) {
+        toast.error(getErrorMessage(newItem));
+        return;
+      }
+
+      // Add to available work items to prevent duplicate showing
+      availableWorkItems.push(newItem);
+      onSelect(newItem);
+
+      // Reset form
+      setShowAdHocForm(false);
+      setAdHocTitle('');
+    } catch (error) {
+      console.error('Error creating ad-hoc entry:', error);
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSavingAdHoc(false);
+    }
+  };
+
   return (
     <div className="flex flex-col h-auto max-h-[70vh] min-h-[200px] transition-all duration-300 ease-in-out">
-      <div className="flex-none bg-white pb-block overflow-visible">
+      <div className="flex-none pb-block overflow-visible">
         <div className="flex justify-between items-center mb-field">
           {!offered.canCreateAdHoc ? null : !showAdHocForm ? (
             <CreateButton
               onClick={() => setShowAdHocForm(true)}
               variant="outline"
-              className="text-sm"
               id="create-adhoc-entry-btn"
               label={t('workItemPicker.actions.createAdHocEntry', { defaultValue: 'Add ad-hoc entry' })}
             />
           ) : (
-            <div className="flex items-center gap-toolbar">
-              <div className="flex flex-col gap-2 w-full">
-                <Input
-                  value={adHocTitle}
-                  onChange={(e) => setAdHocTitle(e.target.value)}
-                  placeholder={t('workItemPicker.placeholders.adHocTitle', {
-                    defaultValue: 'Enter title for ad-hoc entry'
-                  })}
-                  className="flex-1"
-                  autoFocus
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="flex flex-col gap-fact">
+            <div className="w-full">
+              <Form id="adhoc-entry-form" onSubmit={createAdHoc}>
+                <FormField
+                  label={t('common.types.adHocEntry', { defaultValue: 'Ad-hoc entry' })}
+                  required
+                  error={adHocTitle.trim() ? null : t('workItemPicker.placeholders.adHocTitle')}
+                >
+                  <Input
+                    id="adhoc-entry-title"
+                    value={adHocTitle}
+                    onChange={(event) => setAdHocTitle(event.target.value)}
+                    placeholder={t('workItemPicker.placeholders.adHocTitle', { defaultValue: 'Enter title for ad-hoc entry' })}
+                    autoFocus
+                  />
+                </FormField>
+                <FormRow>
+                  <FormField label={t('workItemPicker.placeholders.startTime')} error={dateErrors.start}>
                     <DateTimePicker
                       value={startTime}
                       onChange={setStartTime}
                       placeholder={t('workItemPicker.placeholders.startTime', { defaultValue: 'Start time' })}
                       id="adhoc-start-time"
-                      className={dateErrors.start ? 'border-red-500' : ''}
                     />
-                    {dateErrors.start && (
-                      <div className="text-red-500 text-sm">
-                        {dateErrors.start}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-fact">
+                  </FormField>
+                  <FormField label={t('workItemPicker.placeholders.endTime')} error={dateErrors.end}>
                     <DateTimePicker
                       value={endTime}
                       onChange={setEndTime}
                       placeholder={t('workItemPicker.placeholders.endTime', { defaultValue: 'End time' })}
                       id="adhoc-end-time"
                       minDate={startTime}
-                      className={dateErrors.end ? 'border-red-500' : ''}
                     />
-                    {dateErrors.end && (
-                      <div className="text-red-500 text-sm">
-                        {dateErrors.end}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <Button
-                onClick={() => {
-                  setShowAdHocForm(false);
-                  setAdHocTitle('');
-                }}
-                variant="ghost"
-                className="text-sm"
-                id="cancel-adhoc-entry-btn"
-              >
-                {t('common.actions.cancel', { defaultValue: 'Cancel' })}
-              </Button>
-              <Button
-                onClick={async () => {
-                  if (!adHocTitle.trim()) return;
-                  
-                  // Revalidate dates before saving
-                  if (!validateDates(startTime, endTime)) {
-                    if (dateErrors.start) toast.error(dateErrors.start);
-                    if (dateErrors.end) toast.error(dateErrors.end);
-                    return;
-                  }
-
-                  try {
-                    const newItem = await createWorkItem({
-                      type: 'ad_hoc',
-                      name: adHocTitle,
-                      title: adHocTitle,
-                      // is_billable: true,
-                      description: '',
-                      startTime,
-                      endTime,
-                      scheduled_start: startTime.toISOString(),
-                      scheduled_end: endTime.toISOString()
-                    });
-
-                    if (isReturnedActionError(newItem)) {
-                      toast.error(getErrorMessage(newItem));
-                      return;
-                    }
-                    
-                    // Add to available work items to prevent duplicate showing
-                    availableWorkItems.push(newItem);
-                    onSelect(newItem);
-                    
-                    // Reset form
+                  </FormField>
+                </FormRow>
+                <FormActions
+                  id="adhoc-entry-actions"
+                  mode="create"
+                  saveId="save-adhoc-entry-btn"
+                  cancelId="cancel-adhoc-entry-btn"
+                  onCancel={() => {
                     setShowAdHocForm(false);
                     setAdHocTitle('');
-                  } catch (error) {
-                    console.error('Error creating ad-hoc entry:', error);
-                    toast.error(getErrorMessage(error));
-                  }
-                }}
-                variant="outline"
-                className="text-sm whitespace-nowrap"
-                disabled={!adHocTitle.trim() || Object.keys(dateErrors).length > 0}
-                id="save-adhoc-entry-btn"
-              >
-                {t('common:actions.save')}
-              </Button>
+                  }}
+                  isSaving={savingAdHoc}
+                />
+              </Form>
             </div>
           )}
         </div>
