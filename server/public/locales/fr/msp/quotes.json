@@ -650,6 +650,13 @@
       "allLocationsInUse": "Chaque emplacement actif de ce client a déjà un groupe sur ce devis.",
       "emptyGroup": "Aucun élément pour cet emplacement pour le moment."
     },
+    "productDescription": {
+      "edited": "Modifiée pour ce devis",
+      "label": "Description du produit",
+      "matchesProduct": "Identique au produit",
+      "productGone": "Produit absent du catalogue",
+      "useCurrent": "Utiliser la description actuelle du produit"
+    },
     "taxUnresolved": {
       "badge": "Aucun taux de taxe pour {{region}}",
       "badgeNoRegion": "Taux de taxe par défaut indisponible",

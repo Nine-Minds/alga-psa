@@ -80,8 +80,8 @@ export type CreateQuoteFromTemplateItemInput = Partial<
     | 'total_price'
     | 'net_amount'
     | 'tax_amount'
-    // Server-captured snapshots: never accepted from a caller.
-    | 'catalog_description'
+    // Server-captured / server-derived fields: never accepted from a caller.
+    | 'catalog_description_edited'
     | 'image_document_id'
     | 'image_file_id'
     | 'image_hidden'
@@ -1404,6 +1404,7 @@ export async function copyQuoteItemsToQuote(
       created_by: options.createdBy,
     }, {
       catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
+      catalogDescriptionEdited: sourceItem.catalog_description_edited ?? false,
       imageSnapshot: options.fromTemplate ? templateLineImageOf(sourceItem) : quoteLineImageOf(sourceItem),
     });
   };
@@ -1486,6 +1487,9 @@ async function createDraftItemsOnQuote(
       cost: draft.cost ?? null,
       cost_currency: draft.cost_currency ?? null,
       location_id: options.resolveLocationId(draft.location_id),
+      // Override text is an explicit payload write (not the snapshot channel),
+      // so the model derives the edited flag. Only present when the editor sent it.
+      ...(draft.catalog_description !== undefined ? { catalog_description: draft.catalog_description } : {}),
       image_choice: draft.image_choice,
       created_by: options.createdBy,
     } as any);

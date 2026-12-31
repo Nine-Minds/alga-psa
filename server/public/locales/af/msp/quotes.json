@@ -650,6 +650,13 @@
       "allLocationsInUse": "Elke aktiewe ligging van hierdie kliënt het reeds ’n groep op hierdie kwotasie.",
       "emptyGroup": "Nog geen items vir hierdie ligging nie."
     },
+    "productDescription": {
+      "edited": "Vir hierdie kwotasie gewysig",
+      "label": "Produkbeskrywing",
+      "matchesProduct": "Stem ooreen met die produk",
+      "productGone": "Produk is nie meer in die katalogus nie",
+      "useCurrent": "Gebruik huidige produkbeskrywing"
+    },
     "taxUnresolved": {
       "badge": "Geen belastingkoers vir {{region}}",
       "badgeNoRegion": "Verstekbelastingkoers onbeskikbaar",

@@ -618,6 +618,7 @@
         "update": "Mettre à jour ou renouveler l’autorisation",
         "usdOnly": "Le prélèvement automatique nécessite une facturation en USD"
       },
+      "cardStopped": "Ne peut pas être débitée. Ajoutez à nouveau cette carte ou utilisez-en une autre.",
       "loadError": "Échec du chargement des données de facturation",
       "addPaymentError": "Échec de l'ajout du moyen de paiement",
       "removePaymentError": "Échec de la suppression du moyen de paiement",
