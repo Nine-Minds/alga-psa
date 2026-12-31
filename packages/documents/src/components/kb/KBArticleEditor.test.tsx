@@ -98,6 +98,8 @@ const editorMocks = vi.hoisted(() => ({
   fallbackInitial: undefined as unknown,
   // getJSON() returns null (editor not ready / destroyed).
   noLiveJson: false,
+  // The stored body could not be loaded into the collaborative editor.
+  collabLoadedCleanly: true,
   fallbackTyped: [] as unknown[],
   // The live document's sync state, as the real handle reads it from the provider.
   hasSynced: true,
@@ -175,7 +177,8 @@ vi.mock('../CollaborativeEditor', async () => {
         editorMocks.mounts += 1;
         if (editorRef) {
           editorRef.current = {
-            getJSON: () => (editorMocks.noLiveJson ? null : editorMocks.collabJson),
+            getJSON: () => (editorMocks.noLiveJson || !editorMocks.collabLoadedCleanly ? null : editorMocks.collabJson),
+            loadedCleanly: () => editorMocks.collabLoadedCleanly,
             hasSynced: () => editorMocks.hasSynced,
             hasUnsyncedChanges: () => editorMocks.hasUnsynced,
             waitForSync: async () => {
@@ -257,6 +260,7 @@ describe('KBArticleEditor', () => {
     editorMocks.fallbackInitial = undefined;
     editorMocks.fallbackTyped = [];
     editorMocks.noLiveJson = false;
+    editorMocks.collabLoadedCleanly = true;
     editorMocks.hasSynced = true;
     editorMocks.hasUnsynced = false;
     editorMocks.waitForSyncResult = true;
@@ -385,13 +389,55 @@ describe('KBArticleEditor', () => {
         permissions: { canEdit: false, canChangeStatus: false, canDelete: false },
       } as any);
       const onEditDenied = vi.fn();
-      const onEditStarted = vi.fn();
-      render(<KBArticleEditor {...collabProps} onEditDenied={onEditDenied} onEditStarted={onEditStarted} />);
+      const onLiveDocumentChange = vi.fn();
+      render(<KBArticleEditor {...collabProps} onEditDenied={onEditDenied} onLiveDocumentChange={onLiveDocumentChange} />);
 
       await waitFor(() => expect(onEditDenied).toHaveBeenCalledTimes(1));
-      expect(onEditStarted).not.toHaveBeenCalled();
+      expect(onLiveDocumentChange).not.toHaveBeenCalledWith(expect.any(String));
       expect(editorMocks.mounts).toBe(0);
       expect(document.getElementById('kb-editor-save')).toBeNull();
+    });
+
+    it('reports the live document only while the live editor is in use', async () => {
+      const onLiveDocumentChange = vi.fn();
+      const { unmount } = render(<KBArticleEditor {...collabProps} onLiveDocumentChange={onLiveDocumentChange} />);
+      await screen.findByTestId('collab-editor');
+      expect(onLiveDocumentChange).toHaveBeenLastCalledWith('doc-1');
+
+      act(() => editorMocks.emitCollabStatus!('disconnected'));
+      await screen.findByTestId('document-editor');
+      expect(onLiveDocumentChange).toHaveBeenLastCalledWith(null);
+      unmount();
+
+      // Closing the live editor leaves it reported: that is what the page acts on.
+      onLiveDocumentChange.mockClear();
+      const live = render(<KBArticleEditor {...collabProps} onLiveDocumentChange={onLiveDocumentChange} />);
+      await screen.findByTestId('collab-editor');
+      live.unmount();
+      expect(onLiveDocumentChange).toHaveBeenLastCalledWith('doc-1');
+
+      onLiveDocumentChange.mockClear();
+      render(<KBArticleEditor articleId="article-1" userId="user-1" onLiveDocumentChange={onLiveDocumentChange} />);
+      await screen.findByTestId('document-editor');
+      expect(onLiveDocumentChange).not.toHaveBeenCalledWith(expect.any(String));
+    });
+
+    it('Done leaves a body that could not be loaded alone and stores the details', async () => {
+      const { updateArticle } = await import('../../actions/kbArticleActions');
+      const { syncCollabSnapshot } = await import('../../actions/collaborativeEditingActions');
+      const { updateBlockContent } = await import('../../actions/documentBlockContentActions');
+      vi.mocked(syncCollabSnapshot).mockResolvedValue({ success: false, message: 'room is empty' } as any);
+      editorMocks.collabLoadedCleanly = false;
+      const onDone = vi.fn();
+      render(<KBArticleEditor {...collabProps} onDone={onDone} />);
+      await screen.findByTestId('collab-editor');
+      fireEvent.change(screen.getByDisplayValue('Test Article'), { target: { value: 'New title' } });
+      done();
+
+      await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+      expect(syncCollabSnapshot).not.toHaveBeenCalled();
+      expect(updateBlockContent).not.toHaveBeenCalled();
+      expect(updateArticle).toHaveBeenCalledWith('article-1', { title: 'New title' });
     });
 
     it('ignores an answer that arrives after the editor was left', async () => {

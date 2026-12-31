@@ -67,7 +67,7 @@ import {
 } from '../actions/documentBlockContentActions';
 import { getProductImage, setProductImage, type ProductImageState } from '../actions/productImageActions';
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
-import { DocumentEditor } from './DocumentEditor';
+import { DocumentEditor, type DocumentEditorController } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
 
 // Stored as the document's name when the field is left blank, so it is not translated.
@@ -188,6 +188,7 @@ const Documents = ({
   const [isFallbackMode, setIsFallbackMode] = useState(false);
   const collabStatusRef = useRef<CollabConnectionStatus>('connecting');
   const fallbackEditorRef = useRef<Editor | null>(null);
+  const fallbackControllerRef = useRef<DocumentEditorController | null>(null);
   const collabEditorRef = useRef<CollaborativeEditorHandle | null>(null);
   const [fallbackContent, setFallbackContent] = useState<Record<string, any> | null>(null);
   const [fallbackHasUnsavedChanges, setFallbackHasUnsavedChanges] = useState(false);
@@ -1087,7 +1088,8 @@ const Documents = ({
         : documentName;
 
       const result = await syncCollabSnapshot(selectedDocument.document_id);
-      if (!result.success) {
+      // A stored body that could not be loaded stays as it is; only the name is saved.
+      if (!result.success && collabEditorRef.current?.loadedCleanly() !== false) {
         // Fallback: save content directly from the client-side editor
         const editorJson = collabEditorRef.current?.getJSON();
         if (editorJson) {
@@ -1157,13 +1159,16 @@ const Documents = ({
         || fallbackContent
         || { type: 'doc', content: [{ type: 'paragraph' }] };
 
-      const contentResult = await updateBlockContent(selectedDocument.document_id, {
-        block_data: JSON.stringify(content),
-        user_id: currentUserId || userId
-      });
-      if (isDocumentActionError(contentResult)) {
-        setDrawerError(getErrorMessage(contentResult));
-        return;
+      // A stored body that could not be loaded stays as it is; only the name is saved.
+      if (fallbackControllerRef.current?.loadedCleanly() !== false) {
+        const contentResult = await updateBlockContent(selectedDocument.document_id, {
+          block_data: JSON.stringify(content),
+          user_id: currentUserId || userId
+        });
+        if (isDocumentActionError(contentResult)) {
+          setDrawerError(getErrorMessage(contentResult));
+          return;
+        }
       }
 
       if (finalName !== selectedDocument.document_name) {
@@ -1638,6 +1643,7 @@ const Documents = ({
                   documentId={selectedDocument.document_id}
                   userId={currentUserId || userId}
                   editorRef={fallbackEditorRef}
+                  controllerRef={fallbackControllerRef}
                   onContentChange={setFallbackContent}
                   onUnsavedChangesChange={setFallbackHasUnsavedChanges}
                   hideSaveButton={true}

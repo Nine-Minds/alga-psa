@@ -15,6 +15,7 @@ import {
   MentionSuggestionPopup,
 } from '@alga-psa/ui/editor';
 import type { EmojiSuggestionState, MentionSuggestionState, MentionSuggestionUser } from '@alga-psa/ui/editor';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Card } from '@alga-psa/ui/components/Card';
 import { PresenceBar } from '@alga-psa/ui/presence/PresenceBar';
 import {
@@ -40,7 +41,7 @@ import {
   uploadEditorImage,
 } from '../lib/editorImageUpload';
 import { isRawMarkdownInProsemirror, convertRawMarkdownProsemirror } from '../lib/blockContentFormat';
-import { resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
+import { losesStoredContent, resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 
 const isDocumentActionError = (value: unknown): value is ActionMessageError | ActionPermissionError =>
   isActionPermissionError(value) || isActionMessageError(value);
@@ -61,7 +62,13 @@ type PresenceUser = {
 };
 
 export interface CollaborativeEditorHandle {
+  /** The live document, or null when the stored one could not be loaded. */
   getJSON: () => Record<string, unknown> | null;
+  /**
+   * False when the stored body could not be loaded in full. No editor is shown
+   * then, and nothing may be written over the stored body.
+   */
+  loadedCleanly: () => boolean;
   /**
    * True once this provider has completed its first `synced` (state true) for
    * its document and room, and for the rest of that provider's life. Hocuspocus
@@ -188,6 +195,10 @@ export function CollaborativeEditor({
   // Latched by the first `synced` (state true); reset per provider (see effect).
   const hasSyncedRef = useRef(false);
   const initialContentRef = useRef(initialContent);
+  // Set when the stored body cannot be edited without losing part of it. The
+  // ref is the synchronous mirror read through the handle.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const loadFailedRef = useRef(false);
 
   // Parents commonly pass these as inline arrows, so their identity changes on
   // every parent render. Held in refs so the provider effect below can leave
@@ -325,7 +336,8 @@ export function CollaborativeEditor({
     if (!editorRef) return;
     editorRef.current = editor && editorReady && !editor.isDestroyed
       ? {
-          getJSON: () => editor.getJSON(),
+          getJSON: () => (loadFailedRef.current ? null : editor.getJSON()),
+          loadedCleanly: () => !loadFailedRef.current,
           hasSynced: () => hasSyncedRef.current,
           hasUnsyncedChanges: () => provider.hasUnsyncedChanges,
           waitForSync: (timeoutMs: number) =>
@@ -493,7 +505,24 @@ export function CollaborativeEditor({
     if (!editor || !editorReady) return;
     if (hasInitializedContent.current) return;
 
+    const failLoad = (message: string) => {
+      loadFailedRef.current = true;
+      hasInitializedContent.current = true;
+      setLoadError(message);
+    };
+    const parseFailedMessage = () =>
+      tRef.current('messages.parseContentFailed', { defaultValue: 'Failed to parse document content' });
+
     const initializeFromBlockContent = async () => {
+      let stored = initialContentRef.current === undefined
+        ? null
+        : resolveStoredDocumentContent(initialContentRef.current);
+      // Checked before the room syncs, so nothing can be typed into it meanwhile.
+      if (stored && losesStoredContent(stored)) {
+        failLoad(parseFailedMessage());
+        return;
+      }
+
       if (!provider.synced) {
         await new Promise<void>((resolve) => {
           const handleSynced = ({ state }: { state: boolean }) => {
@@ -524,22 +553,26 @@ export function CollaborativeEditor({
 
       try {
         // Use pre-loaded content when available; otherwise fetch from DB
-        let resolvedBlockData = initialContentRef.current;
-        if (resolvedBlockData === undefined) {
+        if (!stored) {
           const content = await getBlockContent(documentId);
           if (isDocumentActionError(content)) {
             console.error('[CollaborativeEditor] Failed to load block content:', getErrorMessage(content));
-            resolvedBlockData = null;
-          } else {
-            resolvedBlockData = content ? content.block_data : null;
+            failLoad(getErrorMessage(content));
+            return;
           }
+          stored = resolveStoredDocumentContent(content ? content.block_data : null);
+        }
+        // The live server stores whatever is put into the room, so a partial
+        // document must never get there.
+        if (losesStoredContent(stored)) {
+          failLoad(parseFailedMessage());
+          return;
         }
 
-        const { doc, status, converted } = resolveStoredDocumentContent(resolvedBlockData);
+        const { doc, converted } = stored;
         if (doc) {
           prosemirrorJSONToYXmlFragment(editor.schema, doc, fragment);
-          // Never store a document that lost something on the way just because it was opened.
-          if (converted && status !== 'degraded') {
+          if (converted) {
             try {
               const persistResult = await updateBlockContent(documentId, {
                 block_data: JSON.stringify(doc),
@@ -555,6 +588,7 @@ export function CollaborativeEditor({
         }
       } catch (error) {
         console.error('[CollaborativeEditor] Failed to initialize from block content:', error);
+        failLoad(tRef.current('messages.loadContentFailed', { defaultValue: 'Failed to load document content' }));
       } finally {
         hasInitializedContent.current = true;
       }
@@ -580,6 +614,18 @@ export function CollaborativeEditor({
       : connectionStatus === 'reconnecting'
       ? t('editor.connection.reconnecting', { defaultValue: 'Reconnecting' })
       : t('editor.connection.disconnected', { defaultValue: 'Disconnected' });
+
+  if (loadError) {
+    return (
+      <Card className="p-card">
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t('editor.errorPrefix', { defaultValue: 'Error: {{message}}', message: loadError })}
+          </AlertDescription>
+        </Alert>
+      </Card>
+    );
+  }
 
   return (
     <Card className="p-card">

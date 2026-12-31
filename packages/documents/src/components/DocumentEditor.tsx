@@ -14,7 +14,7 @@ import {
   isEditorImageFile,
   uploadEditorImage,
 } from '../lib/editorImageUpload';
-import { resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
+import { losesStoredContent, resolveStoredDocumentContent } from '../lib/resolveStoredDocumentContent';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Card } from '@alga-psa/ui/components/Card';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
@@ -227,9 +227,10 @@ export function DocumentEditor({
 
         if (blockData) {
           try {
-            const { doc, status } = resolveStoredDocumentContent(blockData);
-            // Showing a blank body here would let Save write it over the stored one.
-            if (status === 'unreadable') throw new Error('Stored document content is unreadable');
+            const stored = resolveStoredDocumentContent(blockData);
+            // Showing a blank or partial body here would let Save write it over the stored one.
+            if (losesStoredContent(stored)) throw new Error(`Stored document content is ${stored.status}`);
+            const { doc } = stored;
             if (doc && editor && !editor.isDestroyed) {
               editor.commands.setContent(doc);
             }

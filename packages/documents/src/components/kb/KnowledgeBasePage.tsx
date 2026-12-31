@@ -66,7 +66,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
 
   // Article whose reading view opened the editor, so Done can go back to it.
   const editOpenedFromReadingRef = useRef<string | null>(null);
-  // Article whose live editor was opened and not yet closed with Done.
+  // Article whose live editor is in use and was not yet closed with Done. Not
+  // set for the fallback editor: its Save is newer than what the room holds.
   const liveEditRef = useRef<{ articleId: string; documentId: string } | null>(null);
   const pendingStoreRef = useRef<Promise<unknown> | null>(null);
 
@@ -233,8 +234,8 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
     router.push(articleUrl(openArticleId, 'edit'));
   };
 
-  const handleEditStarted = (documentId: string) => {
-    if (openArticleId) liveEditRef.current = { articleId: openArticleId, documentId };
+  const handleLiveDocumentChange = (documentId: string | null) => {
+    liveEditRef.current = openArticleId && documentId ? { articleId: openArticleId, documentId } : null;
   };
 
   const handleEditDenied = () => {
@@ -298,7 +299,7 @@ export default function KnowledgeBasePage({ activeTab = 'articles', aiAssistantE
           onBack={handleBack}
           onDone={handleDone}
           onEditDenied={handleEditDenied}
-          onEditStarted={handleEditStarted}
+          onLiveDocumentChange={handleLiveDocumentChange}
           categories={categories}
         />
       </TranslatedUnsavedChangesProvider>

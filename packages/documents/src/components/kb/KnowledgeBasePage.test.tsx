@@ -204,7 +204,7 @@ describe('KnowledgeBasePage', () => {
     expect(navigation.router.push).toHaveBeenCalledWith(EDIT_URL);
     goTo('article=article-1&mode=edit');
     await screen.findByTestId('editor');
-    act(() => mocks.editorProps.onEditStarted('doc-1'));
+    act(() => mocks.editorProps.onLiveDocumentChange('doc-1'));
     act(() => mocks.editorProps.onDone());
     expect(navigation.router.back).toHaveBeenCalledTimes(1);
 
@@ -225,7 +225,7 @@ describe('KnowledgeBasePage', () => {
   it('stores live edits left behind by browser Back before the reading view loads', async () => {
     renderPage('article=article-1&mode=edit');
     await screen.findByTestId('editor');
-    act(() => mocks.editorProps.onEditStarted('doc-1'));
+    act(() => mocks.editorProps.onLiveDocumentChange('doc-1'));
     let finish!: (value: unknown) => void;
     syncCollabSnapshot.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
 
@@ -241,11 +241,23 @@ describe('KnowledgeBasePage', () => {
     expect(syncCollabSnapshot).toHaveBeenCalledTimes(1);
   });
 
+  it('takes no snapshot of the live room when the editor was left in fallback mode', async () => {
+    renderPage('article=article-1&mode=edit');
+    await screen.findByTestId('editor');
+    act(() => mocks.editorProps.onLiveDocumentChange('doc-1'));
+    // The connection dropped; what is saved from here on is newer than the room.
+    act(() => mocks.editorProps.onLiveDocumentChange(null));
+
+    goTo('article=article-1');
+    expect(mocks.readerProps.beforeLoad()).toBeNull();
+    expect(syncCollabSnapshot).not.toHaveBeenCalled();
+  });
+
   it('still opens the reading view when the edits left behind cannot be stored', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     renderPage('article=article-1&mode=edit');
     await screen.findByTestId('editor');
-    act(() => mocks.editorProps.onEditStarted('doc-1'));
+    act(() => mocks.editorProps.onLiveDocumentChange('doc-1'));
     syncCollabSnapshot.mockRejectedValueOnce(new Error('offline'));
     goTo('article=article-1');
     await expect(mocks.readerProps.beforeLoad()).resolves.toBeUndefined();

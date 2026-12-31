@@ -166,14 +166,20 @@ describe('DocumentEditorController.save', () => {
     expect(controllerRef.current!.loadedCleanly()).toBe(false);
   });
 
-  it('does not offer a blank body for stored data it cannot read, so Save cannot overwrite it', async () => {
+  it.each([
+    ['cannot be read', { version: 9, blob: 'not a document' }],
+    ['can only be read in part', {
+      type: 'doc',
+      content: [{ type: 'callout', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Inside' }] }] }],
+    }],
+  ])('does not offer an editor for stored data that %s, so Save cannot overwrite it', async (_name, stored) => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const controllerRef = { current: null as DocumentEditorController | null };
     const { container } = render(
       <DocumentEditor
         documentId="doc-3"
         userId="user-1"
-        initialContent={{ version: 9, blob: 'not a document' }}
+        initialContent={stored}
         controllerRef={controllerRef}
         hideSaveButton
       />

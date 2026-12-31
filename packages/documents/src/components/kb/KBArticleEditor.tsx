@@ -108,8 +108,11 @@ interface KBArticleEditorProps {
   onDone?: () => void;
   /** The user may not edit this article. No editor is mounted. */
   onEditDenied?: () => void;
-  /** Editing has started; the document's live room is about to be used. */
-  onEditStarted?: (documentId: string) => void;
+  /**
+   * The document whose live room is being edited, or null while the live editor
+   * is not in use (fallback editor). Not called when the editor is closed.
+   */
+  onLiveDocumentChange?: (documentId: string | null) => void;
   categories?: IKBArticleCategory[];
 }
 
@@ -122,7 +125,7 @@ export default function KBArticleEditor({
   onBack,
   onDone,
   onEditDenied,
-  onEditStarted,
+  onLiveDocumentChange,
   categories = [],
 }: KBArticleEditorProps) {
   const { t } = useTranslation('msp/knowledge-base');
@@ -131,8 +134,8 @@ export default function KBArticleEditor({
   tRef.current = t;
   const onEditDeniedRef = useRef(onEditDenied);
   onEditDeniedRef.current = onEditDenied;
-  const onEditStartedRef = useRef(onEditStarted);
-  onEditStartedRef.current = onEditStarted;
+  const onLiveDocumentChangeRef = useRef(onLiveDocumentChange);
+  onLiveDocumentChangeRef.current = onLiveDocumentChange;
 
   const [article, setArticle] = useState<IKBArticleWithDocument | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -171,6 +174,9 @@ export default function KBArticleEditor({
   // slow page loads to the fallback editor before a connection was attempted.
   const collabConnectedRef = useRef(false);
   const collabEditorDocumentId = isFallbackMode || isLoading ? null : article?.document_id ?? null;
+  useEffect(() => {
+    onLiveDocumentChangeRef.current?.(collabEditorDocumentId);
+  }, [collabEditorDocumentId]);
   useEffect(() => {
     if (!collabEditorDocumentId) return;
     const timer = setTimeout(() => {
@@ -246,7 +252,6 @@ export default function KBArticleEditor({
         onEditDeniedRef.current?.();
         return;
       }
-      onEditStartedRef.current?.(articleData.document_id);
       setArticle(articleData);
       setTitle(articleData.document_name || '');
       setSlug(articleData.slug || '');
@@ -384,6 +389,8 @@ export default function KBArticleEditor({
     if (!handle) {
       throw new Error('Editor is not ready');
     }
+    // The stored body could not be loaded, so there is nothing to write over it.
+    if (!handle.loadedCleanly()) return;
     if (!handle.hasSynced()) {
       throw new Error('The collaborative document has not synced yet');
     }

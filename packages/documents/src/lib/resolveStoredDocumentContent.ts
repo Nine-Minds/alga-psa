@@ -19,12 +19,20 @@ export interface ResolvedDocumentContent {
    * - `unreadable`: no document could be built; `text` holds whatever text was found.
    */
   status: 'ok' | 'empty' | 'degraded' | 'unreadable';
-  /** Safe to hand to an editor. `null` when nothing is stored or it is unreadable. */
+  /** Valid for the shared schema. `null` when nothing is stored or it is unreadable. */
   doc: JSONContent | null;
   /** Stored in an older format (BlockNote, raw markdown). An editor may store `doc` in its place. */
   converted: boolean;
   text: string;
 }
+
+/**
+ * True when an editor could only show part of what is stored, or none of it.
+ * Such a document must not be put into an editor: saving it would replace the
+ * stored one with less.
+ */
+export const losesStoredContent = ({ status }: ResolvedDocumentContent): boolean =>
+  status === 'degraded' || status === 'unreadable';
 
 let documentSchema: Schema | undefined;
 const getDocumentSchema = (): Schema =>
