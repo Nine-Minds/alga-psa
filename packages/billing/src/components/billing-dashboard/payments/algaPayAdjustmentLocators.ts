@@ -4,6 +4,7 @@ import type { AdjustmentReceipt } from './AlgaPayAdjustmentReceipt';
 
 type Mode = AdjustmentReceipt['mode'];
 type SubmissionRoute = { connectionId: string; currency: string };
+type Locator = { location: string; key: string; value: string };
 
 const receiptPrefix = (invoiceId: string) => `algapay-adjustment:${invoiceId}:`;
 
@@ -20,11 +21,13 @@ export function submissionDraftLocation(slot: string, key: string) {
 
 function locators(prefix: string) {
   try {
-    const matches: { location: string; key: string }[] = [];
+    const matches: Locator[] = [];
     for (let index = localStorage.length - 1; index >= 0; index--) {
       const location = localStorage.key(index);
-      const key = location?.startsWith(prefix) ? localStorage.getItem(location) : null;
-      if (location && key) matches.push({ location, key });
+      const value = location?.startsWith(prefix) ? localStorage.getItem(location) : null;
+      if (!location || !value) continue;
+      const key = value.replace(/^(?:rejected:|attempt:[\d-]+:)/, '');
+      matches.push({ location, key, value });
     }
     return matches;
   } catch {
@@ -47,9 +50,30 @@ export function activeAdjustment(slot: string) {
     ? mode : undefined;
   return {
     ...locator,
+    rejected: locator.value.startsWith('rejected:'),
     mode: originalMode,
     route: connectionId && currency ? { connectionId, currency } : undefined,
   };
+}
+
+export function startAdjustmentAttempt(locator: Locator) {
+  if (localStorage.getItem(locator.location) !== locator.value) return;
+  // The same storage entry now represents the latest dispatch. A response from
+  // an older attempt cannot restore its rejection after a retry starts.
+  const attempt = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const value = `attempt:${attempt}:${locator.key}`;
+  localStorage.setItem(locator.location, value);
+  return { ...locator, value };
+}
+
+export function recordRejectedAdjustment(attempt: Locator) {
+  try {
+    if (localStorage.getItem(attempt.location) === attempt.value) {
+      localStorage.setItem(attempt.location, `rejected:${attempt.key}`);
+    }
+  } catch {
+    // If rejection cannot be persisted, leave the request recoverable.
+  }
 }
 
 export function savedAdjustmentKeys(invoiceId: string) {
@@ -63,8 +87,10 @@ function archiveLocator(prefix: string, location: string, key: string, reason: '
   sessionStorage.removeItem(submissionDraftLocation(slot, key));
 }
 
-export function retireRejectedAdjustment(invoiceId: string, locator: NonNullable<ReturnType<typeof activeAdjustment>>) {
+export function retireRejectedAdjustment(invoiceId: string, locator: Locator) {
+  if (localStorage.getItem(locator.location) !== `rejected:${locator.key}`) return false;
   archiveLocator(receiptPrefix(invoiceId), locator.location, locator.key, 'rejected');
+  return true;
 }
 
 export function retireCompletedAdjustment(key: string, source: AdjustmentReceipt['source']) {

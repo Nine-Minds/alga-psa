@@ -447,8 +447,9 @@ async function mount(options: {
     },
     removeOriginalSettlement() { originalUnavailable = true; },
     failDiscovery(type: true | 'typed' = true) { failNextDiscovery = type; },
-    acceptFirstSubmission() {
-      return accept(calls.find(call => call.action === 'submit')!.input as AdjustmentSubmission);
+    acceptSubmission(index = 0) {
+      const submission = calls.filter(call => call.action === 'submit')[index];
+      return accept(submission.input as AdjustmentSubmission);
     },
     resolveLegs(cash: string, credit: string) { cashState = cash; creditState = credit; },
     setMapping(value: boolean) { mapping = value; },
@@ -581,7 +582,7 @@ it.each([
       expect(acceptedSubmissions).toHaveLength(phase === 'pending' ? 1 : 0);
       const { submissionKey } = submissions[0].input as AdjustmentSubmission;
       // The original request can still turn up as an authorized receipt.
-      if (phase !== 'pending') fixture.acceptFirstSubmission();
+      if (phase !== 'pending') fixture.acceptSubmission();
       fixture.resolveLegs('succeeded', 'succeeded');
       await refresh.click();
       await browserExpect(dialog.getByRole('status')).toContainText('Complete');
@@ -649,7 +650,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         await browserExpect(page.locator('html')).toHaveAttribute('data-refresh-count', '1');
         const [refund] = acceptedSubmissions;
         const refundLocations = await page.evaluate(key => Object.keys(localStorage).filter(
-          location => localStorage.getItem(location) === key,
+          location => location.endsWith(`:${key}`),
         ), refund.submissionKey);
         expect.soft(refundLocations).toEqual([expect.stringContaining(':completed:')]);
         if (!release) await page.keyboard.press('Escape');
@@ -737,7 +738,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         expect(second).toMatchObject({ mode: 'refund', cash: 2500 });
         expect(second.submissionKey).not.toBe(first.submissionKey);
         expect(await page.evaluate(key => Object.keys(localStorage).filter(
-          location => localStorage.getItem(location) === key,
+          location => location.endsWith(`:${key}`),
         ), second.submissionKey)).toEqual([expect.stringMatching(/^algapay-adjustment:[^:]+:\[/)]);
         expect(acceptedSubmissions).toHaveLength(2);
       } finally { release(); }
@@ -786,7 +787,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
       await browserExpect(dialog.getByText(/^Complete ·/)).toBeVisible();
       expect(await page.evaluate(key => Object.keys(localStorage).filter(
-        location => localStorage.getItem(location) === key,
+        location => location.endsWith(`:${key}`),
       ), original.submissionKey)).toEqual([expect.stringContaining(':completed:')]);
       expect(submissions()).toHaveLength(2);
     } finally { await fixture.close(); }
@@ -828,9 +829,11 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
     } finally { await fixture.close(); }
   });
 
-  it.each(['permission', 'cash capability'] as const)(
-    'refreshes eligibility after confirmation rejects a change in %s',
-    async restriction => {
+  it.each([
+    ['permission', 'same dialog'], ['cash capability', 'same dialog'], ['permission', 'reload'],
+  ] as const)(
+    'refreshes eligibility after confirmation rejects a change in %s (%s)',
+    async (restriction, recovery) => {
       const fixture = await mount({ surface });
       const { page, calls, acceptedSubmissions } = fixture;
       try {
@@ -863,6 +866,11 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
           .toMatchObject({ invoiceId: source.invoiceId, submissionKey: original.submissionKey });
         expect(acceptedSubmissions).toHaveLength(0);
 
+        if (recovery === 'reload') {
+          await page.reload();
+          await open(page);
+          await browserExpect(dialog.getByRole('alert')).toContainText('Ask a billing administrator');
+        }
         await dialog.getByRole('button', { name: 'Re-enter adjustment details' }).click();
         await fillCustom(page, 'credit', 100);
         await dialog.getByRole('button', { name: 'Preview adjustment' }).click();
@@ -880,6 +888,55 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       } finally { await fixture.close(); }
     },
   );
+
+  it('keeps the refund key after a stale quote is reconfirmed and the retry times out', async () => {
+    const fixture = await mount({ surface, behavior: ['stale', 'timeout'] });
+    const { page, calls, acceptedSubmissions } = fixture;
+    const submissions = () => calls.filter(call => call.action === 'submit').map(call => call.input as AdjustmentSubmission);
+    try {
+      const dialog = await open(page);
+      const button = (name: string) => dialog.getByRole('button', { name, exact: true });
+      await fillCustom(page, 'refund', 100);
+      await button('Preview adjustment').click();
+      await button('Confirm adjustment').click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('quote has changed');
+      await button('Confirm adjustment').click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('No confirmation');
+      const [first, retry] = submissions();
+      expect(retry).toMatchObject({ submissionKey: first.submissionKey, mode: 'refund', cash: 10000 });
+      expect(retry.expectedQuoteRevision).not.toBe(first.expectedQuoteRevision);
+      expect(acceptedSubmissions).toHaveLength(0);
+
+      await button('Re-enter adjustment details').click();
+      await fillCustom(page, 'credit', 25);
+      await button('Preview adjustment').click();
+      await button('Confirm adjustment').click();
+      await browserExpect(dialog.getByRole('alert')).toContainText('Recovery uses the original submission key');
+      expect(submissions()).toEqual([first, retry]);
+      expect(acceptedSubmissions).toHaveLength(0);
+
+      await page.reload();
+      await open(page);
+      const retryButton = button('Retry same submission');
+      await browserExpect(retryButton).toBeEnabled();
+      const release = fixture.holdRead();
+      try {
+        const checks = calls.filter(call => call.action === 'read').length;
+        await retryButton.click();
+        await expect.poll(() => calls.filter(call => call.action === 'read').length).toBe(checks + 1);
+        const accepted = fixture.acceptSubmission(1);
+        fixture.resolveLegs('succeeded', 'reserved');
+        release();
+        await browserExpect(dialog.getByRole('status')).toContainText('Complete');
+        await browserExpect(dialog.getByRole('status')).toContainText('Refund to original payment method · USD 100.00');
+        expect(acceptedSubmissions).toEqual([accepted]);
+        expect(submissions()).toEqual([first, retry]);
+        expect(await page.evaluate(key => Object.keys(localStorage).filter(
+          location => location.endsWith(`:${key}`),
+        ), first.submissionKey)).toEqual([expect.stringContaining(':completed:')]);
+      } finally { release(); }
+    } finally { await fixture.close(); }
+  });
 
   it('blocks a retry when eligibility changes while its receipt lookup is pending', async () => {
     const fixture = await mount({ surface, behavior: ['timeout'] });
@@ -909,7 +966,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
         expect(acceptedSubmissions).toHaveLength(0);
 
-        const original = fixture.acceptFirstSubmission();
+        const original = fixture.acceptSubmission();
         const deniedRead = page.waitForResponse(response => response.url().endsWith('/action/read'));
         await refresh.click();
         expect(await (await deniedRead).json()).toEqual({ kind: 'rejected', code: 'permission_denied' });
@@ -996,7 +1053,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
         await retry.click();
         await expect.poll(() => calls.filter(call => call.action === 'submit').length).toBe(2);
         // The original request made it through after the retry's preflight read.
-        fixture.acceptFirstSubmission();
+        fixture.acceptSubmission();
         fixture.resolveLegs('succeeded', 'reserved');
         const releaseRead = fixture.holdRead();
         try {
@@ -1341,7 +1398,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   });
 
   it.each(['split', 'repayment'] as const)('repair: discloses an uncertain %s before retry', async mode => {
-    const { page, calls, acceptedSubmissions, acceptFirstSubmission } = await mount({
+    const { page, calls, acceptedSubmissions, acceptSubmission } = await mount({
       surface, behavior: ['timeout'], paid: 30000,
     });
     const repayment = mode === 'repayment';
@@ -1369,7 +1426,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await browserExpect(retry).toHaveAccessibleDescription(/A2B4-C6D8-EC92.*USD/);
       await capture(page, surface, `uncertain-${mode}-before-retry`);
       expect(calls.filter(call => call.action === 'submit')).toHaveLength(1);
-      if (repayment) acceptFirstSubmission();
+      if (repayment) acceptSubmission();
       await retry.focus();
       await page.keyboard.press('Enter');
       await browserExpect(dialog.getByText(/^Pending fulfillment ·/)).toBeVisible();
@@ -1823,7 +1880,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
   });
 
   it.each(['removed', 'closed', 'transport failure'])('blocks stale confirmation if discovery is %s and can recover the receipt', async failure => {
-    const { page, calls, removeOriginalSettlement, failDiscovery, acceptFirstSubmission } = await mount({
+    const { page, calls, removeOriginalSettlement, failDiscovery, acceptSubmission } = await mount({
       surface, paid: 50000, multiple: surface === 'invoice', behavior: [failure === 'closed' ? 'stale-then-closed' : 'stale'],
     });
     try {
@@ -1846,7 +1903,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s entry', surface => {
       await capture(page, surface, `stale-discovery-${failure.replace(' ', '-')}`);
 
       // A receipt can become readable after a failed eligibility refresh.
-      acceptFirstSubmission();
+      acceptSubmission();
       await dialog.getByRole('button', { name: 'Refresh receipt' }).click();
       await browserExpect(dialog.getByText('Pending fulfillment')).toBeVisible();
       await browserExpect(dialog.getByRole('alert')).toHaveCount(0);
@@ -2684,7 +2741,7 @@ describe.each(['invoice', 'collections'] as const)('T031 %s receipt consistency'
       await page.getByRole('button', { name: 'Confirm adjustment' }).click();
       if (origin === 'recovered') {
         await browserExpect(form.getByRole('alert')).toContainText('No confirmation');
-        fixture.acceptFirstSubmission();
+        fixture.acceptSubmission();
         fixture.failPaymentRefresh();
         await form.getByRole('button', { name: 'Refresh receipt' }).click();
       }

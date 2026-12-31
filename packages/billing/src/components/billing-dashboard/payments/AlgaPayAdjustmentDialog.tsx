@@ -19,7 +19,8 @@ import {
 } from './algaPayAdjustmentAdmission';
 import { useAdjustmentReceipts, type AdjustmentReceipts } from './algaPayAdjustmentReceipts';
 import {
-  activeAdjustment, adjustmentSlot, retireRejectedAdjustment, saveActiveAdjustment, submissionDraftLocation,
+  activeAdjustment, adjustmentSlot, recordRejectedAdjustment, retireRejectedAdjustment, saveActiveAdjustment,
+  startAdjustmentAttempt, submissionDraftLocation,
 } from './algaPayAdjustmentLocators';
 import { formatAlgaPayTimestamp, resolveAlgaPayActionError } from './algaPayFormatting';
 
@@ -283,7 +284,6 @@ function AdjustmentAllocation({
   const inFlight = useRef(false);
   const readVersion = useRef(0);
   const conflicted = useRef(false);
-  const rejectedKey = useRef<string>(null);
   const phaseHeading = useRef<HTMLHeadingElement>(null);
   const invoiceId = settlement.source.invoiceId;
   const showReceipt = Boolean(viewedKey && (receipt || admissionClosed || !recovery || recovery.phase === 'blocked'));
@@ -409,6 +409,17 @@ function AdjustmentAllocation({
         || !matchesActiveRoute(active) || (active.mode && active.mode !== payload.mode)
         || getRetry(key)?.payload.mode !== payload.mode
         || submissionIssue(payload)) return;
+      // Only a fresh key or a previously settled rejection can be classified
+      // as rejected. A retry of an uncertain request could find a late acceptance.
+      const canRecordRejection = !retry || active.rejected;
+      let attempt: ReturnType<typeof startAdjustmentAttempt>;
+      try {
+        attempt = startAdjustmentAttempt(active);
+      } catch {
+        setMessage(t(`${namespace}.storageUnavailable`));
+        return;
+      }
+      if (!attempt) return;
       const outcome = await receipts.submit(payload, matchesSettlement, onAccepted(key));
       if (outcome.kind === 'superseded') return;
       if (outcome.kind === 'rejected' && getActionErrorMessageKey(outcome.result) === `msp/billing:${namespace}.disabled`) {
@@ -432,7 +443,7 @@ function AdjustmentAllocation({
       }
       const error = resolveAlgaPayActionError(outcome.result, (name, opts) => t(name, opts), t(`${namespace}.uncertain`));
       if (outcome.kind === 'stale') {
-        if (!retry) rejectedKey.current = key;
+        if (canRecordRejection) recordRejectedAdjustment(attempt);
         await refreshRecovery(payload, error);
         return;
       }
@@ -440,9 +451,9 @@ function AdjustmentAllocation({
       if (errorKey === 'msp/billing:payments.adjustments.submissionConflict') conflicted.current = true;
       const result = await checkReceipt(key, false, outcome.recovery);
       if (result === 'authorized' || signal.aborted) return;
-      if (!retry && result === 'denied' && !receipts.idFor(key) && errorKey
+      if (canRecordRejection && result === 'denied' && !receipts.idFor(key) && errorKey
         && !['submissionFailed', 'submissionConflict', 'sourceUnavailable'].some(code => errorKey.endsWith(`.${code}`))) {
-        rejectedKey.current = key;
+        recordRejectedAdjustment(attempt);
       }
       // Revalidate the saved payload against current discovery without retiring
       // its locator. A delayed acceptance can still be recovered under this key.
@@ -473,15 +484,14 @@ function AdjustmentAllocation({
     const draft = active && getRetry(active.key);
     const originalMode = active?.mode ?? draft?.payload.mode;
     const modeChanged = originalMode && originalMode !== reviewed.mode;
-    const replaceRejected = Boolean(modeChanged && previousKey && previousKey === rejectedKey.current
-      && !receipts.idFor(previousKey));
+    const replaceRejected = Boolean(modeChanged && active?.rejected && !receipts.idFor(active.key));
     if (originalMode && modeChanged && !replaceRejected) {
       const issue = submissionIssue({ mode: originalMode });
       setMessage(`${t(`${namespace}.mode.${originalMode}`)} · ${t(issue ?? `${namespace}.recoveryUsesOriginalKey`)}`);
       return;
     }
     // A missing receipt can race a delayed submit. Reconfirm under the same
-    // key and mode unless this dialog received an explicit initial rejection.
+    // key and mode unless the active locator records a definitive rejection.
     const recoveryKey = replaceRejected ? undefined : previousKey;
     const key = recoveryKey ?? `s28-${Array.from(crypto.getRandomValues(new Uint8Array(16)),
       byte => byte.toString(16).padStart(2, '0')).join('x')}`;
@@ -496,7 +506,7 @@ function AdjustmentAllocation({
         ...(payload.mode === 'repayment' && { repaymentDue: projectedAmountDue }),
       };
       sessionStorage.setItem(location, JSON.stringify(saved));
-      if (active && replaceRejected) retireRejectedAdjustment(invoiceId, active);
+      if (active && replaceRejected && !retireRejectedAdjustment(invoiceId, active)) return;
       if (!active || replaceRejected) saveActiveAdjustment(slot, key, payload.mode, settlement.source);
     } catch {
       setMessage(t(`${namespace}.storageUnavailable`));
