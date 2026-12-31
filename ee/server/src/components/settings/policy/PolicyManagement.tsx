@@ -1676,9 +1676,9 @@ export default function PolicyManagement() {
                           ) : null}
 
                           {draft.constraintKey === 'billing_areas' ? (
-                            <div className="space-y-2 text-sm">
-                              <div className="text-muted-foreground">{t('policyManagement.editor.billingAreas.label')}</div>
-                              <div className="flex flex-wrap gap-4">
+                            <div className="text-sm">
+                              <div className="mb-label text-muted-foreground">{t('policyManagement.editor.billingAreas.label')}</div>
+                              <div className="flex flex-wrap gap-toolbar">
                                 {editorData.availableBillingAreas.map((area) => (
                                   <Checkbox
                                     key={area}
@@ -1695,7 +1695,7 @@ export default function PolicyManagement() {
                                   />
                                 ))}
                               </div>
-                              <div className="text-xs text-muted-foreground">
+                              <div className="mt-help text-xs text-muted-foreground">
                                 {t('policyManagement.editor.billingAreas.helper')}
                               </div>
                             </div>
