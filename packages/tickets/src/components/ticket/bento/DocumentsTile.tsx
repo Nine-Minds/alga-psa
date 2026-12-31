@@ -196,10 +196,10 @@ export function DocumentsTile({
         id={`${id}-manager-dialog`}
         isOpen={isManagerOpen && !readOnly}
         onClose={() => setIsManagerOpen(false)}
-        className="max-w-3xl"
-      >
+        title={t('documents.title', 'Documents')}
+        >
         {/* Reset the bento card variant: inside the dialog the full documents
-            manager has room and should render in its standard shape. */}
+          manager has room and should render in its standard shape. */}
         <ContentCardVariantProvider variant="default">
           <TicketDocumentsSection
             id={`${id}-manager-section`}
@@ -210,8 +210,9 @@ export function DocumentsTile({
             allowDocumentSharing={allowDocumentSharing}
             allowLinkExistingDocuments={allowLinkExistingDocuments}
             allowBlockDocuments={allowBlockDocuments}
-          />
-        </ContentCardVariantProvider>
+            showTitle={false}
+            />
+            </ContentCardVariantProvider>
       </Dialog>
     </>
   );

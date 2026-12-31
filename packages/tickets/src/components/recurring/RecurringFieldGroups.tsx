@@ -6,7 +6,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
 import MultiUserPicker from '@alga-psa/ui/components/MultiUserPicker';
-import { Label } from '@alga-psa/ui/components/Label';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions/avatarActions';
 import { getTeamAvatarUrlsBatchAction } from '@alga-psa/teams/actions/team-actions/avatarActions';
@@ -49,8 +49,7 @@ export function BoardStatusFields({
 
   return (
     <div className="grid grid-cols-1 gap-field md:grid-cols-2">
-      <div>
-        <Label htmlFor={`${idPrefix}-board`}>{t('recurring.fields.board', 'Board')}</Label>
+      <FormField label={t('recurring.fields.board', 'Board')}>
         <BoardPicker
           id={`${idPrefix}-board`}
           boards={reference.boards}
@@ -60,10 +59,9 @@ export function BoardStatusFields({
           onSelect={(boardId) => onChange({ board_id: boardId, status_id: null })}
           placeholder={t('recurring.fields.boardPlaceholder', 'Select a board')}
         />
-      </div>
+      </FormField>
       {showStatus && (
-      <div>
-        <Label htmlFor={`${idPrefix}-status`}>{t('recurring.fields.status', 'Status')}</Label>
+      <FormField label={t('recurring.fields.status', 'Status')}>
         <CustomSelect
           id={`${idPrefix}-status`}
           value={value.status_id ?? ''}
@@ -74,7 +72,7 @@ export function BoardStatusFields({
             ...statuses.map((status) => ({ value: status.status_id, label: status.name })),
           ]}
         />
-      </div>
+      </FormField>
       )}
     </div>
   );
@@ -102,8 +100,7 @@ export function PriorityField({
   );
 
   return (
-    <div>
-      <Label htmlFor={`${idPrefix}-priority`}>{t('recurring.fields.priority', 'Priority')}</Label>
+    <FormField label={t('recurring.fields.priority', 'Priority')}>
       <PrioritySelect
         id={`${idPrefix}-priority`}
         value={value}
@@ -112,7 +109,7 @@ export function PriorityField({
         onValueChange={onChange}
         placeholder={t('recurring.fields.priorityPlaceholder', 'Select a priority')}
       />
-    </div>
+    </FormField>
   );
 }
 
@@ -135,8 +132,7 @@ export function CategoryField({
   const selected = value.subcategory_id ?? value.category_id;
 
   return (
-    <div>
-      <Label htmlFor={`${idPrefix}-category`}>{t('recurring.fields.category', 'Category')}</Label>
+    <FormField label={t('recurring.fields.category', 'Category')}>
       <CategoryPicker
         id={`${idPrefix}-category`}
         categories={categories}
@@ -153,7 +149,7 @@ export function CategoryField({
           else onChange({ category_id: picked.category_id, subcategory_id: null });
         }}
       />
-    </div>
+    </FormField>
   );
 }
 
@@ -169,8 +165,7 @@ export function AssignmentFields({
   const { t } = useTranslation('features/tickets');
   return (
     <div className="grid grid-cols-1 gap-field md:grid-cols-2">
-      <div>
-        <Label htmlFor={`${idPrefix}-assignee`}>{t('recurring.fields.assignedTo', 'Assigned to')}</Label>
+      <FormField label={t('recurring.fields.assignedTo', 'Assigned to')}>
         <UserAndTeamPicker
           id={`${idPrefix}-assignee`}
           value={value.assigned_to ?? ''}
@@ -187,9 +182,8 @@ export function AssignmentFields({
             onChange({ ...value, assigned_to: team?.manager_id ?? value.assigned_to, assigned_team_id: teamId });
           }}
         />
-      </div>
-      <div>
-        <Label htmlFor={`${idPrefix}-additional-agents`}>{t('recurring.fields.additionalAgents', 'Additional agents')}</Label>
+      </FormField>
+      <FormField label={t('recurring.fields.additionalAgents', 'Additional agents')}>
         <MultiUserPicker
           id={`${idPrefix}-additional-agents`}
           values={value.additional_agent_ids}
@@ -198,7 +192,7 @@ export function AssignmentFields({
           getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
           onValuesChange={(ids) => onChange({ ...value, additional_agent_ids: ids })}
         />
-      </div>
+      </FormField>
     </div>
   );
 }

@@ -63,7 +63,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -85,6 +85,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { DEFAULT_BOARD_STOPWATCH_ENABLED, resolveBoardStopwatchEnabled } from '../../lib/boardLiveTicketTimer';
 import { filterPrioritiesForBoard, priorityFitsBoardKind } from '../../lib/boardDefaultPriority';
@@ -3423,132 +3425,123 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           setSelectedImportBoards([]);
         }}
         title={t('ticketing.boards.dialog.importTitle')}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-import-dialog"
-              variant="outline"
-              onClick={() => {
-                setShowImportDialog(false);
-                setSelectedImportBoards([]);
-                setImportBoardItilSettings({});
-              }}
-            >
-              {t('ticketing.boards.actions.cancel')}
-            </Button>
-            <Button
-              id="import-selected-boards"
-              onClick={handleImport}
-              disabled={selectedImportBoards.length === 0}
-            >
-              {t('ticketing.boards.actions.importSelected')}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="boards-settings"
+            cancelId="cancel-import-dialog"
+            saveId="import-selected-boards"
+            mode="create"
+            saveLabel={t('ticketing.boards.actions.importSelected')}
+            onCancel={() => {
+              setShowImportDialog(false);
+              setSelectedImportBoards([]);
+              setImportBoardItilSettings({});
+            }}
+            form="boards-settings-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-block">
-            {!availableReferenceBoards || availableReferenceBoards.length === 0 ? (
-              <p className="text-muted-foreground">{t('ticketing.boards.dialog.importEmpty')}</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t('ticketing.boards.dialog.importDescription')}
-                </p>
-                <div className="border rounded-md">
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                    <div className="w-8">
-                      <Checkbox
-                        id="select-all-boards"
-                        checked={availableReferenceBoards.length > 0 && selectedImportBoards.length === availableReferenceBoards.length}
-                        onChange={(e) => {
-                          if ((e.target as HTMLInputElement).checked) {
-                            setSelectedImportBoards(availableReferenceBoards.map(ch => ch.id));
-                          } else {
-                            setSelectedImportBoards([]);
-                          }
-                        }}
-                      />
-                    </div>
-                    <div className="flex-1">{t('ticketing.boards.table.name')}</div>
-                    <div className="flex-1">{t('ticketing.boards.table.description')}</div>
-                    <div className="w-20 text-center">{t('ticketing.boards.importTable.active')}</div>
-                    <div className="w-20 text-center">{t('ticketing.boards.table.default')}</div>
-                    <div className="w-24 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        ITIL
-                        <button
-                          type="button"
-                          onClick={() => setShowItilInfoModal(true)}
-                          className="text-gray-400 hover:text-gray-600 transition-colors"
-                          title={t('ticketing.boards.itilInfo.tooltip')}
-                        >
-                          <HelpCircle className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="w-16 text-center">{t('ticketing.boards.table.order')}</div>
+        <Form id="boards-settings-form" onSubmit={() => void handleImport()}>
+          {!availableReferenceBoards || availableReferenceBoards.length === 0 ? (
+            <p className="text-muted-foreground">{t('ticketing.boards.dialog.importEmpty')}</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t('ticketing.boards.dialog.importDescription')}
+              </p>
+              <div className="border rounded-md">
+                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="w-8">
+                    <Checkbox
+                      id="select-all-boards"
+                      checked={availableReferenceBoards.length > 0 && selectedImportBoards.length === availableReferenceBoards.length}
+                      onChange={(e) => {
+                        if ((e.target as HTMLInputElement).checked) {
+                          setSelectedImportBoards(availableReferenceBoards.map(ch => ch.id));
+                        } else {
+                          setSelectedImportBoards([]);
+                        }
+                      }}
+                    />
                   </div>
-                  <div className="max-h-[300px] overflow-y-auto">
-                    {availableReferenceBoards.map((board) => (
-                      <div 
-                        key={board.id} 
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
+                  <div className="flex-1">{t('ticketing.boards.table.name')}</div>
+                  <div className="flex-1">{t('ticketing.boards.table.description')}</div>
+                  <div className="w-20 text-center">{t('ticketing.boards.importTable.active')}</div>
+                  <div className="w-20 text-center">{t('ticketing.boards.table.default')}</div>
+                  <div className="w-24 text-center">
+                    <div className="flex items-center justify-center gap-1">
+                      ITIL
+                      <button
+                        type="button"
+                        onClick={() => setShowItilInfoModal(true)}
+                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                        title={t('ticketing.boards.itilInfo.tooltip')}
                       >
-                        <div className="w-8">
-                          <Checkbox
-                            id={`import-board-${board.id}`}
-                            checked={selectedImportBoards.includes(board.id)}
-                            onChange={(e) => {
-                              if ((e.target as HTMLInputElement).checked) {
-                                setSelectedImportBoards([...selectedImportBoards, board.id]);
-                              } else {
-                                setSelectedImportBoards(selectedImportBoards.filter(id => id !== board.id));
-                              }
-                            }}
-                          />
-                        </div>
-                        <div className="flex-1">{board.board_name}</div>
-                        <div className="flex-1 text-sm text-muted-foreground">
-                          {board.description || '-'}
-                        </div>
-                        <div className="w-20 text-center">
-                          <Switch
-                            checked={!board.is_inactive}
-                            disabled
-                            className="data-[state=checked]:bg-primary-500"
-                          />
-                        </div>
-                        <div className="w-20 text-center">
-                          <Switch
-                            checked={board.is_default || false}
-                            disabled
-                            className="data-[state=checked]:bg-primary-500"
-                          />
-                        </div>
-                        <div className="w-24 text-center">
-                          <Switch
-                            checked={importBoardItilSettings[board.id] || false}
-                            onCheckedChange={(checked) => {
-                              setImportBoardItilSettings(prev => ({
-                                ...prev,
-                                [board.id]: checked
-                              }));
-                            }}
-                            className="data-[state=checked]:bg-blue-500"
-                          />
-                        </div>
-                        <div className="w-16 text-center text-sm text-muted-foreground">
-                          {board.display_order}
-                        </div>
-                      </div>
-                    ))}
+                        <HelpCircle className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
+                  <div className="w-16 text-center">{t('ticketing.boards.table.order')}</div>
                 </div>
-              </>
-            )}
-          </div>
-        </DialogContent>
+                <div className="max-h-[300px] overflow-y-auto">
+                  {availableReferenceBoards.map((board) => (
+                    <div
+                      key={board.id}
+                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b"
+                    >
+                      <div className="w-8">
+                        <Checkbox
+                          id={`import-board-${board.id}`}
+                          checked={selectedImportBoards.includes(board.id)}
+                          onChange={(e) => {
+                            if ((e.target as HTMLInputElement).checked) {
+                              setSelectedImportBoards([...selectedImportBoards, board.id]);
+                            } else {
+                              setSelectedImportBoards(selectedImportBoards.filter(id => id !== board.id));
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="flex-1">{board.board_name}</div>
+                      <div className="flex-1 text-sm text-muted-foreground">
+                        {board.description || '-'}
+                      </div>
+                      <div className="w-20 text-center">
+                        <Switch
+                          checked={!board.is_inactive}
+                          disabled
+                          className="data-[state=checked]:bg-primary-500"
+                        />
+                      </div>
+                      <div className="w-20 text-center">
+                        <Switch
+                          checked={board.is_default || false}
+                          disabled
+                          className="data-[state=checked]:bg-primary-500"
+                        />
+                      </div>
+                      <div className="w-24 text-center">
+                        <Switch
+                          checked={importBoardItilSettings[board.id] || false}
+                          onCheckedChange={(checked) => {
+                            setImportBoardItilSettings(prev => ({
+                              ...prev,
+                              [board.id]: checked
+                            }));
+                          }}
+                          className="data-[state=checked]:bg-blue-500"
+                        />
+                      </div>
+                      <div className="w-16 text-center text-sm text-muted-foreground">
+                        {board.display_order}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </Form>
       </Dialog>
 
       {/* Conflict Resolution Dialog */}
@@ -3559,107 +3552,102 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
           setConflictResolutions({});
         }}
         title={t('ticketing.boards.dialog.conflictsTitle')}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="cancel-conflict-dialog"
-              variant="outline"
-              onClick={() => {
-                setImportConflicts([]);
-                setConflictResolutions({});
-              }}
-            >
-              {t('ticketing.boards.actions.cancel')}
-            </Button>
-            <Button id="import-with-resolutions" onClick={handleImport}>
-              {t('ticketing.boards.dialog.importWithResolutions')}
-            </Button>
-          </div>
-        )}
+        footer={
+          <FormActions
+            id="boards-settings-2"
+            cancelId="cancel-conflict-dialog"
+            saveId="import-with-resolutions"
+            mode="create"
+            saveLabel={t('ticketing.boards.dialog.importWithResolutions')}
+            onCancel={() => {
+              setImportConflicts([]);
+              setConflictResolutions({});
+            }}
+            form="boards-settings-2-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-block">
-            <p className="text-sm text-muted-foreground">
-              {t('ticketing.boards.dialog.conflictsDescription')}
-            </p>
-            <div className="space-y-block max-h-[400px] overflow-y-auto">
-              {importConflicts.map((conflict) => {
-                const itemId = conflict.referenceItem.id;
-                const resolution = conflictResolutions[itemId];
-                
-                return (
-                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
-                    <div className="font-medium">{conflict.referenceItem.board_name}</div>
-                    
-                    {conflict.conflictType === 'name' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t('ticketing.boards.dialog.nameConflict')}
-                        </p>
-                        <div className="space-y-field">
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'skip'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'skip' }
-                              })}
-                            />
-                            <span>{t('ticketing.boards.dialog.skipItem')}</span>
-                          </label>
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'rename'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'rename', newName: conflict.referenceItem.board_name + ' (2)' }
-                              })}
-                            />
-                            <span>{t('ticketing.boards.dialog.importNewName')}</span>
-                          </label>
-                          {resolution?.action === 'rename' && (
-                            <Input
-                              value={resolution.newName || ''}
-                              onChange={(e) => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { ...resolution, newName: e.target.value }
-                              })}
-                              className="ml-6"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    
-                    {conflict.conflictType === 'order' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
-                        </p>
+        <Form id="boards-settings-2-form" onSubmit={() => void handleImport()}>
+          <p className="text-sm text-muted-foreground">
+            {t('ticketing.boards.dialog.conflictsDescription')}
+          </p>
+          <div className="space-y-block max-h-[400px] overflow-y-auto">
+            {importConflicts.map((conflict) => {
+              const itemId = conflict.referenceItem.id;
+              const resolution = conflictResolutions[itemId];
+
+              return (
+                <div key={itemId} className="border rounded-lg p-tile space-y-block">
+                  <div className="font-medium">{conflict.referenceItem.board_name}</div>
+
+                  {conflict.conflictType === 'name' && (
+                    <div className="space-y-head">
+                      <p className="text-sm text-muted-foreground">
+                        {t('ticketing.boards.dialog.nameConflict')}
+                      </p>
+                      <div className="space-y-field">
                         <label className="flex items-center space-x-toolbar">
                           <input
                             type="radio"
                             name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'reorder'}
+                            checked={resolution?.action === 'skip'}
                             onChange={() => setConflictResolutions({
                               ...conflictResolutions,
-                              [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
+                              [itemId]: { action: 'skip' }
                             })}
                           />
-                          <span>{t('ticketing.boards.dialog.importWithOrder', { order: conflict.suggestedOrder })}</span>
+                          <span>{t('ticketing.boards.dialog.skipItem')}</span>
                         </label>
+                        <label className="flex items-center space-x-toolbar">
+                          <input
+                            type="radio"
+                            name={`conflict-${itemId}`}
+                            checked={resolution?.action === 'rename'}
+                            onChange={() => setConflictResolutions({
+                              ...conflictResolutions,
+                              [itemId]: { action: 'rename', newName: conflict.referenceItem.board_name + ' (2)' }
+                            })}
+                          />
+                          <span>{t('ticketing.boards.dialog.importNewName')}</span>
+                        </label>
+                        {resolution?.action === 'rename' && (
+                          <Input
+                            value={resolution.newName || ''}
+                            onChange={(e) => setConflictResolutions({
+                              ...conflictResolutions,
+                              [itemId]: { ...resolution, newName: e.target.value }
+                            })}
+                            className="ml-6"
+                          />
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    </div>
+                  )}
+
+                  {conflict.conflictType === 'order' && (
+                    <div className="space-y-head">
+                      <p className="text-sm text-muted-foreground">
+                        {t('ticketing.boards.dialog.orderConflict', { order: conflict.referenceItem.display_order })}
+                      </p>
+                      <label className="flex items-center space-x-toolbar">
+                        <input
+                          type="radio"
+                          name={`conflict-${itemId}`}
+                          checked={resolution?.action === 'reorder'}
+                          onChange={() => setConflictResolutions({
+                            ...conflictResolutions,
+                            [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
+                          })}
+                        />
+                        <span>{t('ticketing.boards.dialog.importWithOrder', { order: conflict.suggestedOrder })}</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </DialogContent>
+        </Form>
       </Dialog>
 
       {/* ITIL Information Modal */}
@@ -3667,159 +3655,148 @@ const BoardsSettings: React.FC<BoardsSettingsProps> = ({ isAlgaDesk = false, get
         isOpen={showItilInfoModal}
         onClose={() => setShowItilInfoModal(false)}
         title={t('ticketing.boards.itilInfo.title')}
-        footer={(
-          <div className="flex justify-end space-x-toolbar">
-            <Button id="close-itil-info" onClick={() => setShowItilInfoModal(false)}>
-              {t('ticketing.boards.actions.close')}
-            </Button>
-          </div>
-        )}
       >
-        <DialogContent className="max-w-4xl">
-          <div className="space-y-block">
-            {/* ITIL Categories Section */}
-            <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
+        {/* ITIL Categories Section */}
+        <div>
+          <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.categoriesTitle')}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-block">
 
-                {/* Hardware */}
-                <div className="border rounded-lg p-tile">
-                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-fact">
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.server')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.desktopLaptop')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.networkEquipment')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.printer')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.storage')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.mobileDevice')}</li>
-                  </ul>
-                </div>
-
-                {/* Software */}
-                <div className="border rounded-lg p-tile">
-                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.software')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-fact">
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.operatingSystem')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.businessApplication')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.database')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.emailCollaboration')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.securitySoftware')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.customApplication')}</li>
-                  </ul>
-                </div>
-
-                {/* Network */}
-                <div className="border rounded-lg p-tile">
-                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.network')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-fact">
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.connectivity')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.vpn')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.wiFi')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.internetAccess')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.lanWan')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.firewall')}</li>
-                  </ul>
-                </div>
-
-                {/* Security */}
-                <div className="border rounded-lg p-tile">
-                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.security')}</h4>
-                  <ul className="text-sm text-gray-600 space-y-fact">
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.malwareVirus')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.unauthorizedAccess')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.dataBreach')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.phishingSpam')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.policyViolation')}</li>
-                    <li>• {t('ticketing.boards.itilInfo.subcategories.accountLockout')}</li>
-                  </ul>
-                </div>
-
-                {/* Service Request */}
-                <div className="border rounded-lg p-tile md:col-span-2">
-                  <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
-                  <div className="grid grid-cols-2 gap-block">
-                    <ul className="text-sm text-gray-600 space-y-fact">
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.accessRequest')}</li>
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.newUserSetup')}</li>
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.softwareInstallation')}</li>
-                    </ul>
-                    <ul className="text-sm text-gray-600 space-y-fact">
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.equipmentRequest')}</li>
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.informationRequest')}</li>
-                      <li>• {t('ticketing.boards.itilInfo.subcategories.changeRequest')}</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
+            {/* Hardware */}
+            <div className="border rounded-lg p-tile">
+              <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.hardware')}</h4>
+              <ul className="text-sm text-gray-600 space-y-fact">
+                <li>• {t('ticketing.boards.itilInfo.subcategories.server')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.desktopLaptop')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.networkEquipment')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.printer')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.storage')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.mobileDevice')}</li>
+              </ul>
             </div>
 
-            {/* ITIL Priority Matrix Section */}
-            <div>
-              <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-xs border border-gray-500/30">
-                  <thead>
-                    <tr>
-                      <th className="px-3 py-list-row text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
-                      <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
-                    </tr>
-                    <tr>
-                      <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
-                      <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-block text-sm text-gray-600 space-y-fact">
-                <p>{t('ticketing.boards.itilInfo.impactDescription')}</p>
-                <p>{t('ticketing.boards.itilInfo.urgencyDescription')}</p>
-                <p>{t('ticketing.boards.itilInfo.priorityDescription')}</p>
+            {/* Software */}
+            <div className="border rounded-lg p-tile">
+              <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.software')}</h4>
+              <ul className="text-sm text-gray-600 space-y-fact">
+                <li>• {t('ticketing.boards.itilInfo.subcategories.operatingSystem')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.businessApplication')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.database')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.emailCollaboration')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.securitySoftware')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.customApplication')}</li>
+              </ul>
+            </div>
+
+            {/* Network */}
+            <div className="border rounded-lg p-tile">
+              <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.network')}</h4>
+              <ul className="text-sm text-gray-600 space-y-fact">
+                <li>• {t('ticketing.boards.itilInfo.subcategories.connectivity')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.vpn')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.wiFi')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.internetAccess')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.lanWan')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.firewall')}</li>
+              </ul>
+            </div>
+
+            {/* Security */}
+            <div className="border rounded-lg p-tile">
+              <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.security')}</h4>
+              <ul className="text-sm text-gray-600 space-y-fact">
+                <li>• {t('ticketing.boards.itilInfo.subcategories.malwareVirus')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.unauthorizedAccess')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.dataBreach')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.phishingSpam')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.policyViolation')}</li>
+                <li>• {t('ticketing.boards.itilInfo.subcategories.accountLockout')}</li>
+              </ul>
+            </div>
+
+            {/* Service Request */}
+            <div className="border rounded-lg p-tile md:col-span-2">
+              <h4 className="font-medium text-blue-800 mb-head">{t('ticketing.boards.itilInfo.categories.serviceRequest')}</h4>
+              <div className="grid grid-cols-2 gap-block">
+                <ul className="text-sm text-gray-600 space-y-fact">
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.accessRequest')}</li>
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.newUserSetup')}</li>
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.softwareInstallation')}</li>
+                </ul>
+                <ul className="text-sm text-gray-600 space-y-fact">
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.equipmentRequest')}</li>
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.informationRequest')}</li>
+                  <li>• {t('ticketing.boards.itilInfo.subcategories.changeRequest')}</li>
+                </ul>
               </div>
             </div>
           </div>
-        </DialogContent>
+        </div>
+
+        {/* ITIL Priority Matrix Section */}
+        <div>
+          <h3 className="text-lg font-semibold text-gray-800 mb-head">{t('ticketing.boards.itilInfo.priorityMatrixTitle')}</h3>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-xs border border-gray-500/30">
+              <thead>
+                <tr>
+                  <th className="px-3 py-list-row text-left text-gray-600 border-b border-r bg-gray-500/10"></th>
+                  <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.high')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.high')}</th>
+                  <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumHigh')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumHigh')}</th>
+                  <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.medium')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.medium')}</th>
+                  <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.mediumLow')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.mediumLow')}</th>
+                  <th className="px-3 py-list-row text-center text-gray-600 border-b bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine1.low')}<br/>{t('ticketing.boards.itilInfo.priorityMatrix.urgencyHeaderLine2.low')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-red-500/15 text-red-600 font-semibold border border-red-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.critical')}</td>
+                  <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumHigh')}</td>
+                  <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-orange-500/15 text-orange-600 font-semibold border border-orange-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.high')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.mediumLow')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-list-row text-gray-600 border-r font-medium bg-gray-500/10">{t('ticketing.boards.itilInfo.priorityMatrix.impact.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-yellow-500/15 text-yellow-600 font-semibold border border-yellow-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.medium')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-blue-500/15 text-blue-600 font-semibold border border-blue-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.low')}</td>
+                  <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                  <td className="px-3 py-list-row text-center bg-gray-500/15 text-gray-600 font-semibold border border-gray-500/20">{t('ticketing.boards.itilInfo.priorityMatrix.priority.planning')}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-block text-sm text-gray-600 space-y-fact">
+            <p>{t('ticketing.boards.itilInfo.impactDescription')}</p>
+            <p>{t('ticketing.boards.itilInfo.urgencyDescription')}</p>
+            <p>{t('ticketing.boards.itilInfo.priorityDescription')}</p>
+          </div>
+        </div>
       </Dialog>
     </>
   );

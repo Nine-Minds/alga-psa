@@ -207,7 +207,19 @@
       "selectService": "Select a service.",
       "confirmOverpayment": "Confirm that the overpayment is right, or enter a smaller amount.",
       "selectDate": "Select a date.",
-      "selectContractLine": "Select a contract line."
+      "selectContractLine": "Select a contract line.",
+      "addTag": "Add at least one tag.",
+      "selectCloseStatus": "Select a close status.",
+      "selectOption": "Select an option.",
+      "selectAudience": "Choose who can see it.",
+      "enterResolutionForRecipients": "Write the resolution that the Cc and Bcc recipients get.",
+      "selectSourceBoard": "Select a source board.",
+      "selectTargetBoard": "Select a target board.",
+      "selectMasterTicket": "Select a master ticket.",
+      "enterResolutionComment": "Enter a resolution comment.",
+      "enterSharedNote": "Enter a shared note.",
+      "selectPriority": "Select a priority.",
+      "selectStatus": "Select a status."
     }
   },
   "pickers": {

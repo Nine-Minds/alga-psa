@@ -2,8 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -488,46 +487,41 @@ export function SlaClockDetailDialog({ id, ticketId, phase, isOpen, onClose }: S
       ? t('bento.sla.detail.title.response', 'First response deadline')
       : t('bento.sla.detail.title.resolution', 'Resolution deadline');
 
-  const footer = (
-    <div className="flex justify-end">
-      <Button id={`${id}-close`} variant="outline" onClick={onClose}>
-        {t('bento.sla.detail.close', 'Close')}
-      </Button>
-    </div>
-  );
-
   return (
-    <Dialog id={id} isOpen={isOpen} onClose={onClose} title={title} footer={footer} className="max-w-2xl">
-      <DialogContent>
-        {state.status === 'loading' ? (
-          <LoadingIndicator
-            className="py-empty justify-center"
-            spinnerProps={{ size: 'sm' }}
-            text={t('bento.sla.detail.loading', 'Loading the recorded evidence…')}
-          />
-        ) : null}
-        {state.status === 'unavailable' ? (
-          <p id={`${id}-unavailable`} className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('bento.sla.detail.unavailable', 'The deadline account is not available for this ticket.')}
-          </p>
-        ) : null}
-        {state.status === 'error' ? (
-          <Alert id={`${id}-error`} variant="destructive">
-            <AlertDescription>
-              {t('bento.sla.detail.loadFailed', 'The deadline account could not be loaded. You may not have access to this ticket.')}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {state.status === 'ready' ? (
-          <SlaClockAccount
-            id={`${id}-account`}
-            phase={phase}
-            explanation={state.explanation}
-            locale={i18n.language || 'en'}
-            t={t as unknown as Translate}
-          />
-        ) : null}
-      </DialogContent>
+    <Dialog
+      id={id}
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+    >
+      {state.status === 'loading' ? (
+        <LoadingIndicator
+          className="py-empty justify-center"
+          spinnerProps={{ size: 'sm' }}
+          text={t('bento.sla.detail.loading', 'Loading the recorded evidence…')}
+        />
+      ) : null}
+      {state.status === 'unavailable' ? (
+        <p id={`${id}-unavailable`} className="text-sm text-[rgb(var(--color-text-600))]">
+          {t('bento.sla.detail.unavailable', 'The deadline account is not available for this ticket.')}
+        </p>
+      ) : null}
+      {state.status === 'error' ? (
+        <Alert id={`${id}-error`} variant="destructive">
+          <AlertDescription>
+            {t('bento.sla.detail.loadFailed', 'The deadline account could not be loaded. You may not have access to this ticket.')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {state.status === 'ready' ? (
+        <SlaClockAccount
+          id={`${id}-account`}
+          phase={phase}
+          explanation={state.explanation}
+          locale={i18n.language || 'en'}
+          t={t as unknown as Translate}
+        />
+      ) : null}
     </Dialog>
   );
 }

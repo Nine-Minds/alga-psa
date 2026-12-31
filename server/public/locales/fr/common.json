@@ -1605,7 +1605,19 @@
       "selectService": "Sélectionnez un service.",
       "confirmOverpayment": "Confirmez le trop-perçu ou saisissez un montant inférieur.",
       "selectDate": "Sélectionnez une date.",
-      "selectContractLine": "Sélectionnez une ligne de contrat."
+      "selectContractLine": "Sélectionnez une ligne de contrat.",
+      "addTag": "Ajoutez au moins une étiquette.",
+      "selectCloseStatus": "Sélectionnez un statut de clôture.",
+      "selectOption": "Sélectionnez une option.",
+      "selectAudience": "Choisissez qui peut voir ce contenu.",
+      "enterResolutionForRecipients": "Rédigez la résolution pour les destinataires en Cc et Cci.",
+      "selectSourceBoard": "Sélectionnez un tableau source.",
+      "selectTargetBoard": "Sélectionnez un tableau de destination.",
+      "selectMasterTicket": "Sélectionnez un ticket principal.",
+      "enterResolutionComment": "Saisissez un commentaire de résolution.",
+      "enterSharedNote": "Saisissez une note partagée.",
+      "selectPriority": "Sélectionnez une priorité.",
+      "selectStatus": "Sélectionnez un statut."
     }
   },
   "pickers": {

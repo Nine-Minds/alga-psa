@@ -2766,7 +2766,8 @@
         "priority": "Prioriteit",
         "category": "Categorie",
         "assignment": "Toewijzing"
-      }
+      },
+      "attachmentHelp": "Kies de contactpersoon, locatie en bedrijfsmiddelen voor elk ticket."
     },
     "sections": {
       "clients": "Klanten",

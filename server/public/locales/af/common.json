@@ -207,7 +207,19 @@
       "selectService": "Kies ’n diens.",
       "confirmOverpayment": "Bevestig dat die oorbetaling reg is, of voer ’n kleiner bedrag in.",
       "selectDate": "Kies ’n datum.",
-      "selectContractLine": "Kies ’n kontrakreël."
+      "selectContractLine": "Kies ’n kontrakreël.",
+      "addTag": "Voeg minstens een merker by.",
+      "selectCloseStatus": "Kies ’n sluitstatus.",
+      "selectOption": "Kies ’n opsie.",
+      "selectAudience": "Kies wie dit kan sien.",
+      "enterResolutionForRecipients": "Skryf die oplossing vir die ontvangers van afskrifte en blinde afskrifte.",
+      "selectSourceBoard": "Kies ’n bronbord.",
+      "selectTargetBoard": "Kies ’n teikenbord.",
+      "selectMasterTicket": "Kies ’n hoofkaartjie.",
+      "enterResolutionComment": "Voer ’n opmerking oor die oplossing in.",
+      "enterSharedNote": "Voer ’n gedeelde nota in.",
+      "selectPriority": "Kies ’n prioriteit.",
+      "selectStatus": "Kies ’n status."
     }
   },
   "pickers": {

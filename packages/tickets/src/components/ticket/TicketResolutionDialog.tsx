@@ -4,13 +4,15 @@ import React, { Suspense, useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import type { PartialBlock } from "@blocknote/core";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
-import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { ConfirmationDialog } from "@alga-psa/ui/components/ConfirmationDialog";
-import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Label } from "@alga-psa/ui/components/Label";
+import { Dialog } from "@alga-psa/ui/components/Dialog";
 import { Switch } from "@alga-psa/ui/components/Switch";
 import RichTextEditorSkeleton from "@alga-psa/ui/components/skeletons/RichTextEditorSkeleton";
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormRow } from '@alga-psa/ui/components/FormSection';
 import { hasEditorContent } from "@alga-psa/ui/editor/hasEditorContent";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
 import { useTicketDataSource } from "./TicketDataSourceContext";
@@ -137,7 +139,8 @@ export default function TicketResolutionDialog({
   const showEmailRecipients = allowEmailRecipients;
   const emailRecipientsBlockSubmit =
     showEmailRecipients && !isInternal && emailRecipients.hasErrors;
-  const formId = `${id}-form`;
+  const [recipientsRefused, setRecipientsRefused] = useState(false);
+    const formId = `${id}-form`;
 
   const discardEditor = useCallback(() => {
     onClose();
@@ -163,7 +166,8 @@ export default function TicketResolutionDialog({
       setContent(DEFAULT_RESOLUTION_BLOCK);
       setEditorKey((currentKey) => currentKey + 1);
       setIsInternal(false);
-      setAudience(null);
+            setAudience(null);
+            setRecipientsRefused(false);
       setNotificationSuppression(defaultNotificationSuppression());
       resetEmailRecipients();
       resetDraftTracking();
@@ -178,11 +182,15 @@ export default function TicketResolutionDialog({
   // Cc/Bcc ride into the close email on the resolution comment's metadata, so
   // with no comment to carry them they would be silently dropped.
   const emailRecipientsNeedContent = Boolean(outgoingEmailRecipients) && !hasContent;
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmit = async () => {
     if (!statusId || isSubmitting || uploadSession.isUploading) return;
     if (useAudiences && !audience) return;
-    if (emailRecipientsBlockSubmit || emailRecipientsNeedContent) return;
+    if (emailRecipientsBlockSubmit) {
+          emailRecipients.setExpanded(true);
+          setRecipientsRefused(true);
+          return;
+        }
+        if (emailRecipientsNeedContent) return;
     const resolutionSaved = await onConfirm(
       statusId,
       content,
@@ -197,41 +205,6 @@ export default function TicketResolutionDialog({
     }
   };
 
-  const footer = (
-    <div className="flex justify-end gap-toolbar">
-      <Button
-        id={`${id}-cancel`}
-        type="button"
-        variant="ghost"
-        onClick={uploadSession.requestDiscard}
-        disabled={isSubmitting}
-      >
-        {t("actions.cancel", "Cancel")}
-      </Button>
-      <Button
-        id={`${id}-confirm`}
-        type="button"
-        disabled={
-          !statusId
-          || (useAudiences && !audience)
-          || isSubmitting
-          || uploadSession.isUploading
-          || emailRecipientsBlockSubmit
-          || emailRecipientsNeedContent
-        }
-        onClick={() =>
-          (
-            document.getElementById(formId) as HTMLFormElement | null
-          )?.requestSubmit()
-        }
-      >
-        {isSubmitting
-          ? t("info.closing", "Closing…")
-          : t("info.resolveAndClose", "Resolve and close")}
-      </Button>
-    </div>
-  );
-
   return (
     <>
       <Dialog
@@ -239,37 +212,65 @@ export default function TicketResolutionDialog({
         isOpen={isOpen}
         onClose={uploadSession.requestDiscard}
         title={t("info.closeTicketTitle", "Close ticket")}
-        className="max-w-2xl"
-        footer={footer}
+        footer={
+          <FormActions
+            id="ticket-resolution"
+            cancelId={`${id}-cancel`}
+            saveId={`${id}-confirm`}
+            mode="create"
+            saveLabel={t("info.resolveAndClose", "Resolve and close")}
+            isSaving={isSubmitting}
+            onCancel={uploadSession.requestDiscard}
+            form={formId}
+          />
+        }
       >
-        <DialogContent>
-          {warning && (
-            <Alert id={`${id}-open-email-warning`} variant="warning">
-              <AlertDescription>{warning}</AlertDescription>
-            </Alert>
-          )}
-          <form id={formId} className="space-y-field" onSubmit={handleSubmit}>
-            <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
-              {t(
-                "info.closeTicketResolutionPrompt",
-                "Choose a close status. Add a resolution, or leave it blank to close without one.",
-              )}
-            </p>
-            {/* Two columns: the status picker and the Internal switch each need
-                well under a full line, and the dialog stays short enough to
-                read without scrolling. */}
-            <div className="grid grid-cols-1 items-start gap-x-field gap-y-field sm:grid-cols-2">
+        {warning && (
+          <Alert id={`${id}-open-email-warning`} variant="warning">
+            <AlertDescription>{warning}</AlertDescription>
+          </Alert>
+        )}
+        <Form
+                id={formId}
+                onSubmit={() => void handleSubmit()}
+                error={recipientsRefused && emailRecipientsBlockSubmit
+                  ? t("conversation.ccBccInvalid", "Fix the highlighted addresses before sending.")
+                  : null}
+              >
+                {warning && (
+                  <Alert id={`${id}-open-email-warning`} variant="warning">
+                    <AlertDescription>{warning}</AlertDescription>
+                  </Alert>
+                )}
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t(
+              "info.closeTicketResolutionPrompt",
+              "Choose a close status. Add a resolution, or leave it blank to close without one.",
+            )}
+          </p>
+          <FormRow>
+            <FormField
+              label={t("conversation.closeStatus", "Close status")}
+              required
+              error={!statusId
+                ? t('common:form.missing.selectCloseStatus', { defaultValue: 'Select a close status.' })
+                : null}
+            >
               <CustomSelect
                 id={`${id}-status`}
-                label={t("conversation.closeStatus", "Close status")}
                 value={statusId}
                 options={statusOptions}
                 onValueChange={setStatusId}
                 placeholder={t("info.selectCloseStatus", "Select a close status")}
-                required
                 disabled={isSubmitting}
               />
-              {useAudiences ? (
+            </FormField>
+            {useAudiences ? (
+              <FormField
+                label={t("conversation.audience.placeholder", "Who can see this?")}
+                required
+                error={!audience ? t('common:form.missing.selectAudience', { defaultValue: 'Choose who can see it.' }) : null}
+              >
                 <CommentAudienceSelect
                   id={`${id}-audience-select`}
                   audiences={audiences}
@@ -277,41 +278,44 @@ export default function TicketResolutionDialog({
                   onChange={(next) => setAudience(next as NativeComposerAudience)}
                   disabled={isSubmitting}
                 />
-              ) : (
-                <div>
-                  <div className="flex items-center gap-toolbar">
-                    <Switch
-                      id={`${id}-internal-toggle`}
-                      checked={isInternal}
-                      onCheckedChange={setIsInternal}
-                      disabled={isSubmitting}
-                    />
-                    <Label htmlFor={`${id}-internal-toggle`}>
-                      {t("info.markResolutionInternal", "Mark as internal")}
-                    </Label>
-                  </div>
-                  <p className="mt-help text-xs text-[rgb(var(--color-text-600))]">
-                    {t(
-                      "info.markResolutionInternalHelper",
-                      "An internal resolution stays out of the client portal and is left out of the close email.",
-                    )}
-                  </p>
-                </div>
-              )}
-            </div>
-            {showEmailRecipients && (
-              <CommentEmailRecipientsControl
-                idPrefix={id}
-                variant="rows"
-                value={emailRecipients.draft}
-                onChange={emailRecipients.setDraft}
-                isInternal={isInternal}
-                disabled={isSubmitting}
-                expanded={emailRecipients.expanded}
-                onExpandedChange={emailRecipients.setExpanded}
-                searchSuggestions={searchEmailRecipients}
-              />
+              </FormField>
+            ) : (
+              <FormField
+                layout="inline"
+                label={t("info.markResolutionInternal", "Mark as internal")}
+                help={t(
+                  "info.markResolutionInternalHelper",
+                  "An internal resolution stays out of the client portal and is left out of the close email.",
+                )}
+              >
+                <Switch
+                  id={`${id}-internal-toggle`}
+                  checked={isInternal}
+                  onCheckedChange={setIsInternal}
+                  disabled={isSubmitting}
+                />
+              </FormField>
             )}
+          </FormRow>
+          {showEmailRecipients && (
+            <CommentEmailRecipientsControl
+              idPrefix={id}
+              variant="rows"
+              value={emailRecipients.draft}
+              onChange={emailRecipients.setDraft}
+              isInternal={isInternal}
+              disabled={isSubmitting}
+              expanded={emailRecipients.expanded}
+              onExpandedChange={emailRecipients.setExpanded}
+              searchSuggestions={searchEmailRecipients}
+            />
+          )}
+          <FormField
+            label={t("fields.resolution", "Resolution")}
+            error={emailRecipientsNeedContent
+              ? t('common:form.missing.enterResolutionForRecipients', { defaultValue: 'Write the resolution that the Cc and Bcc recipients get.' })
+              : null}
+          >
             <div>
               <Suspense
                 fallback={
@@ -322,7 +326,7 @@ export default function TicketResolutionDialog({
                 }
               >
                 <TextEditor
-            allowFileAttachments
+                  allowFileAttachments
                   id={`${id}-resolution`}
                   key={editorKey}
                   initialContent={DEFAULT_RESOLUTION_BLOCK}
@@ -345,14 +349,14 @@ export default function TicketResolutionDialog({
                 />
               </Suspense>
             </div>
-            <TicketNotificationSuppressionControl
-              idPrefix={`${id}-notification-suppression`}
-              value={notificationSuppression}
-              onChange={setNotificationSuppression}
-              disabled={isSubmitting}
-            />
-          </form>
-        </DialogContent>
+          </FormField>
+          <TicketNotificationSuppressionControl
+            idPrefix={`${id}-notification-suppression`}
+            value={notificationSuppression}
+            onChange={setNotificationSuppression}
+            disabled={isSubmitting}
+          />
+        </Form>
       </Dialog>
       <ConfirmationDialog
         id={`${id}-clipboard-draft-cancel-dialog`}

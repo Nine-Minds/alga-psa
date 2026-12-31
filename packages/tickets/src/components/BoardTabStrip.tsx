@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import CustomTabs, { type TabContent } from '@alga-psa/ui/components/CustomTabs';
 import type { BoardTabDescriptor } from '../lib/boardTabs';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';

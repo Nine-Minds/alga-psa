@@ -4,10 +4,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { generateUUID } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IUser } from '@alga-psa/types';
@@ -145,62 +147,67 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
       isOpen={isOpen}
       onClose={() => !isSubmitting && onClose()}
       title={title}
-      className="max-w-lg"
-      footer={(
-        <div className="flex justify-end gap-toolbar">
-          <Button id={`${id}-bulk-handoff-cancel`} type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${id}-bulk-handoff-confirm`} type="button" disabled={!note.trim() || isSubmitting || tickets.length === 0} onClick={() => void submit()}>
-            {isSubmitting ? t('seatResponsibility.handing', 'Handing over…') : title}
-          </Button>
-        </div>
-      )}
+            width="small"
+            footer={
+        <FormActions
+          id="bulk-handoff"
+          cancelId={`${id}-bulk-handoff-cancel`}
+          saveId={`${id}-bulk-handoff-confirm`}
+          mode="create"
+          saveLabel={title}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-handoff-form"
+        />
+      }
     >
-      <DialogContent>
-        <div className="space-y-field">
-          {failures.length > 0 && (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <p className="font-medium">{t('bulk.handoff.failedItemsHeading', 'The following tickets could not be handed over:')}</p>
-                <ul className="mt-head space-y-fact">
-                  {failures.map((failure) => (
-                    <li key={failure.ticketId}>
-                      <span className="font-medium">{labelOf(failure.ticketId)}</span>: {failure.message}
-                    </li>
-                  ))}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {toClientIt
-              ? t('bulk.handoff.promptToClientIt', {
-                count: tickets.length,
-                defaultValue: tickets.length === 1
-                  ? "Client IT becomes responsible for this ticket. The note is shared with the client's technicians. A ticket that cannot be handed over is left as it is."
-                  : "Client IT becomes responsible for each of these {{count}} tickets. The note is shared with the client's technicians. A ticket that cannot be handed over is left as it is.",
-              })
-              : t('bulk.handoff.promptToMsp', {
-                count: tickets.length,
-                defaultValue: tickets.length === 1
-                  ? 'The MSP becomes responsible for this ticket. The note is shared with the MSP. A ticket that cannot be handed over is left as it is.'
-                  : 'The MSP becomes responsible for each of these {{count}} tickets. The note is shared with the MSP. A ticket that cannot be handed over is left as it is.',
-              })}
-          </p>
+      <Form id="bulk-handoff-form" onSubmit={() => void submit()}>
+        {failures.length > 0 && (
+          <Alert variant="destructive">
+            <AlertDescription>
+              <p className="font-medium">{t('bulk.handoff.failedItemsHeading', 'The following tickets could not be handed over:')}</p>
+              <ul className="mt-head space-y-fact">
+                {failures.map((failure) => (
+                  <li key={failure.ticketId}>
+                    <span className="font-medium">{labelOf(failure.ticketId)}</span>: {failure.message}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        <p className="text-sm text-[rgb(var(--color-text-600))]">
+          {toClientIt
+            ? t('bulk.handoff.promptToClientIt', {
+              count: tickets.length,
+              defaultValue: tickets.length === 1
+                ? "Client IT becomes responsible for this ticket. The note is shared with the client's technicians. A ticket that cannot be handed over is left as it is."
+                : "Client IT becomes responsible for each of these {{count}} tickets. The note is shared with the client's technicians. A ticket that cannot be handed over is left as it is.",
+            })
+            : t('bulk.handoff.promptToMsp', {
+              count: tickets.length,
+              defaultValue: tickets.length === 1
+                ? 'The MSP becomes responsible for this ticket. The note is shared with the MSP. A ticket that cannot be handed over is left as it is.'
+                : 'The MSP becomes responsible for each of these {{count}} tickets. The note is shared with the MSP. A ticket that cannot be handed over is left as it is.',
+            })}
+        </p>
+        <FormField
+          label={toClientIt ? t('seatResponsibility.noteLabel', 'Shared note for client IT') : t('seatResponsibility.noteLabelMsp', 'Shared note for the MSP')}
+          required
+          error={!note.trim() ? t('common:form.missing.enterSharedNote', { defaultValue: 'Enter a shared note.' }) : null}
+        >
           <TextArea
             id={`${id}-bulk-handoff-note`}
-            label={toClientIt ? t('seatResponsibility.noteLabel', 'Shared note for client IT') : t('seatResponsibility.noteLabelMsp', 'Shared note for the MSP')}
-            required
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={5}
             maxLength={10000}
           />
-          {toClientIt && (
+        </FormField>
+        {toClientIt && (
+          <FormField label={t('seatResponsibility.technicianLabel', 'Technician (optional)')}>
             <UserPicker
               id={`${id}-bulk-handoff-technician`}
-              label={t('seatResponsibility.technicianLabel', 'Technician (optional)')}
               value={technicianId}
               onValueChange={setTechnicianId}
               users={technicianUsers}
@@ -209,9 +216,9 @@ export default function BulkHandoffDialog({ id, isOpen, direction, tickets, onCl
               buttonWidth="full"
               modal
             />
-          )}
-        </div>
-      </DialogContent>
+          </FormField>
+        )}
+      </Form>
     </Dialog>
   );
 }

@@ -30,8 +30,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   DialogFooter: ({ children }: any) => <div>{children}</div>,
-  Dialog: ({ children, hasUnsavedChanges }: { children: React.ReactNode; hasUnsavedChanges?: boolean }) => (
-    <div data-testid="dialog" data-has-unsaved-changes={String(!!hasUnsavedChanges)}>{children}</div>
+  Dialog: ({ children, footer, hasUnsavedChanges }: { footer: React.ReactNode; children: React.ReactNode; hasUnsavedChanges?: boolean }) => (
+    <div data-testid="dialog" data-has-unsaved-changes={String(!!hasUnsavedChanges)}>{children}{footer}</div>
   ),
   DialogContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -131,7 +131,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
       target: { value: '  Replaced the failed switch.  ' },
     });
     fireEvent.click(screen.getByRole('switch'));
-    fireEvent.click(screen.getByRole('button', { name: 'Update 2 tickets' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('closed', {
       resolutionComment: { text: 'Replaced the failed switch.', isInternal: true },
@@ -140,7 +140,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
 
   it('omits the resolution when it is blank or the status no longer closes', async () => {
     const onConfirm = renderDialog();
-    const confirm = () => screen.getByRole('button', { name: 'Update 2 tickets' });
+    const confirm = () => screen.getByRole('button', { name: 'Save changes' });
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
     fireEvent.change(await screen.findByLabelText(RESOLUTION_LABEL), { target: { value: '   ' } });
@@ -160,7 +160,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
   describe('when the board requires a resolution', () => {
     const REQUIRED_LABEL = 'Resolution comment';
     const HINT = 'This board requires a resolution comment before tickets can be closed.';
-    const confirm = () => screen.getByRole('button', { name: 'Update 2 tickets' });
+    const confirm = () => screen.getByRole('button', { name: 'Save changes' });
 
     it('T1: labels the field required, shows the hint and gates Confirm on trimmed text', async () => {
       const onConfirm = renderDialog(undefined, true);
@@ -171,12 +171,16 @@ describe('BulkChangeStatusDialog resolution comment', () => {
       expect(field).toHaveAttribute('aria-required', 'true');
       expect(field).toBeRequired();
       expect(screen.getByText(HINT)).toBeInTheDocument();
-      expect(field).toHaveAttribute('aria-describedby', screen.getByText(HINT).id);
+      expect(field).toHaveAccessibleDescription(HINT);
       expect(screen.queryByText(/satisfying boards that require one/)).not.toBeInTheDocument();
-      expect(confirm()).toBeDisabled();
+      expect(confirm()).toBeEnabled();
+      fireEvent.click(confirm());
+      expect(onConfirm).not.toHaveBeenCalled();
 
       fireEvent.change(field, { target: { value: '   ' } });
-      expect(confirm()).toBeDisabled();
+      expect(confirm()).toBeEnabled();
+      fireEvent.click(confirm());
+      expect(onConfirm).not.toHaveBeenCalled();
 
       fireEvent.change(field, { target: { value: '  Swapped the switch.  ' } });
       expect(confirm()).toBeEnabled();
@@ -206,7 +210,7 @@ describe('BulkChangeStatusDialog resolution comment', () => {
     expect(field).not.toHaveAttribute('aria-required');
     expect(screen.getByText(/satisfying boards that require one/)).toBeInTheDocument();
     expect(screen.queryByText(/This board requires a resolution comment/)).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Update 2 tickets' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
   });
 
   it('flags the dialog as having unsaved changes only while resolution text is present', async () => {

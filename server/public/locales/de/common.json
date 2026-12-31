@@ -1604,7 +1604,19 @@
       "selectService": "Wählen Sie einen Dienst aus.",
       "confirmOverpayment": "Bestätigen Sie die Überzahlung oder geben Sie einen kleineren Betrag ein.",
       "selectDate": "Wählen Sie ein Datum aus.",
-      "selectContractLine": "Wählen Sie eine Vertragszeile aus."
+      "selectContractLine": "Wählen Sie eine Vertragszeile aus.",
+      "addTag": "Fügen Sie mindestens ein Tag hinzu.",
+      "selectCloseStatus": "Wählen Sie einen Abschlussstatus aus.",
+      "selectOption": "Wählen Sie eine Option aus.",
+      "selectAudience": "Wählen Sie aus, wer dies sehen kann.",
+      "enterResolutionForRecipients": "Geben Sie die Lösung für die Empfänger in Cc und Bcc ein.",
+      "selectSourceBoard": "Wählen Sie ein Quellboard aus.",
+      "selectTargetBoard": "Wählen Sie ein Zielboard aus.",
+      "selectMasterTicket": "Wählen Sie ein Hauptticket aus.",
+      "enterResolutionComment": "Geben Sie einen Kommentar zur Lösung ein.",
+      "enterSharedNote": "Geben Sie eine geteilte Notiz ein.",
+      "selectPriority": "Wählen Sie eine Priorität aus.",
+      "selectStatus": "Wählen Sie einen Status aus."
     }
   },
   "pickers": {

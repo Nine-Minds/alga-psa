@@ -2,8 +2,8 @@
 
 import React, { useMemo, useRef } from 'react';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ExternalSystemDefinition } from '@alga-psa/types';
 import { externalRealmFromUrl, renderExternalLinkUrl } from '../../lib/externalSystems';
@@ -52,6 +52,9 @@ interface ExternalLinkFieldsProps {
   onChange: (patch: Partial<ExternalLinkFieldsValue>) => void;
   /** System, external id and realm are immutable once a link exists. */
   lockIdentity?: boolean;
+  /** What the form around the fields asks of them beyond a system and an id. */
+  externalIdError?: string | null;
+  urlError?: string | null;
   /** Show the optional title input (the ticket dialog and the template editor both do). */
   showTitle?: boolean;
   disabled?: boolean;
@@ -64,6 +67,8 @@ export function ExternalLinkFields({
   value,
   onChange,
   lockIdentity = false,
+    externalIdError = null,
+    urlError = null,
   showTitle = true,
   disabled = false,
 }: ExternalLinkFieldsProps) {
@@ -134,8 +139,13 @@ export function ExternalLinkFields({
 
   return (
     <>
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-system`}>{t('externalLinks.fields.system', 'System')}</Label>
+      <FormField
+        label={t('externalLinks.fields.system', 'System')}
+        required
+        error={!lockIdentity && !value.system
+          ? t('externalLinks.errors.systemRequired', 'Choose an external system.')
+          : null}
+      >
         <CustomSelect
           id={`${id}-system`}
           options={systemOptions}
@@ -147,12 +157,16 @@ export function ExternalLinkFields({
               : t('externalLinks.fields.selectSystem', 'Select a system')
           }
           disabled={disabled || lockIdentity || systemsLoading}
-          required
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-external-id`}>{t('externalLinks.fields.externalId', 'External ID')}</Label>
+      <FormField
+        label={t('externalLinks.fields.externalId', 'External ID')}
+        required
+        error={!lockIdentity && !value.externalId.trim()
+          ? t('externalLinks.errors.externalIdRequired', 'External ID is required')
+          : externalIdError}
+      >
         <Input
           id={`${id}-external-id`}
           value={value.externalId}
@@ -160,11 +174,10 @@ export function ExternalLinkFields({
           disabled={disabled || lockIdentity}
           placeholder={t('externalLinks.fields.externalIdPlaceholder', 'e.g. 42 or 1234567890')}
         />
-      </div>
+      </FormField>
 
       {realmField ? (
-        <div className="space-y-label">
-          <Label htmlFor={`${id}-realm`}>{realmField.label}</Label>
+        <FormField label={realmField.label}>
           <Input
             id={`${id}-realm`}
             value={value.realm}
@@ -174,38 +187,42 @@ export function ExternalLinkFields({
             }}
             disabled={disabled || lockIdentity}
           />
-        </div>
+        </FormField>
       ) : null}
 
-      <div className="space-y-label">
-        <Label htmlFor={`${id}-url`}>{t('externalLinks.fields.url', 'URL')}</Label>
-        <Input
-          id={`${id}-url`}
-          type="url"
-          value={value.url}
-          onChange={(event) => changeIdentity({ url: event.target.value })}
-          disabled={disabled}
-          placeholder={
-            (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
-              ? t('externalLinks.fields.urlOptional', 'Optional override')
-              : t('externalLinks.fields.urlRequired', 'https://...')
-          }
-        />
-        {previewHref ? (
-          <p className="break-all text-xs text-[rgb(var(--color-text-500))]">
-            {t('externalLinks.fields.urlPreview', 'Opens:')}{' '}
-            <span className="text-[rgb(var(--color-text-600))]">{previewHref}</span>
-          </p>
-        ) : selectedSystem?.urlTemplate ? (
-          <p className="text-xs text-[rgb(var(--color-text-500))]">
-            {t('externalLinks.fields.urlPreviewIncomplete', 'Fill in the fields above to preview the link.')}
-          </p>
-        ) : null}
-      </div>
+      <FormField
+        label={t('externalLinks.fields.url', 'URL')}
+        required={!!selectedSystem && !selectedSystem.urlTemplate && !selectedSystem.allowTextIdentity}
+        error={urlError}
+      >
+        <div className="space-y-head">
+          <Input
+            id={`${id}-url`}
+            type="url"
+            value={value.url}
+            onChange={(event) => changeIdentity({ url: event.target.value })}
+            disabled={disabled}
+            placeholder={
+              (selectedSystem?.urlTemplate || selectedSystem?.allowTextIdentity)
+                ? t('externalLinks.fields.urlOptional', 'Optional override')
+                : t('externalLinks.fields.urlRequired', 'https://...')
+            }
+          />
+          {previewHref ? (
+            <p className="break-all text-xs text-[rgb(var(--color-text-500))]">
+              {t('externalLinks.fields.urlPreview', 'Opens:')}{' '}
+              <span className="text-[rgb(var(--color-text-600))]">{previewHref}</span>
+            </p>
+          ) : selectedSystem?.urlTemplate ? (
+            <p className="text-xs text-[rgb(var(--color-text-500))]">
+              {t('externalLinks.fields.urlPreviewIncomplete', 'Fill in the fields above to preview the link.')}
+            </p>
+          ) : null}
+        </div>
+      </FormField>
 
       {showTitle ? (
-        <div className="space-y-label">
-          <Label htmlFor={`${id}-title`}>{t('externalLinks.fields.title', 'Title')}</Label>
+        <FormField label={t('externalLinks.fields.title', 'Title')}>
           <Input
             id={`${id}-title`}
             value={value.title}
@@ -214,7 +231,7 @@ export function ExternalLinkFields({
             disabled={disabled}
             placeholder={t('externalLinks.fields.titlePlaceholder', 'Optional, e.g. the article name')}
           />
-        </div>
+        </FormField>
       ) : null}
     </>
   );

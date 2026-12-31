@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import React from 'react';
+import React, { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TICKET_ASSIGNEE_ME, type ITicketListFilters } from '@alga-psa/types';

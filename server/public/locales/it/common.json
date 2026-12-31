@@ -1605,7 +1605,19 @@
       "selectService": "Seleziona un servizio.",
       "confirmOverpayment": "Conferma che il pagamento in eccesso è corretto o inserisci un importo inferiore.",
       "selectDate": "Seleziona una data.",
-      "selectContractLine": "Seleziona una linea di contratto."
+      "selectContractLine": "Seleziona una linea di contratto.",
+      "addTag": "Aggiungi almeno un tag.",
+      "selectCloseStatus": "Seleziona uno stato di chiusura.",
+      "selectOption": "Seleziona un’opzione.",
+      "selectAudience": "Scegli chi può vederlo.",
+      "enterResolutionForRecipients": "Scrivi la soluzione per i destinatari in Cc e Ccn.",
+      "selectSourceBoard": "Seleziona una bacheca di origine.",
+      "selectTargetBoard": "Seleziona una bacheca di destinazione.",
+      "selectMasterTicket": "Seleziona un ticket principale.",
+      "enterResolutionComment": "Inserisci un commento sulla soluzione.",
+      "enterSharedNote": "Inserisci una nota condivisa.",
+      "selectPriority": "Seleziona una priorità.",
+      "selectStatus": "Seleziona uno stato."
     }
   },
   "pickers": {

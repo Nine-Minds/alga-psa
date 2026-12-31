@@ -5,9 +5,12 @@ import { toast } from 'react-hot-toast';
 import { generateUUID } from '@alga-psa/core';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { IUser } from '@alga-psa/types';
@@ -110,35 +113,39 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
         isOpen={isOpen}
         onClose={() => !isSubmitting && setIsOpen(false)}
         title={t('seatResponsibility.handToClientIt', 'Hand to client IT')}
-        className="max-w-lg"
-        footer={(
-          <div className="flex justify-end gap-toolbar">
-            <Button id="ticket-hand-to-client-it-cancel" type="button" variant="outline" disabled={isSubmitting} onClick={() => setIsOpen(false)}>
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button id="ticket-hand-to-client-it-confirm" type="button" disabled={!note.trim() || isSubmitting} onClick={() => void submit()}>
-              {isSubmitting ? t('seatResponsibility.handing', 'Handing over…') : t('seatResponsibility.handToClientIt', 'Hand to client IT')}
-            </Button>
-          </div>
-        )}
+        width="small"
+        footer={
+          <FormActions
+            id="ticket-hand-to-client-it"
+            saveId="ticket-hand-to-client-it-confirm"
+            mode="create"
+            saveLabel={t('seatResponsibility.handToClientIt', 'Hand to client IT')}
+            isSaving={isSubmitting}
+            onCancel={() => setIsOpen(false)}
+            form="ticket-hand-to-client-it-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('seatResponsibility.handPrompt', "Client IT becomes responsible for this ticket and your SLA timers pause until it comes back. The note is shared with the client's technicians.")}
-            </p>
+        <Form id="ticket-hand-to-client-it-form" onSubmit={() => void submit()}>
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('seatResponsibility.handPrompt', "Client IT becomes responsible for this ticket and your SLA timers pause until it comes back. The note is shared with the client's technicians.")}
+          </p>
+          <FormField
+            label={t('seatResponsibility.noteLabel', 'Shared note for client IT')}
+            required
+            error={!note.trim() ? t('common:form.missing.enterSharedNote', { defaultValue: 'Enter a shared note.' }) : null}
+          >
             <TextArea
               id="ticket-hand-to-client-it-note"
-              label={t('seatResponsibility.noteLabel', 'Shared note for client IT')}
-              required
               value={note}
               onChange={(event) => setNote(event.target.value)}
               rows={5}
               maxLength={10000}
             />
+          </FormField>
+          <FormField label={t('seatResponsibility.technicianLabel', 'Technician (optional)')}>
             <UserPicker
               id="ticket-hand-to-client-it-technician"
-              label={t('seatResponsibility.technicianLabel', 'Technician (optional)')}
               value={technicianId}
               onValueChange={setTechnicianId}
               users={technicianUsers}
@@ -147,8 +154,8 @@ export default function TicketResponsibilityControl({ ticketId, state: initialSt
               buttonWidth="full"
               modal
             />
-          </div>
-        </DialogContent>
+          </FormField>
+        </Form>
       </Dialog>
     </>
   );

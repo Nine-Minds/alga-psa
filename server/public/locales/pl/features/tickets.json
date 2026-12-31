@@ -2778,7 +2778,8 @@
         "priority": "Priorytet",
         "category": "Kategoria",
         "assignment": "Przypisanie"
-      }
+      },
+      "attachmentHelp": "Wybierz kontakt, lokalizację i zasoby do powiązania z każdym zgłoszeniem."
     },
     "sections": {
       "clients": "Klienci",

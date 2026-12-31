@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /// <reference types="@testing-library/jest-dom/vitest" />
 
-import React from "react";
+import React, { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -110,7 +110,7 @@ vi.mock("./useTicketRichTextUploadSession", () => ({
 
 vi.mock("@alga-psa/ui/lib/i18n/client", () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string | { defaultValue?: string }) => typeof fallback === "string" ? fallback : fallback?.defaultValue ?? _key,
   }),
 }));
 
@@ -199,14 +199,18 @@ describe("TicketResolutionDialog", () => {
       ),
     ).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: "Resolve and close" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "  Replaced the failed switch.  " },
     });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Close status"), {
+    fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "resolved" },
     });
     expect(confirm).toBeEnabled();
@@ -285,7 +289,7 @@ describe("TicketResolutionDialog", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "   " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -325,7 +329,7 @@ describe("TicketResolutionDialog", () => {
     );
     uploadSessionMock.resetDraftTracking.mockClear();
 
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "Resolved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -354,7 +358,7 @@ describe("TicketResolutionDialog", () => {
     );
     uploadSessionMock.resetDraftTracking.mockClear();
 
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "Resolved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -376,10 +380,10 @@ describe("TicketResolutionDialog", () => {
     };
     const { rerender } = render(<TicketResolutionDialog {...props} isOpen />);
 
-    fireEvent.change(screen.getByLabelText("Close status"), {
+    fireEvent.change(screen.getByRole("combobox"), {
       target: { value: "closed" },
     });
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "Temporary draft" },
     });
     fireEvent.click(
@@ -388,8 +392,8 @@ describe("TicketResolutionDialog", () => {
     rerender(<TicketResolutionDialog {...props} isOpen={false} />);
     rerender(<TicketResolutionDialog {...props} isOpen />);
 
-    expect(screen.getByLabelText("Close status")).toHaveValue("");
-    expect(screen.getByLabelText("Resolution")).toHaveValue("");
+    expect(screen.getByRole("combobox")).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Resolution" })).toHaveValue("");
     expect(
       screen.getByRole("checkbox", { name: "Don't notify the customer" }),
     ).not.toBeChecked();
@@ -412,7 +416,7 @@ describe("TicketResolutionDialog", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Close status")).toHaveValue("closed");
+    expect(screen.getByRole("combobox")).toHaveValue("closed");
   });
 
   it("submits contact and internal notification suppression", () => {
@@ -440,7 +444,7 @@ describe("TicketResolutionDialog", () => {
     fireEvent.click(contactSuppression);
     expect(internalSuppression).toBeEnabled();
     fireEvent.click(internalSuppression);
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "Resolved" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -472,10 +476,10 @@ describe("TicketResolutionDialog", () => {
       />,
     );
 
-    const internalToggle = screen.getByRole("switch", { name: "Mark as internal" });
+    const internalToggle = screen.getByRole("switch");
     expect(internalToggle).toHaveAttribute("aria-checked", "false");
     fireEvent.click(internalToggle);
-    fireEvent.change(screen.getByLabelText("Resolution"), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
       target: { value: "Swapped the PSU; no client-facing detail." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -523,7 +527,7 @@ describe("TicketResolutionDialog", () => {
       fireEvent.keyDown(ccInput(), { key: "Enter" });
       fireEvent.change(bccInput(), { target: { value: "boss@msp.test" } });
       fireEvent.keyDown(bccInput(), { key: "Enter" });
-      fireEvent.change(screen.getByLabelText("Resolution"), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
         target: { value: "Replaced the switch." },
       });
       fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -544,10 +548,10 @@ describe("TicketResolutionDialog", () => {
       fireEvent.click(toggle());
       fireEvent.change(ccInput(), { target: { value: "vendor@acme.test" } });
       fireEvent.keyDown(ccInput(), { key: "Enter" });
-      fireEvent.click(screen.getByRole("switch", { name: "Mark as internal" }));
+      fireEvent.click(screen.getByRole("switch"));
       // Hidden, not discarded: turning Internal off brings the row back.
       expect(ccInput()).toBeNull();
-      fireEvent.change(screen.getByLabelText("Resolution"), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
         target: { value: "Swapped the PSU." },
       });
       fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -565,7 +569,7 @@ describe("TicketResolutionDialog", () => {
       const onConfirm = vi.fn().mockResolvedValue(true);
       render(<TicketResolutionDialog {...ccBccProps} isOpen onConfirm={onConfirm} />);
 
-      fireEvent.change(screen.getByLabelText("Resolution"), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
         target: { value: "Replaced the switch." },
       });
       const confirm = screen.getByRole("button", { name: "Resolve and close" });
@@ -574,7 +578,9 @@ describe("TicketResolutionDialog", () => {
       fireEvent.click(toggle());
       fireEvent.change(ccInput(), { target: { value: "not-an-address" } });
       fireEvent.keyDown(ccInput(), { key: "Enter" });
-      expect(confirm).toBeDisabled();
+      expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
 
       fireEvent.change(ccInput(), { target: { value: "vendor@acme.test" } });
       fireEvent.keyDown(ccInput(), { key: "Enter" });
@@ -593,11 +599,13 @@ describe("TicketResolutionDialog", () => {
       fireEvent.click(toggle());
       fireEvent.change(ccInput(), { target: { value: "vendor@acme.test" } });
       fireEvent.keyDown(ccInput(), { key: "Enter" });
-      expect(confirm).toBeDisabled();
+      expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
       fireEvent.submit(document.getElementById("ticket-resolution-close-form")!);
       expect(onConfirm).not.toHaveBeenCalled();
 
-      fireEvent.change(screen.getByLabelText("Resolution"), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
         target: { value: "Replaced the switch." },
       });
       expect(confirm).toBeEnabled();
@@ -636,7 +644,7 @@ describe("TicketResolutionDialog", () => {
       );
 
       expect(toggle()).toBeNull();
-      fireEvent.change(screen.getByLabelText("Resolution"), {
+      fireEvent.change(screen.getByRole("textbox", { name: "Resolution" }), {
         target: { value: "Replaced the switch." },
       });
       fireEvent.click(screen.getByRole("button", { name: "Resolve and close" }));
@@ -661,8 +669,8 @@ describe("TicketResolutionDialog", () => {
     };
     const { rerender } = render(<TicketResolutionDialog {...props} isOpen />);
 
-    fireEvent.click(screen.getByRole("switch", { name: "Mark as internal" }));
-    expect(screen.getByRole("switch", { name: "Mark as internal" })).toHaveAttribute(
+    fireEvent.click(screen.getByRole("switch"));
+    expect(screen.getByRole("switch")).toHaveAttribute(
       "aria-checked",
       "true",
     );
@@ -670,7 +678,7 @@ describe("TicketResolutionDialog", () => {
     rerender(<TicketResolutionDialog {...props} isOpen={false} />);
     rerender(<TicketResolutionDialog {...props} isOpen />);
 
-    expect(screen.getByRole("switch", { name: "Mark as internal" })).toHaveAttribute(
+    expect(screen.getByRole("switch")).toHaveAttribute(
       "aria-checked",
       "false",
     );

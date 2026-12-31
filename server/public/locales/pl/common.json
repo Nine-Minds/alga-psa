@@ -1612,7 +1612,19 @@
       "selectService": "Wybierz usługę.",
       "confirmOverpayment": "Potwierdź, że nadpłata jest prawidłowa, lub podaj mniejszą kwotę.",
       "selectDate": "Wybierz datę.",
-      "selectContractLine": "Wybierz linię kontraktu."
+      "selectContractLine": "Wybierz linię kontraktu.",
+      "addTag": "Dodaj co najmniej jeden tag.",
+      "selectCloseStatus": "Wybierz status zamknięcia.",
+      "selectOption": "Wybierz opcję.",
+      "selectAudience": "Wybierz, kto może to zobaczyć.",
+      "enterResolutionForRecipients": "Wpisz rozwiązanie dla odbiorców DW i UDW.",
+      "selectSourceBoard": "Wybierz tablicę źródłową.",
+      "selectTargetBoard": "Wybierz tablicę docelową.",
+      "selectMasterTicket": "Wybierz zgłoszenie główne.",
+      "enterResolutionComment": "Wpisz komentarz do rozwiązania.",
+      "enterSharedNote": "Wpisz udostępnioną notatkę.",
+      "selectPriority": "Wybierz priorytet.",
+      "selectStatus": "Wybierz status."
     }
   },
   "pickers": {

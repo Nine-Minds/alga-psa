@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { PrioritySelect } from '@alga-psa/ui/components/tickets/PrioritySelect';
 import type { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from 'react-i18next';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
@@ -45,8 +47,6 @@ export default function BulkChangePriorityDialog({
     }
   }, [isOpen, defaultNotificationSuppression]);
 
-  const canConfirm = !!priorityId;
-
   const handleConfirm = async () => {
     if (!priorityId) return;
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
@@ -59,11 +59,26 @@ export default function BulkChangePriorityDialog({
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={t('bulk.priority.dialogTitle', 'Change priority for selected tickets')}
-      className="max-w-md"
+      width="small"
+      footer={
+        <FormActions
+          id="bulk-change-priority"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="create"
+          saveLabel={t('bulk.priority.confirm', {
+            count: ticketCount,
+            defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
+          })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-change-priority-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="bulk-change-priority-form" onSubmit={() => void handleConfirm()}>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
+          <Alert variant="destructive">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.priority.failedHeading', 'Priority could not be updated on the following tickets:')}
@@ -78,41 +93,30 @@ export default function BulkChangePriorityDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-block text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {t('bulk.priority.message', 'Set the priority for {{count}} selected ticket(s):', { count: ticketCount })}
         </div>
-        <div className="mb-block">
-          <PrioritySelect
-            id={`${idPrefix}-picker`}
-            options={options}
-            value={priorityId}
-            onValueChange={setPriorityId}
-            placeholder={t('bulk.priority.placeholder', 'Select a priority')}
-            disabled={isSubmitting}
-          />
-        </div>
-        <div className="mb-block">
-          <TicketNotificationSuppressionControl
+        <FormField
+            label={t('fields.priority', 'Priority')}
+            required
+            error={!priorityId ? t('common:form.missing.selectPriority', { defaultValue: 'Select a priority.' }) : null}
+          >
+            <PrioritySelect
+              id={`${idPrefix}-picker`}
+              options={options}
+              value={priorityId}
+              onValueChange={setPriorityId}
+              placeholder={t('bulk.priority.placeholder', 'Select a priority')}
+              disabled={isSubmitting}
+            />
+          </FormField>
+        <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
             onChange={setNotificationSuppression}
             disabled={isSubmitting}
           />
-        </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || !canConfirm}>
-            {isSubmitting
-              ? t('bulk.priority.submitting', 'Updating...')
-              : t('bulk.priority.confirm', {
-                  count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
-                })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

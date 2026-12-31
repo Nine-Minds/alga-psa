@@ -8,7 +8,7 @@
  * are inert stubs; the real selection hook, BulkTicketActionBar and BulkActionBar run.
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

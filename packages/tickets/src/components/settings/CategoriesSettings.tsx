@@ -25,11 +25,10 @@ import {
   type ActionPermissionError,
   type ActionResultMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { NumericInput } from '@alga-psa/ui/components/NumericInput';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
-import { Label } from '@alga-psa/ui/components/Label';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ListFilterToolbar } from '@alga-psa/ui/components/ListFilterToolbar';
 import { selectFilter } from '@alga-psa/ui/components/ListFilters';
@@ -45,6 +44,9 @@ import {
   DropdownMenuItem,
 } from '@alga-psa/ui/components/DropdownMenu';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import QuickAddCategory from '../QuickAddCategory';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -245,11 +247,6 @@ const CategoriesSettings = (): React.JSX.Element => {
         return;
       }
 
-      if (!formData.category_name.trim()) {
-        setError(t('settings.categories.nameRequired', 'Category name is required'));
-        return;
-      }
-
       const updateData: any = {
         category_name: formData.category_name,
         display_order: formData.display_order
@@ -279,10 +276,6 @@ const CategoriesSettings = (): React.JSX.Element => {
 
   const handleImport = async () => {
     try {
-      if (!importTargetBoard) {
-        toast.error(t('settings.categories.importBoardRequired', 'Please select a board for the imported categories'));
-        return;
-      }
 
       // Check if any selected subcategories don't have their parent selected
       const selectedSubcategories = availableReferenceCategories.filter(cat => 
@@ -570,45 +563,60 @@ const CategoriesSettings = (): React.JSX.Element => {
         isDeleting={isDeleteProcessing}
       />
 
-      <Dialog isOpen={showCopyDialog} onClose={() => { setShowCopyDialog(false); resetCopyDialog(); }} title={t('settings.categories.copyTitle', 'Copy categories to another board')} className="max-w-2xl" footer={(
-        <div className="flex justify-end gap-toolbar">
-          <Button id="cancel-copy-categories" variant="outline" disabled={isCopyingCategories} onClick={() => { setShowCopyDialog(false); resetCopyDialog(); }}>{t('actions.cancel', 'Cancel')}</Button>
-          <Button id="confirm-copy-categories" onClick={handleCopyCategories} disabled={isCopyingCategories || !copySourceBoard || !copyTargetBoard || !selectedCopyCategories.length}>{isCopyingCategories ? t('settings.categories.copying', 'Copying…') : t('settings.categories.copySelected', 'Copy selected')}</Button>
-        </div>
-      )}>
-        <DialogContent>
-          <div className="space-y-field">
-            <div className="space-y-label">
-              <Label htmlFor="copy-source-board">{t('settings.categories.copySourceLabel', 'Source board')}</Label>
-              <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} className="w-full" />
-            </div>
-            <div className="space-y-label">
-              <Label htmlFor="copy-target-board">{t('settings.categories.copyTargetLabel', 'Target board')}</Label>
-              {/* R2: an ITIL board holds exactly its own copy of the standard set, so it is never a copy target. */}
-              <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} className="w-full" />
-            </div>
-            {copySourceBoard && (() => {
-              const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
-              const parents = sourceCategories.filter(category => !category.parent_category);
-              if (parents.length === 0) return <p className="text-sm text-[rgb(var(--color-text-500))]">{t('settings.categories.copyEmpty', 'No categories on this board.')}</p>;
-              return <div className="space-y-block" aria-busy={isCopyingCategories}>
-                {parents.map(parent => {
-                  const children = sourceCategories.filter(category => category.parent_category === parent.category_id);
-                  return <div key={parent.category_id}>
-                    <label className="flex items-center gap-toolbar">
-                      <Checkbox id={`copy-category-${parent.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(parent.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, ...children.map(child => child.category_id)])] : selectedCopyCategories.filter(id => id !== parent.category_id && !children.some(child => child.category_id === id)))} />
-                      {parent.category_name}
-                    </label>
-                    {children.map(child => <label key={child.category_id} className="ml-6 flex items-center gap-toolbar">
-                      <Checkbox id={`copy-category-${child.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(child.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, child.category_id])] : selectedCopyCategories.filter(id => id !== child.category_id))} />
-                      {child.category_name}
-                    </label>)}
-                  </div>;
-                })}
-              </div>;
-            })()}
-          </div>
-        </DialogContent>
+      <Dialog
+        isOpen={showCopyDialog}
+        onClose={() => { setShowCopyDialog(false); resetCopyDialog(); }}
+        title={t('settings.categories.copyTitle', 'Copy categories to another board')}
+        footer={
+          <FormActions
+            id="categories-settings"
+            cancelId="cancel-copy-categories"
+            saveId="confirm-copy-categories"
+            mode="create"
+            saveLabel={t('settings.categories.copySelected', 'Copy selected')}
+            onCancel={() => { setShowCopyDialog(false); resetCopyDialog(); }}
+            form="categories-settings-form"
+          />
+        }
+      >
+        <Form id="categories-settings-form" onSubmit={() => void handleCopyCategories()}>
+          <FormField
+            label={t('settings.categories.copySourceLabel', 'Source board')}
+            required
+            error={!copySourceBoard
+              ? t('common:form.missing.selectSourceBoard', { defaultValue: 'Select a source board.' })
+              : null}
+          >
+            <CustomSelect id="copy-source-board" value={copySourceBoard} disabled={isCopyingCategories} onValueChange={(value) => { setCopySourceBoard(value); setCopyTargetBoard(''); setSelectedCopyCategories([]); }} options={activeBoards.map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copySourceBoard', 'Select source board')} />
+          </FormField>
+          <FormField
+            label={t('settings.categories.copyTargetLabel', 'Target board')}
+            required
+            error={!copyTargetBoard
+              ? t('common:form.missing.selectTargetBoard', { defaultValue: 'Select a target board.' })
+              : null}
+          >
+            <CustomSelect id="copy-target-board" value={copyTargetBoard} disabled={isCopyingCategories} onValueChange={setCopyTargetBoard} options={activeBoards.filter(board => board.board_id !== copySourceBoard && board.category_type !== 'itil').map(board => ({ value: board.board_id || '', label: board.board_name || '' }))} placeholder={t('settings.categories.copyTargetBoard', 'Select target board')} />
+          </FormField>
+          {copySourceBoard && (() => {
+            const sourceCategories = categories.filter(category => category.board_id === copySourceBoard);
+            const parents = sourceCategories.filter(category => !category.parent_category);
+            if (parents.length === 0) return <p className="text-sm text-[rgb(var(--color-text-500))]">{t('settings.categories.copyEmpty', 'No categories on this board.')}</p>;
+            return <div className="space-y-block" aria-busy={isCopyingCategories}>
+              {parents.map(parent => {
+                const children = sourceCategories.filter(category => category.parent_category === parent.category_id);
+                return <div key={parent.category_id}>
+                  <FormField layout="inline" label={parent.category_name}>
+                    <Checkbox id={`copy-category-${parent.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(parent.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, ...children.map(child => child.category_id)])] : selectedCopyCategories.filter(id => id !== parent.category_id && !children.some(child => child.category_id === id)))} />
+                  </FormField>
+                  {children.map(child => <FormField key={child.category_id} layout="inline" label={child.category_name}>
+                    <Checkbox id={`copy-category-${child.category_id}`} disabled={isCopyingCategories} checked={selectedCopyCategories.includes(child.category_id)} onChange={(event) => setSelectedCopyCategories(event.target.checked ? [...new Set([...selectedCopyCategories, parent.category_id, child.category_id])] : selectedCopyCategories.filter(id => id !== child.category_id))} />
+                  </FormField>)}
+                </div>;
+              })}
+            </div>;
+          })()}
+        </Form>
       </Dialog>
 
       <QuickAddCategory
@@ -628,25 +636,6 @@ const CategoriesSettings = (): React.JSX.Element => {
       />
 
       {editingCategory && (() => {
-        const editFooter = (
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="cancel-category-dialog"
-              variant="outline"
-              onClick={() => {
-                setShowAddEditDialog(false);
-                setEditingCategory(null);
-                setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
-                setError(null);
-              }}
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button id="save-category-button" onClick={handleSaveCategory}>
-              {t('actions.update', 'Update')}
-            </Button>
-          </div>
-        );
         return (
         <Dialog
           isOpen={showAddEditDialog}
@@ -657,92 +646,79 @@ const CategoriesSettings = (): React.JSX.Element => {
             setError(null);
           }}
           title={t('settings.categories.editTitle', 'Edit category')}
-          footer={editFooter}
+          footer={
+            <FormActions
+              id="categories-settings-2"
+              cancelId="cancel-category-dialog"
+              saveId="save-category-button"
+              mode="edit"
+              onCancel={() => {
+                setShowAddEditDialog(false);
+                setEditingCategory(null);
+                setFormData({ category_name: '', display_order: 0, board_id: '', parent_category: '' });
+                setError(null);
+              }}
+              form="categories-settings-2-form"
+            />
+          }
         >
-          <DialogContent>
-            <div className="space-y-field">
-              {error && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
-                </Alert>
-              )}
-              <div>
-                <Label htmlFor="category_name" required>{t('settings.categories.categoryName', 'Category name')}</Label>
-                <Input
-                  id="category_name"
-                  value={formData.category_name}
-                  onChange={(e) => setFormData({ ...formData, category_name: e.target.value })}
-                  placeholder={t('settings.categories.enterCategoryName', 'Enter category name')}
-                />
-              </div>
-              {!editingCategory.parent_category && (
-                <>
-                  <div>
-                    <Label htmlFor="board_id">{t('fields.board', 'Board')}</Label>
-                    <CustomSelect
-                      value={formData.board_id}
-                      onValueChange={(value) => setFormData({ ...formData, board_id: value })}
-                      options={boards
-                        .filter(ch => ch.board_id === editingCategory.board_id || (!ch.is_inactive && ch.category_type !== 'itil'))
-                        .map(ch => ({
-                          value: ch.board_id || '',
-                          label: ch.board_name || ''
-                        }))}
-                      placeholder={t('settings.categories.selectBoard', 'Select a board')}
-                      className="w-full"
-                    />
-                  </div>
-                  {formData.board_id !== editingCategory.board_id && (
-                    <Alert>
-                      <AlertDescription>
-                        {t('settings.categories.boardChangeWarning', 'Changing the board for this parent category will also update all its subcategories to the same board.')}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </>
-              )}
-              <div>
-                <Label htmlFor="display_order">{t('settings.categories.displayOrder', 'Display order')}</Label>
-                <NumericInput
-                  id="display_order"
-                  maxDecimals={0}
-                  value={formData.display_order}
-                  onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
-                />
-                <p className="text-xs text-muted-foreground mt-help">
-                  {t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}
-                </p>
-              </div>
-            </div>
-          </DialogContent>
+          <Form id="categories-settings-2-form" onSubmit={() => void handleSaveCategory()} error={error}>
+            <FormField
+              label={t('settings.categories.categoryName', 'Category name')}
+              required
+              error={!formData.category_name.trim()
+                ? t('settings.categories.nameRequired', 'Category name is required')
+                : null}
+            >
+              <Input
+                id="category_name"
+                value={formData.category_name}
+                onChange={(e) => setFormData({ ...formData, category_name: e.target.value })}
+                placeholder={t('settings.categories.enterCategoryName', 'Enter category name')}
+              />
+            </FormField>
+            {!editingCategory.parent_category && (
+              <>
+                <FormField label={t('fields.board', 'Board')}>
+                  <CustomSelect
+                    value={formData.board_id}
+                    onValueChange={(value) => setFormData({ ...formData, board_id: value })}
+                    options={boards
+                      .filter(ch => ch.board_id === editingCategory.board_id || (!ch.is_inactive && ch.category_type !== 'itil'))
+                      .map(ch => ({
+                        value: ch.board_id || '',
+                        label: ch.board_name || ''
+                      }))}
+                    placeholder={t('settings.categories.selectBoard', 'Select a board')}
+                  />
+                </FormField>
+                {formData.board_id !== editingCategory.board_id && (
+                  <Alert>
+                    <AlertDescription>
+                      {t('settings.categories.boardChangeWarning', 'Changing the board for this parent category will also update all its subcategories to the same board.')}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </>
+            )}
+            <FormField
+              label={t('settings.categories.displayOrder', 'Display order')}
+              help={t('settings.categories.displayOrderHelp', 'Controls the order in which categories appear in dropdown menus throughout the platform. Lower numbers appear first.')}
+            >
+              <NumericInput
+                id="display_order"
+                maxDecimals={0}
+                value={formData.display_order}
+                onChange={(value) => setFormData({ ...formData, display_order: value ?? 0 })}
+              />
+            </FormField>
+          </Form>
         </Dialog>
         );
       })()}
 
       {/* Import Dialog */}
       {(() => {
-        const importFooter = (
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="cancel-import-categories-dialog"
-              variant="outline"
-              onClick={() => {
-                setShowImportDialog(false);
-                setSelectedImportCategories([]);
-                setImportTargetBoard('');
-              }}
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="import-selected-categories"
-              onClick={handleImport}
-              disabled={selectedImportCategories.length === 0 || !importTargetBoard}
-            >
-              {t('settings.categories.importSelected', 'Import selected')}
-            </Button>
-          </div>
-        );
         return (
       <Dialog
         isOpen={showImportDialog && importConflicts.length === 0}
@@ -752,100 +728,114 @@ const CategoriesSettings = (): React.JSX.Element => {
           setImportTargetBoard('');
         }}
         title={t('settings.categories.importTitle', 'Import standard categories')}
-        className="max-w-3xl"
-        footer={importFooter}
+        footer={
+          <FormActions
+            id="categories-settings-3"
+            cancelId="cancel-import-categories-dialog"
+            saveId="import-selected-categories"
+            mode="create"
+            saveLabel={t('settings.categories.importSelected', 'Import selected')}
+            onCancel={() => {
+              setShowImportDialog(false);
+              setSelectedImportCategories([]);
+              setImportTargetBoard('');
+            }}
+            form="categories-settings-3-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-field">
-            {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
-              <p className="text-muted-foreground">{t('settings.categories.noStandardCategories', 'No standard categories available to import.')}</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t('settings.categories.importDescription', 'Select standard categories to import into your organization:')}
-                </p>
-                
-                <div className="space-y-label">
-                  <label className="text-sm font-medium">{t('settings.categories.targetBoard', 'Target board *')}</label>
-                  <CustomSelect
-                    value={importTargetBoard}
-                    onValueChange={setImportTargetBoard}
-                    options={activeBoards
-                      .filter(ch => ch.category_type !== 'itil')
-                      .map(ch => ({
-                        value: ch.board_id || '',
-                        label: ch.board_name || ''
-                      }))}
-                    placeholder={t('settings.categories.targetBoardPlaceholder', 'Select a board for imported categories')}
-                    className="w-full"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.categories.targetBoardHelp', 'All imported categories will be assigned to this board')}
-                  </p>
-                </div>
-                <div className="border rounded-md">
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                    <div className="w-8">
-                      <Checkbox
-                        id="select-all-categories-checkbox"
-                        checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
-                        onChange={(e) => {
-                          if ((e.target as HTMLInputElement).checked) {
-                            setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
-                          } else {
-                            setSelectedImportCategories([]);
-                          }
-                        }}
-                      />
-                    </div>
-                    <div className="flex-1">{t('settings.categories.nameColumn', 'Name')}</div>
-                    <div className="flex-1">{t('settings.categories.descriptionColumn', 'Description')}</div>
-                    <div className="w-24 text-center">{t('settings.categories.orderColumn', 'Order')}</div>
-                  </div>
-                  <div className="max-h-[350px] overflow-y-auto">
-                    {(() => {
-                      // Organize categories hierarchically
-                      const parentCategories = availableReferenceCategories.filter(cat => !cat.parent_category_uuid);
-                      const organizedCategories: any[] = [];
-                      
-                      parentCategories.forEach(parent => {
-                        organizedCategories.push(parent);
-                        // Add children immediately after parent
-                        const children = availableReferenceCategories.filter(
-                          cat => cat.parent_category_uuid === parent.id
-                        );
-                        organizedCategories.push(...children);
-                      });
-                      
-                      return organizedCategories.map((category) => {
-                        const isSubcategory = !!category.parent_category_uuid;
-                        
-                        // Calculate order display for subcategories
-                        let orderDisplay: React.ReactNode;
-                        if (isSubcategory) {
-                          const siblingSubcategories = organizedCategories.filter(
-                            cat => cat.parent_category_uuid === category.parent_category_uuid
-                          );
-                          const orderWithinParent = siblingSubcategories.findIndex(cat => cat.id === category.id) + 1;
-                          orderDisplay = (
-                            <div className="flex items-center justify-end pr-4">
-                              <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
-                              <span className="text-gray-500 dark:text-gray-400 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-                                {orderWithinParent}
-                              </span>
-                            </div>
-                          );
+        <Form id="categories-settings-3-form" onSubmit={() => void handleImport()}>
+          {!availableReferenceCategories || availableReferenceCategories.length === 0 ? (
+            <p className="text-muted-foreground">{t('settings.categories.noStandardCategories', 'No standard categories available to import.')}</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t('settings.categories.importDescription', 'Select standard categories to import into your organization:')}
+              </p>
+
+              <FormField
+                label={t('settings.categories.targetBoard', 'Target board')}
+                required
+                help={t('settings.categories.targetBoardHelp', 'All imported categories will be assigned to this board')}
+                error={!importTargetBoard
+                  ? t('settings.categories.importBoardRequired', 'Please select a board for the imported categories')
+                  : null}
+              >
+                <CustomSelect
+                  value={importTargetBoard}
+                  onValueChange={setImportTargetBoard}
+                  options={activeBoards
+                    .filter(ch => ch.category_type !== 'itil')
+                    .map(ch => ({
+                      value: ch.board_id || '',
+                      label: ch.board_name || ''
+                    }))}
+                  placeholder={t('settings.categories.targetBoardPlaceholder', 'Select a board for imported categories')}
+                />
+              </FormField>
+              <div className="border rounded-md">
+                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                  <div className="w-8">
+                    <Checkbox
+                      id="select-all-categories-checkbox"
+                      checked={availableReferenceCategories.length > 0 && selectedImportCategories.length === availableReferenceCategories.length}
+                      onChange={(e) => {
+                        if ((e.target as HTMLInputElement).checked) {
+                          setSelectedImportCategories(availableReferenceCategories.map(cat => cat.id));
                         } else {
-                          orderDisplay = (
-                            <span className="font-normal">{category.display_order}</span>
-                          );
+                          setSelectedImportCategories([]);
                         }
-                        
-                        return (
+                      }}
+                    />
+                  </div>
+                  <div className="flex-1">{t('settings.categories.nameColumn', 'Name')}</div>
+                  <div className="flex-1">{t('settings.categories.descriptionColumn', 'Description')}</div>
+                  <div className="w-24 text-center">{t('settings.categories.orderColumn', 'Order')}</div>
+                </div>
+                <div className="max-h-[350px] overflow-y-auto">
+                  {(() => {
+                    // Organize categories hierarchically
+                    const parentCategories = availableReferenceCategories.filter(cat => !cat.parent_category_uuid);
+                    const organizedCategories: any[] = [];
+
+                    parentCategories.forEach(parent => {
+                      organizedCategories.push(parent);
+                      // Add children immediately after parent
+                      const children = availableReferenceCategories.filter(
+                        cat => cat.parent_category_uuid === parent.id
+                      );
+                      organizedCategories.push(...children);
+                    });
+
+                    return organizedCategories.map((category) => {
+                      const isSubcategory = !!category.parent_category_uuid;
+
+                      // Calculate order display for subcategories
+                      let orderDisplay: React.ReactNode;
+                      if (isSubcategory) {
+                        const siblingSubcategories = organizedCategories.filter(
+                          cat => cat.parent_category_uuid === category.parent_category_uuid
+                        );
+                        const orderWithinParent = siblingSubcategories.findIndex(cat => cat.id === category.id) + 1;
+                        orderDisplay = (
+                          <div className="flex items-center justify-end pr-4">
+                            <CornerDownRight className="h-3 w-3 text-muted-foreground mr-1" />
+                            <span className="text-gray-500 dark:text-gray-400 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+                              {orderWithinParent}
+                            </span>
+                          </div>
+                        );
+                      } else {
+                        orderDisplay = (
+                          <span className="font-normal">{category.display_order}</span>
+                        );
+                      }
+
+                      return (
                         <div 
                           key={category.id} 
                           className={`flex items-center space-x-toolbar p-2 hover:bg-muted/30 border-b ${
-                            isSubcategory ? 'pl-8' : ''
+                          isSubcategory ? 'pl-8' : ''
                           }`}
                         >
                           <div className="w-8">
@@ -855,12 +845,12 @@ const CategoriesSettings = (): React.JSX.Element => {
                               onChange={(e) => {
                                 if ((e.target as HTMLInputElement).checked) {
                                   const categoriesToAdd = [category.id];
-                                  
+
                                   // If selecting a subcategory, ensure parent is also selected
                                   if (isSubcategory && !selectedImportCategories.includes(category.parent_category_uuid)) {
                                     categoriesToAdd.push(category.parent_category_uuid);
                                   }
-                                  
+
                                   // If selecting a parent category, also select its children
                                   if (!isSubcategory) {
                                     const children = availableReferenceCategories.filter(
@@ -868,7 +858,7 @@ const CategoriesSettings = (): React.JSX.Element => {
                                     );
                                     categoriesToAdd.push(...children.map(c => c.id));
                                   }
-                                  
+
                                   setSelectedImportCategories([
                                     ...selectedImportCategories,
                                     ...categoriesToAdd.filter(id => !selectedImportCategories.includes(id))
@@ -904,36 +894,18 @@ const CategoriesSettings = (): React.JSX.Element => {
                         </div>
                       );
                     });
-                    })()}
-                  </div>
+                  })()}
                 </div>
-              </>
-            )}
-          </div>
-        </DialogContent>
+              </div>
+            </>
+          )}
+        </Form>
       </Dialog>
         );
       })()}
 
       {/* Conflict Resolution Dialog */}
       {(() => {
-        const conflictFooter = (
-          <div className="flex justify-end space-x-2">
-            <Button
-              id="cancel-categories-conflict-dialog"
-              variant="outline"
-              onClick={() => {
-                setImportConflicts([]);
-                setConflictResolutions({});
-              }}
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button id="import-categories-with-resolutions" onClick={handleImport}>
-              {t('settings.categories.importWithResolutions', 'Import with resolutions')}
-            </Button>
-          </div>
-        );
         return (
       <Dialog
         isOpen={importConflicts.length > 0}
@@ -942,99 +914,110 @@ const CategoriesSettings = (): React.JSX.Element => {
           setConflictResolutions({});
         }}
         title={t('settings.categories.conflictsTitle', 'Resolve import conflicts')}
-        footer={conflictFooter}
+        footer={
+          <FormActions
+            id="categories-settings-4"
+            cancelId="cancel-categories-conflict-dialog"
+            saveId="import-categories-with-resolutions"
+            mode="create"
+            saveLabel={t('settings.categories.importWithResolutions', 'Import with resolutions')}
+            onCancel={() => {
+              setImportConflicts([]);
+              setConflictResolutions({});
+            }}
+            form="categories-settings-4-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-block">
-            <p className="text-sm text-muted-foreground">
-              {t('settings.categories.importConflictDescription', 'The following items have conflicts. Choose how to resolve each:')}
-            </p>
-            <div className="space-y-block max-h-[400px] overflow-y-auto">
-              {importConflicts.map((conflict) => {
-                const itemId = conflict.referenceItem.id;
-                const resolution = conflictResolutions[itemId];
-                
-                return (
-                  <div key={itemId} className="border rounded-lg p-tile space-y-block">
-                    <div className="font-medium">{conflict.referenceItem.category_name}</div>
-                    
-                    {conflict.conflictType === 'name' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t('settings.categories.categoryNameConflict', 'A category with this name already exists.')}
-                        </p>
-                        <div className="space-y-field">
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'skip'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'skip' }
-                              })}
-                            />
-                            <span>{t('settings.categories.skipItem', 'Skip this item')}</span>
-                          </label>
-                          <label className="flex items-center space-x-toolbar">
-                            <input
-                              type="radio"
-                              name={`conflict-${itemId}`}
-                              checked={resolution?.action === 'rename'}
-                              onChange={() => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { action: 'rename', newName: conflict.referenceItem.category_name + ' (2)' }
-                              })}
-                            />
-                            <span>{t('settings.categories.renameTo', 'Import with new name:')}</span>
-                          </label>
-                          {resolution?.action === 'rename' && (
-                            <Input
-                              value={resolution.newName || ''}
-                              onChange={(e) => setConflictResolutions({
-                                ...conflictResolutions,
-                                [itemId]: { ...resolution, newName: e.target.value }
-                              })}
-                              className="ml-6"
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    
-                    {conflict.conflictType === 'order' && (
-                      <div className="space-y-head">
-                        <p className="text-sm text-muted-foreground">
-                          {t(
-                            'settings.categories.displayOrderConflict',
-                            'Display order {{order}} is already in use.',
-                            { order: conflict.referenceItem.display_order }
-                          )}
-                        </p>
+        <Form id="categories-settings-4-form" onSubmit={() => void handleImport()}>
+          <p className="text-sm text-muted-foreground">
+            {t('settings.categories.importConflictDescription', 'The following items have conflicts. Choose how to resolve each:')}
+          </p>
+          <div className="space-y-block max-h-[400px] overflow-y-auto">
+            {importConflicts.map((conflict) => {
+              const itemId = conflict.referenceItem.id;
+              const resolution = conflictResolutions[itemId];
+
+              return (
+                <div key={itemId} className="border rounded-lg p-tile space-y-block">
+                  <div className="font-medium">{conflict.referenceItem.category_name}</div>
+
+                  {conflict.conflictType === 'name' && (
+                    <div className="space-y-head">
+                      <p className="text-sm text-muted-foreground">
+                        {t('settings.categories.categoryNameConflict', 'A category with this name already exists.')}
+                      </p>
+                      <div className="space-y-field">
                         <label className="flex items-center space-x-toolbar">
                           <input
                             type="radio"
                             name={`conflict-${itemId}`}
-                            checked={resolution?.action === 'reorder'}
+                            checked={resolution?.action === 'skip'}
                             onChange={() => setConflictResolutions({
                               ...conflictResolutions,
-                              [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
+                              [itemId]: { action: 'skip' }
                             })}
                           />
-                          <span>
-                            {t('settings.categories.importWithOrder', 'Import with order {{order}}', {
-                              order: conflict.suggestedOrder,
-                            })}
-                          </span>
+                          <span>{t('settings.categories.skipItem', 'Skip this item')}</span>
                         </label>
+                        <label className="flex items-center space-x-toolbar">
+                          <input
+                            type="radio"
+                            name={`conflict-${itemId}`}
+                            checked={resolution?.action === 'rename'}
+                            onChange={() => setConflictResolutions({
+                              ...conflictResolutions,
+                              [itemId]: { action: 'rename', newName: conflict.referenceItem.category_name + ' (2)' }
+                            })}
+                          />
+                          <span>{t('settings.categories.renameTo', 'Import with new name:')}</span>
+                        </label>
+                        {resolution?.action === 'rename' && (
+                          <Input
+                            value={resolution.newName || ''}
+                            onChange={(e) => setConflictResolutions({
+                              ...conflictResolutions,
+                              [itemId]: { ...resolution, newName: e.target.value }
+                            })}
+                            className="ml-6"
+                          />
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                    </div>
+                  )}
+
+                  {conflict.conflictType === 'order' && (
+                    <div className="space-y-head">
+                      <p className="text-sm text-muted-foreground">
+                        {t(
+                          'settings.categories.displayOrderConflict',
+                          'Display order {{order}} is already in use.',
+                          { order: conflict.referenceItem.display_order }
+                        )}
+                      </p>
+                      <label className="flex items-center space-x-toolbar">
+                        <input
+                          type="radio"
+                          name={`conflict-${itemId}`}
+                          checked={resolution?.action === 'reorder'}
+                          onChange={() => setConflictResolutions({
+                            ...conflictResolutions,
+                            [itemId]: { action: 'reorder', newOrder: conflict.suggestedOrder }
+                          })}
+                        />
+                        <span>
+                          {t('settings.categories.importWithOrder', 'Import with order {{order}}', {
+                            order: conflict.suggestedOrder,
+                          })}
+                        </span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        </DialogContent>
+        </Form>
       </Dialog>
         );
       })()}

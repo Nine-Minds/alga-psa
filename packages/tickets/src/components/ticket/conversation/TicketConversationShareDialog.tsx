@@ -5,7 +5,9 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CONVERSATION_FILE_MAX_COUNT } from '@alga-psa/conversations';
 import type { ConversationDraft } from '@alga-psa/conversations';
@@ -100,35 +102,47 @@ export function TicketConversationShareDialog({ id, ticketId, sourceCommentId, d
 
   const close = () => { if (!inFlight.current) onClose(); };
   return (
-    <Dialog id={id} isOpen onClose={close} title={t('sharing.title')} className="max-w-lg"
-      footer={<FormActions id={id} mode="create" saveId={`${id}-prepare`}
-        saveLabel={t(confirm ? 'sharing.replaceSaved' : 'sharing.prepare')}
-        isSaving={busy} saveDisabled={!chosen || !files} onCancel={close} onSave={() => void prepare()} />}>
-      <DialogContent>
-        <div className="space-y-3" aria-busy={busy || (!files && !error)}>
-          <div>
-            <CustomSelect id={`${id}-destination`} value={destination} disabled={busy}
-              label={t('sharing.destination')} placeholder={t('sharing.chooseDestination')}
-              options={destinations.map(({ conversationId, label }) => ({ value: conversationId ?? MAIN_STREAM, label }))}
-              onValueChange={(value) => { setDestination(value); setConfirm(null); if (files) setError(null); }} />
-          </div>
-          {!files && !error && <p role="status">{t('sharing.loadingFiles')}</p>}
-          {files && files.length > 0 && (
-            <fieldset className="space-y-2" disabled={busy}>
-              <legend>{t('sharing.files')}</legend>
-              {files.map(({ fileId, fileName }) => (
-                <Checkbox key={fileId} id={`${id}-file-${fileId}`} label={fileName}
+    <Dialog
+      id={id}
+      isOpen
+      onClose={close}
+      title={t('sharing.title')}
+      footer={
+        <FormActions
+          id={id}
+          mode="create"
+          saveId={`${id}-prepare`}
+          saveLabel={t(confirm ? 'sharing.replaceSaved' : 'sharing.prepare')}
+          isSaving={busy}
+          onCancel={close}
+          form="ticket-conversation-share-form"
+        />
+      }
+    >
+      <Form id="ticket-conversation-share-form" onSubmit={() => void prepare()}>
+        <FormField label={t('sharing.destination')}>
+          <CustomSelect id={`${id}-destination`} value={destination} disabled={busy} placeholder={t('sharing.chooseDestination')}
+            options={destinations.map(({ conversationId, label }) => ({ value: conversationId ?? MAIN_STREAM, label }))}
+            onValueChange={(value) => { setDestination(value); setConfirm(null); if (files) setError(null); }} />
+        </FormField>
+        {!files && !error && <p role="status">{t('sharing.loadingFiles')}</p>}
+        {files && files.length > 0 && (
+          <fieldset className="space-y-2" disabled={busy}>
+            <legend>{t('sharing.files')}</legend>
+            {files.map(({ fileId, fileName }) => (
+              <FormField key={fileId} layout="inline" label={fileName}>
+                <Checkbox id={`${id}-file-${fileId}`}
                   checked={selected.includes(fileId)}
                   disabled={selected.length >= CONVERSATION_FILE_MAX_COUNT && !selected.includes(fileId)}
                   onChange={({ target }) => setSelected((previous) => target.checked
                     ? [...previous, fileId] : previous.filter((value) => value !== fileId))} />
-              ))}
-            </fieldset>
-          )}
-          {error && <Alert variant="destructive"><AlertDescription>{t(`sharing.${error}`)}</AlertDescription></Alert>}
-          {confirm && <p role="status" className="text-sm">{t('sharing.replaceSavedMessage')}</p>}
-        </div>
-      </DialogContent>
+              </FormField>
+            ))}
+          </fieldset>
+        )}
+        {error && <Alert variant="destructive"><AlertDescription>{t(`sharing.${error}`)}</AlertDescription></Alert>}
+        {confirm && <p role="status" className="text-sm">{t('sharing.replaceSavedMessage')}</p>}
+      </Form>
     </Dialog>
   );
 }

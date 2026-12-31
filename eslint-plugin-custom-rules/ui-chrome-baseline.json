@@ -3874,30 +3874,8 @@
   "packages/tickets/src/components/BoardTabStrip.tsx": {
     "ui-page-spacing": 3
   },
-  "packages/tickets/src/components/BulkAddTagsDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/tickets/src/components/BulkAssignTicketsDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/tickets/src/components/BulkBundleDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-overlay-spacing": 2,
-    "ui-raw-label": 1
-  },
-  "packages/tickets/src/components/BulkChangePriorityDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
   "packages/tickets/src/components/BulkChangeStatusDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
-  },
-  "packages/tickets/src/components/BulkHandoffDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/tickets/src/components/BulkSetDueDateDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-raw-label": 2
   },
   "packages/tickets/src/components/BundleStatusPropagationDialog.tsx": {
     "ui-page-spacing": 4
@@ -3912,8 +3890,6 @@
     "ui-page-spacing": 5
   },
   "packages/tickets/src/components/TicketExportDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-dialog-heading": 2,
     "ui-overlay-spacing": 3,
     "ui-raw-button": 1
   },
@@ -3933,7 +3909,7 @@
     "ui-page-spacing": 1
   },
   "packages/tickets/src/components/TicketingDashboard.tsx": {
-    "ui-dialog-footer": 2,
+    "ui-dialog-footer": 1,
     "ui-list-spacing": 11,
     "ui-raw-button": 3
   },
@@ -3948,14 +3924,10 @@
     "ui-list-spacing": 1
   },
   "packages/tickets/src/components/recurring/AddRecurringClientsDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-overlay-spacing": 1
   },
   "packages/tickets/src/components/recurring/AssetRuleMatchesPreview.tsx": {
     "ui-page-spacing": 1
-  },
-  "packages/tickets/src/components/recurring/RecurringClientOverridesDialog.tsx": {
-    "ui-dialog-heading": 1
   },
   "packages/tickets/src/components/recurring/RecurringClientsSection.tsx": {
     "ui-page-spacing": 1
@@ -3969,7 +3941,6 @@
     "ui-raw-button": 1
   },
   "packages/tickets/src/components/settings/BoardsSettings.tsx": {
-    "ui-dialog-footer": 3,
     "ui-dialog-heading": 7,
     "ui-error-text": 2,
     "ui-overlay-spacing": 44,
@@ -3980,17 +3951,14 @@
     "ui-settings-group": 2
   },
   "packages/tickets/src/components/settings/CategoriesSettings.tsx": {
-    "ui-dialog-footer": 4,
-    "ui-overlay-spacing": 9,
-    "ui-page-spacing": 13,
-    "ui-raw-label": 6
+    "ui-overlay-spacing": 8,
+    "ui-page-spacing": 10,
+    "ui-raw-label": 3
   },
   "packages/tickets/src/components/settings/DisplaySettings.tsx": {
     "ui-settings-spacing": 1
   },
   "packages/tickets/src/components/templates/TicketTemplateEditor.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1,
     "ui-page-spacing": 2,
     "ui-record-spacing": 2
   },
@@ -4001,32 +3969,22 @@
     "ui-dialog-footer": 1,
     "ui-dialog-heading": 1,
     "ui-error-text": 1,
-    "ui-overlay-spacing": 16
-  },
-  "packages/tickets/src/components/ticket/ClosedMasterChoiceFields.tsx": {
-    "ui-page-spacing": 3,
-    "ui-raw-label": 1
+    "ui-overlay-spacing": 15
   },
   "packages/tickets/src/components/ticket/CommentEmailRecipientsControl.tsx": {
     "ui-error-text": 2,
     "ui-page-spacing": 3
   },
   "packages/tickets/src/components/ticket/CommentItem.tsx": {
-    "ui-dialog-footer": 1,
     "ui-editor-look": 1,
     "ui-page-spacing": 24
   },
   "packages/tickets/src/components/ticket/CommentMetadataDebugModal.tsx": {
-    "ui-dialog-footer": 1,
     "ui-dialog-heading": 2,
     "ui-overlay-spacing": 1
   },
   "packages/tickets/src/components/ticket/CommentTimeLogControl.tsx": {
     "ui-page-spacing": 2
-  },
-  "packages/tickets/src/components/ticket/NewTicketConversationDialog.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 1
   },
   "packages/tickets/src/components/ticket/OpenerCommentRow.tsx": {
     "ui-page-spacing": 8
@@ -4063,9 +4021,8 @@
     "ui-page-spacing": 2
   },
   "packages/tickets/src/components/ticket/TicketDetails.tsx": {
-    "ui-dialog-footer": 4,
-    "ui-dialog-heading": 1,
-    "ui-overlay-spacing": 3,
+    "ui-dialog-footer": 1,
+    "ui-overlay-spacing": 2,
     "ui-page-spacing": 27,
     "ui-raw-button": 2
   },
@@ -4073,8 +4030,7 @@
     "ui-page-spacing": 11
   },
   "packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx": {
-    "ui-dialog-footer": 1,
-    "ui-error-text": 2,
+    "ui-error-text": 1,
     "ui-page-spacing": 5
   },
   "packages/tickets/src/components/ticket/TicketFixedFeeServicesCard.tsx": {
@@ -4096,16 +4052,8 @@
     "ui-page-spacing": 3
   },
   "packages/tickets/src/components/ticket/TicketProperties.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 30,
-    "ui-raw-button": 3,
-    "ui-raw-label": 4
-  },
-  "packages/tickets/src/components/ticket/TicketResolutionDialog.tsx": {
-    "ui-dialog-footer": 1
-  },
-  "packages/tickets/src/components/ticket/TicketResponsibilityControl.tsx": {
-    "ui-dialog-footer": 1
+    "ui-raw-button": 3
   },
   "packages/tickets/src/components/ticket/TicketStopwatchControls.tsx": {
     "ui-page-spacing": 13,
@@ -4140,7 +4088,6 @@
     "ui-page-spacing": 2
   },
   "packages/tickets/src/components/ticket/bento/SlaClockDetailDialog.tsx": {
-    "ui-dialog-footer": 1,
     "ui-page-spacing": 9
   },
   "packages/tickets/src/components/ticket/bento/SlaClocksTile.tsx": {
@@ -4168,7 +4115,7 @@
     "ui-page-spacing": 5
   },
   "packages/tickets/src/components/ticket/conversation/TicketConversationShareDialog.tsx": {
-    "ui-overlay-spacing": 2
+    "ui-overlay-spacing": 1
   },
   "packages/tickets/src/components/ticketListFilters.tsx": {
     "ui-page-spacing": 1

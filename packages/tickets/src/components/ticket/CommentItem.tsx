@@ -45,9 +45,12 @@ import { OpenerCommentRow } from './OpenerCommentRow';
 import { CommentMetadataDebugModal } from './CommentMetadataDebugModal';
 import { isNonEmptyCommentMetadata } from './commentMetadataDebug';
 import { dateToWallTimeString, formatMinutesAsHoursAndMinutes, getUserTimeZone, zonedWallTimeToUtc } from '@alga-psa/core';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { TicketMessageSharing } from './conversation/TicketMessageSharing';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 
 interface CommentItemProps {
   id?: string;
@@ -409,21 +412,24 @@ const CommentItem: React.FC<CommentItemProps> = ({
     setEditedContent(blocks);
     onContentChange(blocks);
   };
-  const handleReschedule = async () => {
-    if (!canEdit) return;
-    const timeZone = conversation.scheduled_publish_tz || getUserTimeZone();
-    let date: Date;
+  const rescheduleTimeZone = conversation.scheduled_publish_tz || getUserTimeZone();
+  const readRescheduleTime = (): { date?: Date; problem?: string } => {
+    if (!reschedulePublishAt) return { problem: t('conversation.publishTimeRequired', 'Choose a publication time') };
     try {
-      if (!reschedulePublishAt) throw new Error(t('conversation.publishTimeRequired', 'Choose a publication time'));
-      date = zonedWallTimeToUtc(dateToWallTimeString(reschedulePublishAt), timeZone);
-      if (date.getTime() <= Date.now()) throw new Error(t('conversation.publishTimeInPast', 'Choose a future publication time'));
-    } catch (error) {
-      setRescheduleError(error instanceof Error ? error.message : t('conversation.publishTimeInvalid', 'Choose a valid publication time'));
-      return;
+      const date = zonedWallTimeToUtc(dateToWallTimeString(reschedulePublishAt), rescheduleTimeZone);
+      return date.getTime() <= Date.now()
+        ? { problem: t('conversation.publishTimeInPast', 'Choose a future publication time') }
+        : { date };
+    } catch {
+      return { problem: t('conversation.publishTimeInvalid', 'Choose a valid publication time') };
     }
+  };
+  const handleReschedule = async () => {
+    const { date } = readRescheduleTime();
+    if (!canEdit || !date) return;
     setIsScheduleMutating(true);
     try {
-      await rescheduleScheduledComment(commentId, date.toISOString(), timeZone);
+      await rescheduleScheduledComment(commentId, date.toISOString(), rescheduleTimeZone);
       runTicketRefresh(dataSource, 'reload');
     } catch {
       setRescheduleError(t('conversation.scheduledCommentChangeFailed', 'Unable to change this scheduled comment. Refresh and try again.'));
@@ -1054,22 +1060,35 @@ const CommentItem: React.FC<CommentItemProps> = ({
         isOpen={canEdit && isRescheduleOpen}
         onClose={() => setIsRescheduleOpen(false)}
         title={t('conversation.rescheduleComment', 'Reschedule comment')}
-        className="max-w-md"
-        footer={<div className="flex justify-end gap-toolbar"><Button id={`reschedule-comment-${commentId}-close`} variant="ghost" onClick={() => setIsRescheduleOpen(false)}>{t('common.cancel', 'Cancel')}</Button><Button id={`reschedule-comment-${commentId}-save`} disabled={isScheduleMutating} onClick={() => void handleReschedule()}>{t('conversation.reschedule', 'Reschedule')}</Button></div>}
+        width="small"
+        footer={
+          <FormActions
+            id="comment-item"
+            cancelId={`reschedule-comment-${commentId}-close`}
+            saveId={`reschedule-comment-${commentId}-save`}
+            mode="create"
+            saveLabel={t('conversation.reschedule', 'Reschedule')}
+            isSaving={isScheduleMutating}
+            onCancel={() => setIsRescheduleOpen(false)}
+            form="comment-item-form"
+          />
+        }
       >
-        <DialogContent>
-          <div className="space-y-help">
+        <Form id="comment-item-form" onSubmit={() => void handleReschedule()} error={rescheduleError}>
+          <FormField
+            label={`${t('conversation.publishAt', 'Publish at')} (${rescheduleTimeZone})`}
+            required
+            error={readRescheduleTime().problem}
+          >
             <DateTimePicker
               id={`reschedule-comment-${commentId}-at`}
-              label={`${t('conversation.publishAt', 'Publish at')} (${conversation.scheduled_publish_tz || getUserTimeZone()})`}
               value={reschedulePublishAt}
               onChange={(date) => { setReschedulePublishAt(date); setRescheduleError(null); }}
               minDate={new Date()}
               clearable
             />
-            {rescheduleError && <p role="alert" className="text-sm text-[rgb(var(--color-accent-500))]">{rescheduleError}</p>}
-          </div>
-        </DialogContent>
+          </FormField>
+          </Form>
       </Dialog>
     </div>
   );

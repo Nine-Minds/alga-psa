@@ -2766,7 +2766,8 @@
         "priority": "Priority",
         "category": "Category",
         "assignment": "Assignment"
-      }
+      },
+      "attachmentHelp": "Choose the contact, location and assets to link to each ticket."
     },
     "sections": {
       "clients": "Clients",

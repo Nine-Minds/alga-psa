@@ -208,7 +208,19 @@
       "selectService": "Selecione um serviço.",
       "confirmOverpayment": "Confirme que o pagamento a maior está correto ou digite um valor menor.",
       "selectDate": "Selecione uma data.",
-      "selectContractLine": "Selecione uma linha de contrato."
+      "selectContractLine": "Selecione uma linha de contrato.",
+      "addTag": "Adicione pelo menos uma etiqueta.",
+      "selectCloseStatus": "Selecione um status de fechamento.",
+      "selectOption": "Selecione uma opção.",
+      "selectAudience": "Escolha quem pode ver.",
+      "enterResolutionForRecipients": "Escreva a solução para os destinatários em Cc e Cco.",
+      "selectSourceBoard": "Selecione um quadro de origem.",
+      "selectTargetBoard": "Selecione um quadro de destino.",
+      "selectMasterTicket": "Selecione um chamado principal.",
+      "enterResolutionComment": "Insira um comentário sobre a solução.",
+      "enterSharedNote": "Insira uma nota compartilhada.",
+      "selectPriority": "Selecione uma prioridade.",
+      "selectStatus": "Selecione um status."
     }
   },
   "pickers": {

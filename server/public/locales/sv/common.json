@@ -207,7 +207,19 @@
       "selectService": "Välj en tjänst.",
       "confirmOverpayment": "Bekräfta att överbetalningen stämmer eller ange ett lägre belopp.",
       "selectDate": "Välj ett datum.",
-      "selectContractLine": "Välj en avtalsrad."
+      "selectContractLine": "Välj en avtalsrad.",
+      "addTag": "Lägg till minst en tagg.",
+      "selectCloseStatus": "Välj en stängningsstatus.",
+      "selectOption": "Välj ett alternativ.",
+      "selectAudience": "Välj vem som kan se det.",
+      "enterResolutionForRecipients": "Skriv lösningen för mottagarna av kopia och hemlig kopia.",
+      "selectSourceBoard": "Välj en källtavla.",
+      "selectTargetBoard": "Välj en måltavla.",
+      "selectMasterTicket": "Välj ett huvudärende.",
+      "enterResolutionComment": "Ange en kommentar om lösningen.",
+      "enterSharedNote": "Ange en delad anteckning.",
+      "selectPriority": "Välj en prioritet.",
+      "selectStatus": "Välj en status."
     }
   },
   "pickers": {

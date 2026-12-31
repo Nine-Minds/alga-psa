@@ -1604,7 +1604,19 @@
       "selectService": "Selecteer een dienst.",
       "confirmOverpayment": "Bevestig dat de overbetaling klopt of voer een lager bedrag in.",
       "selectDate": "Selecteer een datum.",
-      "selectContractLine": "Selecteer een contractregel."
+      "selectContractLine": "Selecteer een contractregel.",
+      "addTag": "Voeg ten minste één tag toe.",
+      "selectCloseStatus": "Kies een afsluitstatus.",
+      "selectOption": "Kies een optie.",
+      "selectAudience": "Kies wie dit mag zien.",
+      "enterResolutionForRecipients": "Schrijf de oplossing voor de ontvangers in cc en bcc.",
+      "selectSourceBoard": "Kies een bronbord.",
+      "selectTargetBoard": "Kies een doelbord.",
+      "selectMasterTicket": "Kies een hoofdticket.",
+      "enterResolutionComment": "Voer een opmerking over de oplossing in.",
+      "enterSharedNote": "Voer een gedeelde notitie in.",
+      "selectPriority": "Kies een prioriteit.",
+      "selectStatus": "Kies een status."
     }
   },
   "pickers": {

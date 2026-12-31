@@ -28,6 +28,8 @@ interface TicketDocumentsSectionProps {
   allowLinkExistingDocuments?: boolean;
   /** When false, do not expose rich-text/block document creation. */
   allowBlockDocuments?: boolean;
+  /** Off where the surrounding dialog already names it. */
+  showTitle?: boolean;
 }
 
 const EMPTY_DOCUMENTS: IDocument[] = [];
@@ -42,7 +44,8 @@ const TicketDocumentsSection: React.FC<TicketDocumentsSectionProps> = ({
   allowDocumentSharing = true,
   allowLinkExistingDocuments = true,
   allowBlockDocuments = true,
-}) => {
+  showTitle = true,
+  }) => {
   const router = useRouter();
   const dataSource = useTicketDataSource();
   const { getDocumentByTicketId, renderDocuments } = useDocumentsCrossFeature();
@@ -109,11 +112,13 @@ const TicketDocumentsSection: React.FC<TicketDocumentsSectionProps> = ({
         }
       >
         <div className="p-card">
-          <div className="flex justify-between items-center mb-head">
-            <h2 className={isBento ? 'text-sm font-semibold text-[rgb(var(--color-text-800))]' : 'text-xl font-bold'}>
-              {t('title', 'Documents')}
-            </h2>
-          </div>
+          {showTitle && (
+            <div className="flex justify-between items-center mb-head">
+              <h2 className={isBento ? 'text-sm font-semibold text-[rgb(var(--color-text-800))]' : 'text-xl font-bold'}>
+                {t('title', 'Documents')}
+              </h2>
+            </div>
+          )}
           {renderDocuments({
             id: `${id}-documents`,
             documents,

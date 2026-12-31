@@ -2,14 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import type { IClientLocation, IContact } from '@alga-psa/types';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Label } from '@alga-psa/ui/components/Label';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import Spinner from '@alga-psa/ui/components/Spinner';
+import { FormSection } from '@alga-psa/ui/components/FormSection';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientLocations, getContactsByClient } from '../../actions/clientLookupActions';
 import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
@@ -206,27 +207,17 @@ export function RecurringClientOverridesDialog({
     }
   };
 
-  const footer = (
-    <FormActions
-      id={idPrefix}
-      mode="edit"
-      isSaving={saving}
-      saveDisabled={!draft}
-      onCancel={onClose}
-      onSave={() => void save()}
-    />
-  );
-
   const none = t('recurring.overrides.noneValue', 'None');
 
   const groupBlock = (group: GroupKey, title: string, enabled: boolean, body: React.ReactNode) => (
-    <section key={group} className="space-y-field rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+    <div key={group} className="space-y-field">
+      <FormField layout="inline" label={title}>
       <Checkbox
         id={`${idPrefix}-${group}-override`}
-        label={title}
         checked={enabled}
         onChange={(event) => toggleGroup(group, event.target.checked)}
       />
+      </FormField>
       {enabled ? (
         body
       ) : (
@@ -236,7 +227,7 @@ export function RecurringClientOverridesDialog({
           })}
         </p>
       )}
-    </section>
+    </div>
   );
 
   return (
@@ -244,64 +235,68 @@ export function RecurringClientOverridesDialog({
       id={idPrefix}
       isOpen={isOpen}
       onClose={onClose}
-      className="max-w-2xl"
       allowOverflow
       title={t('recurring.overrides.title', 'Settings for {{client}}', { client: client?.client_name ?? '' })}
-      footer={footer}
+      width="sections"
+      footer={
+        <FormActions
+          id={idPrefix}
+          mode="edit"
+          isSaving={saving}
+          onCancel={onClose}
+          form="recurring-client-overrides-form"
+        />
+      }
     >
-      <DialogContent>
-        {loadError && (
-          <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>
-        )}
+      <Form id="recurring-client-overrides-form" onSubmit={() => void save()} error={loadError ?? saveError}>
         {!loadError && (!detail || !draft || reference.loading) && (
           <div className="flex justify-center py-empty" role="status"><Spinner size="md" /></div>
         )}
         {detail && draft && client && !reference.loading && (
-          <div className="space-y-block">
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('recurring.overrides.intro', 'Choose the ticket fields this client sets differently from the recurring ticket. Everything else is inherited and follows later changes to the recurring ticket.')}
-            </p>
-            {saveError && (
-              <Alert variant="destructive"><AlertDescription>{saveError}</AlertDescription></Alert>
-            )}
+          <>
+            <FormSection
+              title={t('recurring.overrides.title', 'Settings for {{client}}', { client: client.client_name })}
+              description={t('recurring.overrides.intro')}
+            >
+              {groupBlock('board', t('recurring.overrides.groups.board', 'Override board and status'), draft.board !== null,
+                draft.board && (
+                  <BoardStatusFields
+                    idPrefix={`${idPrefix}-board`} reference={reference} value={draft.board}
+                    onChange={(board) => setDraft({ ...draft, board })}
+                  />
+                ))}
+              {groupBlock('priority', t('recurring.overrides.groups.priority', 'Override priority'), draft.priority !== null,
+                draft.priority !== null && (
+                  <PriorityField
+                    idPrefix={`${idPrefix}-priority`} reference={reference}
+                    boardId={draft.board?.board_id ?? detail.effective_fields.board_id ?? ''}
+                    value={draft.priority}
+                    onChange={(priority) => setDraft({ ...draft, priority })}
+                  />
+                ))}
+              {groupBlock('category', t('recurring.overrides.groups.category', 'Override category'), draft.category !== null,
+                draft.category && (
+                  <CategoryField
+                    idPrefix={`${idPrefix}-category`} reference={reference}
+                    boardId={draft.board?.board_id ?? detail.effective_fields.board_id ?? ''}
+                    value={draft.category}
+                    onChange={(category) => setDraft({ ...draft, category })}
+                  />
+                ))}
+              {groupBlock('assignment', t('recurring.overrides.groups.assignment', 'Override assignment'), draft.assignment !== null,
+                draft.assignment && (
+                  <AssignmentFields
+                    idPrefix={`${idPrefix}-assignment`} reference={reference} value={draft.assignment}
+                    onChange={(assignment) => setDraft({ ...draft, assignment })}
+                  />
+                ))}
 
-            {groupBlock('board', t('recurring.overrides.groups.board', 'Override board and status'), draft.board !== null,
-              draft.board && (
-                <BoardStatusFields
-                  idPrefix={`${idPrefix}-board`} reference={reference} value={draft.board}
-                  onChange={(board) => setDraft({ ...draft, board })}
-                />
-              ))}
-            {groupBlock('priority', t('recurring.overrides.groups.priority', 'Override priority'), draft.priority !== null,
-              draft.priority !== null && (
-                <PriorityField
-                  idPrefix={`${idPrefix}-priority`} reference={reference}
-                  boardId={draft.board?.board_id ?? detail.effective_fields.board_id ?? ''}
-                  value={draft.priority}
-                  onChange={(priority) => setDraft({ ...draft, priority })}
-                />
-              ))}
-            {groupBlock('category', t('recurring.overrides.groups.category', 'Override category'), draft.category !== null,
-              draft.category && (
-                <CategoryField
-                  idPrefix={`${idPrefix}-category`} reference={reference}
-                  boardId={draft.board?.board_id ?? detail.effective_fields.board_id ?? ''}
-                  value={draft.category}
-                  onChange={(category) => setDraft({ ...draft, category })}
-                />
-              ))}
-            {groupBlock('assignment', t('recurring.overrides.groups.assignment', 'Override assignment'), draft.assignment !== null,
-              draft.assignment && (
-                <AssignmentFields
-                  idPrefix={`${idPrefix}-assignment`} reference={reference} value={draft.assignment}
-                  onChange={(assignment) => setDraft({ ...draft, assignment })}
-                />
-              ))}
-
-            <section className="space-y-field">
-              <h3 className="text-sm font-semibold">{t('recurring.overrides.attachedTo', 'Attached to the generated ticket')}</h3>
-              <div>
-                <Label htmlFor={`${idPrefix}-contact`}>{t('recurring.overrides.contact', 'Contact')}</Label>
+            </FormSection>
+            <FormSection
+              title={t('recurring.overrides.attachedTo', 'Attached to the generated ticket')}
+              description={t('recurring.overrides.attachmentHelp')}
+            >
+              <FormField label={t('recurring.overrides.contact', 'Contact')}>
                 <ContactPicker
                   id={`${idPrefix}-contact`}
                   contacts={contacts}
@@ -323,9 +318,8 @@ export function RecurringClientOverridesDialog({
                     });
                   }}
                 />
-              </div>
-              <div>
-                <Label htmlFor={`${idPrefix}-location`}>{t('recurring.overrides.location', 'Location')}</Label>
+              </FormField>
+              <FormField label={t('recurring.overrides.location', 'Location')}>
                 <CustomSelect
                   id={`${idPrefix}-location`}
                   value={draft.locationId}
@@ -338,7 +332,7 @@ export function RecurringClientOverridesDialog({
                     })),
                   ]}
                 />
-              </div>
+              </FormField>
               {renderAssetPicker?.({
                 id: `${idPrefix}-assets`,
                 clientId: client.client_id,
@@ -346,10 +340,10 @@ export function RecurringClientOverridesDialog({
                 label: t('recurring.overrides.assets', 'Assets'),
                 onChange: (assetIds) => setDraft({ ...draft, assetIds }),
               })}
-            </section>
-          </div>
+            </FormSection>
+          </>
         )}
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

@@ -2628,7 +2628,8 @@
         "priority": "Prioritet",
         "category": "Kategori",
         "assignment": "Tilldelning"
-      }
+      },
+      "attachmentHelp": "Välj kontakt, plats och tillgångar att koppla till varje ärende."
     },
     "sections": {
       "clients": "Kunder",

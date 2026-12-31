@@ -207,7 +207,19 @@
       "selectService": "⟦Şḗŀḗƈŧ ȧ şḗřṽīƈḗ.⟧",
       "confirmOverpayment": "⟦Ƈȯƞƒīřḿ ŧħȧŧ ŧħḗ ȯṽḗřƥȧẏḿḗƞŧ īş řīɠħŧ, ȯř ḗƞŧḗř ȧ şḿȧŀŀḗř ȧḿȯŭƞŧ.⟧",
       "selectDate": "⟦Şḗŀḗƈŧ ȧ ḓȧŧḗ.⟧",
-      "selectContractLine": "⟦Şḗŀḗƈŧ ȧ ƈȯƞŧřȧƈŧ ŀīƞḗ.⟧"
+      "selectContractLine": "⟦Şḗŀḗƈŧ ȧ ƈȯƞŧřȧƈŧ ŀīƞḗ.⟧",
+      "addTag": "⟦Ȧḓḓ ȧŧ ŀḗȧşŧ ȯƞḗ ŧȧɠ.⟧",
+      "selectCloseStatus": "⟦Şḗŀḗƈŧ ȧ ƈŀȯşḗ şŧȧŧŭş.⟧",
+      "selectOption": "⟦Şḗŀḗƈŧ ȧƞ ȯƥŧīȯƞ.⟧",
+      "selectAudience": "⟦Ƈħȯȯşḗ ẇħȯ ƈȧƞ şḗḗ īŧ.⟧",
+      "enterResolutionForRecipients": "⟦Ẇřīŧḗ ŧħḗ řḗşȯŀŭŧīȯƞ ŧħȧŧ ŧħḗ Ƈƈ ȧƞḓ Ɓƈƈ řḗƈīƥīḗƞŧş ɠḗŧ.⟧",
+      "selectSourceBoard": "⟦Şḗŀḗƈŧ ȧ şȯŭřƈḗ ƀȯȧřḓ.⟧",
+      "selectTargetBoard": "⟦Şḗŀḗƈŧ ȧ ŧȧřɠḗŧ ƀȯȧřḓ.⟧",
+      "selectMasterTicket": "⟦Şḗŀḗƈŧ ȧ ḿȧşŧḗř ŧīƈķḗŧ.⟧",
+      "enterResolutionComment": "⟦Ḗƞŧḗř ȧ řḗşȯŀŭŧīȯƞ ƈȯḿḿḗƞŧ.⟧",
+      "enterSharedNote": "⟦Ḗƞŧḗř ȧ şħȧřḗḓ ƞȯŧḗ.⟧",
+      "selectPriority": "⟦Şḗŀḗƈŧ ȧ ƥřīȯřīŧẏ.⟧",
+      "selectStatus": "⟦Şḗŀḗƈŧ ȧ şŧȧŧŭş.⟧"
     }
   },
   "pickers": {

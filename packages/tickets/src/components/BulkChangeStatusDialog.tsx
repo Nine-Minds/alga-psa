@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import CustomSelect, { type SelectOption } from '@alga-psa/ui/components/CustomSelect';
-import { Label } from '@alga-psa/ui/components/Label';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useTranslation } from 'react-i18next';
 import { isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { previewBulkBundleStatusPropagationAction } from '../actions/ticketBundleActions';
@@ -130,14 +131,9 @@ export default function BulkChangeStatusDialog({
   const isClosingStatus = !!selectedStatusId && (closedStatusIds ?? []).includes(selectedStatusId);
   const trimmedResolution = resolution.trim();
   const isResolutionRequired = isClosingStatus && resolutionRequired;
-  const canConfirm =
-    !!selectedStatusId &&
-    !isLoadingStatuses &&
-    !isLoadingPreviews &&
-    (!isResolutionRequired || trimmedResolution.length > 0);
 
   const handleConfirm = async () => {
-    if (!selectedStatusId) return;
+    if (!selectedStatusId || isLoadingStatuses || isLoadingPreviews) return;
     const options: BulkStatusConfirmOptions = {
       ...(notificationSuppression.suppressContactNotifications ? notificationSuppression : {}),
       ...(hasBundleMasters
@@ -158,11 +154,22 @@ export default function BulkChangeStatusDialog({
       hasUnsavedChanges={trimmedResolution.length > 0}
       id={`${idPrefix}-dialog`}
       title={t('bulk.status.dialogTitle', 'Change status for selected tickets')}
-      className="max-w-md"
+      width="small"
+      footer={
+        <FormActions
+          id="bulk-change-status"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="edit"
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-change-status-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="bulk-change-status-form" onSubmit={() => void handleConfirm()}>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
+          <Alert variant="destructive">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.status.failedHeading', 'Status could not be updated on the following tickets:')}
@@ -177,70 +184,74 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-block text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {t('bulk.status.message', 'Set the status for {{count}} selected ticket(s):', { count: ticketCount })}
         </div>
-        <div className="mb-block">
-          <CustomSelect
-            id={`${idPrefix}-picker`}
-            options={statuses}
-            value={selectedStatusId}
-            onValueChange={setSelectedStatusId}
-            placeholder={
-              isLoadingStatuses
-                ? t('bulk.status.loading', 'Loading statuses...')
-                : t('bulk.status.placeholder', 'Select a status')
-            }
-            disabled={isLoadingStatuses || isSubmitting}
-          />
-        </div>
+        <FormField
+            label={t('fields.status', 'Status')}
+            required
+            error={!selectedStatusId ? t('common:form.missing.selectStatus', { defaultValue: 'Select a status.' }) : null}
+          >
+            <CustomSelect
+              id={`${idPrefix}-picker`}
+              options={statuses}
+              value={selectedStatusId}
+              onValueChange={setSelectedStatusId}
+              placeholder={
+                isLoadingStatuses
+                  ? t('bulk.status.loading', 'Loading statuses...')
+                  : t('bulk.status.placeholder', 'Select a status')
+              }
+              disabled={isLoadingStatuses || isSubmitting}
+            />
+          </FormField>
         {isClosingStatus && (
-          <div className="mb-field space-y-field">
-            <TextArea
-              id={`${idPrefix}-resolution`}
-              label={
+        <>
+        <FormField
+          label={
                 isResolutionRequired
                   ? t('bulk.status.resolutionLabelRequired', 'Resolution comment')
                   : t('bulk.status.resolutionLabel', 'Resolution comment (optional)')
               }
-              value={resolution}
-              onChange={(event) => setResolution(event.target.value)}
-              placeholder={t(
-                'bulk.status.resolutionPlaceholder',
-                'Describe how these tickets were resolved',
-              )}
-              rows={3}
-              disabled={isSubmitting}
-              required={isResolutionRequired}
-              aria-required={isResolutionRequired ? 'true' : undefined}
-              aria-describedby={`${idPrefix}-resolution-hint`}
-            />
-            <div className="flex items-center gap-toolbar">
+          required={isResolutionRequired}
+          help={isResolutionRequired
+                ? t(
+                  'bulk.status.resolutionRequiredHint',
+                  'This board requires a resolution comment before tickets can be closed.',
+                )
+                : t(
+                  'bulk.status.resolutionHelper',
+                  'Saved as the resolution on each selected ticket, satisfying boards that require one before closing.',
+                )}
+          error={isResolutionRequired && !trimmedResolution
+            ? t('common:form.missing.enterResolutionComment', { defaultValue: 'Enter a resolution comment.' })
+            : null}
+        >
+              <TextArea
+                id={`${idPrefix}-resolution`}
+                value={resolution}
+                onChange={(event) => setResolution(event.target.value)}
+                placeholder={t(
+                  'bulk.status.resolutionPlaceholder',
+                  'Describe how these tickets were resolved',
+                )}
+                rows={3}
+                disabled={isSubmitting}
+              />
+            </FormField>
+            <FormField layout="inline" label={t('info.markResolutionInternal', 'Mark as internal')}>
               <Switch
                 id={`${idPrefix}-resolution-internal`}
                 checked={resolutionIsInternal}
                 onCheckedChange={setResolutionIsInternal}
                 disabled={isSubmitting}
               />
-              <Label htmlFor={`${idPrefix}-resolution-internal`}>
-                {t('info.markResolutionInternal', 'Mark as internal')}
-              </Label>
-            </div>
-            <p id={`${idPrefix}-resolution-hint`} className="text-xs text-gray-600">
-              {isResolutionRequired
-                ? t(
-                    'bulk.status.resolutionRequiredHint',
-                    'This board requires a resolution comment before tickets can be closed.',
-                  )
-                : t(
-                    'bulk.status.resolutionHelper',
-                    'Saved as the resolution on each selected ticket, satisfying boards that require one before closing.',
-                  )}
-            </p>
-          </div>
+            </FormField>
+
+          </>
         )}
         {hasBundleMasters && (
-          <Alert variant="warning" className="mb-block">
+          <Alert variant="warning">
             <AlertDescription>
               <p className="font-medium">
                 {t(
@@ -287,28 +298,13 @@ export default function BulkChangeStatusDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-block">
-          <TicketNotificationSuppressionControl
+        <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
             onChange={setNotificationSuppression}
             disabled={isSubmitting}
           />
-        </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || !canConfirm}>
-            {isSubmitting
-              ? t('bulk.status.submitting', 'Updating...')
-              : t('bulk.status.confirm', {
-                  count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
-                })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

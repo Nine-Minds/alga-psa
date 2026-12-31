@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import UserAndTeamPicker from '@alga-psa/ui/components/UserAndTeamPicker';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import { getTeams, getTeamAvatarUrlsBatchAction, isTeamActionError, teamActionErrorMessage } from '@alga-psa/teams/actions';
 import type { IUser, ITeam } from '@alga-psa/types';
@@ -90,6 +92,7 @@ export default function BulkAssignTicketsDialog({
   };
 
   const handleConfirm = async () => {
+      if (isLoadingTeams) return;
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
     if (pendingTeamId) {
       await (options
@@ -108,11 +111,26 @@ export default function BulkAssignTicketsDialog({
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={t('bulk.assign.dialogTitle', 'Assign selected tickets')}
-      className="max-w-md"
+      width="small"
+      footer={
+        <FormActions
+          id="bulk-assign-tickets"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="create"
+          saveLabel={t('bulk.assign.confirm', {
+            count: ticketCount,
+            defaultValue: ticketCount === 1 ? 'Reassign {{count}} ticket' : 'Reassign {{count}} tickets',
+          })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-assign-tickets-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="bulk-assign-tickets-form" onSubmit={() => void handleConfirm()} error={teamsLoadError}>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
+          <Alert variant="destructive">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.assign.failedHeading', 'The following tickets could not be reassigned:')}
@@ -127,60 +145,40 @@ export default function BulkAssignTicketsDialog({
             </AlertDescription>
           </Alert>
         )}
-        {teamsLoadError && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>{teamsLoadError}</AlertDescription>
-          </Alert>
-        )}
-        <div className="mb-block text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {t('bulk.assign.message', 'Reassign {{count}} selected ticket(s) to:', { count: ticketCount })}
         </div>
-        <div className="mb-block">
-          <UserAndTeamPicker
-            id={`${idPrefix}-picker`}
-            value={pickerValue}
-            onValueChange={handleUserChange}
-            onTeamSelect={handleTeamSelect}
-            users={users}
-            teams={assignableTeams}
-            getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
-            getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
-            buttonWidth="full"
-            labelStyle="none"
-            placeholder={t('bulk.assign.unassigned', 'Not assigned')}
-            disabled={isLoadingTeams || isSubmitting}
-          />
-        </div>
+        <FormField label={t('fields.assignedTo', 'Assigned to')}>
+            <UserAndTeamPicker
+              id={`${idPrefix}-picker`}
+              value={pickerValue}
+              onValueChange={handleUserChange}
+              onTeamSelect={handleTeamSelect}
+              users={users}
+              teams={assignableTeams}
+              getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction}
+              getTeamAvatarUrlsBatch={getTeamAvatarUrlsBatchAction}
+              buttonWidth="full"
+              labelStyle="none"
+              placeholder={t('bulk.assign.unassigned', 'Not assigned')}
+              disabled={isLoadingTeams || isSubmitting}
+            />
+          </FormField>
         {pendingTeamId && (
-          <p className="mb-block text-xs text-gray-500">
+          <p className="text-xs text-gray-500">
             {t(
               'bulk.assign.teamHint',
               'The team lead becomes the primary assignee; other team members are added as additional agents.',
             )}
           </p>
         )}
-        <div className="mb-block">
-          <TicketNotificationSuppressionControl
+        <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
             onChange={setNotificationSuppression}
             disabled={isSubmitting}
           />
-        </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || isLoadingTeams}>
-            {isSubmitting
-              ? t('bulk.assign.submitting', 'Reassigning...')
-              : t('bulk.assign.confirm', {
-                  count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Reassign {{count}} ticket' : 'Reassign {{count}} tickets',
-                })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

@@ -26,11 +26,10 @@ import {
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ContentCard } from '@alga-psa/ui/components';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
   DropdownMenu,
@@ -38,6 +37,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@alga-psa/ui/components/DropdownMenu';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -320,7 +322,11 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
     [systems.length, loadSystems],
   );
 
-  const handleSave = useCallback(async () => {
+  // Matches the server destination contract, including retained text identities.
+    const urlMissing =
+      !!selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim());
+
+    const handleSave = useCallback(async () => {
     setDialogError(null);
     if (!editingLink) {
       if (!form.system) {
@@ -332,16 +338,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
     }
-    // Match the server destination contract, including retained text identities.
-    if (selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())) {
-      setDialogError(
-        t(
-          'externalLinks.errors.urlRequired',
-          'A URL is required for systems without a URL template.',
-        ),
-      );
-      return;
-    }
+    if (urlMissing) return;
     setSaving(true);
     try {
       const actor = mergeActor(
@@ -385,7 +382,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
     } finally {
       setSaving(false);
     }
-  }, [editingLink, form, ticketId, reloadLinks, selectedSystem, t]);
+  }, [editingLink, form, ticketId, reloadLinks, urlMissing]);
 
   const handleRemove = useCallback(async () => {
     if (!pendingRemove) return;
@@ -428,31 +425,6 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         disabled: relationship === 'origin' && hasOtherOrigin,
       })),
     [relationshipLabel, hasOtherOrigin],
-  );
-
-  const dialogFooter = (
-    <div className="flex justify-end space-x-toolbar">
-      <Button
-        id={`${id}-dialog-cancel`}
-        type="button"
-        variant="ghost"
-        onClick={() => setIsDialogOpen(false)}
-        disabled={saving}
-      >
-        {t('externalLinks.actions.cancel', 'Cancel')}
-      </Button>
-      <Button
-        id={`${id}-dialog-save`}
-        type="button"
-        onClick={() => void handleSave()}
-        disabled={saving}
-      >
-        {saving ? <Loader2 className="mr-toolbar h-4 w-4 animate-spin" /> : null}
-        {editingLink
-          ? t('common:actions.saveChanges')
-          : t('externalLinks.actions.add', 'Add link')}
-      </Button>
-    </div>
   );
 
   return (
@@ -606,59 +578,55 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
             ? t('externalLinks.dialog.editTitle', 'Edit external link')
             : t('externalLinks.dialog.addTitle', 'Add external link')
         }
-        className="max-w-lg"
-        footer={dialogFooter}
+        footer={
+          <FormActions
+            id="ticket-external-links-section"
+            cancelId={`${id}-dialog-cancel`}
+            saveId={`${id}-dialog-save`}
+            mode={editingLink ? 'edit' : 'create'}
+            isSaving={saving}
+            onCancel={() => setIsDialogOpen(false)}
+            form={`${id}-form`}
+          />
+        }
       >
-        <DialogContent>
-          <form
-            id={`${id}-form`}
-            className="space-y-field"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleSave();
-            }}
+        <Form id={`${id}-form`} onSubmit={() => void handleSave()} error={dialogError}>
+
+          <p className="text-sm text-[rgb(var(--color-text-600))]">
+            {t('externalLinks.dialog.intro', 'Adding a link does not sync data between systems.')}
+          </p>
+
+          <ExternalLinkFields
+            id={id}
+            systems={systems}
+            systemsLoading={systemsLoading}
+            value={form}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            lockIdentity={editingLink !== null}
+            urlError={urlMissing
+              ? t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.')
+              : null}
+          />
+
+          <FormField
+            label={t('externalLinks.visibility.label', 'Visibility')}
+            help={t('externalLinks.visibility.help', 'Customers with access to this ticket can see this link. Sharing the link does not grant access to the external system.')}
           >
-            {dialogError ? (
-              <p id={`${id}-dialog-error`} className="text-sm text-red-600 dark:text-red-400">
-                {dialogError}
-              </p>
-            ) : null}
-
-            <p className="text-sm text-[rgb(var(--color-text-600))]">
-              {t('externalLinks.dialog.intro', 'Adding a link does not sync data between systems.')}
-            </p>
-
-            <ExternalLinkFields
-              id={id}
-              systems={systems}
-              systemsLoading={systemsLoading}
-              value={form}
-              onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
-              lockIdentity={editingLink !== null}
+            <CustomSelect
+              id={`${id}-visibility`}
+              value={form.portalVisible ? 'shared' : 'internal'}
+              options={[
+                { value: 'internal', label: t('externalLinks.visibility.internal', 'Internal only') },
+                { value: 'shared', label: t('externalLinks.visibility.shared', 'Visible in client portal') },
+              ]}
+              onValueChange={(value) => setForm((prev) => ({ ...prev, portalVisible: value === 'shared' }))}
             />
+          </FormField>
 
-            <div className="space-y-label">
-              <Label htmlFor={`${id}-visibility`}>
-                {t('externalLinks.visibility.label', 'Visibility')}
-              </Label>
-              <CustomSelect
-                id={`${id}-visibility`}
-                value={form.portalVisible ? 'shared' : 'internal'}
-                options={[
-                  { value: 'internal', label: t('externalLinks.visibility.internal', 'Internal only') },
-                  { value: 'shared', label: t('externalLinks.visibility.shared', 'Visible in client portal') },
-                ]}
-                onValueChange={(value) => setForm((prev) => ({ ...prev, portalVisible: value === 'shared' }))}
-              />
-              <p className="text-xs text-[rgb(var(--color-text-500))]">
-                {t('externalLinks.visibility.help', 'Customers with access to this ticket can see this link. Sharing the link does not grant access to the external system.')}
-              </p>
-            </div>
-
-            <div className="space-y-label">
-              <Label htmlFor={`${id}-relationship`}>
-                {t('externalLinks.fields.relationship', 'Relationship')}
-              </Label>
+          <FormField
+            label={t('externalLinks.fields.relationship', 'Relationship')}
+          >
+            <div className="space-y-head">
               <CustomSelect
                 id={`${id}-relationship`}
                 options={relationshipOptions}
@@ -667,49 +635,42 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                   setForm((prev) => ({ ...prev, relationship: value as ExternalLinkRelationship }))
                 }
               />
-              <p className="text-xs text-[rgb(var(--color-text-500))]">
-                {relationshipDescription(form.relationship)}
-                {hasOtherOrigin && form.relationship !== 'origin'
-                  ? ` ${t('externalLinks.fields.originExistsHint', 'This ticket already has an origin link.')}`
-                  : null}
+              <p className="text-xs text-muted-foreground">
+                {<>{relationshipDescription(form.relationship)}{hasOtherOrigin && form.relationship !== 'origin'
+                            ? ` ${t('externalLinks.fields.originExistsHint', 'This ticket already has an origin link.')}`
+                            : null}</>}
               </p>
             </div>
+          </FormField>
 
-            <details className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
-              <summary className="cursor-pointer text-sm text-[rgb(var(--color-text-600))]">
-                {t('externalLinks.fields.actorGroup', 'Person or account (optional)')}
-              </summary>
-              <div className="mt-field space-y-field">
-                <p className="text-xs text-[rgb(var(--color-text-500))]">
-                  {t(
-                    'externalLinks.fields.actorHint',
-                    'The person or account associated with the linked record in the external system.',
-                  )}
-                </p>
-                <div className="space-y-label">
-                  <Label htmlFor={`${id}-actor-handle`}>
-                    {t('externalLinks.fields.actorHandle', 'Username or handle')}
-                  </Label>
-                  <Input
-                    id={`${id}-actor-handle`}
-                    value={form.actorHandle}
-                    onChange={(event) => setForm((prev) => ({ ...prev, actorHandle: event.target.value }))}
-                  />
-                </div>
-                <div className="space-y-label">
-                  <Label htmlFor={`${id}-actor-display`}>
-                    {t('externalLinks.fields.actorDisplay', 'Display name')}
-                  </Label>
-                  <Input
-                    id={`${id}-actor-display`}
-                    value={form.actorDisplay}
-                    onChange={(event) => setForm((prev) => ({ ...prev, actorDisplay: event.target.value }))}
-                  />
-                </div>
-              </div>
-            </details>
-          </form>
-        </DialogContent>
+          <details className="rounded-md border border-[rgb(var(--color-border-200))] p-tile">
+            <summary className="cursor-pointer text-sm text-[rgb(var(--color-text-600))]">
+              {t('externalLinks.fields.actorGroup', 'Person or account (optional)')}
+            </summary>
+            <div className="mt-field space-y-field">
+              <p className="text-xs text-[rgb(var(--color-text-500))]">
+                {t(
+                  'externalLinks.fields.actorHint',
+                  'The person or account associated with the linked record in the external system.',
+                )}
+              </p>
+              <FormField label={t('externalLinks.fields.actorHandle', 'Username or handle')}>
+                <Input
+                  id={`${id}-actor-handle`}
+                  value={form.actorHandle}
+                  onChange={(event) => setForm((prev) => ({ ...prev, actorHandle: event.target.value }))}
+                />
+              </FormField>
+              <FormField label={t('externalLinks.fields.actorDisplay', 'Display name')}>
+                <Input
+                  id={`${id}-actor-display`}
+                  value={form.actorDisplay}
+                  onChange={(event) => setForm((prev) => ({ ...prev, actorDisplay: event.target.value }))}
+                />
+              </FormField>
+            </div>
+          </details>
+        </Form>
       </Dialog>
 
       <ConfirmationDialog

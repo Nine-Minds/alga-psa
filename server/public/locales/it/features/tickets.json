@@ -2766,7 +2766,8 @@
         "priority": "Priorità",
         "category": "Categoria",
         "assignment": "Assegnazione"
-      }
+      },
+      "attachmentHelp": "Scegli il contatto, la sede e i beni da collegare a ogni ticket."
     },
     "sections": {
       "clients": "Clienti",

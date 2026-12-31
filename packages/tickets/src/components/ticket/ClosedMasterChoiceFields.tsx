@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ClosedMasterChoice } from '../../lib/ticketBundlePolicy';
 
@@ -39,92 +40,73 @@ export function ClosedMasterChoiceFields({
   const isSwitch = variant === 'switch';
   const keepClosedGated = !allowedChoices.includes('keep_closed');
 
-  const renderChoice = (
-    choice: ClosedMasterChoice,
-    label: string,
-    help: string,
-  ) => (
-    <label
-      key={choice}
-      htmlFor={`${idPrefix}-${choice}`}
-      className="flex cursor-pointer items-start gap-toolbar rounded-md border border-gray-200 p-tile hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-    >
-      <input
-        id={`${idPrefix}-${choice}`}
-        name={idPrefix}
-        type="radio"
-        className="mt-1"
-        value={choice}
-        checked={value === choice}
-        onChange={() => onChange(choice)}
-        disabled={disabled}
-      />
-      <span className="min-w-0">
-        <span className="block text-sm font-medium text-gray-900 dark:text-gray-100">{label}</span>
-        <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{help}</span>
-      </span>
-    </label>
-  );
+  const choices: Array<{ value: ClosedMasterChoice; label: string; description: string }> = [
+    {
+      value: 'keep_closed',
+      label: isSwitch
+          ? t('details.bundle.keepClosedSwitchLabel', 'Switch and keep master closed')
+          : t('details.bundle.keepClosedLabel', 'Add and keep master closed'),
+      description: isSwitch
+          ? t(
+              'details.bundle.keepClosedSwitchHelp',
+              'Open children stay open with their own SLA clocks. The bundle will show as inconsistent until they are resolved.',
+            )
+          : t(
+              'details.bundle.keepClosedHelp',
+              'The child stays open with its own SLA clock. The bundle will show as inconsistent until the child is resolved.',
+            ),
+    },
+    {
+      value: 'apply_resolution',
+      label: isSwitch
+          ? t('details.bundle.applyResolutionSwitchLabel', "Switch and apply the master's resolution to open children")
+          : t('details.bundle.applyResolutionLabel', "Add and apply the master's resolution to this child"),
+      description: isSwitch
+          ? hasResolutionComment
+            ? t(
+                'details.bundle.applyResolutionSwitchHelp',
+                "Closes each open child with status {{status}} and posts the master's resolution to it as a public comment.",
+                { status: statusLabel },
+              )
+            : t(
+                'details.bundle.applyResolutionSwitchHelpNoComment',
+                'Closes each open child with status {{status}}. The master has no public resolution comment to post.',
+                { status: statusLabel },
+              )
+          : hasResolutionComment
+          ? t(
+              'details.bundle.applyResolutionHelp',
+              "Closes the child with status {{status}} and posts the master's resolution to the child as a public comment.",
+              { status: statusLabel },
+            )
+          : t(
+              'details.bundle.applyResolutionHelpNoComment',
+              'Closes the child with status {{status}}. The master has no public resolution comment to post.',
+              { status: statusLabel },
+            ),
+    },
+    {
+      value: 'reopen_master',
+      label: isSwitch
+          ? t('details.bundle.reopenMasterSwitchLabel', 'Switch and reopen master')
+          : t('details.bundle.reopenMasterLabel', 'Add and reopen master'),
+      description: t(
+          'details.bundle.reopenMasterHelp',
+          'Reopens only the master. Already-closed children in this bundle stay closed; reopen notifications and SLA apply to the master.',
+        ),
+    },
+  ];
 
   return (
-    <div className="space-y-2" id={`${idPrefix}-fields`}>
-      {allowedChoices.includes('keep_closed') &&
-        renderChoice(
-          'keep_closed',
-          isSwitch
-            ? t('details.bundle.keepClosedSwitchLabel', 'Switch and keep master closed')
-            : t('details.bundle.keepClosedLabel', 'Add and keep master closed'),
-          isSwitch
-            ? t(
-                'details.bundle.keepClosedSwitchHelp',
-                'Open children stay open with their own SLA clocks. The bundle will show as inconsistent until they are resolved.',
-              )
-            : t(
-                'details.bundle.keepClosedHelp',
-                'The child stays open with its own SLA clock. The bundle will show as inconsistent until the child is resolved.',
-              ),
-        )}
-      {allowedChoices.includes('apply_resolution') &&
-        renderChoice(
-          'apply_resolution',
-          isSwitch
-            ? t('details.bundle.applyResolutionSwitchLabel', "Switch and apply the master's resolution to open children")
-            : t('details.bundle.applyResolutionLabel', "Add and apply the master's resolution to this child"),
-          isSwitch
-            ? hasResolutionComment
-              ? t(
-                  'details.bundle.applyResolutionSwitchHelp',
-                  "Closes each open child with status {{status}} and posts the master's resolution to it as a public comment.",
-                  { status: statusLabel },
-                )
-              : t(
-                  'details.bundle.applyResolutionSwitchHelpNoComment',
-                  'Closes each open child with status {{status}}. The master has no public resolution comment to post.',
-                  { status: statusLabel },
-                )
-            : hasResolutionComment
-            ? t(
-                'details.bundle.applyResolutionHelp',
-                "Closes the child with status {{status}} and posts the master's resolution to the child as a public comment.",
-                { status: statusLabel },
-              )
-            : t(
-                'details.bundle.applyResolutionHelpNoComment',
-                'Closes the child with status {{status}}. The master has no public resolution comment to post.',
-                { status: statusLabel },
-              ),
-        )}
-      {allowedChoices.includes('reopen_master') &&
-        renderChoice(
-          'reopen_master',
-          isSwitch
-            ? t('details.bundle.reopenMasterSwitchLabel', 'Switch and reopen master')
-            : t('details.bundle.reopenMasterLabel', 'Add and reopen master'),
-          t(
-            'details.bundle.reopenMasterHelp',
-            'Reopens only the master. Already-closed children in this bundle stay closed; reopen notifications and SLA apply to the master.',
-          ),
-        )}
+    <div className="space-y-head" id={`${idPrefix}-fields`}>
+      <RadioGroup
+        id={idPrefix}
+        name={idPrefix}
+        options={choices.filter((choice) => allowedChoices.includes(choice.value))}
+        value={value ?? undefined}
+        onChange={(choice) => onChange(choice as ClosedMasterChoice)}
+        disabled={disabled}
+      />
       {keepClosedGated && (
         <p className="text-xs text-amber-700 dark:text-amber-300" id={`${idPrefix}-gating`}>
           {t(

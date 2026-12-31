@@ -63,11 +63,13 @@ describe('ticketing dashboard bulk move wiring contract', () => {
     expect(source).toContain('onValueChange={(value) => setSelectedDestinationStatusId(value)}');
   });
 
-  it('T007: disables confirmation until destination board and valid status are available', () => {
+  it('T007: validates destination board and status on submission', () => {
     const source = read('./TicketingDashboard.tsx');
 
-    expect(source).toContain('id={`${id}-bulk-move-confirm`}');
-    expect(source).toContain('disabled={isBulkMoving || isLoadingDestinationStatuses || !selectedDestinationBoardId || !selectedDestinationStatusId');
+    expect(source).toContain('saveId={`${id}-bulk-move-confirm`}');
+    expect(source).toContain('isSaving={isBulkMoving}');
+    expect(source).toContain('error={!selectedDestinationBoardId');
+    expect(source).toContain('error={!selectedDestinationStatusId');
   });
 
   it('T008: surfaces destination status errors and keeps failed moves selected', () => {

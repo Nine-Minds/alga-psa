@@ -18,7 +18,7 @@ import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -26,6 +26,7 @@ import { SectionCard } from '@alga-psa/ui/components/SectionCard';
 import FormCardsSkeleton from '@alga-psa/ui/components/skeletons/FormCardsSkeleton';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { RecordHeading, RecordPage } from '@alga-psa/ui/components/RecordPage';
+import { Form } from '@alga-psa/ui/components/Form';
 import {
   TranslatedUnsavedChangesProvider,
   useRegisterUnsavedChanges,
@@ -368,7 +369,6 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [linkDraft, setLinkDraft] = useState<ExternalLinkFieldsValue>(EMPTY_EXTERNAL_LINK_FIELDS);
   const [linkDraftMetadata, setLinkDraftMetadata] = useState<Record<string, unknown> | null>(null);
-  const [linkDialogError, setLinkDialogError] = useState<string | null>(null);
 
   // Systems are needed to label rows and to fill the dialog; a failure only costs the nicer labels.
   useEffect(() => {
@@ -392,25 +392,25 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
   const openLinkDialog = (prefill?: ExternalLinkFieldsValue, metadata: Record<string, unknown> | null = null) => {
     setLinkDraft(prefill ?? EMPTY_EXTERNAL_LINK_FIELDS);
     setLinkDraftMetadata(metadata);
-    setLinkDialogError(null);
     setLinkDialogOpen(true);
   };
-  const addLinkFromDraft = () => {
-    const system = linkSystems.find((candidate) => candidate.key === linkDraft.system) ?? null;
-    if (!linkDraft.system) return setLinkDialogError(t('externalLinks.errors.systemRequired', 'Choose an external system.'));
-    if (!linkDraft.externalId.trim()) return setLinkDialogError(t('externalLinks.errors.externalIdRequired', 'External ID is required'));
-    // Stored absolute: the template snapshot never re-resolves at ticket creation.
-    const href = resolveExternalLinkPreview(system, linkDraft);
-    if (!href) return setLinkDialogError(t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.'));
-    const duplicate = form.links.some((link) => link.system === linkDraft.system && link.external_id === linkDraft.externalId.trim());
-    if (duplicate) return setLinkDialogError(t('templates.errors.duplicateLink', 'This template already has that documentation link.'));
+  // Stored absolute: the template snapshot never re-resolves at ticket creation.
+    const linkDraftHref = resolveExternalLinkPreview(
+      linkSystems.find((candidate) => candidate.key === linkDraft.system) ?? null,
+      linkDraft,
+    );
+    const linkDraftDuplicate = form.links.some(
+      (link) => link.system === linkDraft.system && link.external_id === linkDraft.externalId.trim(),
+    );
+    const addLinkFromDraft = () => {
+    if (!linkDraftHref || linkDraftDuplicate) return;
     patch({
       links: [...form.links, {
         key: nextKey(),
         system: linkDraft.system,
         external_id: linkDraft.externalId.trim(),
         realm: linkDraft.realm.trim() || null,
-        url: href,
+        url: linkDraftHref,
         title: linkDraft.title.trim() || null,
         metadata: linkDraftMetadata,
       }],
@@ -816,30 +816,32 @@ function TicketTemplateEditorBody({ templateId, fromTicketId }: TicketTemplateEd
           isOpen={linkDialogOpen}
           onClose={() => setLinkDialogOpen(false)}
           title={t('templates.links.dialogTitle', 'Add documentation link')}
-          className="max-w-lg"
-          footer={(
-            <div className="flex justify-end space-x-toolbar">
-              <Button id={`${ID}-link-dialog-cancel`} type="button" variant="ghost" onClick={() => setLinkDialogOpen(false)}>
-                {t('externalLinks.actions.cancel', 'Cancel')}
-              </Button>
-              <Button id={`${ID}-link-dialog-save`} type="button" onClick={addLinkFromDraft}>
-                {t('templates.links.add', 'Add link')}
-              </Button>
-            </div>
-          )}
+          footer={
+            <FormActions
+              id={`${ID}-link-dialog`}
+              cancelId={`${ID}-link-dialog-cancel`}
+              saveId={`${ID}-link-dialog-save`}
+              mode="create"
+              onCancel={() => setLinkDialogOpen(false)}
+              form={`${ID}-link-dialog-form`}
+            />
+          }
         >
-          <DialogContent>
-            <div className="space-y-field">
-              {linkDialogError && <p id={`${ID}-link-dialog-error`} className="text-sm text-red-600 dark:text-red-400">{linkDialogError}</p>}
-              <ExternalLinkFields
-                id={`${ID}-link-dialog-fields`}
-                systems={linkSystems}
-                systemsLoading={linkSystemsLoading}
-                value={linkDraft}
-                onChange={(changes) => setLinkDraft((current) => ({ ...current, ...changes }))}
-              />
-            </div>
-          </DialogContent>
+          <Form id={`${ID}-link-dialog-form`} onSubmit={() => void addLinkFromDraft()} >
+            <ExternalLinkFields
+              id={`${ID}-link-dialog-fields`}
+              systems={linkSystems}
+              systemsLoading={linkSystemsLoading}
+              value={linkDraft}
+              externalIdError={linkDraftDuplicate
+                ? t('templates.errors.duplicateLink', 'This template already has that documentation link.')
+                : null}
+              urlError={linkDraft.system && linkDraft.externalId.trim() && !linkDraftHref
+                ? t('externalLinks.errors.urlRequired', 'A URL is required for systems without a URL template.')
+                : null}
+              onChange={(changes) => setLinkDraft((current) => ({ ...current, ...changes }))}
+            />
+          </Form>
         </Dialog>
 
         <SectionCard id={`${ID}-custom-fields`} title={t('templates.sections.customFields', 'Custom fields')} bodyClassName="space-y-field md:max-w-3xl">

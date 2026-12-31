@@ -76,7 +76,7 @@ import type { TagPermissions } from '@alga-psa/tags/context';
 import { LabelPrintDialog } from '@alga-psa/ui/components';
 import { IBoard, IClient, IContact, IUser, ITeam } from '@alga-psa/types';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { ColumnDefinition } from '@alga-psa/types';
 import {
@@ -126,6 +126,9 @@ import type { TicketListChange } from '../lib/listChangeFilters';
 
 import QuickAddCategory from './QuickAddCategory';
 import type { MultiUserAndTeamPickerUser } from '@alga-psa/ui/components/MultiUserAndTeamPicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { useDrawer } from '@alga-psa/ui';
 import {
   getAllActiveContacts,
@@ -2827,57 +2830,29 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       />
 
       {(() => {
-        const bulkMoveFooter = (
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id={`${id}-bulk-move-cancel`}
-              variant="outline"
-              onClick={handleBulkMoveClose}
-              disabled={isBulkMoving}
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id={`${id}-bulk-move-confirm`}
-              onClick={handleConfirmBulkMove}
-              disabled={isBulkMoving || isLoadingDestinationStatuses || !selectedDestinationBoardId || !selectedDestinationStatusId || destinationBoardStatuses.length === 0 || destinationStatusError.length > 0}
-            >
-              {isBulkMoving
-                ? t('bulk.move.submitting', 'Moving...')
-                : t('bulk.move.confirm', {
-                  count: selectedTicketIdsArray.length,
-                  defaultValue: selectedTicketIdsArray.length === 1 ? 'Move {{count}} ticket' : 'Move {{count}} tickets',
-                })}
-            </Button>
-          </div>
-        );
         return (
       <Dialog
         isOpen={isBulkMoveDialogOpen && hasSelection}
         onClose={handleBulkMoveClose}
         id={`${id}-bulk-move-dialog`}
         title={t('bulk.move.dialogTitle', 'Move selected tickets')}
-        footer={bulkMoveFooter}
+        footer={
+          <FormActions
+            id="ticketing-dashboard"
+            cancelId={`${id}-bulk-move-cancel`}
+            saveId={`${id}-bulk-move-confirm`}
+            mode="create"
+            saveLabel={t('bulk.move.confirm', {
+              count: selectedTicketIdsArray.length,
+              defaultValue: selectedTicketIdsArray.length === 1 ? 'Move {{count}} ticket' : 'Move {{count}} tickets',
+            })}
+            isSaving={isBulkMoving}
+            onCancel={handleBulkMoveClose}
+            form="ticketing-dashboard-form"
+          />
+        }
       >
-        <DialogContent>
-          {bulkMoveErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-block">
-              <AlertDescription>
-                <p className="font-medium">{t('bulk.move.failedItemsHeading', 'The following tickets could not be moved:')}</p>
-                <ul className="mt-head space-y-fact">
-                  {bulkMoveErrors.map(error => {
-                    const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
-                    const label = detail?.ticket_number || detail?.title || error.ticketId;
-                    return (
-                      <li key={error.ticketId}>
-                        <span className="font-medium">{label}</span>: {error.message}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
+        <Form id="ticketing-dashboard-form" onSubmit={() => void handleConfirmBulkMove()}>
           {destinationStatusError && (
             <Alert variant="warning" className="mb-block">
               <AlertDescription>
@@ -2885,41 +2860,45 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               </AlertDescription>
             </Alert>
           )}
-          <div className="mb-block space-y-fact">
+          <div className="space-y-fact">
             <p className="text-gray-600">
               {t('bulk.move.description', 'Select a destination board and status, then confirm moving the selected tickets.')}
             </p>
           </div>
-          <div className="mb-block space-y-block">
-            <div>
-              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationBoard', 'Destination board')}</div>
-              <CustomSelect
-                id={`${id}-bulk-move-board`}
-                value={selectedDestinationBoardId}
-                options={boards
-                  .filter((board): board is IBoard & { board_id: string } => typeof board.board_id === 'string')
-                  .filter((board) => !board.is_inactive)
-                  .map((board) => ({
-                    value: board.board_id,
-                    label: board.board_name ?? t('bulk.move.unnamedBoard', 'Unnamed board'),
-                  }))}
-                onValueChange={(value) => void handleBulkMoveBoardChange(value)}
-                placeholder={t('bulk.move.selectDestinationBoard', 'Select destination board...')}
-              />
-            </div>
-            <div>
-              <div className="text-sm font-medium text-gray-700 mb-label">{t('bulk.move.destinationStatus', 'Destination status')}</div>
-              <CustomSelect
-                id={`${id}-bulk-move-status`}
-                value={selectedDestinationStatusId}
-                options={destinationBoardStatuses}
-                onValueChange={(value) => setSelectedDestinationStatusId(value)}
-                disabled={isLoadingDestinationStatuses || destinationBoardStatuses.length === 0}
-                placeholder={t('bulk.move.selectDestinationStatus', 'Select destination status...')}
-              />
-            </div>
-          </div>
-          <div className="mb-block">
+          <FormField
+            label={t('bulk.move.destinationBoard', 'Destination board')}
+            required
+            error={!selectedDestinationBoardId ? t('common:form.missing.selectTargetBoard') : null}
+          >
+            <CustomSelect
+              id={`${id}-bulk-move-board`}
+              value={selectedDestinationBoardId}
+              options={boards
+                .filter((board): board is IBoard & { board_id: string } => typeof board.board_id === 'string')
+                .filter((board) => !board.is_inactive)
+                .map((board) => ({
+                  value: board.board_id,
+                  label: board.board_name ?? t('bulk.move.unnamedBoard', 'Unnamed board'),
+                }))}
+              onValueChange={(value) => void handleBulkMoveBoardChange(value)}
+              placeholder={t('bulk.move.selectDestinationBoard', 'Select destination board...')}
+            />
+          </FormField>
+          <FormField
+            label={t('bulk.move.destinationStatus', 'Destination status')}
+            required
+            error={!selectedDestinationStatusId ? t('common:form.missing.selectStatus') : null}
+          >
+            <CustomSelect
+              id={`${id}-bulk-move-status`}
+              value={selectedDestinationStatusId}
+              options={destinationBoardStatuses}
+              onValueChange={(value) => setSelectedDestinationStatusId(value)}
+              disabled={isLoadingDestinationStatuses || destinationBoardStatuses.length === 0}
+              placeholder={t('bulk.move.selectDestinationStatus', 'Select destination status...')}
+            />
+          </FormField>
+          <div>
             <TicketNotificationSuppressionControl
               idPrefix={`${id}-bulk-move-notification-suppression`}
               value={bulkMoveNotificationSuppression}
@@ -2950,14 +2929,20 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
               </div>
             )}
           </div>
-        </DialogContent>
+        </Form>
       </Dialog>
         );
       })()}
 
       {(() => {
-        const bulkDeleteFooter = (
-          <div className="flex justify-end space-x-toolbar">
+        return (
+      <Dialog
+        isOpen={isBulkDeleteDialogOpen && hasSelection}
+        onClose={handleBulkDeleteClose}
+        id={`${id}-bulk-delete-dialog`}
+        title={t('bulk.delete.dialogTitle', 'Delete selected tickets')}
+        footer={
+          <>
             <Button
               id={`${id}-bulk-delete-cancel`}
               variant="outline"
@@ -2979,67 +2964,58 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
                   defaultValue: selectedTicketIdsArray.length === 1 ? 'Delete {{count}} ticket' : 'Delete {{count}} tickets',
                 })}
             </Button>
-          </div>
-        );
-        return (
-      <Dialog
-        isOpen={isBulkDeleteDialogOpen && hasSelection}
-        onClose={handleBulkDeleteClose}
-        id={`${id}-bulk-delete-dialog`}
-        title={t('bulk.delete.dialogTitle', 'Delete selected tickets')}
-        footer={bulkDeleteFooter}
+          </>
+        }
       >
-        <DialogContent>
-          {bulkDeleteErrors.length > 0 && (
-            <Alert variant="destructive" className="mb-block">
-              <AlertDescription>
-                <p className="font-medium">{t('bulk.delete.failedItemsHeading', 'The following tickets could not be deleted:')}</p>
-                <ul className="mt-head space-y-fact">
-                  {bulkDeleteErrors.map(error => {
-                    const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
-                    const label = detail?.ticket_number || detail?.title || error.ticketId;
-                    return (
-                      <li key={error.ticketId}>
-                        <span className="font-medium">{label}</span>: {error.message}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </AlertDescription>
-            </Alert>
-          )}
-          <p className="text-gray-600">
-            {t('bulk.delete.confirm', {
-              count: selectedTicketIdsArray.length,
-              defaultValue: selectedTicketIdsArray.length === 1
-                ? 'Are you sure you want to delete this ticket? This action cannot be undone.'
-                : 'Are you sure you want to delete these {{count}} tickets? This action cannot be undone.',
-            })}
-          </p>
-          <div className="mt-block max-h-60 overflow-y-auto rounded-md border border-gray-200">
-            {selectedTicketDetails.length > 0 ? (
-              <ul>
-                {selectedTicketDetails.map(detail => (
-                  <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
-                    <span className="font-medium text-gray-700">
-                      {detail.ticket_number || detail.title || detail.ticket_id}
-                    </span>
-                    {detail.title && detail.ticket_number && (
-                      <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
-                    )}
-                    {detail.client_name && (
-                      <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
-                    )}
-                  </li>
-                ))}
+        {bulkDeleteErrors.length > 0 && (
+          <Alert variant="destructive" className="mb-block">
+            <AlertDescription>
+              <p className="font-medium">{t('bulk.delete.failedItemsHeading', 'The following tickets could not be deleted:')}</p>
+              <ul className="mt-head space-y-fact">
+                {bulkDeleteErrors.map(error => {
+                  const detail = selectedTicketDetails.find(item => item.ticket_id === error.ticketId);
+                  const label = detail?.ticket_number || detail?.title || error.ticketId;
+                  return (
+                    <li key={error.ticketId}>
+                      <span className="font-medium">{label}</span>: {error.message}
+                    </li>
+                  );
+                })}
               </ul>
-            ) : (
-              <div className="p-card text-sm text-gray-500">
-                {t('bulk.delete.noTicketsSelected', 'No tickets selected.')}
-              </div>
-            )}
-          </div>
-        </DialogContent>
+            </AlertDescription>
+          </Alert>
+        )}
+        <p className="text-gray-600">
+          {t('bulk.delete.confirm', {
+            count: selectedTicketIdsArray.length,
+            defaultValue: selectedTicketIdsArray.length === 1
+              ? 'Are you sure you want to delete this ticket? This action cannot be undone.'
+              : 'Are you sure you want to delete these {{count}} tickets? This action cannot be undone.',
+          })}
+        </p>
+        <div className="mt-block max-h-60 overflow-y-auto rounded-md border border-gray-200">
+          {selectedTicketDetails.length > 0 ? (
+            <ul>
+              {selectedTicketDetails.map(detail => (
+                <li key={detail.ticket_id} className="border-b border-gray-200 px-tile-x py-2 last:border-b-0">
+                  <span className="font-medium text-gray-700">
+                    {detail.ticket_number || detail.title || detail.ticket_id}
+                  </span>
+                  {detail.title && detail.ticket_number && (
+                    <span className="ml-2 text-sm text-gray-500">{detail.title}</span>
+                  )}
+                  {detail.client_name && (
+                    <span className="ml-2 text-sm text-gray-400">· {detail.client_name}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="p-card text-sm text-gray-500">
+              {t('bulk.delete.noTicketsSelected', 'No tickets selected.')}
+            </div>
+          )}
+        </div>
       </Dialog>
         );
       })()}

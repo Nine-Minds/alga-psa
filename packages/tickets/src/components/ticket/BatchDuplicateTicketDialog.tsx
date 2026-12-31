@@ -3,16 +3,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CreateButton } from '@alga-psa/ui/components/CreateButton';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import MultiContactPicker from '@alga-psa/ui/components/MultiContactPicker';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -396,41 +396,32 @@ export default function BatchDuplicateTicketDialog({
       hasUnsavedChanges={rows.length > 0 && !hasCreated && !isPending}
       id={`${idPrefix}-dialog`}
       title={dialogTitle}
-      className="max-w-3xl"
       footer={footer}
     >
-      <DialogContent>
-        {isLoading && (
-          <p id={`${idPrefix}-loading`} className="text-sm text-gray-600">
-            {t('batchDuplicate.loading', 'Loading…')}
-          </p>
-        )}
+      {isLoading && (
+        <p id={`${idPrefix}-loading`} className="text-sm text-gray-600">
+          {t('batchDuplicate.loading', 'Loading…')}
+        </p>
+      )}
 
-        {loadError && (
-          <Alert id={`${idPrefix}-load-error`} variant="destructive" className="mb-block">
-            <AlertDescription>{loadError}</AlertDescription>
-          </Alert>
-        )}
 
-        {requestError && (
-          <Alert id={`${idPrefix}-request-error`} variant="destructive" className="mb-block">
-            <AlertDescription>{requestError}</AlertDescription>
-          </Alert>
-        )}
+      {requestError && (
+        <Alert id={`${idPrefix}-request-error`} variant="destructive" className="mb-block">
+          <AlertDescription>{requestError}</AlertDescription>
+        </Alert>
+      )}
 
-        {source && (
-          <p className="mb-block text-sm text-gray-600">
-            <span className="font-medium">#{source.ticket_number}</span> {source.title}
-            {source.client.name ? ` · ${source.client.name}` : ''}
-          </p>
-        )}
+      {source && (
+        <p className="mb-block text-sm text-gray-600">
+          <span className="font-medium">#{source.ticket_number}</span> {source.title}
+          {source.client.name ? ` · ${source.client.name}` : ''}
+        </p>
+      )}
 
-        {source && step === 'setup' && (
-          <div className="space-y-field">
-            <div>
-              <Label htmlFor={`${idPrefix}-template-input`}>
-                {t('batchDuplicate.templateLabel', 'Title template')}
-              </Label>
+      {source && step === 'setup' && (
+        <>
+          <FormField label={t('batchDuplicate.templateLabel', 'Title template')}>
+            <div className="space-y-head">
               <Input
                 id={`${idPrefix}-template-input`}
                 ref={templateRef}
@@ -438,7 +429,7 @@ export default function BatchDuplicateTicketDialog({
                 disabled={!interactive}
                 onChange={(event) => setTemplate(event.target.value)}
               />
-              <div className="mt-2 flex flex-wrap items-center gap-toolbar text-sm">
+              <div className="flex flex-wrap items-center gap-toolbar text-sm">
                 <span className="text-gray-500">{t('batchDuplicate.insertToken', 'Insert:')}</span>
                 {DUPLICATE_TITLE_TOKENS.map((token) => (
                   <Button
@@ -455,7 +446,7 @@ export default function BatchDuplicateTicketDialog({
                 ))}
               </div>
               {canSuggestReplace && (
-                <p id={`${idPrefix}-name-hint`} className="mt-help flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
+                <p id={`${idPrefix}-name-hint`} className="flex flex-wrap items-center gap-toolbar text-xs text-gray-500">
                   <span>
                     {t('batchDuplicate.nameHint', {
                       name: sourceContactName,
@@ -476,11 +467,12 @@ export default function BatchDuplicateTicketDialog({
                 </p>
               )}
             </div>
+          </FormField>
 
-            <div>
+          <div>
+            <FormField label={t('batchDuplicate.contactsLabel', 'Contacts')}>
               <MultiContactPicker
                 id={`${idPrefix}-contact-picker`}
-                label={t('batchDuplicate.contactsLabel', 'Contacts')}
                 placeholder={t('batchDuplicate.contactsPlaceholder', 'Select contacts…')}
                 values={selectedContactIds}
                 onValuesChange={handleContactsChange}
@@ -489,29 +481,30 @@ export default function BatchDuplicateTicketDialog({
                 isContactEligible={() => true}
                 disabled={!interactive || atCap}
               />
-              <div className="mt-field flex items-center justify-between gap-toolbar">
-                <CreateButton
-                  id={`${idPrefix}-add-blank-row`}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!interactive || atCap}
-                  onClick={addBlankRow}
-                  label={t('batchDuplicate.addBlankRow', 'Add copy without contact')}
-                />
-                <span id={`${idPrefix}-count`} className="text-sm text-gray-500">
-                  {t('batchDuplicate.count', { count: rows.length, max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: '{{count}} of {{max}}' })}
-                  {atCap && (
-                    <span className="ml-2 text-amber-700">
-                      {t('batchDuplicate.capReached', { max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: 'Maximum of {{max}} copies per batch.' })}
-                    </span>
-                  )}
-                </span>
-              </div>
+            </FormField>
+            <div className="mt-field flex items-center justify-between gap-toolbar">
+              <CreateButton
+                id={`${idPrefix}-add-blank-row`}
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!interactive || atCap}
+                onClick={addBlankRow}
+                label={t('batchDuplicate.addBlankRow', 'Add copy without contact')}
+              />
+              <span id={`${idPrefix}-count`} className="text-sm text-gray-500">
+                {t('batchDuplicate.count', { count: rows.length, max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: '{{count}} of {{max}}' })}
+                {atCap && (
+                  <span className="ml-2 text-amber-700">
+                    {t('batchDuplicate.capReached', { max: BATCH_DUPLICATE_MAX_COPIES, defaultValue: 'Maximum of {{max}} copies per batch.' })}
+                  </span>
+                )}
+              </span>
             </div>
+          </div>
 
-            {rows.length > 0 && (
-              <div id={`${idPrefix}-rows-scroll`} className="max-h-72 overflow-y-auto rounded-md border border-gray-200 px-2">
+          {rows.length > 0 && (
+            <div id={`${idPrefix}-rows-scroll`} className="max-h-72 overflow-y-auto rounded-md border border-gray-200 px-2">
               <table id={`${idPrefix}-rows`} className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-gray-500">
@@ -530,7 +523,6 @@ export default function BatchDuplicateTicketDialog({
                             id={`${idPrefix}-row-${row.key}-title`}
                             value={row.editedTitle ?? title}
                             disabled={!interactive}
-                            aria-invalid={issue ? true : undefined}
                             onChange={(event) =>
                               setRows((current) =>
                                 current.map((r) => (r.key === row.key ? { ...r, editedTitle: event.target.value } : r))
@@ -577,163 +569,166 @@ export default function BatchDuplicateTicketDialog({
                   ))}
                 </tbody>
               </table>
-              </div>
-            )}
+            </div>
+          )}
 
-            {source.checklist.length > 0 && (
+          {source.checklist.length > 0 && (
+            <FormField
+              layout="inline"
+              label={t('batchDuplicate.copyChecklist', 'Copy checklist items (unchecked)')}
+            >
               <Checkbox
                 id={`${idPrefix}-copy-checklist`}
                 checked={copyChecklist}
                 disabled={!interactive}
                 onChange={(event) => setCopyChecklist(event.target.checked)}
-                label={t('batchDuplicate.copyChecklist', 'Copy checklist items (unchecked)')}
               />
-            )}
-          </div>
-        )}
+            </FormField>
+          )}
+        </>
+      )}
 
-        {source && step === 'review' && (
-          <div className="space-y-field">
-            <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-block gap-y-fact text-sm">
-              <dt className="text-gray-500">{t('batchDuplicate.summary.client', 'Client')}</dt>
-              <dd>{source.client.name}</dd>
-              {source.contact_group && (
-                <>
-                  <dt className="text-[rgb(var(--color-text-500))]">{t('fields.contactGroup', 'Contact group')}</dt>
-                  <dd>{source.contact_group.name}</dd>
-                </>
-              )}
-              <dt className="text-gray-500">{t('batchDuplicate.summary.board', 'Board')}</dt>
-              <dd>{resolvedName(source.board_id, source.board_name)}</dd>
-              {source.category_id && (
-                <>
-                  <dt className="text-gray-500">{t('batchDuplicate.summary.category', 'Category')}</dt>
-                  <dd>
-                    {source.subcategory_id
-                      ? `${resolvedName(source.category_id, source.category_name)} › ${resolvedName(source.subcategory_id, source.subcategory_name)}`
-                      : resolvedName(source.category_id, source.category_name)}
-                  </dd>
-                </>
-              )}
-              <dt className="text-gray-500">{t('batchDuplicate.summary.priority', 'Priority')}</dt>
-              <dd>{resolvedName(source.priority_id, source.priority_name)}</dd>
-              <dt className="text-gray-500">{t('batchDuplicate.summary.assignee', 'Assignee')}</dt>
-              <dd>{resolvedName(source.assigned_to, source.assignee_name)}</dd>
-              {source.assigned_team_id && (
-                <>
-                  <dt className="text-gray-500">{t('batchDuplicate.summary.team', 'Team')}</dt>
-                  <dd>{resolvedName(source.assigned_team_id, source.assigned_team_name)}</dd>
-                </>
-              )}
-              {source.additional_agents.length > 0 && (
-                <>
-                  <dt className="text-gray-500">{t('batchDuplicate.summary.additionalAgents', 'Additional agents')}</dt>
-                  <dd>
-                    {source.additional_agents
-                      .map((agent) => `${agent.first_name ?? ''} ${agent.last_name ?? ''}`.trim() || agent.user_id)
-                      .join(', ')}
-                  </dd>
-                </>
-              )}
-              {source.tags.length > 0 && (
-                <>
-                  <dt className="text-gray-500">{t('batchDuplicate.summary.tags', 'Tags')}</dt>
-                  <dd className="flex flex-wrap gap-1">
-                    {source.tags.map((tag) => (
-                      <Badge key={tag.tag_id} variant="default-muted">{tag.tag_text}</Badge>
-                    ))}
-                  </dd>
-                </>
-              )}
-              <dt className="text-gray-500">{t('batchDuplicate.summary.checklist', 'Checklist')}</dt>
-              <dd>
-                {source.checklist.length === 0
-                  ? t('batchDuplicate.summary.none', 'None')
-                  : copyChecklist
-                    ? t('batchDuplicate.summary.checklistCopy', {
-                        count: source.checklist.length,
-                        defaultValue: 'Copy {{count}} items (unchecked)',
-                      })
-                    : t('batchDuplicate.summary.checklistSkip', 'Not copied')}
-              </dd>
-              <dt className="text-gray-500">{t('batchDuplicate.summary.customFields', 'Custom fields')}</dt>
-              <dd>{source.custom_field_count}</dd>
-              <dt className="text-gray-500">{t('batchDuplicate.summary.status', 'Status')}</dt>
-              <dd>{t('batchDuplicate.summary.statusBoardDefault', 'Board default')}</dd>
-            </dl>
-            <p className="text-xs text-gray-500">
-              {t('batchDuplicate.summary.notCopied', 'Comments, time entries, attachments and due date are not copied.')}
+      {source && step === 'review' && (
+        <>
+          <dl id={`${idPrefix}-review-summary`} className="grid grid-cols-[auto,1fr] gap-x-block gap-y-fact text-sm">
+            <dt className="text-gray-500">{t('batchDuplicate.summary.client', 'Client')}</dt>
+            <dd>{source.client.name}</dd>
+            {source.contact_group && (
+              <>
+                <dt className="text-[rgb(var(--color-text-500))]">{t('fields.contactGroup', 'Contact group')}</dt>
+                <dd>{source.contact_group.name}</dd>
+              </>
+            )}
+            <dt className="text-gray-500">{t('batchDuplicate.summary.board', 'Board')}</dt>
+            <dd>{resolvedName(source.board_id, source.board_name)}</dd>
+            {source.category_id && (
+              <>
+                <dt className="text-gray-500">{t('batchDuplicate.summary.category', 'Category')}</dt>
+                <dd>
+                  {source.subcategory_id
+                    ? `${resolvedName(source.category_id, source.category_name)} › ${resolvedName(source.subcategory_id, source.subcategory_name)}`
+                    : resolvedName(source.category_id, source.category_name)}
+                </dd>
+              </>
+            )}
+            <dt className="text-gray-500">{t('batchDuplicate.summary.priority', 'Priority')}</dt>
+            <dd>{resolvedName(source.priority_id, source.priority_name)}</dd>
+            <dt className="text-gray-500">{t('batchDuplicate.summary.assignee', 'Assignee')}</dt>
+            <dd>{resolvedName(source.assigned_to, source.assignee_name)}</dd>
+            {source.assigned_team_id && (
+              <>
+                <dt className="text-gray-500">{t('batchDuplicate.summary.team', 'Team')}</dt>
+                <dd>{resolvedName(source.assigned_team_id, source.assigned_team_name)}</dd>
+              </>
+            )}
+            {source.additional_agents.length > 0 && (
+              <>
+                <dt className="text-gray-500">{t('batchDuplicate.summary.additionalAgents', 'Additional agents')}</dt>
+                <dd>
+                  {source.additional_agents
+                    .map((agent) => `${agent.first_name ?? ''} ${agent.last_name ?? ''}`.trim() || agent.user_id)
+                    .join(', ')}
+                </dd>
+              </>
+            )}
+            {source.tags.length > 0 && (
+              <>
+                <dt className="text-gray-500">{t('batchDuplicate.summary.tags', 'Tags')}</dt>
+                <dd className="flex flex-wrap gap-1">
+                  {source.tags.map((tag) => (
+                    <Badge key={tag.tag_id} variant="default-muted">{tag.tag_text}</Badge>
+                  ))}
+                </dd>
+              </>
+            )}
+            <dt className="text-gray-500">{t('batchDuplicate.summary.checklist', 'Checklist')}</dt>
+            <dd>
+              {source.checklist.length === 0
+                ? t('batchDuplicate.summary.none', 'None')
+                : copyChecklist
+                  ? t('batchDuplicate.summary.checklistCopy', {
+                    count: source.checklist.length,
+                    defaultValue: 'Copy {{count}} items (unchecked)',
+                  })
+                  : t('batchDuplicate.summary.checklistSkip', 'Not copied')}
+            </dd>
+            <dt className="text-gray-500">{t('batchDuplicate.summary.customFields', 'Custom fields')}</dt>
+            <dd>{source.custom_field_count}</dd>
+            <dt className="text-gray-500">{t('batchDuplicate.summary.status', 'Status')}</dt>
+            <dd>{t('batchDuplicate.summary.statusBoardDefault', 'Board default')}</dd>
+          </dl>
+          <p className="text-xs text-gray-500">
+            {t('batchDuplicate.summary.notCopied', 'Comments, time entries, attachments and due date are not copied.')}
+          </p>
+
+          <ul id={`${idPrefix}-review-list`} className="max-h-64 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
+            {resolved.map(({ row, title }) => (
+              <li key={row.key} className="px-tile-x py-list-row">
+                <span className="text-gray-500">{rowLabel(row)}</span>
+                <span className="mx-2">→</span>
+                <span className="font-medium">{title}</span>
+              </li>
+            ))}
+          </ul>
+
+          {isPending && (
+            <p id={`${idPrefix}-pending`} className="text-sm text-gray-600">
+              {t('batchDuplicate.creating', { count: pendingCount, defaultValue: 'Creating {{count}} tickets…' })}
             </p>
+          )}
+        </>
+      )}
 
-            <ul id={`${idPrefix}-review-list`} className="max-h-64 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
-              {resolved.map(({ row, title }) => (
-                <li key={row.key} className="px-tile-x py-list-row">
-                  <span className="text-gray-500">{rowLabel(row)}</span>
-                  <span className="mx-2">→</span>
-                  <span className="font-medium">{title}</span>
-                </li>
-              ))}
-            </ul>
+      {source && step === 'results' && (
+        <>
+          {created.length > 0 && (
+            <div>
+              <h3 className="mb-label text-sm font-medium">
+                {t('batchDuplicate.results.created', { count: created.length, defaultValue: '{{count}} tickets created' })}
+              </h3>
+              <ul id={`${idPrefix}-created-list`} className="max-h-48 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
+                {created.map((entry) => (
+                  <li key={entry.key} className="px-tile-x py-list-row">
+                    <Link
+                      id={`${idPrefix}-created-${entry.key}-link`}
+                      href={`/msp/tickets/${entry.ticketId}`}
+                      className="text-[rgb(var(--color-primary-600))] hover:underline"
+                    >
+                      #{entry.ticketNumber} {entry.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-            {isPending && (
-              <p id={`${idPrefix}-pending`} className="text-sm text-gray-600">
-                {t('batchDuplicate.creating', { count: pendingCount, defaultValue: 'Creating {{count}} tickets…' })}
-              </p>
-            )}
-          </div>
-        )}
-
-        {source && step === 'results' && (
-          <div className="space-y-block">
-            {created.length > 0 && (
-              <div>
-                <h3 className="mb-label text-sm font-medium">
-                  {t('batchDuplicate.results.created', { count: created.length, defaultValue: '{{count}} tickets created' })}
-                </h3>
-                <ul id={`${idPrefix}-created-list`} className="max-h-48 divide-y divide-gray-200 overflow-y-auto rounded-md border border-gray-200 text-sm">
-                  {created.map((entry) => (
-                    <li key={entry.key} className="px-tile-x py-list-row">
-                      <Link
-                        id={`${idPrefix}-created-${entry.key}-link`}
-                        href={`/msp/tickets/${entry.ticketId}`}
-                        className="text-[rgb(var(--color-primary-600))] hover:underline"
-                      >
-                        #{entry.ticketNumber} {entry.title}
-                      </Link>
+          {failedRows.length > 0 && (
+            <Alert id={`${idPrefix}-failed-alert`} variant="destructive">
+              <AlertDescription>
+                <p className="font-medium">
+                  {t('batchDuplicate.results.failed', { count: failedRows.length, defaultValue: '{{count}} copies failed' })}
+                </p>
+                <ul id={`${idPrefix}-failed-list`} className="mt-head space-y-fact">
+                  {failedRows.map((entry) => (
+                    <li key={entry.key}>
+                      <span className="font-medium">
+                        {entry.row ? `${rowLabel(entry.row.row)} · ${entry.row.title}` : entry.key}
+                      </span>
+                      : {entry.message}
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
+              </AlertDescription>
+            </Alert>
+          )}
 
-            {failedRows.length > 0 && (
-              <Alert id={`${idPrefix}-failed-alert`} variant="destructive">
-                <AlertDescription>
-                  <p className="font-medium">
-                    {t('batchDuplicate.results.failed', { count: failedRows.length, defaultValue: '{{count}} copies failed' })}
-                  </p>
-                  <ul id={`${idPrefix}-failed-list`} className="mt-head space-y-fact">
-                    {failedRows.map((entry) => (
-                      <li key={entry.key}>
-                        <span className="font-medium">
-                          {entry.row ? `${rowLabel(entry.row.row)} · ${entry.row.title}` : entry.key}
-                        </span>
-                        : {entry.message}
-                      </li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-
-            {isPending && (
-              <p id={`${idPrefix}-pending`} className="text-sm text-gray-600">
-                {t('batchDuplicate.creating', { count: pendingCount, defaultValue: 'Creating {{count}} tickets…' })}
-              </p>
-            )}
-          </div>
-        )}
-      </DialogContent>
+          {isPending && (
+            <p id={`${idPrefix}-pending`} className="text-sm text-gray-600">
+              {t('batchDuplicate.creating', { count: pendingCount, defaultValue: 'Creating {{count}} tickets…' })}
+            </p>
+          )}
+        </>
+      )}
       <ConfirmationDialog
         id={`${idPrefix}-discard-dialog`}
         isOpen={isDiscardConfirmOpen}

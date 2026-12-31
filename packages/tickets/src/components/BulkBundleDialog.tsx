@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ITicketListItem, ITicketListFilters } from '@alga-psa/types';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -11,6 +11,9 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import AsyncSearchableSelect, { type SelectOption } from '@alga-psa/ui/components/AsyncSearchableSelect';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { toast } from 'react-hot-toast';
 import { handleError, isActionMessageError, isActionPermissionError, getErrorMessage } from '@alga-psa/ui/lib/errorHandling';
 import { bundleTicketsAction, getBundleMasterStatusAction, getBundleMasterClosedContextAction, type BundleMasterClosedContextActionResult } from '../actions/ticketBundleActions';
@@ -40,7 +43,6 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
   const [loadingMasters, setLoadingMasters] = useState(false);
   const [loadingClosed, setLoadingClosed] = useState(false);
   const [multiClientOpen, setMultiClientOpen] = useState(false);
-  const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
   const searchRowsRef = useRef(new Map<string, ITicketListItem>());
   const knownRowsRef = useRef(knownRows);
   const initialTicketIdsRef = useRef(initialTicketIds);
@@ -293,29 +295,44 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
 
   return (
     <>
-      <Dialog isOpen={isOpen} onClose={onClose} id={`${id}-bundle-dialog`} title={t('bulk.bundle.dialogTitle', 'Bundle tickets')} className="max-w-2xl">
-        <DialogContent>
-          <div ref={setPortalEl} className="space-y-field">
-            {displayedError && (
-              <Alert variant="destructive">
-                <AlertDescription>{displayedError}</AlertDescription>
-              </Alert>
-            )}
-            {existingMasterIds.size === 1 && !displayedError && (
-              <Alert variant="warning">
-                <AlertDescription>{t('bulk.bundle.existingMasterLocked', 'One selected ticket is already a bundle master. It will be used as the master; the others will be added as children.')}</AlertDescription>
-              </Alert>
-            )}
-            {multiClient && (
-              <Alert variant="warning">
-                <AlertDescription>{t('bulk.bundle.crossClientWarning', "This bundle spans multiple clients. You'll be asked to confirm before bundling.")}</AlertDescription>
-              </Alert>
-            )}
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        id={`${id}-bundle-dialog`}
+        title={t('bulk.bundle.dialogTitle', 'Bundle tickets')}
+        footer={
+          <FormActions
+            id="bulk-bundle"
+            cancelId={`${id}-bundle-cancel`}
+            saveId={`${id}-bundle-confirm`}
+            mode="create"
+            saveLabel={t('bulk.bundleTickets', 'Bundle tickets')}
+            saveDisabled={loadingMasters || loadingClosed}
+            onCancel={onClose}
+            form="bulk-bundle-form"
+          />
+        }
+      >
+        <Form id="bulk-bundle-form" onSubmit={() => void confirm()} error={displayedError}>
+          {existingMasterIds.size === 1 && !displayedError && (
+            <Alert variant="warning">
+              <AlertDescription>{t('bulk.bundle.existingMasterLocked', 'One selected ticket is already a bundle master. It will be used as the master; the others will be added as children.')}</AlertDescription>
+            </Alert>
+          )}
+          {multiClient && (
+            <Alert variant="warning">
+              <AlertDescription>{t('bulk.bundle.crossClientWarning', "This bundle spans multiple clients. You'll be asked to confirm before bundling.")}</AlertDescription>
+            </Alert>
+          )}
 
-            <section aria-labelledby={`${id}-bundle-members-label`}>
-              <div id={`${id}-bundle-members-label`} className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">
-                {t('bulk.bundle.membersLabel', 'Tickets in this bundle')}
-              </div>
+          <FormField
+            label={t('bulk.bundle.membersLabel', 'Tickets in this bundle')}
+            required
+            error={members.length < 2
+              ? t('bulk.bundle.needMoreTickets', 'Add at least one more ticket to bundle.')
+              : null}
+          >
+            <div>
               <AsyncSearchableSelect
                 id={`${id}-bundle-add-ticket-search`}
                 value=""
@@ -324,12 +341,11 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                 limit={10}
                 debounceMs={300}
                 dropdownMode="overlay"
-                portalContainer={portalEl}
                 placeholder={t('bulk.bundle.addTicketSearchPlaceholder', 'Search tickets by number or title')}
                 searchPlaceholder={t('bulk.bundle.addTicketSearchPlaceholder', 'Search tickets by number or title')}
                 emptyMessage={t('bulk.bundle.addTicketEmpty', 'Search for tickets to add')}
               />
-              <ul id={`${id}-bundle-members`} className="mt-2 max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
+              <ul id={`${id}-bundle-members`} className="mt-head max-h-48 divide-y divide-[rgb(var(--color-border-200))] overflow-y-auto rounded border border-[rgb(var(--color-border-200))]">
                 {memberRows.map(member => (
                   <li key={member.ticket_id} className="flex items-center gap-toolbar px-tile-x py-list-row text-sm">
                     <span className="min-w-0 flex-1 truncate">
@@ -347,15 +363,14 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                   </li>
                 ))}
               </ul>
-              {members.length < 2 && (
-                <p className="mt-1 text-sm text-[rgb(var(--color-text-500))]">
-                  {t('bulk.bundle.needMoreTickets', 'Add at least one more ticket to bundle.')}
-                </p>
-              )}
-            </section>
+            </div>
+          </FormField>
 
-            <div>
-              <div className="mb-label text-sm font-medium text-[rgb(var(--color-text-700))]">{t('bulk.bundle.masterTicket', 'Select master ticket')}</div>
+          <FormField
+              label={t('bulk.bundle.masterTicket', 'Select master ticket')}
+              required
+              error={!masterId ? t('common:form.missing.selectMasterTicket', { defaultValue: 'Select a master ticket.' }) : null}
+            >
               <CustomSelect
                 id={`${id}-bundle-master-select`}
                 value={masterId ?? ''}
@@ -367,27 +382,25 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                 placeholder={loadingMasters ? t('bulk.bundle.checkingMasters', 'Checking existing bundles...') : t('bulk.bundle.selectMasterTicket', 'Select master ticket...')}
                 disabled={loadingMasters || hasMultipleMasters || existingMasterIds.size === 1}
               />
-            </div>
+            </FormField>
 
-            <div className="flex items-center gap-toolbar">
-              <Checkbox id={`${id}-bundle-sync-updates`} checked={syncUpdates} onChange={event => setSyncUpdates(event.target.checked)} skipRegistration />
-              <label htmlFor={`${id}-bundle-sync-updates`} className="text-sm text-[rgb(var(--color-text-700))]">
-                {t('bulk.bundle.syncUpdates', 'Sync updates from master to children (public replies + workflow changes)')}
-              </label>
-            </div>
-            <div className="text-xs text-[rgb(var(--color-text-500))]">
-              {t('bulk.bundle.syncUpdatesHelp', 'Children keep their current status when bundled. With sync updates on, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
-            </div>
+          <FormField
+            layout="inline"
+            label={t('bulk.bundle.syncUpdates', 'Sync updates from master to children (public replies + workflow changes)')}
+          >
+            <Checkbox id={`${id}-bundle-sync-updates`} checked={syncUpdates} onChange={event => setSyncUpdates(event.target.checked)} skipRegistration />
+          </FormField>
+          <div className="text-xs text-[rgb(var(--color-text-500))]">
+            {t('bulk.bundle.syncUpdatesHelp', 'Children keep their current status when bundled. With sync updates on, closing or reopening the master closes or reopens all children, status, assignee and priority changes on the master apply to them, and their workflow fields are locked. With it off, children manage their own status, assignee and priority. Internal notes stay on the master.')}
+          </div>
 
-            {needsClosedChoice && closedContext && (
-              <div id={`${id}-bundle-closed-master-section`} className="rounded-md border border-amber-200 bg-amber-50 p-tile dark:border-amber-700 dark:bg-amber-900/30">
-                <div className="mb-fact text-sm font-medium text-amber-900 dark:text-amber-200">
-                  {t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
-                </div>
-                <p className="mb-head text-xs text-amber-800 dark:text-amber-300">
-                  {t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
-                </p>
-                <ClosedMasterChoiceFields
+          {needsClosedChoice && closedContext && (
+              <FormField
+  label={t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
+  required
+  error={!closedChoice ? t('common:form.missing.selectOption', { defaultValue: 'Select an option.' }) : null}
+>
+  <ClosedMasterChoiceFields
                   idPrefix={`${id}-bundle-closed-master`}
                   allowedChoices={closedContext.allowedChoices}
                   value={closedChoice}
@@ -395,17 +408,10 @@ export default function BulkBundleDialog({ id, isOpen, onClose, initialTicketIds
                   hasResolutionComment={closedContext.hasResolutionComment}
                   masterStatusName={closedContext.masterStatusName}
                 />
-              </div>
-            )}
+</FormField>
 
-            <DialogFooter>
-              <Button id={`${id}-bundle-cancel`} variant="outline" onClick={onClose}>{t('actions.cancel', 'Cancel')}</Button>
-              <Button id={`${id}-bundle-confirm`} onClick={confirm} disabled={members.length < 2 || !masterId || loadingMasters || loadingClosed || !choiceReady || hasMultipleMasters}>
-                {t('bulk.bundleTickets', 'Bundle tickets')}
-              </Button>
-            </DialogFooter>
-          </div>
-        </DialogContent>
+          )}
+        </Form>
       </Dialog>
       <ConfirmationDialog
         id={`${id}-bundle-multi-client-confirm`}

@@ -2628,7 +2628,8 @@
         "priority": "Priorität",
         "category": "Kategorie",
         "assignment": "Zuweisung"
-      }
+      },
+      "attachmentHelp": "Wählen Sie Kontakt, Standort und Assets für jedes Ticket aus."
     },
     "sections": {
       "clients": "Kunden",

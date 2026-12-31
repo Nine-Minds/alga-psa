@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useCallback } from 'react';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Download, Check, FileSpreadsheet } from 'lucide-react';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { Check, FileSpreadsheet } from 'lucide-react';
 import {
   getErrorMessage,
   handleError,
@@ -74,7 +76,6 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
 
   const exportCount = selectedTicketIds.length;
   const allSelected = selectedFields.size === EXPORT_FIELDS.length;
-  const noneSelected = selectedFields.size === 0;
   const selectedTicketsSummary = t('export.selectedTicketsSummary', 'Exporting {{count}} selected ticket', {
     count: exportCount,
   });
@@ -147,63 +148,31 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
     }
   }, [filters, selectedFields, selectedTicketIds, t]);
 
-  const footer = (() => {
-    if (step === 'configure') {
-      return (
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id="export-cancel-btn"
-            variant="outline"
-            onClick={handleClose}
-          >
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button
-            id="export-tickets-btn"
-            onClick={() => void handleExport()}
-            disabled={exportCount === 0 || noneSelected}
-            className="flex items-center gap-toolbar"
-          >
-            <Download className="h-4 w-4" />
-            {t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}
-          </Button>
-        </div>
-      );
-    }
-    if (step === 'complete') {
-      return (
-        <div className="flex justify-end space-x-toolbar">
-          <Button
-            id="export-done-btn"
-            onClick={handleClose}
-          >
-            {t('export.done', 'Done')}
-          </Button>
-        </div>
-      );
-    }
-    return null;
-  })();
-
   return (
     <Dialog
       isOpen={isOpen}
       onClose={handleClose}
       title={t('export.title', 'Export tickets')}
-      className="max-w-lg"
-      footer={footer}
+      footer={
+        step === 'complete' ? undefined : (
+          <FormActions
+            id="export-tickets"
+            cancelId="export-cancel-btn"
+            saveId="export-tickets-btn"
+            mode="create"
+            saveLabel={t('export.confirm', 'Export {{count}} ticket', { count: exportCount })}
+            isSaving={step === 'exporting'}
+            onCancel={handleClose}
+            form="ticket-export-form"
+          />
+        )
+      }
     >
-      <DialogContent>
-        {error && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
+      <Form id="ticket-export-form" onSubmit={() => void handleExport()} error={error}>
         {/* Step 1: Configure */}
         {step === 'configure' && (
-          <div>
-            <Alert variant="info" className="mb-block" showIcon={false}>
+                  <>
+            <Alert variant="info" showIcon={false}>
               <AlertDescription className="flex items-center gap-toolbar">
                 <FileSpreadsheet className="h-4 w-4 shrink-0" />
                 <span>
@@ -226,45 +195,48 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
               </AlertDescription>
             </Alert>
 
-            <div>
-              <div className="flex items-center justify-between mb-head">
-                <h3 className="text-sm font-medium text-gray-700 dark:text-[rgb(var(--color-text-200))]">
-                  {t('export.fieldsTitle', 'Fields to export')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={toggleAll}
-                  className="text-xs text-primary-600 hover:text-primary-700 dark:text-[rgb(var(--color-primary-400))] dark:hover:text-[rgb(var(--color-primary-300))]"
-                >
-                  {allSelected
-                    ? t('export.deselectAll', 'Deselect all')
-                    : t('export.selectAll', 'Select all')}
-                </button>
-              </div>
-              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
-                  {EXPORT_FIELDS.map((field) => (
-                    <Checkbox
-                      key={field.key}
-                      id={`export-field-${field.key}`}
-                      label={t(field.labelKey, field.fallback)}
-                      checked={selectedFields.has(field.key)}
-                      onChange={() => toggleField(field.key)}
-                      size="sm"
-                      skipRegistration
-                    />
-                  ))}
+            <FormField
+              label={t('export.fieldsTitle', 'Fields to export')}
+              required
+              error={selectedFields.size === 0 ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' }) : null}
+            >
+              <div className="space-y-head">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    className="text-xs text-primary-600 hover:text-primary-700 dark:text-[rgb(var(--color-primary-400))] dark:hover:text-[rgb(var(--color-primary-300))]"
+                  >
+                    {allSelected
+                      ? t('export.deselectAll', 'Deselect all')
+                      : t('export.selectAll', 'Select all')}
+                  </button>
                 </div>
+                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                  <div className="grid grid-cols-2 gap-x-field gap-y-0.5 p-tile">
+                    {EXPORT_FIELDS.map((field) => (
+                      <FormField key={field.key} layout="inline" label={t(field.labelKey, field.fallback)}>
+                        <Checkbox
+                          id={`export-field-${field.key}`}
+                          checked={selectedFields.has(field.key)}
+                          onChange={() => toggleField(field.key)}
+                          size="sm"
+                          skipRegistration
+                        />
+                      </FormField>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+                  {t('export.selectedCount', '{{selected}} of {{total}} fields selected', {
+                    selected: selectedFields.size,
+                    total: EXPORT_FIELDS.length,
+                  })}
+                </p>
               </div>
-              <p className="mt-help text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
-                {t('export.selectedCount', '{{selected}} of {{total}} fields selected', {
-                  selected: selectedFields.size,
-                  total: EXPORT_FIELDS.length,
-                })}
-              </p>
-            </div>
+            </FormField>
 
-          </div>
+          </>
         )}
 
         {/* Step 2: Exporting */}
@@ -281,7 +253,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-head">
               <Check className="h-6 w-6 text-green-600" />
             </div>
-            <h3 className="text-lg font-medium mb-title">{t('export.completeTitle', 'Export complete')}</h3>
+            <p className="text-lg font-medium mb-title">{t('export.completeTitle', 'Export complete')}</p>
             <p className="text-gray-600 dark:text-[rgb(var(--color-text-400))]">
               {t('export.completeMessage', 'Successfully exported {{count}} ticket to CSV.', {
                 count: exportedCount,
@@ -289,7 +261,7 @@ const TicketExportDialog: React.FC<TicketExportDialogProps> = ({
             </p>
           </div>
         )}
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 };

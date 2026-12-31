@@ -2,7 +2,7 @@
 
 import { assignableAgentsOf } from '../../lib/assignableAgents';
 import { ticketCreatorName } from './ticketCreatorName';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { fromZonedTime } from 'date-fns-tz';
 import { useTicketDataSource } from './TicketDataSourceContext';
 import { ITicket, ITimeSheet, ITimePeriod, ITimePeriodView, ITimeEntry, IAgentSchedule, IClient, IClientLocation, IContact } from '@alga-psa/types'; // Added IClient and IClientLocation
@@ -44,8 +44,12 @@ import TicketTimeEntries from './TicketTimeEntries';
 import { TicketStopwatchControls } from './TicketStopwatchControls';
 import { useRegisterUnsavedChanges } from '@alga-psa/ui/context';
 import { useDrawer } from '@alga-psa/ui';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useQuickAddClient } from '@alga-psa/ui/context';
 import { isBoardLiveTicketTimerEnabled } from '../../lib/boardLiveTicketTimer';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
@@ -1408,40 +1412,6 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
 
     </div>
       {ticket.assigned_team_id && (() => {
-        const removeTeamFooter = (
-          <div className="flex justify-end space-x-toolbar">
-            <Button
-              id="remove-team-cancel-btn"
-              variant="outline"
-              onClick={() => {
-                setPendingSwitchTeamId(null);
-                setIsRemoveTeamDialogOpen(false);
-              }}
-            >
-              {t('actions.cancel', 'Cancel')}
-            </Button>
-            <Button
-              id="remove-team-confirm-btn"
-              variant="default"
-              onClick={async () => {
-                if (onRemoveTeamAssignment) {
-                  await onRemoveTeamAssignment(
-                    removeTeamMode,
-                    removeTeamMode === 'selective' ? selectedTeamMemberIds : undefined
-                  );
-                }
-                // If switching to a new team, assign it after the old one is removed
-                if (pendingSwitchTeamId && onAssignTeam) {
-                  await onAssignTeam(pendingSwitchTeamId);
-                }
-                setPendingSwitchTeamId(null);
-                setIsRemoveTeamDialogOpen(false);
-              }}
-            >
-              {t('actions.confirm', 'Confirm')}
-            </Button>
-          </div>
-        );
         return (
         <Dialog
           isOpen={isRemoveTeamDialogOpen}
@@ -1453,75 +1423,79 @@ const TicketProperties: React.FC<TicketPropertiesProps> = ({
             ? t('properties.switchTeamAssignment', 'Switch team assignment')
             : t('properties.removeTeamAssignment', 'Remove team assignment')}
           id={`${id}-remove-team-dialog`}
-          footer={removeTeamFooter}
+          footer={
+            <FormActions
+              id="ticket-properties"
+              cancelId="remove-team-cancel-btn"
+              saveId="remove-team-confirm-btn"
+              mode="create"
+              saveLabel={t('actions.confirm', 'Confirm')}
+              onCancel={() => {
+                setPendingSwitchTeamId(null);
+                setIsRemoveTeamDialogOpen(false);
+              }}
+              form="ticket-properties-form"
+            />
+          }
         >
-        <DialogContent className="space-y-block">
-          <div className="space-y-field">
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="remove_all"
-                checked={removeTeamMode === 'remove_all'}
-                onChange={() => setRemoveTeamMode('remove_all')}
-              />
-              <span>{t('properties.removeTeamMode.removeAll', 'Remove all team members')}</span>
-            </label>
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="keep_all"
-                checked={removeTeamMode === 'keep_all'}
-                onChange={() => setRemoveTeamMode('keep_all')}
-              />
-              <span>{t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents')}</span>
-            </label>
-            <label className="flex items-start gap-toolbar text-sm">
-              <input
-                type="radio"
-                name="remove-team-mode"
-                value="selective"
-                checked={removeTeamMode === 'selective'}
-                onChange={() => setRemoveTeamMode('selective')}
-              />
-              <span>{t('properties.removeTeamMode.selective', 'Select individual members to keep/remove')}</span>
-            </label>
-          </div>
-          {removeTeamMode === 'selective' && (
-            <div className="space-y-head border border-gray-100 rounded p-tile">
-              {teamMembersOnTicket.length === 0 ? (
-                <div className="text-sm text-gray-500">{t('properties.noTeamMembersFound', 'No team members found on this ticket.')}</div>
-              ) : (
-                teamMembersOnTicket.map(member => {
-                  const memberId = member.additional_user_id!;
-                  const agent = availableAgents.find(a => a.user_id === memberId);
-                  const memberName = agent
-                    ? `${agent.first_name || ''} ${agent.last_name || ''}`.trim() || t('properties.unnamedUser')
-                    : memberId;
+          <Form id="ticket-properties-form" onSubmit={async () => {
+            if (onRemoveTeamAssignment) {
+              await onRemoveTeamAssignment(
+                removeTeamMode,
+                removeTeamMode === 'selective' ? selectedTeamMemberIds : undefined
+              );
+            }
+            // If switching to a new team, assign it after the old one is removed
+            if (pendingSwitchTeamId && onAssignTeam) {
+              await onAssignTeam(pendingSwitchTeamId);
+            }
+            setPendingSwitchTeamId(null);
+            setIsRemoveTeamDialogOpen(false);
+          }}>
+            <RadioGroup
+              id={`${id}-remove-team-mode`}
+              name="remove-team-mode"
+              options={[
+                { value: 'remove_all', label: t('properties.removeTeamMode.removeAll', 'Remove all team members') },
+                { value: 'keep_all', label: t('properties.removeTeamMode.keepAll', 'Keep all team members as individual agents') },
+                { value: 'selective', label: t('properties.removeTeamMode.selective', 'Select individual members to keep/remove') },
+              ]}
+              value={removeTeamMode}
+              onChange={(mode) => setRemoveTeamMode(mode as typeof removeTeamMode)}
+            />
+            {removeTeamMode === 'selective' && (
+              <div className="space-y-head border border-gray-100 rounded p-tile">
+                {teamMembersOnTicket.length === 0 ? (
+                  <div className="text-sm text-gray-500">{t('properties.noTeamMembersFound', 'No team members found on this ticket.')}</div>
+                ) : (
+                  teamMembersOnTicket.map(member => {
+                    const memberId = member.additional_user_id!;
+                    const agent = availableAgents.find(a => a.user_id === memberId);
+                    const memberName = agent
+                      ? `${agent.first_name || ''} ${agent.last_name || ''}`.trim() || t('properties.unnamedUser')
+                      : memberId;
 
-                  return (
-                    <label key={memberId} className="flex items-center gap-toolbar text-sm">
-                    <Checkbox
-                      id={`${id}-team-member-${memberId}`}
-                      checked={selectedTeamMemberIds.includes(memberId)}
-                      onChange={() => {
-                        setSelectedTeamMemberIds(prev =>
-                          prev.includes(memberId)
-                            ? prev.filter(idValue => idValue !== memberId)
-                            : [...prev, memberId]
-                        );
-                      }}
-                    />
-                    <span>{memberName}</span>
-                  </label>
-                );
-                })
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+                    return (
+                      <FormField key={memberId} layout="inline" label={memberName}>
+                        <Checkbox
+                          id={`${id}-team-member-${memberId}`}
+                          checked={selectedTeamMemberIds.includes(memberId)}
+                          onChange={() => {
+                            setSelectedTeamMemberIds(prev =>
+                              prev.includes(memberId)
+                                ? prev.filter(idValue => idValue !== memberId)
+                                : [...prev, memberId]
+                            );
+                          }}
+                        />
+                      </FormField>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </Form>
+        </Dialog>
       );
       })()}
     </>

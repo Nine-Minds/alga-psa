@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation, useFormatters } from '@alga-psa/ui/lib/i18n/client';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -986,809 +986,806 @@ const TicketImportDialog: React.FC<TicketImportDialogProps> = ({
       isOpen={isOpen}
       onClose={handleClose}
       title={t('importDialog.title', { defaultValue: 'Import tickets' })}
-      className="max-w-5xl"
       disableFocusTrap
+      className="max-w-5xl"
       footer={footer}
     >
-      <DialogContent>
-        {(run.error || errors.length > 0) && (
-          <Alert variant="destructive" className="mb-block">
-            <AlertDescription>
-              <ul className="list-none">
-                {[...(run.error ? [run.error] : []), ...errors].map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
+      {(run.error || errors.length > 0) && (
+        <Alert variant="destructive" className="mb-block">
+          <AlertDescription>
+            <ul className="list-none">
+              {[...(run.error ? [run.error] : []), ...errors].map((error, index) => (
+                <li key={index}>{error}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {run.shown && (
-          <RecordsImportProgress
-            idPrefix="tickets"
-            run={run}
-            name={{ label: t('fields.title', { defaultValue: 'Title' }), field: 'title' }}
-            detail={{ label: t('fields.client', { defaultValue: 'Client' }), field: 'client' }}
+      {run.shown && (
+        <RecordsImportProgress
+          idPrefix="tickets"
+          run={run}
+          name={{ label: t('fields.title', { defaultValue: 'Title' }), field: 'title' }}
+          detail={{ label: t('fields.client', { defaultValue: 'Client' }), field: 'client' }}
+        />
+      )}
+
+      {/* ============================================================= */}
+      {/* Step 1: Upload                                                 */}
+      {/* ============================================================= */}
+      {!run.shown && step === 'upload' && (
+        <div className="text-center p-empty border-2 border-dashed border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-lg">
+          <Upload className="mx-auto h-12 w-12 text-gray-400 dark:text-[rgb(var(--color-text-500))]" />
+          <p className="mt-2 text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
+            {t('importDialog.upload.prompt', { defaultValue: 'Upload a CSV file with ticket data' })}
+          </p>
+          <p className="mt-fact text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+            <strong>{t('importDialog.upload.requiredLabel', { defaultValue: 'Required:' })}</strong> title, client<br />
+            <strong>{t('importDialog.upload.optionalLabel', { defaultValue: 'Optional:' })}</strong> description, status, priority, category, contact, assigned_to, assigned_team, due_date, entered_at, closed_at, is_closed, tags<br />
+            <strong>{t('importDialog.upload.tipLabel', { defaultValue: 'Tip:' })}</strong> {t('importDialog.upload.tip', { defaultValue: 'Column names from other PSAs (ConnectWise, Autotask, HaloPSA, Zendesk, Freshdesk) are auto-detected' })}
+          </p>
+          <div className="mt-block space-y-field">
+            <Input
+              id="ticket-csv-upload"
+              type="file"
+              accept=".csv"
+              onChange={handleFileUpload}
+              disabled={isProcessing || !run.ready}
+            />
+            <Button
+              id="download-ticket-template-btn"
+              variant="outline"
+              onClick={async () => {
+                const template = await generateTicketCSVTemplate();
+                const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement('a');
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'ticket_import_template.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+              }}
+              className="w-full"
+            >
+              <Download className="h-4 w-4 mr-toolbar" />
+              {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV template' })}
+            </Button>
+            <PreviousRecordsImportButton idPrefix="tickets" run={run} />
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* Step 2: Board Selection                                        */}
+      {/* ============================================================= */}
+      {!run.shown && step === 'board_selection' && (
+        <div>
+          <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+            {t('importDialog.board.heading', { defaultValue: 'Select board' })}
+          </h3>
+          <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
+            {t('importDialog.board.description', { defaultValue: 'All tickets will be imported to this board. Statuses and categories are board-specific, so this determines which are available.' })}
+          </p>
+
+          <div className="mb-block">
+            <CustomSelect
+              options={boardOptions}
+              value={defaultBoardId}
+              onValueChange={(value) => setDefaultBoardId(value)}
+              placeholder={t('importDialog.board.placeholder', { defaultValue: 'Select a board...' })}
+            />
+          </div>
+
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* Step 3: Column Mapping                                         */}
+      {/* ============================================================= */}
+      {!run.shown && step === 'mapping' && contents && (
+        <div>
+          <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+            {t('importDialog.mapping.heading', { defaultValue: 'Map ticket fields to CSV columns' })}
+          </h3>
+          <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
+            {t('importDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each field. Fields marked with * are required.' })}
+          </p>
+          <CsvFileFormatControls
+            id="tickets-import"
+            format={contents.format}
+            detected={contents.detected}
+            onChange={handleFormatChange}
+            sampleRows={contents.rows}
+            disabled={isProcessing}
           />
-        )}
-
-        {/* ============================================================= */}
-        {/* Step 1: Upload                                                 */}
-        {/* ============================================================= */}
-        {!run.shown && step === 'upload' && (
-          <div className="text-center p-empty border-2 border-dashed border-gray-300 dark:border-[rgb(var(--color-border-200))] rounded-lg">
-            <Upload className="mx-auto h-12 w-12 text-gray-400 dark:text-[rgb(var(--color-text-500))]" />
-            <p className="mt-2 text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))]">
-              {t('importDialog.upload.prompt', { defaultValue: 'Upload a CSV file with ticket data' })}
-            </p>
-            <p className="mt-fact text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))]">
-              <strong>{t('importDialog.upload.requiredLabel', { defaultValue: 'Required:' })}</strong> title, client<br />
-              <strong>{t('importDialog.upload.optionalLabel', { defaultValue: 'Optional:' })}</strong> description, status, priority, category, contact, assigned_to, assigned_team, due_date, entered_at, closed_at, is_closed, tags<br />
-              <strong>{t('importDialog.upload.tipLabel', { defaultValue: 'Tip:' })}</strong> {t('importDialog.upload.tip', { defaultValue: 'Column names from other PSAs (ConnectWise, Autotask, HaloPSA, Zendesk, Freshdesk) are auto-detected' })}
-            </p>
-            <div className="mt-block space-y-field">
-              <Input
-                id="ticket-csv-upload"
-                type="file"
-                accept=".csv"
-                onChange={handleFileUpload}
-                disabled={isProcessing || !run.ready}
-              />
-              <Button
-                id="download-ticket-template-btn"
-                variant="outline"
-                onClick={async () => {
-                  const template = await generateTicketCSVTemplate();
-                  const blob = new Blob([template], { type: 'text/csv;charset=utf-8;' });
-                  const link = document.createElement('a');
-                  const url = URL.createObjectURL(blob);
-                  link.setAttribute('href', url);
-                  link.setAttribute('download', 'ticket_import_template.csv');
-                  link.style.visibility = 'hidden';
-                  document.body.appendChild(link);
-                  link.click();
-                  document.body.removeChild(link);
-                  URL.revokeObjectURL(url);
-                }}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-toolbar" />
-                {t('importDialog.actions.downloadTemplate', { defaultValue: 'Download CSV template' })}
-              </Button>
-              <PreviousRecordsImportButton idPrefix="tickets" run={run} />
+          <CsvUnevenRowsNotice
+            id="tickets-import"
+            rows={contents.unevenRows}
+            hasUsableRows={contents.rows.length > 0}
+            textOf={csv.unevenRowText}
+          />
+          <div className="max-h-[60vh] overflow-y-auto pr-2">
+            <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700 dark:text-[rgb(var(--color-text-200))]">
+              <span className="w-1/3">{t('importDialog.mapping.fieldColumn', { defaultValue: 'Field' })}</span>
+              <span className="w-2/3">{t('importDialog.mapping.csvColumn', { defaultValue: 'Select CSV column' })}</span>
             </div>
-          </div>
-        )}
+            <div className="border-t dark:border-[rgb(var(--color-border-200))] pt-field space-y-block">
+              {Object.entries(TICKET_IMPORT_FIELDS).filter(([fieldKey]) => fieldKey !== 'board' && fieldKey !== 'subcategory').map(([fieldKey, { required }]) => {
+                const { labelKey, fallback } = FIELD_LABELS[fieldKey as MappableTicketField];
+                const label = `${t(labelKey, { defaultValue: fallback })}${required ? ' *' : ''}`;
+                const currentMapping = columnMappings.find(m => m.ticketField === fieldKey);
+                const csvHeader = currentMapping?.csvHeader || 'unassigned';
 
-        {/* ============================================================= */}
-        {/* Step 2: Board Selection                                        */}
-        {/* ============================================================= */}
-        {!run.shown && step === 'board_selection' && (
-          <div>
-            <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.board.heading', { defaultValue: 'Select board' })}
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
-              {t('importDialog.board.description', { defaultValue: 'All tickets will be imported to this board. Statuses and categories are board-specific, so this determines which are available.' })}
-            </p>
+                // Get already mapped CSV headers (excluding current field)
+                const mappedHeaders = columnMappings
+                  .filter(m => m.ticketField && m.ticketField !== fieldKey)
+                  .map(m => m.csvHeader);
 
-            <div className="mb-block">
-              <CustomSelect
-                options={boardOptions}
-                value={defaultBoardId}
-                onValueChange={(value) => setDefaultBoardId(value)}
-                placeholder={t('importDialog.board.placeholder', { defaultValue: 'Select a board...' })}
-              />
-            </div>
-
-          </div>
-        )}
-
-        {/* ============================================================= */}
-        {/* Step 3: Column Mapping                                         */}
-        {/* ============================================================= */}
-        {!run.shown && step === 'mapping' && contents && (
-          <div>
-            <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.mapping.heading', { defaultValue: 'Map ticket fields to CSV columns' })}
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
-              {t('importDialog.mapping.description', { defaultValue: 'Select which CSV column contains the data for each field. Fields marked with * are required.' })}
-            </p>
-            <CsvFileFormatControls
-              id="tickets-import"
-              format={contents.format}
-              detected={contents.detected}
-              onChange={handleFormatChange}
-              sampleRows={contents.rows}
-              disabled={isProcessing}
-            />
-            <CsvUnevenRowsNotice
-              id="tickets-import"
-              rows={contents.unevenRows}
-              hasUsableRows={contents.rows.length > 0}
-              textOf={csv.unevenRowText}
-            />
-            <div className="max-h-[60vh] overflow-y-auto pr-2">
-              <div className="mb-head flex items-center gap-block text-sm font-semibold text-gray-700 dark:text-[rgb(var(--color-text-200))]">
-                <span className="w-1/3">{t('importDialog.mapping.fieldColumn', { defaultValue: 'Field' })}</span>
-                <span className="w-2/3">{t('importDialog.mapping.csvColumn', { defaultValue: 'Select CSV column' })}</span>
-              </div>
-              <div className="border-t dark:border-[rgb(var(--color-border-200))] pt-field space-y-block">
-                {Object.entries(TICKET_IMPORT_FIELDS).filter(([fieldKey]) => fieldKey !== 'board' && fieldKey !== 'subcategory').map(([fieldKey, { required }]) => {
-                  const { labelKey, fallback } = FIELD_LABELS[fieldKey as MappableTicketField];
-                  const label = `${t(labelKey, { defaultValue: fallback })}${required ? ' *' : ''}`;
-                  const currentMapping = columnMappings.find(m => m.ticketField === fieldKey);
-                  const csvHeader = currentMapping?.csvHeader || 'unassigned';
-
-                  // Get already mapped CSV headers (excluding current field)
-                  const mappedHeaders = columnMappings
-                    .filter(m => m.ticketField && m.ticketField !== fieldKey)
-                    .map(m => m.csvHeader);
-
-                  const isUnmapped = csvHeader === 'unassigned';
-                  return (
-                    <div key={fieldKey} className={`flex items-center gap-block px-3 py-1.5 rounded-md ${isUnmapped && required ? 'bg-destructive/5 ring-1 ring-destructive/20' : ''}`}>
-                      <span className={`w-1/3 text-sm font-medium flex items-center gap-toolbar ${isUnmapped && required ? 'text-destructive' : 'text-gray-900 dark:text-[rgb(var(--color-text-100))]'}`}>
-                        {isUnmapped && required && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
-                        {!isUnmapped && <Check className="h-3.5 w-3.5 text-[rgb(var(--badge-success-text))] shrink-0" />}
-                        {label}
-                      </span>
-                      <span className="text-gray-400 dark:text-[rgb(var(--color-text-500))]">&#8592;</span>
-                      <CustomSelect
-                        options={[
-                          { value: 'unassigned', label: t('importDialog.mapping.notMapped', { defaultValue: 'Not mapped' }) },
-                          ...contents.headers
-                            .filter(header => !mappedHeaders.includes(header))
-                            .map(header => ({
-                              value: header,
-                              label: header,
-                            })),
-                        ]}
-                        value={csvHeader}
-                        onValueChange={(value) => {
-                          setColumnMappings(prev =>
-                            prev.map((m): ICSVTicketColumnMapping => {
-                              if (currentMapping && m.csvHeader === currentMapping.csvHeader) {
-                                return { ...m, ticketField: null };
-                              }
-                              if (value !== 'unassigned' && m.csvHeader === value) {
-                                return { ...m, ticketField: fieldKey as MappableTicketField };
-                              }
-                              return m;
-                            })
-                          );
-                        }}
-                        className="w-2/3"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {rowsTruncated && (
-              <Alert variant="destructive" className="mt-block">
-                <AlertDescription>
-                  <strong>{t('importDialog.rowLimitExceeded', 'Row limit exceeded:')}</strong>{' '}
-                  {t('importDialog.rowLimitDescription', 'Your CSV has {{original}} rows, but only the first {{kept}} rows will be imported. Please split your file into smaller batches for the remaining rows.', {
-                    original: formatNumber(rowsTruncated.original),
-                    kept: formatNumber(rowsTruncated.kept),
-                  })}
-                </AlertDescription>
-              </Alert>
-            )}
-
-          </div>
-        )}
-
-        {/* ============================================================= */}
-        {/* Step 4: Preview & Validation                                   */}
-        {/* ============================================================= */}
-        {!run.shown && step === 'preview' && validationResults.length > 0 && (
-          <div>
-            <h3 className="text-lg font-medium mb-head text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.preview.heading', { defaultValue: 'Preview import' })}
-            </h3>
-            <Alert variant="info" className="mb-block">
-              <AlertDescription>
-                <strong>{t('importDialog.preview.totalRows', { defaultValue: 'Total rows:' })}</strong> {validationResults.length} |
-                <strong className="ml-2">{t('importDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validCount} |
-                <strong className="ml-2">{t('importDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {invalidCount}
-              </AlertDescription>
-            </Alert>
-
-            {/* Import Options */}
-            {invalidCount > 0 && (
-              <div className="mb-block">
-                <div className="flex items-center justify-between py-list-row border-b dark:border-[rgb(var(--color-border-200))]">
-                  <div>
-                    <div className="text-gray-900 dark:text-[rgb(var(--color-text-100))] font-medium">{t('importDialog.preview.skipInvalidRows', { defaultValue: 'Skip invalid rows' })}</div>
-                    <div className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.preview.skipInvalidRowsHelp', { defaultValue: 'Continue import even if some rows have validation errors' })}</div>
-                  </div>
-                  <div className="flex items-center gap-toolbar">
-                    <span className="text-sm text-gray-700 dark:text-[rgb(var(--color-text-300))]">
-                      {importOptions.skipInvalidRows ? t('importDialog.preview.yes', { defaultValue: 'Yes' }) : t('importDialog.preview.no', { defaultValue: 'No' })}
+                const isUnmapped = csvHeader === 'unassigned';
+                return (
+                  <div key={fieldKey} className={`flex items-center gap-block px-3 py-1.5 rounded-md ${isUnmapped && required ? 'bg-destructive/5 ring-1 ring-destructive/20' : ''}`}>
+                    <span className={`w-1/3 text-sm font-medium flex items-center gap-toolbar ${isUnmapped && required ? 'text-destructive' : 'text-gray-900 dark:text-[rgb(var(--color-text-100))]'}`}>
+                      {isUnmapped && required && <AlertTriangle className="h-3.5 w-3.5 shrink-0" />}
+                      {!isUnmapped && <Check className="h-3.5 w-3.5 text-[rgb(var(--badge-success-text))] shrink-0" />}
+                      {label}
                     </span>
-                    <Switch
-                      checked={importOptions.skipInvalidRows}
-                      onCheckedChange={(checked) =>
-                        setImportOptions(prev => ({ ...prev, skipInvalidRows: checked }))
-                      }
-                      className="data-[state=checked]:bg-primary-500"
+                    <span className="text-gray-400 dark:text-[rgb(var(--color-text-500))]">&#8592;</span>
+                    <CustomSelect
+                      options={[
+                        { value: 'unassigned', label: t('importDialog.mapping.notMapped', { defaultValue: 'Not mapped' }) },
+                        ...contents.headers
+                          .filter(header => !mappedHeaders.includes(header))
+                          .map(header => ({
+                            value: header,
+                            label: header,
+                          })),
+                      ]}
+                      value={csvHeader}
+                      onValueChange={(value) => {
+                        setColumnMappings(prev =>
+                          prev.map((m): ICSVTicketColumnMapping => {
+                            if (currentMapping && m.csvHeader === currentMapping.csvHeader) {
+                              return { ...m, ticketField: null };
+                            }
+                            if (value !== 'unassigned' && m.csvHeader === value) {
+                              return { ...m, ticketField: fieldKey as MappableTicketField };
+                            }
+                            return m;
+                          })
+                        );
+                      }}
+                      className="w-2/3"
                     />
                   </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {rowsTruncated && (
+            <Alert variant="destructive" className="mt-block">
+              <AlertDescription>
+                <strong>{t('importDialog.rowLimitExceeded', 'Row limit exceeded:')}</strong>{' '}
+                {t('importDialog.rowLimitDescription', 'Your CSV has {{original}} rows, but only the first {{kept}} rows will be imported. Please split your file into smaller batches for the remaining rows.', {
+                  original: formatNumber(rowsTruncated.original),
+                  kept: formatNumber(rowsTruncated.kept),
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* Step 4: Preview & Validation                                   */}
+      {/* ============================================================= */}
+      {!run.shown && step === 'preview' && validationResults.length > 0 && (
+        <div>
+          <h3 className="text-lg font-medium mb-head text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+            {t('importDialog.preview.heading', { defaultValue: 'Preview import' })}
+          </h3>
+          <Alert variant="info" className="mb-block">
+            <AlertDescription>
+              <strong>{t('importDialog.preview.totalRows', { defaultValue: 'Total rows:' })}</strong> {validationResults.length} |
+              <strong className="ml-2">{t('importDialog.preview.valid', { defaultValue: 'Valid:' })}</strong> {validCount} |
+              <strong className="ml-2">{t('importDialog.preview.invalid', { defaultValue: 'Invalid:' })}</strong> {invalidCount}
+            </AlertDescription>
+          </Alert>
+
+          {/* Import Options */}
+          {invalidCount > 0 && (
+            <div className="mb-block">
+              <div className="flex items-center justify-between py-list-row border-b dark:border-[rgb(var(--color-border-200))]">
+                <div>
+                  <div className="text-gray-900 dark:text-[rgb(var(--color-text-100))] font-medium">{t('importDialog.preview.skipInvalidRows', { defaultValue: 'Skip invalid rows' })}</div>
+                  <div className="text-sm text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.preview.skipInvalidRowsHelp', { defaultValue: 'Continue import even if some rows have validation errors' })}</div>
+                </div>
+                <div className="flex items-center gap-toolbar">
+                  <span className="text-sm text-gray-700 dark:text-[rgb(var(--color-text-300))]">
+                    {importOptions.skipInvalidRows ? t('importDialog.preview.yes', { defaultValue: 'Yes' }) : t('importDialog.preview.no', { defaultValue: 'No' })}
+                  </span>
+                  <Switch
+                    checked={importOptions.skipInvalidRows}
+                    onCheckedChange={(checked) =>
+                      setImportOptions(prev => ({ ...prev, skipInvalidRows: checked }))
+                    }
+                    className="data-[state=checked]:bg-primary-500"
+                  />
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Validation Results Table */}
-            <div className="max-h-64 overflow-x-auto overflow-y-auto">
-              <DataTable
-                key={`${currentPage}-${pageSize}`}
-                id="ticket-import-preview-table"
-                pagination={true}
-                currentPage={currentPage}
-                onPageChange={setCurrentPage}
-                pageSize={pageSize}
-                onItemsPerPageChange={(newSize) => { setPageSize(newSize); setCurrentPage(1); }}
-                data={validationResults.map((result) => ({
-                  status: result.isValid,
-                  rowNumber: result.rowNumber,
-                  title: result.data.title,
-                  client: result.data.client,
-                  priority: result.data.priority,
-                  errors: result.errors,
-                  warnings: result.warnings,
-                }))}
-                columns={[
-                  {
-                    title: '',
-                    dataIndex: 'status',
-                    kind: 'status',
-                    keep: 1,
-                    render: (value: boolean) =>
-                      value ? (
-                        <div className="flex justify-center">
-                          <Tooltip content={t('importDialog.preview.rowValid', { defaultValue: 'Valid' })}>
-                            <Check className="h-4 w-4 text-[rgb(var(--badge-success-text))] cursor-help" />
-                          </Tooltip>
-                        </div>
-                      ) : (
-                        <div className="flex justify-center">
-                          <Tooltip content={t('importDialog.preview.rowHasErrors', { defaultValue: 'Has errors' })}>
-                            <AlertTriangle className="h-4 w-4 text-destructive cursor-help" />
-                          </Tooltip>
-                        </div>
-                      ),
+          {/* Validation Results Table */}
+          <div className="max-h-64 overflow-x-auto overflow-y-auto">
+            <DataTable
+              key={`${currentPage}-${pageSize}`}
+              id="ticket-import-preview-table"
+              pagination={true}
+              currentPage={currentPage}
+              onPageChange={setCurrentPage}
+              pageSize={pageSize}
+              onItemsPerPageChange={(newSize) => { setPageSize(newSize); setCurrentPage(1); }}
+              data={validationResults.map((result) => ({
+                status: result.isValid,
+                rowNumber: result.rowNumber,
+                title: result.data.title,
+                client: result.data.client,
+                priority: result.data.priority,
+                errors: result.errors,
+                warnings: result.warnings,
+              }))}
+              columns={[
+                {
+                  title: '',
+                  dataIndex: 'status',
+                  kind: 'status',
+                  keep: 1,
+                  render: (value: boolean) =>
+                    value ? (
+                      <div className="flex justify-center">
+                        <Tooltip content={t('importDialog.preview.rowValid', { defaultValue: 'Valid' })}>
+                          <Check className="h-4 w-4 text-[rgb(var(--badge-success-text))] cursor-help" />
+                        </Tooltip>
+                      </div>
+                    ) : (
+                      <div className="flex justify-center">
+                        <Tooltip content={t('importDialog.preview.rowHasErrors', { defaultValue: 'Has errors' })}>
+                          <AlertTriangle className="h-4 w-4 text-destructive cursor-help" />
+                        </Tooltip>
+                      </div>
+                    ),
+                },
+                { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber', kind: 'number', keep: 4 },
+                { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title', kind: 'name', keep: 'always' },
+                { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client', kind: 'text', keep: 3 },
+                {
+                  title: t('importDialog.preview.columns.issues', { defaultValue: 'Issues' }),
+                  dataIndex: 'issues',
+                  kind: 'longText',
+                  keep: 2,
+                  render: (_value: unknown, record: Record<string, unknown>) => {
+                    const recordErrors = (record.errors || []) as string[];
+                    const recordWarnings = (record.warnings || []) as string[];
+                    if (recordErrors.length === 0 && recordWarnings.length === 0) {
+                      return <span className="text-gray-400">-</span>;
+                    }
+                    return (
+                      <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
+                        {recordErrors.length > 0 && (
+                          <div className="text-destructive">
+                            {recordErrors.map((error: string, i: number) => (
+                              <div key={`e-${i}`} className="break-words">&#8226; {error}</div>
+                            ))}
+                          </div>
+                        )}
+                        {recordWarnings.length > 0 && (
+                          <div className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">
+                            {recordWarnings.map((warning: string, i: number) => (
+                              <div key={`w-${i}`} className="break-words">&#8226; {warning}</div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
                   },
-                  { title: t('importDialog.preview.columns.row', { defaultValue: 'Row' }), dataIndex: 'rowNumber', kind: 'number', keep: 4 },
-                  { title: t('fields.title', { defaultValue: 'Title' }), dataIndex: 'title', kind: 'name', keep: 'always' },
-                  { title: t('fields.client', { defaultValue: 'Client' }), dataIndex: 'client', kind: 'text', keep: 3 },
-                  {
-                    title: t('importDialog.preview.columns.issues', { defaultValue: 'Issues' }),
-                    dataIndex: 'issues',
-                    kind: 'longText',
-                    keep: 2,
-                    render: (_value: unknown, record: Record<string, unknown>) => {
-                      const recordErrors = (record.errors || []) as string[];
-                      const recordWarnings = (record.warnings || []) as string[];
-                      if (recordErrors.length === 0 && recordWarnings.length === 0) {
-                        return <span className="text-gray-400">-</span>;
-                      }
+                },
+              ] as ColumnDefinition<Record<string, unknown>>[]}
+            />
+          </div>
+
+          {/* Unmatched data alert */}
+          {hasAnyUnmatched && (
+            <Alert variant="info" className="mt-block">
+              <AlertDescription>
+                <strong>{t('importDialog.preview.unmatchedCount', { defaultValue: '{{count}} value(s)', count: totalUnmatchedCount })}</strong> {t('importDialog.preview.unmatchedIntro', { defaultValue: "from your CSV don't match existing data" })}
+                ({[
+                  unmatchedClients.length > 0 && t('importDialog.unmatchedClients', { defaultValue: '{{count}} clients', count: unmatchedClients.length }),
+                  unmatchedPriorities.length > 0 && t('importDialog.unmatchedPriorities', { defaultValue: '{{count}} priorities', count: unmatchedPriorities.length }),
+                  unmatchedStatuses.length > 0 && t('importDialog.unmatchedStatuses', { defaultValue: '{{count}} statuses', count: unmatchedStatuses.length }),
+                  unmatchedCategories.length > 0 && t('importDialog.unmatchedCategories', { defaultValue: '{{count}} categories', count: unmatchedCategories.length }),
+                  unmatchedAgents.length > 0 && t('importDialog.unmatchedAgents', { defaultValue: '{{count}} agents', count: unmatchedAgents.length }),
+                  unmatchedTeams.length > 0 && t('importDialog.unmatchedTeams', { defaultValue: '{{count}} teams', count: unmatchedTeams.length }),
+                  effectiveUnmatchedContacts.length > 0 && t('importDialog.unmatchedContacts', { defaultValue: '{{count}} contacts', count: effectiveUnmatchedContacts.length }),
+                  unparsableDateGroups.length > 0 && t('importDialog.unmatchedDateFormats', { defaultValue: '{{count}} date formats', count: unparsableDateGroups.length }),
+                ].filter(Boolean).join(', ')}).
+                {' '}{t('importDialog.preview.unmatchedNextStep', { defaultValue: "You'll resolve these in the next step." })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {invalidCount > 0 && !importOptions.skipInvalidRows && (
+            <Alert variant="destructive" className="mt-block">
+              <AlertDescription>
+                <strong>{t('importDialog.preview.invalidRowCount', { defaultValue: '{{count}} row(s)', count: invalidCount })}</strong>{' '}
+                {t('importDialog.preview.invalidRowsHelp', { defaultValue: 'have validation errors. Enable "Skip invalid rows" to proceed, or go back and fix your CSV.' })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Large import confirmation (only when going directly to import) */}
+          {!hasAnyUnmatched && requiresConfirmation && (
+            <Alert variant="warning" className="mt-block">
+              <AlertDescription>
+                <label className="flex items-start gap-toolbar cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={importConfirmed}
+                    onChange={(e) => setImportConfirmed(e.target.checked)}
+                    className="mt-1 text-primary-500"
+                  />
+                  <div>
+                    <span className="font-medium">
+                      {t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}
+                    </span>
+                    <p className="text-sm mt-fact">
+                      {t('importDialog.confirmLargeImportHelp', { defaultValue: 'I understand this will create {{count}} ticket(s). This may take a while.', count: totalTickets })}
+                    </p>
+                  </div>
+                </label>
+              </AlertDescription>
+            </Alert>
+          )}
+          {!hasAnyUnmatched && repeatConfirmation}
+
+        </div>
+      )}
+
+      {/* ============================================================= */}
+      {/* Step 5: Consolidated Resolve Data                              */}
+      {/* ============================================================= */}
+      {!run.shown && step === 'resolve_data' && (
+        <div>
+          <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+            {t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve unmatched data' })}
+          </h3>
+          <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
+            {t('importDialog.unmatchedValuesIntro', { defaultValue: "{{count}} values from your CSV couldn't be automatically matched.", count: totalUnmatchedCount })}
+            {' '}{t('importDialog.resolve.chooseHandling', { defaultValue: 'Choose how to handle each one below.' })}
+          </p>
+
+          <div className="space-y-block max-h-[60vh] overflow-y-auto pr-2">
+            {/* --- Clients Section --- */}
+            {unmatchedClients.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('clients')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.clients', { defaultValue: 'Clients ({{count}} unmatched)', count: unmatchedClients.length })}</span>
+                  <span className="flex items-center gap-toolbar">
+                    {!canCreate?.clients && createNotPermittedBadge}
+                    <Badge variant="error" size="sm">{t('importDialog.resolve.required', { defaultValue: 'Required' })}</Badge>
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('clients') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('clients') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedClientInfo.map(info => {
+                      const res = clientResolutions.find(r => r.originalClientName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
                       return (
-                        <div className="whitespace-normal break-words text-sm space-y-1 min-w-0">
-                          {recordErrors.length > 0 && (
-                            <div className="text-destructive">
-                              {recordErrors.map((error: string, i: number) => (
-                                <div key={`e-${i}`} className="break-words">&#8226; {error}</div>
-                              ))}
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`client-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handleClientResolutionChange(info.name, value as ClientResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              ...(canCreate?.clients ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                              { value: 'skip', label: t('importDialog.skipDropped', { defaultValue: 'Skip ({{count}} tickets dropped)', count: info.ticketCount }) },
+                            ]}
+                          />
+                          {res.action === 'create' && (
+                            <div className="ml-1 w-fit">
+                              <CustomSelect options={[{ value: 'company', label: t('importDialog.resolve.clientTypeCompany', { defaultValue: 'Company' }) }, { value: 'individual', label: t('importDialog.resolve.clientTypeIndividual', { defaultValue: 'Individual' }) }]} value={res.clientType || 'company'} onValueChange={(v) => handleClientResolutionChange(info.name, 'create', undefined, v as 'company' | 'individual')} placeholder={t('importDialog.resolve.clientTypePlaceholder', { defaultValue: 'Client type' })} />
                             </div>
                           )}
-                          {recordWarnings.length > 0 && (
-                            <div className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">
-                              {recordWarnings.map((warning: string, i: number) => (
-                                <div key={`w-${i}`} className="break-words">&#8226; {warning}</div>
-                              ))}
+                          {res.action === 'map_to_existing' && (
+                            <div className="ml-1 w-fit">
+                              <ClientPicker id={`client-res-${info.name}`} searchClients={searchClientsForPicker} onSelect={(id) => handleClientResolutionChange(info.name, 'map_to_existing', id || undefined)} selectedClientId={res.mappedClientId || null} filterState="active" onFilterStateChange={() => {}} clientTypeFilter="all" onClientTypeFilterChange={() => {}} placeholder={t('importDialog.resolve.selectClient', { defaultValue: 'Select client...' })} fitContent />
                             </div>
                           )}
                         </div>
                       );
-                    },
-                  },
-                ] as ColumnDefinition<Record<string, unknown>>[]}
-              />
-            </div>
-
-            {/* Unmatched data alert */}
-            {hasAnyUnmatched && (
-              <Alert variant="info" className="mt-block">
-                <AlertDescription>
-                  <strong>{t('importDialog.preview.unmatchedCount', { defaultValue: '{{count}} value(s)', count: totalUnmatchedCount })}</strong> {t('importDialog.preview.unmatchedIntro', { defaultValue: "from your CSV don't match existing data" })}
-                  ({[
-                    unmatchedClients.length > 0 && t('importDialog.unmatchedClients', { defaultValue: '{{count}} clients', count: unmatchedClients.length }),
-                    unmatchedPriorities.length > 0 && t('importDialog.unmatchedPriorities', { defaultValue: '{{count}} priorities', count: unmatchedPriorities.length }),
-                    unmatchedStatuses.length > 0 && t('importDialog.unmatchedStatuses', { defaultValue: '{{count}} statuses', count: unmatchedStatuses.length }),
-                    unmatchedCategories.length > 0 && t('importDialog.unmatchedCategories', { defaultValue: '{{count}} categories', count: unmatchedCategories.length }),
-                    unmatchedAgents.length > 0 && t('importDialog.unmatchedAgents', { defaultValue: '{{count}} agents', count: unmatchedAgents.length }),
-                    unmatchedTeams.length > 0 && t('importDialog.unmatchedTeams', { defaultValue: '{{count}} teams', count: unmatchedTeams.length }),
-                    effectiveUnmatchedContacts.length > 0 && t('importDialog.unmatchedContacts', { defaultValue: '{{count}} contacts', count: effectiveUnmatchedContacts.length }),
-                    unparsableDateGroups.length > 0 && t('importDialog.unmatchedDateFormats', { defaultValue: '{{count}} date formats', count: unparsableDateGroups.length }),
-                  ].filter(Boolean).join(', ')}).
-                  {' '}{t('importDialog.preview.unmatchedNextStep', { defaultValue: "You'll resolve these in the next step." })}
-                </AlertDescription>
-              </Alert>
+                    })}
+                  </div>
+                )}
+              </div>
             )}
 
-
-            {invalidCount > 0 && !importOptions.skipInvalidRows && (
-              <Alert variant="destructive" className="mt-block">
-                <AlertDescription>
-                  <strong>{t('importDialog.preview.invalidRowCount', { defaultValue: '{{count}} row(s)', count: invalidCount })}</strong>{' '}
-                  {t('importDialog.preview.invalidRowsHelp', { defaultValue: 'have validation errors. Enable "Skip invalid rows" to proceed, or go back and fix your CSV.' })}
-                </AlertDescription>
-              </Alert>
+            {/* --- Priorities Section --- */}
+            {unmatchedPriorities.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('priorities')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.priorities', { defaultValue: 'Priorities ({{count}} unmatched)', count: unmatchedPriorities.length })}</span>
+                  <span className="flex items-center gap-toolbar">
+                    {isItilBoard && <Badge variant="warning" size="sm">{t('importDialog.resolve.itilCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
+                    {!isItilBoard && !canCreate?.priorities && createNotPermittedBadge}
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('priorities') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('priorities') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedPriorityInfo.map(info => {
+                      const res = priorityResolutions.find(r => r.originalPriorityName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
+                      const createRefused = importBoardPriorityKind === 'itil' || !canCreate?.priorities;
+                      return (
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`prio-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handlePriorityResolutionChange(info.name, value as PriorityResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              ...(!createRefused ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                              { value: 'use_default', label: t('importDialog.resolve.useDefault', { defaultValue: 'Use default' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && referenceData && (
+                            <div className="ml-1 w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
 
-            {/* Large import confirmation (only when going directly to import) */}
-            {!hasAnyUnmatched && requiresConfirmation && (
-              <Alert variant="warning" className="mt-block">
-                <AlertDescription>
-                  <label className="flex items-start gap-toolbar cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={importConfirmed}
-                      onChange={(e) => setImportConfirmed(e.target.checked)}
-                      className="mt-1 text-primary-500"
-                    />
-                    <div>
-                      <span className="font-medium">
-                        {t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}
-                      </span>
-                      <p className="text-sm mt-fact">
-                        {t('importDialog.confirmLargeImportHelp', { defaultValue: 'I understand this will create {{count}} ticket(s). This may take a while.', count: totalTickets })}
-                      </p>
-                    </div>
-                  </label>
-                </AlertDescription>
-              </Alert>
+            {/* --- Statuses Section --- */}
+            {unmatchedStatuses.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('statuses')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.statuses', { defaultValue: 'Statuses ({{count}} unmatched)', count: unmatchedStatuses.length })}</span>
+                  <span className="flex items-center gap-toolbar">
+                    {!canCreate?.ticketSettings && createNotPermittedBadge}
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('statuses') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('statuses') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedStatusInfo.map(info => {
+                      const res = statusResolutions.find(r => r.originalStatusName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
+                      return (
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`status-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handleStatusResolutionChange(info.name, value as TicketStatusResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              ...(canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                              { value: 'use_default', label: t('importDialog.resolve.useBoardDefault', { defaultValue: 'Use board default' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && (
+                            <div className="ml-1 w-fit"><CustomSelect options={boardStatuses.map(s => ({ value: s.status_id, label: s.name + (s.is_closed ? ' (closed)' : '') }))} value={res.mappedStatusId || ''} onValueChange={(v) => handleStatusResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectStatus', { defaultValue: 'Select status...' })} /></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
-            {!hasAnyUnmatched && repeatConfirmation}
 
-          </div>
-        )}
+            {/* --- Categories Section --- */}
+            {unmatchedCategories.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('categories')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+                    {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
+                    {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-2">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
+                  </span>
+                  <span className="flex items-center gap-toolbar">
+                    {!isItilCategoryBoard && !canCreate?.ticketSettings && createNotPermittedBadge}
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('categories') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedCategoryInfo.map(info => {
+                      const res = categoryResolutions.find(r => r.originalCategoryName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
+                      return (
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`cat-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handleCategoryResolutionChange(info.name, value as CategoryResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              ...(!isItilCategoryBoard && canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                              { value: 'skip', label: t('importDialog.resolve.skipUncategorized', { defaultValue: 'Skip (leave uncategorized)' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && (
+                            <div className="ml-1 w-fit"><CustomSelect options={boardCategories.filter(c => !c.parent_category).map(c => ({ value: c.category_id, label: c.category_name }))} value={res.mappedCategoryId || ''} onValueChange={(v) => handleCategoryResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectCategory', { defaultValue: 'Select category...' })} /></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-        {/* ============================================================= */}
-        {/* Step 5: Consolidated Resolve Data                              */}
-        {/* ============================================================= */}
-        {!run.shown && step === 'resolve_data' && (
-          <div>
-            <h3 className="text-lg font-medium mb-title text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-              {t('importDialog.resolveUnmatchedData', { defaultValue: 'Resolve unmatched data' })}
-            </h3>
-            <p className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] mb-block">
-              {t('importDialog.unmatchedValuesIntro', { defaultValue: "{{count}} values from your CSV couldn't be automatically matched.", count: totalUnmatchedCount })}
-              {' '}{t('importDialog.resolve.chooseHandling', { defaultValue: 'Choose how to handle each one below.' })}
-            </p>
-
-            <div className="space-y-block max-h-[60vh] overflow-y-auto pr-2">
-              {/* --- Clients Section --- */}
-              {unmatchedClients.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('clients')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.clients', { defaultValue: 'Clients ({{count}} unmatched)', count: unmatchedClients.length })}</span>
-                    <span className="flex items-center gap-toolbar">
-                      {!canCreate?.clients && createNotPermittedBadge}
-                      <Badge variant="error" size="sm">{t('importDialog.resolve.required', { defaultValue: 'Required' })}</Badge>
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('clients') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('clients') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedClientInfo.map(info => {
-                        const res = clientResolutions.find(r => r.originalClientName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`client-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handleClientResolutionChange(info.name, value as ClientResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                ...(canCreate?.clients ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                                { value: 'skip', label: t('importDialog.skipDropped', { defaultValue: 'Skip ({{count}} tickets dropped)', count: info.ticketCount }) },
-                              ]}
-                            />
-                            {res.action === 'create' && (
-                              <div className="ml-1 w-fit">
-                                <CustomSelect options={[{ value: 'company', label: t('importDialog.resolve.clientTypeCompany', { defaultValue: 'Company' }) }, { value: 'individual', label: t('importDialog.resolve.clientTypeIndividual', { defaultValue: 'Individual' }) }]} value={res.clientType || 'company'} onValueChange={(v) => handleClientResolutionChange(info.name, 'create', undefined, v as 'company' | 'individual')} placeholder={t('importDialog.resolve.clientTypePlaceholder', { defaultValue: 'Client type' })} />
-                              </div>
-                            )}
-                            {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit">
-                                <ClientPicker id={`client-res-${info.name}`} searchClients={searchClientsForPicker} onSelect={(id) => handleClientResolutionChange(info.name, 'map_to_existing', id || undefined)} selectedClientId={res.mappedClientId || null} filterState="active" onFilterStateChange={() => {}} clientTypeFilter="all" onClientTypeFilterChange={() => {}} placeholder={t('importDialog.resolve.selectClient', { defaultValue: 'Select client...' })} fitContent />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Priorities Section --- */}
-              {unmatchedPriorities.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('priorities')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.priorities', { defaultValue: 'Priorities ({{count}} unmatched)', count: unmatchedPriorities.length })}</span>
-                    <span className="flex items-center gap-toolbar">
-                      {isItilBoard && <Badge variant="warning" size="sm">{t('importDialog.resolve.itilCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
-                      {!isItilBoard && !canCreate?.priorities && createNotPermittedBadge}
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('priorities') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('priorities') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedPriorityInfo.map(info => {
-                        const res = priorityResolutions.find(r => r.originalPriorityName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        const createRefused = importBoardPriorityKind === 'itil' || !canCreate?.priorities;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`prio-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handlePriorityResolutionChange(info.name, value as PriorityResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                ...(!createRefused ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                                { value: 'use_default', label: t('importDialog.resolve.useDefault', { defaultValue: 'Use default' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect id={`import-priority-map-${info.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`} options={mappablePriorities.map(p => ({ value: p.priority_id, label: p.priority_name }))} value={res.mappedPriorityId || ''} onValueChange={(v) => handlePriorityResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectPriority', { defaultValue: 'Select priority...' })} /></div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Statuses Section --- */}
-              {unmatchedStatuses.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('statuses')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.statuses', { defaultValue: 'Statuses ({{count}} unmatched)', count: unmatchedStatuses.length })}</span>
-                    <span className="flex items-center gap-toolbar">
-                      {!canCreate?.ticketSettings && createNotPermittedBadge}
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('statuses') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('statuses') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedStatusInfo.map(info => {
-                        const res = statusResolutions.find(r => r.originalStatusName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`status-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handleStatusResolutionChange(info.name, value as TicketStatusResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                ...(canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                                { value: 'use_default', label: t('importDialog.resolve.useBoardDefault', { defaultValue: 'Use board default' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit"><CustomSelect options={boardStatuses.map(s => ({ value: s.status_id, label: s.name + (s.is_closed ? ' (closed)' : '') }))} value={res.mappedStatusId || ''} onValueChange={(v) => handleStatusResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectStatus', { defaultValue: 'Select status...' })} /></div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Categories Section --- */}
-              {unmatchedCategories.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('categories')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-                      {t('importDialog.resolve.sections.categories', { defaultValue: 'Categories ({{count}} unmatched)', count: unmatchedCategories.length })}
-                      {isItilCategoryBoard && <Badge variant="warning" size="sm" className="ml-2">{t('importDialog.resolve.itilCategoryCreateDisabled', { defaultValue: 'ITIL board — create disabled' })}</Badge>}
-                    </span>
-                    <span className="flex items-center gap-toolbar">
-                      {!isItilCategoryBoard && !canCreate?.ticketSettings && createNotPermittedBadge}
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('categories') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('categories') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedCategoryInfo.map(info => {
-                        const res = categoryResolutions.find(r => r.originalCategoryName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`cat-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handleCategoryResolutionChange(info.name, value as CategoryResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                ...(!isItilCategoryBoard && canCreate?.ticketSettings ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                                { value: 'skip', label: t('importDialog.resolve.skipUncategorized', { defaultValue: 'Skip (leave uncategorized)' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit"><CustomSelect options={boardCategories.filter(c => !c.parent_category).map(c => ({ value: c.category_id, label: c.category_name }))} value={res.mappedCategoryId || ''} onValueChange={(v) => handleCategoryResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectCategory', { defaultValue: 'Select category...' })} /></div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Agents Section --- */}
-              {unmatchedAgents.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('agents')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.agents', { defaultValue: 'Agents ({{count}} unmatched)', count: unmatchedAgents.length })}</span>
-                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('agents') ? '' : '-rotate-90'}`} />
-                  </button>
-                  {expandedSections.has('agents') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedAgentInfo.map(info => {
-                        const res = agentResolutions.find(r => r.originalAgentName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`agent-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handleAgentResolutionChange(info.name, value as TicketAgentResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                { value: 'skip', label: t('importDialog.resolve.skipUnassigned', { defaultValue: 'Skip (leave unassigned)' }) },
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && (
-                              <div className="ml-1 w-fit">
-                                <UserPicker value={res.mappedUserId || ''} onValueChange={(v) => handleAgentResolutionChange(info.name, 'map_to_existing', v)} users={initialUsers || (referenceData?.users || []).map(u => ({ ...u, is_inactive: u.is_inactive ?? false })) as IUser[]} size="sm" getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction} />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Teams Section --- */}
-              {unmatchedTeams.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('teams')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.teams', { defaultValue: 'Teams ({{count}} unmatched)', count: unmatchedTeams.length })}</span>
-                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('teams') ? '' : '-rotate-90'}`} />
-                  </button>
-                  {expandedSections.has('teams') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {unmatchedTeamInfo.map(info => {
-                        const res = teamResolutions.find(r => r.originalTeamName.toLowerCase() === info.name.toLowerCase());
-                        if (!res) return null;
-                        return (
-                          <div key={info.name} className="pt-block space-y-label">
-                            <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
-                            <RadioGroup
-                              name={`team-${info.name}`}
-                              value={res.action}
-                              onChange={(value) => handleTeamResolutionChange(info.name, value as TeamResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                { value: 'skip', label: t('importDialog.resolve.skipNoTeam', { defaultValue: 'Skip (no team assigned)' }) },
-                                { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && referenceData && (
-                              <div className="ml-1 w-fit"><CustomSelect options={referenceData.teams.map(t => ({ value: t.team_id, label: t.team_name }))} value={res.mappedTeamId || ''} onValueChange={(v) => handleTeamResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectTeam', { defaultValue: 'Select team...' })} /></div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* --- Contacts Section --- */}
-              {effectiveUnmatchedContacts.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('contacts')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.contacts', { defaultValue: 'Contacts ({{count}} unmatched)', count: effectiveUnmatchedContacts.length })}</span>
-                    <span className="flex items-center gap-toolbar">
-                      {!canCreate?.contacts && createNotPermittedBadge}
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('contacts') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('contacts') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      {effectiveUnmatchedContactInfo.map(info => {
-                        const res = contactResolutions.find(r => r.resolutionKey === info.resolutionKey);
-                        if (!res) return null;
-                        const ctx = contactClientContext.get(info.resolutionKey);
-                        const clientLabel = ctx?.clientDisplayLabel;
-                        const resolvedClientId = ctx?.resolvedClientId ?? null;
-                        // Filter contacts to those belonging to the resolved client
-                        const filteredContacts = referenceData && resolvedClientId
-                          ? referenceData.contacts.filter(c => c.client_id === resolvedClientId)
-                          : [];
-                        const canMapToExisting = filteredContacts.length > 0;
-                        return (
-                          <div key={info.resolutionKey} className="pt-block space-y-label">
-                            <div>
-                              <span className="font-medium text-sm">&quot;{info.name}&quot;</span>
-                              <span className="text-xs text-gray-500"> {t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span>
-                              {clientLabel && (
-                                <span className="text-xs text-[rgb(var(--color-text-500))] ml-1">
-                                  {t('importDialog.resolve.onClient', { defaultValue: '— on {{client}}', client: clientLabel })}
-                                </span>
-                              )}
+            {/* --- Agents Section --- */}
+            {unmatchedAgents.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('agents')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.agents', { defaultValue: 'Agents ({{count}} unmatched)', count: unmatchedAgents.length })}</span>
+                  <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('agents') ? '' : '-rotate-90'}`} />
+                </button>
+                {expandedSections.has('agents') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedAgentInfo.map(info => {
+                      const res = agentResolutions.find(r => r.originalAgentName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
+                      return (
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`agent-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handleAgentResolutionChange(info.name, value as TicketAgentResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              { value: 'skip', label: t('importDialog.resolve.skipUnassigned', { defaultValue: 'Skip (leave unassigned)' }) },
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && (
+                            <div className="ml-1 w-fit">
+                              <UserPicker value={res.mappedUserId || ''} onValueChange={(v) => handleAgentResolutionChange(info.name, 'map_to_existing', v)} users={initialUsers || (referenceData?.users || []).map(u => ({ ...u, is_inactive: u.is_inactive ?? false })) as IUser[]} size="sm" getUserAvatarUrlsBatch={getUserAvatarUrlsBatchAction} />
                             </div>
-                            <RadioGroup
-                              name={`contact-${info.resolutionKey.replace(/\0/g, '--')}`}
-                              value={res.action}
-                              onChange={(value) => handleContactResolutionChange(info.resolutionKey, value as ContactResolutionAction)}
-                              orientation="horizontal"
-                              size="sm"
-                              options={[
-                                ...(canCreate?.contacts ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
-                                ...(canMapToExisting ? [{ value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) }] : []),
-                                { value: 'skip', label: t('importDialog.resolve.skipLeaveBlank', { defaultValue: 'Skip (leave blank)' }) },
-                              ]}
-                            />
-                            {res.action === 'map_to_existing' && referenceData && canMapToExisting && (
-                              <div className="ml-1 w-fit">
-                                <CustomSelect
-                                  options={filteredContacts.map(c => {
-                                    const cClient = c.client_id ? clientNameMap.get(c.client_id) : null;
-                                    const label = c.full_name
-                                      + (c.email ? ` (${c.email})` : '')
-                                      + (cClient ? ` — ${cClient}` : '');
-                                    return { value: c.contact_name_id, label };
-                                  })}
-                                  value={res.mappedContactId || ''}
-                                  onValueChange={(v) => handleContactResolutionChange(info.resolutionKey, 'map_to_existing', v)}
-                                  placeholder={t('importDialog.resolve.selectContact', { defaultValue: 'Select contact...' })}
-                                />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-              {/* --- Dates Section --- */}
-              {unparsableDateGroups.length > 0 && (
-                <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
-                  <button type="button" onClick={() => toggleSection('dates')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
-                    <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.dateFormats', { defaultValue: 'Date formats ({{count}} unrecognized)', count: unparsableDateGroups.length })}</span>
-                    <span className="flex items-center gap-toolbar">
-                      <Badge variant="warning" size="sm">{t('importDialog.resolve.needsInterpretation', { defaultValue: 'Needs interpretation' })}</Badge>
-                      <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('dates') ? '' : '-rotate-90'}`} />
-                    </span>
-                  </button>
-                  {expandedSections.has('dates') && (
-                    <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
-                      <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] pt-2">
-                        {t('importDialog.resolve.dates.help', { defaultValue: "Some dates in your CSV couldn't be automatically read. Tell us how to interpret them." })}
-                      </p>
-                      {unparsableDateGroups.map(group => {
-                        const res = dateFormatResolutions.find(r => r.patternKey === group.patternKey);
-                        return (
-                          <div key={group.patternKey} className="pt-field space-y-head border-t dark:border-[rgb(var(--color-border-200))] first:border-t-0">
-                            <div className="text-sm">
-                              <span className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.resolve.dates.lookLike', { defaultValue: 'Your dates look like:' })}</span>
-                              <span className="ml-2 font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
-                                {group.sampleValues.slice(0, 3).join(', ')}
+            {/* --- Teams Section --- */}
+            {unmatchedTeams.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('teams')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.teams', { defaultValue: 'Teams ({{count}} unmatched)', count: unmatchedTeams.length })}</span>
+                  <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('teams') ? '' : '-rotate-90'}`} />
+                </button>
+                {expandedSections.has('teams') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {unmatchedTeamInfo.map(info => {
+                      const res = teamResolutions.find(r => r.originalTeamName.toLowerCase() === info.name.toLowerCase());
+                      if (!res) return null;
+                      return (
+                        <div key={info.name} className="pt-block space-y-label">
+                          <div><span className="font-medium text-sm">&quot;{info.name}&quot;</span> <span className="text-xs text-gray-500">{t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span></div>
+                          <RadioGroup
+                            name={`team-${info.name}`}
+                            value={res.action}
+                            onChange={(value) => handleTeamResolutionChange(info.name, value as TeamResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              { value: 'skip', label: t('importDialog.resolve.skipNoTeam', { defaultValue: 'Skip (no team assigned)' }) },
+                              { value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && referenceData && (
+                            <div className="ml-1 w-fit"><CustomSelect options={referenceData.teams.map(t => ({ value: t.team_id, label: t.team_name }))} value={res.mappedTeamId || ''} onValueChange={(v) => handleTeamResolutionChange(info.name, 'map_to_existing', v)} placeholder={t('importDialog.resolve.selectTeam', { defaultValue: 'Select team...' })} /></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* --- Contacts Section --- */}
+            {effectiveUnmatchedContacts.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('contacts')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.contacts', { defaultValue: 'Contacts ({{count}} unmatched)', count: effectiveUnmatchedContacts.length })}</span>
+                  <span className="flex items-center gap-toolbar">
+                    {!canCreate?.contacts && createNotPermittedBadge}
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('contacts') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('contacts') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    {effectiveUnmatchedContactInfo.map(info => {
+                      const res = contactResolutions.find(r => r.resolutionKey === info.resolutionKey);
+                      if (!res) return null;
+                      const ctx = contactClientContext.get(info.resolutionKey);
+                      const clientLabel = ctx?.clientDisplayLabel;
+                      const resolvedClientId = ctx?.resolvedClientId ?? null;
+                      // Filter contacts to those belonging to the resolved client
+                      const filteredContacts = referenceData && resolvedClientId
+                        ? referenceData.contacts.filter(c => c.client_id === resolvedClientId)
+                        : [];
+                      const canMapToExisting = filteredContacts.length > 0;
+                      return (
+                        <div key={info.resolutionKey} className="pt-block space-y-label">
+                          <div>
+                            <span className="font-medium text-sm">&quot;{info.name}&quot;</span>
+                            <span className="text-xs text-gray-500"> {t('importDialog.ticketCount', { defaultValue: '({{count}} tickets)', count: info.ticketCount })}</span>
+                            {clientLabel && (
+                              <span className="text-xs text-[rgb(var(--color-text-500))] ml-1">
+                                {t('importDialog.resolve.onClient', { defaultValue: '— on {{client}}', client: clientLabel })}
                               </span>
-                              {group.sampleValues.length > 3 && <span className="text-gray-400"> ...</span>}
-                              <span className="text-xs text-gray-500 ml-2">{t('importDialog.resolve.dates.totalCount', { defaultValue: '({{count}} total)', count: group.totalCount })}</span>
-                            </div>
-                            <div className="flex items-center gap-toolbar">
-                              <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] shrink-0">{t('importDialog.resolve.dates.thisMeans', { defaultValue: 'This means:' })}</span>
+                            )}
+                          </div>
+                          <RadioGroup
+                            name={`contact-${info.resolutionKey.replace(/\0/g, '--')}`}
+                            value={res.action}
+                            onChange={(value) => handleContactResolutionChange(info.resolutionKey, value as ContactResolutionAction)}
+                            orientation="horizontal"
+                            size="sm"
+                            options={[
+                              ...(canCreate?.contacts ? [{ value: 'create', label: t('importDialog.resolve.createNew', { defaultValue: 'Create new' }) }] : []),
+                              ...(canMapToExisting ? [{ value: 'map_to_existing', label: t('importDialog.resolve.mapToExisting', { defaultValue: 'Map to existing' }) }] : []),
+                              { value: 'skip', label: t('importDialog.resolve.skipLeaveBlank', { defaultValue: 'Skip (leave blank)' }) },
+                            ]}
+                          />
+                          {res.action === 'map_to_existing' && referenceData && canMapToExisting && (
+                            <div className="ml-1 w-fit">
                               <CustomSelect
-                                options={group.possibleFormats.map(f => ({
-                                  value: f,
-                                  label: f === 'skip' ? t('importDialog.resolve.dates.formats.skip', { defaultValue: 'Skip these dates' }) :
-                                    f === 'MM/DD/YYYY' ? t('importDialog.resolve.dates.formats.mdySlash', { defaultValue: 'Month/day/year (US)' }) :
-                                    f === 'DD/MM/YYYY' ? t('importDialog.resolve.dates.formats.dmySlash', { defaultValue: 'Day/month/year (international)' }) :
-                                    f === 'MM/DD/YY' ? t('importDialog.resolve.dates.formats.mdySlashShort', { defaultValue: 'Month/day/year (2-digit year, US)' }) :
-                                    f === 'DD/MM/YY' ? t('importDialog.resolve.dates.formats.dmySlashShort', { defaultValue: 'Day/month/year (2-digit year, international)' }) :
-                                    f === 'MM-DD-YYYY' ? t('importDialog.resolve.dates.formats.mdyDash', { defaultValue: 'Month-day-year (US)' }) :
-                                    f === 'DD-MM-YYYY' ? t('importDialog.resolve.dates.formats.dmyDash', { defaultValue: 'Day-month-year (international)' }) :
-                                    f === 'YYYY.MM.DD' ? t('importDialog.resolve.dates.formats.ymdDot', { defaultValue: 'Year.month.day' }) :
-                                    f === 'DD.MM.YYYY' ? t('importDialog.resolve.dates.formats.dmyDot', { defaultValue: 'Day.month.year' }) :
-                                    f,
-                                }))}
-                                value={res?.selectedFormat || group.possibleFormats[0]}
-                                onValueChange={(v) => handleDateFormatChange(group.patternKey, v as DateFormatInterpretation)}
-                                placeholder={t('importDialog.resolve.dates.selectFormat', { defaultValue: 'Select format...' })}
+                                options={filteredContacts.map(c => {
+                                  const cClient = c.client_id ? clientNameMap.get(c.client_id) : null;
+                                  const label = c.full_name
+                                    + (c.email ? ` (${c.email})` : '')
+                                    + (cClient ? ` — ${cClient}` : '');
+                                  return { value: c.contact_name_id, label };
+                                })}
+                                value={res.mappedContactId || ''}
+                                onValueChange={(v) => handleContactResolutionChange(info.resolutionKey, 'map_to_existing', v)}
+                                placeholder={t('importDialog.resolve.selectContact', { defaultValue: 'Select contact...' })}
                               />
                             </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* --- Dates Section --- */}
+            {unparsableDateGroups.length > 0 && (
+              <div className="border rounded-lg dark:border-[rgb(var(--color-border-200))]">
+                <button type="button" onClick={() => toggleSection('dates')} className="w-full flex items-center justify-between px-tile-x py-tile-y hover:bg-gray-50 dark:hover:bg-[rgb(var(--color-border-100))]">
+                  <span className="font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">{t('importDialog.resolve.sections.dateFormats', { defaultValue: 'Date formats ({{count}} unrecognized)', count: unparsableDateGroups.length })}</span>
+                  <span className="flex items-center gap-toolbar">
+                    <Badge variant="warning" size="sm">{t('importDialog.resolve.needsInterpretation', { defaultValue: 'Needs interpretation' })}</Badge>
+                    <ChevronDown className={`h-4 w-4 text-[rgb(var(--color-text-400))] transition-transform ${expandedSections.has('dates') ? '' : '-rotate-90'}`} />
+                  </span>
+                </button>
+                {expandedSections.has('dates') && (
+                  <div className="px-tile-x pb-field space-y-block border-t dark:border-[rgb(var(--color-border-200))]">
+                    <p className="text-xs text-gray-500 dark:text-[rgb(var(--color-text-500))] pt-2">
+                      {t('importDialog.resolve.dates.help', { defaultValue: "Some dates in your CSV couldn't be automatically read. Tell us how to interpret them." })}
+                    </p>
+                    {unparsableDateGroups.map(group => {
+                      const res = dateFormatResolutions.find(r => r.patternKey === group.patternKey);
+                      return (
+                        <div key={group.patternKey} className="pt-field space-y-head border-t dark:border-[rgb(var(--color-border-200))] first:border-t-0">
+                          <div className="text-sm">
+                            <span className="text-gray-500 dark:text-[rgb(var(--color-text-500))]">{t('importDialog.resolve.dates.lookLike', { defaultValue: 'Your dates look like:' })}</span>
+                            <span className="ml-2 font-medium text-gray-900 dark:text-[rgb(var(--color-text-100))]">
+                              {group.sampleValues.slice(0, 3).join(', ')}
+                            </span>
+                            {group.sampleValues.length > 3 && <span className="text-gray-400"> ...</span>}
+                            <span className="text-xs text-gray-500 ml-2">{t('importDialog.resolve.dates.totalCount', { defaultValue: '({{count}} total)', count: group.totalCount })}</span>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {skippedDueToClients > 0 && (
-              <Alert variant="warning" className="mt-block">
-                <AlertDescription>
-                  <strong>{t('importDialog.resolve.skippedTicketCount', { defaultValue: '{{count}} ticket(s)', count: skippedDueToClients })}</strong> {t('importDialog.resolve.skippedDueToClients', { defaultValue: 'will be skipped due to skipped client resolutions.' })}
-                </AlertDescription>
-              </Alert>
+                          <div className="flex items-center gap-toolbar">
+                            <span className="text-sm text-gray-600 dark:text-[rgb(var(--color-text-400))] shrink-0">{t('importDialog.resolve.dates.thisMeans', { defaultValue: 'This means:' })}</span>
+                            <CustomSelect
+                              options={group.possibleFormats.map(f => ({
+                                value: f,
+                                label: f === 'skip' ? t('importDialog.resolve.dates.formats.skip', { defaultValue: 'Skip these dates' }) :
+                                  f === 'MM/DD/YYYY' ? t('importDialog.resolve.dates.formats.mdySlash', { defaultValue: 'Month/day/year (US)' }) :
+                                    f === 'DD/MM/YYYY' ? t('importDialog.resolve.dates.formats.dmySlash', { defaultValue: 'Day/month/year (international)' }) :
+                                      f === 'MM/DD/YY' ? t('importDialog.resolve.dates.formats.mdySlashShort', { defaultValue: 'Month/day/year (2-digit year, US)' }) :
+                                        f === 'DD/MM/YY' ? t('importDialog.resolve.dates.formats.dmySlashShort', { defaultValue: 'Day/month/year (2-digit year, international)' }) :
+                                          f === 'MM-DD-YYYY' ? t('importDialog.resolve.dates.formats.mdyDash', { defaultValue: 'Month-day-year (US)' }) :
+                                            f === 'DD-MM-YYYY' ? t('importDialog.resolve.dates.formats.dmyDash', { defaultValue: 'Day-month-year (international)' }) :
+                                              f === 'YYYY.MM.DD' ? t('importDialog.resolve.dates.formats.ymdDot', { defaultValue: 'Year.month.day' }) :
+                                                f === 'DD.MM.YYYY' ? t('importDialog.resolve.dates.formats.dmyDot', { defaultValue: 'Day.month.year' }) :
+                                                  f,
+                              }))}
+                              value={res?.selectedFormat || group.possibleFormats[0]}
+                              onValueChange={(v) => handleDateFormatChange(group.patternKey, v as DateFormatInterpretation)}
+                              placeholder={t('importDialog.resolve.dates.selectFormat', { defaultValue: 'Select format...' })}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             )}
-
-            {requiresConfirmation && (
-              <Alert variant="warning" className="mt-block">
-                <AlertDescription>
-                  <label className="flex items-start gap-toolbar cursor-pointer">
-                    <input type="checkbox" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-1 text-primary-500" />
-                    <div>
-                      <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
-                      <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>
-                    </div>
-                  </label>
-                </AlertDescription>
-              </Alert>
-            )}
-            {repeatConfirmation}
-
-            {hasTooManyNewNames && (
-              <Alert variant="destructive" className="mt-block">
-                <AlertDescription>
-                  {t('importDialog.resolve.tooManyNewNames', {
-                    defaultValue: 'One file can create at most {{max}} new statuses, {{max}} new priorities and {{max}} new categories. Map some of them to existing ones, or check that the right columns are mapped.',
-                    max: MAX_TICKET_IMPORT_CREATED_NAMES,
-                  })}
-                </AlertDescription>
-              </Alert>
-            )}
-
           </div>
-        )}
-      </DialogContent>
+
+          {skippedDueToClients > 0 && (
+            <Alert variant="warning" className="mt-block">
+              <AlertDescription>
+                <strong>{t('importDialog.resolve.skippedTicketCount', { defaultValue: '{{count}} ticket(s)', count: skippedDueToClients })}</strong> {t('importDialog.resolve.skippedDueToClients', { defaultValue: 'will be skipped due to skipped client resolutions.' })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {requiresConfirmation && (
+            <Alert variant="warning" className="mt-block">
+              <AlertDescription>
+                <label className="flex items-start gap-toolbar cursor-pointer">
+                  <input type="checkbox" checked={importConfirmed} onChange={(e) => setImportConfirmed(e.target.checked)} className="mt-1 text-primary-500" />
+                  <div>
+                    <span className="font-medium">{t('importDialog.confirmLargeImport', { defaultValue: 'Confirm large import ({{count}} tickets)', count: totalTickets })}</span>
+                    <p className="text-sm mt-fact">{t('importDialog.confirmLargeImportUpToHelp', { defaultValue: 'I understand this will create up to {{count}} ticket(s). This may take a while.', count: totalTickets })}</p>
+                  </div>
+                </label>
+              </AlertDescription>
+            </Alert>
+          )}
+          {repeatConfirmation}
+
+          {hasTooManyNewNames && (
+            <Alert variant="destructive" className="mt-block">
+              <AlertDescription>
+                {t('importDialog.resolve.tooManyNewNames', {
+                  defaultValue: 'One file can create at most {{max}} new statuses, {{max}} new priorities and {{max}} new categories. Map some of them to existing ones, or check that the right columns are mapped.',
+                  max: MAX_TICKET_IMPORT_CREATED_NAMES,
+                })}
+              </AlertDescription>
+            </Alert>
+          )}
+
+        </div>
+      )}
     </Dialog>
   );
 };

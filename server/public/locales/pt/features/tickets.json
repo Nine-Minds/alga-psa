@@ -2766,7 +2766,8 @@
         "priority": "Prioridade",
         "category": "Categoria",
         "assignment": "Atribuição"
-      }
+      },
+      "attachmentHelp": "Escolha o contato, o local e os ativos a vincular a cada chamado."
     },
     "sections": {
       "clients": "Clientes",

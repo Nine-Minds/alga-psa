@@ -2766,7 +2766,8 @@
         "priority": "Prioriteit",
         "category": "Kategorie",
         "assignment": "Toewysing"
-      }
+      },
+      "attachmentHelp": "Kies die kontak, ligging en bates om aan elke kaartjie te koppel."
     },
     "sections": {
       "clients": "Kliënte",

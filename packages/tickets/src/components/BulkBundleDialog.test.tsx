@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -156,7 +156,7 @@ describe('BulkBundleDialog', () => {
 
   it('seeds initial members and resolves off-page ids', async () => {
     renderDialog({ initialTicketIds: ['one', 'off-page'], knownRows: [[ticket('one')]] });
-    expect(await screen.findByText('OFF-PAGE')).toBeTruthy();
+    expect(await within(getElement('bundle-test-bundle-members')).findByText('OFF-PAGE')).toBeTruthy();
     expect(mocks.loadByIds).toHaveBeenCalledWith(expect.objectContaining({ boardFilterState: 'all' }), ['off-page']);
     expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(2);
   });
@@ -169,7 +169,7 @@ describe('BulkBundleDialog', () => {
     const filters = mocks.loadByIds.mock.calls[0][0];
     expect(filters.statusId).toBe(TICKET_STATUS_FILTER_ALL);
     expect(shouldApplyOpenOnlyStatusFilter(filters.statusId, filters.showOpenOnly)).toBe(false);
-    expect(await screen.findByText('CLOSED-MEMBER')).toBeTruthy();
+    expect(await within(getElement('bundle-test-bundle-members')).findByText('CLOSED-MEMBER')).toBeTruthy();
     expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(2);
   });
 
@@ -182,7 +182,10 @@ describe('BulkBundleDialog', () => {
   it('adds a search result and submits the selected master and children', async () => {
     const { onBundled } = renderDialog();
     mocks.fetch.mockResolvedValue({ tickets: [ticket('two')], totalCount: 1 });
-    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
+    const submit = screen.getByRole('button', { name: 'Bundle tickets' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    expect(mocks.bundle).not.toHaveBeenCalled();
     await openSearch();
     expect(mocks.fetch).toHaveBeenCalledWith(expect.objectContaining({
       searchQuery: 'TWO',
@@ -265,7 +268,10 @@ describe('BulkBundleDialog', () => {
     mocks.status.mockResolvedValue({ masterTicketIds: ['one', 'two'] });
     renderDialog({ initialTicketIds: ['one', 'two'], knownRows: [[ticket('one'), ticket('two')]] });
     expect(await screen.findByText(/Multiple selected tickets are already bundle masters/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
+    const submit = screen.getByRole('button', { name: 'Bundle tickets' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    expect(mocks.bundle).not.toHaveBeenCalled();
   });
 
   it('clears the multiple-masters error once only one existing master remains', async () => {
@@ -300,10 +306,13 @@ describe('BulkBundleDialog', () => {
     expect(within(getElement('bundle-test-bundle-members')).getAllByRole('listitem')).toHaveLength(1);
   });
 
-  it('requires two members before enabling confirm', async () => {
+  it('requires two members before submitting', async () => {
     renderDialog();
     await waitFor(() => expect(mocks.status).toHaveBeenCalled());
-    expect(screen.getByRole('button', { name: 'Bundle tickets' })).toBeDisabled();
+    const submit = screen.getByRole('button', { name: 'Bundle tickets' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    expect(mocks.bundle).not.toHaveBeenCalled();
     expect(screen.getByText('Add at least one more ticket to bundle.')).toBeTruthy();
   });
 
@@ -323,7 +332,7 @@ describe('BulkBundleDialog', () => {
   it('includes off-page resolved clients in the multi-client confirmation', async () => {
     mocks.loadByIds.mockResolvedValue({ tickets: [ticket('off-page', 'client-b')] });
     renderDialog({ initialTicketIds: ['one', 'off-page'], knownRows: [[ticket('one')]] });
-    await screen.findByText('OFF-PAGE');
+    await within(getElement('bundle-test-bundle-members')).findByText('OFF-PAGE');
     const confirmButton = screen.getByRole('button', { name: 'Bundle tickets' });
     await waitFor(() => expect(confirmButton).toBeEnabled());
     fireEvent.click(confirmButton);
@@ -341,8 +350,9 @@ describe('BulkBundleDialog', () => {
     expect(addedOption).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('cancel closes without bundling or changing list-selection callbacks', () => {
+  it('cancel closes without bundling or changing list-selection callbacks', async () => {
     const { onClose, onBundled } = renderDialog();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onBundled).not.toHaveBeenCalled();

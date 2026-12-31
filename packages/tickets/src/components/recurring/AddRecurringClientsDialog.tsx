@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
-import { Button } from '@alga-psa/ui/components/Button';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
-import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { searchClientsForPicker } from '../../actions/clientLookupActions';
 import { addClientsToRecurringTicketDefinition } from '../../actions/recurringTicketActions';
@@ -69,30 +69,20 @@ export function AddRecurringClientsDialog({
     }
   };
 
-  const footer = (
-    <div className="flex justify-end">
-      <Button id="recurring-add-clients-done" type="button" onClick={onClose}>
-        {t('recurring.actions.done', 'Done')}
-      </Button>
-    </div>
-  );
-
   return (
     <Dialog
       id="recurring-add-clients-dialog"
       isOpen={isOpen}
       onClose={onClose}
-      className="max-w-md"
       allowOverflow
       title={t('recurring.clients.addTitle', 'Add clients')}
-      footer={footer}
+      width="small"
     >
-      <DialogContent>
-        <div className="space-y-field">
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('recurring.clients.addHelp', 'Pick a client to add it. The dialog stays open so you can add more.')}
-          </p>
-          {addError && <Alert variant="destructive"><AlertDescription>{addError}</AlertDescription></Alert>}
+      <Form id="recurring-add-clients-form" onSubmit={() => undefined} error={addError}>
+        <p className="text-sm text-[rgb(var(--color-text-600))]">
+          {t('recurring.clients.addHelp', 'Pick a client to add it. The dialog stays open so you can add more.')}
+        </p>
+        <FormField label={t('fields.client', 'Client')}>
           <ClientPicker
             id="recurring-add-clients-picker"
             searchClients={searchClientsForPicker}
@@ -107,16 +97,16 @@ export function AddRecurringClientsDialog({
             placeholder={t('recurring.clients.pickerPlaceholder', 'Select a client to add')}
             disabled={busy}
           />
-          {addedNames.length > 0 && (
-            <div id="recurring-add-clients-added" role="status" className="text-sm">
-              <p className="font-medium">{t('recurring.clients.addedHeading', 'Added in this dialog')}</p>
-              <ul className="list-disc pl-5 text-[rgb(var(--color-text-600))]">
-                {addedNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
-              </ul>
-            </div>
-          )}
-        </div>
-      </DialogContent>
+        </FormField>
+        {addedNames.length > 0 && (
+          <div id="recurring-add-clients-added" role="status" className="text-sm">
+            <p className="font-medium">{t('recurring.clients.addedHeading', 'Added in this dialog')}</p>
+            <ul className="list-disc pl-5 text-[rgb(var(--color-text-600))]">
+              {addedNames.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}
+            </ul>
+          </div>
+        )}
+      </Form>
     </Dialog>
   );
 }

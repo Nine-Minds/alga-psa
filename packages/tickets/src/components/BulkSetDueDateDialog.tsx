@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Calendar } from '@alga-psa/ui/components/Calendar';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
 import { useTranslation } from 'react-i18next';
 import TicketNotificationSuppressionControl, {
   type TicketNotificationSuppressionValue,
@@ -44,8 +47,6 @@ export default function BulkSetDueDateDialog({
     }
   }, [isOpen, defaultNotificationSuppression]);
 
-  const canConfirm = mode === 'clear' || (mode === 'set' && !!date);
-
   const handleConfirm = async () => {
     const options = notificationSuppression.suppressContactNotifications ? notificationSuppression : undefined;
     if (mode === 'clear') {
@@ -63,11 +64,26 @@ export default function BulkSetDueDateDialog({
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={t('bulk.dueDate.dialogTitle', 'Set due date for selected tickets')}
-      className="max-w-md"
+      width="small"
+      footer={
+        <FormActions
+          id="bulk-set-due-date"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="create"
+          saveLabel={t('bulk.dueDate.confirm', {
+            count: ticketCount,
+            defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
+          })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-set-due-date-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="bulk-set-due-date-form" onSubmit={() => void handleConfirm()}>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
+          <Alert variant="destructive">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.dueDate.failedHeading', 'Due date could not be updated on the following tickets:')}
@@ -82,63 +98,44 @@ export default function BulkSetDueDateDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-block text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {t('bulk.dueDate.message', 'Set or clear the due date on {{count}} selected ticket(s).', { count: ticketCount })}
         </div>
-        <div className="mb-head flex items-center gap-toolbar">
-          <label className="inline-flex items-center gap-toolbar text-sm">
-            <input
-              type="radio"
-              name={`${idPrefix}-mode`}
-              checked={mode === 'set'}
-              onChange={() => setMode('set')}
-              disabled={isSubmitting}
-            />
-            {t('bulk.dueDate.modeSet', 'Set to')}
-          </label>
-          <label className="inline-flex items-center gap-toolbar text-sm">
-            <input
-              type="radio"
-              name={`${idPrefix}-mode`}
-              checked={mode === 'clear'}
-              onChange={() => setMode('clear')}
-              disabled={isSubmitting}
-            />
-            {t('bulk.dueDate.modeClear', 'Clear due date')}
-          </label>
-        </div>
+        <RadioGroup
+          id={`${idPrefix}-mode`}
+          name={`${idPrefix}-mode`}
+          orientation="horizontal"
+          options={[
+            { value: 'set', label: t('bulk.dueDate.modeSet', 'Set to') },
+            { value: 'clear', label: t('bulk.dueDate.modeClear', 'Clear due date') },
+          ]}
+          value={mode}
+          onChange={(value) => setMode(value === 'clear' ? 'clear' : 'set')}
+          disabled={isSubmitting}
+        />
         {mode === 'set' && (
-          <div className="mb-head flex justify-center">
-            <Calendar
-              mode="single"
-              selected={date}
-              onSelect={(next) => setDate(next)}
-              onClear={() => setDate(undefined)}
-            />
-          </div>
+          <FormField
+            label={t('fields.dueDate', 'Due date')}
+            required
+            error={!date ? t('common:form.missing.selectDate', { defaultValue: 'Select a date.' }) : null}
+          >
+            <div className="flex justify-center">
+              <Calendar
+                mode="single"
+                selected={date}
+                onSelect={(next) => setDate(next)}
+                onClear={() => setDate(undefined)}
+              />
+            </div>
+          </FormField>
         )}
-        <div className="mb-block">
-          <TicketNotificationSuppressionControl
+        <TicketNotificationSuppressionControl
             idPrefix={`${idPrefix}-notification-suppression`}
             value={notificationSuppression}
             onChange={setNotificationSuppression}
             disabled={isSubmitting}
           />
-        </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || !canConfirm}>
-            {isSubmitting
-              ? t('bulk.dueDate.submitting', 'Updating...')
-              : t('bulk.dueDate.confirm', {
-                  count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Update {{count}} ticket' : 'Update {{count}} tickets',
-                })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+      </Form>
     </Dialog>
   );
 }

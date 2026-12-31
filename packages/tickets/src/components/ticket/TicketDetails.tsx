@@ -69,7 +69,7 @@ import type { CloseRuleFailure } from "../../lib/validateTicketClosure";
 import { BundleStatusPropagationDialog } from "../BundleStatusPropagationDialog";
 import type { BundleStatusPropagationPreview } from "../../lib/ticketBundlePropagation";
 import TicketChecklistSection, { summarizeChecklist } from "./TicketChecklistSection";
-import { Dialog, DialogContent, DialogFooter } from "@alga-psa/ui/components/Dialog";
+import { Dialog } from "@alga-psa/ui/components/Dialog";
 import { TextArea } from "@alga-psa/ui/components/TextArea";
 import { isTeamActionError } from '@alga-psa/teams/actions';
 import AgentScheduleDrawer from "./AgentScheduleDrawer";
@@ -92,6 +92,9 @@ import { hasEditorContent } from '@alga-psa/ui/editor/hasEditorContent';
 import { convertBlockNoteToMarkdown } from "@alga-psa/formatting/blocknoteUtils";
 import BackNav from '@alga-psa/ui/components/BackNav';
 import { useRecordCrumb } from '@alga-psa/ui/components/RecordCrumb';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormField } from '@alga-psa/ui/components/FormField';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { ResponseStateBadge, LabelPrintDialog } from '@alga-psa/ui/components';
 import TicketNavigation from './TicketNavigation';
 import LayoutToggle from './bento/LayoutToggle';
@@ -4616,130 +4619,124 @@ const handleClose = () => {
                 {/* An edit just flagged a comment as the resolution: offer the
                     close that the composer's resolution toggle does inline. */}
                 <Dialog
-                    id={`${id}-resolution-close-prompt`}
-                    isOpen={resolutionClosePrompt.isOpen}
-                    onClose={() => {
-                        if (!isSubmittingResolutionClosePrompt) {
-                            closeResolutionClosePrompt();
-                        }
-                    }}
-                    title={t('info.closeTicketNowTitle', 'Close the ticket now?')}
+                  id={`${id}-resolution-close-prompt`}
+                  isOpen={resolutionClosePrompt.isOpen}
+                  onClose={() => {
+                    if (!isSubmittingResolutionClosePrompt) {
+                      closeResolutionClosePrompt();
+                    }
+                  }}
+                  title={t('info.closeTicketNowTitle', 'Close the ticket now?')}
+                  footer={
+                    <FormActions
+                      id={`${id}-resolution-close-prompt`}
+                      saveId={`${id}-resolution-close-prompt-confirm`}
+                      mode="create"
+                      saveLabel={t('info.closeTicketTitle', 'Close ticket')}
+                      isSaving={isSubmittingResolutionClosePrompt}
+                      form={`${id}-resolution-close-prompt-form`}
+                      extra={<Button
+                        id={`${id}-resolution-close-prompt-decline`}
+                        type="button"
+                        variant="outline"
+                        onClick={closeResolutionClosePrompt}
+                        disabled={isSubmittingResolutionClosePrompt}
+                      >
+                        {t('info.leaveTicketOpen', 'Leave open')}
+                      </Button>}
+                    />
+                  }
                 >
-                    <DialogContent>
-                        {openEmailWarning && !closeBlockedDialog.isOpen && !isResolutionCloseDialogOpen && (
-                            <Alert id={`${id}-open-email-warning`} variant="warning">
-                                <AlertDescription>{openEmailWarning}</AlertDescription>
-                            </Alert>
-                        )}
-                        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
-                            {t(
-                                'info.closeTicketNowPrompt',
-                                'This comment is now the resolution. Pick a close status to close the ticket, or leave it open.',
-                            )}
-                        </p>
-                        <CustomSelect
-                            id={`${id}-resolution-close-prompt-status`}
-                            label={t('conversation.closeStatus', 'Close status')}
-                            value={resolutionClosePrompt.statusId}
-                            options={closedStatusOptions}
-                            onValueChange={(value: string) =>
-                                setResolutionClosePrompt((prev) => ({ ...prev, statusId: value }))
-                            }
-                            placeholder={t('info.selectCloseStatus', 'Select a close status')}
-                            disabled={isSubmittingResolutionClosePrompt}
-                        />
-                        <div className="mt-block">
-                            <TicketNotificationSuppressionControl
-                                idPrefix={`${id}-resolution-close-prompt-notification-suppression`}
-                                value={resolutionClosePrompt.suppression}
-                                onChange={(suppression) =>
-                                    setResolutionClosePrompt((prev) => ({ ...prev, suppression }))
-                                }
-                                disabled={isSubmittingResolutionClosePrompt}
-                            />
-                        </div>
-                        <DialogFooter>
-                            <Button
-                                id={`${id}-resolution-close-prompt-decline`}
-                                type="button"
-                                variant="outline"
-                                onClick={closeResolutionClosePrompt}
-                                disabled={isSubmittingResolutionClosePrompt}
-                            >
-                                {t('info.leaveTicketOpen', 'Leave open')}
-                            </Button>
-                            <Button
-                                id={`${id}-resolution-close-prompt-confirm`}
-                                type="button"
-                                onClick={confirmResolutionClosePrompt}
-                                disabled={!resolutionClosePrompt.statusId || isSubmittingResolutionClosePrompt}
-                            >
-                                {isSubmittingResolutionClosePrompt
-                                    ? t('info.closing', 'Closing…')
-                                    : t('info.closeTicketTitle', 'Close ticket')}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
+                  <Form id={`${id}-resolution-close-prompt-form`} onSubmit={() => void confirmResolutionClosePrompt()}>
+                    {openEmailWarning && !closeBlockedDialog.isOpen && !isResolutionCloseDialogOpen && (
+                      <Alert id={`${id}-open-email-warning`} variant="warning">
+                        <AlertDescription>{openEmailWarning}</AlertDescription>
+                      </Alert>
+                    )}
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {t(
+                        'info.closeTicketNowPrompt',
+                        'This comment is now the resolution. Pick a close status to close the ticket, or leave it open.',
+                      )}
+                    </p>
+                    <FormField
+                      label={t('conversation.closeStatus', 'Close status')}
+                      required
+                      error={!resolutionClosePrompt.statusId
+                        ? t('common:form.missing.selectCloseStatus', { defaultValue: 'Select a close status.' })
+                        : null}
+                    >
+                      <CustomSelect
+                        id={`${id}-resolution-close-prompt-status`}
+                        value={resolutionClosePrompt.statusId}
+                        options={closedStatusOptions}
+                        onValueChange={(value: string) =>
+                          setResolutionClosePrompt((prev) => ({ ...prev, statusId: value }))
+                        }
+                        placeholder={t('info.selectCloseStatus', 'Select a close status')}
+                        disabled={isSubmittingResolutionClosePrompt}
+                      />
+                    </FormField>
+                    <TicketNotificationSuppressionControl
+                      idPrefix={`${id}-resolution-close-prompt-notification-suppression`}
+                      value={resolutionClosePrompt.suppression}
+                      onChange={(suppression) =>
+                        setResolutionClosePrompt((prev) => ({ ...prev, suppression }))
+                      }
+                      disabled={isSubmittingResolutionClosePrompt}
+                    />
+                  </Form>
                 </Dialog>
 
                 <Dialog
-                    id={`${id}-contact-change-prompt`}
-                    isOpen={contactChangePrompt.isOpen}
-                    onClose={() => {
-                        if (!isSubmittingContactChange) {
-                            closeContactChangePrompt();
-                        }
-                    }}
-                    title={
-                        contactChangePrompt.contactId
-                            ? t('info.changeContactTitle', 'Change the ticket contact?')
-                            : t('info.removeContactTitle', 'Remove the ticket contact?')
+                  id={`${id}-contact-change-prompt`}
+                  isOpen={contactChangePrompt.isOpen}
+                  onClose={() => {
+                    if (!isSubmittingContactChange) {
+                      closeContactChangePrompt();
                     }
+                  }}
+                  title={
+                    contactChangePrompt.contactId
+                      ? t('info.changeContactTitle', 'Change the ticket contact?')
+                      : t('info.removeContactTitle', 'Remove the ticket contact?')
+                  }
+                  footer={
+                    <FormActions
+                      id={`${id}-contact-change-prompt`}
+                      cancelId={`${id}-contact-change-prompt-cancel`}
+                      saveId={`${id}-contact-change-prompt-confirm`}
+                      mode="create"
+                      saveLabel={contactChangePrompt.contactId
+                        ? t('info.changeContact', 'Change contact')
+                        : t('info.removeContact', 'Remove contact')}
+                      isSaving={isSubmittingContactChange}
+                      onCancel={closeContactChangePrompt}
+                      form={`${id}-contact-change-prompt-form`}
+                    />
+                  }
                 >
-                    <DialogContent>
-                        <p className="mb-block text-sm text-[rgb(var(--color-text-600))]">
-                            {ticket.contact_group_id
-                                ? t(
-                                    'info.changeContactPromptWithGroup',
-                                    'The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.',
-                                )
-                                : t(
-                                    'info.changeContactPrompt',
-                                    'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
-                                )}
-                        </p>
-                        <TicketNotificationSuppressionControl
-                            idPrefix={`${id}-contact-change-prompt-notification-suppression`}
-                            value={contactChangePrompt.suppression}
-                            onChange={(suppression) =>
-                                setContactChangePrompt((prev) => ({ ...prev, suppression }))
-                            }
-                            disabled={isSubmittingContactChange}
-                        />
-                        <DialogFooter>
-                            <Button
-                                id={`${id}-contact-change-prompt-cancel`}
-                                type="button"
-                                variant="outline"
-                                onClick={closeContactChangePrompt}
-                                disabled={isSubmittingContactChange}
-                            >
-                                {t('actions.cancel', 'Cancel')}
-                            </Button>
-                            <Button
-                                id={`${id}-contact-change-prompt-confirm`}
-                                type="button"
-                                onClick={() => void confirmContactChangePrompt()}
-                                disabled={isSubmittingContactChange}
-                            >
-                                {isSubmittingContactChange
-                                    ? t('common:actions.saving')
-                                    : contactChangePrompt.contactId
-                                        ? t('info.changeContact', 'Change contact')
-                                        : t('info.removeContact', 'Remove contact')}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
+                  <Form id={`${id}-contact-change-prompt-form`} onSubmit={() => void confirmContactChangePrompt()}>
+                    <p className="text-sm text-[rgb(var(--color-text-600))]">
+                      {ticket.contact_group_id
+                        ? t(
+                          'info.changeContactPromptWithGroup',
+                          'The contact, contact group, assignee and watchers are told about this update unless you turn their notifications off.',
+                        )
+                        : t(
+                          'info.changeContactPrompt',
+                          'The contact, assignee and watchers are told about this update unless you turn their notifications off.',
+                        )}
+                    </p>
+                    <TicketNotificationSuppressionControl
+                      idPrefix={`${id}-contact-change-prompt-notification-suppression`}
+                      value={contactChangePrompt.suppression}
+                      onChange={(suppression) =>
+                        setContactChangePrompt((prev) => ({ ...prev, suppression }))
+                      }
+                      disabled={isSubmittingContactChange}
+                    />
+                  </Form>
                 </Dialog>
 
                 {/* Sync-mode bundle master: choose whether a boundary-crossing
@@ -4758,100 +4755,100 @@ const handleClose = () => {
                 {/* Blocked-close dialog: unmet close rules with quick actions and
                     a permissioned "Close anyway" override. */}
                 <Dialog
-                    id={`${id}-close-blocked-dialog`}
-                    isOpen={closeBlockedDialog.isOpen}
-                    onClose={() => {
-                        setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                        setCloseOverrideReason('');
-                    }}
-                    title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
+                  id={`${id}-close-blocked-dialog`}
+                  isOpen={closeBlockedDialog.isOpen}
+                  onClose={() => {
+                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                    setCloseOverrideReason('');
+                  }}
+                  title={t('info.cannotCloseYet', "This ticket can't be closed yet")}
+                  footer={
+                    <>
+                      <Button
+                        id={`${id}-close-blocked-cancel`}
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                          setCloseOverrideReason('');
+                        }}
+                      >
+                        {t('actions.cancel', 'Cancel')}
+                      </Button>
+                      <Button
+                        id={`${id}-close-blocked-close-anyway`}
+                        variant="destructive"
+                        type="submit"
+                        form={`${id}-close-blocked-form`}
+                        disabled={isSubmittingCloseOverride}
+                      >
+                        {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
+                      </Button>
+                    </>
+                  }
                 >
-                    <DialogContent>
-                        {openEmailWarning && (
-                            <Alert id={`${id}-open-email-warning`} variant="warning">
-                                <AlertDescription>{openEmailWarning}</AlertDescription>
-                            </Alert>
-                        )}
-                        <p className="text-sm text-gray-600 dark:text-gray-300 mb-block">
-                            {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
-                        </p>
-                        <ul className="space-y-board-card mb-block">
-                            {closeBlockedDialog.failures.map((failure) => (
-                                <li
-                                    key={failure.rule}
-                                    className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
-                                >
-                                    <span>{failure.message}</span>
-                                    {failure.rule === 'checklist_incomplete' && (
-                                        <Button
-                                            id={`${id}-close-blocked-view-checklist`}
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                                document
-                                                    .getElementById(`${id}-checklist-section`)
-                                                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                            }}
-                                        >
-                                            {t('info.viewChecklist', 'View checklist')}
-                                        </Button>
-                                    )}
-                                    {failure.rule === 'resolution_comment' && (
-                                        <CreateButton
-                                            id={`${id}-close-blocked-add-comment`}
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                                document
-                                                    .getElementById(`${id}-conversation`)
-                                                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                            }}
-                                            label={t('info.addComment', 'Add comment')}
-                                        />
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                        {closeBlockedDialog.canOverride && (
-                            <div className="mb-2">
-                                <TextArea
-                                    id={`${id}-close-override-reason`}
-                                    value={closeOverrideReason}
-                                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCloseOverrideReason(e.target.value)}
-                                    placeholder={t('info.closeReasonPlaceholder', 'Reason for closing anyway (optional, recorded in the audit log)')}
-                                    rows={2}
-                                />
-                            </div>
-                        )}
-                        <DialogFooter>
+                  <Form id={`${id}-close-blocked-form`} onSubmit={() => void submitCloseOverride()}>
+                    {openEmailWarning && (
+                      <Alert id={`${id}-open-email-warning`} variant="warning">
+                        <AlertDescription>{openEmailWarning}</AlertDescription>
+                      </Alert>
+                    )}
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      {t('info.closeRulesIntro', "The board's close rules require the following before this ticket can be closed:")}
+                    </p>
+                    <ul className="space-y-head">
+                      {closeBlockedDialog.failures.map((failure) => (
+                        <li
+                          key={failure.rule}
+                          className="flex items-center justify-between gap-toolbar rounded-md border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200"
+                        >
+                          <span>{failure.message}</span>
+                          {failure.rule === 'checklist_incomplete' && (
                             <Button
-                                id={`${id}-close-blocked-cancel`}
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
-                                    setCloseOverrideReason('');
-                                }}
+                              id={`${id}-close-blocked-view-checklist`}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                                document
+                                  .getElementById(`${id}-checklist-section`)
+                                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              }}
                             >
-                                {t('actions.cancel', 'Cancel')}
+                              {t('info.viewChecklist', 'View checklist')}
                             </Button>
-                            {closeBlockedDialog.canOverride && (
-                                <Button
-                                    id={`${id}-close-blocked-close-anyway`}
-                                    type="button"
-                                    variant="destructive"
-                                    onClick={submitCloseOverride}
-                                    disabled={isSubmittingCloseOverride}
-                                >
-                                    {isSubmittingCloseOverride ? t('info.closing', 'Closing…') : t('info.closeAnyway', 'Close anyway')}
-                                </Button>
-                            )}
-                        </DialogFooter>
-                    </DialogContent>
+                          )}
+                          {failure.rule === 'resolution_comment' && (
+                            <CreateButton
+                              id={`${id}-close-blocked-add-comment`}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setCloseBlockedDialog({ isOpen: false, statusId: null, failures: [], canOverride: false, suppression: null });
+                                document
+                                  .getElementById(`${id}-conversation`)
+                                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              }}
+                              label={t('info.addComment', 'Add comment')}
+                            />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {closeBlockedDialog.canOverride && (
+                      <FormField label={t('common:form.label.reason', { defaultValue: 'Reason' })}>
+                        <TextArea
+                            id={`${id}-close-override-reason`}
+                            value={closeOverrideReason}
+                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCloseOverrideReason(e.target.value)}
+                            placeholder={t('info.closeReasonPlaceholder', 'Recorded in the audit log')}
+                            rows={2}
+                          />
+                      </FormField>
+                    )}
+                  </Form>
                 </Dialog>
 
                 <ConfirmationDialog
@@ -4882,76 +4879,71 @@ const handleClose = () => {
                 />
 
                 <Dialog
-                    id={`${id}-bundle-closed-master-choice-dialog`}
-                    isOpen={isClosedMasterChoiceOpen}
-                    onClose={() => {
+                  id={`${id}-bundle-closed-master-choice-dialog`}
+                  isOpen={isClosedMasterChoiceOpen}
+                  title={t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
+                  width="small"
+                  onClose={() => {
+                    setIsClosedMasterChoiceOpen(false);
+                    setPendingClosedMasterChildId(null);
+                    setIsModeSwitchPending(false);
+                  }}
+                  footer={
+                    <FormActions
+                      id={`${id}-bundle-closed-master`}
+                      cancelId={`${id}-bundle-closed-master-cancel`}
+                      saveId={`${id}-bundle-closed-master-confirm`}
+                      mode="create"
+                      saveLabel={isModeSwitchPending
+                        ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync updates')
+                        : t('details.bundle.add', 'Add')}
+                      onCancel={() => {
                         setIsClosedMasterChoiceOpen(false);
                         setPendingClosedMasterChildId(null);
                         setIsModeSwitchPending(false);
-                    }}
-                    className="max-w-lg"
+                      }}
+                      form={`${id}-bundle-closed-master-form`}
+                    />
+                  }
                 >
-                    <DialogContent>
-                        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                            {t('details.bundle.closedMasterDialogTitle', "This bundle's master is closed")}
-                        </h2>
-                        <p className="mt-title text-sm text-gray-500 dark:text-gray-400">
-                            {isModeSwitchPending
-                                ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync updates.')
-                                : t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
-                        </p>
-                        {closedMasterContext && (
-                            <div className="mt-block">
-                                <ClosedMasterChoiceFields
-                                    idPrefix={`${id}-bundle-closed-master`}
-                                    allowedChoices={closedMasterContext.allowedChoices}
-                                    value={closedMasterChoice}
-                                    onChange={setClosedMasterChoice}
-                                    hasResolutionComment={closedMasterContext.hasResolutionComment}
-                                    masterStatusName={closedMasterContext.masterStatusName}
-                                    variant={isModeSwitchPending ? 'switch' : 'add'}
-                                />
-                            </div>
-                        )}
-                        <DialogFooter>
-                            <Button
-                                id={`${id}-bundle-closed-master-cancel`}
-                                type="button"
-                                variant="outline"
-                                onClick={() => {
-                                    setIsClosedMasterChoiceOpen(false);
-                                    setPendingClosedMasterChildId(null);
-                                    setIsModeSwitchPending(false);
-                                }}
-                            >
-                                {t('actions.cancel', 'Cancel')}
-                            </Button>
-                            <Button
-                                id={`${id}-bundle-closed-master-confirm`}
-                                type="button"
-                                disabled={!closedMasterChoice || (!pendingClosedMasterChildId && !isModeSwitchPending)}
-                                onClick={async () => {
-                                    if (isModeSwitchPending && closedMasterChoice) {
-                                        const choice = closedMasterChoice;
-                                        setIsClosedMasterChoiceOpen(false);
-                                        setIsModeSwitchPending(false);
-                                        await performBundleModeChange('sync_updates', choice);
-                                        return;
-                                    }
-                                    if (!pendingClosedMasterChildId || !closedMasterChoice) return;
-                                    const childId = pendingClosedMasterChildId;
-                                    const choice = closedMasterChoice;
-                                    setIsClosedMasterChoiceOpen(false);
-                                    setPendingClosedMasterChildId(null);
-                                    await performAddChildToBundle(childId, choice);
-                                }}
-                            >
-                                {isModeSwitchPending
-                                    ? t('details.bundle.modeSwitchConfirm', 'Switch to Sync updates')
-                                    : t('details.bundle.add', 'Add')}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
+                  <Form id={`${id}-bundle-closed-master-form`} onSubmit={async () => {
+                    if (isModeSwitchPending && closedMasterChoice) {
+                      const choice = closedMasterChoice;
+                      setIsClosedMasterChoiceOpen(false);
+                      setIsModeSwitchPending(false);
+                      await performBundleModeChange('sync_updates', choice);
+                      return;
+                    }
+                    if (!pendingClosedMasterChildId || !closedMasterChoice) return;
+                    const childId = pendingClosedMasterChildId;
+                    const choice = closedMasterChoice;
+                    setIsClosedMasterChoiceOpen(false);
+                    setPendingClosedMasterChildId(null);
+                    await performAddChildToBundle(childId, choice);
+                  }}>
+                    <p className="text-sm text-gray-500 dark:text-gray-400">
+                    {isModeSwitchPending
+                        ? t('details.bundle.modeSwitchDialogIntro', 'The master is closed. Choose what should happen to the open children when the bundle switches to Sync updates.')
+                        : t('details.bundle.closedMasterDialogIntro', 'The master is closed. Choose what should happen to the child when it is added.')}
+                    </p>
+                    {closedMasterContext && (
+                      <FormField
+                        label={t('details.bundle.closedMasterChoiceLabel', 'What should happen')}
+                        required
+                        error={!closedMasterChoice ? t('common:form.missing.selectOption', { defaultValue: 'Select an option.' }) : null}
+                      >
+                        <ClosedMasterChoiceFields
+                            idPrefix={`${id}-bundle-closed-master`}
+                            allowedChoices={closedMasterContext.allowedChoices}
+                            value={closedMasterChoice}
+                            onChange={setClosedMasterChoice}
+                            hasResolutionComment={closedMasterContext.hasResolutionComment}
+                            masterStatusName={closedMasterContext.masterStatusName}
+                            variant={isModeSwitchPending ? 'switch' : 'add'}
+                          />
+                      </FormField>
+                    )}
+                  </Form>
                 </Dialog>
 
                 <ConfirmationDialog

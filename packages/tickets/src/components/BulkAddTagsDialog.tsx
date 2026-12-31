@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Dialog, DialogContent, DialogFooter } from '@alga-psa/ui/components/Dialog';
-import { Button } from '@alga-psa/ui/components/Button';
+import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Form } from '@alga-psa/ui/components/Form';
+import { FormActions } from '@alga-psa/ui/components/FormActions';
+import { FormField } from '@alga-psa/ui/components/FormField';
 import { QuickAddTagPicker } from '@alga-psa/tags/components';
 import type { PendingTag } from '@alga-psa/types';
 import { useTranslation } from 'react-i18next';
@@ -50,11 +52,26 @@ export default function BulkAddTagsDialog({
       onClose={onClose}
       id={`${idPrefix}-dialog`}
       title={t('bulk.tags.dialogTitle', 'Add tags to selected tickets')}
-      className="max-w-md"
+      width="small"
+      footer={
+        <FormActions
+          id="bulk-add-tags"
+          cancelId={`${idPrefix}-cancel`}
+          saveId={`${idPrefix}-confirm`}
+          mode="create"
+          saveLabel={t('bulk.tags.confirm', {
+            count: ticketCount,
+            defaultValue: ticketCount === 1 ? 'Add tags to {{count}} ticket' : 'Add tags to {{count}} tickets',
+          })}
+          isSaving={isSubmitting}
+          onCancel={onClose}
+          form="bulk-add-tags-form"
+        />
+      }
     >
-      <DialogContent>
+      <Form id="bulk-add-tags-form" onSubmit={() => void handleConfirm()}>
         {failed.length > 0 && (
-          <Alert variant="destructive" className="mb-block">
+          <Alert variant="destructive">
             <AlertDescription>
               <p className="font-medium">
                 {t('bulk.tags.failedHeading', 'Tags could not be added to the following tickets:')}
@@ -69,37 +86,28 @@ export default function BulkAddTagsDialog({
             </AlertDescription>
           </Alert>
         )}
-        <div className="mb-block text-sm text-gray-600">
+        <div className="text-sm text-gray-600">
           {t(
             'bulk.tags.message',
             'Add one or more tags to {{count}} selected ticket(s). Tags already on a ticket are skipped.',
             { count: ticketCount },
           )}
         </div>
-        <div className="mb-block">
-          <QuickAddTagPicker
-            id={`${idPrefix}-picker`}
-            entityType="ticket"
-            pendingTags={pendingTags}
-            onPendingTagsChange={setPendingTags}
-            placeholder={t('bulk.tags.placeholder', 'Type a tag and press Enter')}
-            disabled={isSubmitting}
-          />
-        </div>
-        <DialogFooter>
-          <Button id={`${idPrefix}-cancel`} variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            {t('actions.cancel', 'Cancel')}
-          </Button>
-          <Button id={`${idPrefix}-confirm`} onClick={handleConfirm} disabled={isSubmitting || !hasTags}>
-            {isSubmitting
-              ? t('bulk.tags.submitting', 'Adding tags...')
-              : t('bulk.tags.confirm', {
-                  count: ticketCount,
-                  defaultValue: ticketCount === 1 ? 'Add tags to {{count}} ticket' : 'Add tags to {{count}} tickets',
-                })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+        <FormField
+            label={t('bulk.tags.label', 'Tags')}
+            required
+            error={!hasTags ? t('common:form.missing.addTag', { defaultValue: 'Add at least one tag.' }) : null}
+          >
+            <QuickAddTagPicker
+              id={`${idPrefix}-picker`}
+              entityType="ticket"
+              pendingTags={pendingTags}
+              onPendingTagsChange={setPendingTags}
+              placeholder={t('bulk.tags.placeholder', 'Type a tag and press Enter')}
+              disabled={isSubmitting}
+            />
+          </FormField>
+      </Form>
     </Dialog>
   );
 }
