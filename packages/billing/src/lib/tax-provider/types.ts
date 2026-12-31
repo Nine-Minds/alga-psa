@@ -47,8 +47,12 @@ export interface TaxProviderLine {
   quantity: number;
   /** The provider's tax code; null leaves it to the provider's default. */
   taxCode: string | null;
-  /** True when the line is explicitly exempt. */
+  /** True when no tax may be charged: an exempt customer or line, or reverse charge. */
   isExempt: boolean;
+  /** The customer accounts for the tax itself (reverse charge); `isExempt` is then true. */
+  isReverseCharge: boolean;
+  /** Alga's region for the line (a bundle component's own), else the client's default. */
+  taxRegion: string | null;
   description: string | null;
   /** Where the line is delivered: its own location, else the customer's address. */
   address: TaxProviderAddress | null;

@@ -2130,6 +2130,7 @@
     "cardOnFileLabel": "Tarjeta guardada",
     "cardOnFileHint": "El cliente gestiona las tarjetas guardadas en el portal del cliente.",
     "noCardOnFile": "No hay ninguna tarjeta guardada",
+    "cardOnFileStopped": "No se pueden realizar cargos a esta tarjeta. El cliente debe volver a añadir esta tarjeta o usar otra en el portal del cliente.",
     "cardType": {
       "card": "Tarjeta",
       "bankAccount": "Cuenta bancaria"

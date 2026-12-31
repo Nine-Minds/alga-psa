@@ -31,7 +31,8 @@ describe('ticket service create and update tenant-scoped query contract', () => 
     expect(updateSection).not.toContain('.where({ status_id: currentTicket.status_id, tenant: context.tenant })');
     expect(updateSection).not.toContain('.where({ status_id: data.status_id, tenant: context.tenant })');
 
-    expect(createFromAssetSection).toContain("tenantScopedTable(trx, 'assets', context.tenant)");
+    // The asset lookup is the shared helper's (tenant-scoped, record-level read, same client).
+    expect(createFromAssetSection).toContain('this.assertAssetLinksAllowed(trx, data.client_id');
     expect(createFromAssetSection).toContain("tenantScopedTable(trx, 'tickets', context.tenant)");
     expect(createFromAssetSection).not.toContain('.where({ asset_id: data.asset_id, tenant: context.tenant })');
     expect(createFromAssetSection).not.toContain('.where({ ticket_id: ticketResult.ticket_id, tenant: context.tenant })');

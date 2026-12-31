@@ -2192,6 +2192,7 @@
     "cardOnFileLabel": "Zapisana karta",
     "cardOnFileHint": "Klient zarządza zapisanymi kartami w portalu klienta.",
     "noCardOnFile": "Brak zapisanej karty",
+    "cardOnFileStopped": "Nie można obciążyć tej karty. Klient musi ponownie dodać tę kartę w portalu klienta lub użyć innej.",
     "cardType": {
       "card": "Karta",
       "bankAccount": "Rachunek bankowy"

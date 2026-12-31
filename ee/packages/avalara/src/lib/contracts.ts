@@ -15,6 +15,25 @@ export function resolveAvataxBaseUrl(environment: AvataxEnvironment, override = 
   return (override?.trim() || HOSTS[environment]).replace(/\/+$/, '');
 }
 
+/**
+ * The tenant secret holding a tenant's Avalara account: one JSON value, so a
+ * change of account and key is never read half done.
+ */
+export const AVALARA_CREDENTIALS_SECRET = 'avalara_credentials';
+
+export const avalaraCredentialsSchema = z.object({
+  accountId: z.string().trim().min(1),
+  licenseKey: z.string().trim().min(1),
+  companyCode: z.string().trim().min(1),
+  environment: z.enum(['sandbox', 'production']),
+});
+export type AvalaraCredentials = z.infer<typeof avalaraCredentialsSchema>;
+
+/** The value to store under `AVALARA_CREDENTIALS_SECRET`. */
+export function serializeAvalaraCredentials(credentials: AvalaraCredentials): string {
+  return JSON.stringify(avalaraCredentialsSchema.parse(credentials));
+}
+
 export type AvataxErrorCode =
   | 'unauthorized'
   | 'forbidden'
@@ -87,6 +106,8 @@ export interface AvataxLineInput {
   itemCode?: string;
   description?: string;
   entityUseCode?: string;
+  /** An exemption number for this line alone; any value exempts it. */
+  exemptionCode?: string;
   discounted?: boolean;
   ref1?: string;
   ref2?: string;

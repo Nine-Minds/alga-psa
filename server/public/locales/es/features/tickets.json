@@ -3340,20 +3340,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket actualizado",
-    "updatedMany": "{{count}} tickets actualizados",
-    "newOne": "1 ticket nuevo",
-    "newMany": "{{count}} tickets nuevos",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 ticket nuevo y 1 ticket actualizado",
-        "manyUpdated": "1 ticket nuevo y {{updatedCount}} tickets actualizados"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} tickets nuevos y 1 ticket actualizado",
-        "manyUpdated": "{{newCount}} tickets nuevos y {{updatedCount}} tickets actualizados"
-      }
-    },
+    "newCount_one": "{{count}} ticket nuevo",
+    "newCount_few": "{{count}} tickets nuevos",
+    "newCount_many": "{{count}} tickets nuevos",
+    "newCount_other": "{{count}} tickets nuevos",
+    "updatedCount_one": "{{count}} ticket actualizado",
+    "updatedCount_few": "{{count}} tickets actualizados",
+    "updatedCount_many": "{{count}} tickets actualizados",
+    "updatedCount_other": "{{count}} tickets actualizados",
+    "refresh": "Actualizar lista",
+    "focusNew_one": "Mostrando {{count}} ticket nuevo",
+    "focusNew_few": "Mostrando {{count}} tickets nuevos",
+    "focusNew_many": "Mostrando {{count}} tickets nuevos",
+    "focusNew_other": "Mostrando {{count}} tickets nuevos",
+    "focusUpdated_one": "Mostrando {{count}} ticket actualizado",
+    "focusUpdated_few": "Mostrando {{count}} tickets actualizados",
+    "focusUpdated_many": "Mostrando {{count}} tickets actualizados",
+    "focusUpdated_other": "Mostrando {{count}} tickets actualizados",
+    "focusNewCapped_one": "Mostrando los primeros {{count}} tickets nuevos (hay más sin mostrar)",
+    "focusNewCapped_few": "Mostrando los primeros {{count}} tickets nuevos (hay más sin mostrar)",
+    "focusNewCapped_many": "Mostrando los primeros {{count}} tickets nuevos (hay más sin mostrar)",
+    "focusNewCapped_other": "Mostrando los primeros {{count}} tickets nuevos (hay más sin mostrar)",
+    "focusUpdatedCapped_one": "Mostrando los primeros {{count}} tickets actualizados (hay más sin mostrar)",
+    "focusUpdatedCapped_few": "Mostrando los primeros {{count}} tickets actualizados (hay más sin mostrar)",
+    "focusUpdatedCapped_many": "Mostrando los primeros {{count}} tickets actualizados (hay más sin mostrar)",
+    "focusUpdatedCapped_other": "Mostrando los primeros {{count}} tickets actualizados (hay más sin mostrar)",
+    "showAll": "Mostrar todos los tickets",
     "updatedBadge": "Actualizado",
     "boardActivity": "Nueva actividad en este tablero"
   },
@@ -3595,7 +3607,8 @@
       "entries": {
         "all": "Todas las entradas",
         "activity": "Solo actividad",
-        "comments": "Solo comentarios"
+        "comments": "Solo comentarios",
+        "sla": "Solo SLA"
       },
       "entryType": "Tipo",
       "eventType": "Evento",
@@ -3858,6 +3871,42 @@
       "reactFailed": "No se pudo actualizar la reacción.",
       "deleteTitle": "¿Eliminar este mensaje?",
       "deleteMessage": "Se eliminarán el mensaje y sus archivos."
+    }
+  },
+  "slaHistory": {
+    "phase": {
+      "response": "SLA de respuesta",
+      "resolution": "SLA de resolución",
+      "unknown": "SLA"
+    },
+    "field": {
+      "met": "Resultado",
+      "at": "Completado",
+      "dueAt": "Vencimiento"
+    },
+    "value": {
+      "none": "Sin definir",
+      "met": "Cumplido",
+      "breached": "Incumplido"
+    },
+    "actor": {
+      "engine": "Supervisión de SLA",
+      "unknownUser": "Un usuario"
+    },
+    "correction": {
+      "title": "{{actor}} corrigió el {{phase}}",
+      "change": "{{field}}: {{from}} → {{to}}",
+      "reason": "Motivo: {{reason}}"
+    },
+    "alert": {
+      "breach": "{{phase}}: alerta de incumplimiento enviada",
+      "warning": "{{phase}}: aviso enviado al {{percent}} %",
+      "generic": "{{phase}}: alerta enviada"
+    },
+    "outcome": {
+      "met": "{{phase}}: registrado como cumplido",
+      "breached": "{{phase}}: registrado como incumplido",
+      "recorded": "{{phase}}: resultado registrado"
     }
   }
 }

@@ -2182,6 +2182,7 @@
     "cardOnFileLabel": "Hinterlegte Karte",
     "cardOnFileHint": "Hinterlegte Karten werden vom Kunden im Kundenportal verwaltet.",
     "noCardOnFile": "Keine Karte hinterlegt",
+    "cardOnFileStopped": "Diese Karte kann nicht belastet werden. Der Kunde muss diese Karte im Kundenportal erneut hinzufügen oder eine andere verwenden.",
     "cardType": {
       "card": "Karte",
       "bankAccount": "Bankkonto"

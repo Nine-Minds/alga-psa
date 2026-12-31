@@ -2182,6 +2182,7 @@
     "cardOnFileLabel": "Gestoorde kaart",
     "cardOnFileHint": "Die kliënt bestuur gestoorde kaarte in die kliënteportaal.",
     "noCardOnFile": "Geen kaart op rekord nie",
+    "cardOnFileStopped": "Betalings kan nie met hierdie kaart gemaak word nie. Die kliënt moet hierdie kaart weer in die kliënteportaal byvoeg of 'n ander een gebruik.",
     "cardType": {
       "card": "Kaart",
       "bankAccount": "Bankrekening"

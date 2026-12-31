@@ -247,6 +247,12 @@ export interface ScenarioLine {
   origin_contract_line_id: string | null;
   /** Live activity status; omitted by older snapshots and scenario-added lines. */
   is_active?: boolean;
+  /**
+   * The saved line's own dates, which narrow its coverage inside the contract's;
+   * the end is exclusive. Absent for drafts, templates and added lines.
+   */
+  start_date?: ISO8601String | null;
+  end_date?: ISO8601String | null;
   contract_line_name: string;
   contract_line_type: "Fixed" | "Hourly" | "Usage";
   billing_frequency: string;

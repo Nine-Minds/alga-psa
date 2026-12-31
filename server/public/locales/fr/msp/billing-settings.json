@@ -1509,6 +1509,8 @@
       "reset": "Recommencer",
       "default": "par défaut",
       "done": "Importation terminée",
+      "doneWithFailures": "Importation terminée avec des échecs. Réussis : {{succeeded}}. Échoués : {{failed}}.",
+      "noneImported": "Échec de l'importation. Aucun client n'a été importé. Échoués : {{failed}}.",
       "methodAttest": "Le client a autorisé des paiements récurrents avec ce moyen de paiement",
       "alreadyEnrolled": "Déjà inscrit",
       "scaRisk": "Risque SCA : aucune preuve que la carte a été enregistrée pour une utilisation hors session",
