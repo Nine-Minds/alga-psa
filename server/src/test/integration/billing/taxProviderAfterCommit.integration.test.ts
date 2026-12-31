@@ -56,6 +56,7 @@ import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/share
 import { buildContractCadenceDueSelectionInput } from '@alga-psa/shared/billingClients/recurringRunExecutionIdentity';
 import { materializeContractCadenceServicePeriodsForContract } from '@alga-psa/billing/actions/contractCadenceServicePeriodMaterialization';
 import { generateInvoiceForNormalizedSelectionInputs } from '@alga-psa/billing/actions/invoiceGeneration';
+import Invoice from '@alga-psa/billing/models/invoice';
 import { generateManualInvoice, updateManualInvoice } from '@alga-psa/billing/actions/manualInvoiceActions';
 import { addManualItemsToInvoice } from '@alga-psa/billing/actions/invoiceModification';
 import { convertQuoteToInvoice } from '@alga-psa/billing/actions/quoteActions';
@@ -324,6 +325,24 @@ describe('recurring generation, which owns the outer transaction', () => {
     expect([after.document.status, after.header[0], Number(invoice.tax)]).toEqual(['pending', 0, 0]);
     expect(after.queued).toEqual([['calculate', 'pending']]);
     expect(await gate(invoice.invoice_id)).toMatchObject(NOT_CURRENT);
+  }, 120_000);
+
+  it('returns the view already in hand when the re-read after commit fails', async () => {
+    const world = await recurringWorld();
+    const read = Invoice.getFullInvoiceById;
+    const reads = vi.spyOn(Invoice, 'getFullInvoiceById')
+      .mockImplementationOnce((...args) => read.apply(Invoice, args))
+      .mockRejectedValueOnce(new Error('connection lost'));
+    try {
+      const generated = (await world.generate())!;
+
+      expect(reads).toHaveBeenCalledTimes(2);
+      // Read inside the transaction, before the provider answered.
+      expect(Number(generated.tax)).toBe(0);
+      expect((await saved(generated.invoice_id)).header[0]).toBeGreaterThan(0);
+    } finally {
+      reads.mockRestore();
+    }
   }, 120_000);
 
   // Unchanged by this slice, and not specific to providers: the finalize inside
