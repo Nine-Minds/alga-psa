@@ -1,6 +1,7 @@
 'use client'
 
 
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import { Form } from '@alga-psa/ui/components/Form';
 import { RadioGroup } from '@alga-psa/ui/components/RadioGroup';
@@ -73,6 +74,8 @@ const InteractionTypesSettings: React.FC = () => {
   const [editingType, setEditingType] = useState<IInteractionType | null>(null);
   
   // State for Import Dialog
+  const importing = React.useRef(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [availableReferenceTypes, setAvailableReferenceTypes] = useState<IInteractionType[]>([]);
   const [selectedImportTypes, setSelectedImportTypes] = useState<string[]>([]);
@@ -147,24 +150,18 @@ const InteractionTypesSettings: React.FC = () => {
   };
 
   // Import functionality
-  const handleCheckConflicts = async () => {
-    if (selectedImportTypes.length === 0) return;
-
+  const handleImport = async (checkConflicts: boolean) => {
+    if (importing.current || selectedImportTypes.length === 0) return;
+    importing.current = true;
+    setIsImporting(true);
+    let checking = checkConflicts;
     try {
-      const conflicts = await checkImportConflicts('interaction_types', selectedImportTypes);
-      setImportConflicts(conflicts);
-      
-      if (conflicts.length === 0) {
-        // No conflicts, proceed with import
-        await handleImport();
+      if (checking) {
+        const conflicts = await checkImportConflicts('interaction_types', selectedImportTypes);
+        setImportConflicts(conflicts);
+        if (conflicts.length > 0) return;
+        checking = false;
       }
-    } catch (error) {
-      handleError(error, t('interactions.types.messages.error.checkConflicts'));
-    }
-  };
-
-  const handleImport = async () => {
-    try {
       const result = await importReferenceData('interaction_types', selectedImportTypes, undefined, conflictResolutions);
       
       if (result.imported.length > 0) {
@@ -182,7 +179,12 @@ const InteractionTypesSettings: React.FC = () => {
       setConflictResolutions({});
       await fetchTypes();
     } catch (error) {
-      handleError(error, t('interactions.types.messages.error.importFailed'));
+      handleError(error, checking
+        ? t('interactions.types.messages.error.checkConflicts')
+        : t('interactions.types.messages.error.importFailed'));
+    } finally {
+      importing.current = false;
+      setIsImporting(false);
     }
   };
 
@@ -342,7 +344,7 @@ const InteractionTypesSettings: React.FC = () => {
           setSelectedImportTypes([]);
         }}
         title={t('interactions.types.dialog.import.title')}
-        footer={(
+        footer={availableReferenceTypes.length > 0 && (
           <FormActions
             id="interaction-type-settings"
             form="interaction-type-settings-form"
@@ -354,62 +356,67 @@ const InteractionTypesSettings: React.FC = () => {
                 setShowImportDialog(false);
                 setSelectedImportTypes([]);
               }}
-            saveDisabled={selectedImportTypes.length === 0}
+            isSaving={isImporting}
           />
         )}
       >
         <DialogContent>
-          <Form id="interaction-type-settings-form" onSubmit={() => void (handleCheckConflicts)()}>
-            {!availableReferenceTypes || availableReferenceTypes.length === 0 ? (
-              <p className="text-muted-foreground">{t('interactions.types.dialog.import.empty')}</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  {t('interactions.types.dialog.import.description')}
-                </p>
-                <div className="border rounded-md">
-                  {/* Table Header */}
-                  <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                    <div className="w-8"></div> {/* Checkbox column */}
-                    <div className="w-12"></div> {/* Icon column */}
-                    <div className="flex-1">{t('interactions.types.table.name')}</div>
-                    <div className="w-20 text-center">{t('interactions.types.table.order')}</div>
+          {availableReferenceTypes.length === 0 ? (
+            <p className="text-muted-foreground">{t('interactions.types.dialog.import.empty')}</p>
+          ) : (
+            <Form id="interaction-type-settings-form" onSubmit={() => handleImport(true)}>
+              <FormField
+                label={t('interactions.types.title')}
+                help={t('interactions.types.dialog.import.description')}
+                required
+                error={selectedImportTypes.length === 0
+                  ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })
+                  : null}
+              >
+                <FormFieldBoundary>
+                  <div className="border rounded-md">
+                    {/* Table Header */}
+                    <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
+                      <div className="w-8"></div> {/* Checkbox column */}
+                      <div className="w-12"></div> {/* Icon column */}
+                      <div className="flex-1">{t('interactions.types.table.name')}</div>
+                      <div className="w-20 text-center">{t('interactions.types.table.order')}</div>
+                    </div>
+                    {/* Table Body */}
+                    <div className="max-h-[300px] overflow-y-auto">
+                      {availableReferenceTypes.map((type) => (
+                        <label
+                          key={type.type_id}
+                          className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        >
+                          <div className="w-8">
+                            <Checkbox
+                              id={`import-type-${type.type_id}`}
+                              checked={selectedImportTypes.includes(type.type_id)}
+                              onChange={(e) => {
+                                if ((e.target as HTMLInputElement).checked) {
+                                  setSelectedImportTypes([...selectedImportTypes, type.type_id]);
+                                } else {
+                                  setSelectedImportTypes(selectedImportTypes.filter(id => id !== type.type_id));
+                                }
+                              }}
+                            />
+                          </div>
+                          <div className="w-12 flex justify-center">
+                            <InteractionIcon icon={type.icon} typeName={type.type_name} />
+                          </div>
+                          <div className="flex-1">{type.type_name}</div>
+                          <div className="w-20 text-center text-gray-600">
+                            {type.display_order || 0}
+                          </div>
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                  {/* Table Body */}
-                  <div className="max-h-[300px] overflow-y-auto">
-                    {availableReferenceTypes.map((type) => (
-                      <label 
-                        key={type.type_id} 
-                        className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
-                      >
-                        <div className="w-8">
-                          <Checkbox
-                            id={`import-type-${type.type_id}`}
-                            checked={selectedImportTypes.includes(type.type_id)}
-                            onChange={(e) => {
-                              if ((e.target as HTMLInputElement).checked) {
-                                setSelectedImportTypes([...selectedImportTypes, type.type_id]);
-                              } else {
-                                setSelectedImportTypes(selectedImportTypes.filter(id => id !== type.type_id));
-                              }
-                            }}
-                            className="rounded border-gray-300"
-                          />
-                        </div>
-                        <div className="w-12 flex justify-center">
-                          <InteractionIcon icon={type.icon} typeName={type.type_name} />
-                        </div>
-                        <div className="flex-1">{type.type_name}</div>
-                        <div className="w-20 text-center text-gray-600">
-                          {type.display_order || 0}
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-          </Form>
+                </FormFieldBoundary>
+              </FormField>
+            </Form>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -427,6 +434,7 @@ const InteractionTypesSettings: React.FC = () => {
             form="interaction-type-settings-2-form"
             mode="create"
             cancelId="cancel-resolve-conflicts"
+            isSaving={isImporting}
             saveId="confirm-import-with-resolutions"
             saveLabel={t('interactions.types.dialog.conflicts.resolve')}
             onCancel={() => {
@@ -437,7 +445,7 @@ const InteractionTypesSettings: React.FC = () => {
         )}
       >
         <DialogContent>
-          <Form id="interaction-type-settings-2-form" onSubmit={() => void (handleImport)()}>
+          <Form id="interaction-type-settings-2-form" onSubmit={() => handleImport(false)}>
             <p className="text-sm text-muted-foreground">
               {t('interactions.types.dialog.conflicts.description')}
             </p>

@@ -11,7 +11,12 @@ vi.mock('../../actions/priorityActions', () => ({
   createPriority: vi.fn(),
   updatePriority: vi.fn(),
 }));
-vi.mock('../../actions/referenceDataActions', () => ({}));
+const imports = vi.hoisted(() => ({
+  getAvailableReferenceData: vi.fn(),
+  checkImportConflicts: vi.fn(),
+  importReferenceData: vi.fn(),
+}));
+vi.mock('../../actions/referenceDataActions', () => imports);
 vi.mock('@alga-psa/ui', () => ({ DeleteEntityDialog: () => null }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -47,4 +52,25 @@ it.each(['addPriority', 'edit'])('blocks a blank name on %s and links the field'
   expect(screen.getByRole('button', { name: 'ticketing.priorities.fields.priorityName.label' })).toBeTruthy();
   expect(createPriority).not.toHaveBeenCalled();
   expect(updatePriority).not.toHaveBeenCalled();
+});
+
+it.each(['ticket', 'project_task'])('requires a selection before importing %s priorities', async (item_type) => {
+  vi.clearAllMocks();
+  imports.getAvailableReferenceData.mockResolvedValue([{ priority_id: 'standard', priority_name: 'Urgent' }]);
+  imports.checkImportConflicts.mockResolvedValue([]);
+  imports.importReferenceData.mockReturnValue(new Promise(() => {}));
+  render(<PrioritySettings initialPriorityType={item_type} />);
+  fireEvent.click(screen.getByText('ticketing.priorities.actions.importStandard'));
+  const submit = await screen.findByRole<HTMLButtonElement>('button', { name: 'ticketing.priorities.import.submit' });
+  expect(submit.disabled).toBe(false);
+  fireEvent.click(submit);
+  fireEvent.submit(submit.form!);
+  expect(screen.getByRole('button', { name: 'ticketing.priorities.title.' + (item_type === 'ticket' ? 'ticket' : 'projectTask') })).toBeTruthy();
+  expect(imports.checkImportConflicts).not.toHaveBeenCalled();
+  expect(imports.importReferenceData).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Urgent'));
+  fireEvent.submit(submit.form!);
+  fireEvent.submit(submit.form!);
+  await vi.waitFor(() => expect(imports.importReferenceData).toHaveBeenCalledExactlyOnceWith('priorities', ['standard'], { item_type }));
+  expect(imports.checkImportConflicts).toHaveBeenCalledExactlyOnceWith('priorities', ['standard'], { item_type });
 });

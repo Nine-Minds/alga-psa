@@ -2,6 +2,7 @@
 
 import { FormActions } from '@alga-psa/ui/components/FormActions';
 import { Form } from '@alga-psa/ui/components/Form';
+import { FormFieldBoundary } from '@alga-psa/ui/components/FormFieldContext';
 import { FormField } from '@alga-psa/ui/components/FormField';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -54,6 +55,8 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
   const existingWithOrder = prioritiesOfType.find(p =>
     p.order_number === level && p.priority_id !== editingPriority?.priority_id
   );
+  const importing = React.useRef(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [availableReferencePriorities, setAvailableReferencePriorities] = useState<IStandardPriority[]>([]);
   const [selectedImportPriorities, setSelectedImportPriorities] = useState<string[]>([]);
@@ -192,6 +195,9 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
   };
 
   const handleImportSelected = async () => {
+    if (importing.current || selectedImportPriorities.length === 0) return;
+    importing.current = true;
+    setIsImporting(true);
     try {
       // Check for conflicts first
       const conflicts = await checkImportConflicts(
@@ -228,6 +234,9 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
       }
     } catch (error) {
       handleError(error, t('ticketing.priorities.messages.error.importFailed'));
+    } finally {
+      importing.current = false;
+      setIsImporting(false);
     }
   };
 
@@ -538,7 +547,7 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
         onClose={() => setShowImportDialog(false)}
         title={t('ticketing.priorities.import.title')}
         id="import-priorities-dialog"
-        footer={
+        footer={availableReferencePriorities.length > 0 && (
           <FormActions
             id="priority-settings-2"
             form="priority-settings-2-form"
@@ -550,80 +559,85 @@ const PrioritySettings = ({ onShowConflictDialog, initialPriorityType }: Priorit
                 setShowImportDialog(false);
                 setSelectedImportPriorities([]);
               }}
-            saveDisabled={selectedImportPriorities.length === 0}
+            isSaving={isImporting}
           />
-        }
+        )}
       >
         <DialogContent>
-          <Form id="priority-settings-2-form" onSubmit={() => void (handleImportSelected)()}>
           {availableReferencePriorities.length === 0 ? (
             <div className="text-center py-empty">
               <p className="text-gray-500">{selectedPriorityType === 'ticket' ? t('ticketing.priorities.import.allImportedTicket') : t('ticketing.priorities.import.allImportedProjectTask')}</p>
             </div>
           ) : (
-            <div>
-              <p className="text-sm text-gray-600 mb-block">
-                {t('ticketing.priorities.import.instructions')}
-              </p>
-
-              <div className="border rounded-md">
-                {/* Table Header */}
-                <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
-                  <div className="w-8">
-                    <Checkbox
-                      id="select-all-priorities"
-                      checked={availableReferencePriorities.length > 0 && selectedImportPriorities.length === availableReferencePriorities.length}
-                      onChange={(e) => {
-                        if ((e.target as HTMLInputElement).checked) {
-                          setSelectedImportPriorities(availableReferencePriorities.map(p => p.priority_id));
-                        } else {
-                          setSelectedImportPriorities([]);
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="w-12"></div> {/* Color column */}
-                  <div className="flex-1">{t('ticketing.priorities.table.name')}</div>
-                  <div className="w-16 text-center">{t('ticketing.priorities.table.order')}</div>
-                </div>
-                {/* Table Body */}
-                <div className="max-h-96 overflow-y-auto">
-                  {availableReferencePriorities.map((priority) => (
-                    <label
-                      key={priority.priority_id}
-                      className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
-                    >
+            <Form id="priority-settings-2-form" onSubmit={handleImportSelected}>
+              <FormField
+                label={selectedPriorityType === 'project_task' ? t('ticketing.priorities.title.projectTask') : t('ticketing.priorities.title.ticket')}
+                help={t('ticketing.priorities.import.instructions')}
+                required
+                error={selectedImportPriorities.length === 0
+                  ? t('common:form.missing.selectItem', { defaultValue: 'Select at least one item.' })
+                  : null}
+              >
+                <FormFieldBoundary>
+                  <div className="border rounded-md">
+                    {/* Table Header */}
+                    <div className="flex items-center space-x-toolbar p-2 bg-muted/50 font-medium text-sm border-b">
                       <div className="w-8">
                         <Checkbox
-                          id={`import-priority-${priority.priority_id}`}
-                          checked={selectedImportPriorities.includes(priority.priority_id)}
+                          id="select-all-priorities"
+                          aria-label={t('common:common.selectAll', { defaultValue: 'Select all' })}
+                          checked={availableReferencePriorities.length > 0 && selectedImportPriorities.length === availableReferencePriorities.length}
                           onChange={(e) => {
                             if ((e.target as HTMLInputElement).checked) {
-                              setSelectedImportPriorities([...selectedImportPriorities, priority.priority_id]);
+                              setSelectedImportPriorities(availableReferencePriorities.map(p => p.priority_id));
                             } else {
-                              setSelectedImportPriorities(selectedImportPriorities.filter(id => id !== priority.priority_id));
+                              setSelectedImportPriorities([]);
                             }
                           }}
                         />
                       </div>
-                      <div className="w-12 flex justify-center">
-                        <div
-                          className="w-4 h-4 rounded"
-                          style={{ backgroundColor: priority.color }}
-                        />
-                      </div>
-                      <div className="flex-1 font-medium">{priority.priority_name}</div>
-                      <div className="w-16 text-center text-sm text-muted-foreground">
-                        {priority.order_number}
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-            </div>
+                      <div className="w-12"></div> {/* Color column */}
+                      <div className="flex-1">{t('ticketing.priorities.table.name')}</div>
+                      <div className="w-16 text-center">{t('ticketing.priorities.table.order')}</div>
+                    </div>
+                    {/* Table Body */}
+                    <div className="max-h-96 overflow-y-auto">
+                      {availableReferencePriorities.map((priority) => (
+                        <label
+                          key={priority.priority_id}
+                          className="flex items-center space-x-toolbar p-2 hover:bg-muted/50 border-b last:border-b-0 cursor-pointer"
+                        >
+                          <div className="w-8">
+                            <Checkbox
+                              id={`import-priority-${priority.priority_id}`}
+                              checked={selectedImportPriorities.includes(priority.priority_id)}
+                              onChange={(e) => {
+                                if ((e.target as HTMLInputElement).checked) {
+                                  setSelectedImportPriorities([...selectedImportPriorities, priority.priority_id]);
+                                } else {
+                                  setSelectedImportPriorities(selectedImportPriorities.filter(id => id !== priority.priority_id));
+                                }
+                              }}
+                            />
+                          </div>
+                          <div className="w-12 flex justify-center">
+                            <div
+                              className="w-4 h-4 rounded"
+                              style={{ backgroundColor: priority.color }}
+                            />
+                          </div>
+                          <div className="flex-1 font-medium">{priority.priority_name}</div>
+                          <div className="w-16 text-center text-sm text-muted-foreground">
+                            {priority.order_number}
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </FormFieldBoundary>
+              </FormField>
+            </Form>
           )}
-          </Form>
         </DialogContent>
       </Dialog>
 
