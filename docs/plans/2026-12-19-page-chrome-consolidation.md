@@ -2836,14 +2836,111 @@ appearance, pinned summaries and dismiss guards.
 | Email template and asset creation | Empty HTML and malformed custom URLs link to their fields. The MSP client error appears once. |
 | Pricing policies and conversation drafts | Invalid rates and a missing destination appear in the summary. Changing pricing mode removes hidden fields from the summary. |
 | Close ticket | An open email conversation produces one warning. |
-| Standard category and board imports | With nothing selected, Import links to the list and makes no request. With no available records, only the notice and X remain. |
+| Standard priority, interaction type, category and board imports | With nothing selected, Import links to the list and makes no request. With no available records, only the notice and X remain. |
 | Ticket export | Zero selected tickets cannot start a CSV export, even when every export column is checked. |
 | Tickets from assets | Title, board, status and priority report errors on blur and link from the summary. A second submission during creation is ignored. |
 | Client-provided project items | Only the visible asset or description and quantity fields appear in the summary. Repeated submissions add the item once. |
-| Campaigns | Repeating the keyboard shortcut while saving sends one request. |
+| Marketing forms | A repeated shortcut during a save sends one request. The capture form explains the slug through field help. |
+| Recurring seats and period counts | Guidance has no submit target. Confirmation waits for the current boundary lookup. Unbilled usage refusals are translated. |
+| Billing previews | A pending or failed invoice preview cannot generate an invoice. Reviewing service usage cannot apply a price change. |
+| License purchases and site audits | Repeating a form submission during a request adds the quantity once or creates one audit. |
+| Task assignments and cleanup | Additional agents require a primary agent. The error links to a visible picker. Cleanup lists wrap and scroll through every document and ticket. |
+| Credentials | The generator reports missing character sets in its own field. This does not prevent saving a manually entered password. |
+| Ticket bundles and schedule entries | Bundling waits for the master and status lookups. Read-only entries have no submit target. A pending entry save blocks another submission. |
 | Apply credit | Invalid amounts link to the amount field. The pinned action respects credit availability and invoice eligibility. Changing pages never applies credit. |
 | Price removal | Preserved price books appear in a scrolling list at ordinary width. The counts remain visible above the list. |
 | Phone types and Xero | Confirmations list affected records at ordinary width and scroll long lists inside the dialog. |
+
+#### Focused submission checks after 15d471e9bb
+
+The review pass exercised the submission path with mocked actions. All 548 distinct
+tests below passed. Repeat runs count once. The credential dialog’s `ui-page-spacing`
+ceiling fell from five to two. No other ceiling changed in this pass.
+
+Commands ran with `CI=true VITEST_SEED=20260610`. The table gives the command and
+Vitest filters from each workspace. The auth and documents package configurations
+exclude these TSX tests, so those two ran from the root using the server aliases
+and a jsdom include for the named files.
+
+| Workspace | Command and filters | Passed | Failed |
+|---|---|---:|---:|
+| billing | `vitest run --maxWorkers=3 ContractOverview.legacyTransition automaticInvoices.poOverageDialog automaticInvoices.groupedParentRows ContractLineServiceForm InvoicePreviewPanel.providerCopy.render PriceChangeRolloutDialog.contract CatalogTaxRateBackfill accountingExportsPermissions` | 86 | 0 |
+| billing | `npm test -- --maxWorkers=2 CostRatesSettings PriceChangeRolloutDialog.contract` (three price tests also above) | 9 | 0 |
+| tickets | `vitest run --maxWorkers=3 BulkBundleDialog BulkChangeStatusDialog RecurringClientOverridesDialog CommentItem.scheduledActions TicketDetails.resolutionClosePrompt TicketExternalLinksSection` | 73 | 0 |
+| clients | `npm test -- --maxWorkers=3 QuickAddContact` | 11 | 0 |
+| projects | `npm test -- --maxWorkers=3 TaskFormStartDateAndGuard TaskFormRestrictedSurface TaskFormSharedMode TemplateTaskFormDescription` | 74 | 0 |
+| assets | `npm test -- --maxWorkers=3 StartAuditDialog` | 5 | 0 |
+| inventory | `vitest run --maxWorkers=3 RmaWarrantyPanel` | 39 | 0 |
+| scheduling | `vitest run --maxWorkers=3 entryPopup` | 32 | 0 |
+| reference-data | `npm test -- --maxWorkers=3 PrioritySettings` | 4 | 0 |
+| integrations | `npm test -- --maxWorkers=3 ThreecxIntegrationSettings MicrosoftIntegrationSettings.contract XeroIntegrationSettings.contract OutboundEmailDiagnosticsDialog` | 81 | 0 |
+| notifications | `npm test -- --maxWorkers=3 EmailTemplates.validation` | 1 | 0 |
+| marketing | `vitest run --config ../billing/vitest.config.ts tests/ChannelDialog.test.tsx tests/CampaignDialog.test.tsx` | 2 | 0 |
+| client-portal | `vitest run --maxWorkers=3 ClientAddTicket` | 13 | 0 |
+| opportunities | `vitest run --maxWorkers=3 --config ../billing/vitest.config.ts tests/declareStageDialog.test.tsx tests/opportunityDetailHostDeclarations.test.tsx` | 16 | 0 |
+| auth | `vitest run --maxWorkers=2` with the jsdom configuration and `RoleManagement.test.tsx` | 5 | 0 |
+| documents | Same jsdom run with `ShareLinkDialog.test.tsx` | 8 | 0 |
+| msp-composition | `vitest run --maxWorkers=3 ScheduleReportDialog.render` | 13 | 0 |
+| server | `vitest run --maxWorkers=2 --coverage.enabled=false InteractionTypeSettings.import AdminWebhooksSetup.mcp ClientBillingSchedule.ui` | 18 | 0 |
+| server | `vitest run --maxWorkers=1 --coverage.enabled=false MicrosoftCalendarProviderForm.test.tsx` | 14 | 0 |
+| ee/server | `vitest run --config vitest.unit.config.ts` separately for `LicensePurchaseForm.previewErrors` and `credentialsScreen.component` | 47 | 0 |
+
+A direct TypeScript check including test fixtures reproduced five identical
+errors at 15d471e9bb in
+`automaticInvoices.poOverageDialog.test.tsx`. The mocks infer `never[]` from
+empty failure arrays. The runtime assertions passed.
+
+#### Earlier package and server results
+
+These results predate the focused submission checks. Each package with a test
+script ran `CI=true VITEST_SEED=20260610 npm test -- --maxWorkers=3` in its own
+directory. For the two servers, the command was
+`SKIP_DB_TESTS=1 VITEST_RECYCLE_FORKS=1 vitest run --config <config> --maxWorkers=3 --coverage.enabled=false`
+with the unit files importing changed components. The table gives the latest
+recorded result for each workspace.
+
+| Workspace | Command or server config | Passed | Failed | Skipped |
+|---|---|---:|---:|---:|
+| ee/packages/calendar | `npm test` | 65 | 0 | 0 |
+| ee/packages/microsoft-teams | `npm test` | 142 | 0 | 0 |
+| ee/packages/workflows | `npm test` | 297 | 0 | 0 |
+| packages/assets | `npm test` | 1319 | 0 | 0 |
+| packages/auth | `npm test` | 693 | 0 | 0 |
+| packages/billing | `npm test` | 5586 | 0 | 0 |
+| packages/client-portal | `npm test` | 1008 | 0 | 0 |
+| packages/clients | `npm test` | 1319 | 0 | 0 |
+| packages/documents | `npm test` | 265 | 1 | 24 |
+| packages/integrations | `npm test` | 1654 | 0 | 0 |
+| packages/inventory | `npm test` | 426 | 0 | 0 |
+| packages/jobs | `npm test` | 420 | 0 | 0 |
+| packages/list-views | `npm test` | 100 | 0 | 0 |
+| packages/marketing | `npm test` | 32 | 0 | 0 |
+| packages/notifications | `npm test` | 235 | 0 | 0 |
+| packages/onboarding | `npm test` | 19 | 0 | 0 |
+| packages/opportunities | `npm test` | 227 | 0 | 0 |
+| packages/projects | `npm test` | 1256 | 0 | 0 |
+| packages/reference-data | `npm test` | 45 | 0 | 0 |
+| packages/reporting | `npm test` | 682 | 0 | 0 |
+| packages/scheduling | `npm test` | 968 | 0 | 0 |
+| packages/sla | `npm test` | 236 | 0 | 0 |
+| packages/surveys | `npm test` | 91 | 0 | 0 |
+| packages/tags | `npm test` | 76 | 0 | 0 |
+| packages/telephony | `npm test` | 334 | 0 | 0 |
+| packages/tickets | `npm test` | 3557 | 0 | 0 |
+| packages/ui | `npm test` | 1614 | 0 | 0 |
+| server | `vitest.config.ts` | 1981 | 0 | 0 |
+| ee/server | `vitest.unit.config.ts` | 1050 | 0 | 0 |
+
+Billing initially had 5,490 passes and 96 failures. Commit `7772493a91` records
+the successful rerun after correcting the cadence test and enabling headless
+PDF rendering.
+
+In documents, Chromium failed to launch. The renderer returned its fallback
+image, so setup failed in `renderHtmlToPng.test.ts` and one assertion failed
+in `GenericFileDocumentHandler.previewSsrf.test.ts`. The 24 skipped tests
+belong to that earlier run. Neither the two tests nor their renderer or
+handler changed in the dialog migration. The focused document dialog run
+above passed separately.
 
 #### Project status and confirmation checks
 
@@ -3017,7 +3114,7 @@ Dialogs with fields, one row for each file.
 | `billing: contracts/ContractWizard` † | Contract created / Edit contract / Create new contract | 896 | 1/0/0 | 0/0/0 | red border, box 1, toast; Save | Close only, sticky | – | – | foot 1, err 1 | Changed<br>sections · form |
 | `billing: contracts/CreateCustomContractLineDialog` † | Create custom contract line | 768 | 2/20/0 | 1/0/6 | red border, box 2; Save | named, sticky | h3 ×6, h4 | **browser date** ×2, NumericInput ×3, CurrencyInput ×3 | foot 1, head 7, date 2 | Changed<br>sections · form · actions |
 | `billing: contracts/PricingScheduleDialog` | Edit pricing schedule / Add pricing schedule | 512 | 3/7/0 | 0/5/0 | box 1; Save | Save, sticky | – | DatePicker ×2, NumericInput, CurrencyInput | foot 1, star 5 | Changed<br>ordinary · notice<br>ordinary · form · actions |
-| `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 | Changed<br>ordinary · form · actions |
+| `billing: contracts/UsageLegacyTransitionDialog` | Set up recurring seats / Report a period count | 768 | 0/0/1 | 0/0/0 | box 1; server | named, sticky | – | **browser date** | foot 2, label 1, date 1 | Changed<br>ordinary · form · actions · guard (period count only) |
 | `billing: credits/AddCreditButton` | Add credit | 768 | 2/1/0 | 1/1/0 | box 1; Save + Save off | named, body | – | DatePicker, CurrencyInput | star 1, foot 1 | Changed<br>ordinary · form · actions · guard |
 | `billing: credits/EditCreditExpirationDialog` | none | 768 | 0/0/0 | 0/0/0 | box 1; Save | FormActions, body | h2 | DatePicker | head 1 | Changed<br>ordinary · form · actions |
 | `billing: credits/ExpireCreditDialog` | none | 768 | 0/1/0 | 0/0/0 | box 2; server | delete, body | h2 | – | head 1, foot 1 | Changed<br>ordinary · form |
@@ -3047,7 +3144,7 @@ Dialogs with fields, one row for each file.
 | `billing: quotes/QuoteMarkAcceptedDialog` | Mark quote as accepted | 768 | 0/0/1 | 0/0/0 | – | named, sticky | – | – | foot 1, label 1 | Changed<br>ordinary · form · actions |
 | `billing: quotes/QuoteSendDialog` | Send quote to client | 768 | 0/0/4 | 0/0/0 | – | named, sticky | – | – | foot 1, label 4 | Changed<br>ordinary · form · actions |
 | `billing: settings/billing/CostRatesSettings` | Cost rate; Worked time exists in this range | 768 (2) | 0/4/0 | 0/0/0 | toast; server + Save off | FormActions, sticky; wizard, sticky | – | DatePicker ×2, CurrencyInput | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions |
-| `billing: settings/billing/PriceChangeRolloutDialog` | Service usage / Price change rollout | 896 | 0/0/1 | 0/0/0 | box 1; server | wizard, sticky | – | DatePicker | foot 1, label 1 | Changed<br>custom · form · actions |
+| `billing: settings/billing/PriceChangeRolloutDialog` | Service usage / Price change rollout | 896 | 0/0/1 | 0/0/0 | box 1; server | wizard, sticky | – | DatePicker | foot 1, label 1 | Changed<br>custom · form · actions · guard (rollout only) |
 | `billing: settings/billing/QuickAddProduct` † | Edit product / Add product | 768 | 1/0/28 | 0/0/6 | box 1, toast; Save | Save, sticky | – | CurrencyInput ×2, NumericInput ×2 | label 28, foot 1, err 1 | Changed<br>ordinary · form · actions |
 | `billing: settings/billing/QuickAddService` | Add new service | 550 | 0/9/1 | 2/0/8 | red border, box 3, toast; Save + Save off | Save, sticky | – | CurrencyInput, NumericInput ×2 | foot 1, err 2, label 1 | Changed<br>ordinary · form · actions |
 | `billing: settings/billing/RateReviewDialog` † | Rate review | 896 | 0/0/0 | 0/0/0 | box 1; server | named, sticky | – | – | foot 1 | Changed<br>custom · form · actions |
@@ -3197,7 +3294,7 @@ Dialogs with fields, one row for each file.
 | `projects: TaskTicketLinks` † | Link existing ticket | 576 | 2/0/5 | 0/0/0 | toast; server + Save off | named, sticky | – | – | foot 1, label 5 | Changed<br>ordinary · form · actions |
 | `reference-data: dialogs/ConflictResolutionDialog` | Resolve import conflicts | 768 | 0/0/3 | 0/0/0 | – | named, sticky | h3 | NumericInput | foot 1, head 1, label 3 | Changed<br>ordinary · form · actions · heading |
 | `reference-data: dialogs/StatusDialog` | Edit status / Add new status | 512 | 2/0/2 | 2/0/0 | toast; server | Save, sticky | – | NumericInput | foot 1, label 2 | Changed<br>ordinary · form · actions |
-| `reference-data: settings/PrioritySettings` † | Edit priority / Add new priority; Import standard priorities | 512 (2) | 0/0/4 | 2/0/0 | toast; Save | Save, sticky; named, sticky | – | NumericInput | foot 2, label 4 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · guard · label |
+| `reference-data: settings/PrioritySettings` † | Edit priority / Add new priority; Import standard priorities | 512 (2) | 0/0/4 | 2/0/0 | toast; Save | Save, sticky; named, sticky | – | NumericInput | foot 2, label 4 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label |
 | `scheduling: schedule/AvailabilitySettings` | Availability settings | 896 | 3/23/0 | 0/0/0 | box 1, toast; Save + Save off | none here | h3 ×7 | TimePicker ×2, NumericInput ×6 | head 7 | Changed<br>sections · form · actions |
 | `scheduling: schedule/EntryPopup` † | Appointment request / View entry / Edit entry / Schedule … / New entry | 640 | 7/5/8 | 0/0/10 | box 3, toast; Save + Save off | none here | – | DateTimePicker ×2, DatePicker, NumericInput ×2 | label 8, err 1 | Changed<br>ordinary |
 | `scheduling: schedule/sharing/GroupCalendarDialog` | Manage group calendar / New group calendar | 512 | 0/3/0 | 0/0/0 | box 1; Save | Save, Cancel middle, sticky | – | – | foot 1 | Changed<br>small · form · actions · guard |
@@ -3214,7 +3311,7 @@ Dialogs with fields, one row for each file.
 | `server: settings/billing/PriceBooksTab` | Make price book active again | 768 | 0/2/0 | 0/0/0 | box 1, toast; server + Save off | named, body | h3 ×2 | DatePicker | head 2, foot 1 | Changed<br>ordinary · form · actions · heading |
 | `server: settings/general/ChecklistTemplatesSettings` † | Duplicate to client; Edit checklist template / Add checklist template | 768 (2) | 1/9/0 | 1/0/0 | box 3, toast; Save + Save off | named, sticky; Save, sticky | – | – | foot 2 | Changed<br>ordinary · form · actions<br>ordinary · form · actions · label |
 | `server: settings/general/ExternalSystemsSettings` | Edit external system / Add external system | 448 | 0/3/0 | 0/0/0 | box 2, toast; Save | FormActions, sticky | – | – | 0 | Changed<br>ordinary · form · actions |
-| `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 | Changed<br>ordinary · form · actions · guard · label<br>ordinary · form · actions |
+| `server: settings/general/InteractionTypeSettings` | Import standard interaction types; Resolve import conflicts | 768 (2) | 0/0/4 | 0/0/0 | box 1, toast; server | named, sticky (2) | h4 | – | foot 2, label 4, head 1 | Changed<br>ordinary · form · actions · label<br>ordinary · form · actions |
 | `server: settings/general/QuickAddInteractionType` | Edit interaction type / Create interaction type | 576 | 0/3/0 | 0/0/0 | red border, box 1; Save | Save, sticky | h4 | NumericInput | foot 1, head 1 | Changed<br>ordinary · form · actions |
 | `server: settings/mcp/AllowedDownloadHostsCard` † | Add allowed download host | 768 | 0/2/0 | 0/0/0 | – | named, body | – | – | foot 1 | Changed<br>ordinary · form · actions |
 | `server: settings/migrations/MigrationJobsHome` † | Start a migration / Match columns to fields / Upload migration package | 768 | 0/10/0 | 0/0/0 | box 2; Save + Save off | wizard, body | – | – | foot 1 | Changed<br>ordinary · fields |
