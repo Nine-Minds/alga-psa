@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Podsumuj",
+    "description": "Utwórz prywatną wersję roboczą na podstawie całej rozmowy {{source}}. Wybierz miejsce, w którym ją przejrzysz i edytujesz.",
+    "ticketDestination": "{{ticket}} · Po wysłaniu widoczne dla klienta",
+    "generate": "Wygeneruj wersję roboczą",
+    "replaceAndGenerate": "Zastąp wersję roboczą i wygeneruj",
+    "reading": "Sprawdzanie wersji roboczej w miejscu docelowym…",
+    "generating": "Podsumowywanie całej rozmowy…",
+    "savedDraft": "Aktualna zapisana wersja robocza",
+    "replaceMessage": "Wygenerowanie nowej wersji zastąpi tę zapisaną wersję roboczą.",
+    "replaceFiles": "Zastąpienie wersji roboczej usuwa wybór plików.",
+    "replaceReply": "Zastąpienie wersji roboczej usuwa powiązanie z wiadomością, na którą odpowiadasz.",
+    "refused": "Nie udało się użyć całej rozmowy w tym miejscu docelowym. Sprawdź, kto może odczytać treść w miejscu docelowym, lub przejrzyj źródło.",
+    "unavailable": "Podsumowanie jest obecnie niedostępne. Sprawdź swoje uprawnienia dostępu i ustawienia AI w obszarze roboczym.",
+    "failed": "Nie udało się wygenerować lub otworzyć wersji roboczej. Sprawdź wersję roboczą w miejscu docelowym, zanim spróbujesz ponownie.",
+    "discarded": "Podczas generowania zmieniła się rozmowa lub dostęp do niej. Przejrzyj rozmowę i spróbuj ponownie.",
+    "conflict": "Wersja robocza w miejscu docelowym uległa zmianie. Przejrzyj aktualną wersję przed ponownym wygenerowaniem.",
+    "editorBusy": "W edytorze w miejscu docelowym są oczekujące zmiany. Zamknij to okno, zapisz zmiany lub rozwiąż konflikt i spróbuj ponownie.",
+    "draftSaved": "Wynik zapisano, ale wersja robocza lub edytor w miejscu docelowym uległy zmianie. Zamknij to okno, aby kontynuować edycję."
+  },
   "sharing": {
     "action": "Udostępnij",
     "title": "Udostępnij wiadomość",
@@ -3338,20 +3358,32 @@
     }
   },
   "live": {
-    "updatedOne": "Zaktualizowano 1 zgłoszenie",
-    "updatedMany": "Zaktualizowano {{count}} zgłoszeń",
-    "newOne": "1 nowe zgłoszenie",
-    "newMany": "{{count}} nowych zgłoszeń",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nowe zgłoszenie i 1 zaktualizowane zgłoszenie",
-        "manyUpdated": "1 nowe zgłoszenie i {{updatedCount}} zaktualizowanych zgłoszeń"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nowych zgłoszeń i 1 zaktualizowane zgłoszenie",
-        "manyUpdated": "{{newCount}} nowych zgłoszeń i {{updatedCount}} zaktualizowanych zgłoszeń"
-      }
-    },
+    "newCount_one": "{{count}} nowe zgłoszenie",
+    "newCount_few": "{{count}} nowe zgłoszenia",
+    "newCount_many": "{{count}} nowych zgłoszeń",
+    "newCount_other": "{{count}} nowych zgłoszeń",
+    "updatedCount_one": "Zaktualizowano {{count}} zgłoszenie",
+    "updatedCount_few": "Zaktualizowano {{count}} zgłoszenia",
+    "updatedCount_many": "Zaktualizowano {{count}} zgłoszeń",
+    "updatedCount_other": "Zaktualizowano {{count}} zgłoszeń",
+    "refresh": "Odśwież listę",
+    "focusNew_one": "Wyświetlono {{count}} nowe zgłoszenie",
+    "focusNew_few": "Wyświetlono {{count}} nowe zgłoszenia",
+    "focusNew_many": "Wyświetlono {{count}} nowych zgłoszeń",
+    "focusNew_other": "Wyświetlono {{count}} nowych zgłoszeń",
+    "focusUpdated_one": "Wyświetlono {{count}} zaktualizowane zgłoszenie",
+    "focusUpdated_few": "Wyświetlono {{count}} zaktualizowane zgłoszenia",
+    "focusUpdated_many": "Wyświetlono {{count}} zaktualizowanych zgłoszeń",
+    "focusUpdated_other": "Wyświetlono {{count}} zaktualizowanych zgłoszeń",
+    "focusNewCapped_one": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_few": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_many": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusNewCapped_other": "Wyświetlono pierwsze {{count}} nowych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_one": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_few": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_many": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "focusUpdatedCapped_other": "Wyświetlono pierwsze {{count}} zaktualizowanych zgłoszeń (pozostałe nie są wyświetlane)",
+    "showAll": "Pokaż wszystkie zgłoszenia",
     "updatedBadge": "Zaktualizowano",
     "boardActivity": "Nowa aktywność na tej tablicy"
   },

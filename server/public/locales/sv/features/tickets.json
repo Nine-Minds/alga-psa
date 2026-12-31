@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Sammanfatta",
+    "description": "Skapa ett privat utkast från hela konversationen {{source}}. Välj var du vill granska och redigera det.",
+    "ticketDestination": "{{ticket}} · Synligt för kunden när det skickas",
+    "generate": "Skapa utkast",
+    "replaceAndGenerate": "Ersätt utkast och skapa nytt",
+    "reading": "Kontrollerar utkastet vid målet…",
+    "generating": "Sammanfattar hela konversationen…",
+    "savedDraft": "Nuvarande sparat utkast",
+    "replaceMessage": "Det nya utkastet ersätter det sparade utkastet.",
+    "replaceFiles": "När utkastet ersätts tas filvalet bort.",
+    "replaceReply": "När utkastet ersätts tas kopplingen till meddelandet som besvaras bort.",
+    "refused": "Hela konversationen kunde inte användas för det här målet. Kontrollera vilka som kan läsa målet eller granska källan.",
+    "unavailable": "Sammanfattning är inte tillgänglig just nu. Kontrollera din åtkomst och arbetsytans AI-inställningar.",
+    "failed": "Det gick inte att skapa eller öppna utkastet. Kontrollera utkastet vid målet innan du försöker igen.",
+    "discarded": "Konversationen eller åtkomsten till den ändrades medan utkastet skapades. Granska konversationen och försök igen.",
+    "conflict": "Utkastet vid målet har ändrats. Granska den aktuella versionen innan du skapar ett nytt utkast.",
+    "editorBusy": "Det finns väntande ändringar i redigeraren vid målet. Stäng dialogrutan, spara eller åtgärda ändringarna och försök igen.",
+    "draftSaved": "Resultatet sparades, men utkastet eller redigeraren vid målet har ändrats. Stäng dialogrutan för att fortsätta redigera."
+  },
   "sharing": {
     "action": "Dela",
     "title": "Dela meddelande",
@@ -3188,20 +3208,20 @@
     }
   },
   "live": {
-    "updatedOne": "1 ärende uppdaterat",
-    "updatedMany": "{{count}} ärenden uppdaterade",
-    "newOne": "1 nytt ärende",
-    "newMany": "{{count}} nya ärenden",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nytt ärende och 1 uppdaterat ärende",
-        "manyUpdated": "1 nytt ärende och {{updatedCount}} uppdaterade ärenden"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nya ärenden och 1 uppdaterat ärende",
-        "manyUpdated": "{{newCount}} nya ärenden och {{updatedCount}} uppdaterade ärenden"
-      }
-    },
+    "newCount_one": "{{count}} nytt ärende",
+    "newCount_other": "{{count}} nya ärenden",
+    "updatedCount_one": "{{count}} ärende uppdaterat",
+    "updatedCount_other": "{{count}} ärenden uppdaterade",
+    "refresh": "Uppdatera listan",
+    "focusNew_one": "Visar {{count}} nytt ärende",
+    "focusNew_other": "Visar {{count}} nya ärenden",
+    "focusUpdated_one": "Visar {{count}} uppdaterat ärende",
+    "focusUpdated_other": "Visar {{count}} uppdaterade ärenden",
+    "focusNewCapped_one": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusNewCapped_other": "Visar de första {{count}} nya ärendena (fler visas inte)",
+    "focusUpdatedCapped_one": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "focusUpdatedCapped_other": "Visar de första {{count}} uppdaterade ärendena (fler visas inte)",
+    "showAll": "Visa alla ärenden",
     "updatedBadge": "Uppdaterat",
     "boardActivity": "Ny aktivitet på den här tavlan"
   },

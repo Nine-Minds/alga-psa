@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Synthétiser",
+    "description": "Créez un brouillon privé à partir de toute la conversation {{source}}. Choisissez où le relire et le modifier.",
+    "ticketDestination": "{{ticket}} · Visible par le client après l’envoi",
+    "generate": "Générer un brouillon",
+    "replaceAndGenerate": "Remplacer le brouillon et générer",
+    "reading": "Vérification du brouillon de destination…",
+    "generating": "Synthèse de toute la conversation…",
+    "savedDraft": "Brouillon enregistré actuel",
+    "replaceMessage": "La génération remplacera ce brouillon enregistré.",
+    "replaceFiles": "Le remplacement du brouillon retire les fichiers sélectionnés.",
+    "replaceReply": "Le remplacement du brouillon supprime le lien vers le message auquel il répond.",
+    "refused": "La conversation entière n’a pas pu être utilisée pour cette destination. Vérifiez le public de la destination ou consultez la source.",
+    "unavailable": "La synthèse est actuellement indisponible. Vérifiez vos droits d’accès et les paramètres d’IA de l’espace de travail.",
+    "failed": "Le brouillon n’a pas pu être généré ou ouvert. Vérifiez le brouillon de destination avant de réessayer.",
+    "discarded": "La conversation ou les droits d’accès ont changé pendant la génération. Consultez la conversation et réessayez.",
+    "conflict": "Le brouillon de destination a changé. Vérifiez sa version actuelle avant de refaire la synthèse.",
+    "editorBusy": "L’éditeur de destination contient des modifications en attente. Fermez cette boîte de dialogue, enregistrez ou résolvez les modifications, puis réessayez.",
+    "draftSaved": "Le résultat a été enregistré, mais le brouillon ou l’éditeur de destination a changé. Fermez cette boîte de dialogue pour poursuivre la modification."
+  },
   "sharing": {
     "action": "Partager",
     "title": "Partager le message",
@@ -3326,20 +3346,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket mis à jour",
-    "updatedMany": "{{count}} tickets mis à jour",
-    "newOne": "1 nouveau ticket",
-    "newMany": "{{count}} nouveaux tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nouveau ticket et 1 ticket mis à jour",
-        "manyUpdated": "1 nouveau ticket et {{updatedCount}} tickets mis à jour"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nouveaux tickets et 1 ticket mis à jour",
-        "manyUpdated": "{{newCount}} nouveaux tickets et {{updatedCount}} tickets mis à jour"
-      }
-    },
+    "newCount_one": "{{count}} nouveau ticket",
+    "newCount_few": "{{count}} nouveaux tickets",
+    "newCount_many": "{{count}} nouveaux tickets",
+    "newCount_other": "{{count}} nouveaux tickets",
+    "updatedCount_one": "{{count}} ticket mis à jour",
+    "updatedCount_few": "{{count}} tickets mis à jour",
+    "updatedCount_many": "{{count}} tickets mis à jour",
+    "updatedCount_other": "{{count}} tickets mis à jour",
+    "refresh": "Actualiser la liste",
+    "focusNew_one": "Affichage de {{count}} nouveau ticket",
+    "focusNew_few": "Affichage de {{count}} nouveaux tickets",
+    "focusNew_many": "Affichage de {{count}} nouveaux tickets",
+    "focusNew_other": "Affichage de {{count}} nouveaux tickets",
+    "focusUpdated_one": "Affichage de {{count}} ticket mis à jour",
+    "focusUpdated_few": "Affichage de {{count}} tickets mis à jour",
+    "focusUpdated_many": "Affichage de {{count}} tickets mis à jour",
+    "focusUpdated_other": "Affichage de {{count}} tickets mis à jour",
+    "focusNewCapped_one": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_few": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_many": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusNewCapped_other": "Affichage des {{count}} premiers nouveaux tickets (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_one": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_few": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_many": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "focusUpdatedCapped_other": "Affichage des {{count}} premiers tickets mis à jour (les autres ne sont pas affichés)",
+    "showAll": "Afficher tous les tickets",
     "updatedBadge": "Mis à jour",
     "boardActivity": "Nouvelle activité sur ce tableau"
   },

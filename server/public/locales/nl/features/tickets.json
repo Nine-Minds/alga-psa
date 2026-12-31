@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Samenvatten",
+    "description": "Kies waar u een privéconcept van het volledige gesprek {{source}} wilt bekijken en bewerken.",
+    "ticketDestination": "{{ticket}} · Zichtbaar voor de klant na verzending",
+    "generate": "Concept genereren",
+    "replaceAndGenerate": "Concept vervangen en genereren",
+    "reading": "Concept op de bestemming controleren…",
+    "generating": "Het volledige gesprek samenvatten…",
+    "savedDraft": "Huidig opgeslagen concept",
+    "replaceMessage": "Het genereren vervangt dit opgeslagen concept.",
+    "replaceFiles": "Bij vervanging van dit concept vervalt de bestandsselectie.",
+    "replaceReply": "Bij vervanging van dit concept vervalt de verwijzing naar het bericht waarop u reageert.",
+    "refused": "Het volledige gesprek kon niet worden gebruikt voor deze bestemming. Controleer de doelgroep van de bestemming of bekijk de bron.",
+    "unavailable": "Samenvatten is momenteel niet beschikbaar. Controleer uw toegangsrechten en de AI-instellingen van de werkruimte.",
+    "failed": "Het concept kon niet worden gegenereerd of geopend. Controleer het concept op de bestemming en probeer het opnieuw.",
+    "discarded": "Het gesprek of de toegangsrechten zijn gewijzigd tijdens het genereren. Bekijk het gesprek en probeer het opnieuw.",
+    "conflict": "Het concept op de bestemming is gewijzigd. Bekijk de huidige versie voordat u opnieuw genereert.",
+    "editorBusy": "De editor op de bestemming bevat openstaande wijzigingen. Sluit dit venster, sla de wijzigingen op of los ze op en probeer het opnieuw.",
+    "draftSaved": "Het resultaat is opgeslagen, maar het concept of de editor op de bestemming is gewijzigd. Sluit dit venster om verder te werken."
+  },
   "sharing": {
     "action": "Delen",
     "title": "Bericht delen",
@@ -3326,20 +3346,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket bijgewerkt",
-    "updatedMany": "{{count}} tickets bijgewerkt",
-    "newOne": "1 nieuw ticket",
-    "newMany": "{{count}} nieuwe tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 nieuw ticket en 1 bijgewerkt ticket",
-        "manyUpdated": "1 nieuw ticket en {{updatedCount}} bijgewerkte tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} nieuwe tickets en 1 bijgewerkt ticket",
-        "manyUpdated": "{{newCount}} nieuwe tickets en {{updatedCount}} bijgewerkte tickets"
-      }
-    },
+    "newCount_one": "{{count}} nieuw ticket",
+    "newCount_few": "{{count}} nieuwe tickets",
+    "newCount_many": "{{count}} nieuwe tickets",
+    "newCount_other": "{{count}} nieuwe tickets",
+    "updatedCount_one": "{{count}} ticket bijgewerkt",
+    "updatedCount_few": "{{count}} tickets bijgewerkt",
+    "updatedCount_many": "{{count}} tickets bijgewerkt",
+    "updatedCount_other": "{{count}} tickets bijgewerkt",
+    "refresh": "Lijst vernieuwen",
+    "focusNew_one": "{{count}} nieuw ticket wordt getoond",
+    "focusNew_few": "{{count}} nieuwe tickets worden getoond",
+    "focusNew_many": "{{count}} nieuwe tickets worden getoond",
+    "focusNew_other": "{{count}} nieuwe tickets worden getoond",
+    "focusUpdated_one": "{{count}} bijgewerkt ticket wordt getoond",
+    "focusUpdated_few": "{{count}} bijgewerkte tickets worden getoond",
+    "focusUpdated_many": "{{count}} bijgewerkte tickets worden getoond",
+    "focusUpdated_other": "{{count}} bijgewerkte tickets worden getoond",
+    "focusNewCapped_one": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_few": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_many": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusNewCapped_other": "De eerste {{count}} nieuwe tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_one": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_few": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_many": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "focusUpdatedCapped_other": "De eerste {{count}} bijgewerkte tickets worden getoond (meer worden niet getoond)",
+    "showAll": "Alle tickets tonen",
     "updatedBadge": "Bijgewerkt",
     "boardActivity": "Nieuwe activiteit op dit bord"
   },

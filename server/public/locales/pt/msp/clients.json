@@ -2138,6 +2138,7 @@
     "cardOnFileLabel": "Cartão guardado",
     "cardOnFileHint": "Os cartões guardados são geridos pelo cliente no portal do cliente.",
     "noCardOnFile": "Nenhum cartão guardado",
+    "cardOnFileStopped": "Não é possível cobrar neste cartão. O cliente precisa adicionar este cartão novamente ou usar outro no portal do cliente.",
     "cardType": {
       "card": "Cartão",
       "bankAccount": "Conta bancária"

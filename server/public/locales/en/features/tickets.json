@@ -1,4 +1,24 @@
 {
+  "synthesis": {
+    "action": "Synthesize",
+    "description": "Choose where to review and edit a private draft based on the whole {{source}} conversation.",
+    "ticketDestination": "{{ticket}} · Customer-visible when sent",
+    "generate": "Generate draft",
+    "replaceAndGenerate": "Replace draft and generate",
+    "reading": "Checking the destination draft…",
+    "generating": "Synthesizing the whole conversation…",
+    "savedDraft": "Current saved draft",
+    "replaceMessage": "Generating will replace this saved draft.",
+    "replaceFiles": "Replacing this draft clears its selected files.",
+    "replaceReply": "Replacing this draft clears its reply target.",
+    "refused": "The whole conversation could not be used for this destination. Check the destination audience or review the source.",
+    "unavailable": "Synthesis is unavailable now. Check your access and the workspace AI settings.",
+    "failed": "The draft could not be generated or opened. Check the destination draft before trying again.",
+    "discarded": "The conversation or its access changed during generation. Review it and try again.",
+    "conflict": "The destination draft changed. Review its current state before generating again.",
+    "editorBusy": "The destination editor has pending changes. Close this dialog, save or resolve those changes, then try again.",
+    "draftSaved": "The result was saved, but the destination draft or editor changed. Close this dialog to keep working in the editor."
+  },
   "sharing": {
     "action": "Share",
     "title": "Share message",
@@ -3326,20 +3346,32 @@
     }
   },
   "live": {
-    "updatedOne": "1 ticket updated",
-    "updatedMany": "{{count}} tickets updated",
-    "newOne": "1 new ticket",
-    "newMany": "{{count}} new tickets",
-    "both": {
-      "oneNew": {
-        "oneUpdated": "1 new ticket and 1 updated ticket",
-        "manyUpdated": "1 new ticket and {{updatedCount}} updated tickets"
-      },
-      "manyNew": {
-        "oneUpdated": "{{newCount}} new tickets and 1 updated ticket",
-        "manyUpdated": "{{newCount}} new tickets and {{updatedCount}} updated tickets"
-      }
-    },
+    "newCount_one": "{{count}} new ticket",
+    "newCount_few": "{{count}} new tickets",
+    "newCount_many": "{{count}} new tickets",
+    "newCount_other": "{{count}} new tickets",
+    "updatedCount_one": "{{count}} ticket updated",
+    "updatedCount_few": "{{count}} tickets updated",
+    "updatedCount_many": "{{count}} tickets updated",
+    "updatedCount_other": "{{count}} tickets updated",
+    "refresh": "Refresh list",
+    "focusNew_one": "Showing {{count}} new ticket",
+    "focusNew_few": "Showing {{count}} new tickets",
+    "focusNew_many": "Showing {{count}} new tickets",
+    "focusNew_other": "Showing {{count}} new tickets",
+    "focusUpdated_one": "Showing {{count}} updated ticket",
+    "focusUpdated_few": "Showing {{count}} updated tickets",
+    "focusUpdated_many": "Showing {{count}} updated tickets",
+    "focusUpdated_other": "Showing {{count}} updated tickets",
+    "focusNewCapped_one": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_few": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_many": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusNewCapped_other": "Showing the first {{count}} new tickets (more are not shown)",
+    "focusUpdatedCapped_one": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_few": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_many": "Showing the first {{count}} updated tickets (more are not shown)",
+    "focusUpdatedCapped_other": "Showing the first {{count}} updated tickets (more are not shown)",
+    "showAll": "Show all tickets",
     "updatedBadge": "Updated",
     "boardActivity": "New activity on this board"
   },
