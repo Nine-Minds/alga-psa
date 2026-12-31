@@ -2639,9 +2639,9 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     const assertConflict = async () => {
       for (const operation of [a, b]) {
         expect(await f.rows().where({ op_id: operation.op_id }).first()).toMatchObject({
-          state: 'review', reason: 'inbound_adjustment_identity_conflict', pending_inbound: [{
+          state: 'review', reason: 'inbound_adjustment_identity_conflict', pending_inbound: expect.arrayContaining([expect.objectContaining({
             id: note.remoteId, reference: change.adjustmentReference, identityConflict: true,
-          }],
+          })]),
         });
         expect(await db('workflow_tasks').where({ tenant: f.tenant, status: 'pending' })
           .whereRaw("context_data->>'entity_id' = ?", [operation.op_id])).toMatchObject([{
@@ -2679,14 +2679,63 @@ describeDb('AlgaPay S11 money posting, fees, pending ACH, echo suppression & sna
     expect(await unrelated.rows().first()).toEqual(outside);
     expect(f.writes).toEqual(writes);
     expect(await snapshot()).toEqual(before);
+    const corrected = { ...note, version: '2' };
+    f.remote.set(note.reference, corrected);
+    expect(await filterAdjustmentEchoes(f.scope, [{
+      ...change, syncToken: corrected.version, adjustmentReference: corrected.reference,
+    }])).toEqual([]);
+    await f.run(db, {
+      ...f.provider,
+      lookup: async request => request.binding.operationId === a.op_id
+        ? { kind: 'unavailable' } : f.provider.lookup(request),
+    });
+    await assertConflict();
+    expect(f.writes).toEqual(writes);
+    expect(await snapshot()).toEqual(before);
+
     captureReconciliationEvidence({
       scenario: 'conflicting operation owners',
       mappedOwner: 'B', attestedReferenceOwner: 'A', genericImports: 0, writesBefore: writes.length, writesAfter: f.writes.length,
       owners: await Promise.all([a, b].map(async (owner, index) => {
         const row = await f.rows().where({ op_id: owner.op_id }).first();
-        return { owner: index === 0 ? 'A' : 'B', state: row.state, reason: row.reason, pending: row.pending_inbound.length };
+        return { owner: index === 0 ? 'A' : 'B', state: row.state, reason: row.reason,
+          pendingConflicts: row.pending_inbound.filter((issue: { identityConflict?: boolean }) => issue.identityConflict).length };
       })),
       unrelatedDestination: (await unrelated.rows().first()).state,
+    });
+
+    const application = (await algapayAdjustmentTables(db, f.tenant).effects()
+      .findMany({ effect_kind: 'credit_application' }))[0];
+    const journal = (op: AccountingSyncOperation) => db('algapay_accounting_evidence').where({
+      tenant: f.tenant, op_id: op.op_id, kind: 'inbound_ownership_verified',
+    });
+    const repairedProvider = {
+      ...f.provider,
+      write: async (...args: Parameters<AdjustmentAccountingProvider['write']>) => {
+        for (const operation of [a, b]) {
+          expect(await journal(operation)).toMatchObject([{ evidence: {
+            mapped: { kind: 'found', record: corrected },
+            reference: { kind: 'found', record: f.remote.get(a.algapay_effect_id!) },
+          } }]);
+          expect(await f.rows().where({ op_id: operation.op_id }).first())
+            .toMatchObject({ pending_inbound: [] });
+        }
+        expect(await f.ledger.findByAlgaId('algapay_adjustment_effect', note.effectId, f.scope.targetRealm))
+          .toMatchObject({ metadata: { syncToken: corrected.version } });
+        await f.provider.write(...args);
+      },
+    };
+    await Promise.all([f.run(db, repairedProvider), f.run(db, repairedProvider)]);
+    for (const operation of [a, b]) {
+      expect(await f.state(operation)).toMatchObject({ state: 'synced', evidence: { differences: [] } });
+      expect(await journal(operation)).toHaveLength(1);
+    }
+    expect(f.writes).toEqual([...writes, application.effect_id]);
+    expect(await snapshot()).toEqual(before);
+    expect(await unrelated.rows().first()).toEqual(outside);
+    captureReconciliationEvidence({
+      scenario: 'corrected operation owners', recovered: ['A', 'B'], providerWrites: f.writes.length,
+      localPostingUnchanged: true,
     });
   }, 60_000);
 

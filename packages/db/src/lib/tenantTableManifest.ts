@@ -449,6 +449,9 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
+  { table: 'algapay_accounting_reconciliations', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_accounting_steps', deletion: 'ordered', citus: 'distributed' },
+  { table: 'algapay_accounting_evidence', deletion: 'ordered', citus: 'distributed' },
   { table: 'accounting_sync_operations', deletion: 'ordered' },
   { table: 'algapay_adjustment_effects', deletion: 'ordered', citus: 'distributed' },
   { table: 'algapay_adjustment_attempts', deletion: 'ordered', citus: 'distributed' },

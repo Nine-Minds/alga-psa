@@ -690,6 +690,102 @@ async function processOperation(
   };
 }
 
+async function readOwnershipProof(
+  scope: AdjustmentSyncScope, operation: AccountingSyncOperation, issue: InboundIssue,
+  reader: ConnectionReader, provider: AdjustmentAccountingProvider, role: 'mapped' | 'reference',
+) {
+  const binding = bindingFor(operation);
+  if (!binding || !issue.destination || binding.tenantId !== issue.destination.tenantId ||
+    binding.adapterType !== issue.destination.adapterType || binding.organisationId !== issue.destination.organisationId) return;
+  const readLocal = async (knex: Knex) => {
+    const work = await workFor({ ...scope, knex, targetRealm: binding.targetRealm }, operation, reader, provider.cashNoteRefund);
+    const records = await recordsFor(knex, operation, binding, work);
+    if (!records) return;
+    const mapped = role === 'mapped' ? records.find(record => record.remoteId === issue.id && record.entityType === issue.type) : undefined;
+    const step = work.find(item => item.reference === (role === 'mapped' ? mapped?.reference : issue.reference));
+    if (!step || step.state !== 'ready') return;
+    const request = requestFor(operation, binding, step);
+    const saved = records.find(record => record.reference === step.reference && record.step === step.step);
+    const mappings = await stepMappings(knex, request);
+    if (mappings.length > 1) return;
+    return { step, request, saved, mappings };
+  };
+  const local = await readLocal(scope.knex);
+  if (!local) return;
+  const result = await safelyLookup(provider, local.request);
+  if (result.kind === 'found') {
+    const record = result.record;
+    if (!recordMatches(record, local.request) || !matchesLinkedCreditNote(record, local.step.linkedCreditNoteId) ||
+      (local.saved && !sameRemote(record, local.saved)) || local.mappings.some(mapping => !usableMapping(mapping, record))) return;
+    const disputedIdentity = record.remoteId === issue.id && record.entityType === issue.type;
+    // The disputed document must read back under its mapped owner's reference
+    // at a different revision. An unchanged read cannot disprove the inbound conflict.
+    if (role === 'mapped' ? !disputedIdentity || record.version === issue.version : disputedIdentity) return;
+  } else if (role !== 'reference' || result.kind !== 'absent' || !identityMatches(result, local.request) ||
+    local.saved || local.mappings.length || local.step.linkedCreditNoteId) return;
+  return { result, unchanged: async (knex: Knex) => isDeepStrictEqual(local, await readLocal(knex)) };
+}
+
+async function revalidateOwnershipConflicts(
+  scope: AdjustmentSyncScope, operations: AccountingSyncOperation[], reader: ConnectionReader,
+  provider: AdjustmentAccountingProvider,
+) {
+  const db = tenantDb(scope.knex, scope.tenantId);
+  const candidates = await db.table<ReconciliationRow & { op_id: string }>(RECONCILIATIONS)
+    .whereIn('op_id', operations.map(operation => operation.op_id))
+    .whereRaw("jsonb_path_exists(pending_inbound, '$[*].ownershipConflict')");
+  const byOperation = new Map(candidates.map(row => [row.op_id, row]));
+  for (const referenceOwner of operations) {
+    const snapshot = byOperation.get(referenceOwner.op_id);
+    if (!snapshot) continue;
+    for (const issue of snapshot.pending_inbound) {
+      const conflict = issue.ownershipConflict;
+      if (conflict?.referenceOperationId !== referenceOwner.op_id || conflict.mappedOperationIds.length !== 1) continue;
+      const mappedOwner = await db.table<AccountingSyncOperation>('accounting_sync_operations')
+        .where({ op_id: conflict.mappedOperationIds[0], adapter_type: scope.adapterType }).first();
+      if (!mappedOwner || mappedOwner.op_id === referenceOwner.op_id) continue;
+      const owners = [referenceOwner, mappedOwner].sort((a, b) => a.op_id.localeCompare(b.op_id));
+      const rows: (ReconciliationRow | undefined)[] = await Promise.all(owners.map(owner =>
+        context(scope.knex, owner).row().first()));
+      if (rows.some(row => !row?.pending_inbound.some(pending => isDeepStrictEqual(pending, issue)))) continue;
+      const connections = await reader(scope.tenantId);
+      const localReader = async () => connections;
+      const [mapped, reference] = await Promise.all([
+        readOwnershipProof(scope, mappedOwner, issue, localReader, provider, 'mapped'),
+        readOwnershipProof(scope, referenceOwner, issue, localReader, provider, 'reference'),
+      ]);
+      if (mapped?.result.kind !== 'found' || !reference) continue;
+      const corrected = mapped.result.record;
+      const mappedRow = rows[owners.indexOf(mappedOwner)];
+      // Require the provider read and the corrected attestation to agree. A
+      // lookup returning an older, previously mapped record is insufficient.
+      if (!mappedRow?.pending_inbound.some(pending => !pending.deleted && pending.version === corrected.version &&
+        inboundIdentityMatches(pending, corrected))) continue;
+
+      await scope.knex.transaction(async trx => {
+        const current: ReconciliationRow[] = [];
+        for (const owner of owners) current.push(await lockedRow(trx, owner));
+        if (current.some((row, index) => row.leased || row.revision !== rows[index]?.revision) ||
+          !await mapped.unchanged(trx) || !await reference.unchanged(trx)) return;
+        await updateEchoVersions(trx, [corrected]);
+        for (const [index, owner] of owners.entries()) {
+          const ctx = context(trx, owner);
+          const explained = current[index].pending_inbound.filter(pending =>
+            isDeepStrictEqual(pending, issue) || (owner.op_id === mappedOwner.op_id &&
+              !pending.deleted && pending.version === corrected.version && inboundIdentityMatches(pending, corrected)));
+          await ctx.journal('inbound_ownership_verified', {
+            inbound: explained, mapped: mapped.result, reference: reference.result,
+          });
+          await ctx.row().update({
+            pending_inbound: JSON.stringify(current[index].pending_inbound.filter(pending => !explained.includes(pending))),
+            revision: randomUUID(),
+          });
+        }
+      });
+    }
+  }
+}
+
 export async function reconcileAdjustmentOperations(
   scope: AdjustmentSyncScope, reader: ConnectionReader,
   resolveProvider: () => Promise<AdjustmentAccountingProvider | undefined>,
@@ -699,6 +795,7 @@ export async function reconcileAdjustmentOperations(
     .whereIn('operation', [...ALGAPAY_ACCOUNTING_OPERATIONS]).orderBy('created_at');
   if (!operations.length) return;
   const provider = await resolveProvider();
+  if (provider) await revalidateOwnershipConflicts(scope, operations, reader, provider);
   for (const operation of operations) {
     // Re-read the plan after every completed step. A previous plan cannot
     // release a note refund or allocation against a newly changed destination.
