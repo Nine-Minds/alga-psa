@@ -5,9 +5,14 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../actions/_dbTes
 
 // Real Postgres and the fake provider. Set TEST_DB_PORT and a private TEST_DB_NAME (test_*).
 
-const state = vi.hoisted(() => ({ db: null as any, tenant: '', flagOn: true }));
+const state = vi.hoisted(() => ({ db: null as any, tenant: '', userId: '', flagOn: true }));
 
-vi.mock('@alga-psa/auth', () => ({ withAuth: (fn: unknown) => fn }));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: state.userId, user_type: 'internal', roles: [] }, { tenant: state.tenant }, ...args),
+  getSession: async () => ({ user: { id: state.userId, tenant: state.tenant } }),
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
@@ -20,7 +25,15 @@ vi.mock('@alga-psa/core/features', async (importOriginal) => ({
 
 import { convertQuoteToDraftInvoice as convertInWorkflow } from '@alga-psa/shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { resolveTaxProviderStamp } from '@alga-psa/shared/billingClients/taxProvider/resolveEffectiveTaxProvider';
+import {
+  addManualItemsToInvoice,
+  updateDraftInvoiceProperties,
+  updateInvoiceManualItems,
+} from '../../actions/invoiceModification';
+import { generateInvoiceForSalesOrder } from '../../actions/salesOrderInvoicingActions';
 import { changeInvoiceTaxSourceInternal, validateInvoiceFinalizationInternal } from '../../actions/taxSourceActions';
+import { createHourBlockPurchaseInvoiceInternal } from '../../services/hourBlockPurchaseInvoice';
+import { createPrepaidBlockFollowOnInvoice } from '../../services/prepaidBlockFollowOnInvoice';
 import {
   calculateAndDistributeTax,
   getClientDetails,
@@ -183,6 +196,7 @@ beforeAll(async () => {
   db = await createTestDbConnection();
   state.db = db;
   state.tenant = tenant;
+  state.userId = userId;
   await db('tenants').insert({
     tenant, client_name: 'Tax provider S5', email: `s5-${tenant.slice(0, 8)}@example.invalid`,
     created_at: db.fn.now(), updated_at: db.fn.now(),
@@ -651,5 +665,222 @@ describe('captain’s gate', () => {
     await calculate(invoiceId);
     expect((await amounts(invoiceId)).lineTax).toEqual([0, 100]);
     expect((await amounts(invoiceId)).header).toEqual([3000, 100, 3100]);
+  });
+});
+
+describe('editing a saved line', () => {
+  let otherUnrated: string;
+  beforeAll(async () => {
+    otherUnrated = await insertService('Also unrated');
+  });
+
+  it('records Do not tax only when it was chosen', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = await saveInvoice(clientId, [
+      { service_id: unratedService, rate: 1000, description: 'declined' },
+      { service_id: unratedService, rate: 2000, description: 'switched' },
+      { service_id: unratedService, rate: 3000, description: 'left alone' },
+      { service_id: ratedService, rate: 4000, description: 'already declined', tax_rate_id: null },
+    ]);
+    const rows = async () => {
+      const charges = await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).orderBy('net_amount');
+      return charges.map((c) => ({
+        id: c.item_id as string,
+        saved: [c.tax_treatment, c.is_taxable],
+        tax: Number(c.tax_amount),
+        service: c.service_id as string,
+      }));
+    };
+    const [declined, switched, untouched, alreadyDeclined] = await rows();
+    const patch = (row: { id: string; service: string }, rate: number, extra: Record<string, unknown> = {}) =>
+      ({ item_id: row.id, service_id: row.service, rate, quantity: 1, ...extra });
+
+    const result = await updateInvoiceManualItems(invoiceId, {
+      newItems: [],
+      removedItemIds: [],
+      updatedItems: [
+        patch(declined, 1000, { tax_rate_id: null }),
+        patch(switched, 2000, { service_id: otherUnrated, tax_rate_id: null }),
+        patch(untouched, 3000, { description: 'renamed' }),
+        patch(alreadyDeclined, 4000, { description: 'renamed too' }),
+      ],
+    } as any);
+    expect(result).not.toHaveProperty('success', false);
+
+    expect((await rows()).map((row) => row.saved)).toEqual([
+      ['non_taxable', false],
+      ['taxable', true],
+      ['taxable', true],
+      ['non_taxable', false],
+    ]);
+    await calculate(invoiceId);
+    expect((await rows()).map((row) => row.tax)).toEqual([0, 200, 300, 0]);
+  });
+
+  it('leaves a line added without a tax choice taxable', async () => {
+    const { clientId } = await insertClient();
+    const invoiceId = await saveInvoice(clientId, [{ service_id: ratedService, rate: 1000 }]);
+
+    await addManualItemsToInvoice(invoiceId, [
+      { item_id: uuidv4(), service_id: ratedService, rate: 2000, quantity: 1, description: 'Added' } as any,
+    ]);
+
+    const charges = await db('invoice_charges').where({ tenant, invoice_id: invoiceId }).orderBy('net_amount');
+    expect(charges.map((c) => c.tax_treatment)).toEqual(['taxable', 'taxable']);
+  });
+});
+
+describe('editing the draft header', () => {
+  async function calculatedDraft() {
+    const { clientId, profileId } = await insertClient();
+    const otherProfile = await insertProfile(clientId);
+    const invoiceId = await saveInvoice(clientId, [{ service_id: ratedService, rate: 10000 }]);
+    await db('invoices').where({ tenant, invoice_id: invoiceId }).update({ billing_profile_id: profileId });
+    await calculate(invoiceId);
+    const number = (await amounts(invoiceId)).invoice.invoice_number as string;
+    const edit = (change: Record<string, unknown>) => updateDraftInvoiceProperties(invoiceId, {
+      invoiceNumber: number, invoiceDate: '2026-03-01', ...change,
+    } as any);
+    const snapshot = async () => ({
+      version: Number((await document(invoiceId))!.input_version),
+      status: (await document(invoiceId))!.status,
+      queued: (await operations(invoiceId)).length,
+    });
+    return { invoiceId, profileId, otherProfile, edit, snapshot };
+  }
+
+  it.each(['invoice date', 'billing profile'])('marks tax pending when the %s changes', async (what) => {
+    const { invoiceId, otherProfile, edit, snapshot } = await calculatedDraft();
+    const before = await snapshot();
+    expect((await amounts(invoiceId)).ledger).toBe(11000);
+
+    const result = await edit(what === 'invoice date' ? { invoiceDate: '2026-03-02' } : { billingProfileId: otherProfile });
+    expect(result).toHaveProperty('invoiceId', invoiceId);
+
+    expect(await snapshot()).toEqual({ version: before.version + 1, status: 'pending', queued: before.queued + 1 });
+    const after = await amounts(invoiceId);
+    expect([after.header, after.lineTax, after.ledger]).toEqual([[10000, 0, 10000], [0], 10000]);
+    expect(await gate(invoiceId)).toMatchObject({ canFinalize: false, code: 'tax_provider_not_current' });
+
+    await calculate(invoiceId);
+    expect((await amounts(invoiceId)).ledger).toBe(11000);
+    expect(await gate(invoiceId)).toEqual({ canFinalize: true });
+  });
+
+  it('leaves the document calculated when neither changes', async () => {
+    const { invoiceId, profileId, edit, snapshot } = await calculatedDraft();
+    const before = await snapshot();
+
+    for (const change of [{}, { billingProfileId: profileId }, { invoiceNumber: `R-${invoiceId.slice(0, 8)}` }]) {
+      expect(await edit(change)).toHaveProperty('invoiceId', invoiceId);
+    }
+
+    expect(await snapshot()).toEqual(before);
+    expect(before.status).toBe('calculated');
+    expect((await amounts(invoiceId)).header).toEqual([10000, 1000, 11000]);
+  });
+});
+
+describe('creation paths stamp the provider', () => {
+  beforeAll(async () => {
+    await db('tenant_settings').insert({ tenant, default_tax_provider: 'fake' }).onConflict('tenant').merge();
+  });
+
+  async function expectStamped(invoiceId: string) {
+    const invoice = (await amounts(invoiceId)).invoice;
+    expect(invoice).toMatchObject({ tax_provider: 'fake', tax_source: 'internal' });
+    expect(await document(invoiceId)).toMatchObject({ status: 'pending', provider: 'fake' });
+    expect((await operations(invoiceId)).map((op) => [op.operation, op.status])).toEqual([['calculate', 'pending']]);
+  }
+
+  async function salesOrder(clientId: string, lines: Array<{ serviceId: string; taxRateId?: string | null }>) {
+    const soId = uuidv4();
+    await db('sales_orders').insert({
+      tenant, so_id: soId, so_number: `SO-${soId.slice(0, 8)}`, client_id: clientId, status: 'confirmed',
+      invoice_mode: 'manual', currency_code: 'USD',
+    });
+    const addLine = (line: { serviceId: string; taxRateId?: string | null }) => db('sales_order_lines').insert({
+      tenant, so_line_id: uuidv4(), so_id: soId, service_id: line.serviceId, quantity_ordered: 1,
+      unit_price: 1000, tax_rate_id: line.taxRateId ?? null, fulfillment_type: 'from_stock',
+    });
+    for (const line of lines) await addLine(line);
+    return { soId, addLine };
+  }
+
+  async function billableClient() {
+    const client = await insertClient();
+    await db('client_locations').insert({
+      tenant, location_id: uuidv4(), client_id: client.clientId, address_line1: '1 Main St', city: 'Albany',
+      country_code: 'US', country_name: 'United States', is_billing_address: true, is_default: true,
+      email: 'billing@example.invalid',
+    });
+    return client;
+  }
+
+  it('sales order, including a line appended to the open draft', async () => {
+    const { clientId } = await billableClient();
+    // The sales order screen never sets a tax rate on a line.
+    const { soId, addLine } = await salesOrder(clientId, [{ serviceId: ratedService }, { serviceId: unratedService }]);
+
+    const first = await generateInvoiceForSalesOrder(soId);
+    expect(first).toMatchObject({ success: true, invoiced: 2 });
+    await expectStamped(first.invoiceId!);
+
+    await addLine({ serviceId: ratedService });
+    const second = await generateInvoiceForSalesOrder(soId);
+    expect(second).toMatchObject({ success: true, invoiced: 1, invoiceId: first.invoiceId });
+
+    const charges = await db('invoice_charges').where({ tenant, invoice_id: first.invoiceId });
+    expect(charges.map((c) => c.tax_treatment)).toEqual(['taxable', 'taxable', 'taxable']);
+    expect((await amounts(first.invoiceId!)).ledger).toBe(3000);
+  });
+
+  it('sales order without a provider still reads a missing rate as before', async () => {
+    state.flagOn = false;
+    const { clientId } = await billableClient();
+    const { soId } = await salesOrder(clientId, [{ serviceId: ratedService }]);
+
+    const result = await generateInvoiceForSalesOrder(soId);
+
+    const saved = await amounts(result.invoiceId!);
+    expect(saved.invoice.tax_provider).toBeNull();
+    expect(saved.charges.map((c) => [c.tax_treatment, Number(c.tax_amount)])).toEqual([['non_taxable', 0]]);
+  });
+
+  it('hour block purchase', async () => {
+    const { clientId } = await insertClient();
+    const created = await db.transaction(async (trx) => createHourBlockPurchaseInvoiceInternal({
+      trx, tenant, clientId, serviceId: ratedService, hours: 2, hourlyRate: 5000,
+      client: await getClientDetails(trx, tenant, clientId), service: { service_name: 'Monitoring' },
+      currencyCode: 'USD', dueDate: '2026-03-31', invoiceDate: '2026-03-01', taxSource: 'internal',
+      invoiceNumber: `HB-${clientId.slice(0, 8)}`, createdBy: userId,
+    }));
+    await expectStamped(created.invoiceId);
+  });
+
+  it('prepaid block follow-on', async () => {
+    const { clientId } = await insertClient();
+    const [contractId, lineId, clientContractId, issuanceId] = [uuidv4(), uuidv4(), uuidv4(), uuidv4()];
+    await db('contracts').insert({ tenant, contract_id: contractId, contract_name: 'Block', currency_code: 'USD' });
+    await db('client_contracts').insert({
+      tenant, client_contract_id: clientContractId, client_id: clientId, contract_id: contractId,
+      start_date: '2026-01-01', is_active: true,
+    });
+    await db('contract_lines').insert({ tenant, contract_line_id: lineId, contract_id: contractId, contract_line_name: 'Block' });
+    await db('contract_line_services').insert({ tenant, contract_line_id: lineId, service_id: ratedService });
+    await db('contract_line_prepaid_blocks').insert({
+      tenant, contract_line_id: lineId, block_minutes: 120, block_price: 10000, expiry_months: 12,
+      trigger_on_expiry: true, sold_as_service_id: ratedService,
+    });
+    await db('contract_line_block_issuances').insert({
+      tenant, issuance_id: issuanceId, contract_line_id: lineId, client_contract_id: clientContractId,
+      client_id: clientId, trigger_kind: 'contract_start', due_date: '2026-03-31', status: 'scheduled',
+    });
+
+    const created = await db.transaction(async (trx) => createPrepaidBlockFollowOnInvoice({
+      trx, tenant, issuanceId, client: await getClientDetails(trx, tenant, clientId),
+      invoiceNumber: `PB-${clientId.slice(0, 8)}`, createdBy: userId,
+    }));
+    await expectStamped(created.invoiceId);
   });
 });

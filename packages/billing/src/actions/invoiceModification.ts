@@ -2731,7 +2731,8 @@ async function addManualInvoiceItemsInternal(
           service_id: item.service_id || undefined,
           description: item.description,
           tax_region: item.tax_region || client.tax_region,
-          tax_rate_id: (item as any).tax_rate_id ?? null,
+          // A provider invoice saves non-taxable only when someone chose it.
+          tax_rate_id: (item as any).tax_rate_id ?? (isTaxProviderInvoice(invoice) ? undefined : null),
           location_id: (item as any).location_id ?? null,
           is_taxable: item.is_taxable !== false,
           applies_to_service_id: item.applies_to_service_id,

@@ -6,12 +6,20 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../actions/_dbTes
 // An invoice with no tax provider keeps the totals, rows and ledger it had
 // before the provider seam. Imports only modules that predate calculate-after-save.
 
-const state = vi.hoisted(() => ({ db: null as any, tenant: '' }));
+const state = vi.hoisted(() => ({ db: null as any, tenant: '', userId: '' }));
+vi.mock('@alga-psa/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth')>()),
+  withAuth: (fn: any) => (...args: any[]) =>
+    fn({ user_id: state.userId, user_type: 'internal', roles: [] }, { tenant: state.tenant }, ...args),
+  getSession: async () => ({ user: { id: state.userId, tenant: state.tenant } }),
+}));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/db', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/db')>()),
   createTenantKnex: async () => ({ knex: state.db, tenant: state.tenant }),
 }));
 
+import { updateInvoiceManualItems } from '../../actions/invoiceModification';
 import {
   calculateAndDistributeTax,
   getClientDetails,
@@ -36,6 +44,7 @@ beforeAll(async () => {
   db = await createTestDbConnection();
   state.db = db;
   state.tenant = tenant;
+  state.userId = userId;
   await db('tenants').insert({
     tenant, client_name: 'No provider', email: `np-${tenant.slice(0, 8)}@example.invalid`,
     created_at: db.fn.now(), updated_at: db.fn.now(),
@@ -148,5 +157,40 @@ describe('an invoice with no tax provider', () => {
       expect(await db(table).where({ tenant })).toHaveLength(0);
     }
     expect((await db('invoices').where({ tenant, invoice_id: invoiceId }).first()).tax_provider).toBeNull();
+  });
+
+  it('saves an edited null tax choice as non-taxable, rated service or not', async () => {
+    const invoiceId = uuidv4();
+    await db('invoices').insert({
+      tenant, invoice_id: invoiceId, client_id: clientId, invoice_number: 'NP-2', invoice_date: '2026-03-01',
+      due_date: '2026-03-31', total_amount: 0, status: 'draft', is_manual: true, currency_code: 'USD',
+    });
+    await db.transaction(async (trx) => {
+      const client = await getClientDetails(trx, tenant, clientId);
+      await persistManualInvoiceCharges(trx, invoiceId, [
+        { service_id: rated, rate: 3000, quantity: 1, description: 'Rated' },
+        { service_id: unrated, rate: 2000, quantity: 1, description: 'Unrated' },
+        { service_id: rated, rate: 1000, quantity: 1, description: 'Switched' },
+      ] as any, client, { user: { id: userId } } as any, tenant);
+      await calculateAndDistributeTax(trx, invoiceId, client, new TaxService(), tenant);
+      await updateInvoiceTotalsAndRecordTransaction(trx, invoiceId, client, tenant, 'NP-2');
+    });
+    const charges = () => db('invoice_charges').where({ tenant, invoice_id: invoiceId }).orderBy('net_amount', 'desc');
+    const [first, second, third] = await charges();
+
+    const result = await updateInvoiceManualItems(invoiceId, {
+      newItems: [],
+      removedItemIds: [],
+      updatedItems: [first, second, third].map((line, index) => ({
+        item_id: line.item_id, service_id: index === 2 ? unrated : line.service_id,
+        rate: Number(line.unit_price), quantity: 1, tax_rate_id: null,
+      })),
+    } as any);
+    expect(result).not.toHaveProperty('success', false);
+
+    expect((await charges()).map((c) => [c.tax_treatment, c.is_taxable, c.tax_region, Number(c.tax_amount)]))
+      .toEqual(Array(3).fill(['non_taxable', false, null, 0]));
+    const invoice = await db('invoices').where({ tenant, invoice_id: invoiceId }).first();
+    expect([Number(invoice.tax), Number(invoice.total_amount)]).toEqual([0, 6000]);
   });
 });
