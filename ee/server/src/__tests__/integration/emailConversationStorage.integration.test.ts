@@ -1903,8 +1903,8 @@ describe('S25 inbound email conversations', () => {
   };
 
   const htmlReply = (token: string) => [
-    '<div dir="ltr"><p>Parts &amp; labour<br>arrive Tuesday.</p>',
-    '<p>Use <strong>part</strong>wise &#60;A&#62; &copy;.</p>',
+    `<div dir="ltr"><p>Parts &amp; labour<br>arrive Tuesday. <span>[ALGA-REPLY-TOKEN ${token}]</span></p>`,
+    `<p>Use <span>[ALGA-REPLY-TOKEN ${token}]</span> <strong>part</strong>wise &#60;A&#62; &copy;.</p>`,
     `<div style="display:none" data-alga-reply-token="${token}">Private routing metadata</div>`,
     `<!-- alga:reply-token: ${token} --></div>`,
     '<div class="gmail_quote"><div class="gmail_attr">On Mon, Dec 28, 2026 at 1:00 PM Vendor &lt;vendor@example.test&gt; wrote:</div>',
@@ -2017,6 +2017,7 @@ describe('S25 inbound email conversations', () => {
     const digest = first.input.emailData.sourceSha256!;
     await processGmail(apiId, digest);
     await processGmail(apiId, digest);
+    await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);
     const row = await stage(f, { ...first, id: 'Vendor.First@vendor.example.test' });
     expect(await dispatch(f, row.inbox_id)).toMatchObject({ disposition: 'ack', ...enabled });
     await expectHtmlPublication(f, 'Vendor.First@vendor.example.test', f.a.conversationId, f.ticketId);

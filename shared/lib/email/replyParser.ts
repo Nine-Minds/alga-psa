@@ -225,6 +225,7 @@ const textTicketInlineRegex = /ALGA-TICKET-ID:(?<ticket>[A-Za-z0-9\-]+)/i;
 const textCommentInlineRegex = /ALGA-COMMENT-ID:(?<comment>[A-Za-z0-9\-]+)/i;
 const textThreadInlineRegex = /ALGA-THREAD-ID:(?<thread>[A-Za-z0-9\-]+)/i;
 const textProjectInlineRegex = /ALGA-PROJECT-ID:(?<project>[A-Za-z0-9\-]+)/i;
+const htmlVisibleReplyTokenPattern = new RegExp(DEFAULT_CONFIG.textTokenPattern.source, 'gi');
 
 function stripTokenArtifacts(text: string, config: ReplyParserConfig): TrimResult {
   const lines = normalizeText(text).split('\n');
@@ -281,7 +282,9 @@ export async function htmlReplyToPlainText(html: string): Promise<string> {
     block.after('\n');
   }
   for (const element of fragment.querySelectorAll('br, hr')) element.replaceWith('\n');
-  const text = (fragment.textContent ?? '').split('\n').map((line) => line.trim()).join('\n');
+  // Flattening inline HTML can put a routing marker on the same line as the reply.
+  const text = (fragment.textContent ?? '').replaceAll(htmlVisibleReplyTokenPattern, '')
+    .split('\n').map((line) => line.replace(/\s+/gu, ' ').trim()).join('\n');
   return stripTokenArtifacts(text, DEFAULT_CONFIG).text.replace(/\n{3,}/g, '\n\n').trim();
 }
 
