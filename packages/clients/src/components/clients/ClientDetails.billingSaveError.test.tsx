@@ -169,7 +169,10 @@ vi.mock('./ClientContractAssignment', () => ({ default: () => null }));
 vi.mock('./ClientBillingProfiles', () => ({ default: () => null }));
 vi.mock('./ClientBillingSchedule', () => ({ ClientBillingSchedule: () => null }));
 
-vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
+vi.mock('@alga-psa/ui/components/PrintButton', () => ({
+  PrintButton: () => null,
+  usePrintAction: () => ({ triggerPrint: vi.fn(), isPreparing: false }),
+}));
 vi.mock('@alga-psa/ui/components/PrintableDetailHeader', () => ({ PrintableDetailHeader: () => null }));
 vi.mock('@alga-psa/ui/components/BackNav', () => ({ __esModule: true, default: () => null }));
 vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
