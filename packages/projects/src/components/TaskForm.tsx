@@ -2682,6 +2682,7 @@ export default function TaskForm({
               users={users}
               phases={phases}
               currentPhaseId={task.phase_id}
+              onExternalLinksChanged={onExternalLinksChanged}
               refreshDependencies={async () => {
                 try {
                   const dependencies = await getTaskDependencies(task.task_id);

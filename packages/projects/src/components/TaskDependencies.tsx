@@ -40,6 +40,8 @@ interface TaskDependenciesProps {
   onUnsavedChanges?: (hasUnsaved: boolean) => void;
   pendingMode?: boolean;
   currentPhaseId?: string;
+  /** Passed to a task opened from here, so the board behind shows its changed links. */
+  onExternalLinksChanged?: React.ComponentProps<typeof TaskEdit>['onExternalLinksChanged'];
 }
 
 export interface PendingDependency {
@@ -68,6 +70,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
   onUnsavedChanges,
   pendingMode = false,
   currentPhaseId,
+  onExternalLinksChanged,
 }, ref) => {
   const { t } = useTranslation(['features/projects', 'common']);
   const taskTypeLabel = useTaskTypeLabel();
@@ -131,6 +134,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
           users={users}
           inDrawer={true}
           onClose={() => {}}
+          onExternalLinksChanged={onExternalLinksChanged}
           onTaskUpdated={(_updatedTask: IProjectTask | null) => {
             if (refreshDependencies) {
               refreshDependencies();
