@@ -2009,7 +2009,7 @@ describe('S25 inbound email conversations', () => {
       const emailData = await adapter.getMessageDetails(id);
       expect(emailData.id).toBe(id);
       expect(emailData.sourceSha256).toBeUndefined();
-      if (id === apiId) expect(emailData.body.text).toBe('');
+      if (id === apiId) expect(emailData.body.textDerivedFromHtml).toBe(true);
       const loadSourceSha256 = vi.fn(async () => digest);
       expect(await processInboundEmailInApp({ tenantId: f.tenant, providerId: f.sender.providerId, emailData },
         { loadSourceSha256 })).toEqual(enabled);
