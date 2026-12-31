@@ -230,7 +230,7 @@ export default function HourBlockDetailDrawer({ block, onClose }: HourBlockDetai
                         <div className="min-w-0">
                           {linkHref && label ? (
                             <Link
-                              id="hour-block-burn-ticket-link"
+                              id={`hour-block-burn-ticket-link-${allocation.allocation_id}`}
                               href={linkHref}
                               className="block truncate font-medium text-[rgb(var(--color-primary-600))] hover:underline"
                             >
